@@ -7,7 +7,8 @@ import { GROUP_MEMBERS_SCOPES, PEOPLE_SCOPE } from '../accounts/graph.ts'
 import { identities } from '../accounts/identities.ts'
 import * as log from '../log.ts'
 import { t } from '../words.ts'
-import { accessToken, mayUse } from '../accounts/oauth.ts'
+import { askGraph, graphPages } from '../accounts/apis.ts'
+import { mayUse } from '../accounts/oauth.ts'
 import { googleGroups } from './pictures.ts'
 import type { Place } from './pictures.ts'
 import { changeGoogleGroup, changeGoogleLabel, lineOf, nameOf, newGoogleGroup } from './save-contact.ts'
@@ -217,13 +218,8 @@ export function learntGroups(messages: ReturnType<typeof cache.correspondence>, 
 /** The groups from Graph's /me/people; empty until People.Read is allowed. */
 async function microsoftGroups(account: Account): Promise<FoundGroup[]> {
   if (!(await mayUse(account, [PEOPLE_SCOPE]))) return []
-  const token = await accessToken(account, PEOPLE_SCOPE)
   const filter = encodeURIComponent("personType/class eq 'Group'")
-  const response = await fetch(`https://graph.microsoft.com/v1.0/me/people?$top=200&$filter=${filter}&$select=displayName,scoredEmailAddresses,personType`, {
-    headers: { authorization: `Bearer ${token}` },
-  })
-  const body = await response.json().catch(() => ({}))
-  if (!response.ok) throw new Error(body.error?.message ?? `Microsoft answered ${response.status}.`)
+  const body = await askGraph(account, `me/people?$top=200&$filter=${filter}&$select=displayName,scoredEmailAddresses,personType`, { scope: PEOPLE_SCOPE })
   return (body.value ?? []).map((p: { scoredEmailAddresses?: { address?: string }[]; displayName?: string; personType?: { subclass?: string } }) => ({
     address: p.scoredEmailAddresses?.[0]?.address?.toLowerCase() ?? '',
     name: p.displayName ?? '',
@@ -267,23 +263,11 @@ async function microsoftMembersOf(address: string): Promise<Member[] | null> {
   const group = (await groupAddresses()).find((g) => g.address === address && g.account)
   const account = group && listAccounts().find((a) => a.id === group.account)
   if (!account || !(await mayUse(account, GROUP_MEMBERS_SCOPES))) return null
-  const token = await accessToken(account, GROUP_MEMBERS_SCOPES.join(' '))
-  const get = async (url: string) => {
-    const response = await fetch(url, { headers: { authorization: `Bearer ${token}` } })
-    const body = await response.json().catch(() => ({}))
-    if (!response.ok) throw new Error(body.error?.message ?? `Microsoft answered ${response.status}.`)
-    return body
-  }
+  const get = (url: string) => askGraph(account, url, { scope: GROUP_MEMBERS_SCOPES.join(' ') })
   const filter = encodeURIComponent(`mail eq '${address.replace(/'/g, "''")}'`)
-  const [found] = (await get(`https://graph.microsoft.com/v1.0/groups?$filter=${filter}&$select=id`)).value ?? []
+  const [found] = (await get(`groups?$filter=${filter}&$select=id`)).value ?? []
   if (!found) return null
   // Follows Graph's pages, up to five (about 5,000 people).
-  const people: Member[] = []
-  let next: string | undefined = `https://graph.microsoft.com/v1.0/groups/${found.id}/members?$select=displayName,mail&$top=999`
-  for (let pages = 0; next && pages < 5; pages++) {
-    const page = await get(next)
-    people.push(...(page.value ?? []).filter((m: { mail?: string }) => m.mail).map((m: { mail: string; displayName?: string }) => ({ name: m.displayName ?? '', address: m.mail.toLowerCase() })))
-    next = page['@odata.nextLink']
-  }
-  return people
+  const { items } = await graphPages(get, `groups/${found.id}/members?$select=displayName,mail&$top=999`, 5)
+  return items.filter((m: { mail?: string }) => m.mail).map((m: { mail: string; displayName?: string }) => ({ name: m.displayName ?? '', address: m.mail.toLowerCase() }))
 }

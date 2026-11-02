@@ -60,7 +60,8 @@ Server and UI have a folder per area, under `server/` and `ui/src/`:
   says (moved, renumbered, cancelled), `stayChanges.ts` of its stays (cancelled), from what each message says of them,
   kept with the copy of mail by `mail/cacheBookings.ts`.
 - `compose/` (UI): the composer, its editor, drafts, addresses.
-- `accounts/` (server): accounts, signing in to Google and Microsoft, their APIs, send-as addresses.
+- `accounts/` (server): accounts, signing in to Google and Microsoft, their APIs, send-as addresses. `apis.ts` is every
+  request to Google's and Graph's APIs (`askGoogle`, `askGraph`, their pagers), which calendars, tasks and contacts ask through.
 - `calendar/`: calendars, iCalendar, invitations, availability and booking; `freebusy.ts` when an event's guests are
   busy, which the editor shows in `GuestTimes.tsx`, and `zones.ts` the zone of the events someone organizes; `calendars.ts` is the area's API, which fetches the calendars and
   answers what else asks of them; `sources.ts` says where calendars come from and how each kind writes, `copy.ts` keeps
@@ -87,7 +88,7 @@ Server and UI have a folder per area, under `server/` and `ui/src/`:
   cards. `zones.ts` is where someone seems to be, the best guess from what Dispatch learns of them (`learnt-zones.ts` keeps what Exchange and invitations say), for their time in the event editor and the person panel. `details.ts` is what a contact holds besides (phone numbers, postal addresses, birthday, websites, a note) and
   its rules, for the server and the UI alike; `contactfields.ts` reads and writes them as Google and Outlook keep them,
   and `changes.ts` asks Google and Graph only what changed in an account's contacts since they were read (CardDAV's
-  sync-collection is `carddav.ts`'s).
+  sync-collection is `dav.ts`'s).
   `duplicates.ts` says which saved contacts are one person, what merging them keeps and what it does in each account
   (merged within one, kept in sync between them), for both sides too; `merge.ts` lists them and queues the merge, held a
   few seconds for Undo; `links.ts` keeps the copies a merge left in several accounts in sync from then on. In the UI, `app/usePeople.tsx` holds People's state and keys, `app/useGroups.ts` what changes groups, and `people/` the
@@ -125,7 +126,7 @@ The rest of the top of `server/`, by what it is for:
   those notifications back), `tones.ts` (their sounds, made by `scripts/tones.mjs` into `ui/public/sounds`), `updates.ts` (updating on Windows and Linux), `report.ts` (Report a Bug).
 - What every area uses: `words.ts` (the server's own text, with `system.ts` for "this Mac"), `colors.ts` (the colors
   of accounts, calendars, task lists and people, and people's initials, for the window and notifications' icons), `dav.ts` (WebDAV for
-  CalDAV and CardDAV), `reach.ts` (which accounts' servers can't be reached now), `public-only.ts` (addresses from mail or a site reach only the internet), `settings-file.ts`
+  CalDAV and CardDAV, and their sync-collection), `reach.ts` (which accounts' servers can't be reached now), `public-only.ts` (addresses from mail or a site reach only the internet), `settings-file.ts`
   (settings exported to another Mac), `stalls.ts` (what held the main process up), `log.ts`.
 
 ## Tests

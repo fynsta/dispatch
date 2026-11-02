@@ -1,4 +1,5 @@
-import { needsAccess } from '../accounts/apis.ts'
+import { asMailbox, askGraph, graphPages, graphToken, needsAccess } from '../accounts/apis.ts'
+import type { Call } from '../accounts/apis.ts'
 import { CALENDAR_SCOPE, SHARED_CALENDAR_SCOPE } from '../accounts/graph.ts'
 import { NO_ALARM, timeLine as zonedLine } from './events.ts'
 import { addressesOf } from '../accounts/identities.ts'
@@ -6,12 +7,10 @@ import * as log from '../log.ts'
 import { htmlToText } from '../mail/format.ts'
 import { escapeHtml } from '../mail/markdown.ts'
 import { attachLine, calendarOf, cn, DAY, escapeText, fold, ianaZone, instantOf, knownZone, stamp, text, wallIn, wallMs } from './ical.ts'
-import { accessToken } from '../accounts/oauth.ts'
 import { isPersonalMicrosoft } from '../accounts/discover.ts'
 import { movedRule, parseRule } from './recur.ts'
 import { ruleParts } from './rrule.ts'
-import { notReached } from '../reach.ts'
-import { phrase, t } from '../words.ts'
+import { phrase } from '../words.ts'
 import { learnZone } from '../contacts/learnt-zones.ts'
 
 /*
@@ -26,7 +25,6 @@ import { learnZone } from '../contacts/learnt-zones.ts'
  */
 
 let GRAPH = 'https://graph.microsoft.com/v1.0'
-const TIMEOUT = 30_000
 const BEHIND = 183 * DAY
 const AHEAD = 548 * DAY
 const AGAIN = 30 * DAY
@@ -69,22 +67,12 @@ export const useGraph = (url: string) => (GRAPH = url)
 /** Whether the account's calendars come from here: a Microsoft account with calendars enabled. */
 export const of = (account: CalendarAccount | null | undefined) => account?.kind === 'microsoft' && Boolean(account.calendar?.url)
 
-/**
- * An access token for the calendars; Microsoft refuses it with an AADSTS error until the account or its admin has
- * consented. A shared mailbox's token comes through the account it was added through, with Calendars.ReadWrite.Shared.
- */
-async function token(account: CalendarAccount) {
-  return accessToken(account, account.via ? SHARED_CALENDAR_SCOPE : CALENDAR_SCOPE).catch((error) => {
-    throw /AADSTS\d+/.test(error.message) ? refused(account) : error
-  })
-}
-
-/** The Graph path for the account: a shared mailbox uses `users/<its address>/` instead of `me/`. */
-const pathFor = (account: CalendarAccount, url: string) => (account.via && url.startsWith('me/') ? `users/${encodeURIComponent(account.email).replace('%40', '@')}/${url.slice(3)}` : url)
+// The calendar scope; a shared mailbox's token comes through the account it was added through, with Calendars.ReadWrite.Shared.
+const scopeOf = (account: CalendarAccount) => (account.via ? SHARED_CALENDAR_SCOPE : CALENDAR_SCOPE)
 
 /** Throws unless Microsoft gives the account a calendar token, so the UI can offer to sign in again. */
 export async function checkAccess(account: CalendarAccount) {
-  await token(account)
+  await graphToken(account, scopeOf(account), () => refused(account))
   return GRAPH
 }
 
@@ -92,32 +80,19 @@ export async function checkAccess(account: CalendarAccount) {
  * A Graph request to `url` (a path or a link Graph returned). Asks for UTC so times come as instants, and for event
  * notes as plain text, or as HTML (as Outlook stores them) with `html`.
  */
-async function graph(account: CalendarAccount, url: string, { method = 'GET', body, html = false } = ({} as { method?: string, body?: object, html?: boolean })): Promise<Json> {
-  const response = await fetch(url.startsWith('http') ? url : `${GRAPH}/${pathFor(account, url)}`, {
-    method,
-    headers: {
-      authorization: `Bearer ${await token(account)}`,
-      prefer: `outlook.timezone="UTC", outlook.body-content-type="${html ? 'html' : 'text'}", odata.maxpagesize=200`,
-      ...(body && { 'content-type': 'application/json' }),
-    },
-    body: body && JSON.stringify(body),
-    signal: AbortSignal.timeout(TIMEOUT),
-  }).catch(notReached('Microsoft'))
-  const answer = response.status === 202 || response.status === 204 ? {} : await response.json().catch(() => ({}))
-  if (response.ok) return answer
-  if (method === 'DELETE' && response.status === 404) return {}
-  if (response.status === 403 || response.status === 401) throw refused(account)
-  throw Object.assign(new Error(answer.error?.message ?? t('{name} answered {status}.', { name: 'Microsoft', status: response.status })), { status: response.status, code: answer.error?.code })
-}
+const graph = (account: CalendarAccount, url: string, { html = false, ...call }: Call & { html?: boolean } = {}): Promise<Json> =>
+  askGraph(account, url.startsWith('http') ? url : `${GRAPH}/${asMailbox(account, url)}`, {
+    ...call,
+    scope: scopeOf(account),
+    refused: () => refused(account),
+    headers: { prefer: `outlook.timezone="UTC", outlook.body-content-type="${html ? 'html' : 'text'}", odata.maxpagesize=200` },
+  })
+
+const fetchAll = (account: CalendarAccount, url: string) => graphPages((next) => graph(account, next), url)
 
 /** The account's calendars as [{ remote, name, color, writable }]. */
 export async function calendars(account: CalendarAccount): Promise<RemoteCalendar[]> {
-  const found: Json[] = []
-  for (let url = 'me/calendars?$top=200'; url; ) {
-    const page = await graph(account, url)
-    found.push(...(page.value ?? []))
-    url = page['@odata.nextLink']
-  }
+  const { items: found } = await fetchAll(account, 'me/calendars?$top=200')
   return found.map((c) => ({ remote: c.id, name: c.name || 'Calendar', color: c.hexColor?.match(/^#[0-9a-f]{6}$/i)?.[0] ?? null, writable: c.canEdit !== false }))
 }
 
@@ -184,19 +159,14 @@ async function sync(account: CalendarAccount, start: string, from: number, every
   const removed: string[] = []
   const series: Map<string, Promise<Json>> = new Map()
   const files: Map<string, Promise<LinkedFile[]>> = new Map()
-  let deltaLink: string | null = null
-  for (let url: string | undefined = start; url; ) {
-    const page = await graph(account, url)
-    for (const event of page.value ?? []) {
-      // A meeting its organizer cancelled stays in a guest's calendar (marked cancelled) until the guest removes it.
-      if (event['@removed'] || event.type === 'seriesMaster') removed.push(event.id)
-      else {
-        const filled = await filledIn(account, event, series)
-        changed.push({ href: event.id, etag: event['@odata.etag'] ?? null, ics: icsOf(account, filled, await filesOn(account, filled, files)) })
-      }
+  const { items, deltaLink } = await fetchAll(account, start)
+  for (const event of items) {
+    // A meeting its organizer cancelled stays in a guest's calendar (marked cancelled) until the guest removes it.
+    if (event['@removed'] || event.type === 'seriesMaster') removed.push(event.id)
+    else {
+      const filled = await filledIn(account, event, series)
+      changed.push({ href: event.id, etag: event['@odata.etag'] ?? null, ics: icsOf(account, filled, await filesOn(account, filled, files)) })
     }
-    url = page['@odata.nextLink']
-    deltaLink = page['@odata.deltaLink'] ?? deltaLink
   }
   const cursor = deltaLink && JSON.stringify({ version: 2, deltaLink, from })
   return everything ? { cursor, all: changed } : { cursor, changed, removed }
@@ -228,7 +198,7 @@ async function filledIn(account: CalendarAccount, event: Json, series: Map<strin
 // Outlook links an event to OneDrive or SharePoint files as reference attachments; only Graph's beta API returns and
 // accepts their addresses.
 
-const beta = (account: CalendarAccount, path: string) => `${GRAPH.replace(/\/v1\.0$/, '')}/beta/${pathFor(account, path)}`
+const beta = (account: CalendarAccount, path: string) => `${GRAPH.replace(/\/v1\.0$/, '')}/beta/${asMailbox(account, path)}`
 const attachmentsOf = (account: CalendarAccount, id: string) => beta(account, `me/events/${encodeURIComponent(id)}/attachments`)
 
 /** The files event `id` links to as [{ id, name, url, type }]; files embedded in the event, as in mail, are not included. */
@@ -417,13 +387,8 @@ const dayOfKey = (key: string, zone: string | null | undefined) => (key.length =
 async function countBefore(account: CalendarAccount, series: string, startDate: string, key: string) {
   const before = key.length === 10 ? `${key}T00:00:00Z` : key
   const span = new URLSearchParams({ startDateTime: `${dayBefore(startDate)}T00:00:00Z`, endDateTime: before, $select: 'id,originalStart' })
-  let count = 0
-  for (let url: string | undefined = `me/events/${encodeURIComponent(series)}/instances?${span}`; url; ) {
-    const page = await graph(account, url)
-    count += (page.value ?? []).filter((o: Json) => !o.originalStart || Date.parse(o.originalStart) < Date.parse(before)).length
-    url = page['@odata.nextLink']
-  }
-  return count
+  const { items } = await fetchAll(account, `me/events/${encodeURIComponent(series)}/instances?${span}`)
+  return items.filter((o: Json) => !o.originalStart || Date.parse(o.originalStart) < Date.parse(before)).length
 }
 
 /** The fields of a series that a continuing series inherits: its content, but not Graph-assigned ones like id. */

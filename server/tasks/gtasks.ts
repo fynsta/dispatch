@@ -1,7 +1,7 @@
-import { gmail, needsAccess } from '../accounts/apis.ts'
-import { accessToken, GOOGLE_TASKS_SCOPE, hasScope } from '../accounts/oauth.ts'
-import { phrase, t } from '../words.ts'
-import { notReached } from '../reach.ts'
+import { askGoogle, gmail, googlePages, needsAccess } from '../accounts/apis.ts'
+import type { Call } from '../accounts/apis.ts'
+import { GOOGLE_TASKS_SCOPE, hasScope } from '../accounts/oauth.ts'
+import { phrase } from '../words.ts'
 
 /*
  * Google accounts' tasks through the Google Tasks API, using the account's sign-in token once it grants
@@ -19,7 +19,6 @@ import { notReached } from '../reach.ts'
  */
 
 const API = 'https://tasks.googleapis.com/tasks/v1'
-const TIMEOUT = 30_000
 const NO_ACCESS = phrase('Dispatch may not see this account’s tasks yet. Sign in again to allow it.')
 // Changes are requested from slightly before the last fetch, so none made during it are missed.
 const OVERLAP = 2 * 60_000
@@ -40,35 +39,11 @@ export async function checkAccess(account: Account) {
   if (!(await hasScope(account, GOOGLE_TASKS_SCOPE))) throw needsAccess('google', NO_ACCESS, 'tasks')
 }
 
-async function google(account: Account, path: string, params: Record<string, unknown> = {}, { method = 'GET', body }: { method?: string; body?: any } = {}): Promise<any> {
-  const url = new URL(`${API}/${path}`)
-  for (const [key, value] of Object.entries(params)) if (value != null) url.searchParams.set(key, String(value))
-  const response = await fetch(url, {
-    method,
-    headers: { authorization: `Bearer ${await accessToken(account)}`, ...(body && { 'content-type': 'application/json' }) },
-    body: body && JSON.stringify(body),
-    signal: AbortSignal.timeout(TIMEOUT),
-  }).catch(notReached('Google Tasks'))
-  const answer = response.status === 204 ? {} : await response.json().catch(() => ({}))
-  if (response.ok) return answer
-  // Deleting a task that is already gone (twice, or with its parent) counts as success.
-  if (method === 'DELETE' && [404, 410].includes(response.status)) return {}
-  const reasons: string[] = [...(answer.error?.details ?? []), ...(answer.error?.errors ?? [])].map((d) => d.reason)
-  if (response.status === 403 && reasons.some((r) => r ==='ACCESS_TOKEN_SCOPE_INSUFFICIENT' || r === 'insufficientPermissions')) throw needsAccess('google', NO_ACCESS, 'tasks')
-  throw Object.assign(new Error(answer.error?.message ?? t('{name} answered {status}.', { name: 'Google Tasks', status: response.status })), { status: response.status })
-}
+const google = (account: Account, path: string, params: Record<string, unknown> = {}, call: Call = {}): Promise<any> =>
+  askGoogle(account, `${API}/${path}`, { ...call, params, name: 'Google Tasks', refused: () => needsAccess('google', NO_ACCESS, 'tasks') })
 
 /** Collects the items of every page of a listing. */
-async function every(account: Account, path: string, params: Record<string, unknown>) {
-  const items: any[] = []
-  let pageToken: string | undefined
-  do {
-    const page = await google(account, path, { ...params, pageToken })
-    items.push(...(page.items ?? []))
-    pageToken = page.nextPageToken
-  } while (pageToken)
-  return items
-}
+const every = async (account: Account, path: string, params: Record<string, unknown>) => (await googlePages((pageToken) => google(account, path, { ...params, pageToken }))).items
 
 export async function lists(account: Account): Promise<import('./sources.ts').FoundList[]> {
   return (await every(account, 'users/@me/lists', { maxResults: 100 })).map((l) => ({ remote: l.id, name: l.title || 'Tasks', color: null, writable: true }))

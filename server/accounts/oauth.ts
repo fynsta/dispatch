@@ -5,7 +5,7 @@ import { readData, writeData } from '../files.ts'
 import { getAccount, listAccounts, saveAccountWithSecret } from './accounts.ts'
 import { getSecret, setSecret } from '../secrets.ts'
 import { googleServers, isPersonalMicrosoft, microsoftServers } from './discover.ts'
-import { CALENDAR_SCOPE, CONTACTS_SCOPE, CONTACTS_WRITE_SCOPE, FILES_SCOPE, GRAPH_SEND_SCOPE, MAIL_WRITE_SCOPE, MAILBOX_SCOPES, GROUP_MEMBERS_SCOPES, PEOPLE_SCOPE, PHOTO_SCOPE, PROFILE_SCOPE, SHARED_CALENDAR_SCOPE, SHARED_READ_SCOPE, SHARED_SEND_SCOPE, TASKS_SCOPE, UPLOAD_SCOPE } from './graph.ts'
+import { CALENDAR_SCOPE, CONTACTS_SCOPE, CONTACTS_WRITE_SCOPE, FILES_SCOPE, GRAPH_SEND_SCOPE, MAIL_WRITE_SCOPE, MAILBOX_SCOPES, GROUP_MEMBERS_SCOPES, notConsented, PEOPLE_SCOPE, PHOTO_SCOPE, PROFILE_SCOPE, SHARED_CALENDAR_SCOPE, SHARED_READ_SCOPE, SHARED_SEND_SCOPE, TASKS_SCOPE, UPLOAD_SCOPE } from './graph.ts'
 import * as log from '../log.ts'
 import { t } from '../words.ts'
 
@@ -275,7 +275,7 @@ export async function mayUse(account: Pick<Account, 'id' | 'kind' | 'via'>, scop
     await accessToken(account, scopes.join(' '))
     return true
   } catch (error) {
-    if (/AADSTS\d+/.test((error as Error).message)) return false
+    if (notConsented(error)) return false
     throw error
   }
 }

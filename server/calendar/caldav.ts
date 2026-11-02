@@ -1,6 +1,6 @@
 import { getSecret } from '../secrets.ts'
 import { getDomain } from 'tldts'
-import { absolute, escape, hostOf, hrefOf, request as davRequest, responses, sameSite, textOf, xml } from '../dav.ts'
+import { absolute, escape, hostOf, hrefOf, request as davRequest, responses, sameSite, syncCollection, syncedOrByEtags, textOf, xml } from '../dav.ts'
 import { t } from '../words.ts'
 
 /*
@@ -160,47 +160,30 @@ const isEvent = (href: string) => !href.endsWith('/')
  * What changed in a calendar since its cursor. Uses sync-collection from the last token (a full fetch the first time or
  * when the server has forgotten the token), else compares ETags against `calendar.etags` ({ [href]: etag }).
  */
-export async function changes(account: CalendarAccount, calendar: Synced): Promise<Changes> {
-  const remote = calendar.remote
-  if (calendar.cursor !== 'etags') {
-    try {
-      return await bySync(account, remote, calendar.cursor)
-    } catch (error) {
-      const { status } = (error as { status?: number })
-      // 403 and 409 mean the token is no longer valid; a server without sync-collection answers 400, 403, 405, 501 or similar.
-      if (calendar.cursor && status && [403, 409].includes(status)) return bySync(account, remote, null).catch(() => byEtags(account, calendar))
-      if (status && status !== 401) return byEtags(account, calendar)
-      throw error
-    }
-  }
-  return byEtags(account, calendar)
-}
-
-// Maximum truncated sync-collection pages to follow before giving up.
-const PAGES = 100
+export const changes = (account: CalendarAccount, calendar: Synced): Promise<Changes> =>
+  syncedOrByEtags(
+    calendar.cursor,
+    (token) => bySync(account, calendar.remote, token),
+    () => byEtags(account, calendar),
+  )
 
 async function bySync(account: CalendarAccount, remote: string, token: string | null): Promise<Changes> {
   const fetched: Map<string, Resource> = new Map()
   const removed: Set<string> = new Set()
-  let cursor = token
-  for (let page = 0; ; page++) {
-    const body = xml(`<d:sync-collection xmlns:d="DAV:"><d:sync-token>${escape(cursor ?? '')}</d:sync-token><d:sync-level>1</d:sync-level><d:prop><d:getetag/></d:prop></d:sync-collection>`)
-    const { text } = await request(account, remote, { method: 'REPORT', body })
-    const listed = responses(text)
-    for (const r of listed.filter((r) => /\s404\s/.test(r.status ?? ''))) {
-      removed.add(r.href)
-      fetched.delete(r.href)
-    }
-    const present = listed.filter((r) => !/\s(404|507)\s/.test(r.status ?? '') && isEvent(r.href)).map((r) => r.href)
-    for (const event of await fetchEvents(account, remote, present)) {
-      fetched.set(event.href, event)
-      removed.delete(event.href)
-    }
-    cursor = listed.syncToken
-    // A 507 means the server truncated the changes (RFC 6578 §3.6); the rest follow from the token it returned.
-    if (!listed.some((r) => /\s507\s/.test(r.status ?? ''))) break
-    if (!cursor || page + 1 >= PAGES) throw new Error(t('{host} did not give all of the calendar’s events.', { host: hostOf(remote) }))
-  }
+  const cursor = await syncCollection(remote, token, {
+    what: 'calendar',
+    report: (body) => request(account, remote, { method: 'REPORT', body }),
+    async take({ gone, present }) {
+      for (const r of gone) {
+        removed.add(r.href)
+        fetched.delete(r.href)
+      }
+      for (const event of await fetchEvents(account, remote, present.map((r) => r.href).filter(isEvent))) {
+        fetched.set(event.href, event)
+        removed.delete(event.href)
+      }
+    },
+  })
   return token ? { cursor, changed: [...fetched.values()], removed: [...removed] } : { cursor, all: [...fetched.values()] }
 }
 

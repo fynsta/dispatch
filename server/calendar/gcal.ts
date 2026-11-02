@@ -1,10 +1,10 @@
-import { needsAccess } from '../accounts/apis.ts'
+import { askGoogle, googlePages, needsAccess } from '../accounts/apis.ts'
+import type { Call } from '../accounts/apis.ts'
 import { attachLine, block, calendarOf, cn, components, DAY, escapeText, first, fold, instantOf, knownZone, midOf, stamp, wallIn, wallMs } from './ical.ts'
 import { FROM_GMAIL, NO_ALARM, splitRule, timeLine as zonedLine } from './events.ts'
 import { addressesOf } from '../accounts/identities.ts'
-import { accessToken, GOOGLE_CALENDAR_SCOPES, GOOGLE_FREE_BUSY_SCOPE, hasScope } from '../accounts/oauth.ts'
+import { GOOGLE_CALENDAR_SCOPES, GOOGLE_FREE_BUSY_SCOPE, hasScope } from '../accounts/oauth.ts'
 import { movedRule } from './recur.ts'
-import { notReached } from '../reach.ts'
 import { phrase, t } from '../words.ts'
 
 /*
@@ -18,7 +18,6 @@ import { phrase, t } from '../words.ts'
  */
 
 let API = 'https://www.googleapis.com/calendar/v3'
-const TIMEOUT = 30_000
 const NO_ACCESS = phrase('Dispatch may not read this account’s calendars yet. Sign in again to allow it.')
 const NO_FREE_BUSY = phrase('Dispatch may not see when guests are free yet. Sign in again to allow it.')
 
@@ -53,37 +52,11 @@ export async function checkAccess(account: CalendarAccount) {
   return API
 }
 
-async function google(account: CalendarAccount, path: string, params: Record<string, unknown> = {}, { method = 'GET', body } = ({} as { method?: string, body?: object })): Promise<Json> {
-  const url = new URL(`${API}/${path}`)
-  for (const [key, value] of Object.entries(params)) if (value != null) url.searchParams.set(key, String(value))
-  const response = await fetch(url, {
-    method,
-    headers: { authorization: `Bearer ${await accessToken(account)}`, ...(body && { 'content-type': 'application/json' }) },
-    body: body && JSON.stringify(body),
-    signal: AbortSignal.timeout(TIMEOUT),
-  }).catch(notReached('Google Calendar'))
-  const answer = response.status === 204 ? {} : await response.json().catch(() => ({}))
-  if (response.ok) return answer
-  // 410 on DELETE means it is already deleted.
-  if (method === 'DELETE' && response.status === 410) return {}
-  const reasons = [...(answer.error?.details ?? []), ...(answer.error?.errors ?? [])].map((d: Json) => d.reason)
-  if (reasons.some((r) => r === 'ACCESS_TOKEN_SCOPE_INSUFFICIENT' || r === 'insufficientPermissions')) throw needsAccess('google', NO_ACCESS, 'calendars')
-  throw Object.assign(new Error(answer.error?.message ?? t('{name} answered {status}.', { name: 'Google Calendar', status: response.status })), { status: response.status })
-}
+const google = (account: CalendarAccount, path: string, params: Record<string, unknown> = {}, call: Call = {}): Promise<Json> =>
+  askGoogle(account, `${API}/${path}`, { ...call, params, name: 'Google Calendar', refused: () => needsAccess('google', NO_ACCESS, 'calendars') })
 
 /** All pages of a listing, with the sync token its last page returns. */
-async function fetchAll(account: CalendarAccount, path: string, params: Record<string, unknown>) {
-  const items: Json[] = []
-  let pageToken: string | undefined
-  let syncToken: string | null = null
-  do {
-    const page = await google(account, path, { ...params, pageToken })
-    items.push(...(page.items ?? []))
-    pageToken = page.nextPageToken
-    syncToken = page.nextSyncToken ?? syncToken
-  } while (pageToken)
-  return { items, syncToken }
-}
+const fetchAll = (account: CalendarAccount, path: string, params: Record<string, unknown>) => googlePages((pageToken) => google(account, path, { ...params, pageToken }))
 
 /** The calendars in the account's list as [{ remote, name, color, writable }]. */
 export async function calendars(account: CalendarAccount): Promise<RemoteCalendar[]> {

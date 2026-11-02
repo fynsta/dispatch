@@ -1,10 +1,9 @@
-import { needsAccess } from '../accounts/apis.ts'
+import { askGraph, graphPages, graphToken, needsAccess } from '../accounts/apis.ts'
+import type { Call } from '../accounts/apis.ts'
 import { TASKS_SCOPE } from '../accounts/graph.ts'
 import { repeatOf } from '../calendar/ical.ts'
 import { ruleParts } from '../calendar/rrule.ts'
-import { accessToken } from '../accounts/oauth.ts'
-import { phrase, t } from '../words.ts'
-import { notReached } from '../reach.ts'
+import { phrase } from '../words.ts'
 
 /*
  * Microsoft To Do tasks through Graph, using a separate token for TASKS_SCOPE (like calendars, see mscal.ts). The
@@ -21,7 +20,6 @@ import { notReached } from '../reach.ts'
  */
 
 const GRAPH = 'https://graph.microsoft.com/v1.0'
-const TIMEOUT = 30_000
 const NO_ACCESS = phrase('Dispatch may not see this account’s tasks yet. Sign in again to allow it; at work or school, your organisation’s admin may have to approve it first.')
 const APP = 'Dispatch'
 const EXPAND = { $expand: 'checklistItems,linkedResources' }
@@ -41,50 +39,19 @@ export const LARGEST = 3_000_000
 /** Whether the account is a Microsoft account that shows tasks. */
 export const of = (account: { kind: string; tasks?: boolean } | null) => account?.kind === 'microsoft' && account.tasks === true
 
-/** A token for the tasks scope; Microsoft fails with an AADSTS error until the account or its admin has consented. */
-async function token(account: Account) {
-  return accessToken(account, TASKS_SCOPE).catch((error) => {
-    throw /AADSTS\d+/.test(error.message) ? needsAccess('microsoft', NO_ACCESS, 'tasks') : error
-  })
-}
+const refused = () => needsAccess('microsoft', NO_ACCESS, 'tasks')
 
 /** Throws unless Microsoft issues a tasks token; the UI then offers to sign in again. */
 export async function checkAccess(account: Account) {
-  await token(account)
+  await graphToken(account, TASKS_SCOPE, refused)
 }
 
 /** Calls Graph at `url` (a path or a link Graph returned), requesting UTC so times are instants. */
-async function graph(account: Account, url: string, { method = 'GET', body, params }: { method?: string; body?: any; params?: Record<string, string> } = {}): Promise<any> {
-  const target = new URL(url.startsWith('http') ? url : `${GRAPH}/${url}`)
-  for (const [key, value] of Object.entries(params ?? {})) target.searchParams.set(key, value)
-  const response = await fetch(target, {
-    method,
-    headers: { authorization: `Bearer ${await token(account)}`, prefer: 'outlook.timezone="UTC"', ...(body && { 'content-type': 'application/json' }) },
-    body: body && JSON.stringify(body),
-    signal: AbortSignal.timeout(TIMEOUT),
-  }).catch(notReached('Microsoft'))
-  const answer = response.status === 204 ? {} : await response.json().catch(() => ({}))
-  if (response.ok) return answer
-  if (method === 'DELETE' && response.status === 404) return {}
-  if (response.status === 403 || response.status === 401) throw needsAccess('microsoft', NO_ACCESS, 'tasks')
-  throw Object.assign(new Error(answer.error?.message ?? t('{name} answered {status}.', { name: 'Microsoft', status: response.status })), { status: response.status, code: answer.error?.code })
-}
+const graph = (account: Account, url: string, call: Call = {}): Promise<any> =>
+  askGraph(account, url.startsWith('http') ? url : `${GRAPH}/${url}`, { ...call, scope: TASKS_SCOPE, refused, headers: { prefer: 'outlook.timezone="UTC"' } })
 
-/** Collects the items of every page of a listing, plus the delta link the last page gives. */
-async function every(account: Account, url: string, params?: Record<string, string>) {
-  const items: any[] = []
-  let next: string | null = url
-  let delta: string | null = null
-  let first = true
-  while (next) {
-    const page = await graph(account, next, { params: first ? params : undefined })
-    first = false
-    items.push(...(page.value ?? []))
-    next = page['@odata.nextLink'] ?? null
-    delta = page['@odata.deltaLink'] ?? delta
-  }
-  return { items, delta }
-}
+/** Collects the items of every page of a listing (`params` on the first), plus the delta link the last page gives. */
+const every = (account: Account, url: string, params?: Record<string, string>) => graphPages((next) => graph(account, next), params ? `${url}?${new URLSearchParams(params)}` : url)
 
 export async function lists(account: Account): Promise<import('./sources.ts').FoundList[]> {
   const { items } = await every(account, 'me/todo/lists')
@@ -136,7 +103,7 @@ const tasksOf = (list: ListRow) => `me/todo/lists/${encodeURIComponent((list.rem
 export async function changes(account: Account, list: ListRow): Promise<import('./sources.ts').Changes> {
   if (list.cursor) {
     try {
-      const { items, delta } = await every(account, list.cursor)
+      const { items, deltaLink } = await every(account, list.cursor)
       const removed: string[] = items.filter((t) => t['@removed']).map((t) => t.id)
       const changed = []
       for (const t of items.filter((i) => !i['@removed'])) {
@@ -144,18 +111,18 @@ export async function changes(account: Account, list: ListRow): Promise<import('
         if (full) changed.push(await withFiles(account, list, taskOf(full)))
         else removed.push(t.id)
       }
-      return { cursor: delta ?? list.cursor, changed, removed }
+      return { cursor: deltaLink ?? list.cursor, changed, removed }
     } catch (error) {
       const { status, code } = (error as { status?: number, code?: string })
       if (!(status === 400 || status === 404 || status === 410) && !/syncState|resync/i.test(code ?? '')) throw error
     }
   }
   // Walks the delta first so changes made while the tasks are listed appear in the next delta instead of being lost.
-  const { delta } = await every(account, `${tasksOf(list)}/delta`)
+  const { deltaLink } = await every(account, `${tasksOf(list)}/delta`)
   const { items } = await every(account, tasksOf(list), { ...EXPAND, $top: '100' })
   const all = []
   for (const t of items) all.push(await withFiles(account, list, taskOf(t)))
-  return { cursor: delta, all }
+  return { cursor: deltaLink, all }
 }
 
 /** Adds the task's file list, without bytes; those are fetched when a file is opened. */

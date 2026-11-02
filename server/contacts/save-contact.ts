@@ -1,12 +1,13 @@
 import { getAccount, listAccounts } from '../accounts/accounts.ts'
 import type { Account } from '../accounts/accounts.ts'
 import * as addressBooks from './addressbooks.ts'
-import { needsAccess } from '../accounts/apis.ts'
+import { askGoogle, askGraph, googlePages, graphToken, needsAccess } from '../accounts/apis.ts'
+import type { Call } from '../accounts/apis.ts'
 import { doer, say, told, wait } from './writing.ts'
 import { CONTACTS_WRITE_SCOPE } from '../accounts/graph.ts'
 import * as log from '../log.ts'
 import { isAddress } from '../mail/addresses.ts'
-import { accessToken, GOOGLE_CONTACTS_WRITE_SCOPE, hasScope } from '../accounts/oauth.ts'
+import { GOOGLE_CONTACTS_WRITE_SCOPE, hasScope } from '../accounts/oauth.ts'
 import { forget, labelDeleted, recordAt, savedContacts } from './pictures.ts'
 import { applied, contentOf, editsOf, fingerprint } from './duplicates.ts'
 import type { Content } from './duplicates.ts'
@@ -27,6 +28,8 @@ import { phrase, t } from '../words.ts'
 
 const NO_GOOGLE = phrase('Google hasn’t allowed Dispatch to add to this account’s contacts.')
 const NO_MICROSOFT = phrase('Microsoft hasn’t allowed Dispatch to add to this account’s contacts.')
+const googleRefused = () => needsAccess('google', NO_GOOGLE, 'save-contacts')
+const outlookRefused = () => needsAccess('microsoft', NO_MICROSOFT, 'save-contacts')
 
 /*
  * Saving and contact groups (groups.ts) are copy-first (see COPY-FIRST.md): validated, shown at once as queued actions
@@ -62,7 +65,7 @@ export async function saveContact(account: Target, { address, name = '', organiz
   // Someone saved in any account counts as saved; a second contact would only be a duplicate to merge.
   if ((await savedContacts()).has(address)) throw new Error(t('{name} is among your contacts already.', { name: name || address }))
   if (!inBook(account)) {
-    if (account.kind === 'google' && !(await hasScope(account, GOOGLE_CONTACTS_WRITE_SCOPE))) throw needsAccess('google', NO_GOOGLE, 'save-contacts')
+    if (account.kind === 'google' && !(await hasScope(account, GOOGLE_CONTACTS_WRITE_SCOPE))) throw googleRefused()
     if (account.kind === 'microsoft') await outlookToken(account)
   }
   const place: Place = inBook(account) ? { book: account.book } : { account: account.id }
@@ -134,7 +137,7 @@ export async function mayChange(place: Place, { addresses = [], details }: { add
   const account = getAccount(place.account)
   // Tags the error with the account, so the window can ask it to sign in again.
   const whose = (error: Error) => Object.assign(error, { accountId: account.id })
-  if (account.kind === 'google' && !(await hasScope(account, GOOGLE_CONTACTS_WRITE_SCOPE))) throw whose(needsAccess('google', NO_GOOGLE, 'save-contacts'))
+  if (account.kind === 'google' && !(await hasScope(account, GOOGLE_CONTACTS_WRITE_SCOPE))) throw whose(googleRefused())
   if (account.kind === 'microsoft') {
     if (addresses.length > OUTLOOK_ADDRESSES) throw new Error(t('Outlook keeps three addresses for a contact.'))
     const refusal = details && outlookRefusal(details)
@@ -186,15 +189,12 @@ async function deleteContact(place: Place, into: Place) {
   if (place.book) return addressBooks.deleteContact(place.book, place.contact!, into.contact!)
   const account = getAccount(place.account!)
   const contact = place.contact!
-  const gone = (error: { status?: number }) => {
-    if (error.status !== 404) throw error
-  }
   if (account.kind === 'google') {
-    const person = await googleWrite(account, `${contact}?personFields=memberships`).catch((error) => (gone(error), {}))
-    const labels: string[] = (person.memberships ?? []).map((m: { contactGroupMembership?: { contactGroupResourceName?: string } }) => m.contactGroupMembership?.contactGroupResourceName).filter((g: string | undefined) => g && g !== 'contactGroups/myContacts')
-    for (const label of labels) await googleWrite(account, `${label}/members:modify`, { method: 'POST', body: JSON.stringify({ resourceNamesToAdd: [into.contact] }) })
-    await googleWrite(account, `${contact}:deleteContact`, { method: 'DELETE' }).catch(gone)
-  } else await outlookContacts(account, `/${encodeURIComponent(contact)}`, { method: 'DELETE' }).catch(gone)
+    const person = await googleWrite(account, `${contact}?personFields=memberships`, { absent: [404] })
+    const labels: string[] = (person?.memberships ?? []).map((m: { contactGroupMembership?: { contactGroupResourceName?: string } }) => m.contactGroupMembership?.contactGroupResourceName).filter((g: string | undefined) => g && g !== 'contactGroups/myContacts')
+    for (const label of labels) await googleWrite(account, `${label}/members:modify`, { method: 'POST', body: { resourceNamesToAdd: [into.contact] } })
+    await googleWrite(account, `${contact}:deleteContact`, { method: 'DELETE' })
+  } else await outlookContacts(account, `/${encodeURIComponent(contact)}`, { method: 'DELETE' })
   forget(account.id)
   log.info('contacts: deleted a duplicate', { account: account.id })
 }
@@ -213,7 +213,7 @@ export async function contactPicture(place: Place): Promise<Picture | null> {
 async function setPicture(place: Place, picture: Picture) {
   if (place.book) return addressBooks.setCardPicture(place.book, place.contact!, picture)
   const account = getAccount(place.account!)
-  if (account.kind === 'google') await googleWrite(account, `${place.contact}:updateContactPhoto`, { method: 'PATCH', body: JSON.stringify({ photoBytes: picture.data }) })
+  if (account.kind === 'google') await googleWrite(account, `${place.contact}:updateContactPhoto`, { method: 'PATCH', body: { photoBytes: picture.data } })
   else {
     const response = await fetch(`https://graph.microsoft.com/v1.0/me/contacts/${encodeURIComponent(place.contact!)}/photo/$value`, {
       method: 'PUT',
@@ -233,13 +233,13 @@ async function googleEdit(account: Account, contact: string, { name, organizatio
   const names = person.names?.[0]?.displayName === name ? person.names.map(bare) : name ? [{ unstructuredName: name }] : []
   await googleWrite(account, `${contact}:updateContact?updatePersonFields=names,emailAddresses,organizations${details ? `,${GOOGLE_DETAILS}` : ''}`, {
     method: 'PATCH',
-    body: JSON.stringify({
+    body: {
       etag: person.etag,
       names,
       emailAddresses: addresses.map((a) => bare(person.emailAddresses?.find((e: { value?: string }) => e.value?.toLowerCase() === a) ?? { value: a })),
       organizations: organization || title || org.department ? [{ ...org, name: organization, title }, ...orgs] : orgs,
       ...(details && googleFields(person, details)),
-    }),
+    },
   })
 }
 
@@ -251,7 +251,7 @@ async function outlookEdit(account: Account, contact: string, { name, organizati
   const names = current.displayName === name ? {} : { displayName: name, givenName: given, surname: family }
   await outlookContacts(account, path, {
     method: 'PATCH',
-    body: JSON.stringify({ ...names, companyName: organization, jobTitle: title, emailAddresses: addresses.map((address) => ({ address, name })), ...(details && outlookFields(details)) }),
+    body: { ...names, companyName: organization, jobTitle: title, emailAddresses: addresses.map((address) => ({ address, name })), ...(details && outlookFields(details)) },
   })
 }
 
@@ -262,39 +262,22 @@ async function outlookContactWith(account: Account, address: string) {
 }
 
 /** Calls Graph's `/me/contacts` with a token that may write contacts. */
-async function outlookContacts(account: Account, path: string, init: RequestInit = {}) {
-  const response = await fetch(`https://graph.microsoft.com/v1.0/me/contacts${path}`, {
-    ...init,
-    headers: { authorization: `Bearer ${await outlookToken(account)}`, ...(init.body && { 'content-type': 'application/json' }) },
-  })
-  const answer = await response.json().catch(() => ({}))
-  if (response.ok) return answer
-  if (response.status === 403) throw needsAccess('microsoft', answer.error?.message ?? NO_MICROSOFT, 'save-contacts')
-  throw Object.assign(new Error(answer.error?.message ?? t('{name} answered {status}.', { name: 'Microsoft', status: response.status })), { status: response.status })
-}
+const outlookContacts = (account: Account, path: string, call: Call = {}) =>
+  askGraph(account, `me/contacts${path}`, { ...call, scope: CONTACTS_WRITE_SCOPE, refused: outlookRefused, forbidden: (said) => needsAccess('microsoft', said ?? NO_MICROSOFT, 'save-contacts') })
 
 /** A token that may write Outlook contacts; throws a permission request when the account hasn't granted it. */
-const outlookToken = (account: Account) =>
-  accessToken(account, CONTACTS_WRITE_SCOPE).catch((error) => {
-    throw /AADSTS\d+/.test(error.message) ? needsAccess('microsoft', NO_MICROSOFT, 'save-contacts') : error
-  })
+const outlookToken = (account: Account) => graphToken(account, CONTACTS_WRITE_SCOPE, outlookRefused)
 
 /** Google People API `people:createContact`. */
 async function googleContact(account: Account, { address, name, organization }: Pick<SaveAction, 'address' | 'name' | 'organization'>) {
-  if (!(await hasScope(account, GOOGLE_CONTACTS_WRITE_SCOPE))) throw needsAccess('google', NO_GOOGLE, 'save-contacts')
-  const response = await fetch('https://people.googleapis.com/v1/people:createContact?personFields=names,emailAddresses,organizations', {
+  await googleWrite(account, 'people:createContact?personFields=names,emailAddresses,organizations', {
     method: 'POST',
-    headers: { authorization: `Bearer ${await accessToken(account)}`, 'content-type': 'application/json' },
-    body: JSON.stringify({
+    body: {
       ...(name && { names: [{ unstructuredName: name }] }),
       emailAddresses: [{ value: address }],
       ...(organization && { organizations: [{ name: organization }] }),
-    }),
+    },
   })
-  const answer = await response.json().catch(() => ({}))
-  if (response.ok) return
-  if (answer.error?.details?.some((d: { reason?: string }) => d.reason === 'ACCESS_TOKEN_SCOPE_INSUFFICIENT')) throw needsAccess('google', NO_GOOGLE, 'save-contacts')
-  throw new Error(answer.error?.message ?? t('{name} answered {status}.', { name: 'Google', status: response.status }))
 }
 
 /** Microsoft Graph `POST /me/contacts`. Outlook displays given name and surname, so the name is split too. */
@@ -302,11 +285,11 @@ async function outlookContact(account: Account, { address, name, organization }:
   const { given, family } = nameParts(name)
   await outlookContacts(account, '', {
     method: 'POST',
-    body: JSON.stringify({
+    body: {
       ...(name && { displayName: name, givenName: given, ...(family && { surname: family }) }),
       emailAddresses: [{ address, ...(name && { name }) }],
       ...(organization && { companyName: organization }),
-    }),
+    },
   })
 }
 
@@ -316,21 +299,12 @@ async function outlookContact(account: Account, { address, name, organization }:
  */
 
 /** Calls Google's People API with a token that may write contacts. */
-async function googleWrite(account: Account, path: string, init: RequestInit = {}) {
-  if (!(await hasScope(account, GOOGLE_CONTACTS_WRITE_SCOPE))) throw needsAccess('google', NO_GOOGLE, 'save-contacts')
-  const response = await fetch(`https://people.googleapis.com/v1/${path}`, {
-    ...init,
-    headers: { authorization: `Bearer ${await accessToken(account)}`, ...(init.body && { 'content-type': 'application/json' }) },
-  })
-  const answer = await response.json().catch(() => ({}))
-  if (response.ok) return answer
-  if (answer.error?.details?.some((d: { reason?: string }) => d.reason === 'ACCESS_TOKEN_SCOPE_INSUFFICIENT')) throw needsAccess('google', NO_GOOGLE, 'save-contacts')
-  throw Object.assign(new Error(answer.error?.message ?? `Google answered ${response.status}.`), { status: response.status })
-}
+const googleWrite = (account: Account, path: string, call: Call = {}) =>
+  askGoogle(account, `https://people.googleapis.com/v1/${path}`, { ...call, name: 'Google', scope: GOOGLE_CONTACTS_WRITE_SCOPE, refused: googleRefused })
 
 /** Creates an empty label in a Google account; returns its resource name, the group id. */
 export async function newGoogleGroup(account: Account, name: string) {
-  const made = await googleWrite(account, 'contactGroups', { method: 'POST', body: JSON.stringify({ contactGroup: { name } }) })
+  const made = await googleWrite(account, 'contactGroups', { method: 'POST', body: { contactGroup: { name } } })
   forget(account.id)
   log.info('contacts: made a label', { account: account.id })
   return made.resourceName
@@ -340,12 +314,9 @@ export async function newGoogleGroup(account: Account, name: string) {
 export async function changeGoogleLabel(account: Account, group: string, { rename }: { rename?: string | null }) {
   if (rename) {
     const label = await googleWrite(account, group)
-    await googleWrite(account, group, { method: 'PUT', body: JSON.stringify({ contactGroup: { name: rename, etag: label.etag } }) })
+    await googleWrite(account, group, { method: 'PUT', body: { contactGroup: { name: rename, etag: label.etag } } })
   } else {
-    // A 404 means it was just deleted already.
-    await googleWrite(account, `${group}?deleteContacts=false`, { method: 'DELETE' }).catch((error) => {
-      if (error.status !== 404) throw error
-    })
+    await googleWrite(account, `${group}?deleteContacts=false`, { method: 'DELETE' })
     labelDeleted(account.id, group)
   }
   forget(account.id)
@@ -353,15 +324,9 @@ export async function changeGoogleLabel(account: Account, group: string, { renam
 }
 
 /** The resource names of the account's contacts with `address`. */
-async function contactsWith(account: Account, address: string) {
-  const found: string[] = []
-  let pageToken = ''
-  do {
-    const page = await googleWrite(account, `people/me/connections?personFields=emailAddresses&pageSize=1000${pageToken && `&pageToken=${encodeURIComponent(pageToken)}`}`)
-    for (const person of page.connections ?? []) if (person.emailAddresses?.some((e: { value?: string }) => e.value?.toLowerCase() === address)) found.push(person.resourceName)
-    pageToken = page.nextPageToken ?? ''
-  } while (pageToken)
-  return found
+async function contactsWith(account: Account, address: string): Promise<string[]> {
+  const { items } = await googlePages((pageToken) => googleWrite(account, 'people/me/connections', { params: { personFields: 'emailAddresses', pageSize: 1000, pageToken } }), 'connections')
+  return items.filter((person) => person.emailAddresses?.some((e: { value?: string }) => e.value?.toLowerCase() === address)).map((person) => person.resourceName)
 }
 
 /** Adds someone to a Google label (saving them as a contact first if needed) or removes an address from it. */
@@ -373,15 +338,15 @@ export async function changeGoogleGroup(account: Account, group: string, { add, 
       const name = String(add.name ?? '').trim()
       const made = await googleWrite(account, 'people:createContact?personFields=names,emailAddresses', {
         method: 'POST',
-        body: JSON.stringify({ ...(name && { names: [{ unstructuredName: name }] }), emailAddresses: [{ value: address }] }),
+        body: { ...(name && { names: [{ unstructuredName: name }] }), emailAddresses: [{ value: address }] },
       })
       contact = made.resourceName
     }
-    await googleWrite(account, `${group}/members:modify`, { method: 'POST', body: JSON.stringify({ resourceNamesToAdd: [contact] }) })
+    await googleWrite(account, `${group}/members:modify`, { method: 'POST', body: { resourceNamesToAdd: [contact] } })
   }
   if (remove) {
     const contacts = await contactsWith(account, String(remove).trim().toLowerCase())
-    if (contacts.length) await googleWrite(account, `${group}/members:modify`, { method: 'POST', body: JSON.stringify({ resourceNamesToRemove: contacts }) })
+    if (contacts.length) await googleWrite(account, `${group}/members:modify`, { method: 'POST', body: { resourceNamesToRemove: contacts } })
   }
   forget(account.id)
   log.info('contacts: changed who is in a label', { account: account.id })

@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { getDomain } from 'tldts'
 import { getAccount } from '../accounts/accounts.ts'
 import { getSecret } from '../secrets.ts'
-import { absolute, escape, hostOf, hrefOf, nameOf, request as davRequest, responses, sameSite, textOf, writable, xml } from '../dav.ts'
+import { absolute, escape, hostOf, hrefOf, nameOf, request as davRequest, responses, sameSite, syncCollection, syncedOrByEtags, textOf, writable, xml } from '../dav.ts'
 import { readCards, readGroups, withMember, writeCard, writeGroup } from './vcard.ts'
 import { t } from '../words.ts'
 
@@ -134,40 +134,24 @@ export async function contacts(book: AddressBook, read: Read = new Map()) {
 }
 
 const isCard = (r: DavResponse) => !r.href.endsWith('/') && !(r.props.resourcetype && 'collection' in Object(r.props.resourcetype))
-// Maximum truncated sync-collection pages before the read counts as failed.
-const PAGES = 100
-
 /** An address book's current cards, updating the previous read if there is one. */
-async function changesIn(book: AddressBook, remote: string, was: { cursor: string | null; cards: Map<string, Kept> } | undefined) {
-  if (was?.cursor !== 'etags') {
-    try {
-      return await bySync(book, remote, was)
-    } catch (error) {
-      const { status } = error as { status?: number }
-      // 403 and 409 mean the token is no longer valid; a server without sync-collection answers 400, 403, 405, 501 or similar.
-      if (was?.cursor && status && [403, 409].includes(status)) return bySync(book, remote, undefined).catch(() => byEtags(book, remote, was))
-      if (status && status !== 401) return byEtags(book, remote, was)
-      throw error
-    }
-  }
-  return byEtags(book, remote, was)
-}
+const changesIn = (book: AddressBook, remote: string, was: { cursor: string | null; cards: Map<string, Kept> } | undefined) =>
+  syncedOrByEtags<{ cursor: string | null; cards: Map<string, Kept> }>(
+    was?.cursor ?? null,
+    (token) => bySync(book, remote, token, token ? was!.cards : new Map()),
+    () => byEtags(book, remote, was),
+  )
 
-async function bySync(book: AddressBook, remote: string, was: { cursor: string | null; cards: Map<string, Kept> } | undefined) {
-  const cards: Map<string, Kept> = new Map(was?.cursor ? was.cards : [])
-  let cursor = was?.cursor ?? null
-  for (let page = 0; ; page++) {
-    const body = xml(`<d:sync-collection xmlns:d="DAV:"><d:sync-token>${escape(cursor ?? '')}</d:sync-token><d:sync-level>1</d:sync-level><d:prop><d:getetag/></d:prop></d:sync-collection>`)
-    const { text, url } = await request(book, remote, { method: 'REPORT', body })
-    const listed = responses(text, 'contacts')
-    for (const r of listed.filter((r) => /\s404\s/.test(r.status ?? ''))) cards.delete(absolute(r.href, url))
-    const present = listed.filter((r) => !/\s(404|507)\s/.test(r.status ?? '') && isCard(r)).map((r) => r.href)
-    for (const kept of await fetchCards(book, remote, present)) cards.set(kept.href, kept)
-    cursor = listed.syncToken
-    // 507 means the server truncated the changes (RFC 6578 §3.6); the rest follow from the returned token.
-    if (!listed.some((r) => /\s507\s/.test(r.status ?? ''))) break
-    if (!cursor || page + 1 >= PAGES) throw new Error(t('{host} did not give all of the address book’s contacts.', { host: hostOf(remote) }))
-  }
+async function bySync(book: AddressBook, remote: string, token: string | null, had: Map<string, Kept>) {
+  const cards: Map<string, Kept> = new Map(had)
+  const cursor = await syncCollection(remote, token, {
+    what: 'contacts',
+    report: (body) => request(book, remote, { method: 'REPORT', body }),
+    async take({ gone, present, url }) {
+      for (const r of gone) cards.delete(absolute(r.href, url))
+      for (const kept of await fetchCards(book, remote, present.filter(isCard).map((r) => r.href))) cards.set(kept.href, kept)
+    },
+  })
   return { cursor, cards }
 }
 

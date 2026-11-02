@@ -20,7 +20,7 @@ describe('Google’s contacts by their sync token', () => {
     let calls = 0
     const get = vi.fn(async (params: string[][]) => {
       calls++
-      if (Object.fromEntries(params).syncToken) throw Object.assign(new Error('Sync token is expired.'), { expired: true })
+      if (Object.fromEntries(params).syncToken) throw Object.assign(new Error('Sync token is expired.'), { status: 400, reasons: ['EXPIRED_SYNC_TOKEN'] })
       return { connections: [{ resourceName: `people/${calls}` }], nextSyncToken: 't' }
     })
     await googleList('a1', 'connections', 'connections', get)

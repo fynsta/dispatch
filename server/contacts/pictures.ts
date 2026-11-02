@@ -2,7 +2,8 @@ import { listAccounts } from '../accounts/accounts.ts'
 import type { Account } from '../accounts/accounts.ts'
 import * as addressBooks from './addressbooks.ts'
 import { onForget } from '../forget.ts'
-import { CONTACTS_SCOPE, PHOTO_SCOPE, PROFILE_SCOPE } from '../accounts/graph.ts'
+import { askGoogle, askGraph, googlePages, graphPages, lacksScope } from '../accounts/apis.ts'
+import { CONTACTS_SCOPE, graphUser, notConsented, PHOTO_SCOPE, PROFILE_SCOPE } from '../accounts/graph.ts'
 import * as log from '../log.ts'
 import { accessToken } from '../accounts/oauth.ts'
 import { t } from '../words.ts'
@@ -11,7 +12,7 @@ import type { Photo } from './vcard.ts'
 import { recordId } from './duplicates.ts'
 import type { ContactRecord, Where } from './duplicates.ts'
 import { noDetails } from './details.ts'
-import { expired, forgetChanges, googleList, graphDelta } from './changes.ts'
+import { forgetChanges, googleList, graphDelta } from './changes.ts'
 import type { ContactDetails } from './details.ts'
 import { GOOGLE_DETAILS, googleDetails, OUTLOOK_DETAILS, outlookDetails } from './contactfields.ts'
 import type { GoogleDetails } from './contactfields.ts'
@@ -245,26 +246,11 @@ const googlePeople = (account: Account) =>
 
 /** Everything a Google account knows about people: pictures, profiles, labels and records. */
 async function contacts(account: Account): Promise<GooglePeople> {
-  const token = await accessToken(account)
-  const get: (path: string, params: string[][]) => Promise<any> = async (path, params): Promise<any> => {
-    const response = await fetch(`${PEOPLE}${path}?${new URLSearchParams(params)}`, { headers: { authorization: `Bearer ${token}` } })
-    const body = await response.json().catch(() => ({}))
-    if (response.ok) return body
-    const scope = body.error?.details?.some((d: { reason?: string }) => d.reason === 'ACCESS_TOKEN_SCOPE_INSUFFICIENT')
-    throw Object.assign(new Error(body.error?.message ?? t('{name} answered {status}.', { name: 'Google', status: response.status })), { scope, expired: expired(body) })
-  }
+  const get = (path: string, params: string[][]) => askGoogle(account, `${PEOPLE}${path}?${new URLSearchParams(params)}`, { name: 'Google' })
   // A people list, read whole the first time and then only changes (changes.ts).
   const changed = (path: string, params: string[][], field: string) => googleList(account.id, path, field, (more) => get(path, [...params, ...more]))
-  const all: (path: string, params: string[][], field: string) => Promise<any[]> = async (path, params, field): Promise<any[]> => {
-    const people = []
-    let pageToken: string | undefined
-    do {
-      const page = await get(path, [...params, ['pageSize', '1000'], ...(pageToken ? [['pageToken', pageToken]] : [])])
-      people.push(...(page[field] ?? []))
-      pageToken = page.nextPageToken
-    } while (pageToken)
-    return people
-  }
+  const all = async (path: string, params: string[][], field: string) =>
+    (await googlePages((pageToken) => get(path, [...params, ['pageSize', '1000'], ...(pageToken ? [['pageToken', pageToken]] : [])]), field)).items
 
   // The first picture and profile per address win: the account's own, then a contact's, then an other contact's.
   const pictures: GooglePeople['pictures'] = new Map()
@@ -324,7 +310,7 @@ async function contacts(account: Account): Promise<GooglePeople> {
     for (const person of await changed('otherContacts', [['readMask', 'names,emailAddresses,photos,metadata'], ...sources], 'otherContacts')) add(person)
   } catch (error) {
     // Signed in before Dispatch asked for contacts, or with that permission unticked: only the account's own picture is available.
-    if (!((error as { scope?: boolean }).scope)) throw error
+    if (!lacksScope(error)) throw error
     allowed = false
     log.info('pictures: no access to contacts, only to the account’s own picture; signing in again allows it', { account: account.id })
   }
@@ -403,7 +389,7 @@ async function allowed(account: Account, scope: string, name: string, approver =
     await accessToken(account, scope)
     return true
   } catch (error) {
-    if (!/AADSTS\d+/.test((error as Error).message)) throw error
+    if (!notConsented(error)) throw error
     log.info(`pictures: no ${name} for this account, which ${approver} can allow`, { account: account.id })
     return false
   }
@@ -412,7 +398,7 @@ async function allowed(account: Account, scope: string, name: string, approver =
 async function graphPicture(account: Account, address: string): Promise<Photo | undefined> {
   const token = await accessToken(account, PHOTO_SCOPE)
   // Graph finds other people by their sign-in name, which in most organisations is their address; the account itself is "me".
-  const user = address === account.email ? 'me' : `users/${encodeURIComponent(address).replace('%40', '@')}`
+  const user = address === account.email ? 'me' : graphUser(address)
   const response = await fetch(`${GRAPH}${user}/photo/$value`, { headers: { authorization: `Bearer ${token}` } })
   // 404: no such user in the organisation, or no picture; 400: not a name Graph can look up.
   if (response.status === 404 || response.status === 400) return
@@ -425,33 +411,19 @@ async function graphPicture(account: Account, address: string): Promise<Photo | 
 
 /** The account's Outlook contacts from its Contacts folder and all folders below it, with name, organisation, title and department per address. */
 async function graphContacts(account: Account): Promise<OutlookPeople> {
-  const token = await accessToken(account, CONTACTS_SCOPE)
-  const page: (url: string) => Promise<any> = async (url): Promise<any> => {
-    const response = await fetch(url, { headers: { authorization: `Bearer ${token}`, prefer: 'odata.maxpagesize=500' } })
-    const body = await response.json().catch(() => ({}))
-    if (!response.ok) throw Object.assign(new Error(body.error?.message ?? t('{name} answered {status}.', { name: 'Microsoft', status: response.status })), { status: response.status })
-    return body
-  }
-  const all: (path: string) => Promise<any[]> = async (path): Promise<any[]> => {
-    const found = []
-    for (let url = `${GRAPH}${path}`; url; ) {
-      const body = await page(url)
-      found.push(...(body.value ?? []))
-      url = body['@odata.nextLink']
-    }
-    return found
-  }
+  const page = (url: string) => askGraph(account, url, { scope: CONTACTS_SCOPE, headers: { prefer: 'odata.maxpagesize=500' } })
+  const all = async (path: string) => (await graphPages(page, path)).items
   const fields = `id,displayName,emailAddresses,companyName,jobTitle,department,lastModifiedDateTime,${OUTLOOK_DETAILS}`
   // A folder's contacts via Graph's delta (changes.ts), which after the first read returns only changes; falls back to a
   // full listing where delta isn't supported.
   const inFolder = (id: string) =>
-    graphDelta(account.id, id, `${GRAPH}me/contactFolders/${encodeURIComponent(id)}/contacts/delta?$select=${fields}`, page).catch((error) => {
+    graphDelta(account.id, id, `me/contactFolders/${encodeURIComponent(id)}/contacts/delta?$select=${fields}`, page).catch((error) => {
       if ([400, 404, 405, 501].includes(error.status)) return all(`me/contactFolders/${encodeURIComponent(id)}/contacts?$select=${fields}&$top=500`)
       throw error
     })
   // Delta works per folder. The Contacts folder's id is its contacts' parentFolderId; without a contact there is nothing
   // to find it by, so it is listed whole, which is cheap for an empty folder.
-  const home = (await page(`${GRAPH}me/contacts?$select=parentFolderId&$top=1`)).value?.[0]?.parentFolderId
+  const home = (await page(`me/contacts?$select=parentFolderId&$top=1`)).value?.[0]?.parentFolderId
   const contacts = home ? await inFolder(home) : await all(`me/contacts?$select=${fields}&$top=500`)
   const folders = await all('me/contactFolders?$select=id&$top=100')
   for (let i = 0; i < folders.length; i++) {
@@ -487,19 +459,10 @@ async function graphContacts(account: Account): Promise<OutlookPeople> {
 
 /** A colleague from Graph: name, title, department, organisation and other addresses. */
 async function graphProfile(account: Account, address: string): Promise<Profile | undefined> {
-  const token = await accessToken(account, PROFILE_SCOPE)
   const select = '$select=displayName,jobTitle,department,companyName,mail,proxyAddresses'
-  const get: (url: string) => Promise<any> = async (url): Promise<any> => {
-    const response = await fetch(url, { headers: { authorization: `Bearer ${token}` } })
-    if (response.status === 404 || response.status === 400) return
-    const body = await response.json().catch(() => ({}))
-    if (!response.ok) throw new Error(body.error?.message ?? t('{name} answered {status}.', { name: 'Microsoft', status: response.status }))
-    return body
-  }
+  const get = (url: string) => askGraph(account, url, { scope: PROFILE_SCOPE, absent: [400, 404] })
   // As for pictures, look up by sign-in name, else by mail address, which may differ.
-  const user =
-    (await get(`${GRAPH}users/${encodeURIComponent(address).replace('%40', '@')}?${select}`)) ??
-    (await get(`${GRAPH}users?$filter=${encodeURIComponent(`mail eq '${address.replace(/'/g, "''")}'`)}&${select}`))?.value?.[0]
+  const user = (await get(`${graphUser(address)}?${select}`)) ?? (await get(`users?$filter=${encodeURIComponent(`mail eq '${address.replace(/'/g, "''")}'`)}&${select}`))?.value?.[0]
   if (!user) return
   const addresses: string[] = [user.mail, ...(user.proxyAddresses ?? []).filter((p: string) => /^smtp:/i.test(p)).map((p: string) => p.slice(5))].filter(Boolean)
   return {

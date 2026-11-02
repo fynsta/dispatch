@@ -1,20 +1,124 @@
 import { randomUUID } from 'node:crypto'
 import type { Account } from './accounts.ts'
-import { MAILBOX_SCOPES, SHARED_READ_SCOPE } from './graph.ts'
+import { graphUser, MAILBOX_SCOPES, notConsented, SHARED_READ_SCOPE } from './graph.ts'
 import { OUTLOOK_ROLES } from '../mail/foldernames.ts'
 import { accessToken, GMAIL_SETTINGS_SCOPE, hasScope } from './oauth.ts'
+import { notReached } from '../reach.ts'
 import { phrase, t } from '../words.ts'
 
-// Google's and Microsoft's own APIs, for what IMAP has no command for: mailbox settings, Gmail labels and send-as
-// addresses, and Gmail sending (over HTTPS rather than SMTP).
+// Google's and Microsoft's own APIs: every request to them, and for mail what IMAP has no command for: mailbox settings,
+// Gmail labels and send-as addresses, and Gmail sending (over HTTPS rather than SMTP).
 const GMAIL = 'https://gmail.googleapis.com/gmail/v1/users/me/'
 const GRAPH = 'https://graph.microsoft.com/v1.0/'
+const TIMEOUT = 30_000
 
 /**
  * An error for something the provider hasn't allowed the account; the UI offers to sign in again for `permission`
  * (oauth.ts). Happens for an account added before Dispatch asked for it, or one whose owner or admin left it out.
  */
 export const needsAccess =(provider: 'google' | 'microsoft', message: string, permission = 'settings') => Object.assign(new Error(t(message)), { access: provider, permission })
+
+type Asker = Pick<Account, 'id' | 'kind' | 'via'>
+
+/**
+ * A request to Google or Graph: `params` are added to the URL, null ones skipped; `body` is sent as JSON; statuses in
+ * `absent` return undefined, meaning nothing is there.
+ */
+export type Call = { method?: string; params?: Record<string, unknown>; body?: any; headers?: Record<string, string>; absent?: number[] }
+
+/** A refusal from Google or Graph: its `status`, Graph's error `code`, and Google's `reasons`. */
+export type Refusal = Error & { status: number; code?: string; reasons?: string[] }
+
+/**
+ * Requests `url` with `token`, giving up after 30 seconds, and reads the JSON answer. A DELETE of something already gone
+ * (404, 410) counts as done.
+ */
+async function answerOf(name: string, url: string, token: string, { method = 'GET', params, body, headers, absent = [] }: Call) {
+  const target = new URL(url)
+  for (const [key, value] of Object.entries(params ?? {})) if (value != null) target.searchParams.set(key, String(value))
+  const response = await fetch(target.href, {
+    method,
+    headers: { authorization: `Bearer ${token}`, ...(body && { 'content-type': 'application/json' }), ...headers },
+    body: body && JSON.stringify(body),
+    signal: AbortSignal.timeout(TIMEOUT),
+  }).catch(notReached(name))
+  const { status } = response
+  if (absent.includes(status)) return { ok: true, status, answer: undefined }
+  const answer = status === 202 || status === 204 ? {} : await response.json().catch(() => ({}))
+  if (method === 'DELETE' && (status === 404 || status === 410)) return { ok: true, status, answer: {} }
+  return { ok: response.ok, status, answer }
+}
+
+const refusal = (name: string, status: number, answer: any, more: { code?: string; reasons?: string[] }): Refusal =>
+  Object.assign(new Error(answer.error?.message ?? t('{name} answered {status}.', { name, status })), { status, ...more })
+
+// Google's reasons for a token that lacks the scope a request needs.
+const SCOPE_MISSING = ['ACCESS_TOKEN_SCOPE_INSUFFICIENT', 'insufficientPermissions']
+
+/** Whether Google refused a request because the account hasn't granted a scope. */
+export const lacksScope = (error: unknown) => Boolean((error as Partial<Refusal>).reasons?.some((reason) => SCOPE_MISSING.includes(reason)))
+
+/**
+ * Calls one of Google's APIs at `url` with the account's token and returns its JSON; `name` names the API in errors.
+ * Throws `refused()` until the account has granted what the request needs: before asking, when `scope` is given and not
+ * granted, and when Google says the token lacks a scope.
+ */
+export async function askGoogle(account: Asker, url: string, { name, scope, refused, ...call }: Call & { name: string } & ({ scope: string; refused: () => Error } | { scope?: undefined; refused?: () => Error })): Promise<any> {
+  if (scope && !(await hasScope(account, scope))) throw refused()
+  const { ok, status, answer } = await answerOf(name, url, await accessToken(account), call)
+  if (ok) return answer
+  const failed = refusal(name, status, answer, { reasons: [...(answer.error?.details ?? []), ...(answer.error?.errors ?? [])].map((detail: { reason?: string }) => detail.reason ?? '') })
+  throw refused && lacksScope(failed) ? refused() : failed
+}
+
+/** All pages of a Google listing, each fetched with `page(pageToken)`: their `field` items, and the sync token the last page returns. */
+export async function googlePages(page: (pageToken: string | undefined) => Promise<any>, field = 'items') {
+  const items: any[] = []
+  let pageToken: string | undefined
+  let syncToken: string | null = null
+  do {
+    const answer = await page(pageToken)
+    items.push(...(answer[field] ?? []))
+    pageToken = answer.nextPageToken
+    syncToken = answer.nextSyncToken ?? syncToken
+  } while (pageToken)
+  return { items, syncToken }
+}
+
+/** A token for Graph's `scope`. Until the account or its admin has consented, Microsoft refuses it; that throws `refused()` when given. */
+export const graphToken = (account: Asker, scope?: string, refused?: () => Error) =>
+  accessToken(account, scope).catch((error) => {
+    throw refused && notConsented(error) ? refused() : error
+  })
+
+/**
+ * Calls Graph at `url` (a path, or a link Graph returned) with a token for `scope` and returns its JSON. Throws `refused()`
+ * until the account has consented to the scope, and on a 401 or 403 throws `forbidden` with Graph's message (`refused()`
+ * unless given).
+ */
+export async function askGraph(account: Asker, url: string, { scope, refused, forbidden = refused, ...call }: Call & { scope?: string; refused?: () => Error; forbidden?: (said?: string) => Error } = {}): Promise<any> {
+  const { ok, status, answer } = await answerOf('Microsoft', url.startsWith('http') ? url : `${GRAPH}${url}`, await graphToken(account, scope, refused), call)
+  if (ok) return answer
+  if ((status === 401 || status === 403) && forbidden) throw forbidden(answer.error?.message)
+  throw refusal('Microsoft', status, answer, { code: answer.error?.code })
+}
+
+/** All pages of a Graph listing from `first`, each fetched with `page(url)`, up to `most` pages: their items, and the delta link the last page returns. */
+export async function graphPages(page: (url: string) => Promise<any>, first: string, most = Infinity) {
+  const items: any[] = []
+  let deltaLink: string | null = null
+  let next: string | undefined = first
+  for (let pages = 0; next && pages < most; pages++) {
+    const answer = await page(next)
+    items.push(...(answer.value ?? []))
+    next = answer['@odata.nextLink']
+    deltaLink = answer['@odata.deltaLink'] ?? deltaLink
+  }
+  return { items, deltaLink }
+}
+
+/** Graph's `path` for the account: for a shared mailbox, its own `users/<address>/` in place of the member's `me/`. */
+export const asMailbox = (account: Pick<Account, 'via' | 'email'>, path: string) => (account.via && path.startsWith('me/') ? `${graphUser(account.email)}/${path.slice(3)}` : path)
 
 const NO_GMAIL_SETTINGS = phrase('Google hasn’t allowed Dispatch to change this account’s Gmail settings.')
 const NO_MAILBOX_SETTINGS = phrase('Microsoft hasn’t allowed Dispatch to see or change this mailbox’s settings.')
@@ -24,18 +128,9 @@ const NO_SHARED = phrase('Microsoft hasn’t allowed Dispatch to open shared mai
  * Calls the Gmail API at `path` with the account's token; `body` is sent as JSON. Settings changes (`settings: true`)
  * need GMAIL_SETTINGS_SCOPE and fail with `access` set until it is granted. Returns Google's JSON.
  */
-export async function gmail(account: Account, path: string, { method = 'GET', body, settings = false }: { method?: string; body?: any; settings?: boolean } = {}): Promise<any> {
-  if (settings && !(await hasScope(account, GMAIL_SETTINGS_SCOPE))) throw needsAccess('google', NO_GMAIL_SETTINGS)
-  const response = await fetch(`${GMAIL}${path}`, {
-    method,
-    headers: { authorization: `Bearer ${await accessToken(account)}`, ...(body && { 'content-type': 'application/json' }) },
-    body: body && JSON.stringify(body),
-  })
-  if (response.status === 204) return null
-  const answer = await response.json().catch(() => ({}))
-  if (response.ok) return answer
-  if (answer.error?.details?.some((detail: { reason?: string }) => detail.reason ==='ACCESS_TOKEN_SCOPE_INSUFFICIENT')) throw needsAccess('google', NO_GMAIL_SETTINGS)
-  throw new Error(answer.error?.message ?? t('{name} answered {status}.', { name: 'Gmail', status: response.status }))
+export async function gmail(account: Account, path: string, { settings = false, ...call }: Call & { settings?: boolean } = {}): Promise<any> {
+  const refused = () => needsAccess('google', NO_GMAIL_SETTINGS)
+  return askGoogle(account, `${GMAIL}${path}`, { ...call, name: 'Gmail', refused, ...(settings && { scope: GMAIL_SETTINGS_SCOPE }) })
 }
 
 /** Gmail's thread ID for the message with Message-ID `id`; null if the account has no such message. */
@@ -75,25 +170,16 @@ export async function sendGmail(account: Account, raw: Buffer, { inReplyTo }: { 
  * scopes it fails with `access` set. For a shared mailbox, `me/` means the shared mailbox, requested through the account
  * it was added through with a token for its mail. Returns Graph's JSON.
  */
-export async function graph(account: Account, path: string, { method = 'GET', body, headers, scope = MAILBOX_SCOPES, beta = false }: { method?: string; body?: any; headers?: Record<string, string>; scope?: string; beta?: boolean } = {}): Promise<any> {
+export async function graph(account: Account, path: string, { scope = MAILBOX_SCOPES, beta = false, ...call }: Call & { scope?: string; beta?: boolean } = {}): Promise<any> {
   const shared = Boolean(account.via)
-  const token = await accessToken(account, shared ? SHARED_READ_SCOPE : scope).catch((error: Error) => {
-    // AADSTS65001: no one has consented to the scopes yet; others, such as AADSTS90094, mean only an admin can.
-    throw /AADSTS\d+/.test(error.message) ? (shared ? needsAccess('microsoft', NO_SHARED, 'shared') : needsAccess('microsoft', NO_MAILBOX_SETTINGS)) : error
+  path = asMailbox(account, path)
+  return askGraph(account, beta ? `${GRAPH.replace('/v1.0/', '/beta/')}${path}` : path, {
+    ...call,
+    scope: shared ? SHARED_READ_SCOPE : scope,
+    refused: () => (shared ? needsAccess('microsoft', NO_SHARED, 'shared') : needsAccess('microsoft', NO_MAILBOX_SETTINGS)),
+    // For a shared mailbox, an Exchange refusal comes from the organisation; signing in again can't change it.
+    forbidden: (said) => (shared ? new Error(t('Your organisation hasn’t given you access to {address}.', { address: account.email })) : needsAccess('microsoft', said ?? NO_MAILBOX_SETTINGS)),
   })
-  if (shared) path = path.replace(/^me\//, `users/${encodeURIComponent(account.email).replace('%40', '@')}/`)
-  const response = await fetch(`${beta ? GRAPH.replace('/v1.0/', '/beta/') : GRAPH}${path}`, {
-    method,
-    headers: { authorization: `Bearer ${token}`, ...(body && { 'content-type': 'application/json' }), ...headers },
-    body: body && JSON.stringify(body),
-  })
-  if (response.status === 204) return null
-  const answer = await response.json().catch(() => ({}))
-  if (response.ok) return answer
-  // For a shared mailbox, an Exchange refusal comes from the organisation; signing in again can't change it.
-  if (response.status === 403 && shared) throw new Error(t('Your organisation hasn’t given you access to {address}.', { address: account.email }))
-  if (response.status === 403) throw needsAccess('microsoft', answer.error?.message ?? NO_MAILBOX_SETTINGS)
-  throw new Error(answer.error?.message ?? t('{name} answered {status}.', { name: 'Microsoft', status: response.status }))
 }
 
 /** The account's messages with Message-ID `messageId`, in `folder` (a Graph ID or well-known name such as `junkemail`) or anywhere, with the fields in `select`; other `options` go to graph(). */
@@ -119,17 +205,13 @@ export async function graphFolders(account: Account, { fresh = false } = {}): Pr
   const byId: Map<string, string> = new Map()
   const inbox = await graph(account, 'me/mailFolders/inbox?$select=id')
   const walk = async (path: string, parentPaths: string[]): Promise<void> => {
-    let next = `${path}?$top=250&$select=id,displayName,childFolderCount`
-    while (next) {
-      const page = await graph(account, next.replace('https://graph.microsoft.com/v1.0/', ''))
-      for (const mailFolder of page.value ?? []) {
-        // Outlook's IMAP names the inbox INBOX, and its subfolders either under INBOX or under the inbox's own name.
-        const own = mailFolder.id === inbox.id ? ['INBOX'] : parentPaths.map((parent) => (parent ? `${parent}/${mailFolder.displayName}` : mailFolder.displayName))
-        own.forEach((path) => byPath.set(path.toLowerCase(), mailFolder.id))
-        byId.set(mailFolder.id, own[0])
-        if (mailFolder.childFolderCount) await walk(`me/mailFolders/${mailFolder.id}/childFolders`, mailFolder.id === inbox.id ? ['INBOX', mailFolder.displayName] : own)
-      }
-      next = page['@odata.nextLink']
+    const { items } = await graphPages((url) => graph(account, url), `${path}?$top=250&$select=id,displayName,childFolderCount`)
+    for (const mailFolder of items) {
+      // Outlook's IMAP names the inbox INBOX, and its subfolders either under INBOX or under the inbox's own name.
+      const own = mailFolder.id === inbox.id ? ['INBOX'] : parentPaths.map((parent) => (parent ? `${parent}/${mailFolder.displayName}` : mailFolder.displayName))
+      own.forEach((path) => byPath.set(path.toLowerCase(), mailFolder.id))
+      byId.set(mailFolder.id, own[0])
+      if (mailFolder.childFolderCount) await walk(`me/mailFolders/${mailFolder.id}/childFolders`, mailFolder.id === inbox.id ? ['INBOX', mailFolder.displayName] : own)
     }
   }
   await walk('me/mailFolders', [''])

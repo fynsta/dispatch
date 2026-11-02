@@ -1,3 +1,6 @@
+import { googlePages, graphPages } from '../accounts/apis.ts'
+import type { Refusal } from '../accounts/apis.ts'
+
 /*
  * Incremental reads of an account's contacts (used by pictures.ts): Google's People API with a sync token, Microsoft Graph
  * with a delta link per contact folder. The items and token are cached per account and list. A token the provider no longer
@@ -13,32 +16,27 @@ export function forgetChanges(accountId: string) {
   for (const key of kept.keys()) if (key.split(' ')[0] === accountId) kept.delete(key)
 }
 
-/** Whether a Google error body says the sync token is expired. */
-export const expired = (body: { error?: { message?: string; details?: { reason?: string }[] } }) =>
-  Boolean(body.error?.details?.some((d) => d.reason === 'EXPIRED_SYNC_TOKEN') || /sync token/i.test(body.error?.message ?? ''))
+/** Whether Google refused a sync token as expired. */
+const expired = (error: unknown) => Boolean((error as Partial<Refusal>).reasons?.includes('EXPIRED_SYNC_TOKEN') || /sync token/i.test((error as Error).message ?? ''))
 
 /**
  * A complete People API list (`people/me/connections`, `otherContacts`), fetched page by page with `get(params)` and kept
- * current via the sync token; deleted people are removed. `get` throws with `expired` set when Google rejects the token.
+ * current via the sync token; deleted people are removed.
  */
 export async function googleList(accountId: string, list: string, field: string, get: (params: string[][]) => Promise<any>): Promise<any[]> {
   const key = `${accountId} ${list}`
   const was = kept.get(key)
   const items: Map<string, any> = new Map(was?.items)
   let token: string | null = null
-  let pageToken: string | undefined
   try {
-    do {
-      const page = await get([...(was ? [['syncToken', was.token]] : [['requestSyncToken', 'true']]), ['pageSize', '1000'], ...(pageToken ? [['pageToken', pageToken]] : [])])
-      for (const person of page[field] ?? []) {
-        if (person.metadata?.deleted) items.delete(person.resourceName)
-        else items.set(person.resourceName ?? `#${items.size}`, person)
-      }
-      pageToken = page.nextPageToken
-      token = page.nextSyncToken ?? token
-    } while (pageToken)
+    const read = await googlePages((pageToken) => get([...(was ? [['syncToken', was.token]] : [['requestSyncToken', 'true']]), ['pageSize', '1000'], ...(pageToken ? [['pageToken', pageToken]] : [])]), field)
+    for (const person of read.items) {
+      if (person.metadata?.deleted) items.delete(person.resourceName)
+      else items.set(person.resourceName ?? `#${items.size}`, person)
+    }
+    token = read.syncToken
   } catch (error) {
-    if (was && (error as { expired?: boolean }).expired) {
+    if (was && expired(error)) {
       kept.delete(key)
       return googleList(accountId, list, field, get)
     }
@@ -57,18 +55,14 @@ export async function graphDelta(accountId: string, folder: string, first: strin
   const key = `${accountId} ${folder}`
   const was = kept.get(key)
   const items: Map<string, any> = new Map(was?.items)
-  let url: string | undefined = was?.token ?? first
   let link: string | null = null
   try {
-    while (url) {
-      const page = await get(url)
-      for (const contact of page.value ?? []) {
-        if (contact['@removed']) items.delete(contact.id)
-        else items.set(contact.id, contact)
-      }
-      url = page['@odata.nextLink']
-      link = page['@odata.deltaLink'] ?? link
+    const read = await graphPages(get, was?.token ?? first)
+    for (const contact of read.items) {
+      if (contact['@removed']) items.delete(contact.id)
+      else items.set(contact.id, contact)
     }
+    link = read.deltaLink
   } catch (error) {
     if (was && (error as { status?: number }).status === 410) {
       kept.delete(key)

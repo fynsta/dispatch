@@ -39,13 +39,22 @@ export const FILES_SCOPE = 'https://graph.microsoft.com/Files.Read.All'
 export const UPLOAD_SCOPE = 'https://graph.microsoft.com/Files.ReadWrite'
 
 /**
+ * Whether `error` is Microsoft refusing a token for scopes not granted yet: AADSTS65001 when no one has consented to them,
+ * others, such as AADSTS90094, when only an admin can.
+ */
+export const notConsented = (error: unknown) => /AADSTS\d+/.test((error as Error)?.message ?? '')
+
+/** Graph's path for a user other than the signed-in one, by address: `users/<address>`. */
+export const graphUser = (address: string) => `users/${encodeURIComponent(address).replace('%40', '@')}`
+
+/**
  * Sends `raw` MIME from the signed-in mailbox, or with `shared` from that shared mailbox. Graph reads the recipients (Bcc
  * included) from the headers and files a copy in Sent Items of the sending mailbox. A From of another mailbox goes out as
  * that mailbox where Exchange gives the user Send As or Send on Behalf rights; the copy then lands in the user's own
  * Sent Items.
  */
 export async function sendMime(token: string, raw: Buffer, shared?: string) {
-  const from = shared ? `users/${encodeURIComponent(shared).replace('%40', '@')}` : 'me'
+  const from = shared ? graphUser(shared) : 'me'
   const response = await fetch(`https://graph.microsoft.com/v1.0/${from}/sendMail`, {
     method: 'POST',
     headers: { authorization: `Bearer ${token}`, 'content-type': 'text/plain' },
