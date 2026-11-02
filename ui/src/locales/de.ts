@@ -73,6 +73,7 @@ import When from './de/When'
 import Writing from './de/Writing'
 import Api from './de/api'
 import Calendar from './de/calendar'
+import Zones from './de/zones'
 import Drafts from './de/drafts'
 import Folders from './de/folders'
 import Keys from './de/keys'
@@ -161,6 +162,7 @@ export const TABLES: Record<string, Record<string, string>> = {
   Writing: Writing,
   api: Api,
   calendar: Calendar,
+  zones: Zones,
   drafts: Drafts,
   folders: Folders,
   keys: Keys,

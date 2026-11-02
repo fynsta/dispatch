@@ -3,7 +3,10 @@ import { useEffect, useState, type CSSProperties, type MouseEvent, type ReactNod
 import { withAll } from './Contacts'
 import { ContactFacts } from './ContactFacts'
 import { AllowAccess } from '../settings/Access'
-import { displayName, type Account, type Person, type PersonFile, type PersonInfo, type Summary } from '../api'
+import { displayName, type Account, type Person, type PersonFile, type PersonInfo, type Summary, type Whereabouts } from '../api'
+import { placeName, wallOf } from '../calendar/calendar'
+import { placed, useZones, whyThere } from '../calendar/zones'
+import { ZonePicker } from '../calendar/ZonePicker'
 import { groupKind } from './groups'
 import { shortDate } from '../mail/MessageList'
 import { Avatar } from '../components/Avatar'
@@ -85,6 +88,9 @@ export function PersonPanel({ person, people, info, rows, accounts, isOwn, selec
   const work = [info?.title, info?.organization ?? info?.department].filter(Boolean).join(' · ')
   // A group address works nowhere and lives in no time zone.
   const place = group ? '' : work || info?.domain
+  // Nor does mail from a list or a machine.
+  const { picked } = useZones()
+  const where = info && !info.bulk && !group ? placed(picked, info.address, info.whereabouts) : null
   const conversations = rows.filter((r) => r.kind === 'conversation')
   const files = rows.filter((r) => r.kind === 'file')
   const shown = people.slice(0, PEOPLE)
@@ -177,7 +183,7 @@ export function PersonPanel({ person, people, info, rows, accounts, isOwn, selec
         </div>
       )}
 
-      {(place || group || (info?.zone && !info.bulk) || (info && (info.addresses.length > 0 || info.count > 0 || info.details))) && (
+      {(place || group || where || (info && (info.addresses.length > 0 || info.count > 0 || info.details))) && (
         <dl className="person-facts">
           {group && (
             <div>
@@ -213,7 +219,7 @@ export function PersonPanel({ person, people, info, rows, accounts, isOwn, selec
               <dd className="org">{place}</dd>
             </div>
           )}
-          {info?.zone && !info.bulk && !group && <TheirTime zone={info.zone} since={info.zoneAt} />}
+          {info && where && <TheirTime info={info} where={where} />}
           {info && info.addresses.length > 0 && (
             <div>
               <dt aria-label={t('Their addresses')}>
@@ -349,37 +355,49 @@ export function PersonPanel({ person, people, info, rows, accounts, isOwn, selec
   )
 }
 
-/** The time where they are, by the offset their last message gave, while it isn't yours; it moves on with the clock. */
-function TheirTime({ zone, since }: { zone: string; since: string | null }) {
+/**
+ * The time where they are, while it isn't yours: where Dispatch guesses they are (`info.whereabouts`), or picked; it moves
+ * on with the clock, says in its tooltip what says they are there, and picks their zone.
+ */
+function TheirTime({ info, where }: { info: PersonInfo; where: Whereabouts }) {
+  const { pick } = useZones()
   const [now, setNow] = useState(() => new Date())
   useEffect(() => {
     const timer = setInterval(() => setNow(new Date()), 15_000)
     return () => clearInterval(timer)
   }, [])
-  const time = theirTime(zone, now, since)
+  const time = theirTime(where.zone, now)
   if (!time) return null
+  const name = info.name || info.address
   return (
-    <div title={t('By the time zone of their last message, UTC{offset}', { offset: `${zone.slice(0, 3)}:${zone.slice(3)}` })}>
+    <div>
       <dt aria-label={t('Their time')}>
         <Clock size={15} />
       </dt>
-      <dd className="their-time">{t('{time} for them', { time })}</dd>
+      <dd className="their-time">
+        <ZonePicker
+          className="their-time-pick"
+          label={t('Time zone of {name}', { name })}
+          value={where.zone}
+          title={`${placeName(where, now)}\n${whyThere(where)}`}
+          onChange={(zone) => pick(info.address, zone === info.whereabouts?.zone ? null : zone)}
+        >
+          {t('{time} for them', { time })}
+        </ZonePicker>
+      </dd>
     </div>
   )
 }
 
 /**
- * What the clock says for someone at `zone` ("+0200") when it is `now` here: "16:40", "02:10 tomorrow"; null where their
- * offset is the same as yours now, or was yours when `since`, the day they wrote, came: someone where you are keeps your
- * time when the clocks change, whatever their last message said.
+ * What the clock says in `zone` when it is `now` here: "16:40", "02:10 tomorrow"; null where it says what yours does.
  */
-export function theirTime(zone: string, now: Date, since?: string | null) {
-  const offset = (zone[0] === '-' ? -1 : 1) * (Number(zone.slice(1, 3)) * 60 + Number(zone.slice(3, 5)))
-  if (Number.isNaN(offset) || offset === -now.getTimezoneOffset() || (since && offset === -new Date(since).getTimezoneOffset())) return null
-  // Their wall clock, read off a date shifted by their offset as if it were UTC.
-  const there = new Date(now.getTime() + offset * 60_000)
-  const time = clock(new Date(there.getUTCFullYear(), there.getUTCMonth(), there.getUTCDate(), there.getUTCHours(), there.getUTCMinutes()))
-  const days = Math.round((Date.UTC(there.getUTCFullYear(), there.getUTCMonth(), there.getUTCDate()) - Date.UTC(now.getFullYear(), now.getMonth(), now.getDate())) / 86_400_000)
+export function theirTime(zone: string, now: Date) {
+  const there = wallOf(now, zone)
+  const mine = wallOf(now)
+  if (there.date === mine.date && there.time === mine.time) return null
+  const time = clock(new Date(`${there.date}T${there.time}:00`))
+  const days = Math.round((Date.parse(there.date) - Date.parse(mine.date)) / 86_400_000)
   return days > 0 ? t('{time} tomorrow', { time }) : days < 0 ? t('{time} yesterday', { time }) : time
 }
 

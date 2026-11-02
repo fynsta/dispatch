@@ -183,8 +183,6 @@ export type Routes = {
   'GET /api/free-times': { query: { start: string; end: string; uid?: string }; answer: { start: string; end: string }[] }
   // When the user and an event's guests are busy in the week from its day, and when all are free (see freebusy.js).
   'POST /api/free-busy': { body: { calendar: string; guests: string[]; start: string; end: string; uid?: string }; answer: FreeBusy }
-  // The zone each of `guests` (addresses, comma-separated) seems to be in, by lowercased address, from the events they organize (see zones.js).
-  'GET /api/guest-zones': { query: { guests: string }; answer: Record<string, string> }
   // What is busy from `start` to `end`, but the event `uid`.
   'GET /api/clashes': { query: { start: string; end: string; uid?: string }; answer: Occurrence[] }
   'GET /api/calendars/writable': { answer: CalendarInfo[] }

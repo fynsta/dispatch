@@ -104,8 +104,8 @@ export type Settings = {
   calendarDeclinedHidden?: boolean
   /** A second time zone the week's hours show beside this Mac's, an IANA name: Settings → Calendars. None unless set. */
   calendarZone?: string
-  /** The zone each guest is in, by lowercased address, as the event editor and a proposed new time show their local time; chosen there, as no provider keeps one for a contact. */
-  guestZones?: Record<string, string>
+  /** The zone picked for each person, by lowercased address, for the time it is where they are: in the event editor, a proposed new time and the person panel. It outweighs what Dispatch guesses (server/contacts/zones.js); no provider keeps one for a contact. */
+  peopleZones?: Record<string, string>
   /** Whether Tasks show, in the rail and the palette: Settings → Sections. On unless turned off. */
   tasks?: boolean
   people?: boolean

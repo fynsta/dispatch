@@ -51,8 +51,7 @@ const annaInfo: PersonInfo = {
     { name: 'numbers.xlsx', size: 2048, type: 'application/vnd.ms-excel', date: day(10), fromYou: false, message: plan[0] },
     { name: 'plan.pdf', size: 4096, type: 'application/pdf', date: day(2), fromYou: false, message: older },
   ],
-  zone: '-0400',
-  zoneAt: '2026-10-20T10:00:00.000Z',
+  whereabouts: { zone: 'America/New_York', by: 'mail' },
   syncing: false,
 }
 const nobody = (address: string): PersonInfo => ({
@@ -76,7 +75,7 @@ describe('a group address in the panel', () => {
       <PersonPanel
         person={team}
         people={[team]}
-        info={{ ...nobody('team@example.com'), name: 'Team', zone: '+0200', domain: 'example.com', group }}
+        info={{ ...nobody('team@example.com'), name: 'Team', whereabouts: { zone: 'Europe/Athens', by: 'mail' }, domain: 'example.com', group }}
         rows={[]}
         accounts={[me]}
         isOwn={(p) => p.address === self.address}
@@ -165,28 +164,22 @@ describe('the person panel', () => {
     expect(panel()!.querySelector('.numbers')!.textContent).toMatch(/^42 messages since March 2024/)
     expect([...panel()!.querySelectorAll('.entry .title')].map((t) => t.textContent)).toEqual(['Re: Offsite', 'plan.pdf'])
     expect(panel()!.querySelector('.entry .gist')!.textContent).toBe('You: About message ' + sent.uid)
-    expect(panel()!.querySelector('.their-time')!.textContent).toMatch(/^\d?\d:\d\d( [AP]M)?( tomorrow| yesterday)? for them$/)
+    expect(panel()!.querySelector('.their-time .event-zone-name')!.textContent).toMatch(/^\d?\d:\d\d( [AP]M)?( tomorrow| yesterday)? for them$/)
+    // Their mail gives their clock, not where it is: the tooltip names its offset, and says so.
+    expect(panel()!.querySelector('.their-time .zone-pick')!.getAttribute('title')).toMatch(/^UTC−[45]\nBy when their mail was sent$/)
   })
 
-  it('says what the clock says where they are, by their last message’s offset, while it isn’t yours', () => {
+  it('says what the clock says in their zone, while it isn’t what yours says', () => {
     // 16:40 in Berlin, in summer time. The time reads as the app's clock does.
     const at = (h: number, m: number) => clock(new Date(2026, 0, 1, h, m))
     const now = new Date('2026-07-01T14:40:00Z')
-    expect(theirTime('-0400', now)).toBe(at(10, 40))
-    expect(theirTime('+0530', now)).toBe(at(20, 10))
-    expect(theirTime('+0200', now)).toBeNull()
-    expect(theirTime('+1000', new Date('2026-07-01T20:00:00Z'))).toBe(`${at(6, 0)} tomorrow`)
+    expect(theirTime('America/New_York', now)).toBe(at(10, 40))
+    expect(theirTime('Asia/Kolkata', now)).toBe(at(20, 10))
+    expect(theirTime('Europe/Paris', now)).toBeNull()
+    expect(theirTime('Australia/Brisbane', new Date('2026-07-01T20:00:00Z'))).toBe(`${at(6, 0)} tomorrow`)
     // 01:30 on the 2nd in Berlin is still the 1st in California.
-    expect(theirTime('-0700', new Date('2026-07-01T23:30:00Z'))).toBe(`${at(16, 30)} yesterday`)
-    expect(theirTime('-0700', new Date('2026-07-01T20:30:00Z'))).toBe(at(13, 30))
-  })
-
-  it('says nothing for someone whose last message gave the offset this Mac had then, as the clocks have changed since', () => {
-    // Berlin went to winter time on the 25th of October 2026: a message of September said +0200, as Berlin did.
-    const now = new Date('2026-10-25T11:00:00Z')
-    expect(theirTime('+0200', now)).not.toBeNull()
-    expect(theirTime('+0200', now, '2026-09-10T10:00:00.000Z')).toBeNull()
-    expect(theirTime('-0400', now, '2026-09-10T10:00:00.000Z')).not.toBeNull()
+    expect(theirTime('America/Los_Angeles', new Date('2026-07-01T23:30:00Z'))).toBe(`${at(16, 30)} yesterday`)
+    expect(theirTime('America/Los_Angeles', new Date('2026-07-01T20:30:00Z'))).toBe(at(13, 30))
   })
 
   it('goes through the people in the conversation with [ and ], and follows N and P', async () => {

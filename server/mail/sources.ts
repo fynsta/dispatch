@@ -19,6 +19,9 @@ import { trainsIn } from '../bookings/trains.ts'
 import { passesOf } from '../bookings/passes.ts'
 import { occurrenceUid, readInvite, inviteText } from '../calendar/invite.ts'
 import { proposalOf } from '../calendar/proposals.ts'
+import { organizerZone } from '../calendar/zones.ts'
+import { calendarOf } from '../calendar/ical.ts'
+import { learnZone } from '../contacts/learnt-zones.ts'
 import { meetingOf } from './meetingmail.ts'
 import { bounceOf, isOriginal, isReport } from './bounce.ts'
 import { isReceiptPart, receiptAsked, receiptOf } from './receipts.ts'
@@ -518,6 +521,13 @@ async function find(account: MailAccount, path: string, q: string, deep?: boolea
   }
 }
 
+/** Keeps the zone an invitation's organizer gave its time in, for where they are (zones.js), unless they are `mine`. */
+function learnOrganizer(ics: string, mine: string[]) {
+  const { events = [], zones = [] } = calendarOf(ics) ?? {}
+  const found = events[0] && organizerZone(events[0], zones)
+  if (found && !mine.includes(found.address)) learnZone(found.address, 'meetings', found.zone, found.at)
+}
+
 const ANSWERED = ['accepted', 'tentative', 'declined']
 const isAnswer = (a: unknown): a is Rsvp => ANSWERED.includes(a as string)
 
@@ -530,6 +540,7 @@ export function inviteOf(account: MailAccount, parsed: Pick<Parsed, 'attachments
   const ics = inviteText(parsed.attachments)
   const read = ics && readInvite(ics)
   if (!read) return null
+  learnOrganizer(ics, addressesOf(account))
   const occurrence = occurrenceUid(ics)
   const invite = occurrence && calendars.answerOf(account.id, occurrence) ? { ...read, uid: occurrence } : read
   const saved = answers()[`${account.id} ${invite.uid}`]

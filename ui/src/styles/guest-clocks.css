@@ -3,7 +3,6 @@
  * the organizer; or a globe, on the chip as it is pointed at, for one in the event's zone. Each picks their zone.
  */
 .guest-clock {
-  position: relative;
   display: inline-flex;
   align-items: center;
   margin-left: 5px;
@@ -12,25 +11,12 @@
   color: var(--muted);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
-  cursor: pointer;
 }
 
 .guest-clock:hover,
 .guest-clock:has(select:focus-visible) {
   background: var(--line);
   color: var(--fg);
-}
-
-.guest-clock:has(select:focus-visible) {
-  box-shadow: 0 0 0 3px var(--accent-ring);
-}
-
-.guest-clock select {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  opacity: 0;
-  cursor: pointer;
 }
 
 /* Outside the hours people are up. */

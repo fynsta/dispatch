@@ -1,18 +1,18 @@
 import { needsAccess } from '../accounts/apis.ts'
 import { CALENDAR_SCOPE, SHARED_CALENDAR_SCOPE } from '../accounts/graph.ts'
-import { windowsZones } from './data/windows-zones.js'
 import { NO_ALARM, timeLine as zonedLine } from './events.ts'
 import { addressesOf } from '../accounts/identities.ts'
 import * as log from '../log.ts'
 import { htmlToText } from '../mail/format.ts'
 import { escapeHtml } from '../mail/markdown.ts'
-import { attachLine, calendarOf, cn, DAY, escapeText, fold, instantOf, knownZone, stamp, text, wallIn, wallMs } from './ical.ts'
+import { attachLine, calendarOf, cn, DAY, escapeText, fold, ianaZone, instantOf, knownZone, stamp, text, wallIn, wallMs } from './ical.ts'
 import { accessToken } from '../accounts/oauth.ts'
 import { isPersonalMicrosoft } from '../accounts/discover.ts'
 import { movedRule, parseRule } from './recur.ts'
 import { ruleParts } from './rrule.ts'
 import { notReached } from '../reach.ts'
 import { phrase, t } from '../words.ts'
+import { learnZone } from '../contacts/learnt-zones.ts'
 
 /*
  * The calendars of Microsoft accounts, through Microsoft Graph with a token for CALENDAR_SCOPE of their own, so that the
@@ -132,6 +132,7 @@ const SCHEDULES = 20
 /**
  * When each of `addresses` is busy from `from` to `to` (ISO instants): { [address]: [{ start, end }] }, or null for
  * someone whose calendar Exchange won't show, as anyone's outside the organisation. A personal account sees no one's.
+ * The zone each one's working hours are in is kept, for where they are (zones.js).
  */
 export async function busy(account: CalendarAccount, addresses: string[], from: string, to: string): Promise<Record<string, import('../api/calendar.js').Span[] | null>> {
   if (isPersonalMicrosoft(account.email)) return Object.fromEntries(addresses.map((a) => [a, null]))
@@ -142,6 +143,9 @@ export async function busy(account: CalendarAccount, addresses: string[], from: 
       body: { schedules: addresses.slice(i, i + SCHEDULES), startTime: toGraph(from), endTime: toGraph(to) },
     })
     for (const s of value) {
+      // The zone their working hours are in, which their mailbox is set to: where they are, as Exchange knows it.
+      const zone = ianaZone(s.workingHours?.timeZone?.name)
+      if (zone && !s.error) learnZone(s.scheduleId, 'outlook', zone)
       found[s.scheduleId.toLowerCase()] = s.error
         ? null
         : (s.scheduleItems ?? []).filter((item: Json) => TAKEN.has(item.status)).map((item: Json) => ({ start: fromGraph(item.start), end: fromGraph(item.end) }))
@@ -286,8 +290,6 @@ function valueOf(time: Json, allDay: boolean) {
   return { params: '', value: stamp(new Date(at)) }
 }
 
-/** The IANA zone of one Outlook names, as "Europe/Berlin" or "W. Europe Standard Time"; null for one not known. */
-const zoneOf = (name: string) => (knownZone(name) ? name : ((windowsZones as Record<string, string>)[name] ?? null))
 
 /**
  * An occurrence from Graph as a calendar of one VEVENT; one of a series names, as its RECURRENCE-ID, when it would have started.
@@ -296,7 +298,7 @@ function icsOf(account: CalendarAccount, event: Json, files: EventFile[] = []) {
   const start = valueOf(event.start, event.isAllDay)
   const end = valueOf(event.end, event.isAllDay)
   const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Dispatch//Microsoft Graph//EN', 'BEGIN:VEVENT', `UID:${event.iCalUId ?? event.id}`, `DTSTAMP:${stamp(new Date(event.lastModifiedDateTime ?? Date.now()))}`]
-  const zoned = (name: string, time: Json, zone: string) => zonedLine(name, fromGraph(time), { zone: zoneOf(zone) })
+  const zoned = (name: string, time: Json, zone: string) => zonedLine(name, fromGraph(time), { zone: ianaZone(zone) })
   if (start) lines.push(event.isAllDay ? `DTSTART${start.params}:${start.value}` : zoned('DTSTART', event.start, event.originalStartTimeZone))
   if (end) lines.push(event.isAllDay ? `DTEND${end.params}:${end.value}` : zoned('DTEND', event.end, event.originalEndTimeZone))
   if (event.type === 'occurrence' || event.type === 'exception') {

@@ -213,15 +213,16 @@ describe('a person, as the panel shows them', () => {
     expect(await personOf('anna@acme.de')).toMatchObject({ name: 'Anna Weber', addresses: ['anna@weber.de'] })
   })
 
-  it('gives their offset from UTC as their newest message that has one gave it, not yours', async () => {
+  it('gives where they seem to be, by their mail’s offsets from UTC, not yours', async () => {
     cache.put(work.id, 'INBOX', [
       record({ date: '2026-10-20T10:00:00.000Z', zone: '' }),
       record({ date: '2026-10-10T10:00:00.000Z', zone: '-0400' }),
       record({ date: '2026-09-10T10:00:00.000Z', zone: '+0200' }),
     ])
     cache.put(work.id, 'Sent', [record({ date: '2026-10-21T10:00:00.000Z', from: { address: 'me@work.example' }, to: [{ address: 'anna@acme.de' }], zone: '+0100' })])
-    expect(await personOf('anna@acme.de')).toMatchObject({ zone: '-0400', zoneAt: '2026-10-10T10:00:00.000Z' })
-    expect((await personOf('ben@acme.de')).zone).toBeNull()
+    // Sent from two zones, the newest says where they are: -0400 in October is New York's.
+    expect(await personOf('anna@acme.de')).toMatchObject({ whereabouts: { zone: 'America/New_York', by: 'mail' } })
+    expect((await personOf('ben@acme.de')).whereabouts).toBeNull()
   })
 
   it('knows a list or a machine by its mail, and that the copy may not have everything yet', async () => {

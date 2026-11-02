@@ -61,7 +61,7 @@ Server and UI have a folder per area, under `server/` and `ui/src/`:
 - `compose/` (UI): the composer, its editor, drafts, addresses.
 - `accounts/` (server): accounts, signing in to Google and Microsoft, their APIs, send-as addresses.
 - `calendar/`: calendars, iCalendar, invitations, availability and booking; `freebusy.ts` when an event's guests are
-  busy, which the editor shows in `GuestTimes.tsx`, and `zones.ts` the zone a guest seems to be in, from the events they organize; `calendars.ts` is the area's API, which fetches the calendars and
+  busy, which the editor shows in `GuestTimes.tsx`, and `zones.ts` the zone of the events someone organizes; `calendars.ts` is the area's API, which fetches the calendars and
   answers what else asks of them; `sources.ts` says where calendars come from and how each kind writes, `copy.ts` keeps
   their copy in calendars.db (its occurrences, IDs and reminders); `writing.ts` changes events in the copy
   first and queues them for their server, `reading.ts` reads an event, its meeting link and search from it; `rrule.ts`
@@ -82,7 +82,7 @@ Server and UI have a folder per area, under `server/` and `ui/src/`:
 - `contacts/` (server), `people/` (UI): address books, CardDAV, LDAP, the person panel, groups; `writing.ts` queues
   blocking, saving, editing and groups for their accounts, behind what the windows show at once. `person.ts` says who
   someone is and whom you owe an answer; `save-contact.ts` writes contacts and Google's labels, `vcard.ts` CardDAV's
-  cards. `details.ts` is what a contact holds besides (phone numbers, postal addresses, birthday, websites, a note) and
+  cards. `zones.ts` is where someone seems to be, the best guess from what Dispatch learns of them (`learnt-zones.ts` keeps what Exchange and invitations say), for their time in the event editor and the person panel. `details.ts` is what a contact holds besides (phone numbers, postal addresses, birthday, websites, a note) and
   its rules, for the server and the UI alike; `contactfields.ts` reads and writes them as Google and Outlook keep them.
   In the UI, `app/usePeople.tsx` holds People's state and keys, `app/useGroups.ts` what changes groups, and `people/` the
   list, the panel and its parts in People (`PersonInPeople.tsx`, `PeoplePicked.tsx`, `EditContact.tsx` with

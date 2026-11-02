@@ -252,6 +252,13 @@ export function hourIn(at: Date, zone: string) {
   return new Intl.DateTimeFormat(locale(), { hour: 'numeric', ...(!whole && { minute: '2-digit' }), timeZone: zone }).format(at)
 }
 
+/** A zone's offset from UTC at an instant, as a clock's name: "UTC+9", "UTC−3:30", "UTC". */
+export const offsetName = (at: Date, zone: string) =>
+  (new Intl.DateTimeFormat('en-US', { timeZone: zone, timeZoneName: 'shortOffset' }).formatToParts(at).find((p) => p.type === 'timeZoneName')?.value ?? 'GMT').replace('GMT', 'UTC').replace('-', '−')
+
+/** Where someone is, by the city of their zone; by its offset where only their mail's times say, which give no place. */
+export const placeName = (where: { zone: string; by: string }, at: Date) => (where.by === 'mail' ? offsetName(at, where.zone) : zoneName(where.zone))
+
 /** What a meeting link joins, by where it goes: "Google Meet", "Zoom", "Teams"…, or "the meeting". */
 export function meetingName(url: string) {
   let host = ''

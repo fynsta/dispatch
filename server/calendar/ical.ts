@@ -4,6 +4,7 @@
  */
 
 import { createHash } from 'node:crypto'
+import { windowsZones } from './data/windows-zones.js'
 import { ruleOfParts, ruleParts } from './rrule.ts'
 
 const DAYS = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA']
@@ -443,6 +444,9 @@ export function wallIn(instant: number | string | Date, zone: string) {
 
 /** Whether the system knows an IANA zone. */
 export const knownZone = (zone: string | null | undefined) => Boolean(zone) && wallIn(0, (zone as string)) != null
+
+/** The IANA zone a TZID or Outlook names, as "Europe/Berlin" or "W. Europe Standard Time"; null for one not known. */
+export const ianaZone = (name: string | null | undefined) => (!name ? null : knownZone(name) ? name : ((windowsZones as Record<string, string>)[name] ?? null))
 
 const offsetText = (ms: number) => {
   const minutes = Math.round(Math.abs(ms) / 60_000)

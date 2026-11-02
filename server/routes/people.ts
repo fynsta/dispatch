@@ -4,6 +4,7 @@ import * as addressBooks from '../contacts/addressbooks.ts'
 import { block, unblock } from '../mail/block.ts'
 import * as mail from '../mail/mail.ts'
 import { contactsOf, personOf, suggestionsOf } from '../contacts/person.ts'
+import { whereabouts } from '../contacts/zones.ts'
 import { mark } from '../contacts/no-answer.ts'
 import { changeGroup, changeLabel, contactGroups, groupAddresses, groupMembers, newGroup } from '../contacts/groups.ts'
 import * as pictures from '../contacts/pictures.ts'
@@ -45,6 +46,8 @@ export function peopleRoutes(app: import('../api/people.js').App, { broadcast }:
   })
 
   // Who someone is and what you have to do with each other, for the person panel; see person.js.
+  app.get('/api/people/zones', (req, res) => res.json(whereabouts(String(req.query.people ?? '').split(',').filter((a) => a.includes('@')))))
+
   app.get('/api/person', async (req, res) => {
     const address = String(req.query.address ?? '')
     if (!address.includes('@')) return res.status(400).json({ error: t('That is no address.') })

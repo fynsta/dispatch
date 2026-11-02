@@ -77,15 +77,18 @@ export type PersonInfo = {
   /** Newest first, each by its newest message, with what the reader finds it by. */
   conversations: { latest: Summary; count: number; threadId: string | null; ids: string[] }[]
   files: PersonFile[]
-  /** Their offset from UTC, "+0200", as their newest message that gives one gave it; for the time where they are. */
-  zone: string | null
-  /** When that message was sent. */
-  zoneAt: string | null
+  /** Where they seem to be, for the time it is there (see zones.js). */
+  whereabouts: Whereabouts | null
   /** Until every account's inbox is in the copy on this Mac, there may be more. */
   syncing: boolean
   /** For a group address: what it is, how many and who are in it, whether you are; `allow`, the account an admin may let read its members. */
   group?: { kind: GroupAddress['kind']; size: number | null; members: { name: string; address: string }[] | null; you: boolean | null; allow?: string } | null
 }
+/**
+ * Where someone seems to be, a zone, and what says so: a zone you picked for them, the one their Outlook's working hours
+ * are in, the meetings they organize, or the times their mail was sent at, which give their clock but not where it is.
+ */
+export type Whereabouts = { zone: string; by: 'you' | 'outlook' | 'meetings' | 'mail' }
 /** Someone you have mail with, or a contact saved in Google, as /api/people lists them for Contacts. */
 export type Correspondent = {
   /** The address they last wrote from or were written to at; a saved contact's others follow in `addresses`. */
@@ -121,6 +124,8 @@ export type Routes = {
   // The picture, or Google's address of it; 404 for none.
   'GET /api/picture': { query: { address: string }; answer: Elsewhere }
   'GET /api/person': { query: { address: string }; answer: PersonInfo }
+  // Where each of `people` (addresses, comma-separated) seems to be, by lowercased address; those nothing says anything of are left out.
+  'GET /api/people/zones': { query: { people: string }; answer: Record<string, Whereabouts> }
   'POST /api/block': { body: { address: string }; answer: { blocked: boolean } }
   'POST /api/unblock': { body: { address: string }; answer: {} }
   'GET /api/people': { answer: Correspondent[] }

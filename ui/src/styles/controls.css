@@ -745,8 +745,25 @@
   align-items: center;
 }
 
-.event-zone {
+/* A zone to pick (ZonePicker): what it shows, with the menu of zones over it, unseen. */
+.zone-pick {
   position: relative;
+  cursor: pointer;
+}
+
+.zone-pick select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.zone-pick:has(select:focus-visible) {
+  box-shadow: 0 0 0 3px var(--accent-ring);
+}
+
+.event-zone {
   display: inline-flex;
   align-items: center;
   margin-left: -2px;
@@ -755,7 +772,6 @@
   color: var(--fg);
   font-size: var(--text-sm);
   white-space: nowrap;
-  cursor: pointer;
 }
 
 .event-zone-here {
@@ -768,17 +784,6 @@
   color: var(--fg);
 }
 
-.event-zone:has(select:focus-visible) {
-  box-shadow: 0 0 0 3px var(--accent-ring);
-}
-
-.event-zone select {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  opacity: 0;
-  cursor: pointer;
-}
 
 .event-editor .error {
   margin: var(--s2) 0 0 32px;

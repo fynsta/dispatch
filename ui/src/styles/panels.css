@@ -666,3 +666,16 @@
 .entry.attached[data-selected] .icon {
   opacity: 1;
 }
+
+/* Their time, which picks their zone. */
+.their-time-pick {
+  display: inline-block;
+  margin-left: -4px;
+  padding: 0 4px;
+  border-radius: var(--radius-sm);
+}
+
+.their-time-pick:hover,
+.their-time-pick:has(select:focus-visible) {
+  background: var(--hover);
+}

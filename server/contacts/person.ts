@@ -7,6 +7,7 @@ import { NO_REPLY, together } from './together.ts'
 import { search as searchEvents } from '../calendar/reading.ts'
 import { nameOf } from './save-contact.ts'
 import { marked } from './no-answer.ts'
+import { whereabouts } from './zones.ts'
 import type { Account } from '../accounts/accounts.ts'
 import type { Correspondent } from '../api/people.js'
 import type { Profile } from './pictures.ts'
@@ -111,7 +112,6 @@ export async function personOf(address: string) {
   // Mail many people send through one address, as GitHub's, gives it no name of its own: each message's is the one to show.
   // What a Google other contact gathered under it is as mixed.
   const relay = many(fromThem.map((m) => m.from.name))
-  const zoned = fromThem.find((m) => m.zone)
   return {
     address,
     // A saved contact goes by the name it is saved with.
@@ -137,10 +137,7 @@ export async function personOf(address: string) {
     since: messages.at(-1)?.date ?? null,
     fromThem: { count: fromThem.length, last: fromThem[0]?.date ?? null },
     fromYou: { count: fromYou.length, last: fromYou[0]?.date ?? null },
-    // Their offset from UTC as their newest message gave it, for the time it is where they are.
-    zone: relay ? null : (zoned?.zone ?? null),
-    // When that message was sent, for telling whether the offset was this Mac's then.
-    zoneAt: relay ? null : (zoned?.date ?? null),
+    whereabouts: relay || group ? null : (whereabouts([address])[address] ?? null),
     conversations: conversations.map((c) => ({ ...c, latest: strip(c.latest) })),
     files,
     group: group || null,
