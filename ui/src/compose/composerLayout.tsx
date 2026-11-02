@@ -14,6 +14,7 @@ import { isAddress } from '../../../server/mail/addresses.ts'
 import { addressesIn } from './drafts'
 import { Editor, type RichText } from './Editor'
 import { size } from './largest'
+import { NudgeAsk } from './NudgeAsk'
 import { t, tn, tx } from '../i18n'
 import { When } from '../components/When'
 import { describe, remindChoices, sendChoices } from '../times'
@@ -49,7 +50,7 @@ export function composerLayout(scope: ComposerLayoutScope) {
     fromAddress, limit, canShare, shareAsLinks, overLimit, unshared, own, closed, closedText, exposed, moveToBcc,
     setExposureSettled, inside, fileMenu, addressError, error, encrypting, unencryptable, lookForKeys,
     toggleProtect, canSign, protecting, copyPassword, copied, looked, naming, saveTemplate, setNaming, asking,
-    refused, removeLargest, backTo, anyway, afterword, tidy, onVoice, onVoiceSettings, send, onSendAndDone, later,
+    refused, removeLargest, backTo, anyway, fixNudge, afterword, tidy, onVoice, onVoiceSettings, send, onSendAndDone, later,
     setPicking, toggleReceipt, attach, bookingLink, setSharing, keyHere, attachedKey, toggleKey, onSaveTemplate,
     setAsking, openWriting, signing, toggleSign, toggleEncrypt, queued, status, discard, picking,
     sendLater, sharing, shareIn, discarding, discarded, setDiscarding
@@ -382,7 +383,8 @@ export function composerLayout(scope: ComposerLayoutScope) {
             </span>
           </form>
         )}
-        {asking && (
+        {asking?.nudge && <NudgeAsk nudge={asking.nudge} then={asking.then} onFix={fixNudge} onAnyway={anyway} />}
+        {asking && !asking.nudge && (
           <div
             key={asking.about}
             className="ask"
@@ -687,6 +689,7 @@ export type ComposerLayoutScope = {
   removeLargest: () => void
   backTo: (where: 'body' | 'subject' | 'files') => void
   anyway: () => void
+  fixNudge: () => void
   afterword: { words: number; start: number; end: number; } | null
   tidy: (done?: { start: number; end: number; } | null) => void
   onVoice: (voice: VoiceState) => void

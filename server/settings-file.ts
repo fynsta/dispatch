@@ -37,6 +37,7 @@ export const PORTABLE = [
   'badge',
   'notifications',
   'spellcheck',
+  'nudges',
   'undoSend',
   'feeds',
   'feedsBehind',

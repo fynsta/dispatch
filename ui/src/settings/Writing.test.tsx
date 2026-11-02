@@ -15,8 +15,9 @@ function setup(settings: Settings = {}, templates: TemplateInfo[] = []) {
   const onSave = vi.fn()
   const onTemplates = vi.fn()
   const onSpellcheck = vi.fn()
-  const view = render(<WritingSettings accounts={accounts} settings={settings} templates={templates} onSave={onSave} onSpellcheck={onSpellcheck} onTemplates={onTemplates} />)
-  return { onSave, onSpellcheck, onTemplates, view, close: () => view.unmount(), user: userEvent.setup() }
+  const onNudges = vi.fn()
+  const view = render(<WritingSettings accounts={accounts} settings={settings} templates={templates} onSave={onSave} onSpellcheck={onSpellcheck} onNudges={onNudges} onTemplates={onTemplates} />)
+  return { onSave, onSpellcheck, onNudges, onTemplates, view, close: () => view.unmount(), user: userEvent.setup() }
 }
 
 describe('WritingSettings', () => {
@@ -107,6 +108,14 @@ describe('WritingSettings', () => {
     await user.click(spelling)
     expect(onSpellcheck).toHaveBeenCalledWith(false)
     expect(onSave).not.toHaveBeenCalled()
+  })
+
+  it('turns the questions before a reply goes off and on at once, on unless set off', async () => {
+    const { onNudges, user } = setup()
+    const nudges = screen.getByRole('switch', { name: 'Ask before a reply reaches more people than it should' })
+    expect(nudges).toBeChecked()
+    await user.click(nudges)
+    expect(onNudges).toHaveBeenCalledWith(false)
   })
 
   it('shows spelling off where it was turned off', () => {

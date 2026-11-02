@@ -25,6 +25,7 @@ type Props = {
   onSave: (changes: Writing) => void
   /** Spelling is turned on or off at once, not as the section closes. */
   onSpellcheck: (on: boolean) => void
+  onNudges: (on: boolean) => void
   /** The templates as they are after one is renamed or removed, which happens at once. */
   onTemplates: (templates: TemplateInfo[]) => void
   /** Dictation's settings as the server has them after a change, which is saved at once. */
@@ -35,7 +36,7 @@ type Props = {
  * Whether the composer checks spelling, and dictation's settings, saved at once. Each account's signature and the snippets to type with `;`, in
  * Settings; saved as the section closes, however it closes. And the templates saved from the composer, to rename or remove.
  */
-export function WritingSettings({ accounts, settings, templates, onSave, onSpellcheck, onTemplates, onVoice }: Props) {
+export function WritingSettings({ accounts, settings, templates, onSave, onSpellcheck, onNudges, onTemplates, onVoice }: Props) {
   const [signatures, setSignatures] = useState(settings.signatures ?? {})
   const [snippets, setSnippets] = useState<Snippet[]>(settings.snippets ?? [])
   const latest = useRef<Writing>({ signatures, snippets })
@@ -56,6 +57,7 @@ export function WritingSettings({ accounts, settings, templates, onSave, onSpell
       <h2>{t('Writing')}</h2>
 
       <Switch label={t('Check spelling as you type')} checked={settings.spellcheck !== false} onChange={onSpellcheck} />
+      <Switch label={t('Ask before a reply reaches more people than it should')} checked={settings.nudges !== false} onChange={onNudges} />
 
       {settings.voice && onVoice && <DictationSettings state={settings.voice} ai={settings.ai} onChange={onVoice} />}
 

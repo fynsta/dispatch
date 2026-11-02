@@ -198,6 +198,14 @@ export function replyDraft(
     ...withOriginal(draft.text, [t('On {date}, {name} wrote:', { date: when(message), name: formatPerson(message.from) })], originalOf(message, part), true),
     inReplyTo: message.messageId,
     references: [...message.references, message.messageId].filter((id): id is string => Boolean(id)),
+    answering: {
+      sender: list(own(message.from) ? message.to.filter((p) => !own(p)) : [message.from]),
+      people: [...new Set([message.from, ...message.to, ...message.cc].map((p) => p.address?.toLowerCase()).filter((a): a is string => Boolean(a)))],
+      // A reply to the list was asked for; any other reaches it where the list takes replies.
+      ...(message.list && kind !== 'list' && {
+        list: { name: message.list.name, addresses: [message.list.post, ...message.replyTo.map((p) => p.address)].filter((a): a is string => Boolean(a)).map((a) => a.toLowerCase()) },
+      }),
+    },
   }
 }
 

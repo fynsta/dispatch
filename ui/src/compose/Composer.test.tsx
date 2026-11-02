@@ -1699,6 +1699,36 @@ describe('asking before sending', () => {
     expect(onSend.mock.calls[0][0]).toMatchObject({ to: '', cc: 'Anna <anna@example.com>' })
   })
 
+  describe('before a reply reaches more people than it should', () => {
+    const crowd = Array.from({ length: 9 }, (_, i) => ({ name: `P${i}`, address: `p${i}@example.com` }))
+    const big = { id: 'm1', uid: 1, accountId: 'a1', folder: 'INBOX', subject: 'All hands', from: crowd[0], replyTo: [], to: [{ name: 'Me', address: 'me@example.com' }, ...crowd.slice(1, 5)], cc: crowd.slice(5), date: '2026-10-20T10:00:00.000Z', text: 'Hi.', messageId: '<1@x>', references: [] } as unknown as Message
+
+    it('asks, and goes to the sender alone on R', async () => {
+      const { onSend } = open(replyDraft('all', big, me))
+      send()
+      expect(asked()).toHaveAccessibleName('Check the recipients')
+      expect(asked()).toHaveTextContent('This reply goes to 9 people.')
+      fireEvent.keyDown(screen.getByRole('button', { name: /Send anyway/ }), { key: 'r' })
+      expect(asked()).toBeNull()
+      send()
+      await waitFor(() => expect(onSend).toHaveBeenCalledTimes(1))
+      expect(onSend.mock.calls[0][0]).toMatchObject({ to: 'P0 <p0@example.com>', cc: '' })
+    })
+
+    it('sends to all anyway, and asks only once', async () => {
+      const { onSend } = open(replyDraft('all', big, me))
+      send()
+      fireEvent.click(screen.getByRole('button', { name: /Send anyway/ }))
+      await waitFor(() => expect(onSend).toHaveBeenCalledTimes(1))
+    })
+
+    it('does not ask where Settings has it off', async () => {
+      const { onSend } = open(replyDraft('all', big, me), { nudges: false })
+      send()
+      await waitFor(() => expect(onSend).toHaveBeenCalledTimes(1))
+    })
+  })
+
   it('names every no-reply address, and sends to them anyway on ↵', async () => {
     const { onSend } = open({ to: 'Anna <anna@example.com>, do-not-reply@bank.example', bcc: 'no-reply@x.de', subject: 'Statement', text: 'Thanks.' })
     send()

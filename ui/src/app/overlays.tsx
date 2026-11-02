@@ -287,6 +287,7 @@ function settingsOverlay(scope: AppOverlaysScope) {
               templates={templates}
               onSave={saveWriting}
               onSpellcheck={(spellcheck) => saveSettings({ spellcheck })}
+              onNudges={(nudges) => saveSettings({ nudges })}
               onTemplates={setTemplates}
               onVoice={(voice) => setSettings((s) => ({ ...s, voice }))}
             />
@@ -385,6 +386,7 @@ function writingOverlays(scope: AppOverlaysScope) {
           onVoice={(voice) => setSettings((s) => ({ ...s, voice }))}
           onVoiceSettings={() => openSettings('writing')}
           spellcheck={settings.spellcheck !== false}
+          nudges={settings.nudges !== false}
           templates={templates}
           onSaveTemplate={saveTemplate}
           onSend={(draft, saved) => (closed(), send(draft, undefined, saved))}

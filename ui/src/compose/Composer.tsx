@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ChangeEvent, type DragEvent, type KeyboardEvent } from 'react'
 import { loadGroups } from './AddressInput'
-import { call, type Account, type Attachment, type ClosedLink, type ContactGroup, type Draft, type Identity, type Person, type Saved, type Snippet, type TemplateInfo, type VoiceState } from '../api'
+import { call, type Account, type Attachment, type ClosedLink, type Contact, type ContactGroup, type Draft, type Identity, type Person, type Saved, type Snippet, type TemplateInfo, type VoiceState } from '../api'
 import { markForwards } from '../mail/forwards'
 import { useDictation } from '../voice/Dictation'
 import { commandEdit, fitted, languageOf, namesIn, namesInQuote, textOfHtml, type Command } from '../voice/spoken'
@@ -10,6 +10,9 @@ import { isRecipient, recipients, signatureBlock, signatureOf, swapSignature, ta
 import { type RichText } from './Editor'
 import { mentionsAttachment, ownText } from './forgotten'
 import { filesLimit, filesSize, largestOf, size } from './largest'
+import { corrected, nudgeFor, without, type Nudge } from './nudges'
+import { nudgeKey } from './NudgeAsk'
+import { loadContacts } from './AddressInput'
 import { locale, t, tn } from '../i18n'
 import { composingKey } from '../keys'
 import { composerLayout } from './composerLayout'
@@ -34,6 +37,8 @@ type Props = {
   ai?: boolean
   /** Whether misspelled words in the subject and the body are underlined: Settings → Writing. */
   spellcheck?: boolean
+  /** Whether a reply is asked about before it reaches many people or a list, a mistyped address or an outsider: Settings → Writing. */
+  nudges?: boolean
   /** Dictation, ⌘D, as Settings → Writing has it; without it, there is none. */
   voice?: VoiceState
   /** Starts listening as it opens, as a reply by voice does. */
@@ -86,7 +91,7 @@ export type Queued = { then: 'send'; done?: boolean } | { then: 'close' | 'windo
  * What to ask about before a message goes, and whether it was to go now or at a time still to be picked; `done` that its
  * conversation is to be marked done as it goes.
  */
-export type Asking = { about: 'refused' | 'noreply' | 'attachment' | 'size' | 'documents' | 'subject'; then: 'send' | 'later'; done?: boolean }
+export type Asking = { about: 'refused' | 'noreply' | 'attachment' | 'size' | 'documents' | 'subject' | Nudge['about']; nudge?: Nudge; then: 'send' | 'later'; done?: boolean }
 
 /** A `;` and the start of a snippet's or template's name, typed in the body from `start` to the caret at `end`. */
 export type Typing = { start: number; end: number; name: string }
@@ -95,7 +100,7 @@ export type Offer = { snippet: Snippet } | { template: TemplateInfo }
 const contentOf = (d: Draft) => JSON.stringify({ ...d, saved: undefined, newer: undefined })
 
 export function Composer(props: Props) {
-  const { draft: initial, attaching, accounts, identities = {}, signatures, snippets, ai = false, spellcheck = true, templates = [], error: initialError = '', onSend, onSendAndDone, onSendLater, onClose } = props
+  const { draft: initial, attaching, accounts, identities = {}, signatures, snippets, ai = false, spellcheck = true, nudges = true, templates = [], error: initialError = '', onSend, onSendAndDone, onSendLater, onClose } = props
   const { onSaveTemplate, onPopOut, windowed = false, closeRequest = 0, voice, listen = false, onVoice = () => {}, onVoiceSettings, bookingLink = null, shareRequest = 0, bccRequest = 0, onExposed } = props
   const [draft, setDraft] = useState(initial)
   // The right-click menu of an attached file, by its place in the draft's files.
@@ -613,21 +618,38 @@ export function Composer(props: Props) {
    * A shared mailbox that refused the last message, an address nobody reads, files more than the server takes, a file the
    * text speaks of with none attached, then a missing subject: what to ask about before sending, if anything.
    */
-  function concern(): Asking['about'] | undefined {
-    if (!waived.current.has('refused') && refused) return 'refused'
-    if (!waived.current.has('noreply') && noReply.length) return 'noreply'
+  function concern(): Pick<Asking, 'about' | 'nudge'> | undefined {
+    if (!waived.current.has('refused') && refused) return { about: 'refused' }
+    if (!waived.current.has('noreply') && noReply.length) return { about: 'noreply' }
+    const nudge = nudges ? nudgeFor(draft, { own: [fromAddress, ...senders.map((s) => s.email.toLowerCase())], contacts, waived: waived.current }) : undefined
+    if (nudge) return { about: nudge.about, nudge }
     const attached = draft.attachments.some((a) => !a.cid) || arriving.length > 0
-    if (!waived.current.has('size') && tooLarge && !uploading.length) return 'size'
-    if (!waived.current.has('attachment') && !attached && mentionsAttachment(draft.text)) return 'attachment'
-    if (!waived.current.has('documents') && closed.length) return 'documents'
-    if (!waived.current.has('subject') && !draft.subject.trim()) return 'subject'
+    if (!waived.current.has('size') && tooLarge && !uploading.length) return { about: 'size' }
+    if (!waived.current.has('attachment') && !attached && mentionsAttachment(draft.text)) return { about: 'attachment' }
+    if (!waived.current.has('documents') && closed.length) return { about: 'documents' }
+    if (!waived.current.has('subject') && !draft.subject.trim()) return { about: 'subject' }
+  }
+
+  // The people to know a mistyped address by, asked for once.
+  const [contacts, setContacts] = useState<Contact[]>([])
+  useEffect(() => void (nudges && loadContacts().then(setContacts)), [nudges])
+
+  /** What the nudge asked about offers: only the sender, the address meant, or the outsiders out. */
+  function fixNudge() {
+    const nudge = asking?.nudge
+    if (!nudge) return
+    setAsking(null)
+    if (nudge.about === 'many' || nudge.about === 'list') setDraft((d) => ({ ...d, to: d.answering?.sender ?? d.to, cc: '' }))
+    else if (nudge.about === 'typo') setDraft((d) => ({ ...d, to: corrected(d.to, nudge.typed, nudge.suggestion), cc: corrected(d.cc, nudge.typed, nudge.suggestion), bcc: corrected(d.bcc, nudge.typed, nudge.suggestion) }))
+    else setDraft((d) => ({ ...d, to: without(d.to, nudge.addresses), cc: without(d.cc, nudge.addresses), bcc: without(d.bcc, nudge.addresses) }))
+    body.current?.focus()
   }
 
   /** Checked like sending, then the time to send at is picked. */
   function later() {
     if (!addressed()) return
     const about = concern()
-    if (about) return setAsking({ about, then: 'later' })
+    if (about) return setAsking({ ...about, then: 'later' })
     setPicking('later')
   }
 
@@ -662,7 +684,7 @@ export function Composer(props: Props) {
   function send(done = false) {
     if (!addressed()) return
     const about = concern()
-    if (about) return setAsking({ about, then: 'send', done })
+    if (about) return setAsking({ ...about, then: 'send', done })
     if (arriving.length || uploading.length) return setQueued({ then: 'send', done })
     if (done && onSendAndDone) onSendAndDone(...going())
     else onSend(...going())
@@ -834,6 +856,7 @@ export function Composer(props: Props) {
     // While asking, ↵ presses the button it is on, ⌘↵ sends anyway, as it would have sent, and Esc goes back to writing.
     if (asking && e.key === 'Enter' && (e.metaKey || e.ctrlKey)) anyway()
     else if (asking && e.key === 'Escape') backTo('body')
+    else if (asking?.nudge && !e.metaKey && !e.ctrlKey && !e.altKey && e.key.toUpperCase() === nudgeKey(asking.nudge) && (e.target as HTMLElement).closest('.ask')) fixNudge()
     else if (naming !== null && e.key === 'Escape') (setNaming(null), body.current?.focus())
     else if (e.code === 'KeyF' && (e.metaKey || e.ctrlKey) && !e.shiftKey) openFind(e.altKey ? 'replace' : 'find')
     else if (e.code === 'KeyG' && (e.metaKey || e.ctrlKey) && !e.altKey) findBar ? go(e.shiftKey ? -1 : 1) : openFind('find')
@@ -884,7 +907,7 @@ export function Composer(props: Props) {
     fromAddress, limit, canShare, shareAsLinks, overLimit, unshared, own, closed, closedText, exposed, moveToBcc,
     setExposureSettled, inside, fileMenu, addressError, error, encrypting, unencryptable, lookForKeys,
     toggleProtect, canSign, protecting, copyPassword, copied, looked, naming, saveTemplate, setNaming, asking,
-    refused, removeLargest, backTo, anyway, afterword, tidy, onVoice, onVoiceSettings, send, onSendAndDone, later,
+    refused, removeLargest, backTo, anyway, fixNudge, afterword, tidy, onVoice, onVoiceSettings, send, onSendAndDone, later,
     setPicking, toggleReceipt, attach, bookingLink, setSharing, keyHere, attachedKey, toggleKey, onSaveTemplate,
     setAsking, openWriting, signing, toggleSign, toggleEncrypt, queued, status, discard, picking,
     sendLater, sharing, shareIn, discarding, discarded, setDiscarding,

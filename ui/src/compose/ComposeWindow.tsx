@@ -73,6 +73,7 @@ export function ComposeWindow({ id }: { id: string }) {
         voice={settings.voice}
         onVoice={(voice) => setSettings((s) => ({ ...s, voice }))}
         spellcheck={settings.spellcheck !== false}
+        nudges={settings.nudges !== false}
         templates={templates}
         onSaveTemplate={saveTemplate}
         // The window closes as it hands the draft to the main window to send; the server lets the copy in Drafts go, the

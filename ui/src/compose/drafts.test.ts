@@ -77,8 +77,19 @@ describe('replyDraft', () => {
       text: `\n\n-- \nSig\n\nOn ${when(m)}, Anna <anna@example.com> wrote:\n> Line one\n> Line two`,
       inReplyTo: '<2@x>',
       references: ['<1@x>', '<2@x>'],
+      answering: { sender: 'Anna <anna@example.com>', people: ['anna@example.com', 'me@example.com', 'ben@example.com', 'carla@example.com'] },
       attachments: [],
     })
+  })
+
+  it('says whom a reply to a message from a list reaches the list at, unless the list was asked for', () => {
+    const m = message({ list: { id: 'dev.x', name: 'Dev', post: 'dev@x.org' }, replyTo: [{ name: '', address: 'Dev@x.org' }] })
+    expect(replyDraft('all', m, account).answering?.list).toEqual({ name: 'Dev', addresses: ['dev@x.org', 'dev@x.org'] })
+    expect(replyDraft('list', m, account).answering?.list).toBeUndefined()
+  })
+
+  it('names who a reply to your own message goes back to as the sender', () => {
+    expect(replyDraft('all', message({ from: me }), account).answering?.sender).toBe('Ben <ben@example.com>')
   })
 
   it('answers and forwards encrypted mail encrypted, where the account can encrypt', () => {

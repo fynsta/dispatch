@@ -20,6 +20,12 @@ export type Draft = {
   quoteImages?: boolean
   inReplyTo?: string
   references?: string[]
+  /**
+   * For a reply, whom the message it answers was between, to tell whom the reply reaches that it needn't: `sender` is
+   * the recipient line a reply to the sender alone goes to, `people` the addresses of its sender and recipients, and
+   * `list` the mailing list it came through, with the addresses a reply to it reaches it at.
+   */
+  answering?: { sender: string; people: string[]; list?: { name: string; addresses: string[] } }
   /** The Message-ID of the message a forward passes on, which is marked forwarded once it has gone. */
   forwarding?: string
   /** Set where it passes a message on, which `forwarding` doesn't say of mail without a Message-ID. */

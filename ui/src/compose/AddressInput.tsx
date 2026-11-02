@@ -34,7 +34,7 @@ function chipOf(entry: string) {
 
 // The people and the contact groups to suggest, each fetched once and again after ten minutes.
 let contacts: { at: number; list: Promise<Contact[]> } | null = null
-function loadContacts() {
+export function loadContacts() {
   if (!contacts || contacts.at < Date.now() - 10 * 60_000) {
     contacts = { at: Date.now(), list: call('GET /api/contacts').catch(() => ((contacts = null), [])) }
   }

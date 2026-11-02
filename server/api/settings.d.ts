@@ -67,6 +67,8 @@ export type Settings = {
   notifications?: Notifications
   /** Whether the composer underlines misspelled words, with suggestions on a right-click: Settings → Writing. On unless turned off. */
   spellcheck?: boolean
+  /** Whether the composer asks before sending a reply that reaches many people or a mailing list, a mistyped address, or an outsider in a company thread: Settings → Writing. On unless turned off. */
+  nudges?: boolean
   /** How many days the copy on this Mac keeps the text and HTML of mail, and the images in its parts: Settings → Advanced. 365 unless set; 0 is all of it. */
   keepMail?: number
   /**
