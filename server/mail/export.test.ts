@@ -83,6 +83,39 @@ describe('exportMail', () => {
     expect(await readdir(join(into, 'me@example.com'))).toEqual(['Inbox'])
   })
 
+  it('writes a Gmail account as Takeout does: All Mail, Spam and Trash alone, each message once with its labels', async () => {
+    const gmail = { ...account, kind: 'google' }
+    const folders = [
+      folder('INBOX', 'Inbox', { role: 'inbox' }),
+      folder('[Gmail]/All Mail', 'All Mail', { role: 'all' }),
+      folder('[Gmail]/Sent Mail', 'Sent Mail', { role: 'sent' }),
+      folder('[Gmail]/Spam', 'Spam', { role: 'spam' }),
+      folder('[Gmail]/Trash', 'Trash', { role: 'trash' }),
+      folder('Work', 'Work'),
+    ]
+    const asked: { path: string; labels?: boolean }[] = []
+    const sources = async function* (_: unknown, path: string, options?: { labels?: boolean }) {
+      asked.push({ path, ...options })
+      if (path === '[Gmail]/All Mail') {
+        yield message(1, 'Lunch', { labels: new Set(['\\Inbox', '\\Important', 'Work', 'Clients, big']), flags: new Set(['\\Seen', '\\Flagged']) })
+        yield message(2, 'Sent one', { labels: new Set(['\\Sent']), flags: new Set() })
+      }
+      if (path === '[Gmail]/Spam') yield message(3, 'Prize', { labels: new Set(), flags: new Set() })
+    }
+    const done = await exportMail(gmail, into, { format: 'mbox', reading: { folders: async () => folders, sources } })
+    expect(asked).toEqual([{ path: '[Gmail]/All Mail', labels: true }, { path: '[Gmail]/Spam', labels: true }, { path: '[Gmail]/Trash', labels: true }])
+    expect(done).toMatchObject({ folders: 3, messages: 3 })
+    const all = await readFile(join(into, 'me@example.com', 'All Mail.mbox'), 'utf8')
+    expect(all).toContain('X-Gmail-Labels: Inbox,Important,Work,"Clients, big",Starred,Opened\nFrom: Anna')
+    expect(all).toContain('X-Gmail-Labels: Sent,Unread\n')
+    expect(await readFile(join(into, 'me@example.com', 'Spam.mbox'), 'utf8')).toContain('X-Gmail-Labels: Spam,Unread\n')
+    // Read back, as Dispatch imports Takeout's, it is starred and read, and the labels header goes.
+    const back = []
+    for await (const m of messagesIn((async function* () { yield Buffer.from(all) })())) back.push(m)
+    expect(back.map((m) => [m.seen, m.flagged])).toEqual([[true, true], [false, false]])
+    expect(back[0].raw.toString()).not.toContain('X-Gmail-Labels')
+  })
+
   it('names the account folder after its label, and leaves feeds out', async () => {
     const done = await exportMail({ ...account, label: 'Work' }, into, { format: 'eml', reading: reading([folder('INBOX', 'Inbox'), folder('feed/news', 'News', { url: 'https://x/rss' })], { INBOX: [message(1, 'Hi')] }) })
     expect(done.folders).toBe(1)

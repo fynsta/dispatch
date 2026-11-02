@@ -167,6 +167,29 @@ export function crlf(raw: Buffer) {
   return Buffer.from(raw.toString('latin1').replace(/\r?\n/g, '\r\n'), 'latin1')
 }
 
+// Gmail's own labels as Google Takeout names them.
+const TAKEOUT_NAMES: Record<string, string> = { '\\Inbox': 'Inbox', '\\Sent': 'Sent', '\\Important': 'Important', '\\Starred': 'Starred', '\\Draft': 'Drafts', '\\Drafts': 'Drafts' }
+
+/**
+ * A Gmail message's labels as Google Takeout writes them, which other apps and Dispatch's import read: its own labels by
+ * name, Gmail's own as Takeout names them, Spam or Trash for one in `role`'s folder, Starred for one flagged, and Opened
+ * or Unread.
+ */
+export function takeoutLabels({ labels = [], flags = new Set(), role }: { labels?: Iterable<string>; flags?: Set<string>; role?: string | null }) {
+  const named = [...labels].map((l) => TAKEOUT_NAMES[l] ?? (l.startsWith('\\') ? null : l)).filter((l): l is string => Boolean(l))
+  if (role === 'spam') named.push('Spam')
+  if (role === 'trash') named.push('Trash')
+  if (flags.has('\\Flagged')) named.push('Starred')
+  named.push(flags.has('\\Seen') ? 'Opened' : 'Unread')
+  return [...new Set(named)]
+}
+
+/** A message with an X-Gmail-Labels header first, as Takeout writes it; a label with a comma or quote is quoted. */
+export function withTakeoutLabels(raw: Buffer, labels: string[]) {
+  const value = labels.map((l) => (/[",]/.test(l) ? `"${l.replace(/"/g, '\\"')}"` : l)).join(',')
+  return Buffer.concat([Buffer.from(`X-Gmail-Labels: ${value}\r\n`, 'utf8'), raw])
+}
+
 /**
  * A message with what its headers say of it: its Message-ID, and whether it was read and flagged, as the app that wrote
  * the file marks it: Status and X-Status (Apple Mail, mutt), X-Mozilla-Status (Thunderbird, which also marks those it

@@ -422,16 +422,16 @@ export function sourceText(bytes: Uint8Array) {
 }
 
 /**
- * Every message in `path`, or those with `uids`, as it came, with `internalDate` and `flags`, without marking them read: over a
- * connection of its own, so that reading out a large folder holds up nothing else.
+ * Every message in `path`, or those with `uids`, as it came, with `internalDate` and `flags`, and on Gmail with `labels` its
+ * labels, without marking them read: over a connection of its own, so that reading out a large folder holds up nothing else.
  */
-export async function* sources(account: MailAccount, path: string, uids?: number[]) {
+export async function* sources(account: MailAccount, path: string, uids?: number[], { labels = false } = {}) {
   const client = await connection(account)
   try {
     const lock = await client.getMailboxLock(path, { readOnly: true })
     try {
       if (!client.mailbox || !client.mailbox.exists || uids?.length === 0) return
-      yield* client.fetch(uids ? pack(uids) : '1:*', { uid: true, source: true, internalDate: true, flags: true }, { uid: Boolean(uids) })
+      yield* client.fetch(uids ? pack(uids) : '1:*', { uid: true, source: true, internalDate: true, flags: true, labels: labels && account.kind === 'google' }, { uid: Boolean(uids) })
     } finally {
       lock.release()
     }

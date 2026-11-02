@@ -2,18 +2,21 @@ import { simpleParser } from 'mailparser'
 import { mkdir, open, utimes, writeFile } from 'node:fs/promises'
 import { once } from 'node:events'
 import { extname, join } from 'node:path'
-import { fileName, mboxEntry } from './mailfiles.ts'
+import { fileName, mboxEntry, takeoutLabels, withTakeoutLabels } from './mailfiles.ts'
 import { numbered, safeName } from './save-files.ts'
 
 type MailAccount = import('./imap.ts').MailAccount
 type Folder = import('../api/mail.js').Folder
-type Source = { uid: number; source?: Buffer | false; internalDate?: Date | string | false; flags?: Set<string> }
+type Source = { uid: number; source?: Buffer | false; internalDate?: Date | string | false; flags?: Set<string>; labels?: Set<string> }
 
 /** How mail is written: a folder of .eml files for each folder, or one .mbox file for each. */
 export type Format = 'eml' | 'mbox'
 
 /** Where the mail is read from: the account's folders, and a folder's messages as they came; `mail.folders` and `mail.sources`. */
-export type Reading = { folders: (account: MailAccount) => Promise<Folder[]>; sources: (account: MailAccount, path: string) => AsyncIterable<Source> }
+export type Reading = { folders: (account: MailAccount) => Promise<Folder[]>; sources: (account: MailAccount, path: string, options?: { labels?: boolean }) => AsyncIterable<Source> }
+
+// On Gmail the folders kept: every message is in All Mail, its labels are its other folders, and only Spam and Trash are apart.
+const GMAIL_KEPT = ['all', 'spam', 'trash']
 
 /** A folder as the names of the folders above it and its own say, from the list's `parent`s: ['Archive', '2025']. */
 export function folderNames(folder: Folder, all: Folder[]) {
@@ -32,10 +35,14 @@ export function folderNames(folder: Folder, all: Folder[]) {
  * every message written, with how many so far in all, and `signal` stops it, with what was written staying. A folder that
  * can't be read is reported in `failed` and the rest go on. Feeds' folders are left out, as they are not mail, and the
  * folders other users share, as their mail is theirs.
+ *
+ * Gmail's labels are folders, so each message would be written once for each it has. As Google Takeout does, a Gmail
+ * account writes All Mail, Spam and Trash alone, each message once, with its labels in an X-Gmail-Labels header.
  */
 export async function exportMail(account: MailAccount, into: string, { format, reading, signal, onFolder = () => {}, onMessages = () => {} }: { format: Format; reading: Reading; signal?: AbortSignal; onFolder?: (path: string) => void; onMessages?: (total: number) => void }) {
   const result = { folders: 0, messages: 0, failed: [] as { folder: string; error: string }[] }
-  const all = (await reading.folders(account)).filter((f) => !f.url && !f.shared)
+  const google = account.kind === 'google'
+  const all = (await reading.folders(account)).filter((f) => !f.url && !f.shared && (!google || GMAIL_KEPT.includes(f.role ?? '')))
   const root = join(into, safeName(account.label || account.email, 'Account'))
   for (const folder of all) {
     if (signal?.aborted) break
@@ -45,8 +52,9 @@ export async function exportMail(account: MailAccount, into: string, { format, r
     try {
       await mkdir(place, { recursive: true })
       const written = () => onMessages(++result.messages)
-      if (format === 'mbox') await writeMbox(join(place, `${names.at(-1)}.mbox`), reading.sources(account, folder.path), signal, written)
-      else await writeEmls(join(place, names.at(-1) as string), reading.sources(account, folder.path), signal, written)
+      const messages = google ? labelled(reading.sources(account, folder.path, { labels: true }), folder.role) : reading.sources(account, folder.path)
+      if (format === 'mbox') await writeMbox(join(place, `${names.at(-1)}.mbox`), messages, signal, written)
+      else await writeEmls(join(place, names.at(-1) as string), messages, signal, written)
       result.folders++
     } catch (error) {
       if (signal?.aborted) break
@@ -54,6 +62,11 @@ export async function exportMail(account: MailAccount, into: string, { format, r
     }
   }
   return result
+}
+
+/** Gmail's messages with their labels written in, as Takeout writes them. */
+async function* labelled(messages: AsyncIterable<Source>, role: string | null) {
+  for await (const m of messages) yield { ...m, source: m.source && withTakeoutLabels(m.source, takeoutLabels({ labels: m.labels, flags: m.flags, role })) }
 }
 
 /**
