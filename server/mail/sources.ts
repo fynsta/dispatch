@@ -532,9 +532,9 @@ const ANSWERED = ['accepted', 'tentative', 'declined']
 const isAnswer = (a: unknown): a is Rsvp => ANSWERED.includes(a as string)
 
 /**
- * The invitation in a parsed message, with how the user answered it: here, unless the account's calendar has an answer
- * given since (in Gmail, say), else as the calendar or the invitation says they did. Its `uid` is the one the account's
- * calendars know it by.
+ * The invitation in a parsed message, with how the user answered it: as the account's calendar says, which may ask again
+ * (Exchange does for a meeting moved), unless they answered here since and it has not caught up; else here, else as the
+ * invitation says. Its `uid` is the one the account's calendars know it by.
  */
 export function inviteOf(account: MailAccount, parsed: Pick<Parsed, 'attachments' | 'from'>): import('../api/calendar.js').Invite | null {
   const ics = inviteText(parsed.attachments)
@@ -548,7 +548,10 @@ export function inviteOf(account: MailAccount, parsed: Pick<Parsed, 'attachments
   const calendar = calendars.answerOf(account.id, invite.uid)
   const mine = addressesOf(account)
   const own = invite.attendees.find((a) => a.address && mine.includes(a.address))?.status
-  const answer = [here && calendar !== here.calendar ? calendar : null, here?.answer, calendar, own].find(isAnswer) ?? null
+  // One answered by mail before the calendar had it stands while the calendar has no answer.
+  const behind = here?.answer && (calendar === here.calendar || (!here.calendar && !isAnswer(calendar)))
+  const said = behind ? here.answer : calendar ?? here?.answer ?? own
+  const answer = isAnswer(said) ? said : null
   const answered = { ...invite, answer }
   if (invite.method === 'COUNTER') return { ...answered, ...proposalOf(account.id, answered, parsed.from?.value?.[0]?.address?.toLowerCase()) }
   return { ...answered, ...(here?.proposed && { proposed: here.proposed }) }

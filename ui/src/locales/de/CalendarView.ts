@@ -17,6 +17,7 @@ export default {
   Edit: 'Bearbeiten',
   Duplicate: 'Duplizieren',
   'Show in People': 'In Personen zeigen',
+  Me: 'Ich',
   Delete: 'Löschen',
   'Going?': 'Teilnehmen?',
   Yes: 'Ja',

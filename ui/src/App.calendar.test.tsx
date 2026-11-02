@@ -24,7 +24,7 @@ function withCalendar() {
     occurrence('Holiday', dayOf(1), dayOf(2), { busy: false }),
     occurrence('Review', at(1, 10), at(1, 11), { answer: 'declined', busy: false }),
   ]
-  server.eventDetails['Planning@' + at(0, 14)] = { description: 'Agenda: https://docs.example/plan', meeting: 'https://meet.google.com/abc-defg-hij', attendees: [{ name: 'Anna', address: 'anna@example.com', status: 'accepted' }] }
+  server.eventDetails['Planning@' + at(0, 14)] = { description: 'Agenda: https://docs.example/plan', meeting: 'https://meet.google.com/abc-defg-hij', attendees: [{ name: 'Anna', address: 'anna@example.com', status: 'accepted' }, { name: '', address: 'me@example.com', status: 'tentative', me: true }] }
   return server
 }
 
@@ -141,6 +141,8 @@ describe('the calendar', () => {
     expect(detail).toHaveTextContent('Room 4')
     expect(detail).toHaveTextContent('Team')
     expect(within(detail).getByText('Anna').closest('li')).toHaveTextContent('Going')
+    // The user's own line says Me, first, rather than their address.
+    expect([...detail.querySelectorAll('.attendees li')].map((li) => li.textContent)).toEqual(['MMeMaybe', 'AAnnaGoing'])
     expect(within(detail).getByRole('link', { name: 'https://docs.example/plan' })).toBeTruthy()
     // What is done to it stands in the window's head, as a conversation's does, and Close comes first.
     const tools = screen.getByRole('toolbar', { name: 'Event' })

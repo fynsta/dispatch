@@ -190,9 +190,11 @@ export function event(id: string): CalendarEvent | null {
   const series = read.events.find((e) => text(e, 'UID') === name.uid && !first(e, 'RECURRENCE-ID')) ?? occurrence.event
   const alarms = alarmsOf(occurrence.event, source === SUBSCRIPTION)
   const ours = ownReminders(name.calendar, occurrence.uid)
+  // Its start was read to find the occurrence.
+  const shown = readEvent(occurrence.event, read.zones) as NonNullable<ReturnType<typeof readEvent>>
   return {
-    // Its start was read to find the occurrence.
-    ...(readEvent(occurrence.event, read.zones) as NonNullable<ReturnType<typeof readEvent>>),
+    ...shown,
+    attendees: shown.attendees.map((a) => (a.address && me.has(a.address) ? { ...a, me: true } : a)),
     // Whether Dispatch can change it, and whether it is the account's own or an invitation, and how it was answered.
     writable: Boolean(calendar?.writable && source !== SUBSCRIPTION && writerOf(kindOf(source))),
     kind: (kindOf(source) ?? null) as CalendarEvent['kind'],

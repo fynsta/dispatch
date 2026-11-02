@@ -570,6 +570,31 @@ describe('accounts’ calendars', () => {
     expect(calendars.event(calendars.inCalendar('acc', invite.uid))).toMatchObject({ answer: 'accepted' })
   })
 
+  it('shows an invitation unanswered once the calendar asks again, as Exchange does for a meeting moved, whatever the mail or an earlier answer said', async () => {
+    saveAccount(account)
+    listed = [{ remote: '/cal/work/', name: 'Work', writable: true }]
+    const asked = (partstat) => [...lunch, 'ORGANIZER:mailto:anna@example.com', `ATTENDEE;PARTSTAT=${partstat}:mailto:me@example.com`]
+    const calendarSays = (partstat) => (changes = () => ({ cursor: partstat, all: [{ href: '/lunch.ics', ics: ics([asked(partstat)], []) }] }))
+    const message = { attachments: [{ contentType: 'text/calendar', content: Buffer.from(ics([asked('ACCEPTED')], ['METHOD:REQUEST'])) }] }
+
+    calendarSays('NEEDS-ACTION')
+    await calendars.refreshNow()
+    expect(calendars.answerOf('acc', 'lunch')).toBe('needs-action')
+    expect(inviteOf(account, message).answer).toBeNull()
+
+    calendarSays('ACCEPTED')
+    await calendars.refreshNow()
+    saveAnswer('acc lunch', { answer: 'accepted', calendar: 'accepted' })
+    expect(inviteOf(account, message).answer).toBe('accepted')
+    calendarSays('NEEDS-ACTION')
+    await calendars.refreshNow()
+    expect(inviteOf(account, message).answer).toBeNull()
+
+    // One answered by mail before the calendar had it stands, though the calendar learns of it unanswered.
+    saveAnswer('acc lunch', { answer: 'tentative', calendar: null })
+    expect(inviteOf(account, message).answer).toBe('tentative')
+  })
+
   it('shows the answer to an invitation sent to another of the account’s addresses, in the calendar and in the mail', async () => {
     saveAccount(account)
     updateSettings({ identities: { acc: [{ name: 'Me at Work', email: 'Me@Work.example' }] } })
@@ -585,7 +610,10 @@ describe('accounts’ calendars', () => {
       expect(calendars.between(soon, soon + 24 * HOUR).map((o) => [o.summary, o.answer, o.mine])).toEqual([
         ['Lunch', 'tentative', false],
       ])
-      expect(calendars.event(calendars.inCalendar('acc', 'lunch'))).toMatchObject({ answer: 'tentative' })
+      expect(calendars.event(calendars.inCalendar('acc', 'lunch'))).toMatchObject({
+        answer: 'tentative',
+        attendees: [{ address: 'me@work.example', status: 'tentative', me: true }],
+      })
       const message = {
         attachments: [
           { contentType: 'text/calendar', content: Buffer.from(ics([asked('ACCEPTED')], ['METHOD:REQUEST'])) },

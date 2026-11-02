@@ -846,6 +846,15 @@
   font-weight: 700;
 }
 
+.event-detail .attendee-me .initials {
+  background: var(--accent);
+  color: var(--accent-fg);
+}
+
+.event-detail .attendee-me .attendee-name {
+  font-weight: 600;
+}
+
 .event-detail .attendee-name {
   flex: 1;
   min-width: 0;

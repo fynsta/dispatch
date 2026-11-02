@@ -71,7 +71,8 @@ export function EventDetail({ id, renamed, color, version, actions, onClose, onP
   }, [id, version])
   const invited = event && !event.mine && event.answer && event.writable && !event.cancelled
   const at = event && new Date(msOf(event.start))
-  const guests = event?.attendees.filter((a) => a.address !== event.organizer?.address) ?? []
+  // The user's own line comes first.
+  const guests = event?.attendees.filter((a) => a.address !== event.organizer?.address).sort((a, b) => Number(!!b.me) - Number(!!a.me)) ?? []
   const going = guests.filter((a) => a.status === 'accepted').length
   // The link given on a Join line is the Join button already.
   const notes = (event?.description || (booking ? bookingText(booking) : ''))
@@ -190,11 +191,15 @@ export function EventDetail({ id, renamed, color, version, actions, onClose, onP
                   </span>
                   <ul className="attendees">
                     {guests.map((a) => (
-                      <li key={a.address} className={`answer-${a.status}`}>
+                      <li key={a.address} className={`answer-${a.status}${a.me ? ' attendee-me' : ''}`}>
                         <span className="initials" aria-hidden>
                           {initialsOf(a.name || a.address || '?')}
                         </span>
-                        {onPerson && a.address ? (
+                        {a.me ? (
+                          <span className="attendee-name" title={a.address}>
+                            {t('Me')}
+                          </span>
+                        ) : onPerson && a.address ? (
                           <button className="attendee-name" title={t('Show in People')} onClick={() => onPerson(a.address!)}>
                             {a.name || a.address}
                           </button>

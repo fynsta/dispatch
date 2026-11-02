@@ -112,7 +112,8 @@ export type Invite = {
   repeats: boolean
   cancelled: boolean
   organizer: Person | null
-  attendees: (Person & { status: string })[]
+  /** `me` marks the user's own line, in the event view. */
+  attendees: (Person & { status: string; me?: boolean })[]
   files: EventFile[]
   /** How the user answered it, from Dispatch or as the invitation says. */
   answer: 'accepted' | 'tentative' | 'declined' | null
