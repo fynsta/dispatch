@@ -3,6 +3,7 @@
 import { ImapFlow } from 'imapflow'
 import { Client } from 'ldapts'
 import { readFileSync } from 'node:fs'
+import { dateHeader } from '../../test/fake-imap.ts'
 
 const { DEMO_PORT, DEMO_TOKEN, DEMO_IMAP, DEMO_SMTP, DEMO_CALDAV, DEMO_LDAP, DEMO_AI, DEMO_FEEDS, DEMO_SEED } = process.env
 
@@ -264,13 +265,6 @@ async function clientOf(address) {
 // (each a `filename`, its `type` and its `text` or `base64`), `messageId` (its own, for a later message to name, as a bounce does), `draft` (flagged as one), `images` (each a `cid`, its `type` and its `base64` or `text`: parts of the HTML's own), `seen` and `starred`, and an `id` that a later message's `replyTo` names to join
 // its conversation; or in place of its text, `mime`: its content as it goes, headers that say what it is and its body, as
 // for mail signed or encrypted.
-/** A Date header for `date` as a clock at `zone` ("-0400") gives it, by default this Mac's. */
-function dateHeader(date, zone) {
-  const minutes = zone ? (zone[0] === '-' ? -1 : 1) * (Number(zone.slice(1, 3)) * 60 + Number(zone.slice(3))) : -date.getTimezoneOffset()
-  const there = new Date(+date + minutes * 60_000).toUTCString().replace(' GMT', '')
-  const sign = minutes < 0 ? '-' : '+'
-  return `${there} ${sign}${pad(Math.floor(Math.abs(minutes) / 60))}${pad(Math.abs(minutes) % 60)}`
-}
 
 const ids = {}
 const made = new Set()

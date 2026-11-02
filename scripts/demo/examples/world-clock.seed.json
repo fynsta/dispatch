@@ -35,7 +35,8 @@
   },
   "messages": [
     { "from": "Anna Schmidt <anna@northwind.test>", "subject": "Design review", "text": "Hi Mila,\n\ncan we go through the new designs on Monday? Tom and Lena should come too.\n\nAnna", "minutesAgo": 35 },
-    { "from": "Tom Becker <tom@northwind.test>", "subject": "Mockups", "text": "Hi Mila,\n\nthe mockups are in the shared folder.\n\nTom", "minutesAgo": 300, "seen": true },
+    { "from": "Tom Becker <tom@northwind.test>", "subject": "Mockups", "text": "Hi Mila,\n\nthe mockups are in the shared folder.\n\nTom", "minutesAgo": 300, "seen": true, "zone": "-0500" },
+    { "from": "Tom Becker <tom@northwind.test>", "subject": "Re: Kick-off", "text": "Works for me.\n\nTom", "minutesAgo": 3000, "seen": true, "zone": "-0500" },
     { "from": "Lena Vogel <lena@studio-lv.test>", "subject": "Illustrations", "text": "Hi Mila,\n\nthe first illustrations are done.\n\nLena", "minutesAgo": 900, "seen": true }
   ]
 }

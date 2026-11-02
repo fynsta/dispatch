@@ -13,7 +13,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { gzipSync } from 'node:zlib'
 import { fileURLToPath } from 'node:url'
-import { FakeHost, GMAIL_FOLDERS, IMAP_FOLDERS, rawMessage } from '../../../test/fake-imap.ts'
+import { dateHeader, FakeHost, GMAIL_FOLDERS, IMAP_FOLDERS, rawMessage } from '../../../test/fake-imap.ts'
 import { providers } from './apis.mjs'
 
 const { DEMO_PORT, DEMO_TOKEN, DEMO_SEED, DEMO_PROVIDERS, DEMO_AI, DEMO_FEEDS } = process.env
@@ -92,7 +92,7 @@ const sharedHosts = Object.fromEntries(
 const stamp = (d) => d.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '')
 function sourceOf(m, account, date) {
   const own = `${account.name} <${account.email}>`
-  const common = { from: m.from ?? own, to: m.to ?? own, cc: m.cc, subject: m.subject, date, ...(m.messageId && { messageId: m.messageId }), inReplyTo: m.inReplyTo, references: m.references, headers: m.headers }
+  const common = { from: m.from ?? own, to: m.to ?? own, cc: m.cc, subject: m.subject, date: dateHeader(date, m.zone), ...(m.messageId && { messageId: m.messageId }), inReplyTo: m.inReplyTo, references: m.references, headers: m.headers }
   const parts = []
   if (m.html) parts.push(['multipart/alternative; boundary="alt"', `--alt\r\nContent-Type: text/plain; charset=utf-8\r\n\r\n${m.text}\r\n--alt\r\nContent-Type: text/html; charset=utf-8\r\n\r\n${m.html}\r\n--alt--`])
   const text = parts[0] ?? ['text/plain; charset=utf-8', m.text]

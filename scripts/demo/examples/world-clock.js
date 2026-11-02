@@ -30,7 +30,7 @@ async ({ sleep, $, say, press, keydown, click, typeIn, button, pointAt }) => {
 
   const guests = $('.event-editor input[aria-label="Guests"]')
   guests.dispatchEvent(new FocusEvent('focusin', { bubbles: true }))
-  for (const name of ['anna', 'tom']) {
+  for (const name of ['anna', 'tom', 'lena']) {
     await typeIn(guests, name, 70)
     await waitFor(() => [...document.querySelectorAll('.event-editor .suggestion')].some((s) => s.textContent.toLowerCase().includes(name)))
     await sleep(300)
@@ -38,15 +38,16 @@ async ({ sleep, $, say, press, keydown, click, typeIn, button, pointAt }) => {
     await sleep(400)
   }
 
-  await waitFor(() => clocks().length > 0)
+  await waitFor(() => clocks().length > 1)
   seen.push(`clocks found: ${clocks().join(' · ')}`)
-  await say('Anna organizes meetings in Tokyo, so her time there shows on her by itself', 3000)
+  await say('Anna organizes meetings in Tokyo, so her time there shows by itself', 3000)
+  await say('Tom’s mail is sent at UTC−5, so his time shows too', 3000)
 
-  await say('The globe on Tom picks where he is, and Dispatch remembers it', 2400)
-  const globe = $('select[aria-label="Time zone of Tom Becker"]').closest('.guest-clock')
+  await say('Nothing says where Lena is: the globe on her picks it, and Dispatch remembers it', 2800)
+  const globe = $('select[aria-label="Time zone of Lena Vogel"]').closest('.guest-clock')
   await pointAt(globe)
   await sleep(1000)
-  choose($('select[aria-label="Time zone of Tom Becker"]'), 'America/New_York')
+  choose($('select[aria-label="Time zone of Lena Vogel"]'), 'Europe/Lisbon')
   await pointAt(null)
   await sleep(1400)
   seen.push(`clocks at 10:00: ${clocks().join(' · ')}`)

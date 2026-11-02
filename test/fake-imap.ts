@@ -26,6 +26,14 @@ export const GMAIL_FOLDERS = [
 
 let made = 0
 
+/** A Date header for `date` as a clock at `zone` ("-0400") gives it, by default this Mac's. */
+export function dateHeader(date: Date, zone?: string) {
+  const pad = (n: number) => String(n).padStart(2, '0')
+  const minutes = zone ? (zone[0] === '-' ? -1 : 1) * (Number(zone.slice(1, 3)) * 60 + Number(zone.slice(3))) : -date.getTimezoneOffset()
+  const there = new Date(+date + minutes * 60_000).toUTCString().replace(' GMT', '')
+  return `${there} ${minutes < 0 ? '-' : '+'}${pad(Math.floor(Math.abs(minutes) / 60))}${pad(Math.abs(minutes) % 60)}`
+}
+
 /** A message's source, from a few fields; `messageId: null` leaves its Message-ID out. */
 export function rawMessage({
   from = 'Anna Schmidt <anna@example.com>',
