@@ -38,7 +38,8 @@ const inBook = (target: Target): target is { book: string } => Boolean((target a
 type SaveAction = { place: Place; address: string; name: string; organization: string }
 // A merge's (merge.ts): `remove`, the contacts it deletes once this one has what they held, which hand it their groups;
 // `picture`, one this contact is given; `after`, when the queue may begin on it, as it is held back for Undo; `merge`, its ID.
-type EditAction = SaveAction & { title: string; addresses: string[]; details?: ContactDetails; remove?: Place[]; picture?: Picture; after?: number; merge?: string }
+// `link`, the link (links.ts) a merge or a change to a linked copy keeps in sync.
+type EditAction = SaveAction & { title: string; addresses: string[]; details?: ContactDetails; remove?: Place[]; picture?: Picture; after?: number; merge?: string; link?: string }
 
 /** The line of writing.ts's queue a place's changes wait on. */
 export const lineOf = (place: Place) => (place.book ? `contacts book ${place.book}` : `contacts account ${place.account}`)
@@ -149,13 +150,13 @@ export async function mayChange(place: Place, { addresses = [], details }: { add
 
 doer<EditAction>('edit', {
   where: (action) => nameOf(action.place),
-  async run({ place, address, remove = [], picture, after, merge, ...fields }) {
+  async run({ place, address, remove = [], picture, after, merge, link, ...fields }) {
     await change(place, address, fields)
     if (picture) await setPicture(place, picture)
     for (const gone of remove) await deleteContact(gone, place)
   },
   refused: (action, error) =>
-    say(t(action.merge ? 'Could not merge {name} in {place}: {error}' : 'Could not change {name} in {place}: {error}', { name: action.name || action.address, place: nameOf(action.place), error: error.message })),
+    say(t(action.merge ? 'Could not merge {name} in {place}: {error}' : action.link ? 'Could not keep {name} in sync in {place}: {error}' : 'Could not change {name} in {place}: {error}', { name: action.name || action.address, place: nameOf(action.place), error: error.message })),
 })
 
 /** Writes `fields` to the contact kept at `place`, found by its address where the contacts were read before it was saved. */

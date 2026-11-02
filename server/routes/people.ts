@@ -10,6 +10,7 @@ import { changeGroup, changeLabel, contactGroups, groupAddresses, groupMembers, 
 import * as pictures from '../contacts/pictures.ts'
 import { editContact, saveContact } from '../contacts/save-contact.ts'
 import { differentPeople, duplicates, mergeContacts, undoMerge } from '../contacts/merge.ts'
+import { syncLinks } from '../contacts/links.ts'
 import { t } from '../words.ts'
 import { perAccount } from '../accounts/peraccount.ts'
 
@@ -115,8 +116,9 @@ export function peopleRoutes(app: import('../api/people.js').App, { broadcast }:
   // or that the account hasn't allowed them; and reading an account's again.
   app.get('/api/account-contacts', async (req, res) => res.json(await pictures.accountContacts()))
 
-  // Each of these tells every window, which reads the address books, People and the person panel again.
-  const changed = () => broadcast({ type: 'address-books' })
+  // Each of these tells every window, which reads the address books, People and the person panel again; what was read
+  // anew may have changed a linked copy, which the others are given now (links.ts).
+  const changed = () => (broadcast({ type: 'address-books' }), void syncLinks().catch(() => {}))
 
   app.post('/api/account-contacts/:id/refresh', async (req, res) => (res.json(await pictures.readContactsAgain(getAccount(req.params.id))), changed()))
 

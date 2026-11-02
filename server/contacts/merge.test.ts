@@ -4,6 +4,7 @@ import { saveAccount } from '../accounts/accounts.ts'
 import { noDetails } from './details.ts'
 import { differentPeople, duplicates, mergeContacts, undoMerge } from './merge.ts'
 import { onWrite, reset, settled, waitingOf } from './writing.ts'
+import { linksNow } from './links.ts'
 
 const oauth = vi.hoisted(() => ({ GOOGLE_CONTACTS_WRITE_SCOPE: 'https://www.googleapis.com/auth/contacts', accessToken: vi.fn(async () => 'token'), hasScope: vi.fn() }))
 vi.mock('../accounts/oauth.ts', () => oauth)
@@ -102,6 +103,11 @@ describe('duplicate contacts in Google, Outlook and an iCloud address book', () 
     expect(books.setCardPicture).not.toHaveBeenCalled()
     expect(books.deleteContact).not.toHaveBeenCalled()
     expect(notices).toEqual([])
+    // The three left are linked, to be kept in sync, and no longer listed as duplicates.
+    expect(linksNow().map((l) => l.members.map((m) => m.id).sort())).toEqual([[ids.c1(), ids.outlook(), ids.card()].sort()])
+    const records = await pictures.savedRecords()
+    pictures.savedRecords.mockResolvedValue(records.filter((r: { id: string }) => r.id !== ids.c2()))
+    expect(await duplicates()).toEqual([])
   })
 
   it('waits for Undo, showing the merge meanwhile, and Undo calls it off in every account', async () => {
@@ -109,9 +115,11 @@ describe('duplicate contacts in Google, Outlook and an iCloud address book', () 
     expect(told).toBe(1)
     expect(waitingOf('edit')).toHaveLength(3)
     expect(await duplicates()).toEqual([])
+    expect(linksNow()).toHaveLength(1)
     undoMerge(id)
     expect(told).toBe(2)
     expect(waitingOf('edit')).toEqual([])
+    expect(linksNow()).toEqual([])
     expect((await duplicates())[0].records).toHaveLength(4)
     expect(() => undoMerge(id)).toThrow('That merge is done already.')
     expect(requests).toEqual([])

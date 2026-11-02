@@ -32,6 +32,7 @@ import { contactGroups, forgetGroupAddresses, mailChanged } from './contacts/gro
 import { sharedOf } from './accounts/shared.ts'
 import * as pictures from './contacts/pictures.ts'
 import * as peopleWriting from './contacts/writing.ts'
+import * as contactLinks from './contacts/links.ts'
 import { withGroups, withTasks } from './mail/query.ts'
 import * as blocking from './mail/block.ts'
 import * as junkReport from './mail/junkreport.ts'
@@ -253,6 +254,8 @@ export async function startServer({
     },
   })
   peopleWriting.resume()
+  // One person's contacts in several accounts, merged once, are kept in sync (contacts/links.ts).
+  contactLinks.start()
   blocking.check()
   const calendarNews = (accountId: string) =>
     calendarOn() &&

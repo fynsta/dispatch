@@ -8,13 +8,15 @@ import type { ContactRecord } from './duplicates.ts'
 import { savedRecords } from './pictures.ts'
 import { contactPicture, lineOf, mayChange, nameOf } from './save-contact.ts'
 import { NO_REPLY } from './together.ts'
+import { link, linked, linksNow, putBack, syncLinks } from './links.ts'
+import type { Link } from './links.ts'
 import { callOff, told, wait, waitingOf } from './writing.ts'
 import { t } from '../words.ts'
 
 // Merge duplicate contacts: the same person saved twice, in one account or address book or in several. Copies in one
 // account or book are merged into one there and the others deleted, handing it their groups; the one left in each is
-// given everything all of them held (duplicates.ts) and a picture where it has none, so they stay in sync and no account
-// loses a contact for another. Like the other changes to contacts (see COPY-FIRST.md) it shows at once, laid over what
+// given everything all of them held (duplicates.ts) and a picture where it has none, and they are linked, to be kept in
+// sync from then on (links.ts), so no account loses a contact for another. Like the other changes to contacts (see COPY-FIRST.md) it shows at once, laid over what
 // the books have, and is done behind, but it waits a while first, as sending does, so that Undo only calls it off.
 // Contacts that can't be written (LDAP, birthdays, subscribed ones, a CardDAV book without an address book to write to)
 // are never listed, nor people the user said are different.
@@ -43,8 +45,10 @@ const groupId = (records: ContactRecord[]) => records.map((r) => r.id).toSorted(
 export async function duplicates(): Promise<DuplicateGroup[]> {
   const own = new Set(listAccounts().map((a: Account) => a.email))
   const apart = new Set(settings().notDuplicates ?? [])
-  return duplicateGroups(laidOver(await savedRecords()), (a) => own.has(a) || NO_REPLY.test(a))
-    .filter((records) => !inSync(records) && !apart.has(groupId(records)))
+  const records = await savedRecords()
+  void syncLinks(records).catch(() => {})
+  return duplicateGroups(laidOver(records), (a) => own.has(a) || NO_REPLY.test(a))
+    .filter((records) => !inSync(records) && !linked(records) && !apart.has(groupId(records)))
     .map((records) => ({ id: groupId(records), records: records.map((r) => ({ ...r, where: nameOf(r.place) })) }))
 }
 
@@ -70,10 +74,14 @@ export async function mergeContacts(keep: string, others: string[], hold = HOLD)
   const picture = lacking && from ? await contactPicture(from.place) : null
   const merge = randomUUID()
   const after = Date.now() + hold
+  // The copies left in several accounts are kept in sync from now on, unless Undo takes the merge back.
+  undone.set(merge, linksNow())
+  const linkId = plan.length > 1 ? link(plan.map((p) => p.stays.place)) : undefined
   for (const { stays, gone } of plan) {
     wait({
       kind: 'edit',
       merge,
+      ...(linkId && { link: linkId }),
       line: lineOf(stays.place),
       place: stays.place,
       address: stays.addresses[0] ?? merged.addresses[0] ?? '',
@@ -94,8 +102,13 @@ export async function mergeContacts(keep: string, others: string[], hold = HOLD)
 /** Calls a merge off that hasn't begun; it is too late once it has. */
 export function undoMerge(id: string) {
   if (!callOff((a) => a.merge === id).length) throw new Error(t('That merge is done already.'))
+  const was = undone.get(id)
+  if (was) putBack(was)
   told()
 }
+
+// The links as they were before each merge, by its ID, for Undo to put back.
+const undone = new Map<string, Link[]>()
 
 /** Remembers that the contacts of a group are different people, so it is no longer listed while they stay as they are. */
 export function differentPeople(id: string) {

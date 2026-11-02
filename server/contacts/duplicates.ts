@@ -5,7 +5,8 @@ import type { ContactDetails, Phone, Place as Postal } from './details.ts'
 // Which saved contacts are one person, what one contact is that holds all of theirs, and what a merge does in each
 // account or address book: copies in one are merged into one, and the one left in each is given everything, so they stay
 // in sync without a contact being deleted from another account. The server finds them (merge.ts) and merges them; the
-// window shows what a merge would do, with the same `mergedOf` and `planOf`.
+// window shows what a merge would do, with the same `mergedOf` and `planOf`; links.ts keeps them in sync from then on,
+// telling a change by its `fingerprint`.
 
 /** Where a saved contact is kept: an account's contacts, by the provider's name for it, or a CardDAV book, by the card's address. */
 export type Where = { account: string; contact?: string; book?: undefined } | { book: string; contact?: string; account?: undefined }
@@ -185,6 +186,27 @@ export function inSync(records: ContactRecord[]): boolean {
     const same = (a: string | null, b: string) => fold(a).trim() === fold(b).trim()
     return same(r.name, merged.name) && same(r.organization, merged.organization) && same(r.title, merged.title) && !g.addresses.length && !g.phones.length && !g.places.length && !g.websites.length && !g.birthday && !g.notes && (r.photo || !records.some((o) => o.photo))
   })
+}
+
+/**
+ * What a contact holds, as one string to tell whether it changed since it was last read: what a provider writes in its
+ * own way (a number's spaces and kind, the order of addresses) is left out.
+ */
+export function fingerprint(r: Pick<ContactRecord, 'name' | 'organization' | 'title' | 'addresses' | 'details' | 'photo'>): string {
+  const d = r.details
+  const text = (value: string | null) => fold(value).trim()
+  return JSON.stringify([
+    text(r.name),
+    text(r.organization),
+    text(r.title),
+    [...r.addresses].sort(),
+    d.phones.map((p) => phoneKey(p.value) ?? text(p.value)).sort(),
+    d.places.map(placeKey).sort(),
+    d.websites.map(siteKey).sort(),
+    d.birthday,
+    text(d.notes),
+    r.photo,
+  ])
 }
 
 /** What a merge adds to a contact: the addresses, numbers, postal addresses and websites it didn't have, a birthday, a note. */
