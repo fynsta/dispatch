@@ -1,5 +1,5 @@
 import { CalendarDays, CircleAlert, Plus, RotateCw, Trash2 } from 'lucide-react'
-import { useEffect, useState, type FormEvent, type KeyboardEvent } from 'react'
+import { useEffect, useState } from 'react'
 import { calendarColor } from '../../../server/colors.ts'
 import { accountName, call, type Account, type CalendarInfo } from '../api'
 import { AllowAccess } from '../settings/Access'
@@ -7,67 +7,28 @@ import { Choice, Switch } from '../components/Controls'
 import { zoneChoices } from './ZonePicker'
 import { Connection, Offer } from '../settings/Connections'
 import { t } from '../i18n'
+import { SubscribeForm } from '../components/SubscribeForm'
 import { composingKey } from '../keys'
 import { shortDate } from '../mail/MessageList'
 import { AccountBadge } from '../mail/Sidebar'
 
 /** Dialog to subscribe to a calendar by the URL of an .ics file or webcal:// link. */
 export function SubscribeCalendar({ onDone, onClose }: { onDone: (calendar: CalendarInfo) => void; onClose: () => void }) {
-  const [url, setUrl] = useState('')
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-
-  async function submit(e: FormEvent) {
-    e.preventDefault()
-    if (!url.trim() || busy) return
-    setBusy(true)
-    setError(null)
-    try {
-      const calendar = await call('POST /api/calendars', { url: url.trim() })
-      onClose()
-      onDone(calendar)
-    } catch (e) {
-      setError((e as Error).message)
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  function onKeyDown(e: KeyboardEvent) {
-    if (e.key !== 'Escape' || composingKey(e)) return
-    e.preventDefault()
-    e.stopPropagation()
-    onClose()
-  }
-
   return (
     <div className="scrim high" onMouseDown={onClose}>
-      <form className="palette" onMouseDown={(e) => e.stopPropagation()} onKeyDown={onKeyDown} onSubmit={submit}>
-        <label className="palette-input">
-          <CalendarDays size={16} />
-          <input
-            autoFocus
-            aria-label={t('Calendar address')}
-            value={url}
-            onChange={(e) => (setUrl(e.target.value), setError(null))}
-            placeholder={t('Subscribe to a calendar… its .ics or webcal:// address')}
-            disabled={busy}
-          />
-        </label>
-        <div className="palette-list">
-          {busy ? (
-            <div className="palette-item muted">
-              <span className="spinner inline" /> {t('Fetching the calendar…')}
-            </div>
-          ) : error ? (
-            <div className="palette-item danger" role="alert">
-              {error}
-            </div>
-          ) : (
-            <div className="palette-item muted">{t('Press Enter to subscribe.')}</div>
-          )}
-        </div>
-      </form>
+      <SubscribeForm
+        icon={<CalendarDays size={16} />}
+        label={t('Calendar address')}
+        placeholder={t('Subscribe to a calendar… its .ics or webcal:// address')}
+        fetching={t('Fetching the calendar…')}
+        hint={t('Press Enter to subscribe.')}
+        subscribe={async (url) => {
+          const calendar = await call('POST /api/calendars', { url })
+          onClose()
+          onDone(calendar)
+        }}
+        onClose={onClose}
+      />
     </div>
   )
 }
