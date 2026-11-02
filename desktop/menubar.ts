@@ -1,5 +1,6 @@
-import { BrowserWindow, Menu, nativeImage, nativeTheme, screen, Tray } from 'electron'
+import { BrowserWindow, Menu, nativeImage, screen, Tray } from 'electron'
 import { t } from '../server/words.ts'
+import { pageLook } from './windows.ts'
 
 type Rectangle = import('electron').Rectangle
 type Template = import('electron').MenuItemConstructorOptions[]
@@ -94,8 +95,7 @@ export function trayItem({ icon, mac, windows, show, address }: { icon: (name: s
       fullscreenable: false,
       skipTaskbar: true,
       alwaysOnTop: true,
-      backgroundColor: nativeTheme.shouldUseDarkColors ? '#12171b' : '#ffffff',
-      webPreferences: { sandbox: true, contextIsolation: true },
+      ...pageLook(),
     })
     window.loadURL(`${address()}&menubar=1`)
     window.on('blur', () => ((blurred = Date.now()), window.hide()))

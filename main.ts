@@ -1,4 +1,4 @@
-import { app, BrowserWindow, dialog, Menu, nativeImage, nativeTheme, safeStorage, session, shell, systemPreferences } from 'electron'
+import { app, BrowserWindow, dialog, nativeImage, nativeTheme, safeStorage, session, shell, systemPreferences } from 'electron'
 import { randomUUID } from 'node:crypto'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { homedir, tmpdir } from 'node:os'
@@ -16,6 +16,7 @@ import { menuBar } from './desktop/menu.ts'
 import { trayItem, unreadWords } from './desktop/menubar.ts'
 import { notifier } from './desktop/notify.ts'
 import { pdf, print, printToFolder } from './desktop/print.ts'
+import { appWindows } from './desktop/windows.ts'
 
 // Headless mode has no window: the backend serves the UI to a browser, for development.
 const headless = process.env.DISPATCH_HEADLESS === '1'
@@ -147,10 +148,7 @@ function zoomBy(by: number) {
   }
 }
 
-/** Applies the current zoom to a window's page every time it loads. */
-function sized(window: BrowserWindow) {
-  window.webContents.on('did-finish-load', () => window.webContents.setZoomLevel(zoomed()))
-}
+const appWindow = appWindows({ mac, icon: icon('Dispatch.png'), origin: () => origin, openFromMail, zoomLevel: zoomed, takeKeysFrom: (window) => menu.takeKeysFrom(window) })
 
 /**
  * Opens a main window, known to the server by `id`. Next to another one it opens slightly lower and to the right of
@@ -160,23 +158,17 @@ function sized(window: BrowserWindow) {
  */
 function openWindow({ id = randomUUID(), link, told = false }: { id?: string; link?: string; told?: boolean } = {}) {
   const previous = foremost && mainWindows().includes(foremost) ? foremost : mainWindows().at(-1)
-  const [x, y] = previous ? previous.getPosition().map((n) => n + 28) : []
   const [width, height] = link ? (/^dispatch:\/*message/i.test(link) ? [860, 780] : [1060, 780]) : previous ? previous.getSize() : [1200, 800]
-  const window = new BrowserWindow({
-    width,
-    height,
-    ...(previous && { x, y }),
-    minWidth: link ? 480 : 720,
-    minHeight: link ? 360 : 480,
-    // Off the Mac, the system's frame; Alt shows its menu bar.
-    ...(mac ? { titleBarStyle: 'hiddenInset' } : { autoHideMenuBar: true, icon: icon('Dispatch.png') }),
-    backgroundColor: nativeTheme.shouldUseDarkColors ? '#12171b' : '#ffffff',
-    webPreferences: { sandbox: true, contextIsolation: true },
-  })
-  keepLinksOut(window)
-  offerSpelling(window)
-  sized(window)
-  menu.takeKeysFrom(window)
+  const window = appWindow(
+    {
+      width,
+      height,
+      minWidth: link ? 480 : 720,
+      minHeight: link ? 360 : 480,
+      ...(mac && { titleBarStyle: 'hiddenInset' }),
+    },
+    previous,
+  )
   mains.set(window, id)
   if (link) focused.add(window)
   window.on('focus', () => (foremost = window))
@@ -215,35 +207,6 @@ function openFromMail(url: string) {
   else if (protocol === 'mailto:') openLink(url)
 }
 
-function keepLinksOut(window: BrowserWindow) {
-  window.webContents.setWindowOpenHandler(({ url }) => {
-    openFromMail(url)
-    return { action: 'deny' }
-  })
-  window.webContents.on('will-navigate', (event, url) => {
-    if (URL.canParse(url) && new URL(url).origin === new URL(origin).origin) return
-    event.preventDefault()
-    openFromMail(url)
-  })
-}
-
-/**
- * Right-clicking a misspelled word (underlined when Settings → Writing has spelling on) offers macOS's suggestions and
- * Learn Spelling; right-clicks elsewhere are left to the page.
- */
-function offerSpelling(window: BrowserWindow) {
-  window.webContents.on('context-menu', (event, { misspelledWord, dictionarySuggestions }) => {
-    if (!misspelledWord) return
-    const contents = window.webContents
-    Menu.buildFromTemplate([
-      ...dictionarySuggestions.map((word) => ({ label: word, click: () => contents.replaceMisspelling(word) })),
-      ...(dictionarySuggestions.length ? [] : [{ label: t('No Guesses Found'), enabled: false }]),
-      { type: 'separator' },
-      { label: t('Learn Spelling'), click: () => contents.session.addWordToSpellCheckerDictionary(misspelledWord) },
-    ]).popup({ window })
-  })
-}
-
 /**
  * Opens a draft in its own window, each a little lower and to the right of the previous draft (or the focused window).
  * The title is the draft's subject. Closing asks the draft to close like Esc does, which saves it to Drafts first; a
@@ -251,22 +214,7 @@ function offerSpelling(window: BrowserWindow) {
  */
 function openDraft(id: string) {
   const previous = [...drafts.values()].at(-1) ?? BrowserWindow.getFocusedWindow()
-  const [x, y] = previous ? previous.getPosition().map((n) => n + 28) : []
-  const window = new BrowserWindow({
-    width: 680,
-    height: 640,
-    minWidth: 440,
-    minHeight: 360,
-    ...(previous && { x, y }),
-    title: t('New message'),
-    ...(!mac && { autoHideMenuBar: true, icon: icon('Dispatch.png') }),
-    backgroundColor: nativeTheme.shouldUseDarkColors ? '#12171b' : '#ffffff',
-    webPreferences: { sandbox: true, contextIsolation: true },
-  })
-  keepLinksOut(window)
-  offerSpelling(window)
-  sized(window)
-  menu.takeKeysFrom(window)
+  const window = appWindow({ width: 680, height: 640, minWidth: 440, minHeight: 360, title: t('New message') }, previous)
   window.on('close', (event) => {
     if (quitting || !drafts.has(id)) return
     event.preventDefault()
