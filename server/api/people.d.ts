@@ -55,8 +55,8 @@ export type PersonInfo = {
   used: { address: string; last: string | null }[]
   /** Their newest message, in the inbox, while it waits for your answer: written to you, and you haven't written since. */
   unanswered: Summary | null
-  /** The next few events of the shown calendars they organize or are invited to. */
-  events: Occurrence[]
+  /** The events of the shown calendars they organize or are invited to: the next few, and the last few. */
+  meetings: { coming: Occurrence[]; past: Occurrence[] }
   organization: string | null
   title: string | null
   department: string | null

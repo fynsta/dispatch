@@ -32,7 +32,7 @@ const annaInfo: PersonInfo = {
     { address: 'anna@schmidt.example', last: null },
   ],
   unanswered: null,
-  events: [],
+  meetings: { coming: [], past: [] },
   organization: 'Acme GmbH',
   title: 'Product Lead',
   department: null,

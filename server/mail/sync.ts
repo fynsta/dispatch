@@ -23,6 +23,7 @@ const BATCH = 1000 // headers at a time after those
 const BODIES = 500 // plain texts per sync of a folder; a folder with more goes to the back of the queue for the rest
 const FILES = 500 // messages per sync of a folder whose attachments' names are fetched, from their BODYSTRUCTURE
 const ZONES = 2000 // messages per sync of a folder whose Date header is fetched for the sender's offset from UTC, as for plain texts
+const MEETINGS = 2000 // messages per sync of a folder kept from before whose structure is fetched for whether it is about a meeting
 const KEPT_DAYS = 365 // how far back the text and HTML of mail are kept unless Settings → Advanced says otherwise
 const HTMLS = 200 // HTML parts per sync of a folder, as for plain texts
 const IMAGES = 100 // messages per sync of a folder whose images are fetched, as for HTML, since each takes a fetch of its own
@@ -67,9 +68,9 @@ type Fetch<F> = (client: ImapFlow, uids: number[]) => Promise<Map<number, F>>
 type Found = { gone: number[]; missing: number[]; flags: number; allFlags?: boolean; state: State | null; qresync?: boolean }
 
 // The headers of a message the server fails on with SUMMARY, as Gmail does on some ("BYE System Error"), asked for with
-// less: without the start of its text, then without the header fields too.
+// less: without the start of its text, then without the header fields and its structure too.
 const without = (query: Query, ...keys: string[]): Query => Object.fromEntries(Object.entries(query).filter(([key]) => !keys.includes(key)))
-const less = () => [without(mail.SUMMARY, 'bodyParts'), without(mail.SUMMARY, 'bodyParts', 'headers')]
+const less = () => [without(mail.SUMMARY, 'bodyParts'), without(mail.SUMMARY, 'bodyParts', 'headers', 'bodyStructure')]
 
 // A server that hangs up on a fetch is given a moment before Dispatch connects again, longer after each time: Gmail, after a
 // few in a row, signs nobody in for a while ("Temporary system problem"). After HANG_UPS in one sync of a folder the rest
@@ -405,13 +406,14 @@ async function sync(account: Account, syncer: Syncer, path: string) {
   const images = await recentImages(account, syncer, path)
   const files = await attachedFiles(account, syncer, path)
   const zones = await senderZones(account, syncer, path)
+  const meetings = await meetingMail(account, syncer, path)
   // Messages that left the folder leave their files behind.
   if (gone.length || !found.state) cache.sweep()
   const changes = gone.length + wanted.length + flags
-  if (changes || ids || bodies || html || images || files || zones || sources) log.info('sync: synced', { account: account.id, folder: path, qresync: Boolean(found.qresync), new: wanted.length, gone: gone.length, flags, ids, bodies, html, images, files, zones, sources })
+  if (changes || ids || bodies || html || images || files || zones || meetings || sources) log.info('sync: synced', { account: account.id, folder: path, qresync: Boolean(found.qresync), new: wanted.length, gone: gone.length, flags, ids, bodies, html, images, files, zones, meetings, sources })
   // New HTML can give rows a page to point to and a better preview.
   if (changes || html || ids) onChange?.(account.id)
-  const more = bodies === BODIES || html === HTMLS || images === IMAGES || files === FILES || zones === ZONES || sources === SOURCES
+  const more = bodies === BODIES || html === HTMLS || images === IMAGES || files === FILES || zones === ZONES || meetings === MEETINGS || sources === SOURCES
   // Not for an account stopped meanwhile, which soon() would start syncing again.
   if (more && syncers.get(account.id) === syncer) soon(account, path)
   return changes
@@ -600,6 +602,21 @@ async function senderZones(account: Account, syncer: Syncer, path: string) {
     if (!uids.length) break
     const date = (m: Fetched) => mail.zoneIn(m.headers?.toString() ?? '')
     await eachKept(account, syncer, path, uids, byUid({ uid: true, headers: ['date'] }), date, '', (zones) => cache.putZones(account.id, path, zones))
+    done += uids.length
+  }
+  return done
+}
+
+/**
+ * Fetches the structure of messages kept from before the copy knew whether mail is about a meeting, up to MEETINGS of
+ * them; returns how many. Mail fetched since has it from the start.
+ */
+async function meetingMail(account: Account, syncer: Syncer, path: string) {
+  let done = 0
+  while (done < MEETINGS) {
+    const uids = cache.wantingMeetings(account.id, path, Math.min(1000, MEETINGS - done))
+    if (!uids.length) break
+    await eachKept(account, syncer, path, uids, byUid({ uid: true, bodyStructure: true, headers: ['content-class'] }), mail.aboutMeeting, false, (meetings) => cache.putMeetings(account.id, path, meetings))
     done += uids.length
   }
   return done

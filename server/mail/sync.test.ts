@@ -191,6 +191,15 @@ describe('senders’ offsets from UTC', () => {
   })
 })
 
+describe('mail about a meeting', () => {
+  it('is known from its structure as it comes, so nothing is fetched for it again', async () => {
+    host.add('INBOX', [{ subject: 'Hi' }, { subject: 'Invitation: Offsite', contentType: 'text/calendar; method=REQUEST', body: 'BEGIN:VCALENDAR\r\nEND:VCALENDAR' }])
+    await sync.soon(account, 'INBOX')
+    expect(cache.withAddress(account.id, 'anna@example.com').map((m) => [m.subject, m.meeting]).sort()).toEqual([['Hi', false], ['Invitation: Offsite', true]])
+    expect(cache.wantingMeetings(account.id, 'INBOX', 10)).toEqual([])
+  })
+})
+
 describe('unread counts', () => {
   it('come from the copy once the inbox is all there', async () => {
     host.add('INBOX', [{ subject: 'One' }, { subject: 'Two', flags: ['\\Seen'] }, { subject: 'Three' }])
@@ -526,7 +535,7 @@ describe('Gmail, where a message is in All Mail as well as its other folders', (
   afterEach(() => mail.forget(me.id))
 
   // What a fetch asks for beyond the headers and flags: the message as it came, its text, or its parts.
-  const contents = (path) => gmail.called('fetchAll').filter((c) => c.path === path && (c.args[1].source || c.args[1].bodyStructure || c.args[1].bodyParts?.[0]?.maxLength === mail.BODY_MOST))
+  const contents = (path) => gmail.called('fetchAll').filter((c) => c.path === path && (c.args[1].source || (c.args[1].bodyStructure && !c.args[1].envelope) || c.args[1].bodyParts?.[0]?.maxLength === mail.BODY_MOST))
 
   it('fetches what it holds once, for every folder it is in', async () => {
     const [hi] = gmail.add('INBOX', [{ subject: 'Hi', body: 'See you at eight', date: new Date(Date.now() - DAY) }])

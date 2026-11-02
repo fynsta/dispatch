@@ -149,9 +149,21 @@
   margin-left: auto;
 }
 
-/* The panel in People: what is coming up with them, a bar of its calendar's color before each. */
+/* The panel in People: meetings with them, a bar of its calendar's color before each; those past quieter. */
 .person .person-event {
   padding-left: calc(var(--s2) + 8px);
+}
+
+.person .person-event-past .title,
+.person .person-event-past::after {
+  opacity: 0.6;
+}
+
+.person .person-meetings h4 {
+  margin: var(--s2) 0 var(--s1);
+  font-size: var(--text-xs);
+  font-weight: 500;
+  color: var(--muted);
 }
 
 .person .person-event::after {

@@ -94,6 +94,7 @@ export function summaries(account: MailAccount, folder: string, fetched: Fetched
         replyTo: m.envelope?.replyTo ?? [],
         attachment: /^content-type:\s*multipart\/mixed/im.test(m.headers?.toString() ?? ''),
         zone: zoneIn(m.headers?.toString() ?? ''),
+        ...(m.bodyStructure && { meeting: aboutMeeting(m) }),
       }),
     })),
   )
@@ -172,6 +173,16 @@ export function filesIn(part: Part | undefined, inline = false): { name: string;
   // A part's size is that of its encoding; base64 takes four bytes for three.
   const size = part.encoding === 'base64' ? Math.floor((part.size ?? 0) * 0.75) : (part.size ?? 0)
   return [{ name: name ?? 'attachment', size, type: part.type }]
+}
+
+/**
+ * Whether a message is about a meeting (an invitation, an answer to one, a cancelling): it carries a calendar part or an
+ * .ics file, or, as Exchange marks one, its Content-Class says so.
+ */
+export function aboutMeeting(m: Pick<Fetched, 'bodyStructure' | 'headers'>) {
+  const calendar = (part: Part): boolean =>
+    /^(text\/calendar|application\/ics)$/i.test(part.type) || /\.ics$/i.test(part.dispositionParameters?.filename ?? part.parameters?.name ?? '') || (part.childNodes ?? []).some(calendar)
+  return /^content-class:\s*urn:content-classes:calendarmessage/im.test(m.headers?.toString() ?? '') || (m.bodyStructure ? calendar(m.bodyStructure) : false)
 }
 
 /**

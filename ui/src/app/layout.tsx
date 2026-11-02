@@ -10,7 +10,7 @@ import { Contacts, withAll } from '../people/Contacts'
 import { PersonPanel } from '../people/PersonPanel'
 import { PeoplePicked } from '../people/PeoplePicked'
 import { EditContact } from '../people/EditContact'
-import { PersonInPeople } from '../people/PersonInPeople'
+import { PersonGroups, PersonInPeople } from '../people/PersonInPeople'
 import { msOf } from '../calendar/calendar'
 import { ZonesProvider } from '../calendar/zones'
 import { Reader } from '../mail/Reader'
@@ -535,15 +535,23 @@ function sidePanels(scope: AppLayoutScope) {
             onDone={people.doneWith}
             onEdit={() => people.editPerson(shownPerson.address!.toLowerCase())}
             editor={people.editing && people.personInfo && <EditContact info={people.personInfo} onSave={(fields) => people.saveEdits(people.editing!, fields)} onCancel={people.stopEditing} />}
+            after={
+              inContacts &&
+              people.personInfo && (
+                <PersonGroups
+                  info={people.personInfo}
+                  groups={(people.groups ?? []).filter((g) => g.members.some((m) => m.address === people.personInfo!.address || people.personInfo!.addresses.includes(m.address)))}
+                  onGroup={(g) => people.showContacts('groups', g.id)}
+                  onAddToGroup={people.canGroup ? () => people.addToGroup([shownPerson]) : undefined}
+                />
+              )
+            }
           >
             {inContacts && people.personInfo && (
               <PersonInPeople
                 info={people.personInfo}
-                groups={(people.groups ?? []).filter((g) => g.members.some((m) => m.address === people.personInfo!.address || people.personInfo!.addresses.includes(m.address)))}
                 calendars={calendar.calendars}
                 onEvent={(o) => calendar.showEvent(new Date(msOf(o.start)), o.id)}
-                onGroup={(g) => people.showContacts('groups', g.id)}
-                onAddToGroup={people.canGroup ? () => people.addToGroup([shownPerson]) : undefined}
                 onSave={people.canSave(shownPerson.address!) ? () => people.saveShown() : undefined}
               />
             )}

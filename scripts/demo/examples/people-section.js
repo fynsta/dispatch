@@ -26,8 +26,8 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, click }) => {
   seen.push(`people: ${rows().join(' | ')} / bands: ${bands().join(', ')}`)
   await say('Each row says who wrote last: ↗ is you, a dot waits for your answer', 2600)
   await say('Anna’s two addresses are one person, her mail with both counted', 2200)
-  await until('Anna’s panel', () => panel()?.querySelector('.person-addresses') && panel()?.querySelector('.person-coming'))
-  seen.push(`panel: ${panel().querySelector('h2').textContent} · ${[...panel().querySelectorAll('.person-addresses button')].map((b) => b.textContent).join(' / ')} · ${panel().querySelector('.person-waits')?.textContent} · coming: ${[...panel().querySelectorAll('.person-event .title')].map((t) => t.textContent).join(', ')} · groups: ${[...panel().querySelectorAll('.person-chip')].map((c) => c.textContent).join(', ')} · ${panel().querySelector('.person-saved-in')?.textContent}`)
+  await until('Anna’s panel', () => panel()?.querySelector('.person-addresses') && panel()?.querySelector('.person-meetings'))
+  seen.push(`panel: ${panel().querySelector('h2').textContent} · ${[...panel().querySelectorAll('.person-addresses button')].map((b) => b.textContent).join(' / ')} · ${panel().querySelector('.person-waits')?.textContent} · meetings: ${[...panel().querySelectorAll('.person-event .title')].map((t) => t.textContent).join(', ')} · groups: ${[...panel().querySelectorAll('.person-chip')].map((c) => c.textContent).join(', ')} · ${panel().querySelector('.person-saved-in')?.textContent}`)
   await say('Her panel: what’s coming up with her, her groups, where she’s saved', 2600)
 
   await say('⇧O: A to Z, and back', 1200)

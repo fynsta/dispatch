@@ -74,12 +74,13 @@ type Props = {
   /** Edit contact, for a saved one; and the form, in place of what the panel shows, while it is edited. */
   onEdit?: () => void
   editor?: ReactNode
-  /** What People shows of them besides: what is coming up with them, their groups, where they are saved. */
+  /** What People shows of them besides: above their conversations, their meetings and where they are saved; `after` their files, their groups. */
   children?: ReactNode
+  after?: ReactNode
 }
 
 /** Who the other person in the conversation is, and what you have to do with each other, beside the reader; see PERSON.md. */
-export function PersonPanel({ person, people, info, rows, accounts, isOwn, selected, over, always, onPerson, onWrite, onSearch, onOpen, onCopy, onQuickLook, onMenu, onClose, onAllowed, onWriteTo, onDone, onEdit, editor, children }: Props) {
+export function PersonPanel({ person, people, info, rows, accounts, isOwn, selected, over, always, onPerson, onWrite, onSearch, onOpen, onCopy, onQuickLook, onMenu, onClose, onAllowed, onWriteTo, onDone, onEdit, editor, children, after }: Props) {
   const key = useKey()
   const address = person.address?.toLowerCase() ?? ''
   const name = info?.name || displayName(person)
@@ -351,6 +352,8 @@ export function PersonPanel({ person, people, info, rows, accounts, isOwn, selec
           })}
         </section>
       )}
+
+      {after}
     </aside>
   )
 }

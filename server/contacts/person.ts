@@ -80,8 +80,9 @@ export async function personOf(address: string) {
       ? cache.inInbox(newest.accountId, newest.messageId)
       : null
 
+  // Mail about a meeting is no conversation: its meeting shows among their meetings.
   const conversations = []
-  for (const group of Map.groupBy(messages, (m) => `${m.accountId} ${m.threadId ?? m.parents[0] ?? m.messageId ?? m.id}`).values()) {
+  for (const group of Map.groupBy(messages.filter((m) => !m.meeting), (m) => `${m.accountId} ${m.threadId ?? m.parents[0] ?? m.messageId ?? m.id}`).values()) {
     conversations.push({
       latest: group[0],
       count: group.length,
@@ -121,7 +122,7 @@ export async function personOf(address: string) {
     addresses: relay ? [] : others,
     used: relay ? [] : used,
     unanswered: waiting,
-    events: relay || group ? [] : comingWith(theirs),
+    meetings: relay || group ? { coming: [], past: [] } : meetingsWith(theirs),
     organization: profile.organization ?? null,
     title: profile.title ?? null,
     department: profile.department ?? null,
@@ -278,17 +279,25 @@ function contact(person: Tally, profile: Profile | undefined, others: string[]):
   }
 }
 
-/** The next few events of the shown calendars that any of `addresses` organizes or is invited to, soonest first. */
-function comingWith(addresses: Iterable<string>, now = new Date()) {
+/**
+ * The events of the shown calendars that any of `addresses` organizes or is invited to: the next few, soonest first, and
+ * the last few, latest first.
+ */
+function meetingsWith(addresses: Iterable<string>, now = new Date()) {
   const found = new Map()
   for (const address of addresses) {
     try {
-      for (const o of searchEvents(`with:${address}`, now)) if (Date.parse(o.end) > now.getTime() && o.status !== 'cancelled') found.set(o.id, o)
+      for (const o of searchEvents(`with:${address}`, now)) if (o.status !== 'cancelled') found.set(o.id, o)
     } catch {
-      // Without the calendars' copy there is nothing coming to show.
+      // Without the calendars' copy there are no meetings to show.
     }
   }
-  return [...found.values()].sort((a, b) => Date.parse(a.start) - Date.parse(b.start)).slice(0, EVENTS)
+  const all = [...found.values()]
+  const isComing = (o: (typeof all)[number]) => Date.parse(o.end) > now.getTime()
+  return {
+    coming: all.filter(isComing).sort((a, b) => Date.parse(a.start) - Date.parse(b.start)).slice(0, EVENTS),
+    past: all.filter((o) => !isComing(o)).sort((a, b) => Date.parse(b.start) - Date.parse(a.start)).slice(0, EVENTS),
+  }
 }
 
 /**

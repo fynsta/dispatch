@@ -14,12 +14,12 @@ export type Listed = Awaited<ReturnType<typeof summaries>>[number]
 
 export type Moving = { uid?: number | null; messageId?: string | null }
 export { about, clients, connection, imap, inMailbox, isLocal, pack, verify } from './imap.ts'
-export { BODY_MOST, bodyText, filesIn, flagsOf, htmlOf, htmlPart, imageParts, imagesOf, isDrafts, message, original, ownLabels, piecesOf, references, ROBOT, source, sourceText, sources, sourcesOf, summaries, zoneIn } from './messages.ts'
+export { aboutMeeting, BODY_MOST, bodyText, filesIn, flagsOf, htmlOf, htmlPart, imageParts, imagesOf, isDrafts, message, original, ownLabels, piecesOf, references, ROBOT, source, sourceText, sources, sourcesOf, summaries, zoneIn } from './messages.ts'
 export { deleteFolder, deleteFoldersOnServer, destinationFor, doomedFolders, exchangeOwn, folderFor, folderSize, folderTree, folders, isExchange, isShared, keepFolders, keptFolders, makeFolder, makeFolderOnServer, newFolder, noFolder, renameFolder, renameFolderOnServer, renamedFolder, sharedOf, snoozeFolder } from './folders.ts'
 
 const PAGE = 50
 // Envelope and flags, the headers that tie a message into its conversation and that say whether a list or a machine sent it,
-// the Date header for the sender's offset from UTC,
+// the Date header for the sender's offset from UTC, the structure and Content-Class for whether it is about a meeting,
 // and the first 2 KB of the body for the preview line. Gmail, and hosts with OBJECTID, also say which thread a message is in
 // and its ID in every folder, and Gmail which labels it has.
 export const SUMMARY = {
@@ -30,7 +30,8 @@ export const SUMMARY = {
   threadId: true,
   emailId: true,
   labels: true,
-  headers: ['content-type', 'content-transfer-encoding', 'references', 'list-id', 'list-unsubscribe', 'precedence', 'auto-submitted', 'date'],
+  bodyStructure: true,
+  headers: ['content-type', 'content-transfer-encoding', 'references', 'list-id', 'list-unsubscribe', 'precedence', 'auto-submitted', 'date', 'content-class'],
   bodyParts: [{ key: 'TEXT', maxLength: 2048 }],
 }
 export const BODY = { uid: true, headers: ['content-type', 'content-transfer-encoding'], bodyParts: [{ key: 'TEXT', maxLength: BODY_MOST }] }

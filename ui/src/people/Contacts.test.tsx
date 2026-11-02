@@ -36,7 +36,7 @@ const info = (c: Correspondent): PersonInfo => ({
   addresses: [],
   used: [{ address: c.address, last: c.last }],
   unanswered: null,
-  events: [],
+  meetings: { coming: [], past: [] },
   organization: c.organization,
   title: c.title,
   department: null,

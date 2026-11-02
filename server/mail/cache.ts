@@ -24,7 +24,7 @@ export { conversation, page, pageAfter, search, searchPage, unseen, withAddress 
 
 // A copy of another version is dropped and synced again, rather than changed: all of it comes back from the servers. A
 // change to what is kept, or to how it is worked out, counts it up.
-const VERSION = 19
+const VERSION = 20
 // Changes that only add, by the version each makes, made in place so as not to sync all of it again.
 const ADDED = {
   16: "ALTER TABLE messages ADD COLUMN email_id TEXT; CREATE INDEX messages_by_email ON messages (account, email_id) WHERE email_id <> ''",
@@ -40,6 +40,8 @@ const ADDED = {
   },
   18: (db: DatabaseSync) => db.exec(FLIGHTS),
   19: (db: DatabaseSync) => db.exec(STAYS),
+  // Mail kept from before is looked at as sync fetches its structure (see wantingMeetings).
+  20: 'ALTER TABLE messages ADD COLUMN meeting INTEGER',
 }
 // What each message says of flights, as flights.ts reads them, kept by cacheBookings.ts: those it books and cancels, the
 // booking codes it gives and the flights it names, as JSON.
@@ -110,6 +112,8 @@ const SCHEMA = `
     email_id TEXT,
     -- Of a forward, whom the mail it passes on is from, as JSON; null for other mail.
     origin TEXT,
+    -- 1 for mail about a meeting: an invitation, an answer to one, a cancelling; null until fetched with its structure.
+    meeting INTEGER,
     UNIQUE (account, folder, uid)
   );
   -- The images an HTML message shows from its own parts, by Content-ID without the angle brackets and in lower case,
@@ -323,7 +327,7 @@ uid: number; messageId?: string|null; threadId?: string|null; parents?: string[]
 cc?: Person[]; bcc?: Person[]; replyTo?: Person[]; subject?: string; date: string; seen?: boolean; starred?: boolean
 draft?: boolean; answered?: boolean; forwarded?: boolean; bulk?: boolean; attachment?: boolean; snippet?: string
 body?: string|null; files?: File[]|null; labels?: string[]|null; zone?: string|null; emailId?: string|null
-origin?: Person|null
+origin?: Person|null; meeting?: boolean
 }
 
 /**
@@ -335,15 +339,15 @@ export function put(accountId: string, path: string, records: Summarised[]) {
   if (!db || !records.length) return
   const upsert = db.prepare(
     `INSERT INTO messages (account, folder, uid, message_id, thread_id, parents, sender, recipients, from_text, to_text, cc_text, bcc_text,
-       people, subject, date, seen, starred, draft, answered, forwarded, bulk, attachment, snippet, body, files, labels, zone, reply_to, email_id, origin)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+       people, subject, date, seen, starred, draft, answered, forwarded, bulk, attachment, snippet, body, files, labels, zone, reply_to, email_id, origin, meeting)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
      ON CONFLICT (account, folder, uid) DO UPDATE SET message_id = excluded.message_id, thread_id = excluded.thread_id, parents = excluded.parents,
        sender = excluded.sender, recipients = excluded.recipients, from_text = excluded.from_text, to_text = excluded.to_text, cc_text = excluded.cc_text,
        bcc_text = excluded.bcc_text, people = excluded.people, subject = excluded.subject, date = excluded.date, seen = excluded.seen,
        starred = excluded.starred, draft = excluded.draft, answered = excluded.answered, forwarded = excluded.forwarded, bulk = excluded.bulk, attachment = excluded.attachment, snippet = CASE WHEN html IS NULL THEN excluded.snippet ELSE snippet END,
        body = coalesce(excluded.body, body), files = coalesce(excluded.files, files), labels = excluded.labels,
        zone = coalesce(excluded.zone, zone), reply_to = coalesce(excluded.reply_to, reply_to), email_id = coalesce(excluded.email_id, email_id),
-       origin = coalesce(excluded.origin, origin)
+       origin = coalesce(excluded.origin, origin), meeting = coalesce(excluded.meeting, meeting)
      RETURNING rowid`,
   )
   const unref = db.prepare('DELETE FROM refs WHERE message = ?')
@@ -385,6 +389,7 @@ export function put(accountId: string, path: string, records: Summarised[]) {
         m.replyTo ? JSON.stringify(m.replyTo) : null,
         m.emailId === undefined ? null : (m.emailId ?? ''),
         m.origin ? JSON.stringify(m.origin) : null,
+        m.meeting === undefined ? null : m.meeting ? 1 : 0,
       ) as { rowid: number })
       unref.run(rowid)
       for (const id of m.parents ?? []) ref.run(rowid, accountId, id)
@@ -602,6 +607,26 @@ export function putZones(accountId: string, path: string, zones: Map<number, str
 }
 
 /**
+ * The UIDs of up to `limit` messages of a folder kept from before the copy knew whether mail is about a meeting, newest first.
+ */
+export function wantingMeetings(accountId: string, path: string, limit: number) {
+  if (!db) return []
+  return uidsOf(db.prepare('SELECT uid FROM messages WHERE account = ? AND folder = ? AND meeting IS NULL ORDER BY date DESC LIMIT ?').all(accountId, path, limit))
+}
+
+/**
+ * Keeps whether messages are about a meeting, `meetings` mapping UIDs to it.
+ */
+export function putMeetings(accountId: string, path: string, meetings: Map<number, boolean>) {
+  if (!db || !meetings.size) return
+  const set = db.prepare('UPDATE messages SET meeting = ? WHERE account = ? AND folder = ? AND uid = ?')
+  inTransaction(() => {
+    meetings.forEach((meeting, uid) => set.run(meeting ? 1 : 0, accountId, path, uid))
+    share(accountId, path, [...meetings.keys()])
+  })
+}
+
+/**
  * Keeps the attachments of messages, `files` mapping UIDs to [{ name, size, type }].
  */
 export function putFiles(accountId: string, path: string, files: Map<number, File[]>) {
@@ -693,7 +718,7 @@ export function remove(accountId: string, path: string, uids: number[]) {
 }
 
 const COLUMNS =
-  'message_id, thread_id, parents, sender, recipients, from_text, to_text, cc_text, bcc_text, people, subject, date, seen, starred, draft, answered, forwarded, bulk, attachment, snippet, body, files, labels, html, zone, action, images, reply_to, source, source_bytes, email_id, origin'
+  'message_id, thread_id, parents, sender, recipients, from_text, to_text, cc_text, bcc_text, people, subject, date, seen, starred, draft, answered, forwarded, bulk, attachment, snippet, body, files, labels, html, zone, action, images, reply_to, source, source_bytes, email_id, origin, meeting'
 
 /**
  * Copies messages of folder `from` into folder `to` under their UIDs there, `pairs` being [{ from, to }] UIDs;

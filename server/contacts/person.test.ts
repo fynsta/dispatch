@@ -188,16 +188,29 @@ describe('a person, as the panel shows them', () => {
     expect(noAnswer()).toEqual({ [work.id]: ['<p51@example.com>'] })
   })
 
-  it('gives the next few events with them at any of their addresses, soonest first, without those past or called off', async () => {
+  it('gives the next few meetings with them at any of their addresses, soonest first, and the last few, without those called off', async () => {
     pictures.profileOf.mockResolvedValue({ addresses: ['anna@weber.de'] })
     const event = (id, start, rest = {}) => ({ id, start, end: start, status: 'confirmed', summary: id, ...rest })
     const later = (days) => new Date(Date.now() + days * 86_400_000).toISOString()
     calendar.search.mockImplementation((query) =>
       query === 'with:anna@acme.de'
-        ? [event('offsite', later(9)), event('lunch', later(2)), event('past', later(-3)), event('off', later(4), { status: 'cancelled' })]
-        : [event('dinner', later(5)), event('lunch', later(2)), event('call', later(20))],
+        ? [event('offsite', later(9)), event('lunch', later(2)), event('review', later(-3)), event('off', later(4), { status: 'cancelled' }), event('kickoff', later(-40))]
+        : [event('dinner', later(5)), event('lunch', later(2)), event('call', later(20)), event('standup', later(-1)), event('retro', later(-10)), event('gone', later(-2), { status: 'cancelled' })],
     )
-    expect((await personOf('anna@acme.de')).events.map((e) => e.id)).toEqual(['lunch', 'dinner', 'offsite'])
+    const { meetings } = await personOf('anna@acme.de')
+    expect(meetings.coming.map((e) => e.id)).toEqual(['lunch', 'dinner', 'offsite'])
+    expect(meetings.past.map((e) => e.id)).toEqual(['standup', 'review', 'retro'])
+  })
+
+  it('leaves mail about a meeting out of the conversations, and keeps a conversation’s other mail', async () => {
+    cache.put(work.id, 'INBOX', [
+      record({ uid: 1, messageId: '<a@x>', subject: 'Invitation: Offsite', date: '2026-10-01T10:00:00.000Z', meeting: true }),
+      record({ uid: 2, messageId: '<b@x>', parents: ['<a@x>'], subject: 'Re: Invitation: Offsite', date: '2026-10-02T10:00:00.000Z' }),
+      record({ uid: 3, messageId: '<c@x>', subject: 'Accepted: Lunch', date: '2026-10-03T10:00:00.000Z', meeting: true }),
+    ])
+    const { conversations, count } = await personOf('anna@acme.de')
+    expect(conversations.map((c) => [c.latest.uid, c.count])).toEqual([[2, 1]])
+    expect(count).toBe(3)
   })
 
   it('gives an address many people send through, as GitHub’s, no name, and none of the addresses gathered under it', async () => {

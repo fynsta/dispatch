@@ -27,7 +27,7 @@ export function putEmailIds(accountId: string, path: string, ids: Map<number, st
 // What a message's copy in one folder takes from its copy in another, on Gmail, where it is one message in each: what
 // was fetched of it, and what was worked out from that. The message as it came goes with the bytes it takes, its HTML
 // with the preview and the page worked out from it.
-const SHARED = ['body', 'files', 'zone', 'reply_to', ['source', 'source_bytes'], ['html', 'snippet', 'action']]
+const SHARED = ['body', 'files', 'zone', 'meeting', 'reply_to', ['source', 'source_bytes'], ['html', 'snippet', 'action']]
 
 /**
  * Shares what the copy has of the messages at `uids` in a folder, just kept or given Gmail's ID, with their copies in other

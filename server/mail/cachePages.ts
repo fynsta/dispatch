@@ -15,6 +15,7 @@ people: string; subject: string; date: string; seen: number; starred: number; dr
 forwarded: number; bulk: number; attachment: number; snippet: string; body: string|null; files: string|null
 labels: string|null; html: Uint8Array|null; zone: string|null; action: string|null; images: number|null
 reply_to: string|null; source: string|null; source_bytes: number|null; email_id: string|null; origin: string|null
+meeting: number|null
 }
 
 export type Summary = import('../api/mail.js').Summary
@@ -28,7 +29,7 @@ const FOUND = 200
 
 /**
  * The messages of an account from, to or copied to `address`, newest first, leaving out the folders `skip`; a message in
- * two folders, as Gmail keeps them, shows once. Each as the list shows it, with `files`, its attachments where they are known.
+ * two folders, as Gmail keeps them, shows once. Each as the list shows it, with `files`, its attachments where they are known, and whether it is about a `meeting`.
  */
 export function withAddress(accountId: string, address: string, skip: string[] = []) {
   const db = database()
@@ -47,7 +48,7 @@ export function withAddress(accountId: string, address: string, skip: string[] =
   const seen = new Set()
   return withWoke(
     accountId,
-    rows.filter((row) => !row.message_id || (!seen.has(row.message_id) && seen.add(row.message_id))).map((row) => ({ ...summary(row), files: JSON.parse(row.files ?? '[]'), zone: row.zone || null })),
+    rows.filter((row) => !row.message_id || (!seen.has(row.message_id) && seen.add(row.message_id))).map((row) => ({ ...summary(row), files: JSON.parse(row.files ?? '[]'), zone: row.zone || null, meeting: Boolean(row.meeting) })),
   )
 }
 
