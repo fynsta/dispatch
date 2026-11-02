@@ -121,6 +121,20 @@ const apartInExchange = (calendarId: string, others: ReturnType<typeof siblings>
 
 const later = (at: string, by: number) => (at.length === 10 ? day(Date.parse(at) + by) : new Date(Date.parse(at) + by).toISOString())
 
+const dayMs = (at: string) => Date.parse(at.slice(0, 10))
+
+/** Where a series' occurrence `s` goes when the occurrence `was` moves to `shown`: by the same time. */
+function shiftedWith(s: { start: string; end: string }, was: { start: string }, shown: { start: string }, allDay: boolean) {
+  const by = Date.parse(shown.start) - Date.parse(was.start)
+  return { start: later(s.start, by), end: later(s.end, by), allDay }
+}
+
+/** Where a series' occurrence `s` goes when `was` changes between all-day and timed: to the same days apart from `shown`'s, as long. */
+function movedAlong(s: { start: string }, was: { start: string }, shown: { start: string; end?: string }, allDay: boolean) {
+  const start = later(shown.start, dayMs(s.start) - dayMs(was.start))
+  return { start, end: later(start, Date.parse(shown.end ?? shown.start) - Date.parse(shown.start)), allDay }
+}
+
 // --- What the user does
 
 /**
@@ -160,12 +174,13 @@ export async function change(id: string, patch: Draft, { which = 'all' }: { whic
   const made = split ? standIn() : null
   guess(calendar.id, () => {
     if (split) return { set: [{ href: resource.href, ics: split.ics }, { href: (made as string), ics: split.made.ics }] }
-    const set = [{ href: resource.href, ics: changeEvent(resource.ics, resource, shown, { which: which === 'following' ? 'all' : which, organizer }).ics }]
+    const changed = changeEvent(resource.ics, resource, shown, { which: which === 'following' ? 'all' : which, organizer }).ics
+    const set = [{ href: resource.href, ics: which === 'one' ? mscal.markedApart(changed) : changed }]
     // A Microsoft series has one resource per occurrence: the affected siblings get the same content and shift by the same amount.
     const { repeat: _r, start: _s, end: _e, allDay, timeZone: _t, ...content } = shown
-    const shiftMs = shown.start && (allDay ?? read.allDay) === read.allDay ? Date.parse(shown.start) - Date.parse(resource.was.start) : null
+    const nowAllDay = allDay ?? read.allDay
     for (const s of which === 'one' ? [] : siblings(calendar.id, resource).filter((s) => which === 'all' || s.key >= resource.key)) {
-      const moved = shiftMs != null && { start: later(s.start, shiftMs), end: later(s.end, shiftMs), allDay: read.allDay }
+      const moved = shown.start && (nowAllDay === read.allDay ? shiftedWith : movedAlong)(s, resource.was, shown as typeof shown & { start: string }, nowAllDay)
       set.push({ href: s.href, ics: changeEvent(s.ics, { uid: s.uid, key: s.key, was: { start: s.start, end: s.end } }, { ...content, ...moved }, { which: 'one', organizer }).ics })
     }
     return { set }
@@ -212,7 +227,12 @@ export async function respond(id: string, answer: Rsvp, { tell = true, proposal 
   const others = which === 'one' ? [] : siblings(calendar.id, resource)
   const apart = apartInExchange(calendar.id, others)
   guess(calendar.id, () => ({
-    set: [resource, ...others].map((r) => ({ href: r.href, ics: answerIn(r.ics, r, mine, answer, { tell, which }) })).filter((r): r is import('./copy.ts').Resource => Boolean(r.ics)),
+    set: [resource, ...others]
+      .map((r) => {
+        const answered = answerIn(r.ics, r, mine, answer, { tell, which })
+        return { href: r.href, ics: answered && which === 'one' && r === resource ? mscal.markedApart(answered) : answered }
+      })
+      .filter((r): r is import('./copy.ts').Resource => Boolean(r.ics)),
   }))
   const title = event(id)?.summary ?? ''
   const done = wait(calendar, { kind: 'respond', resource, answer, tell, which, ...(proposal && { proposal }), title })

@@ -175,24 +175,54 @@ describe('a change to an event', () => {
     expect(summaries()).toEqual(['Dinner'])
   })
 
-  it('takes every occurrence of an Outlook series out of the copy at once, its long series ID folded over lines', async () => {
+  describe('an Outlook series, an occurrence each', () => {
     // Graph's IDs run past an iCalendar line's 75 characters, so the series each occurrence names is folded.
     const series = `AAMkAGI2TG93AAA${'x'.repeat(120)}=`
-    const occurrence = (n) => [
+    const occurrence = (n, ...more) => [
       'UID:standup',
       `RECURRENCE-ID:${stamp(soon + n * 2 * HOUR)}`,
       `DTSTART:${stamp(soon + n * 2 * HOUR)}`,
       `DTEND:${stamp(soon + n * 2 * HOUR + HOUR / 4)}`,
       'SUMMARY:Standup',
       'ORGANIZER:mailto:me@example.com',
+      'ATTENDEE;PARTSTAT=NEEDS-ACTION:mailto:me@example.com',
       fold(`X-DISPATCH-SERIES:${series}`),
+      ...more,
     ]
-    for (const n of [1, 2, 3]) stored[`/cal/home/standup-${n}.ics`] = ics(occurrence(n))
-    await calendars.refreshNow()
-    expect(summaries()).toEqual(['Lunch', 'Standup', 'Standup', 'Standup'])
-    const shown = calendars.between(soon - HOUR, soon + 24 * HOUR).filter((o) => o.summary === 'Standup')
-    await calendars.remove(shown[1].id, { which: 'all' })
-    expect(summaries()).toEqual(['Lunch'])
+    const standups = () => calendars.between(soon - HOUR, soon + 14 * 24 * HOUR).filter((o) => o.summary === 'Standup')
+    const seed = async (...apart) => {
+      for (const n of [1, 2, 3]) stored[`/cal/home/standup-${n}.ics`] = ics(occurrence(n, ...(apart.includes(n) ? ['X-DISPATCH-APART:TRUE'] : [])))
+      await calendars.refreshNow()
+    }
+
+    it('goes out of the copy at once, all of it', async () => {
+      await seed()
+      expect(summaries()).toEqual(['Lunch', 'Standup', 'Standup', 'Standup'])
+      await calendars.remove(standups()[1].id, { which: 'all' })
+      expect(summaries()).toEqual(['Lunch'])
+    })
+
+    it.each(['all', 'following'])('is made to repeat differently, for %s, without the occurrence repeating on its own', async (which) => {
+      await seed()
+      await calendars.change(standups()[1].id, { repeat: 'FREQ=DAILY;COUNT=5' }, { which })
+      expect(standups()).toHaveLength(3)
+    })
+
+    it('moves its other occurrences when it changes from timed to all-day', async () => {
+      await seed()
+      const day = new Date(standups()[1].start).toISOString().slice(0, 10)
+      await calendars.change(standups()[1].id, { allDay: true, start: day, end: new Date(Date.parse(day) + 24 * HOUR).toISOString().slice(0, 10) }, { which: 'all' })
+      expect(standups().map((o) => o.allDay)).toEqual([true, true, true])
+    })
+
+    it('is told apart in the copy once one occurrence changed alone, so answering all answers that one by itself', async () => {
+      await seed()
+      await calendars.change(standups()[1].id, { summary: 'Standup, later' }, { which: 'one' })
+      await calendars.respond(standups()[0].id, 'accepted', { which: 'all' })
+      gate.open()
+      await calendars.settled()
+      expect(asked.filter((a) => a[0] === 'respond').map((a) => a[1])).toEqual(['/cal/home/standup-1.ics', '/cal/home/standup-2.ics'])
+    })
   })
 })
 

@@ -476,6 +476,12 @@ export function apart(ics: string) {
   return Boolean(event && text(event, APART))
 }
 
+/** The stored occurrence `ics` marked as changed apart from its series, as the next fetch will have it; other events and those already apart are unchanged. */
+export function markedApart(ics: string) {
+  const event = calendarOf(ics)?.events[0]
+  return event && text(event, SERIES) && !text(event, APART) ? ics.replace(/END:VEVENT\r\n/, `${APART}:TRUE\r\nEND:VEVENT\r\n`) : ics
+}
+
 /** The ID of the series the stored occurrence `ics` belongs to, or its own href if it isn't part of one. */
 function seriesOf({ href, ics }: Pick<Target, 'href' | 'ics'>) {
   const event = ics && calendarOf(ics)?.events[0]
