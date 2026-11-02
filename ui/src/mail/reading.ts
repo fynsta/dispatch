@@ -1,9 +1,9 @@
-// Helpers shared by the reader and the message body: link commands, host names, image permissions and file sizes.
+// Helpers shared by the reader and the message body: link commands, host names and image permissions.
 import { useState } from 'react'
 import { domainOf } from '../../../server/mail/addresses.ts'
 import { FEEDS, type Message, type Summary } from '../api'
 import type { Command } from '../components/Palette'
-import { locale, t } from '../i18n'
+import { t } from '../i18n'
 
 /**
  * A link's right-click menu: open it like a click, open it the opposite way (in front of or behind Dispatch, where the
@@ -56,5 +56,3 @@ export function hostOf(url: string) {
     return url
   }
 }
-
-export const size = (bytes: number) => (bytes < 1024 ? `${bytes} B` : bytes < 1048576 ? `${Math.round(bytes / 1024)} KB` : `${(bytes / 1048576).toLocaleString(locale(), { minimumFractionDigits: 1, maximumFractionDigits: 1 })} MB`)

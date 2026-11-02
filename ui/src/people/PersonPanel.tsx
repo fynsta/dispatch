@@ -15,7 +15,7 @@ import { AccountBadge } from '../mail/Sidebar'
 import { locale, t, tn, tx } from '../i18n'
 import { titled, useKey } from '../keys'
 import { clock } from '../times'
-import { size } from '../mail/reading'
+import { size } from '../compose/largest'
 import { Action } from '../mail/Toolbar'
 import { HeadActions } from '../components/SectionHead'
 

@@ -403,10 +403,10 @@ describe('a message', () => {
     const csv = await screen.findByRole('link', { name: /q3\.csv/ })
     expect(csv).toHaveAttribute('href', `/api/attachment?account=a1&folder=INBOX&uid=${message.uid}&index=0`)
     expect(csv).toHaveAttribute('download', 'q3.csv')
-    expect(csv).toHaveTextContent('512 B')
+    expect(csv).toHaveTextContent('1 KB')
     expect(screen.getByRole('link', { name: /report\.pdf/ })).toHaveTextContent('20 KB')
     expect(screen.getByRole('link', { name: /video\.mov/ })).toHaveAttribute('href', expect.stringContaining('index=3'))
-    expect(screen.getByRole('link', { name: /video\.mov/ })).toHaveTextContent('3.5 MB')
+    expect(screen.getByRole('link', { name: /video\.mov/ })).toHaveTextContent('3.7 MB')
   })
 
   it('shows attachments in Quick Look with its button or Space, where the Mac app offers it', async () => {

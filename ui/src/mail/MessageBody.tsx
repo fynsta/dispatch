@@ -21,7 +21,8 @@ import { ForwardedText, markForwards, personOf } from './forwards'
 import { linkify, linkText } from './links'
 import { imagesOff, trackersBy, useFramePictures } from './images'
 import type { Props } from './Reader'
-import { hostOf, senderDomain, linkCommands, size, type Images } from './reading'
+import { hostOf, senderDomain, linkCommands, type Images } from './reading'
+import { size } from '../compose/largest'
 
 function PageIcon({ uid, fallback = false }: { uid: number; fallback?: boolean }) {
   const [failed, setFailed] = useState(false)
