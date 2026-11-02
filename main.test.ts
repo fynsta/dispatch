@@ -546,12 +546,32 @@ describe('Shortcuts, Spotlight and Handoff', () => {
     expect(existsSync(cli)).toBe(false)
   })
 
-  it('links the command into the PATH from Help, and says where it went and what is left to do', async () => {
-    vi.mocked(installCli).mockReturnValue({ link: '/home/me/.local/bin/dispatch', dir: '/home/me/.local/bin', onPath: false })
+  it('puts the command on the PATH from Help, run by Node or the app, and says where it went and what is left to do', async () => {
+    vi.mocked(installCli).mockReturnValue({ file: '/home/me/.local/bin/dispatch', dir: '/home/me/.local/bin', onPath: false })
     await launch()
     fake.menu.template.flatMap((menu) => menu.submenu ?? []).find((i) => i.label === 'Install Command Line Tool…').click()
     await vi.waitFor(() => expect(fake.dialog.showMessageBox).toHaveBeenCalled())
+    expect(vi.mocked(installCli).mock.calls[0][0]).toEqual({ script: join('/Applications/Dispatch.app/Contents/Resources/app', 'server', 'cli.ts'), app: [process.execPath] })
     expect(fake.dialog.showMessageBox.mock.calls[0][0]).toMatchObject({ message: 'The dispatch command is installed in /home/me/.local/bin.', detail: '/home/me/.local/bin is not on your PATH. Add it to run dispatch in a terminal.' })
+  })
+
+  it('runs the script from outside the asar, and an AppImage itself, which moves each time it starts', async () => {
+    vi.mocked(installCli).mockReturnValue({ file: '/home/me/.local/bin/dispatch', dir: '/home/me/.local/bin', onPath: true })
+    fake.app.getAppPath.mockReturnValue('/opt/Dispatch/resources/app.asar')
+    const install = () => fake.menu.template.flatMap((menu) => menu.submenu ?? []).find((i) => i.label === 'Install Command Line Tool…').click()
+    await launch({ system: 'linux' })
+    install()
+    await vi.waitFor(() => expect(installCli).toHaveBeenCalledTimes(1))
+    expect(vi.mocked(installCli).mock.calls[0][0].script).toBe(join('/opt/Dispatch/resources/app.asar.unpacked', 'server', 'cli.ts'))
+    process.env.APPIMAGE = '/home/me/Dispatch.AppImage'
+    try {
+      install()
+      await vi.waitFor(() => expect(installCli).toHaveBeenCalledTimes(2))
+      expect(vi.mocked(installCli).mock.calls[1][0]).toEqual({ script: null, app: ['/home/me/Dispatch.AppImage'] })
+    } finally {
+      delete process.env.APPIMAGE
+      fake.app.getAppPath.mockReturnValue('/Applications/Dispatch.app/Contents/Resources/app')
+    }
   })
 
   it('opens a message found in Spotlight, and a conversation handed off from another Mac', async () => {
@@ -1241,7 +1261,7 @@ describe('on Windows and Linux', () => {
     expect(fake.menu.template[0].submenu.map((i) => i.role ?? i.label ?? i.type).slice(-7)).toEqual([
       'Settings…', 'Appearance…', 'Signatures, Snippets and Templates…', 'Send-as Addresses…', 'separator', 'close', 'quit',
     ])
-    expect(fake.menu.template.at(-1).submenu.map((i) => i.role ?? i.label ?? i.type)).toEqual(['Keyboard Shortcuts', 'Report a Bug…', 'Check for Updates…', 'separator', 'About Dispatch'])
+    expect(fake.menu.template.at(-1).submenu.map((i) => i.role ?? i.label ?? i.type)).toEqual(['Keyboard Shortcuts', 'Report a Bug…', 'Install Command Line Tool…', 'Check for Updates…', 'separator', 'About Dispatch'])
     const registered = Object.entries(items()).filter(([, i]) => i.registerAccelerator).map(([label]) => label)
     expect(registered).toEqual(['Refresh'])
     expect([items()['Show or Hide Sidebar'].accelerator, items()['Save All Attachments…'].accelerator]).toEqual(['Shift+Ctrl+S', undefined])

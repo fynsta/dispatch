@@ -113,6 +113,10 @@
       "onlyLoadAppFromAsar": true
     },
     "productName": "Dispatch",
+    "asarUnpack": [
+      "server/cli.ts",
+      "server/shortcuts.ts"
+    ],
     "directories": {
       "output": "dist/installers"
     },

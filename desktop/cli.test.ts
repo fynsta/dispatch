@@ -1,51 +1,88 @@
-import { lstatSync, mkdirSync, mkdtempSync, readFileSync, readlinkSync, rmSync, writeFileSync } from 'node:fs'
+import { execFileSync } from 'node:child_process'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { forgetCli, installCli, tellCli } from './cli.ts'
+import { installCli, shim } from './cli.ts'
+import { forget, tell } from './connections.ts'
 
+const unix = process.platform !== 'win32'
+const script = fileURLToPath(new URL('../server/cli.ts', import.meta.url))
 let dir: string
 beforeEach(() => (dir = mkdtempSync(join(tmpdir(), 'dispatch-cli-install-'))))
 afterEach(() => rmSync(dir, { recursive: true, force: true }))
 
-describe('telling the command line where the server is', () => {
-  it('writes the address and token for this user alone, and removes them as its own', () => {
-    tellCli(dir, 'http://127.0.0.1:4517/?token=abc', 'abc')
+describe('telling what runs beside the app where the server is', () => {
+  it('writes the address and secret for this user alone, and removes them as its own', () => {
+    tell(dir, 'cli.json', 'http://127.0.0.1:4517/?token=abc', 'token', 'abc')
     expect(JSON.parse(readFileSync(join(dir, 'cli.json'), 'utf8'))).toMatchObject({ url: 'http://127.0.0.1:4517', token: 'abc' })
-    expect(lstatSync(join(dir, 'cli.json')).mode & 0o777).toBe(0o600)
-    forgetCli(dir, 'another')
-    expect(() => lstatSync(join(dir, 'cli.json'))).not.toThrow()
-    forgetCli(dir, 'abc')
-    expect(() => lstatSync(join(dir, 'cli.json'))).toThrow()
+    if (unix) expect(statSync(join(dir, 'cli.json')).mode & 0o777).toBe(0o600)
+    forget(dir, 'cli.json', 'token', 'another')
+    expect(readFileSync(join(dir, 'cli.json'), 'utf8')).toContain('abc')
+    forget(dir, 'cli.json', 'token', 'abc')
+    expect(() => statSync(join(dir, 'cli.json'))).toThrow()
+  })
+})
+
+describe.runIf(unix)('the installed command', () => {
+  const run = (file: string, args: string[], PATH = process.env.PATH) => execFileSync('/bin/sh', [file, ...args], { env: { ...process.env, PATH }, encoding: 'utf8' })
+
+  it('runs server/cli.ts with Node, and with the app where Node is missing', () => {
+    const file = join(dir, 'dispatch')
+    writeFileSync(file, shim({ script, app: ['/bin/echo', 'it’s the app'] }, 'darwin'))
+    expect(run(file, ['--help'])).toMatch(/^Usage: dispatch/)
+    expect(run(file, ['unread', '--json'], '/usr/bin:/bin')).toBe('it’s the app --cli unread --json\n')
+  })
+
+  it('runs an AppImage itself, which keeps no script to run', () => {
+    const text = shim({ script: null, app: ['/home/me/Dispatch.AppImage'] }, 'linux')
+    expect(text).not.toContain('node')
+    expect(text).toContain(`exec '/home/me/Dispatch.AppImage' --cli "$@"`)
   })
 })
 
 describe('installing the command', () => {
-  const source = '/Applications/Dispatch.app/Contents/Resources/app/server/cli.ts'
+  const runs = { script: '/Applications/Dispatch.app/Contents/Resources/app/server/cli.ts', app: ['/Applications/Dispatch.app/Contents/MacOS/Dispatch'] }
 
-  it('makes ~/.local/bin if no folder can be written, and says it is not on the PATH', () => {
+  it('makes the first folder where none can be written, and says it is not on the PATH', () => {
     const mine = join(dir, '.local', 'bin')
-    const { link, onPath } = installCli(source, { home: dir, path: '/usr/bin', folders: [mine, join(dir, 'locked', 'bin')] })
-    expect(link).toBe(join(mine, 'dispatch'))
-    expect(readlinkSync(link)).toBe(source)
+    const { file, onPath } = installCli(runs, { home: dir, path: '/usr/bin', system: 'darwin', folders: [mine, join(dir, 'locked', 'bin')] })
+    expect(file).toBe(join(mine, 'dispatch'))
+    expect(readFileSync(file, 'utf8')).toBe(shim(runs, 'darwin'))
+    if (unix) expect(statSync(file).mode & 0o111).toBeTruthy()
     expect(onPath).toBe(false)
   })
 
-  it('prefers a folder on the PATH, and links again over its own link', () => {
+  it('prefers a folder on the PATH, and writes over its own', () => {
     const [mine, shared] = [join(dir, 'mine'), join(dir, 'shared')]
     mkdirSync(mine)
     mkdirSync(shared)
-    const options = { home: dir, path: `/usr/bin:${shared}`, folders: [mine, shared] }
-    expect(installCli(source, options)).toEqual({ link: join(shared, 'dispatch'), dir: shared, onPath: true })
-    expect(installCli('/elsewhere/cli.ts', options).link).toBe(join(shared, 'dispatch'))
-    expect(readlinkSync(join(shared, 'dispatch'))).toBe('/elsewhere/cli.ts')
+    const options = { home: dir, path: `/usr/bin:${shared}`, system: 'darwin' as const, folders: [mine, shared] }
+    expect(installCli(runs, options)).toEqual({ file: join(shared, 'dispatch'), dir: shared, onPath: true })
+    installCli({ ...runs, script: '/elsewhere/cli.ts' }, options)
+    expect(readFileSync(join(shared, 'dispatch'), 'utf8')).toContain('/elsewhere/cli.ts')
   })
 
-  it('leaves a file that is not a link alone', () => {
+  it('leaves a file Dispatch didn’t write alone', () => {
     const mine = join(dir, 'bin')
     mkdirSync(mine)
     writeFileSync(join(mine, 'dispatch'), 'mine')
-    expect(() => installCli(source, { home: dir, folders: [mine] })).toThrow('is not a link')
+    expect(() => installCli(runs, { home: dir, system: 'darwin', folders: [mine] })).toThrow('not from Dispatch')
     expect(readFileSync(join(mine, 'dispatch'), 'utf8')).toBe('mine')
+  })
+
+  it('puts a .cmd in WindowsApps on Windows, which runs the script with Node, or says it needs it', () => {
+    const local = join(dir, 'Local')
+    const apps = join(local, 'Microsoft', 'WindowsApps')
+    const script = 'C:\\Program Files\\Dispatch\\resources\\app.asar.unpacked\\server\\cli.ts'
+    const { file, onPath } = installCli({ script, app: [] }, { home: dir, path: `C:\\Windows;${apps.toUpperCase()}`, system: 'win32', env: { LOCALAPPDATA: local } })
+    expect(file).toBe(join(apps, 'dispatch.cmd'))
+    expect(dirname(file)).toBe(apps)
+    // Windows' paths are the same in any case.
+    expect(onPath).toBe(true)
+    const text = readFileSync(file, 'utf8')
+    expect(text).toContain(`node "${script}" %*`)
+    expect(text).toContain('exit /b 3')
   })
 })

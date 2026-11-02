@@ -1,27 +1,38 @@
-import { accessSync, constants, lstatSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
-import { delimiter, dirname, join, resolve } from 'node:path'
+import { accessSync, chmodSync, constants, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { delimiter, join, resolve } from 'node:path'
 import { t } from '../server/words.ts'
 
 /*
- * What the `dispatch` command (server/cli.ts) needs of the app: where the server is, written to cli.json in the data
- * folder while it runs, and the command itself linked into a folder on the user's PATH.
+ * The `dispatch` command (server/cli.ts) installed into a folder on the user's PATH, as a script that runs it: with
+ * Node where it has one that runs TypeScript, and on a Mac or Linux without, with the app itself (`Dispatch --cli`),
+ * whose start takes longer. Windows has only Node: an app there writes to no terminal it was started from.
  */
 
-const file = (dataDir: string) => join(dataDir, 'cli.json')
+/** What runs the command: `script`, server/cli.ts outside the asar, for Node, or null where it has none to keep; `app`, the executable and its arguments before --cli. */
+export type Runs = { script: string | null; app: string[] }
 
-/**
- * Writes the server's address and its token for the command line, which only this user can read, and which goes when
- * Dispatch quits (`forgetCli`). The token is the window's, as the command changes things.
- */
-export function tellCli(dataDir: string, url: string, token: string) {
-  writeFileSync(file(dataDir), JSON.stringify({ url: new URL(url).origin, token, written: Date.now() }), { mode: 0o600 })
-}
+const MARK = "Dispatch's command line"
+const quoted = (text: string) => `'${text.replaceAll("'", `'\\''`)}'`
 
-/** Removes cli.json unless another Dispatch has written its own since. */
-export function forgetCli(dataDir: string, token: string) {
-  try {
-    if (JSON.parse(readFileSync(file(dataDir), 'utf8')).token === token) rmSync(file(dataDir))
-  } catch {}
+/** The script that runs the command, for `system`'s shell. */
+export function shim({ script, app }: Runs, system: NodeJS.Platform) {
+  const typescript = 'process.exit(process.features.typescript ? 0 : 1)'
+  if (system === 'win32') {
+    return [
+      '@echo off',
+      `rem ${MARK}, from Help > Install Command Line Tool.`,
+      `node -e "${typescript}" 2>nul || (echo dispatch needs Node 22.18 or newer, from https://nodejs.org 1>&2 & exit /b 3)`,
+      `node "${script}" %*`,
+      '',
+    ].join('\r\n')
+  }
+  return [
+    '#!/bin/sh',
+    `# ${MARK}, from Help → Install Command Line Tool.`,
+    ...(script ? [`if node -e '${typescript}' 2>/dev/null; then exec node ${quoted(script)} "$@"; fi`] : []),
+    `exec ${app.map(quoted).join(' ')} --cli "$@"`,
+    '',
+  ].join('\n')
 }
 
 const writable = (dir: string) => {
@@ -33,23 +44,24 @@ const writable = (dir: string) => {
   }
 }
 
+/** The folders the command may go in, without sudo, in order: on Windows the one the system puts on every user's PATH. */
+const foldersOf = (home: string, system: NodeJS.Platform, env: NodeJS.ProcessEnv) =>
+  system === 'win32' ? [join(env.LOCALAPPDATA ?? join(home, 'AppData', 'Local'), 'Microsoft', 'WindowsApps')] : [join(home, '.local', 'bin'), '/usr/local/bin']
+
 /**
- * Links the command `source` as `dispatch` into a folder the user may write without sudo: one on the PATH if there is one,
- * else ~/.local/bin, made if need be. Answers where the link is and whether its folder is on the PATH. Refuses to
- * replace a file that is not a link.
+ * Puts the command, as `shim` writes it, into a folder the user may write: one on the PATH if there is one, else the
+ * first, made if need be. Answers where it is and whether its folder is on the PATH. A file of the same name that
+ * Dispatch didn't write is left alone.
  */
-export function installCli(source: string, { home, path = '', folders = [join(home, '.local', 'bin'), '/usr/local/bin'] }: { home: string; path?: string; folders?: string[] }) {
-  const on = path.split(delimiter).map((p) => resolve(p))
+export function installCli(runs: Runs, { home, path = '', system = process.platform, env = process.env, folders = foldersOf(home, system, env) }: { home: string; path?: string; system?: NodeJS.Platform; env?: NodeJS.ProcessEnv; folders?: string[] }) {
+  const same = (p: string) => (system === 'win32' ? resolve(p).toLowerCase() : resolve(p))
+  const on = path.split(system === 'win32' ? ';' : delimiter).filter(Boolean).map(same)
   const usable = folders.filter((dir) => writable(dir))
-  const dir = usable.find((d) => on.includes(d)) ?? usable[0] ?? folders[0]
+  const dir = usable.find((d) => on.includes(same(d))) ?? usable[0] ?? folders[0]
   mkdirSync(dir, { recursive: true })
-  const link = join(dir, 'dispatch')
-  let found: ReturnType<typeof lstatSync> | null = null
-  try {
-    found = lstatSync(link)
-  } catch {}
-  if (found && !found.isSymbolicLink()) throw new Error(t('{link} exists and is not a link, so it was left alone.', { link }))
-  if (found) rmSync(link)
-  symlinkSync(source, link)
-  return { link, dir: dirname(link), onPath: on.includes(dir) }
+  const file = join(dir, system === 'win32' ? 'dispatch.cmd' : 'dispatch')
+  if (existsSync(file) && !readFileSync(file, 'utf8').includes(MARK)) throw new Error(t('{file} is there already, and not from Dispatch, so it was left alone.', { file }))
+  writeFileSync(file, shim(runs, system))
+  if (system !== 'win32') chmodSync(file, 0o755)
+  return { file, dir, onPath: on.includes(same(dir)) }
 }

@@ -10,7 +10,8 @@ import { safeName } from './server/mail/save-files.ts'
 import { createUpdates } from './server/updates.ts'
 import { setLanguage, t } from './server/words.ts'
 import { passwordStore } from './desktop/keyring.ts'
-import { forgetCli, installCli, tellCli } from './desktop/cli.ts'
+import { installCli } from './desktop/cli.ts'
+import { forget, tell } from './desktop/connections.ts'
 import { menuBar } from './desktop/menu.ts'
 import { notifier } from './desktop/notify.ts'
 import { pdf, print, printToFolder } from './desktop/print.ts'
@@ -23,6 +24,16 @@ const mac = process.platform === 'darwin'
 const windows = process.platform === 'win32'
 const icon = (name: string) => fileURLToPath(new URL(`./assets/${name}`, import.meta.url))
 
+// `Dispatch --cli …` is the `dispatch` command, where there is no Node to run it (desktop/cli.ts): it runs, and the app
+// goes, before anything of the app starts. Its module never finishes, so nothing below runs.
+const cli = process.argv.indexOf('--cli')
+if (cli >= 0) {
+  app.dock?.hide()
+  const { inTerminal } = await import('./server/cli.ts')
+  app.exit(await inTerminal(process.argv.slice(cli + 1)))
+  await new Promise(() => {})
+}
+
 app.setName('Dispatch')
 // Windows shows notifications only from an app with an ID, the one its installer gives the shortcut.
 if (windows) app.setAppUserModelId('com.fynsta.dispatch')
@@ -34,7 +45,7 @@ let server: import('./server/events.js').Senders & Record<string, any>
 // A link that launched Dispatch comes before the server is up, and is opened once it is.
 let launchedBy: import('./server/events.js').ServerEvent | null = null
 const { notify, withdraw, remind, remindTask, tasksDue, alert } = notifier({ show, server: () => server, open: openFromMail })
-const menu = menuBar({ show, openWindow, zoomBy, updates: () => updates, installCommand: windows ? undefined : installCommand })
+const menu = menuBar({ show, openWindow, zoomBy, updates: () => updates, installCommand })
 
 // Dispatch is offered for mail links by the CFBundleURLTypes that scripts/package.sh writes, and on Windows and Linux
 // by what its installer registers (package.json's `build`); it becomes the default only when asked to, from ⌘K, since
@@ -398,39 +409,37 @@ async function updating() {
   })
 }
 
-// Dispatch's actions in Shortcuts (native/shortcuts/) find the server by shortcuts.json in the data folder: its address,
-// without the window's token, and the key that only reads under /api/shortcuts/. Only this user can read it, and it goes
-// when Dispatch quits, unless another Dispatch has written its own since. A headless backend, beside the app and sharing
-// its data folder, leaves it alone unless DISPATCH_SHORTCUTS says, as tests do.
-const shortcutsFile = () => join(app.getPath('userData'), 'shortcuts.json')
-function tellShortcuts() {
-  try {
-    writeFileSync(shortcutsFile(), JSON.stringify({ url: new URL(origin).origin, key: server.shortcutsKey, written: Date.now() }), { mode: 0o600 })
-  } catch (error) {
-    console.warn('Shortcuts: could not write shortcuts.json', error)
+// What runs beside the app finds the server by a file in the data folder (desktop/connections.ts): Dispatch's actions in
+// Shortcuts (native/shortcuts/) and Raycast by shortcuts.json, with the key that only reads under /api/shortcuts/, and
+// the `dispatch` command (server/cli.ts) by cli.json, with the window's token. A headless backend, beside the app and
+// sharing its data folder, writes neither unless DISPATCH_SHORTCUTS or DISPATCH_CLI says, as tests do.
+const connections = () => [
+  ...(mac && (!headless || process.env.DISPATCH_SHORTCUTS === '1') ? [['shortcuts.json', 'key', server.shortcutsKey]] : []),
+  ...(!headless || process.env.DISPATCH_CLI === '1' ? [['cli.json', 'token', new URL(server.url).searchParams.get('token') as string]] : []),
+]
+function tellConnections() {
+  for (const [name, as, secret] of connections()) {
+    try {
+      tell(app.getPath('userData'), name, origin, as, secret)
+    } catch (error) {
+      console.warn(`Could not write ${name}`, error)
+    }
   }
-}
-function forgetShortcuts() {
-  try {
-    if (JSON.parse(readFileSync(shortcutsFile(), 'utf8')).key === server?.shortcutsKey) rmSync(shortcutsFile())
-  } catch {}
 }
 
-// The `dispatch` command (server/cli.ts) finds the server by cli.json in the data folder, written while Dispatch runs; a
-// headless backend writes it only where DISPATCH_CLI says, as it shares the app's data folder.
-const cliToken = () => new URL(server.url).searchParams.get('token') as string
-function tellCommand() {
-  try {
-    tellCli(app.getPath('userData'), origin, cliToken())
-  } catch (error) {
-    console.warn('The command line: could not write cli.json', error)
-  }
-}
-/** Links the command into the user's PATH, from the menu, and says where it went. */
+/**
+ * Puts the `dispatch` command on the PATH, from Help, and says where it went. It runs server/cli.ts, which an asar
+ * keeps unpacked beside it, and on a Mac or Linux without Node this app's own executable. An AppImage is mounted
+ * afresh each time it starts, so only the AppImage itself is there to run again.
+ */
 async function installCommand() {
+  const appPath = app.getAppPath()
+  const runs = process.env.APPIMAGE
+    ? { script: null, app: [process.env.APPIMAGE] }
+    : { script: join(appPath.replace(/app\.asar$/, 'app.asar.unpacked'), 'server', 'cli.ts'), app: app.isPackaged ? [process.execPath] : [process.execPath, appPath] }
   try {
-    const { link, dir, onPath } = installCli(join(app.getAppPath(), 'server', 'cli.ts'), { home: homedir(), path: process.env.PATH })
-    await dialog.showMessageBox({ type: 'info', message: t('The dispatch command is installed in {folder}.', { folder: dir }), detail: onPath ? link : t('{folder} is not on your PATH. Add it to run dispatch in a terminal.', { folder: dir }) })
+    const { file, dir, onPath } = installCli(runs, { home: homedir(), path: process.env.PATH })
+    await dialog.showMessageBox({ type: 'info', message: t('The dispatch command is installed in {folder}.', { folder: dir }), detail: onPath ? file : t('{folder} is not on your PATH. Add it to run dispatch in a terminal.', { folder: dir }) })
   } catch (error) {
     dialog.showErrorBox(t('The dispatch command could not be installed.'), (error as Error).message)
   }
@@ -442,8 +451,7 @@ async function installCommand() {
 let loggedOut = false
 app.on('will-quit', (event) => {
   if (previews) rmSync(previews, { recursive: true, force: true })
-  forgetShortcuts()
-  if (server) forgetCli(app.getPath('userData'), cliToken())
+  if (server) for (const [name, as, secret] of connections()) forget(app.getPath('userData'), name, as, secret)
   if (loggedOut || !server) return
   event.preventDefault()
   loggedOut = true
@@ -524,8 +532,7 @@ app.whenReady().then(async () => {
   origin = server.url
   hearOnlyHere()
   showPictures()
-  if (mac && (!headless || process.env.DISPATCH_SHORTCUTS === '1')) tellShortcuts()
-  if (!headless || process.env.DISPATCH_CLI === '1') tellCommand()
+  tellConnections()
   if (headless) {
     // The address without its token, which nothing prints: whoever starts it gives one in DISPATCH_TOKEN to open it with.
     console.log(`Dispatch backend ready: ${new URL(server.url).origin}/`)

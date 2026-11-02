@@ -95,7 +95,7 @@ export const GERMAN = {
   'The dispatch command is installed in {folder}.': 'Der Befehl dispatch ist in {folder} installiert.',
   '{folder} is not on your PATH. Add it to run dispatch in a terminal.': '{folder} liegt nicht im PATH. Füge den Ordner hinzu, um dispatch im Terminal zu verwenden.',
   'The dispatch command could not be installed.': 'Der Befehl dispatch konnte nicht installiert werden.',
-  '{link} exists and is not a link, so it was left alone.': '{link} existiert und ist kein Link, deshalb wurde es nicht angetastet.',
+  '{file} is there already, and not from Dispatch, so it was left alone.': '{file} gibt es schon, nicht von Dispatch, und wurde deshalb nicht ersetzt.',
   // main.ts: the standard menus, whose labels Electron gives in English only.
   'About {name}': 'Über {name}',
   Services: 'Dienste',
