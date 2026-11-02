@@ -155,6 +155,27 @@ describe('InviteCard', () => {
     await waitFor(() => expect(screen.queryByText('Team Weekly')).toBeNull())
   })
 
+  it('follows an answer given elsewhere, in the calendar or another window, when the calendar changes', async () => {
+    const server = new FakeServer({ accounts: [me] }).install()
+    let found = invite({ uid: 'board', summary: 'Team Weekly', event: 'cal-1 /board' })
+    server.on('GET meeting', () => ({ invite: found, calendars: true }))
+    const summary = mail({ accountId: 'a1', folder: 'INBOX', uid: 7 })
+    const message = { meeting: { subject: 'WG: Team Weekly', topic: 'Team Weekly', messageId: '<board@outlook.com>', organizer: 'jan@example.com' } } as Message
+    const shown = (version: number) => <MessageInvite message={message} summary={summary} isOwn={isOwn} version={version} />
+    const { rerender } = render(shown(1))
+    await screen.findByText('Team Weekly')
+    expect(pressed()).toEqual([])
+
+    found = { ...found, answer: 'declined' }
+    rerender(shown(2))
+    await waitFor(() => expect(pressed()).toEqual(['No']))
+    screen.getByText(/You said no/)
+
+    found = { ...found, answer: 'accepted' }
+    rerender(shown(3))
+    await waitFor(() => expect(pressed()).toEqual(['Yes']))
+  })
+
   it('says nothing of the calendar for an account whose calendars are not shown', async () => {
     const server = new FakeServer({ accounts: [me] }).install()
     server.on('GET meeting', () => ({ invite: invite({ method: 'CANCEL', cancelled: true }), calendars: false }))
@@ -273,6 +294,17 @@ describe('a new time', () => {
     fireEvent.click(move)
     await screen.findByText('Moved')
     expect(server.requests('POST proposal')[0].body).toMatchObject({ accountId: 'a1', folder: 'INBOX', uid: 7, move: true })
+    expect(screen.queryByRole('button', { name: 'Keep' })).toBeNull()
+  })
+
+  it('follows the outcome when the proposal is answered in the calendar', () => {
+    const message = mail({ accountId: 'a1', folder: 'INBOX', uid: 7 })
+    new FakeServer({ accounts: [me] }).install()
+    const card = (fields: Partial<Invite>) => <InviteCard invite={proposal(fields)} summary={message} isOwn={isOwn} />
+    const { rerender } = render(card({}))
+    screen.getByText('New time proposed')
+    rerender(card({ outcome: 'kept' }))
+    screen.getByText('Kept')
     expect(screen.queryByRole('button', { name: 'Keep' })).toBeNull()
   })
 

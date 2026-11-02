@@ -48,6 +48,17 @@ function useClashes(invite: Invite) {
   return asks ? clashes : []
 }
 
+/** State that starts as `value`, is set optimistically, and is replaced again whenever `value` changes (the server's word). */
+function useFollowing<T>(value: T) {
+  const [state, setState] = useState(value)
+  const [followed, setFollowed] = useState(value)
+  if (JSON.stringify(followed) !== JSON.stringify(value)) {
+    setFollowed(value)
+    setState(value)
+  }
+  return [state, setState] as const
+}
+
 type Meeting = { invite: Invite | null; calendars: boolean; removed: boolean }
 
 /**
@@ -137,8 +148,8 @@ export function InviteCard({
   onAnswered?: () => void
   gone?: 'removed' | 'absent'
 }) {
-  const [answer, setAnswer] = useState(invite.answer)
-  const [proposed, setProposed] = useState(invite.proposed)
+  const [answer, setAnswer] = useFollowing(invite.answer)
+  const [proposed, setProposed] = useFollowing(invite.proposed)
   const [proposing, setProposing] = useState(false)
   const [sending, setSending] = useState<string | null>(null)
   const [error, setError] = useState('')
@@ -280,7 +291,7 @@ const PROPOSED = phrase('New time proposed')
  * answered, here or in the calendar, shows which.
  */
 function ProposalCard({ invite, summary, clashes, onShow }: { invite: Invite; summary: Summary; clashes: Occurrence[]; onShow?: (invite: Invite) => void }) {
-  const [outcome, setOutcome] = useState(invite.outcome ?? null)
+  const [outcome, setOutcome] = useFollowing(invite.outcome ?? null)
   const [error, setError] = useState('')
   const who = invite.proposer && displayName(invite.proposer)
 

@@ -38,11 +38,11 @@ export function calendarRoutes(app: import('../api/calendar.js').App, { broadcas
     const organizer = invite?.organizer
     if (!invite || !organizer?.address || invite.cancelled) return res.status(400).json({ error: t('There is no invitation to answer here.') })
     if (invite.answer === answer) return res.json({ answer })
-    // If the event is in the account's calendar, answer it there; that marks the calendar and notifies the organizer. If
-    // the server refuses, the invitation reverts to unanswered.
+    // If the event is in the account's calendar, answer it there; that marks the calendar and notifies the organizer. The
+    // answer is given once the copy has it; a server that refuses puts the copy back and says so in a notice.
     const inCalendar = calendarOn() && (invite.event ?? calendars.inCalendar(account.id, invite.uid, { at: invite.occurrence ?? null }))
     if (inCalendar) {
-      await (await calendars.respond(inCalendar, answer, { tell, which: invite.occurrence ? 'one' : 'all' })).given()
+      await calendars.respond(inCalendar, answer, { tell, which: invite.occurrence ? 'one' : 'all' })
       saveAnswer(`${account.id} ${invite.uid}`, { answer, calendar: answer })
       log.info('rsvp: answered in the calendar', { account: account.id, answer })
       return res.json({ answer, calendar: true })
@@ -73,13 +73,13 @@ export function calendarRoutes(app: import('../api/calendar.js').App, { broadcas
     const inCalendar = calendarOn() && calendars.inCalendar(account.id, invite.uid)
     if (inCalendar && calendars.kindOf(account.id) === 'microsoft') {
       const answer = invite.answer === 'declined' ? 'declined' : 'tentative'
-      await (await calendars.respond(inCalendar, answer, { proposal: { ...proposed, comment: proposalComment } })).given()
+      await calendars.respond(inCalendar, answer, { proposal: { ...proposed, comment: proposalComment } })
       saveAnswer(`${account.id} ${invite.uid}`, { answer, calendar: answer, proposed })
       log.info('rsvp: proposed a new time in the calendar', { account: account.id })
       return res.json({ answer })
     }
     const answer = invite.answer ?? 'tentative'
-    if (inCalendar && !invite.answer) await (await calendars.respond(inCalendar, answer)).given()
+    if (inCalendar && !invite.answer) await calendars.respond(inCalendar, answer)
     const me = await ownAddress(account, invite.attendees)
     const at = new Date(start).toLocaleString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZoneName: 'short' })
     const unsaved = await mailAbout(account, parsed, {
