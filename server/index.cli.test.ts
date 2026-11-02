@@ -79,7 +79,7 @@ describe('reading', () => {
     it('lists the events of the days asked for', async () => {
       await api('calendars', { url: `http://127.0.0.1:${(site.address() as { port: number }).port}/team.ics` })
       expect((await dispatch(['agenda'])).out).toBe('  10:00–11:00  Planning  · Room 4\n')
-      expect((await dispatch(['agenda', '--days', '3'])).out).toBe('Thu 22 Oct\n  10:00–11:00  Planning  · Room 4\n\nFri 23 Oct\n  all day      Offsite\n\nSat 24 Oct\n')
+      expect((await dispatch(['agenda', '--days', '3'])).out).toBe('Thu 22 Oct\n  10:00–11:00  Planning  · Room 4\n\nFri 23 Oct\n  all day      Offsite\n\nSat 24 Oct\n  Nothing\n')
       expect(JSON.parse((await dispatch(['agenda', '--days', '2', '--json'])).out).map((e) => e.summary)).toEqual(['Planning', 'Offsite'])
     })
   })

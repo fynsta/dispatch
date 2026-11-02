@@ -201,6 +201,9 @@ async function send(call: Call, options: Options, { out, err, stdin }: Terminal)
   process.once('SIGINT', onInterrupt)
   try {
     report(await call('POST /api/send', { ...draft, id, after: seconds * 1000 }, waiting.signal), out, err, one(options, 'json'))
+  } catch (error) {
+    // Ctrl-C ended the wait: takeBack has the say.
+    if ((error as Error).name !== 'AbortError') throw error
   } finally {
     process.off('SIGINT', onInterrupt)
   }
@@ -247,7 +250,7 @@ async function agenda(call: Call, options: Options, { out, now }: Terminal) {
     const shown = events.filter((e) => (e.allDay ? e.start.slice(0, 10) <= key && key < e.end.slice(0, 10) : dateKey(new Date(e.start)) === key))
     if (days > 1 && key !== last) out(`${day ? '\n' : ''}${dayName(start)}\n`)
     last = key
-    if (!shown.length && days === 1) out('Nothing today.\n')
+    if (!shown.length) out(days === 1 ? 'Nothing today.\n' : '  Nothing\n')
     for (const e of shown) out(`  ${e.allDay ? 'all day    ' : `${clock(new Date(e.start))}–${clock(new Date(e.end))}`}  ${e.summary || '(no title)'}${e.location ? `  · ${e.location}` : ''}\n`)
   }
 }
@@ -282,5 +285,7 @@ if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.me
     for await (const chunk of process.stdin) chunks.push(chunk)
     return Buffer.concat(chunks).toString('utf8')
   }
+  // A reader that stops early, as `head` does, is no error.
+  process.stdout.on('error', (error: NodeJS.ErrnoException) => error.code === 'EPIPE' && process.exit(0))
   process.exitCode = await run(process.argv.slice(2), { out: (text) => void process.stdout.write(text), err: (text) => void process.stderr.write(text), stdin, env: process.env })
 }
