@@ -12,7 +12,7 @@ import { queue, standIn, standsIn } from '../queue.ts'
 import { phrase, t } from '../words.ts'
 import { calendarRow, current, data, fetchWhole, fromId, idOf, keepReminders, keptBy, list, ownReminders, putInCopy, rename } from './copy.ts'
 import { meOf } from './davWriting.ts'
-import { answerIn, changedApart, changeEvent, endingBefore, newEvent, splitEvent, untilFor, withoutOccurrence } from './events.ts'
+import { answerIn, changeEvent, endingBefore, newEvent, splitEvent, untilFor, withoutOccurrence } from './events.ts'
 import { calendarOf, day, text } from './ical.ts'
 import * as mscal from './mscal.ts'
 import { event } from './reading.ts'
@@ -116,13 +116,11 @@ function siblings(calendarId: string, resource: Target) {
 }
 
 /**
- * The occurrences of an event changed apart, which Exchange doesn't answer with the event, and Google may not: answering
- * all of it answers each alone.
+ * The occurrences of a Microsoft series changed apart, which Exchange doesn't answer with the series, unlike Google:
+ * answering all of it answers each alone.
  */
-function apartAtServer(kind: string | undefined, calendarId: string, resource: Target, others: ReturnType<typeof siblings>) {
-  const occurrences = kind === 'google' ? changedApart(resource.ics, resource.uid).map((key) => ({ ...resource, key })) : others.filter((s) => mscal.apart(s.ics))
-  return occurrences.map((o) => resourceFor(idOf({ ...o, calendar: calendarId })))
-}
+const apartInExchange = (calendarId: string, others: ReturnType<typeof siblings>) =>
+  others.filter((s) => mscal.apart(s.ics)).map((o) => resourceFor(idOf({ ...o, calendar: calendarId })))
 
 const later = (at: string, by: number) => (at.length === 10 ? day(Date.parse(at) + by) : new Date(Date.parse(at) + by).toISOString())
 
@@ -214,10 +212,10 @@ export async function respond(id: string, answer: Rsvp, { tell = true, proposal 
   if (!resource.repeats) which = 'all'
   const answersOneOccurrence = which === 'one' || !resource.repeats
   if (!proposal && answersOneOccurrence && event(id)?.answer === answer) return { done: Promise.resolve(), given: () => Promise.resolve() }
-  const { calendar, account, kind } = writerFor(resource.calendar, { answering: true })
+  const { calendar, account } = writerFor(resource.calendar, { answering: true })
   const mine = new Set(addressesOf(account))
   const others = which === 'one' ? [] : siblings(calendar.id, resource)
-  const apart = which === 'one' ? [] : apartAtServer(kind, calendar.id, resource, others)
+  const apart = apartInExchange(calendar.id, others)
   guess(calendar.id, () => ({
     set: [resource, ...others].map((r) => ({ href: r.href, ics: answerIn(r.ics, r, mine, answer, { tell, which }) })).filter((r): r is import('./copy.ts').Resource => Boolean(r.ics)),
   }))

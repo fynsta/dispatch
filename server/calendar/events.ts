@@ -605,11 +605,6 @@ export function withoutOccurrence(ics: string, { uid, key }: { uid: string; key:
   return calendar.children.some((c) => c.name === 'VEVENT') ? write(calendar) : null
 }
 
-export function changedApart(ics: string, uid: string): string[] {
-  const [calendar] = components(ics).filter((c) => c.name === 'VCALENDAR')
-  return calendar ? [...partsOf(calendar, uid).changes.keys()].filter((key): key is string => Boolean(key)) : []
-}
-
 /**
  * Answers the event `uid` in a resource as the attendee whose address is one of `addresses`: its PARTSTAT. With `which`
  * 'one', in the occurrence `key` alone, changed apart from the event if it isn't yet (it `was` then); with 'all', in the event
