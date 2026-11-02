@@ -1,5 +1,6 @@
-import { describe, expect, it } from 'vitest'
-import { clockIn, daysOf, dayKey, endOf, firstDayOfWeek, instantIn, isAllDay, keyOf, layoutDay, movableIn, onDay, repeatChoices, ruleText, sameRule, step, titleOf, wallOf, whenOf, withoutEnd, withStayTimes, type Occurrence } from './calendar'
+import { afterEach, describe, expect, it } from 'vitest'
+import { setLanguage } from '../i18n'
+import { clockIn, daysOf, dayKey, endOf, firstDayOfWeek, instantIn, isAllDay, keyOf, layoutDay, movableIn, onDay, repeatChoices, repeatText, sameRule, step, titleOf, wallOf, whenOf, withoutEnd, withStayTimes, type Occurrence } from './calendar'
 
 // The tests keep this Mac in Berlin.
 const at = (local: string) => new Date(local).toISOString()
@@ -73,7 +74,7 @@ describe('repeating', () => {
       ['FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR', 'Every weekday'],
       ['FREQ=WEEKLY', 'Every week on Thursday'],
       ['FREQ=WEEKLY;INTERVAL=2', 'Every 2 weeks on Thursday'],
-      ['FREQ=MONTHLY', 'Every month on day 22'],
+      ['FREQ=MONTHLY', 'Every month on the 22nd'],
       ['FREQ=MONTHLY;BYDAY=4TH', 'Every month on the fourth Thursday'],
       ['FREQ=YEARLY', 'Every year on October 22'],
     ])
@@ -87,14 +88,15 @@ describe('repeating', () => {
     expect(sameRule('FREQ=MONTHLY', 'FREQ=MONTHLY;BYMONTHDAY=22', thursday)).toBe(true)
   })
 
-  it('says a rule in words, with how it ends', () => {
-    expect(ruleText('FREQ=WEEKLY;COUNT=10', thursday)).toBe('Every week on Thursday, 10 times')
-    expect(ruleText('FREQ=WEEKLY;BYDAY=MO,WE', thursday)).toBe('Every week on Monday and Wednesday')
-    expect(ruleText('FREQ=WEEKLY;INTERVAL=3;BYDAY=FR', thursday)).toBe('Every 3 weeks on Friday')
-    expect(ruleText('FREQ=MONTHLY;BYDAY=2TU;UNTIL=20270630', thursday)).toBe('Every month on the second Tuesday, until Jun 30, 2027')
-    expect(ruleText('FREQ=MONTHLY;INTERVAL=2;BYDAY=-1FR', thursday)).toBe('Every 2 months on the last Friday')
-    expect(ruleText('FREQ=DAILY;INTERVAL=2;COUNT=1', thursday)).toBe('Every 2 days, once')
-    expect(ruleText('FREQ=YEARLY;INTERVAL=2', thursday)).toBe('Every 2 years')
+  it('says a rule for an event in words, with what it takes from the start, and how it ends', () => {
+    const said = (rule: string) => repeatText(rule, { start: thursday, now: thursday })
+    expect(said('FREQ=WEEKLY;COUNT=10')).toBe('Every week on Thursday, 10 times')
+    expect(said('FREQ=WEEKLY;BYDAY=MO,WE')).toBe('Every week on Monday and Wednesday')
+    expect(said('FREQ=WEEKLY;INTERVAL=3;BYDAY=FR')).toBe('Every 3 weeks on Friday')
+    expect(said('FREQ=MONTHLY;BYDAY=2TU;UNTIL=20270630')).toBe('Every month on the second Tuesday, until Jun 30, 2027')
+    expect(said('FREQ=MONTHLY;INTERVAL=2;BYDAY=-1FR')).toBe('Every 2 months on the last Friday')
+    expect(said('FREQ=DAILY;INTERVAL=2;COUNT=1')).toBe('Every 2 days, once')
+    expect(said('FREQ=YEARLY;INTERVAL=2')).toBe('Every 2 years on October 22')
   })
 
   it('reads the day a rule ends on by the clock of the event’s zone, not this Mac’s', () => {
@@ -102,7 +104,7 @@ describe('repeating', () => {
     expect(endOf('FREQ=WEEKLY;UNTIL=20270101T075959Z', 'America/Los_Angeles')).toEqual({ until: '2026-12-31' })
     expect(endOf('FREQ=WEEKLY;UNTIL=20270101T075959Z')).toEqual({ until: '2027-01-01' })
     expect(endOf('FREQ=WEEKLY;UNTIL=20261231T225959Z', 'Not/AZone')).toEqual({ until: '2026-12-31' })
-    expect(ruleText('FREQ=WEEKLY;UNTIL=20270101T075959Z', new Date(2026, 9, 22), 'America/Los_Angeles')).toBe('Every week on Thursday, until Dec 31, 2026')
+    expect(repeatText('FREQ=WEEKLY;UNTIL=20270101T075959Z', { start: new Date(2026, 9, 22), zone: 'America/Los_Angeles', now: new Date(2026, 9, 22) })).toBe('Every week on Thursday, until Dec 31')
   })
 
   it('reads how a rule ends, a time in UTC as its day here', () => {
@@ -111,6 +113,43 @@ describe('repeating', () => {
     expect(endOf('FREQ=DAILY;UNTIL=20261231T225959Z')).toEqual({ until: '2026-12-31' })
     expect(endOf('FREQ=DAILY')).toBeNull()
     expect(withoutEnd('FREQ=DAILY;UNTIL=20261231;INTERVAL=2')).toBe('FREQ=DAILY;INTERVAL=2')
+  })
+})
+
+describe('repeatText', () => {
+  afterEach(() => setLanguage('en'))
+  // Thursday 22 October 2026, 13:00 in Berlin.
+  const now = new Date(2026, 9, 22, 13)
+  const cases: [string, string, string][] = [
+    ['FREQ=DAILY', 'Every day', 'Jeden Tag'],
+    ['FREQ=WEEKLY;INTERVAL=2', 'Every 2 weeks', 'Alle 2 Wochen'],
+    ['FREQ=WEEKLY;BYDAY=MO,WE,FR', 'Every week on Monday, Wednesday, and Friday', 'Jede Woche am Montag, Mittwoch und Freitag'],
+    ['FREQ=WEEKLY;BYDAY=TU', 'Every week on Tuesday', 'Jede Woche am Dienstag'],
+    ['FREQ=WEEKLY;INTERVAL=2;BYDAY=MO,TH', 'Every 2 weeks on Monday and Thursday', 'Alle 2 Wochen am Montag und Donnerstag'],
+    ['FREQ=DAILY;BYDAY=MO,TU,WE,TH,FR;COUNT=20', 'Every weekday, 20 times', 'Jeden Werktag, 20-mal'],
+    ['FREQ=DAILY;COUNT=1', 'Every day, once', 'Jeden Tag, einmal'],
+    ['FREQ=WEEKLY;BYDAY=FR,MO,TU,WE,TH', 'Every weekday', 'Jeden Werktag'],
+    ['FREQ=MONTHLY;BYMONTHDAY=-1', 'Every month on the last day', 'Jeden Monat am letzten Tag'],
+    ['FREQ=MONTHLY;BYDAY=MO,TU,WE,TH,FR,SA,SU;BYSETPOS=-1', 'Every month on the last day', 'Jeden Monat am letzten Tag'],
+    // What a task due on the 29th or 30th repeats by once ticked off (anchored in server/tasks/tasks.ts), said as it was before.
+    ['FREQ=MONTHLY;BYMONTHDAY=28,29,30;BYSETPOS=-1', 'Every month', 'Jeden Monat'],
+    ['FREQ=MONTHLY;INTERVAL=2;BYMONTHDAY=28,29;BYSETPOS=-1', 'Every 2 months', 'Alle 2 Monate'],
+    ['FREQ=YEARLY;BYMONTH=2;BYMONTHDAY=28,29;BYSETPOS=-1', 'Every year', 'Jedes Jahr'],
+    ['FREQ=MONTHLY;BYMONTHDAY=15', 'Every month on the 15th', 'Jeden Monat am 15.'],
+    ['FREQ=MONTHLY;INTERVAL=3;BYMONTHDAY=1,22', 'Every 3 months on the 1st and 22nd', 'Alle 3 Monate am 1. und 22.'],
+    ['FREQ=MONTHLY;BYDAY=1MO', 'Every month on the first Monday', 'Jeden Monat am ersten Montag'],
+    ['FREQ=MONTHLY;BYDAY=MO;BYSETPOS=2', 'Every month on the second Monday', 'Jeden Monat am zweiten Montag'],
+    ['FREQ=MONTHLY;BYDAY=-1FR', 'Every month on the last Friday', 'Jeden Monat am letzten Freitag'],
+    ['FREQ=MONTHLY;BYDAY=MO,TU,WE,TH,FR;BYSETPOS=-1', 'Every month on the last weekday', 'Jeden Monat am letzten Werktag'],
+    ['FREQ=YEARLY;BYMONTH=3;BYMONTHDAY=15', 'Every year on March 15', 'Jedes Jahr am 15. März'],
+    ['FREQ=YEARLY;BYMONTH=11;BYDAY=4TH', 'Every year in November on the fourth Thursday', 'Jedes Jahr im November am vierten Donnerstag'],
+    ['FREQ=WEEKLY;UNTIL=20261231T225959Z', 'Every week, until Dec 31', 'Jede Woche, bis 31. Dez.'],
+    ['FREQ=DAILY;UNTIL=20270115', 'Every day, until Jan 15, 2027', 'Jeden Tag, bis 15. Jan. 2027'],
+  ]
+  it.each(cases)('says %s in full, in English and German', (rule, english, german) => {
+    expect(repeatText(rule, { now })).toBe(english)
+    setLanguage('de')
+    expect(repeatText(rule, { now })).toBe(german)
   })
 })
 

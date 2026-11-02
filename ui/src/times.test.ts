@@ -191,9 +191,9 @@ describe('describe', () => {
 
   it('says the weekday within the week, across the end of summer time too', () => {
     const friday = at(10, 23, 8)
-    expect(describeTime(friday, now)).toBe(`${friday.toLocaleDateString(undefined, { weekday: 'short' })}, ${time(friday)}`)
+    expect(describeTime(friday, now)).toBe(`${friday.toLocaleDateString(undefined, { weekday: 'long' })}, ${time(friday)}`)
     const monday = at(10, 26, 8)
-    expect(describeTime(monday, now)).toBe(`${monday.toLocaleDateString(undefined, { weekday: 'short' })}, ${time(monday)}`)
+    expect(describeTime(monday, now)).toBe(`${monday.toLocaleDateString(undefined, { weekday: 'long' })}, ${time(monday)}`)
   })
 
   it('gives the date from a week on, with the year only when it is another', () => {

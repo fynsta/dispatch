@@ -8,7 +8,8 @@ import { Action } from '../mail/Toolbar'
 import { size } from '../mail/reading'
 import { t, tn } from '../i18n'
 import { composingKey, titled, useKey } from '../keys'
-import { dueText, late, listColor, listName, reordered, repeatText, stepsOf } from './tasks'
+import { dueText, late, listColor, listName, reordered, stepsOf } from './tasks'
+import { repeatText } from '../calendar/calendar'
 import type { TaskActions } from './TasksView'
 
 /*

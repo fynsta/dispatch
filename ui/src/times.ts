@@ -59,7 +59,7 @@ const PARTS: Record<string, number> = {
 }
 
 /** The date `days` after `base`, at `hour`:`minute`. */
-function on(base: Date, days: number, hour: number, minute = 0) {
+export function on(base: Date, days: number, hour: number, minute = 0) {
   const date = new Date(base)
   date.setDate(date.getDate() + days)
   date.setHours(hour, minute, 0, 0)
@@ -75,7 +75,8 @@ function monthAfter(date: Date) {
   return next
 }
 
-const ahead = (now: Date, weekday: number) => (weekday - now.getDay() + 7) % 7 || 7
+/** Days from `now` to the next `weekday` (0 is Sunday), from 1 to 7. */
+export const ahead = (now: Date, weekday: number) => (weekday - now.getDay() + 7) % 7 || 7
 
 /** Snooze options: later today (while the day lasts), this evening, tomorrow, this weekend (on weekdays), next week, next month. */
 export function snoozeChoices(now = new Date()): Choice[] {
@@ -230,22 +231,27 @@ const twelveHour = new Intl.DateTimeFormat(undefined, { hour: 'numeric' }).resol
 /** The time of day in the system's clock format. */
 export const clock = (date: Date) => date.toLocaleTimeString(locale(), { hour: twelveHour ? 'numeric' : '2-digit', minute: '2-digit' })
 
-/** Message timestamp as shown in its header: "Oct 29, 2:31 PM", with the year only for other years. */
+/** A date and time as a message header shows it: "Oct 29, 2:31 PM", with the year only for other years. */
 export function stamp(date: Date, now = new Date()) {
   const year = date.getFullYear() === now.getFullYear() ? undefined : 'numeric'
   return `${date.toLocaleDateString(locale(), { day: 'numeric', month: 'short', year })}, ${clock(date)}`
 }
 
-/** "Today, 15:00", "Tomorrow, 08:00", "Fri, 08:00" within the week, else with the date. */
-export function describe(date: Date, now = new Date()) {
-  const time = clock(date)
+/**
+ * A day relative to today: "Today", "Tomorrow", "Yesterday", "Friday" within the week, "Tue, Oct 20" otherwise, with the
+ * year only for other years. `inSentence` uses lowercase "today" and "tomorrow" for use inside a sentence.
+ */
+export function dayText(date: Date, now = new Date(), { inSentence = false } = {}) {
   const days = Math.round((on(date, 0, 0).getTime() - on(now, 0, 0).getTime()) / DAY)
-  if (days === 0) return t('Today, {time}', { time })
-  if (days === 1) return t('Tomorrow, {time}', { time })
-  if (days > 1 && days < 7) return `${date.toLocaleDateString(locale(), { weekday: 'short' })}, ${time}`
+  const near = { 0: inSentence ? t('today') : t('Today'), 1: inSentence ? t('tomorrow') : t('Tomorrow'), [-1]: inSentence ? t('yesterday') : t('Yesterday') }[days]
+  if (near) return near
+  if (days > 1 && days < 7) return date.toLocaleDateString(locale(), { weekday: 'long' })
   const year = date.getFullYear() === now.getFullYear() ? undefined : 'numeric'
-  return `${date.toLocaleDateString(locale(), { weekday: 'short', day: 'numeric', month: 'short', year })}, ${time}`
+  return date.toLocaleDateString(locale(), { weekday: 'short', day: 'numeric', month: 'short', year })
 }
+
+/** `dayText` with the time: "Today, 15:00", "Friday, 08:00", "Tue, Oct 20, 08:00". */
+export const describe = (date: Date, now = new Date(), { inSentence = false } = {}) => t('{day}, {time}', { day: dayText(date, now, { inSentence }), time: clock(date) })
 
 /** A new event parsed from a typed line: summary, location, start and end (null until a time is given), all-day flag, and RRULE repeat (see repeatIn) or null. */
 export type EventLine = { summary: string; location: string; start: Date | null; end: Date | null; allDay: boolean; repeat: string | null }

@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState, type KeyboardEvent } from 'react'
 import { call, type BookingLink, type CalendarInfo, type FreeTimes } from '../api'
 import { lengthText } from './BookingSettings'
 import { locale, t } from '../i18n'
+import { clock } from '../times'
 import { Switch } from '../components/Controls'
 
 const DAYS = 14
@@ -205,6 +206,5 @@ export function Availability({
 /** Formats a slot for the message text: "Tue 28 Oct, 10:00–11:00". */
 function timeRange(start: string, end: string) {
   const day = new Date(start).toLocaleDateString(locale(), { weekday: 'short', day: 'numeric', month: 'short' })
-  const time = (iso: string) => new Date(iso).toLocaleTimeString(locale(), { hour: 'numeric', minute: '2-digit' })
-  return `${day}, ${time(start)}–${time(end)}`
+  return `${day}, ${clock(new Date(start))}–${clock(new Date(end))}`
 }

@@ -3,9 +3,9 @@ import { listColor as colorOfList } from '../../../server/colors.ts'
 import { has } from '../../../server/fold.ts'
 import { isDueBy } from '../../../server/tasks/due.ts'
 import { addDays, dayKey, msOf, sameDay, startOfDay } from '../calendar/calendar'
-import { language, locale, phrase, t, tn } from '../i18n'
+import { locale, phrase, t } from '../i18n'
 import { computer } from '../platform'
-import { clock, type TaskLine } from '../times'
+import { ahead, clock, dayText, describe, type TaskLine } from '../times'
 
 /*
  * Task grouping and display helpers (see TASKS.md): which tasks each view mode shows and how, and how a task's due day,
@@ -39,18 +39,13 @@ export function late(task: Pick<Task, 'due' | 'done'>, now = new Date()) {
 const short = (date: Date, options: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat(locale(), options).format(date)
 
 /**
- * A task's due date as a row shows it: "10:00" today, "Today", "Tomorrow", "Fri" within the week, "Tue 20 Oct"
- * otherwise, plus its time when it has one. `full` gives "Today, 10:00" for today too; `inSentence` uses lowercase "today"
- * and "tomorrow" for use inside a sentence.
+ * A task's due date as a row shows it: "10:00" today, otherwise its day as `dayText` gives it, plus its time when it has
+ * one. `full` gives "Today, 10:00" for today too; `inSentence` uses lowercase "today" and "tomorrow" inside a sentence.
  */
 export function dueText(due: string, now = new Date(), { full = false, inSentence = false } = {}) {
   const at = new Date(msOf(due))
-  const days = Math.round((startOfDay(at).getTime() - startOfDay(now).getTime()) / 86_400_000)
-  const time = due.length > 10 ? clock(at) : null
-  if (days === 0 && time && !full) return time
-  const near = { 0: inSentence ? t('today') : t('Today'), 1: inSentence ? t('tomorrow') : t('Tomorrow'), [-1]: inSentence ? t('yesterday') : t('Yesterday') }[days]
-  const day = near ?? (days > 1 && days < 7 ? short(at, { weekday: 'long' }) : short(at, { weekday: 'short', day: 'numeric', month: 'short', ...(at.getFullYear() !== now.getFullYear() && { year: 'numeric' }) }))
-  return time ? t('{day}, {time}', { day, time }) : day
+  if (!timed({ due })) return dayText(at, now, { inSentence })
+  return !full && sameDay(at, now) ? clock(at) : describe(at, now, { inSentence })
 }
 
 /** Quick due-day choices: today, tomorrow, the coming weekend, next Monday. */
@@ -59,8 +54,8 @@ export function snoozes(now: Date) {
   return [
     { label: t('Today'), due: dayKey(today) },
     { label: t('Tomorrow'), due: dayKey(addDays(today, 1)) },
-    { label: t('This weekend'), due: dayKey(addDays(today, (6 - today.getDay() + 7) % 7 || 7)) },
-    { label: t('Next week'), due: dayKey(addDays(today, (1 - today.getDay() + 7) % 7 || 7)) },
+    { label: t('This weekend'), due: dayKey(addDays(today, ahead(today, 6))) },
+    { label: t('Next week'), due: dayKey(addDays(today, ahead(today, 1))) },
   ]
 }
 
@@ -235,82 +230,6 @@ export function tasksByMail(tasks: Task[]) {
   const found = new Map<string, Task>()
   for (const task of tasks) if (task.mail && !task.done && !found.has(task.mail.messageId)) found.set(task.mail.messageId, task)
   return found
-}
-
-// iCalendar weekday codes, Sunday first like Date.getDay().
-const WEEKDAYS = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA']
-const WORKDAYS = 'FR,MO,TH,TU,WE'
-
-/** Localized weekday for an iCalendar code: "Monday", or "Mon" when short ("Mo" in German). */
-function weekdayName(day: string, short = false) {
-  const at = new Date(2026, 0, 4 + WEEKDAYS.indexOf(day))
-  return at.toLocaleDateString(language(), { weekday: short ? 'short' : 'long' }).replace(/\.$/, '')
-}
-
-/** A day of the month as an ordinal: "15th", "15." in German, or "last" for -1. */
-const ordinal = (n: number) => {
-  if (n === -1) return t('last')
-  if (language() === 'de') return `${n}.`
-  const tens = n % 100
-  return `${n}${tens > 10 && tens < 14 ? 'th' : (['th', 'st', 'nd', 'rd'][n % 10] ?? 'th')}`
-}
-
-/**
- * Describes a repeat rule in words, including its end: "Every week", "Every 2 days", "Every Mon, Wed, Fri", "Every
- * weekday, 20 times", "Every month on the last day", "Every month on the 1st Monday", "Every year on March 15, until Dec 31".
- */
-export function repeatText(rule: string, now = new Date()) {
-  const parts = Object.fromEntries(rule.split(';').map((p) => p.toUpperCase().split('=') as [string, string]))
-  const freq = parts.FREQ
-  const n = Number(parts.INTERVAL ?? 1)
-  let how =
-    freq === 'DAILY' ? (n > 1 ? t('Every {n} days', { n }) : t('Every day'))
-    : freq === 'WEEKLY' ? (n > 1 ? t('Every {n} weeks', { n }) : t('Every week'))
-    : freq === 'MONTHLY' ? (n > 1 ? t('Every {n} months', { n }) : t('Every month'))
-    : n > 1 ? t('Every {n} years', { n }) : t('Every year')
-  const byday = (parts.BYDAY ?? '').split(',').filter(Boolean).map((d) => d.match(/^([+-]?\d+)?([A-Z]{2})$/)).filter((m) => m && WEEKDAYS.includes(m[2])) as RegExpMatchArray[]
-  const days = byday.map((m) => m[2])
-  // Position of the days in the month or year: "1MO" or BYSETPOS=1 is the first, -1 the last.
-  const position = byday.find((m) => m[1])?.[1] ?? (parts.BYSETPOS && !parts.BYSETPOS.includes(',') ? parts.BYSETPOS : undefined)
-  const sorted = [...new Set(days)].sort().join(',')
-  // What the position counts: any day, a weekday, or a single named weekday.
-  const kind = sorted === [...WEEKDAYS].sort().join(',') ? t('day') : sorted === WORKDAYS ? t('weekday') : days.length === 1 ? weekdayName(days[0]) : null
-  const month = parts.BYMONTH && /^\d+$/.test(parts.BYMONTH) ? Number(parts.BYMONTH) : null
-  let monthDays = (parts.BYMONTHDAY ?? '').split(',').filter(Boolean).map(Number).filter((d) => Number.isInteger(d) && d !== 0)
-  // A task due on the 29th or 30th (or 29 February) repeats on the last of the days from the 28th up to it, which clamps
-  // it in short months (server/tasks/tasks.ts, anchored). That is just a plain "every month" (or year), described as such.
-  const keeps = parts.BYSETPOS === '-1' && !days.length && monthDays.length > 1 && monthDays.every((d, i) => d === 28 + i)
-  if (keeps) monthDays = []
-
-  if (freq === 'YEARLY' && keeps) {
-    // Plain "every year", whatever the month.
-  } else if (freq === 'YEARLY' && month && monthDays.length === 1 && monthDays[0] > 0 && !days.length) {
-    how = t('{how} on {date}', { how, date: new Date(2026, month - 1, monthDays[0]).toLocaleDateString(language(), { month: 'long', day: 'numeric' }) })
-  } else {
-    if (freq === 'YEARLY' && month) how = t('{how} in {month}', { how, month: new Date(2026, month - 1, 1).toLocaleDateString(language(), { month: 'long' }) })
-    if (days.length && !position) {
-      if (sorted === WORKDAYS && n === 1 && (freq === 'DAILY' || freq === 'WEEKLY')) how = t('Every weekday')
-      else {
-        const names = days.length === 1 ? weekdayName(days[0]) : days.map((d) => weekdayName(d, true)).join(', ')
-        how = n === 1 && (freq === 'DAILY' || freq === 'WEEKLY') ? t('Every {days}', { days: names }) : t('{how} on {days}', { how, days: names })
-      }
-    } else if (days.length && position && kind) {
-      const at = Number(position)
-      how = t('{how} on the {which}', { how, which: at === -1 ? t('last {day}', { day: kind }) : `${ordinal(at)} ${kind}` })
-    } else if (monthDays.length) {
-      how = t('{how} on the {which}', { how, which: monthDays.includes(-1) && monthDays.length === 1 ? t('last {day}', { day: t('day') }) : monthDays.map(ordinal).join(', ') })
-    }
-  }
-
-  if (parts.COUNT && /^\d+$/.test(parts.COUNT)) how = tn(Number(parts.COUNT), '{how}, once', '{how}, {n} times', { how })
-  const until = parts.UNTIL?.match(/^(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})(\d{2})(Z?))?$/)
-  if (until) {
-    const [, y, mo, d, h = '0', mi = '0', s = '0', utc] = until
-    const at = utc ? new Date(Date.UTC(+y, +mo - 1, +d, +h, +mi, +s)) : new Date(+y, +mo - 1, +d, +h, +mi, +s)
-    const day = at.toLocaleDateString(language(), { month: 'short', day: 'numeric', ...(at.getFullYear() !== now.getFullYear() && { year: 'numeric' }) })
-    how = t('{how}, until {day}', { how, day })
-  }
-  return how
 }
 
 /** Label of a conversation's task, for its mark in the list. */

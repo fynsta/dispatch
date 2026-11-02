@@ -2,7 +2,8 @@ import type { CSSProperties } from 'react'
 import type { Occurrence } from '../../../server/api/calendar.js'
 import { ruleOfParts, ruleParts } from '../../../server/calendar/rrule.ts'
 import { dayKey } from '../../../server/tasks/due.ts'
-import { locale, phrase, t, tn } from '../i18n'
+import { language, locale, phrase, t, tn } from '../i18n'
+import { clock, stamp } from '../times'
 
 // Date math and layout for the calendar views. Times are in the local zone; an all-day event's start and end are days
 // (YYYY-MM-DD) and its end is the day after its last (iCalendar semantics).
@@ -152,9 +153,6 @@ export function layoutDay(occurrences: Occurrence[], day: Date, shortest = SHORT
   return placed
 }
 
-// A function so it follows the selected language.
-const timeFormat = () => new Intl.DateTimeFormat(locale(), { hour: 'numeric', minute: '2-digit' })
-
 /** Label of an occurrence's time: "10:00 – 11:00", "All day", or with the dates it spans. */
 export function whenOf(o: Pick<Occurrence, 'start' | 'end' | 'allDay'>, day?: Date) {
   const [start, end] = [new Date(msOf(o.start)), new Date(msOf(o.end))]
@@ -162,12 +160,8 @@ export function whenOf(o: Pick<Occurrence, 'start' | 'end' | 'allDay'>, day?: Da
     const last = addDays(end, -1)
     return sameDay(start, last) || last < start ? t('All day') : t('All day, until {date}', { date: new Intl.DateTimeFormat(locale(), { day: 'numeric', month: 'short' }).format(last) })
   }
-  if (day && !sameDay(start, end) && !(end.getTime() === addDays(start, 1).getTime() && end.getHours() === 0)) {
-    const short = new Intl.DateTimeFormat(locale(), { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })
-    return `${short.format(start)} – ${short.format(end)}`
-  }
-  const time = timeFormat()
-  return end.getTime() > start.getTime() ? `${time.format(start)} – ${time.format(end)}` : time.format(start)
+  if (day && !sameDay(start, end) && !(end.getTime() === addDays(start, 1).getTime() && end.getHours() === 0)) return `${stamp(start)} – ${stamp(end)}`
+  return end.getTime() > start.getTime() ? `${clock(start)} – ${clock(end)}` : clock(start)
 }
 
 /** Heading of a view: the date, a date range, or the month. */
@@ -328,62 +322,92 @@ function plain(rule: string, start: Date) {
 /** Whether two rules repeat an event starting `start` the same way, ignoring their end. */
 export const sameRule = (a: string, b: string, start: Date) => plain(a, start) === plain(b, start)
 
-const weekdayName = (code: string) => new Intl.DateTimeFormat(locale(), { weekday: 'long' }).format(new Date(2026, 10, 1 + CODES.indexOf(code)))
-const NTH = {
-  1: phrase('Every month on the first {weekday}'),
-  2: phrase('Every month on the second {weekday}'),
-  3: phrase('Every month on the third {weekday}'),
-  4: phrase('Every month on the fourth {weekday}'),
-  [-1]: phrase('Every month on the last {weekday}'),
-} as Record<number, string>
-const NTH_MONTHS = {
-  1: phrase('Every {n} months on the first {weekday}'),
-  2: phrase('Every {n} months on the second {weekday}'),
-  3: phrase('Every {n} months on the third {weekday}'),
-  4: phrase('Every {n} months on the fourth {weekday}'),
-  [-1]: phrase('Every {n} months on the last {weekday}'),
-} as Record<number, string>
-
 /** The repeat options the editor offers for an event starting `start`, as [rule, label]. The nth weekday of the month becomes "last" when it is. */
 export function repeatChoices(start: Date): [string, string][] {
   const code = CODES[start.getDay()]
-  const weekday = weekdayName(code)
   const nth = start.getDate() + 7 > new Date(start.getFullYear(), start.getMonth() + 1, 0).getDate() && start.getDate() > 28 ? -1 : Math.ceil(start.getDate() / 7)
-  return [
-    ['FREQ=DAILY', t('Every day')],
-    [`FREQ=WEEKLY;BYDAY=${WORKDAYS}`, t('Every weekday')],
-    ['FREQ=WEEKLY', t('Every week on {weekday}', { weekday })],
-    ['FREQ=WEEKLY;INTERVAL=2', t('Every 2 weeks on {weekday}', { weekday })],
-    ['FREQ=MONTHLY', t('Every month on day {n}', { n: start.getDate() })],
-    [`FREQ=MONTHLY;BYDAY=${nth}${code}`, t(NTH[nth > 4 ? -1 : nth], { weekday })],
-    ['FREQ=YEARLY', t('Every year on {date}', { date: new Intl.DateTimeFormat(locale(), { day: 'numeric', month: 'long' }).format(start) })],
-  ]
+  const rules = ['FREQ=DAILY', `FREQ=WEEKLY;BYDAY=${WORKDAYS}`, 'FREQ=WEEKLY', 'FREQ=WEEKLY;INTERVAL=2', 'FREQ=MONTHLY', `FREQ=MONTHLY;BYDAY=${nth > 4 ? -1 : nth}${code}`, 'FREQ=YEARLY']
+  return rules.map((rule) => [rule, repeatText(rule, { start })])
 }
 
-/** Describes a rule in words: "Every week on Monday and Wednesday, 10 times". */
-export function ruleText(rule: string, start: Date, zone?: string | null) {
-  const parts = ruleParts(plain(rule, start))
-  const n = Number(parts.INTERVAL ?? 1)
-  const days = (parts.BYDAY ?? '').split(',').filter(Boolean)
-  const list = (codes: string[]) => new Intl.ListFormat(locale(), { type: 'conjunction' }).format(codes.map(weekdayName))
-  const chosen = repeatChoices(start).find(([r]) => sameRule(r, rule, start))?.[1]
-  const how =
-    chosen ??
-    (parts.FREQ === 'DAILY'
-      ? tn(n, 'Every day', 'Every {n} days')
-      : parts.FREQ === 'WEEKLY'
-        ? days.length
-          ? tn(n, 'Every week on {days}', 'Every {n} weeks on {days}', { days: list(days) })
-          : tn(n, 'Every week', 'Every {n} weeks')
-        : parts.FREQ === 'MONTHLY'
-          ? days.length === 1 && /^-?\d/.test(days[0]) && NTH[Number(days[0].slice(0, -2))]
-            ? tn(n, NTH[Number(days[0].slice(0, -2))], NTH_MONTHS[Number(days[0].slice(0, -2))], { weekday: weekdayName(days[0].slice(-2)) })
-            : parts.BYMONTHDAY
-              ? tn(n, 'Every month on day {day}', 'Every {n} months on day {day}', { day: parts.BYMONTHDAY })
-              : tn(n, 'Every month', 'Every {n} months')
-          : tn(n, 'Every year', 'Every {n} years'))
+const EVERY: Record<string, [string, string]> = {
+  DAILY: [phrase('Every day'), phrase('Every {n} days')],
+  WEEKLY: [phrase('Every week'), phrase('Every {n} weeks')],
+  MONTHLY: [phrase('Every month'), phrase('Every {n} months')],
+  YEARLY: [phrase('Every year'), phrase('Every {n} years')],
+}
+const NTH: Record<number, string> = {
+  1: phrase('first {day}'),
+  2: phrase('second {day}'),
+  3: phrase('third {day}'),
+  4: phrase('fourth {day}'),
+  5: phrase('fifth {day}'),
+  [-1]: phrase('last {day}'),
+}
+
+const weekdayName = (code: string) => new Intl.DateTimeFormat(locale(), { weekday: 'long' }).format(new Date(2026, 10, 1 + CODES.indexOf(code)))
+const listed = (names: string[]) => new Intl.ListFormat(locale(), { type: 'conjunction' }).format(names)
+
+/** A day of the month as an ordinal: "15th", "15." in German, or "last day" for -1. */
+function dayOfMonth(n: number) {
+  if (n === -1) return t('last {day}', { day: t('day') })
+  if (language() === 'de') return `${n}.`
+  const tens = n % 100
+  return `${n}${tens > 10 && tens < 14 ? 'th' : (['th', 'st', 'nd', 'rd'][n % 10] ?? 'th')}`
+}
+
+/** A rule's parts with what it takes from an event's `start` filled in: the weekday, the day of the month, the month. */
+function withStart(parts: Record<string, string>, start: Date) {
+  const filled = { ...parts }
+  if (filled.FREQ === 'WEEKLY' && !filled.BYDAY) filled.BYDAY = CODES[start.getDay()]
+  if ((filled.FREQ === 'MONTHLY' || filled.FREQ === 'YEARLY') && !filled.BYDAY && !filled.BYMONTHDAY) filled.BYMONTHDAY = String(start.getDate())
+  if (filled.FREQ === 'YEARLY' && !filled.BYDAY && !filled.BYMONTH) filled.BYMONTH = String(start.getMonth() + 1)
+  return filled
+}
+
+/** How often a rule repeats, without its end: "Every 2 weeks on Monday and Thursday", "Every month on the last weekday". */
+function howOften(parts: Record<string, string>) {
+  const freq = parts.FREQ in EVERY ? parts.FREQ : 'YEARLY'
+  const n = Number(parts.INTERVAL || 1)
+  const every = tn(n, ...EVERY[freq])
+  const byday = (parts.BYDAY ?? '').split(',').map((d) => d.match(/^([+-]?\d+)?([A-Z]{2})$/)).filter((m): m is RegExpMatchArray => !!m && CODES.includes(m[2]))
+  const days = [...new Set(byday.map((m) => m[2]))]
+  // Position of the days in the month or year: "1MO" or BYSETPOS=1 is the first, -1 the last.
+  const position = Number(byday.find((m) => m[1])?.[1] ?? (/^-?\d+$/.test(parts.BYSETPOS ?? '') ? parts.BYSETPOS : 0))
+  const workdays = days.length === 5 && WORKDAYS.split(',').every((d) => days.includes(d))
+  const month = /^\d+$/.test(parts.BYMONTH ?? '') ? Number(parts.BYMONTH) : null
+  const monthDays = (parts.BYMONTHDAY ?? '').split(',').filter(Boolean).map(Number).filter((d) => Number.isInteger(d) && d !== 0)
+  // A task due on the 29th or 30th (or 29 February) repeats on the last of the days from the 28th up to it, which clamps
+  // it in short months (server/tasks/tasks.ts, anchored). That is just a plain "every month" (or year), described as such.
+  if (parts.BYSETPOS === '-1' && !days.length && monthDays.length > 1 && monthDays.every((d, i) => d === 28 + i)) return every
+
+  if (freq === 'YEARLY' && month && monthDays.length === 1 && monthDays[0] > 0 && !days.length) {
+    return t('{how} on {date}', { how: every, date: new Date(2026, month - 1, monthDays[0]).toLocaleDateString(locale(), { month: 'long', day: 'numeric' }) })
+  }
+  const how = freq === 'YEARLY' && month ? t('{how} in {month}', { how: every, month: new Date(2026, month - 1, 1).toLocaleDateString(locale(), { month: 'long' }) }) : every
+  if (days.length && !position) {
+    if (workdays && n === 1 && (freq === 'DAILY' || freq === 'WEEKLY')) return t('Every weekday')
+    return t('{how} on {days}', { how: freq === 'DAILY' && n === 1 ? t('Every week') : how, days: listed(days.map(weekdayName)) })
+  }
+  if (days.length) {
+    const kind = days.length === 7 ? t('day') : workdays ? t('weekday') : days.length === 1 ? weekdayName(days[0]) : null
+    return kind && NTH[position] ? t('{how} on the {which}', { how, which: t(NTH[position], { day: kind }) }) : how
+  }
+  if (monthDays.length) return t('{how} on the {which}', { how, which: listed(monthDays.map(dayOfMonth)) })
+  return how
+}
+
+/**
+ * Describes a repeat rule in words, including its end: "Every week on Monday and Wednesday, 10 times", "Every weekday",
+ * "Every month on the last Friday", "Every year on March 15, until Dec 31". With an event's `start`, what the rule takes
+ * from the start is named too ("Every week on Thursday"), and the end day is read on the clock of its `zone`.
+ */
+export function repeatText(rule: string, { start, zone, now = new Date() }: { start?: Date; zone?: string | null; now?: Date } = {}) {
+  const how = howOften(start ? withStart(ruleParts(rule), start) : ruleParts(rule))
   const end = endOf(rule, zone)
   if (!end) return how
-  if ('count' in end) return tn(end.count, '{repeat}, once', '{repeat}, {n} times', { repeat: how })
-  return t('{repeat}, until {date}', { repeat: how, date: new Intl.DateTimeFormat(locale(), { day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(`${end.until}T00:00:00`)) })
+  if ('count' in end) return tn(end.count, '{how}, once', '{how}, {n} times', { how })
+  const last = new Date(`${end.until}T00:00:00`)
+  const day = last.toLocaleDateString(locale(), { month: 'short', day: 'numeric', ...(last.getFullYear() !== now.getFullYear() && { year: 'numeric' }) })
+  return t('{how}, until {day}', { how, day })
 }

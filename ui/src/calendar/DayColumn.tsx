@@ -3,6 +3,7 @@ import { addDays, eventStyle, HOUR, keyOf, layoutDay, minuteOn, minutesOfDay, ms
 import type { Pending } from './eventDrafts'
 import { EventName } from './EventName'
 import { t } from '../i18n'
+import { clock } from '../times'
 
 // Dragging snaps to this many minutes.
 export const SNAP = 15
@@ -29,12 +30,6 @@ export type Drag = {
 export type Making = { from: number; to: number; moved: boolean }
 
 export const snapped = (minutes: number) => Math.max(0, Math.min(24 * 60, Math.round(minutes / SNAP) * SNAP))
-
-export const clockOf = (d: Date) =>
-  new Intl.DateTimeFormat(undefined, {
-    hour: 'numeric',
-    minute: '2-digit',
-  }).format(d)
 
 /** The start and end an event would have after `drag`. */
 export function dragged(o: Occurrence, drag: Drag): [Date, Date] {
@@ -287,8 +282,8 @@ export function DayColumn({
               <span className="event-title">
                 <EventName o={o} />
               </span>
-              {shownHeight < 30 && !moving && <span className="event-when">{clockOf(new Date(msOf(o.start)))}</span>}
-              {shownHeight >= 45 && <span className="event-when">{when && moving?.resize ? `${clockOf(when[0])} – ${clockOf(when[1])}` : whenOf(o, day)}</span>}
+              {shownHeight < 30 && !moving && <span className="event-when">{clock(new Date(msOf(o.start)))}</span>}
+              {shownHeight >= 45 && <span className="event-when">{when && moving?.resize ? `${clock(when[0])} – ${clock(when[1])}` : whenOf(o, day)}</span>}
               {onMove && movable?.(o) && <span className="event-resize" aria-hidden />}
             </button>
             {moving && !moving.resize && when && (
@@ -303,7 +298,7 @@ export function DayColumn({
                   <EventName o={o} />
                 </span>
                 <span className="event-when">
-                  {clockOf(when[0])} – {clockOf(when[1])}
+                  {clock(when[0])} – {clock(when[1])}
                 </span>
               </div>
             )}
@@ -321,7 +316,7 @@ export function DayColumn({
         >
           <span className="event-title">{t('New event')}</span>
           <span className="event-when">
-            {clockOf(at(makingSpan[0]))} – {clockOf(at(makingSpan[1]))}
+            {clock(at(makingSpan[0]))} – {clock(at(makingSpan[1]))}
           </span>
         </div>
       )}

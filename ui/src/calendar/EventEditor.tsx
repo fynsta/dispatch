@@ -7,7 +7,7 @@ import { Dialog } from '../components/Dialog'
 import { TimePicker } from '../components/TimePicker'
 import { phrase, t, tn } from '../i18n'
 import { composingKey, shown } from '../keys'
-import { addDays, dayKey, instantIn, linkOf, meetingName, msOf, repeatChoices, ruleText, sameRule, wallOf } from './calendar'
+import { addDays, dayKey, instantIn, linkOf, meetingName, msOf, repeatChoices, repeatText, sameRule, wallOf } from './calendar'
 import { colorOf } from './Calendars'
 import { changes, defaultReminders, draftFrom, fieldsOf, KEPT, peopleIn, rezoned, type Fields } from './editorFields'
 import { defaultCalendar, remember, writableOf } from './eventDrafts'
@@ -333,7 +333,7 @@ function RepeatField({ fields, onChange }: { fields: Fields; onChange: (changed:
   const choices = repeatChoices(start)
   // A rule equivalent to a choice shows as that choice; any other rule is listed as itself.
   const chosen = choices.find(([rule]) => fields.repeat && fields.repeat !== KEPT && sameRule(rule, fields.repeat, start))?.[0] ?? fields.repeat
-  const own = chosen && chosen !== KEPT && !choices.some(([rule]) => rule === chosen) ? [[chosen, ruleText(chosen, start)] as [string, string]] : []
+  const own = chosen && chosen !== KEPT && !choices.some(([rule]) => rule === chosen) ? [[chosen, repeatText(chosen, { start })] as [string, string]] : []
   return (
     <div className="event-repeat-line">
       <select aria-label={t('Repeat')} value={chosen} onChange={(e) => onChange({ repeat: e.target.value })}>

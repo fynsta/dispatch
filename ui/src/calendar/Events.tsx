@@ -2,8 +2,9 @@ import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { call, type Account, type Booking, type CalendarEvent,type CalendarInfo, type EventDraft, type Rsvp, type Which as Occurrences } from '../api'
 import { dayKey, type Occurrence } from './calendar'
 import { Confirm } from '../components/Confirm'
-import { locale, phrase, t } from '../i18n'
+import { phrase, t } from '../i18n'
 import { shown } from '../keys'
+import { dayText, describe } from '../times'
 import { EventEditor } from './EventEditor'
 import { defaultCalendar, remember, writableOf, type Pending } from './eventDrafts'
 import { QuickEvent } from './QuickEvent'
@@ -273,7 +274,7 @@ export function useEventActions({ calendars, accounts, notify }: { calendars: Ca
       which(o, 'move', (w) =>
         call('PATCH /api/event', { id: o.id, which: w, ...(allDay ? { start: dayKey(start), end: dayKey(end) } : { start: start.toISOString(), end: end.toISOString() }), allDay })
           .then(() => {
-            const when = new Intl.DateTimeFormat(locale(), allDay ? { weekday: 'short', day: 'numeric', month: 'short' } : { weekday: 'short', hour: 'numeric', minute: '2-digit' }).format(start)
+            const when = allDay ? dayText(start, new Date(), { inSentence: true }) : describe(start, new Date(), { inSentence: true })
             notify(t('Moved {event} to {when}', { event: named(o), when }))
             return true
           })

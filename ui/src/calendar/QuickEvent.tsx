@@ -4,7 +4,7 @@ import type { Account, CalendarInfo, EventDraft } from '../api'
 import { locale, t, tx } from '../i18n'
 import { composingKey, shown } from '../keys'
 import { parseEvent, type EventLine } from '../times'
-import { dayKey, msOf, ruleText, whenOf } from './calendar'
+import { dayKey, msOf, repeatText, whenOf } from './calendar'
 import { colorOf } from './Calendars'
 import { defaultCalendar } from './eventDrafts'
 
@@ -103,7 +103,7 @@ export function QuickEvent({
                 )}
                 {line.repeat && line.start && (
                   <span className="muted">
-                    <Repeat size={12} /> {ruleText(line.repeat, line.start)}
+                    <Repeat size={12} /> {repeatText(line.repeat, { start: line.start })}
                   </span>
                 )}
               </div>

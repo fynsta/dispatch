@@ -2,7 +2,7 @@ import { AlignLeft, Cake, Copy, Mail, MapPin, Paperclip, Pencil, Repeat, Trash2,
 import { turns } from '../../../server/contacts/details.ts'
 import { useEffect, useState } from 'react'
 import { call, type Booking, type CalendarEvent, type TaskMail } from '../api'
-import { eventStyle, meetingName, msOf, ruleText, whenOf, type Occurrence } from './calendar'
+import { eventStyle, meetingName, msOf, repeatText, whenOf, type Occurrence } from './calendar'
 import { FileLinks } from './EventFiles'
 import { bookingText, type EventActions } from './Events'
 import { locale, phrase, t, tn } from '../i18n'
@@ -100,7 +100,7 @@ export function EventDetail({ id, renamed, color, version, actions, onClose, onP
               {whenOf({ start: event.start, end: event.end ?? event.start, allDay: event.allDay }, at)}
               {event.repeats && (
                 <span className="event-detail-repeats">
-                  <Repeat size={12} /> {event.repeat ? ruleText(event.repeat, at, event.timeZone) : t('Repeats')}
+                  <Repeat size={12} /> {event.repeat ? repeatText(event.repeat, { start: at, zone: event.timeZone }) : t('Repeats')}
                 </span>
               )}
             </p>

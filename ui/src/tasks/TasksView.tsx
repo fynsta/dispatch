@@ -6,11 +6,11 @@ import { Sash } from '../components/Sash'
 import { SectionHead } from '../components/SectionHead'
 import type { Command } from '../components/Palette'
 import { ContextMenu } from '../components/ContextMenu'
-import { dayKey, startOfDay } from '../calendar/calendar'
+import { dayKey, repeatText, startOfDay } from '../calendar/calendar'
 import { locale, phrase, t, tn } from '../i18n'
 import { titled, useKey } from '../keys'
 import { listStyle, Picked, starrable, TaskPage, TaskTools, Tick } from './TaskPage'
-import { dueDay, dueText, groupsOf, late, listColor, listName, matches, notesLine, reordered, repeatText, snoozes, stepsOf, TASK_MODES, tasksOnDay, type TaskGroup, type TaskMode } from './tasks'
+import { dueDay, dueText, groupsOf, late, listColor, listName, matches, notesLine, reordered, snoozes, stepsOf, TASK_MODES, tasksOnDay, type TaskGroup, type TaskMode } from './tasks'
 
 /*
  * Tasks (see TASKS.md and design/tasks.html): the view that replaces the list and reader, the selected task's page, the

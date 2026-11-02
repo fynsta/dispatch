@@ -3,11 +3,11 @@ import { useEffect, useMemo, useState, type KeyboardEvent } from 'react'
 import { call, type Account, type Task, type TaskFields, type TaskFile, type TaskList, type TaskMail } from '../api'
 import { has } from '../../../server/fold.ts'
 import { read as readFile } from '../compose/Composer'
-import { addDays, dayKey, startOfDay } from '../calendar/calendar'
+import { addDays, dayKey, repeatText, startOfDay } from '../calendar/calendar'
 import { t, tn, tx } from '../i18n'
 import { composingKey, shown } from '../keys'
-import { dueDay, dueOf, dueText, listColor, listFor, listName, repeatText, snoozes, withOrder } from './tasks'
-import { parseTask, read } from '../times'
+import { dueDay, dueOf, dueText, listColor, listFor, listName, snoozes, withOrder } from './tasks'
+import { on, parseTask, read } from '../times'
 import type { NewTask, TaskActions, TaskData } from './TasksView'
 
 export const LAST_LIST = 'task-list'
@@ -419,7 +419,7 @@ export function RemindPicker({ task, onPick, onClose }: { task: Task; onPick: (r
   const [text, setText] = useState('')
   const [index, setIndex] = useState(0)
   const now = new Date()
-  const at = (day: Date, hour: number) => new Date(day.getFullYear(), day.getMonth(), day.getDate(), hour)
+  const at = (day: Date, hour: number) => on(day, 0, hour)
   const typed = text.trim() ? read(text.trim(), now) : null
   const day = task.due ? dueDay(task)! : null
   const choices: { label: string; remind: string | null; typed?: boolean }[] = [

@@ -8,6 +8,7 @@ import { EventName } from './EventName'
 import { dayDraft, rangeDraft, slotDraft, writableOf, type Pending } from './eventDrafts'
 import type { EventActions } from './Events'
 import { locale, phrase, t } from '../i18n'
+import { clock } from '../times'
 import { Sash } from '../components/Sash'
 import { SectionHead } from '../components/SectionHead'
 import { titled, useKey } from '../keys'
@@ -174,7 +175,6 @@ function MonthGrid({
     return () => observer.disconnect()
   }, [weeks])
   const now = new Date()
-  const time = new Intl.DateTimeFormat(locale(), { hour: 'numeric', minute: '2-digit' })
 
   function drop(day: Date) {
     const taken = from.current
@@ -250,7 +250,7 @@ function MonthGrid({
                     onClick={() => onOpen(o)}
                     onContextMenu={(e) => (e.preventDefault(), onMenu(o, e.clientX, e.clientY))}
                   >
-                    {!allDay && <span className="event-when">{time.format(new Date(Math.max(msOf(o.start), startOfDay(day).getTime())))}</span>}
+                    {!allDay && <span className="event-when">{clock(new Date(Math.max(msOf(o.start), startOfDay(day).getTime())))}</span>}
                     <span className="event-title">
                       <EventName o={o} />
                     </span>

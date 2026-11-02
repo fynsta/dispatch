@@ -1,7 +1,8 @@
 import { CalendarDays, Check, CircleCheck, Sparkles } from 'lucide-react'
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { call, type Summary, type TaskSuggestion } from '../api'
-import { locale, t, tx } from '../i18n'
+import { t, tx } from '../i18n'
+import { dueText } from '../tasks/tasks'
 
 /**
  * ⌘J → Suggest tasks: tasks the AI finds in the conversation. ↑/↓ move, ↵ creates the picked task linked to the
@@ -49,8 +50,6 @@ export function SuggestedTasks({ items, subject, onMake, onEdit, onClose }: { it
     e.stopPropagation()
   }
 
-  const when = (due: string) =>
-    new Intl.DateTimeFormat(locale(), { weekday: 'short', day: 'numeric', month: 'short', ...(due.length > 10 && { hour: 'numeric', minute: '2-digit' }) }).format(new Date(due.length > 10 ? due : `${due}T00:00:00`))
   return (
     <section className="ai-panel ai-tasks" aria-label={t('Suggested tasks')} tabIndex={-1} ref={panel} onKeyDown={onKeyDown}>
       <p className="ai-answer">
@@ -65,7 +64,7 @@ export function SuggestedTasks({ items, subject, onMake, onEdit, onClose }: { it
               <span className="suggested-title">{s.title}</span>
               {s.due && (
                 <span className="muted small">
-                  <CalendarDays size={12} /> {when(s.due)}
+                  <CalendarDays size={12} /> {dueText(s.due, new Date(), { full: true })}
                 </span>
               )}
             </div>
