@@ -61,7 +61,7 @@ Server and UI have a folder per area, under `server/` and `ui/src/`:
 - `compose/` (UI): the composer, its editor, drafts, addresses.
 - `accounts/` (server): accounts, signing in to Google and Microsoft, their APIs, send-as addresses.
 - `calendar/`: calendars, iCalendar, invitations, availability and booking; `freebusy.ts` when an event's guests are
-  busy, which the editor shows in `GuestTimes.tsx`; `calendars.ts` is the area's API, which fetches the calendars and
+  busy, which the editor shows in `GuestTimes.tsx`, and `zones.ts` the zone a guest seems to be in, from the events they organize; `calendars.ts` is the area's API, which fetches the calendars and
   answers what else asks of them; `sources.ts` says where calendars come from and how each kind writes, `copy.ts` keeps
   their copy in calendars.db (its occurrences, IDs and reminders); `writing.ts` changes events in the copy
   first and queues them for their server, `reading.ts` reads an event, its meeting link and search from it; `rrule.ts`
@@ -70,7 +70,8 @@ Server and UI have a folder per area, under `server/` and `ui/src/`:
   a source beside accounts and subscriptions. `invite.ts` reads and writes what mail carries of invitations (iMIP), and
   `proposals.ts` what became of a guest's proposal of another time, and the free times to propose (with booking's
   `availability.ts`). In the UI, `Events.tsx` holds what is done to events and the dialogs that ask,
-  `QuickEvent.tsx` the one-line event, `EventEditor.tsx` the editor with its fields in `editorFields.ts`,
+  `QuickEvent.tsx` the one-line event, `EventEditor.tsx` the editor with its fields in `editorFields.ts`, `GuestClocks.tsx`
+  guests' local times for an event's start (here and in `NewTime.tsx`) and `zones.tsx` the zones kept in Settings (a guest's, the week's second), `ZonePicker.tsx` picking one,
   `EventFiles.tsx` the Drive and OneDrive files an event links to, and `eventDrafts.ts` what they share; `Invite.tsx` the cards above a message about a meeting, `NewTime.tsx` proposing
   another time from one, picked with the editor's `DatePicker` and `TimePicker`, and `meetingTimes.ts` how they say a meeting's time.
 - `tasks/`: tasks, their providers and Apple's Reminders; `tasks.ts` is the area's face and writes tasks, below it

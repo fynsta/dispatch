@@ -162,7 +162,8 @@ export function providers({ groups = {}, shared = [], outlookMail, accounts, con
   const patched = new Map()
   // The events made in the demo, { calendar, event } as Google keeps them.
   const made = []
-  // An event's `files` ({ name, url, type }) are the Drive files it links to.
+  // An event's `files` ({ name, url, type }) are the Drive files it links to; `organizer` ({ name, email }) invites the
+  // account to it, and `zone` is the IANA zone its times are given in.
   function calendarApi(url, init, email) {
     const path = url.pathname.replace('/calendar/v3/', '')
     if (path === 'freeBusy' && init?.method === 'POST') {
@@ -202,8 +203,9 @@ export function providers({ groups = {}, shared = [], outlookMail, accounts, con
       const gmail = e.fromGmail && { eventType: 'fromGmail', description: 'To see detailed information for automatically created events like this one, use the official Google Calendar app. https://g.co/calendar' }
       // `birthday`, one Google made of a contact's birthday, a day each year.
       const day = (n) => at(n, '00:00').slice(0, 10)
-      const times = e.birthday ? { start: { date: day(e.day) }, end: { date: day(e.day + 1) }, recurrence: ['RRULE:FREQ=YEARLY'], eventType: 'birthday', transparency: 'transparent' } : { start: { dateTime: at(e.day, e.at) }, end: { dateTime: at(e.day, e.at, e.minutes) } }
-      return { id, status: 'confirmed', summary: e.summary, location: e.location, ...times, updated: new Date().toISOString(), organizer: { email }, attachments, ...gmail, ...patched.get(id) }
+      const times = e.birthday ? { start: { date: day(e.day) }, end: { date: day(e.day + 1) }, recurrence: ['RRULE:FREQ=YEARLY'], eventType: 'birthday', transparency: 'transparent' } : { start: { dateTime: at(e.day, e.at), timeZone: e.zone }, end: { dateTime: at(e.day, e.at, e.minutes), timeZone: e.zone } }
+      const organizer = e.organizer ? { email: e.organizer.email, displayName: e.organizer.name } : { email }
+      return { id, status: 'confirmed', summary: e.summary, location: e.location, ...times, updated: new Date().toISOString(), organizer, attachments, ...gmail, ...patched.get(id) }
     })
     items.push(...made.filter((m) => m.calendar === calendarId).map((m) => ({ ...m.event, updated: new Date().toISOString(), ...patched.get(m.event.id) })))
     // Since its token, the events changed in the demo; at first, those not deleted.

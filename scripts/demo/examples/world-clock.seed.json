@@ -1,0 +1,41 @@
+{
+  "account": { "kind": "google", "name": "Mila Krause", "email": "mila@gmail.test" },
+  "signature": "Mila Krause",
+  "contacts": {
+    "mila@gmail.test": {
+      "saved": [
+        { "name": "Anna Schmidt", "email": "anna@northwind.test", "photo": true, "organization": "Northwind" },
+        { "name": "Tom Becker", "email": "tom@northwind.test", "photo": true, "organization": "Northwind" },
+        { "name": "Lena Vogel", "email": "lena@studio-lv.test", "photo": true }
+      ]
+    }
+  },
+  "calendars": {
+    "mila@gmail.test": [
+      {
+        "name": "Mila Krause",
+        "color": "#4285f4",
+        "events": [
+          { "summary": "Contract review", "day": 1, "at": "11:00", "minutes": 45 },
+          { "summary": "Tokyo office sync", "day": -2, "at": "03:00", "minutes": 30, "zone": "Asia/Tokyo", "organizer": { "name": "Anna Schmidt", "email": "anna@northwind.test" } },
+          { "summary": "Lunch", "day": 1, "at": "15:00", "minutes": 60 }
+        ]
+      }
+    ]
+  },
+  "busy": {
+    "anna@northwind.test": [
+      { "day": 1, "at": "10:30", "minutes": 30 },
+      { "day": 1, "at": "13:00", "minutes": 60 }
+    ],
+    "tom@northwind.test": [
+      { "day": 1, "at": "09:00", "minutes": 60 },
+      { "day": 1, "at": "16:00", "minutes": 90 }
+    ]
+  },
+  "messages": [
+    { "from": "Anna Schmidt <anna@northwind.test>", "subject": "Design review", "text": "Hi Mila,\n\ncan we go through the new designs on Monday? Tom and Lena should come too.\n\nAnna", "minutesAgo": 35 },
+    { "from": "Tom Becker <tom@northwind.test>", "subject": "Mockups", "text": "Hi Mila,\n\nthe mockups are in the shared folder.\n\nTom", "minutesAgo": 300, "seen": true },
+    { "from": "Lena Vogel <lena@studio-lv.test>", "subject": "Illustrations", "text": "Hi Mila,\n\nthe first illustrations are done.\n\nLena", "minutesAgo": 900, "seen": true }
+  ]
+}

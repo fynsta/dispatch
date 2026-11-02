@@ -1,0 +1,79 @@
+// Guests in other time zones: the event editor shows each guest's local time for the event's start, muted where people
+// aren't up, and Settings → Calendars gives the week's hours a second zone.
+async ({ sleep, $, say, press, keydown, click, typeIn, button }) => {
+  const seen = []
+  const key = (k, modifiers) => keydown(document.body, k, modifiers)
+  const waitFor = async (test, timeout = 10000) => {
+    for (const until = Date.now() + timeout; Date.now() < until; await sleep(100)) if (test()) return true
+    return false
+  }
+  const choose = (select, value) => {
+    Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(select, value)
+    select.dispatchEvent(new Event('change', { bubbles: true }))
+  }
+  const clocks = () => [...document.querySelectorAll('.guest-clocks-time')].map((n) => `${n.textContent}${n.classList.contains('guest-clocks-late') ? ' (muted)' : ''}`)
+
+  await press('G C', () => (key('g'), key('c')))
+  await sleep(800)
+  await say('Inviting people who are in other time zones', 1800)
+  await press('C', () => key('c'))
+  await waitFor(() => $('input[aria-label="New event"]'))
+  const line = $('input[aria-label="New event"]')
+  await typeIn(line, 'Design review tomorrow 10:00 for 1h', 45)
+  await sleep(500)
+  await press('Tab', () => keydown(line, 'Tab'))
+  await waitFor(() => $('form[aria-label="New event"]'))
+
+  const guests = $('.event-editor input[aria-label="Guests"]')
+  guests.dispatchEvent(new FocusEvent('focusin', { bubbles: true }))
+  for (const name of ['anna', 'tom']) {
+    await typeIn(guests, name, 70)
+    await waitFor(() => [...document.querySelectorAll('.event-editor .suggestion')].some((s) => s.textContent.toLowerCase().includes(name)))
+    await sleep(300)
+    await press('↵', () => keydown(guests, 'Enter'))
+    await sleep(400)
+  }
+
+  await waitFor(() => clocks().length > 0)
+  seen.push(`clocks found: ${clocks().join(' · ')}`)
+  await say('Anna organizes meetings in Tokyo, so her time there shows by itself', 3000)
+
+  await say('Guests’ time zones sets where anyone else is, and Dispatch remembers it', 2400)
+  await click($('.guest-clocks-toggle'))
+  await sleep(800)
+  choose($('select[aria-label="Time zone of Tom Becker"]'), 'America/New_York')
+  await sleep(1400)
+  seen.push(`clocks at 10:00: ${clocks().join(' · ')}`)
+  await say('Their local time for the start shows beside it, muted when it is outside 8:00–20:00', 3200)
+
+  await say('Moving the start moves their times with it')
+  const start = $('.event-editor .time-picker-value[aria-label="Start time"]')
+  await click(start)
+  await sleep(500)
+  const option = [...document.querySelectorAll('[role=option]')].find((o) => /^(5:00\sPM|17:00)$/.test(o.textContent.trim()))
+  option.scrollIntoView({ block: 'center' })
+  await click(option)
+  await sleep(1400)
+  seen.push(`clocks after moving: ${clocks().join(' · ')}`)
+  await sleep(1800)
+  await click(button(/Make event/))
+  await waitFor(() => !$('form[aria-label="New event"]'))
+  await sleep(800)
+
+  await say('Settings → Calendars adds a second time zone to the week’s hours')
+  await press('⌘,', () => key(',', { metaKey: true }))
+  await waitFor(() => button(/Calendars/))
+  await click(button(/Calendars/))
+  await sleep(700)
+  const row = [...document.querySelectorAll('.stacked.inline')].find((r) => /Second time zone/.test(r.textContent))
+  row.scrollIntoView({ block: 'center' })
+  await sleep(500)
+  const tokyo = [...row.querySelectorAll('option')].findIndex((o) => o.textContent === 'Asia/Tokyo')
+  choose(row.querySelector('select'), String(tokyo))
+  await sleep(1200)
+  await press('Esc', () => keydown(document.body, 'Escape'))
+  await sleep(900)
+  seen.push(`gutter: ${$('.week-head .gutter')?.textContent}; first hours: ${[...document.querySelectorAll('.hours span')].slice(8, 11).map((s) => s.textContent.replace(/\s+/g, ' ')).join(' | ')}`)
+  await say('Each hour shows Tokyo’s beneath it', 3000)
+  return seen
+}
