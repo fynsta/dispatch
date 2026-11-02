@@ -45,7 +45,10 @@ export function startArrivals({
   calendarNews: (accountId: string) => void
   showWhatIsAllowed: (account: Account) => void
 }) {
-  const unreadCounts = () => unread.unreadCounts({ withSplitMail, onBadge, withdrawRead })
+  // Counted again as anything changes them; the last count, which those who only show it read rather than count again.
+  let counted: ReturnType<typeof unread.unreadCounts> | null = null
+  const unreadCounts = () => (counted = unread.unreadCounts({ withSplitMail, onBadge, withdrawRead }))
+  const lastUnread = () => counted?.catch(unreadCounts) ?? unreadCounts()
 
   // A notification of mail goes once its message is read, or has left the inbox: those `items` name, as they are read or
   // moved here, and those the copy has read, or has not had for a while, as when another app read or moved them.
@@ -115,5 +118,5 @@ export function startArrivals({
   // An account removed is watched and swept afresh should it come back.
   const forget = (accountId: string) => (synced.delete(accountId), swept.delete(accountId))
 
-  return { unreadCounts, withdrawRead, watchAll, synced, forget }
+  return { unreadCounts, lastUnread, withdrawRead, watchAll, synced, forget }
 }

@@ -14,7 +14,7 @@ import { bugReport } from '../report.ts'
 /**
  * The app around the server: its windows, what the system knows of Dispatch, Shortcuts’ actions.
  */
-export function desktopRoutes(app: import('../api/desktop.js').App, { broadcast, desktop, tell, unreadCounts, withTaskMail }: import('./shared.ts').Context) {
+export function desktopRoutes(app: import('../api/desktop.js').App, { broadcast, desktop, lastUnread, tell, unreadCounts, withTaskMail }: import('./shared.ts').Context) {
   // Drafts in windows of their own, by the ID each window has, while it is open: the window reads its draft here, and
   // hands what it sends to the main window, which sends it as its own composer does, with the time to undo it.
   const windows = new Map()
@@ -55,13 +55,13 @@ export function desktopRoutes(app: import('../api/desktop.js').App, { broadcast,
 
   app.get('/api/unread', async (req, res) => res.json(await unreadCounts()))
 
-  // The menu bar's popover: the Dock's count, and the newest unread conversations of the inboxes it counts.
+  // The menu bar's popover: the Dock's count as last made, and the newest unread conversations of the inboxes it counts.
   app.get('/api/menubar', async (req, res) => {
     const limit = Math.min(Math.max(Number(req.query.limit) || 5, 1), 20)
     const quiet = new Set(quietAccounts().map((a) => a.id))
     const accounts = listAccounts().filter((a) => !quiet.has(a.id))
     const [counts, results] = await Promise.all([
-      unreadCounts(),
+      lastUnread(),
       perAccount('search', accounts, async (account) => ({ account, messages: (await sourceOf(account.id).search('INBOX', 'is:unread', false)).messages })),
     ])
     res.json({ unread: counts.total, mail: latestUnread(results.filter((r) => r.messages), limit, listAccounts().length > 1) })

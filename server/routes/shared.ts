@@ -23,6 +23,8 @@ export type Context = {
   broadcast: import('../events.js').Broadcast
   tell: import('../events.js').Tell
   unreadCounts: () => Promise<import('../api/desktop.js').Unread>
+  /** The last count, which the server makes again as anything changes it; counted only where none was yet. */
+  lastUnread: () => Promise<import('../api/desktop.js').Unread>
   desktop: import('../api/desktop.js').Abilities | undefined
   handed: Map<string, { accountId: string; folder: string; uid: number }[]>
   page: (body: { html?: unknown; allowed?: unknown }) => [html: string, allowed: string[]]

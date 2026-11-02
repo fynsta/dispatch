@@ -204,7 +204,7 @@ export async function startServer({
   }
 
   // What the later helpers name is looked up as it is used, as they are made below.
-  const { unreadCounts, withdrawRead, watchAll, synced, forget: forgetWatched } = startArrivals({
+  const { unreadCounts, lastUnread, withdrawRead, watchAll, synced, forget: forgetWatched } = startArrivals({
     broadcast,
     onNewMail,
     onRead,
@@ -591,7 +591,7 @@ export async function startServer({
   const page: import('./routes/shared.ts').Context['page'] = (body) => [String(body.html ?? ''), (Array.isArray(body.allowed) ? body.allowed : []).map(String)]
 
   // What the route files share of this closure (routes/).
-  const ctx: Context = { broadcast, calendarOn, desktop, fetchCalendars, fetchFeeds, fetchReputation, fetchTasks, forgetAccount, handed, held, host, listening: () => listeningPort, move, openExternal, page, remindersShown, sendNow, showCalendars, showTasks, speak, synced, tasksOn, tell, tried, unreadCounts, watchAll, withSplitMail, withTaskMail, withdrawRead }
+  const ctx: Context = { broadcast, calendarOn, desktop, fetchCalendars, fetchFeeds, fetchReputation, fetchTasks, forgetAccount, handed, held, host, listening: () => listeningPort, move, openExternal, page, remindersShown, sendNow, showCalendars, showTasks, speak, synced, tasksOn, tell, tried, unreadCounts, lastUnread, watchAll, withSplitMail, withTaskMail, withdrawRead }
   accountsRoutes(app, ctx)
   trustRoutes(app)
   composeRoutes(app, ctx)
