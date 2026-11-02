@@ -55,8 +55,8 @@ Server and UI have a folder per area, under `server/` and `ui/src/`:
 - `bookings/` (server): what mail books, which mail shows and calendar names events by. `flights.ts`, `itineraries.ts`
   and `passes.ts` (Wallet boarding passes) read the flights, checked against the airports and airlines in `data/`
   (`scripts/update-flight-data.mjs`); `hotels.ts` hotel stays, `trains.ts` trains, `reservations.ts` tables, tickets and
-  appointments, with what reading them shares in `bookings.ts`, as whether a mail calls off what it books. `markup.ts`
-  reads the schema.org items all of them find. `flightChanges.ts` says what became of a message's flights as later mail
+  appointments, with what reading them shares in `bookings.ts`, as whether a mail calls off what it books. `mail/markup.ts`
+  reads the schema.org items all of them find, and `mail/actions.ts` the page a message points to. `flightChanges.ts` says what became of a message's flights as later mail
   says (moved, renumbered, cancelled), `stayChanges.ts` of its stays (cancelled), from what each message says of them,
   kept with the copy of mail by `mail/cacheBookings.ts`.
 - `compose/` (UI): the composer, its editor, drafts, addresses.

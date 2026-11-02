@@ -1,7 +1,7 @@
 import { instantOf as instantIn, wallIn as clockIn } from '../calendar/ical.ts'
-import { calledOff, callsOff, eventOf, valueAfter } from './bookings.ts'
+import { AFTER, BEFORE, calledOff, callsOff, DAY_MS, eventOf, sentOf, short, valueAfter } from './bookings.ts'
 import { airlines, airports, flightsNamed, fromText, linesOf, numbersIn } from './itineraries.ts'
-import { first, itemsOf, wall } from './markup.ts'
+import { first, itemsOf, wall } from '../mail/markup.ts'
 import { fromPass } from './passes.ts'
 import { languagesOf, patternsFor, wordsFor } from '../mail/languages.ts'
 
@@ -40,7 +40,7 @@ export function flightsOf({ html, text, subject, date, passes = [] }: Pick<Mail,
     ...markup.filter((r) => !r.cancelled).flatMap((r) => r.flights),
     ...passes.flatMap((pass) => fromPass(pass, date ?? Date.now())),
   ]
-  const read = fromText({ html, text, date: date ? new Date(date) : new Date() })
+  const read = fromText({ html, text, date: sentOf(date) })
   // Markup may omit the time (SWISS's boarding passes do) and a pass's barcode gives only the day; the text may have it.
   const filled = marked.map((m) => {
     const textFlight =
@@ -91,14 +91,9 @@ export function cancelledIn({ html, text, subject, date }: Mail): { airline: str
       .map((f) => ({ airline: String(f.airline ?? '').toUpperCase(), number: String(Number(f.number)), departs: DAY.test(f.departs ?? '') ? wall(f.departs) : null }))
       .filter((f) => CODE.test(f.airline) && NUMBER.test(f.number))
   if (!cancels({ html, text, subject }, markup)) return []
-  const read = new Map(fromText({ html, text, date: date ? new Date(date) : new Date() }).map((f) => [key(f), f.departs]))
+  const read = new Map(fromText({ html, text, date: sentOf(date) }).map((f) => [key(f), f.departs]))
   return flightsNamed({ html, text, subject, date }).map((f) => ({ airline: f.airline, number: f.number, departs: read.get(key(f)) ?? f.day }))
 }
-
-const DAY_MS = 86_400_000
-// How far before and after a mail's date the flights it books may leave.
-const BEFORE = 3 * DAY_MS
-const AFTER = 400 * DAY_MS
 
 export type FlightEvent = { number: string; event: BookingEvent }
 
@@ -110,7 +105,7 @@ export type FlightEventsFor = (numbers: string[], from: number, to: number) => F
  * since no other mail could have put an event there with that number.
  */
 export function flightsIn({ html, text, subject, date, passes }: Pick<Mail, 'html' | 'text' | 'subject' | 'date'> & { passes?: any[] }, eventsFor: FlightEventsFor = () => []): Flight[] {
-  const sent = date ? Date.parse(String(date)) : Date.now()
+  const sent = sentOf(date).getTime()
   const read = flightsOf({ html, text, date, passes })
   const numbers = [...new Set([...read.map((f) => `${f.airline}${f.number}`), ...numbersIn({ html, text, subject })])]
   const events = numbers.length ? eventsFor(numbers, sent - BEFORE, sent + AFTER) : []
@@ -214,8 +209,10 @@ function clean(flight: Found): Flight | null {
   const from = place(flight.from)
   const to = place(flight.to)
   const lands = arrives && arrives >= departs.slice(0, 10) ? arrives : null
-  const name = short(flight.name) || airlines[airline]
+  const name = short(flight.name, LONGEST) || airlines[airline]
   const minutes = lands && duration(departs, from.code, lands, to.code)
+  const reference = short(flight.reference)
+  const seat = short(flight.seat)
   return {
     airline,
     number,
@@ -225,9 +222,8 @@ function clean(flight: Found): Flight | null {
     departs,
     ...(lands && { arrives: lands }),
     ...(minutes && { minutes }),
-    ...(short(flight.reference) &&
-      /^[A-Z0-9]{5,8}$/.test(short(flight.reference)) && { reference: short(flight.reference) }),
-    ...(short(flight.seat) && /^\d{1,3}[A-K]$/.test(short(flight.seat)) && { seat: short(flight.seat) }),
+    ...(/^[A-Z0-9]{5,8}$/.test(reference) && { reference }),
+    ...(/^\d{1,3}[A-K]$/.test(seat) && { seat }),
   }
 }
 
@@ -236,7 +232,7 @@ function place(value: Found['from'] = {}) {
   const code = String(value.code ?? '')
     .trim()
     .toUpperCase()
-  const name = short(value.name)
+  const name = short(value.name, LONGEST)
   const city = AIRPORT.test(code) && airports[code]?.[1]
   return {
     ...(AIRPORT.test(code) && { code }),
@@ -267,13 +263,6 @@ export function spanned(flight: Flight): Flight {
   return { ...flight, span: { start: new Date(start).toISOString(), end: new Date(start + flight.minutes * 60_000).toISOString(), timeZone, endTimeZone } }
 }
 
-const short = (value: unknown) => {
-  const text = String(value ?? '')
-    .replace(/\s+/g, ' ')
-    .trim()
-  return text && text.length <= LONGEST ? text : ''
-}
-
 // --- Markup
 
 /** The FlightReservations in `html` (JSON-LD or microdata): each one's flights and whether it is cancelled. */
@@ -284,7 +273,7 @@ const reservationsIn = (html: string): Reservation[] =>
   }))
 
 /** A FlightReservation's flights: the one it is for, or each when it covers several. */
-function reservation(item: import('./markup.ts').Item): Found[] {
+function reservation(item: import('../mail/markup.ts').Item): Found[] {
   const reference = first(item.reservationNumber) || first(item.reservationId)
   const seat = first(item.airplaneSeat)
   return [item.reservationFor]

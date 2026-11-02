@@ -1,7 +1,7 @@
-import { A_PHONE, A_REFERENCE, calledOff, callsOff, linked, plain, short, valueAfter } from './bookings.ts'
-import { datesIn, linesOf, timesOn } from './itineraries.ts'
-import { addressOf, first, itemsOf, wall } from './markup.ts'
-import { languagesOf, patternsFor, wordsFor } from '../mail/languages.ts'
+import { A_PHONE, A_REFERENCE, bookingsIn, DAY_MS, linked, plain, short, valueAfter } from './bookings.ts'
+import { datesIn, timesOn } from './itineraries.ts'
+import { addressOf, first, itemsOf, wall } from '../mail/markup.ts'
+import { patternsFor, wordsFor } from '../mail/languages.ts'
 
 /*
  * Reads the hotel stays a message books, for display in a card like Gmail's. They come from the schema.org markup that
@@ -15,7 +15,6 @@ import { languagesOf, patternsFor, wordsFor } from '../mail/languages.ts'
 
 // Maximum nights a stay may last; a misread date could otherwise make a year-long stay.
 const NIGHTS = 90
-const DAY_MS = 86_400_000
 
 export type Hotel = import('../api/mail.js').Hotel
 export type Mail = import('./bookings.ts').Mail
@@ -28,17 +27,18 @@ export type DayOn = { day: string; times: string[] }
  * The stays a message books (`booked`) and cancels (`cancelled`). Cancellation comes from the reservation markup, or
  * when there is none from the subject (see callsOff).
  */
-export function staysIn({ html, text, subject, date }: Mail): { booked: Hotel[]; cancelled: Hotel[] } {
-  const items = html && /LodgingReservation/i.test(html) ? itemsOf(html, 'LodgingReservation') : []
-  const lines = linesOf(html, text)
-  const languages = languagesOf({ html, text: lines.join('\n'), subject })
-  const read = fromText(lines, languages, { html, subject, date: date ? new Date(date) : new Date() })
-  const cancels = callsOff(items.map(calledOff), subject, languages)
-  if (!items.length) return cancels ? { booked: [], cancelled: [read].map(clean).filter((s) => s !== null) } : { booked: [read].map(clean).filter((s) => s !== null), cancelled: [] }
-  // Fields the markup lacks may come from the text's version of the same stay.
-  const readItems = (marked: typeof items) => marked.map(reservation).map((m) => (read && sameStay(m, read) ? fill(m, read) : m)).map(clean).filter((s) => s !== null)
-  return { booked: readItems(items.filter((item) => !calledOff(item))), cancelled: readItems(items.filter(calledOff)) }
-}
+export const staysIn = (mail: Mail) =>
+  bookingsIn(mail, {
+    type: 'LodgingReservation',
+    marked: reservation,
+    fromText,
+    clean,
+    // Fields the markup lacks may come from the text's version of the same stay.
+    fill: (marked, read) => {
+      const same = read.find((r) => sameStay(marked, r))
+      return same ? fill(marked, same) : marked
+    },
+  })
 
 /** The stays a message books; [] when none. */
 export const hotelsOf = (mail: Mail) => staysIn(mail).booked
@@ -91,8 +91,7 @@ function fill(marked: Found, read: Found): Found {
 }
 
 /** Validates and normalizes a found stay; null when the hotel or the days are unclear. */
-function clean(stay: Found | null): Hotel | null {
-  if (!stay) return null
+function clean(stay: Found): Hotel | null {
   const name = short(stay.name)
   const checkIn = stay.checkIn && wall(stay.checkIn)
   const checkOut = stay.checkOut && wall(stay.checkOut)
@@ -115,7 +114,7 @@ function clean(stay: Found | null): Hotel | null {
 // --- Markup
 
 /** A LodgingReservation as a stay; accepts both Google's checkinDate and schema.org's checkinTime. */
-function reservation(item: import('./markup.ts').Item): Found {
+function reservation(item: import('../mail/markup.ts').Item): Found {
   const hotel = first(item.reservationFor) ?? {}
   return {
     name: typeof hotel === 'object' ? first(hotel.name) : hotel,
@@ -139,7 +138,7 @@ const dayOrTime = (value: unknown) =>
  * The stay a mail's text books; null when it gives no check-in or check-out day. The hotel name is '' when the text
  * doesn't name it, so markup that does can supply the rest (see clean).
  */
-function fromText(lines: readonly string[], languages: string[], { html, subject, date }: Pick<Mail, 'html' | 'subject'> & { date: Date }): Found | null {
+function fromText(lines: readonly string[], languages: string[], date: Date, { html, subject }: Mail): Found | null {
   const incoming = wordsFor('checkIn', languages)
   const outgoing = wordsFor('checkOut', languages)
   const [checkIn, checkOut] =

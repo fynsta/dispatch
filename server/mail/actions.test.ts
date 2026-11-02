@@ -24,6 +24,14 @@ describe('actionOf', () => {
     expect(actionOf(microdata, 'orders@mail.example.com')).toEqual({ name: 'Track package', url: 'https://shop.example.com/orders/12' })
   })
 
+  it('reads JSON-LD escaped as HTML or broken across lines, as Airbnb and Booking.com send theirs', () => {
+    const action = { url: 'https://www.airbnb.com/trips/7', name: 'View trip' }
+    const escaped = json(action).replace(/(<script[^>]*>)(.*)(<\/script>)/s, (_, open, body, close) => open + body.replaceAll('"', '&quot;') + close)
+    expect(actionOf(escaped, 'automated@airbnb.com')).toEqual({ name: 'View trip', url: 'https://www.airbnb.com/trips/7' })
+    const broken = json({ ...action, name: 'View\ntrip' }).replace('View\\ntrip', 'View\ntrip')
+    expect(actionOf(broken, 'automated@airbnb.com')).toEqual({ name: 'View trip', url: 'https://www.airbnb.com/trips/7' })
+  })
+
   it('takes an EntryPoint as the target', () => {
     expect(actionOf(json({ target: { '@type': 'EntryPoint', urlTemplate: 'https://github.com/x' } }), 'noreply@github.com')).toEqual({ name: '', url: 'https://github.com/x' })
   })

@@ -1,6 +1,6 @@
-import { parseHTML } from 'linkedom'
 import { getDomain } from 'tldts'
 import { domainOf } from './addresses.ts'
+import { first, itemsOf } from './markup.ts'
 
 /*
  * Button for the page a message points to ("View Pull Request", "Track package"). Senders declare it as a schema.org
@@ -9,7 +9,6 @@ import { domainOf } from './addresses.ts'
  * change state (ConfirmAction, RsvpAction) are ignored.
  */
 
-const VIEW = /^(?:https?:\/\/)?schema\.org\/ViewAction$/i
 // Maximum length of the sender's action name.
 const LONGEST = 40
 
@@ -18,43 +17,13 @@ export function actionOf(html: string | null | undefined, from: string | null | 
   if (!html || !/schema\.org/i.test(html)) return null
   const site = getDomain(domainOf(from))
   if (!site) return null
-  const { document } = parseHTML(html)
-  const action = [...fromJson(document), ...fromMicrodata(document)].find((a) => a.url && getDomain(a.url.hostname) === site)
+  const action = itemsOf(html, 'ViewAction')
+    .map((item) => named(first(item.name), urlOf(item.url ?? item.target)))
+    .find((a) => a.url && getDomain(a.url.hostname) === site)
   return action?.url ? { name: action.name, url: action.url.href } : null
 }
 
 export type Action = { name: string; url: URL | null }
-
-function fromJson(document: Document) {
-  const found: Action[] = []
-  const visit = (item: any) => {
-    if (Array.isArray(item)) return item.forEach(visit)
-    if (!item || typeof item !== 'object') return
-    if ([item['@type']].flat().some((type) => type === 'ViewAction' || VIEW.test(type))) found.push(named(item.name, urlOf(item.url ?? item.target)))
-    for (const value of Object.values(item)) if (value && typeof value === 'object') visit(value)
-  }
-  for (const script of document.querySelectorAll('script[type="application/ld+json"]')) {
-    try {
-      visit(JSON.parse(script.textContent ?? ''))
-    } catch {
-      // Not valid JSON: ignore.
-    }
-  }
-  return found
-}
-
-/** ViewActions from microdata: elements of that itemtype with `url` (or `target`) and `name` properties inside. */
-function fromMicrodata(document: Document) {
-  return [...document.querySelectorAll('[itemtype]')]
-    .filter((element) => VIEW.test((element.getAttribute('itemtype') as string).trim()))
-    .map((element) => {
-      const property = (name: string) => {
-        const found = element.querySelector(`[itemprop="${name}"]`)
-        return found && (found.getAttribute('href') ?? found.getAttribute('content') ?? found.textContent)
-      }
-      return named(property('name'), urlOf(property('url') ?? property('target')))
-    })
-}
 
 /** A URL from a string, an EntryPoint's urlTemplate or the first of an array; only http and https. */
 function urlOf(value: any): URL | null {

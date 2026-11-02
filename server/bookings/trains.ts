@@ -1,7 +1,7 @@
-import { A_REFERENCE, calledOff, callsOff, linked, plain, sameName, short, startsAt, valueAfter } from './bookings.ts'
-import { datesIn, linesOf, timesOn } from './itineraries.ts'
-import { first, itemsOf, wall } from './markup.ts'
-import { languagesOf, wordsFor } from '../mail/languages.ts'
+import { A_REFERENCE, bookingsIn, linked, nextDay, plain, sameName, short, startsAt, valueAfter } from './bookings.ts'
+import { datesIn, timesOn } from './itineraries.ts'
+import { first, wall } from '../mail/markup.ts'
+import { wordsFor } from '../mail/languages.ts'
 
 /*
  * Reads the train journeys a message books, for display in a card like Gmail's. They come from the schema.org markup
@@ -37,24 +37,18 @@ export type Leg = { train: string | null; from: { name: string; platform?: strin
 export type DayOn = { iso: string; index: number; length: number }
 
 /** The journeys the mail books (from its html, text and subject); [] when none. */
-export function trainsOf({ html, text, subject, date }: Mail): Train[] {
-  const markupItems = html && /TrainReservation/i.test(html) ? itemsOf(html, 'TrainReservation') : []
-  const sent = date ? new Date(date) : new Date()
-  const lines = linesOf(html, text)
-  const languages = languagesOf({ html, text: lines.join('\n'), subject })
-  if (callsOff(markupItems.map(calledOff), subject, languages)) return []
-  const items = markupItems.filter((item) => !calledOff(item))
-  const read = fromText(lines, sent, languages)
-  if (!items.length) return read.map((leg) => clean(leg, true)).filter((t) => t !== null)
-  // Fields the markup lacks may come from the text's leg with the same departure time and station.
-  return items
-    .map(reservation)
-    .map((m) => {
-      const textLeg = read.find((r) => r.departs === wall(m.departs ?? '') && sameName(r.from.name, m.from.name))
-      return clean(textLeg ? fill(m, textLeg) : m, false)
-    })
-    .filter((t) => t !== null)
-}
+export const trainsOf = (mail: Mail): Train[] =>
+  bookingsIn<Found, Train>(mail, {
+    type: 'TrainReservation',
+    marked: reservation,
+    fromText: (lines, languages, sent) => fromText(lines, sent, languages),
+    clean,
+    // Fields the markup lacks may come from the text's leg with the same departure time and station.
+    fill: (marked, read) => {
+      const textLeg = read.find((r) => r.departs === wall(marked.departs ?? '') && sameName(r.from?.name, marked.from?.name))
+      return textLeg ? fill(marked, textLeg) : marked
+    },
+  }).booked
 
 /**
  * The journeys a message books, each with its calendar event (`event`) when one exists, since Gmail adds them there titled
@@ -109,7 +103,7 @@ function station(value: Found['from'] = {}) {
 // --- Markup
 
 /** A TrainReservation as a journey. Google's trainNumber may already include the train kind ("ICE 599"), or trainName may hold it. */
-function reservation(item: import('./markup.ts').Item) {
+function reservation(item: import('../mail/markup.ts').Item): Found {
   const trip = first(item.reservationFor) ?? {}
   const seat = first(first(item.reservedTicket)?.ticketedSeat) ?? {}
   const number = String(first(trip.trainNumber) ?? '').trim()
@@ -251,5 +245,3 @@ function dayAround(lines: readonly string[], i: number, sent: Date, languages: s
   }
   return null
 }
-
-const nextDay = (day: string) => new Date(Date.parse(`${day}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10)

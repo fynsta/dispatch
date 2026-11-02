@@ -1,9 +1,9 @@
 import { parseHTML } from 'linkedom'
 
 /*
- * Reads the schema.org items that senders embed in HTML for Gmail, as JSON-LD or microdata: FlightReservation
- * (flights.ts), LodgingReservation (hotels.ts), TrainReservation (trains.ts), and table, ticket or appointment
- * reservations (reservations.ts). Microdata is converted to the JSON-LD shape so both read alike.
+ * Reads the schema.org items that senders embed in HTML for Gmail, as JSON-LD or microdata: ViewAction (actions.ts),
+ * FlightReservation, LodgingReservation, TrainReservation, and table, ticket or appointment reservations (bookings/).
+ * Microdata is converted to the JSON-LD shape so both read alike.
  */
 
 /** A schema.org item as the sender wrote it, properties by name. */

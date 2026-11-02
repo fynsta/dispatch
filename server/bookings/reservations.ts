@@ -1,7 +1,6 @@
-import { A_PHONE, A_REFERENCE, calledOff, callsOff, linked, sameName, short, startsAt, valueAfter, whenIn } from './bookings.ts'
-import { linesOf } from './itineraries.ts'
-import { addressOf, first, itemsOf, wall } from './markup.ts'
-import { languagesOf, patternsFor, wordsFor } from '../mail/languages.ts'
+import { A_PHONE, A_REFERENCE, bookingsIn, linked, sameName, short, startsAt, valueAfter, whenIn } from './bookings.ts'
+import { addressOf, first, wall } from '../mail/markup.ts'
+import { patternsFor, wordsFor } from '../mail/languages.ts'
 
 /*
  * Reads restaurant tables, tickets to games and concerts, and appointments that a message books, for display in a card
@@ -20,7 +19,7 @@ const TOP = 30
 const LARGEST_PARTY = 40
 
 export type Mail = import('./bookings.ts').Mail
-export type Item = import('./markup.ts').Item
+export type Item = import('../mail/markup.ts').Item
 export type Restaurant = import('../api/mail.js').Restaurant
 export type Ticket = import('../api/mail.js').Ticket
 export type Appointment = import('../api/mail.js').Appointment
@@ -84,15 +83,8 @@ export const matches = (booked: { name: string; start: string }, name: string, e
  * The bookings of one kind in a message: from its markup items of `type` (each read by `marked`), else from its text
  * (read by `fromText`); each is validated by `clean`. Returns none when the mail cancels them.
  */
-function read({ html, text, subject, date }: Mail, type: string, marked: (item: Item) => Found, fromText: (lines: readonly string[], languages: string[], subject: string, sent: Date) => Found | null): Booking[] {
-  const items = html && new RegExp(type, 'i').test(html) ? itemsOf(html, type) : []
-  const lines = linesOf(html, text)
-  const languages = languagesOf({ html, text: lines.join('\n'), subject })
-  if (callsOff(items.map(calledOff), subject, languages)) return []
-  if (items.length) return items.filter((item) => !calledOff(item)).map(marked).map(clean).filter((b) => b !== null)
-  const sent = date ? new Date(date) : new Date()
-  return [fromText(lines, languages, String(subject ?? ''), sent)].map((found) => found && clean(found)).filter((b) => b !== null)
-}
+const read = (mail: Mail, type: string, marked: (item: Item) => Found, fromText: (lines: readonly string[], languages: string[], subject: string, sent: Date) => Found | null): Booking[] =>
+  bookingsIn(mail, { type, marked, clean, fromText: (lines, languages, sent) => fromText(lines, languages, String(mail.subject ?? ''), sent) }).booked
 
 /** Validates and normalizes a found booking; null when the name or time is unclear. */
 function clean(found: Found): Booking | null {

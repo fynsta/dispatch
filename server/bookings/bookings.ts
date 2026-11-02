@@ -1,7 +1,7 @@
 import { fold } from '../fold.ts'
-import { datesIn, timesOn } from './itineraries.ts'
-import { wordsFor } from '../mail/languages.ts'
-import { first } from './markup.ts'
+import { datesIn, linesOf, timesOn } from './itineraries.ts'
+import { languagesOf, wordsFor } from '../mail/languages.ts'
+import { first, itemsOf, type Item } from '../mail/markup.ts'
 
 /*
  * Shared helpers for reading bookings from mail, whatever they book: a stay (hotels.ts), a train (trains.ts), a table,
@@ -10,7 +10,7 @@ import { first } from './markup.ts'
  * bookings, by its start time and the name in its title.
  */
 
-const DAY_MS = 86_400_000
+export const DAY_MS = 86_400_000
 // How far before and after a mail's date what it books may start.
 export const BEFORE = 3 * DAY_MS
 export const AFTER = 400 * DAY_MS
@@ -24,6 +24,46 @@ export type BookedEvent = import('../api/mail.js').BookedEvent
 /** A calendar event found for a booking (calendars.ts), with whether Gmail created it. */
 export type BookingEvent = import('../api/calendar.js').Occurrence & { fromGmail: boolean }
 export type EventsFor<B> = (from: number, to: number, booked: B[]) => { name: string; event: BookingEvent }[]
+
+/** When a mail was sent, or now when it doesn't say. */
+export const sentOf = (date: Mail['date']) => (date ? new Date(date) : new Date())
+
+/** The day after a day, '2026-11-14'. */
+export const nextDay = (day: string) => new Date(Date.parse(`${day}T00:00:00Z`) + DAY_MS).toISOString().slice(0, 10)
+
+/**
+ * How one kind of booking is read from mail: the schema.org `type` of its markup, how an item of it reads (`marked`), what
+ * the text gives (`fromText`), and how each found is validated (`clean`, told whether it came from the text alone).
+ * `fill` adds to a markup booking what the text says of it; without it, the text of mail with markup is not read.
+ */
+export type Reader<F, B> = {
+  type: string
+  marked: (item: Item) => F
+  fromText: (lines: readonly string[], languages: string[], sent: Date, mail: Mail) => F | F[] | null
+  clean: (found: F, fromText: boolean) => B | null
+  fill?: (marked: F, read: F[]) => F
+}
+
+/**
+ * What a mail books of one kind (`booked`) and cancels (`cancelled`): its markup's reservations, each cancelled as it
+ * says, or when there is none what its text gives, cancelled as its subject says (see callsOff).
+ */
+export function bookingsIn<F, B>(mail: Mail, reader: Reader<F, B>): { booked: B[]; cancelled: B[] } {
+  const { html, text, subject } = mail
+  const items = html && new RegExp(reader.type, 'i').test(html) ? itemsOf(html, reader.type) : []
+  const lines = linesOf(html, text)
+  const languages = languagesOf({ html, text: lines.join('\n'), subject })
+  const read = () => [reader.fromText(lines, languages, sentOf(mail.date), mail) ?? []].flat() as F[]
+  const checked = (found: F[], fromText: boolean) => found.map((f) => reader.clean(f, fromText)).filter((b) => b !== null)
+  if (!items.length) {
+    const told = checked(read(), true)
+    return callsOff([], subject, languages) ? { booked: [], cancelled: told } : { booked: told, cancelled: [] }
+  }
+  const { fill } = reader
+  const told = fill ? read() : []
+  const of = (marked: Item[]) => checked(marked.map(reader.marked).map((m) => (fill ? fill(m, told) : m)), false)
+  return { booked: of(items.filter((item) => !calledOff(item))), cancelled: of(items.filter(calledOff)) }
+}
 
 // Patterns for a phone number and a booking reference.
 export const A_PHONE = /^\+?[\d\s().\-/]{6,24}$/
@@ -115,7 +155,7 @@ export function startsAt(at: string, event: BookingEvent) {
  */
 export function linked<B>(bookings: B[], date: Mail['date'], eventsFor: EventsFor<B>, matches: (booking: B, name: string, event: BookingEvent) => boolean): (B & { event?: BookedEvent })[] {
   if (!bookings.length) return bookings as (B & { event?: BookedEvent })[]
-  const sent = date ? Date.parse(String(date)) : Date.now()
+  const sent = sentOf(date).getTime()
   const events = eventsFor(sent - BEFORE, sent + AFTER, bookings)
   return bookings.map((booking) => {
     const found = events.filter((e) => matches(booking, e.name, e.event))

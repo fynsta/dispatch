@@ -1,5 +1,6 @@
 import { parseHTML } from 'linkedom'
 import * as flightData from './data/flight-data.js'
+import { BEFORE, nextDay, sentOf } from './bookings.ts'
 import { languagesOf, wordsFor } from '../mail/languages.ts'
 import { monthKey, monthsFor } from '../mail/dates.ts'
 
@@ -177,7 +178,7 @@ export const numbersIn = (mail: Mail) => flightsNamed(mail).map((f) => `${f.airl
 export function flightsNamed({ html, text, subject, date }: Mail) {
   const lines = [subject ?? '', ...linesOf(html, text)]
   const languages = languagesOf({ html, text: lines.join('\n') })
-  const sent = date ? new Date(date) : new Date()
+  const sent = sentOf(date)
   const named = new Map<string, { airline: string; number: string; day: string | null }>()
   for (const n of numbersOn(lines)) {
     const day = lines[n.i].length <= LONGEST_LINE ? (datesIn(lines[n.i], sent, languages)[0]?.iso ?? null) : null
@@ -336,8 +337,7 @@ function astride(lines: readonly string[], token: Token, lo: number, hi: number,
  * but earlier: an itinerary lists a night flight under the day its journey began (Opodo does this for a 00:05 connection).
  */
 function onTheirDays(flights: TextFlight[]) {
-  const next = (at: string) =>
-    new Date(Date.parse(`${at.slice(0, 10)}T00:00Z`) + 86_400_000).toISOString().slice(0, 10) + at.slice(10)
+  const next = (at: string) => nextDay(at.slice(0, 10)) + at.slice(10)
   return flights.map((flight, k) => {
     const { dayAt, ...rest } = flight
     const before = flights[k - 1]
@@ -489,7 +489,7 @@ export function datesIn(line: string, sent: Date, languages = languagesOf({ text
 }
 
 function yearAfter({ m, d }: { m: number; d: number }, sent: Date) {
-  const from = sent.getTime() - 3 * 86_400_000
+  const from = sent.getTime() - BEFORE
   for (let y = sent.getUTCFullYear(); ; y++) if (Date.UTC(y, m - 1, d) >= from) return y
 }
 
