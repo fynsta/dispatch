@@ -20,6 +20,8 @@ export type Abilities = {
   theme?: (theme: Appearance['theme']) => unknown
   updates?: { state(): Answer<Updates>; check(options?: { manual?: boolean }): Promise<Updates>; install(): Answer<boolean>; start(): void; stop(): void } | null
   keys?: (changed: Record<string, string[]> | undefined) => unknown
+  // Whether the unread count shows in the menu bar (the tray, off the Mac), with its popover.
+  menuBar?: (on: boolean) => unknown
   language?: (chosen: string | undefined) => unknown
   print?: (html: string, allowed: string[], title: string) => unknown
   pdf?: (html: string, allowed: string[]) => Promise<Buffer>
@@ -41,7 +43,7 @@ export type Abilities = {
  * windows of their own, pages opened behind it, a folder to save into; whether a keyring keeps the key secrets are
  * encrypted with, which only Linux can be without; Spotlight; Handoff; and the default browser's name, where it is known.
  */
-export type Desktop = { quickLook: boolean; mailApp: 'default' | 'other' | null; login: boolean | null; updates?: Updates | null; print: boolean; pdf: boolean; windows: boolean; open: boolean; keyring: boolean; saveAll?: boolean; spotlight?: boolean; handoff?: boolean; browser?: string | null }
+export type Desktop = { quickLook: boolean; mailApp: 'default' | 'other' | null; login: boolean | null; updates?: Updates | null; print: boolean; pdf: boolean; windows: boolean; open: boolean; keyring: boolean; saveAll?: boolean; menuBar?: boolean; spotlight?: boolean; handoff?: boolean; browser?: string | null }
 /**
  * What is unread: in the inboxes, all told as the Dock counts them and by account ID; in each split of an account's inbox,
  * by its ID, '' the inbox's own list; and in the feeds, by path. With what each account has in Drafts and the conversations
@@ -55,6 +57,8 @@ export type Unread = {
   replies: Record<string, DraftReply[]>
   feeds: Record<string, number>
 }
+/** An unread conversation as the menu bar's popover lists it, `account` where it came to when there are several. */
+export type MenuBarMail = { id: string; accountId: string; folder: string; uid: number; messageId: string | null; from: string; subject: string; preview: string; date: string; account?: string }
 /**
  * A message as Shortcuts' actions give it: `link` the dispatch: link that opens its conversation, `account` its account's
  * address, `id` what /api/message is asked for it by (the command line's `show`).
@@ -83,6 +87,10 @@ export type Routes = {
   // Closed, with the draft to send, at `at` if given, or with none, kept in Drafts.
   'POST /api/windows/:id/close': { body: { draft?: Draft; at?: string }; answer: {} }
   'GET /api/unread': { answer: Unread }
+  // The menu bar's popover: how many are unread as the Dock counts them, and the newest `limit` (5 unless given) conversations.
+  'GET /api/menubar': { query: { limit?: string }; answer: { unread: number; mail: MenuBarMail[] } }
+  // What the popover does to one, besides Done (POST /api/move): shows it in the window, or answers it as a notification's reply does.
+  'POST /api/menubar': { body: { action: 'open' | 'reply'; mail: MenuBarMail; text?: string }; answer: {} }
   // Shortcuts' actions; an account is named by its address, name or label. `id` is an account's address.
   'GET /api/shortcuts/accounts': { answer: { accounts: { id: string; name: string }[] } }
   'GET /api/shortcuts/unread': { query: { account?: string }; answer: { unread: number } }

@@ -172,6 +172,7 @@ export async function startServer({
   listAccounts().forEach((account: MailAccount) => log.info('account', servers(account)))
   desktop?.theme?.(settings().appearance?.theme)
   desktop?.keys?.(settings().keys)
+  desktop?.menuBar?.(settings().menuBar === true)
   // What the server says itself, sign-in errors and notices, in the language Settings → General picks. The app tells it the
   // system's languages for 'system' too, and speaks it in the menu and notifications; without it, the server speaks English.
   const speak = (chosen: string | undefined) => (setLanguage(chosen), desktop?.language?.(chosen))

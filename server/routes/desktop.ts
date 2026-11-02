@@ -1,6 +1,8 @@
 import { randomUUID } from 'node:crypto'
 import { getAccount, listAccounts } from '../accounts/accounts.ts'
 import * as mail from '../mail/mail.ts'
+import { latestUnread } from '../mail/menubar.ts'
+import { quietAccounts } from '../mail/unread.ts'
 import { accountNamed, accountsOf as shortcutsAccountsOf, found as shortcutsFound } from '../shortcuts.ts'
 import { attachmentName, sourceOf } from '../mail/sources.ts'
 import * as spotlight from '../spotlight.ts'
@@ -53,6 +55,26 @@ export function desktopRoutes(app: import('../api/desktop.js').App, { broadcast,
 
   app.get('/api/unread', async (req, res) => res.json(await unreadCounts()))
 
+  // The menu bar's popover: the Dock's count, and the newest unread conversations of the inboxes it counts.
+  app.get('/api/menubar', async (req, res) => {
+    const limit = Math.min(Math.max(Number(req.query.limit) || 5, 1), 20)
+    const quiet = new Set(quietAccounts().map((a) => a.id))
+    const accounts = listAccounts().filter((a) => !quiet.has(a.id))
+    const [counts, results] = await Promise.all([
+      unreadCounts(),
+      perAccount('search', accounts, async (account) => ({ account, messages: (await sourceOf(account.id).search('INBOX', 'is:unread', false)).messages })),
+    ])
+    res.json({ unread: counts.total, mail: latestUnread(results.filter((r) => r.messages), limit, listAccounts().length > 1) })
+  })
+  // Shown in the window, or answered as a notification's reply is: the window writes it and sends it with Undo's seconds.
+  app.post('/api/menubar', (req, res) => {
+    const { action, mail: item, text } = req.body
+    desktop?.windows?.main?.()
+    if (action === 'reply') tell({ type: 'reply', item: { accountId: item.accountId, folder: item.folder, uid: item.uid, messageId: item.messageId }, text: String(text ?? '') })
+    else tell({ type: 'open', id: item.id, accountId: item.accountId, messageId: item.messageId })
+    res.json({})
+  })
+
   // What Shortcuts' actions read (shortcuts.ts): the accounts, how many are unread, as the Dock counts them or of one
   // account, and the newest messages a search finds, in all the accounts or one. An account is named by its address, name
   // or label, as in dispatch: links.
@@ -96,6 +118,7 @@ export function desktopRoutes(app: import('../api/desktop.js').App, { broadcast,
       windows: Boolean(desktop?.windows),
       open: Boolean(desktop?.open),
       saveAll: Boolean(desktop?.chooseFolder),
+      menuBar: Boolean(desktop?.menuBar),
       keyring: desktop?.keyring !== false,
       spotlight: spotlight.available(),
       handoff: Boolean(desktop?.reading),

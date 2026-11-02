@@ -55,6 +55,8 @@ export default {
   'Dispatch opens mailto: links on this Mac.': 'Dispatch öffnet mailto:-Links auf diesem Mac.',
   'Make Dispatch the default mail app': 'Dispatch als Standard-E-Mail-App festlegen',
   'Open Dispatch when you log in': 'Dispatch beim Anmelden öffnen',
+  'Show unread mail in the menu bar': 'Ungelesene E-Mails in der Menüleiste zeigen',
+  'Open unread mail from the tray': 'Ungelesene E-Mails aus dem Tray öffnen',
   'Show mail in Spotlight': 'E-Mails in Spotlight zeigen',
   'Spotlight finds the mail kept on this Mac, as long as Advanced keeps it, and opens it here. Drafts, Spam and Trash stay out.':
     'Spotlight findet die E-Mails, die dieser Mac aufbewahrt, so lange wie unter Erweitert eingestellt, und öffnet sie hier. Entwürfe, Spam und Papierkorb bleiben draußen.',

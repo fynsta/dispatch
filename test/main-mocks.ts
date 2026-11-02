@@ -122,6 +122,7 @@ vi.mock('electron', () => {
       this.focus = vi.fn()
       this.previewFile = vi.fn()
       this.setOverlayIcon = vi.fn()
+      this.setPosition = vi.fn()
       fake.windows.push(this)
     }
   }
@@ -154,6 +155,10 @@ vi.mock('electron', () => {
       this.handlers = {}
       this.setToolTip = vi.fn()
       this.setContextMenu = vi.fn((menu) => (this.menu = menu))
+      this.setTitle = vi.fn()
+      this.popUpContextMenu = vi.fn()
+      this.getBounds = () => ({ x: 1200, y: 0, width: 24, height: 24 })
+      this.destroy = vi.fn(() => (fake.tray = null))
       fake.tray = this
     }
     on(event, handler) {
@@ -164,7 +169,8 @@ vi.mock('electron', () => {
   const nativeImage = { createFromPath: (path) => image(path), createFromBitmap: (pixels, size) => ({ pixels, ...size }) }
   // Where Linux keeps the key secrets are encrypted with: a keyring, or none ('basic_text').
   const safeStorage = { getSelectedStorageBackend: () => fake.keyring, setUsePlainTextEncryption: (on) => (fake.plainText = on) }
-  return { app: fake.app, BrowserWindow, Menu: fake.Menu, nativeImage, Notification, dialog: fake.dialog, nativeTheme: fake.nativeTheme, powerMonitor, safeStorage, session: fake.session, shell: fake.shell, systemPreferences: fake.systemPreferences, Tray }
+  const screen = { getDisplayNearestPoint: () => ({ workArea: { x: 0, y: 25, width: 1440, height: 875 } }) }
+  return { app: fake.app, BrowserWindow, Menu: fake.Menu, nativeImage, Notification, dialog: fake.dialog, nativeTheme: fake.nativeTheme, powerMonitor, safeStorage, screen, session: fake.session, shell: fake.shell, systemPreferences: fake.systemPreferences, Tray }
 })
 vi.mock('../desktop/server.ts', () => ({ startServerProcess: fake.startServer }))
 // Notifications' icons, which a page of no window draws: each says what it would draw.

@@ -1,4 +1,4 @@
-import { app, BrowserWindow, dialog, Menu, nativeImage, nativeTheme, safeStorage, session, shell, systemPreferences, Tray } from 'electron'
+import { app, BrowserWindow, dialog, Menu, nativeImage, nativeTheme, safeStorage, session, shell, systemPreferences } from 'electron'
 import { randomUUID } from 'node:crypto'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { homedir, tmpdir } from 'node:os'
@@ -13,6 +13,7 @@ import { passwordStore } from './desktop/keyring.ts'
 import { installCli } from './desktop/cli.ts'
 import { forget, tell } from './desktop/connections.ts'
 import { menuBar } from './desktop/menu.ts'
+import { trayItem, unreadWords } from './desktop/menubar.ts'
 import { notifier } from './desktop/notify.ts'
 import { pdf, print, printToFolder } from './desktop/print.ts'
 
@@ -189,7 +190,7 @@ function openWindow({ id = randomUUID(), link, told = false }: { id?: string; li
   window.on('closed', () => mains.delete(window))
   window.loadURL(`${origin}&main=${encodeURIComponent(id)}${link ? '&focus=1' : ''}`)
   if (link && !told) server.tell({ type: 'link', url: link }, id)
-  if (windows && badged) window.setOverlayIcon(dot(), badgeWords(badged))
+  if (windows && badged) window.setOverlayIcon(dot(), unreadWords(badged))
   return window
 }
 
@@ -199,7 +200,7 @@ function openWindow({ id = randomUUID(), link, told = false }: { id?: string; li
  * behind.
  */
 function keepHidden(window: BrowserWindow, event: Electron.Event) {
-  if (quitting || (!mac && !tray) || focused.has(window) || mainWindows().some((w) => w !== window && !focused.has(w))) return
+  if (quitting || (!mac && !tray.exists()) || focused.has(window) || mainWindows().some((w) => w !== window && !focused.has(w))) return
   event.preventDefault()
   if (!window.isFullScreen()) return window.hide()
   window.once('leave-full-screen', () => window.hide())
@@ -289,45 +290,22 @@ function closeDraft(id: string) {
 }
 
 /**
- * Off the Mac, Dispatch's icon in the tray: a click brings the window forward, and its menu writes or quits. With it,
- * Dispatch keeps running with every window closed, for mail's notifications and events' reminders, as on a Mac.
+ * Dispatch's icon in the tray, off the Mac, where it keeps Dispatch running with every window closed, for mail's
+ * notifications and events' reminders, as the Dock does on a Mac; and on a Mac, in the menu bar where Settings → General
+ * turns that on (desktop/menubar.ts).
  */
-let tray: Tray | null = null
-function keepInTray() {
-  try {
-    tray = new Tray(nativeImage.createFromPath(icon('Dispatch.png')).resize({ width: windows ? 16 : 22 }))
-  } catch {
-    // A Linux desktop without a tray: closing the last window quits.
-    return
-  }
-  tray.setToolTip('Dispatch')
-  setTrayMenu()
-  tray.on('click', () => show())
-}
-
-/** The tray's menu, in the language Dispatch shows; set again as the menu bar is. */
-function setTrayMenu() {
-  tray?.setContextMenu(
-    Menu.buildFromTemplate([
-      { label: t('Open Dispatch'), click: () => show() },
-      { label: t('Compose'), click: () => show({ type: 'command', id: 'compose' }) },
-      { type: 'separator' },
-      { label: t('Quit Dispatch'), role: 'quit' },
-    ]),
-  )
-}
+const tray = trayItem({ icon, mac, windows, show, address: () => origin })
 
 /**
  * What the server says of unread mail, "3", "•" or "": on the Dock icon; on Windows a dot on the taskbar's, on Linux the
- * count on the launcher's where it has one, and in the tray's tooltip on both.
+ * count on the launcher's where it has one, and in the tray, beside its icon on a Mac and in its tooltip elsewhere.
  */
 let badged = ''
-const badgeWords = (text: string) => (text === '•' ? t('Unread mail') : t('{n} unread', { n: text }))
 function badge(text: string) {
   badged = text
+  tray.badge(text)
   if (mac) return app.dock?.setBadge(text)
-  tray?.setToolTip(text ? `Dispatch: ${badgeWords(text)}` : 'Dispatch')
-  if (windows) for (const window of mainWindows()) window.setOverlayIcon(text ? dot() : null, text ? badgeWords(text) : '')
+  if (windows) for (const window of mainWindows()) window.setOverlayIcon(text ? dot() : null, text ? unreadWords(text) : '')
   else app.setBadgeCount(Number(text) || 0)
 }
 
@@ -504,8 +482,9 @@ app.whenReady().then(async () => {
           theme: (theme) => (nativeTheme.themeSource = theme ?? 'system'),
           updates,
           keys: menu.keys,
+          menuBar: tray.enable,
           // The language Settings → General picks, or the system's, which the menu and notifications speak.
-          language: (chosen) => (setLanguage(chosen, app.getPreferredSystemLanguages()), menu.set(), setTrayMenu()),
+          language: (chosen) => (setLanguage(chosen, app.getPreferredSystemLanguages()), menu.set(), tray.menu()),
           print,
           pdf,
           chooseFolder,
@@ -540,7 +519,7 @@ app.whenReady().then(async () => {
   }
   menu.set()
   updates?.start()
-  if (!mac) keepInTray()
+  tray.start()
   show(launchedBy)
   launchedBy = null
   app.on('activate', () => visibleMain() || show())
@@ -611,5 +590,5 @@ const mailApp = {
 
 // On a Mac the Dock keeps Dispatch running with every window closed, elsewhere the tray does; without one, it quits.
 app.on('window-all-closed', () => {
-  if (!mac && !tray) app.quit()
+  if (!mac && !tray.exists()) app.quit()
 })

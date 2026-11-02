@@ -2442,6 +2442,7 @@ describe('the Mac app', () => {
       windows: false,
       open: false,
       saveAll: false,
+      menuBar: false,
       keyring: true,
       spotlight: false,
       handoff: false,
@@ -2496,6 +2497,7 @@ describe('the Mac app', () => {
       mailApp: { isDefault: vi.fn(() => false), makeDefault: vi.fn() },
       login: { on: vi.fn(() => false), set: vi.fn() },
       theme: vi.fn(),
+      menuBar: vi.fn(),
       print: vi.fn(async () => {}),
       pdf: vi.fn(async () => Buffer.from('%PDF-1.4 page')),
       windows: { open: vi.fn(), close: vi.fn(), main: vi.fn(), view: vi.fn() },
@@ -2508,11 +2510,13 @@ describe('the Mac app', () => {
     let app
     // What the theme was set to as the server started, before each test's mocks are reset.
     let themeAtStart
+    let menuBarAtStart
 
     beforeAll(async () => {
       const listen = vi.spyOn(Server.prototype, 'listen')
       const started = await startServer({ port: 0, token, staticDir, ...caller, desktop })
       themeAtStart = [...desktop.theme.mock.calls]
+      menuBarAtStart = [...desktop.menuBar.mock.calls]
       app = {
         server: listen.mock.contexts[0],
         base: new URL(started.url).origin,
@@ -2548,6 +2552,7 @@ describe('the Mac app', () => {
         windows: true,
         open: true,
         saveAll: true,
+        menuBar: true,
         keyring: true,
         spotlight: false,
         handoff: true,
@@ -2654,6 +2659,24 @@ describe('the Mac app', () => {
       own.close()
     })
 
+    it('lists the newest unread conversations for the menu bar, and shows or answers one in the window', async () => {
+      account('me@example.com')
+      mail.unread.mockResolvedValue(3)
+      const unread = (uid, date, fields = {}) => ({ ...summary('me@example.com', uid, date), messageId: `<m${uid}@example.com>`, from: { name: 'Anna', address: 'anna@example.com' }, subject: `Message ${uid}`, snippet: 'Hello', seen: false, ...fields })
+      mail.search.mockResolvedValue([unread(1, '2026-10-20T10:00:00.000Z'), unread(2, '2026-10-22T10:00:00.000Z'), unread(3, '2026-10-21T10:00:00.000Z', { seen: true })])
+      const { body } = await call('menubar?limit=5')
+      expect(mail.search).toHaveBeenCalledWith(expect.objectContaining({ email: 'me@example.com' }), 'INBOX', 'is:unread', [], undefined)
+      expect(body.unread).toBe(3)
+      expect(body.mail.map((m) => [m.uid, m.from, m.subject, m.preview])).toEqual([[2, 'Anna', 'Message 2', 'Hello'], [1, 'Anna', 'Message 1', 'Hello']])
+      const main = await stream()
+      await call('menubar', { action: 'open', mail: body.mail[0] })
+      expect(desktop.windows.main).toHaveBeenCalled()
+      expect(await main.next()).toEqual({ type: 'open', id: body.mail[0].id, accountId: body.mail[0].accountId, messageId: '<m2@example.com>' })
+      await call('menubar', { action: 'reply', mail: body.mail[0], text: 'On my way' })
+      expect(await main.next()).toEqual({ type: 'reply', item: { accountId: body.mail[0].accountId, folder: 'INBOX', uid: 2, messageId: '<m2@example.com>' }, text: 'On my way' })
+      main.close()
+    })
+
     it('opens another main window where a link goes, and tells one main window, the one named or the oldest, what it is told', async () => {
       const first = await stream(undefined, 'm1')
       const { id } = (await call('windows/main', { link: 'dispatch://tasks' })).body
@@ -2755,6 +2778,17 @@ describe('the Mac app', () => {
       desktop.theme.mockClear()
       await call('settings', { undoSend: 10 })
       expect(desktop.theme).not.toHaveBeenCalled()
+    })
+
+    it('puts Dispatch in the menu bar as the setting says, from the start and as it changes', async () => {
+      expect(menuBarAtStart).toEqual([[false]])
+      await call('settings', { menuBar: true })
+      expect(desktop.menuBar).toHaveBeenLastCalledWith(true)
+      await call('settings', { menuBar: false })
+      expect(desktop.menuBar).toHaveBeenLastCalledWith(false)
+      desktop.menuBar.mockClear()
+      await call('settings', { undoSend: 10 })
+      expect(desktop.menuBar).not.toHaveBeenCalled()
     })
 
     it('shows an attachment in Quick Look, named, or by its place for one without a name', async () => {

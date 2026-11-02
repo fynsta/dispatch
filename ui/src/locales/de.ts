@@ -42,6 +42,7 @@ import NewTime from './de/NewTime'
 import meetingTimes from './de/meetingTimes'
 import KeySettings from './de/KeySettings'
 import Mailbox from './de/Mailbox'
+import MenuBar from './de/MenuBar'
 import NudgeAsk from './de/NudgeAsk'
 import MessageList from './de/MessageList'
 import NewContact from './de/NewContact'
@@ -127,6 +128,7 @@ export const TABLES: Record<string, Record<string, string>> = {
   meetingTimes: meetingTimes,
   KeySettings: KeySettings,
   Mailbox: Mailbox,
+  MenuBar: MenuBar,
   NudgeAsk: NudgeAsk,
   MessageList: MessageList,
   Palette: Palette,

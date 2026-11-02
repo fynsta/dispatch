@@ -1,0 +1,98 @@
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { account, FakeServer } from '../../../test/fake-backend'
+import { MenuBar } from './MenuBar'
+
+type Mail = import('../../../server/api/desktop.js').MenuBarMail
+
+const row = (uid: number, from: string, subject: string, fields: Partial<Mail> = {}): Mail => ({ id: `a1:${uid}`, accountId: 'a1', folder: 'INBOX', uid, messageId: `<${uid}@test>`, from, subject, preview: `About ${subject}`, date: '2026-10-20T10:00:00.000Z', ...fields })
+
+function open(mail: Mail[], unread = mail.length) {
+  const server = new FakeServer({ accounts: [account('a1', 'me@example.com')] }).install()
+  server.on('GET menubar', () => ({ unread, mail }))
+  server.on('POST menubar', () => ({}))
+  render(<MenuBar />)
+  return server
+}
+
+// A real keyboard sends keyCode, fireEvent's defaults don't; the popover reads `key`, as a page of Electron's does.
+const press = (key: string) => act(() => void window.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true })))
+
+afterEach(() => vi.restoreAllMocks())
+
+describe('the menu bar popover', () => {
+  it('counts what is unread and lists the newest, with sender, subject and the start of the text', async () => {
+    open([row(2, 'Anna Schmidt', 'Lunch?'), row(1, 'Ben Okafor', 'Numbers')], 7)
+    await waitFor(() => expect(screen.getByText('7 unread')).toBeInTheDocument())
+    expect(screen.getByText('Anna Schmidt')).toBeInTheDocument()
+    expect(screen.getByText('Lunch?')).toBeInTheDocument()
+    expect(screen.getByText('About Lunch?')).toBeInTheDocument()
+    expect(screen.getByText('Numbers')).toBeInTheDocument()
+  })
+
+  it('says so when nothing is unread', async () => {
+    open([], 0)
+    await waitFor(() => expect(screen.getByText('Nothing unread')).toBeInTheDocument())
+    expect(screen.getByText('You are all caught up.')).toBeInTheDocument()
+  })
+
+  it('moves with J and K or the arrows, and shows the keys of what it does to the one it is on', async () => {
+    open([row(2, 'Anna', 'Lunch?'), row(1, 'Ben', 'Numbers')])
+    await screen.findByText('Lunch?')
+    const current = () => document.querySelector('.menubar-row.current')?.textContent
+    expect(current()).toContain('Anna')
+    expect(document.querySelector('.menubar-actions')?.textContent).toBe('Done EReply R')
+    press('j')
+    expect(current()).toContain('Ben')
+    press('k')
+    expect(current()).toContain('Anna')
+    press('ArrowDown')
+    expect(current()).toContain('Ben')
+  })
+
+  it('marks the one it is on done with E, as the window does, takes it from the list at once, and lists again', async () => {
+    const server = open([row(2, 'Anna', 'Lunch?'), row(1, 'Ben', 'Numbers')])
+    await screen.findByText('Lunch?')
+    press('e')
+    await waitFor(() => expect(server.requests('POST move')).toHaveLength(1))
+    expect(server.requests('POST move')[0].body).toEqual({ items: [{ accountId: 'a1', folder: 'INBOX', uid: 2, messageId: '<2@test>' }], to: 'archive' })
+    await waitFor(() => expect(screen.queryByText('Lunch?')).toBeNull())
+    expect(screen.getByText('1 unread')).toBeInTheDocument()
+    await waitFor(() => expect(server.requests('GET menubar')).toHaveLength(2), { timeout: 4000 })
+  })
+
+  it('opens the one it is on in the window with O or Enter, or a click', async () => {
+    const server = open([row(2, 'Anna', 'Lunch?'), row(1, 'Ben', 'Numbers')])
+    await screen.findByText('Lunch?')
+    press('o')
+    press('ArrowDown')
+    press('Enter')
+    fireEvent.click(screen.getByText('Lunch?'))
+    await waitFor(() => expect(server.requests('POST menubar').map((r) => [r.body.action, r.body.mail.uid])).toEqual([['open', 2], ['open', 1], ['open', 2]]))
+  })
+
+  it('writes a reply with R, sends it with Enter, and takes it back with Esc', async () => {
+    const server = open([row(2, 'Anna', 'Lunch?')])
+    await screen.findByText('Lunch?')
+    press('r')
+    const field = await screen.findByPlaceholderText('Reply to Anna')
+    fireEvent.change(field, { target: { value: 'Friday works' } })
+    press('Escape')
+    expect(screen.queryByPlaceholderText('Reply to Anna')).toBeNull()
+    expect(server.requests('POST menubar')).toHaveLength(0)
+    press('r')
+    fireEvent.change(await screen.findByPlaceholderText('Reply to Anna'), { target: { value: 'Friday works' } })
+    press('Enter')
+    await waitFor(() => expect(server.requests('POST menubar')).toHaveLength(1))
+    expect(server.requests('POST menubar')[0].body).toEqual({ action: 'reply', mail: row(2, 'Anna', 'Lunch?'), text: 'Friday works' })
+    await waitFor(() => expect(screen.queryByPlaceholderText('Reply to Anna')).toBeNull())
+  })
+
+  it('names the account each came to when there are several, and closes its window with Esc', async () => {
+    open([row(2, 'Anna', 'Lunch?', { account: 'Work' })])
+    await screen.findByText('Work')
+    const close = vi.spyOn(window, 'close').mockImplementation(() => {})
+    press('Escape')
+    expect(close).toHaveBeenCalled()
+  })
+})

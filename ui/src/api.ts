@@ -89,6 +89,8 @@ const token = new URLSearchParams(location.search).get('token') ?? sessionStorag
 sessionStorage.setItem('token', token)
 /** In a draft's window of its own, the ID the server knows the window by; it stays in the address. See ComposeWindow. */
 export const draftWindow = new URLSearchParams(location.search).get('window')
+/** In the popover of the menu bar's icon, which lists the newest unread mail (see MenuBar); it stays in the address. */
+export const menubarWindow = new URLSearchParams(location.search).get('menubar') === '1'
 /** In the app's main windows, the ID the server knows each by, to tell one alone what to do; it stays in the address too. */
 export const mainWindow = new URLSearchParams(location.search).get('main')
 /**
@@ -101,6 +103,8 @@ history.replaceState(
   '',
   draftWindow
     ? `${location.pathname}?window=${encodeURIComponent(draftWindow)}`
+    : menubarWindow
+      ? `${location.pathname}?menubar=1`
     : mainWindow
       ? `${location.pathname}?main=${encodeURIComponent(mainWindow)}${focusedWindow ? '&focus=1' : ''}`
       : location.pathname,

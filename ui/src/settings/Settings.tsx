@@ -65,6 +65,7 @@ const INDEX: { label: string; section: Section; also?: string }[] = [
   { label: phrase('Update Dispatch automatically'), section: 'general', also: 'version check for updates' },
   { label: phrase('Show mail in Spotlight'), section: 'general', also: 'search find mac' },
   { label: phrase('Number unread'), section: 'general', also: 'badge dock taskbar launcher icon dot' },
+  { label: phrase('Show unread mail in the menu bar'), section: 'general', also: 'tray popover status icon' },
   { label: phrase('Mark mail read'), section: 'general', also: 'unread' },
   { label: phrase('List mail'), section: 'general', also: 'order sort oldest newest first reverse' },
   { label: phrase('Read receipts'), section: 'general', also: 'receipt disposition notification mdn return opened' },
@@ -294,6 +295,7 @@ export function GeneralSettings({
   updates,
   keyring = true,
   spotlight = false,
+  menuBar = false,
   onMakeDefault,
   onLogin,
   onUpdates,
@@ -310,6 +312,8 @@ export function GeneralSettings({
   keyring?: boolean
   /** Whether mail can go into Spotlight: in the app, on a Mac. */
   spotlight?: boolean
+  /** Whether the app has a menu bar icon or tray to list unread mail from: in the app. */
+  menuBar?: boolean
   onMakeDefault: () => void
   onLogin: (on: boolean) => void
   onUpdates: (action: 'check' | 'install') => void
@@ -377,6 +381,8 @@ export function GeneralSettings({
           </div>
         </>
       )}
+
+      {menuBar && <Switch label={t(MENU_BAR_PLACE[system])} checked={settings.menuBar === true} onChange={(menuBar) => onSave({ menuBar })} />}
 
       <Choice
         label={t(BADGE_PLACE[system])}
@@ -610,6 +616,8 @@ export function updateStatus(updates: Updates): string {
 
 /** Where Dispatch's icon shows unread mail. */
 const BADGE_PLACE = { mac: phrase('Dock'), windows: phrase('Taskbar'), linux: phrase('Launcher') }
+/** The switch for the list of unread mail from the menu bar's icon, which off the Mac is the tray's. */
+const MENU_BAR_PLACE = { mac: phrase('Show unread mail in the menu bar'), windows: phrase('Open unread mail from the tray'), linux: phrase('Open unread mail from the tray') }
 
 /**
  * The theme, HTML mail in the dark, the size of text, how close the list's rows are, where mail opens and whether the

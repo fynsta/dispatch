@@ -28,6 +28,7 @@ export function settingsRoutes(app: import('../api/settings.js').App, { broadcas
   function settingsChanged(changes: Partial<import('../api/settings.js').Settings>) {
     if (changes.appearance) desktop?.theme?.(changes.appearance.theme)
     if ('keys' in changes) desktop?.keys?.(changes.keys)
+    if ('menuBar' in changes) desktop?.menuBar?.(changes.menuBar === true)
     if ('language' in changes) speak(changes.language)
     // Kept longer, the text and HTML of older mail come with the next syncs; shorter, what is older goes.
     if ('keepMail' in changes) (sync.trimMail(), listAccounts().forEach(sync.everything), spotlight.soon())

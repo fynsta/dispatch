@@ -1255,6 +1255,69 @@ describe('on Windows and Linux', () => {
     expect(fake.tray.setToolTip).toHaveBeenLastCalledWith('Dispatch: Unread mail')
   })
 
+  it('puts the unread count beside a menu bar icon on a Mac, only while the setting is on', async () => {
+    await launch()
+    expect(fake.tray).toBeNull()
+    fake.options.onBadge('4')
+    fake.options.desktop.menuBar(true)
+    expect(fake.tray.image).toEqual({ from: expect.stringMatching(/Dispatch\.png$/), size: { width: 18 } })
+    // The count that came before the icon did.
+    expect(fake.tray.setTitle).toHaveBeenLastCalledWith('4')
+    fake.options.onBadge('5')
+    expect(fake.tray.setTitle).toHaveBeenLastCalledWith('5')
+    expect(fake.app.dock.setBadge).toHaveBeenLastCalledWith('5')
+    // A right-click has the menu; a click has the popover.
+    fake.tray.handlers['right-click']()
+    expect(fake.tray.popUpContextMenu).toHaveBeenCalledTimes(1)
+    expect(fake.Menu.buildFromTemplate.mock.lastCall[0][0]).toEqual({ label: '5 unread', enabled: false })
+    const tray = fake.tray
+    fake.options.desktop.menuBar(false)
+    expect(tray.destroy).toHaveBeenCalled()
+    expect(fake.tray).toBeNull()
+  })
+
+  it('opens a popover of unread mail under the icon, which closes as it loses focus and hides on Esc', async () => {
+    await launch()
+    fake.options.desktop.menuBar(true)
+    const windows = fake.windows.length
+    fake.tray.handlers.click()
+    const popover = fake.windows[windows]
+    expect(popover.options).toMatchObject({ width: 380, height: 440, frame: false, skipTaskbar: true, alwaysOnTop: true, show: false })
+    expect(popover.options.webPreferences).toEqual({ sandbox: true, contextIsolation: true })
+    expect(popover.loadURL).toHaveBeenCalledWith('http://127.0.0.1:5555/?token=t&menubar=1')
+    expect(popover.setPosition).toHaveBeenCalledWith(1212 - 190, 29)
+    expect(popover.visible).toBe(true)
+    // Clicked again, or away, it goes; the same window comes back.
+    fake.tray.handlers.click()
+    expect(popover.visible).toBe(false)
+    fake.tray.handlers.click()
+    expect(popover.visible).toBe(true)
+    popover.emit('blur')
+    expect(popover.visible).toBe(false)
+    fake.tray.handlers.click()
+    expect(popover.emit('close').prevented).toBe(true)
+    expect(popover.visible).toBe(false)
+    expect(fake.windows.filter((w) => w.options.show === false)).toEqual([popover])
+    // Turned off, it goes for good.
+    fake.options.desktop.menuBar(false)
+    expect(popover.destroy).toHaveBeenCalled()
+  })
+
+  it('shows the window, not a popover, from the tray off the Mac, until the setting is on', async () => {
+    await launch({ system: 'linux' })
+    fake.windows.length = 0
+    fake.tray.handlers.click()
+    expect(fake.windows).toHaveLength(1)
+    expect(fake.windows[0].options.show).not.toBe(false)
+    fake.options.desktop.menuBar(true)
+    fake.windows.length = 0
+    fake.tray.handlers.click()
+    expect(fake.windows[0].loadURL).toHaveBeenCalledWith(expect.stringMatching(/&menubar=1$/))
+    // Off the Mac the tray stays whatever the setting says.
+    fake.options.desktop.menuBar(false)
+    expect(fake.tray).not.toBeNull()
+  })
+
   it('has the settings and Quit in File and About in Help, and leaves every key but its own to the window', async () => {
     await launch({ system: 'win32' })
     expect(fake.menu.template.map((m) => m.role ?? m.label)).toEqual(['File', 'editMenu', 'View', 'Message', 'windowMenu', 'help'])

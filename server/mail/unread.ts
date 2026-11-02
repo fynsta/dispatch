@@ -11,13 +11,15 @@ import { inboxOf, noisyOf, splitsOf } from './splits.ts'
 
 type Account = import('../accounts/accounts.ts').Account
 
+/** A shared mailbox left out of notifications is left out of the Dock's count too, and the menu bar's: its mail is the team's. */
+export const quietAccounts = (): Account[] => listAccounts().filter((a: Account) => a.via && settings().notifications?.left?.includes(a.id))
+
 /**
  * What the sidebar, the Dock and Shortcuts count: unread mail per account and per split, Drafts and the conversations
  * they answer, and the feeds apart. `withSplitMail(searches)` gives the saved searches their task mail; the Dock's text
  * goes to `onBadge`, and `withdrawRead()` takes back the notifications of mail read since.
  */
 export async function unreadCounts({ withSplitMail, onBadge, withdrawRead }: { withSplitMail: (searches?: any[]) => Promise<any[]>; onBadge?: (text: string) => void; withdrawRead: () => void }): Promise<import('../api/desktop.js').Unread> {
-  const { notifications } = settings()
   const searches = await withSplitMail(settings().searches)
   // An account that failed counts none.
   const counts: { accountId: string; unread?: number; loud?: number; splits?: Record<string, number> }[] = await perAccount('unread', listAccounts(), async (account: Account) => {
@@ -31,8 +33,7 @@ export async function unreadCounts({ withSplitMail, onBadge, withdrawRead }: { w
     const noisy = noisyOf(searches, account.id, identities.addressesOf(account))
     return { accountId: account.id, unread, splits, loud: noisy ? cache.unseen(account.id, 'INBOX', noisy) : unread }
   })
-  // A shared mailbox left out of notifications is left out of the Dock's count too: its mail is the team's.
-  const quiet = new Set(listAccounts().filter((a: Account) => a.via && notifications?.left?.includes(a.id)).map((a: Account) => a.id))
+  const quiet = new Set(quietAccounts().map((a) => a.id))
   const total = counts.reduce((sum, c) => sum + (quiet.has(c.accountId) ? 0 : (c.loud ?? 0)), 0)
   onBadge?.(badgeOf(settings(), total))
   withdrawRead()

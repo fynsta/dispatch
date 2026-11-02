@@ -8,6 +8,8 @@ or component by name. A new area or a folder that moves updates this map in the 
 - `main.ts`: the Electron app: windows, `mailto:` and `dispatch:` links; `desktop/` its parts on their own,
   `menu.ts` the menu bar and the keys it takes, `notify.ts` the notifications of mail, events, tasks and alerts, and
   `icons.ts` their icons (someone's picture or initials, an event's day, a task's tick),
+  `menubar.ts` the icon in the menu bar (the tray, off the Mac) with its unread count and popover (`ui/src/menubar/`, listed by
+  `server/mail/menubar.ts`),
   `print.ts` printing and PDFs, `server.ts` the server, which it starts in a process of its own (`server/process.ts`,
   with `server/remote.ts` carrying calls between the two, each of which then answers with a promise). The keyboard shortcuts, which the menu and the window both run, are listed once in
   `server/keys.ts`, with their places and default keys; `ui/src/keys.ts` reads keys as they are pressed and shows them.

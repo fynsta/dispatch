@@ -215,6 +215,26 @@ describe('from the Mac app', () => {
     expect(server.requests('POST settings').at(-1)!.body).toEqual({ spotlight: true })
   })
 
+  it('puts unread mail in the menu bar from General, where the app can', async () => {
+    const server = inbox()
+    server.desktop = { quickLook: true, mailApp: 'default', login: false, menuBar: true }
+    await start(server)
+    await waitFor(() => expect(server.requests('GET desktop')[0]?.result).toBeDefined())
+    press(',', { metaKey: true })
+    expect(screen.getByRole('switch', { name: 'Show unread mail in the menu bar' })).not.toBeChecked()
+    fireEvent.click(screen.getByRole('switch', { name: 'Show unread mail in the menu bar' }))
+    expect(server.requests('POST settings').at(-1)!.body).toEqual({ menuBar: true })
+  })
+
+  it('offers no menu bar where the app has none', async () => {
+    const server = inbox()
+    server.desktop = { quickLook: true, mailApp: 'default', login: false }
+    await start(server)
+    await waitFor(() => expect(server.requests('GET desktop')[0]?.result).toBeDefined())
+    press(',', { metaKey: true })
+    expect(screen.queryByRole('switch', { name: 'Show unread mail in the menu bar' })).toBeNull()
+  })
+
   it('offers no Spotlight where the app can’t', async () => {
     const server = inbox()
     server.desktop = { quickLook: true, mailApp: 'default', login: false }

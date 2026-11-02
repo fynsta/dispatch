@@ -1,0 +1,116 @@
+/* The popover of the menu bar's icon: the newest unread mail, one row each, the one the keys act on with its buttons. */
+
+.menubar {
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--raised);
+  color: var(--fg);
+  font: var(--text) var(--font);
+  user-select: none;
+}
+
+.menubar-head {
+  padding: var(--s3) var(--s4);
+  border-bottom: 1px solid var(--line);
+  font-size: var(--text-md);
+}
+
+.menubar-list {
+  flex: 1;
+  margin: 0;
+  padding: var(--s1);
+  list-style: none;
+  overflow-y: auto;
+}
+
+.menubar-row {
+  border-radius: var(--radius-sm);
+}
+
+.menubar-row.current {
+  background: var(--selected);
+}
+
+.menubar-open {
+  all: unset;
+  box-sizing: border-box;
+  width: 100%;
+  display: flex;
+  gap: var(--s3);
+  padding: var(--s2) var(--s3);
+  cursor: pointer;
+}
+
+.menubar-text {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.menubar-from {
+  display: flex;
+  gap: var(--s2);
+  align-items: baseline;
+}
+
+.menubar-account {
+  color: var(--faint);
+  font-size: var(--text-xs);
+}
+
+.menubar-subject,
+.menubar-preview {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.menubar-preview {
+  color: var(--muted);
+}
+
+.menubar-actions {
+  display: flex;
+  gap: var(--s2);
+  padding: 0 var(--s3) var(--s2) calc(var(--s3) + 38px + var(--s3));
+}
+
+.menubar-actions button {
+  all: unset;
+  cursor: pointer;
+  padding: 2px var(--s2);
+  border-radius: var(--radius-sm);
+  background: var(--chip);
+  font-size: var(--text-sm);
+}
+
+.menubar-actions button:hover {
+  background: var(--sidebar-hover);
+}
+
+.menubar-reply {
+  box-sizing: border-box;
+  width: calc(100% - var(--s3) * 2 - 38px - var(--s3));
+  margin: 0 var(--s3) var(--s2) calc(var(--s3) + 38px + var(--s3));
+  padding: var(--s1) var(--s2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  color: var(--fg);
+  font: inherit;
+  user-select: text;
+}
+
+.menubar-empty,
+.menubar-note {
+  margin: 0;
+  padding: var(--s4);
+  color: var(--muted);
+}
+
+.menubar-note {
+  color: var(--danger);
+}

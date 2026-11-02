@@ -63,6 +63,8 @@ export type Settings = {
   autoUpdate?: boolean
   /** What the Dock shows of unread mail in the inboxes: the count, unless 'dot' or 'none'. */
   badge?: 'count' | 'dot' | 'none'
+  /** Whether Dispatch shows the unread count in the menu bar (the tray, off the Mac), with the newest unread mail a click away. Off unless set. */
+  menuBar?: boolean
   /** Settings → Notifications; see server/notifications.js. */
   notifications?: Notifications
   /** Whether the composer underlines misspelled words, with suggestions on a right-click: Settings → Writing. On unless turned off. */
