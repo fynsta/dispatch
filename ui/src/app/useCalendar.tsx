@@ -18,7 +18,7 @@ import { useView } from './view'
  */
 export function useCalendar({ leave }: { leave: () => void }) {
   const { viewKey } = useView()
-  const { accounts, settings, notify, k } = useData()
+  const { accounts, settings, saveSettings, notify, k } = useData()
   const { setOverlay, openSettings } = useScreen()
   const [calendarOpen, setCalendarOpen] = useState(false)
   const [calendars, setCalendars] = useState<CalendarInfo[]>([])
@@ -28,6 +28,8 @@ export function useCalendar({ leave }: { leave: () => void }) {
   const [invited, setInvited] = useState<{ threadId: string; start: string; end: string; summary: string } | null>(null)
   // Calendar is on unless turned off in Settings → Views.
   const calendarOn = settings.calendar !== false
+  // As Outlook and Apple's Calendar do, events you declined are left out unless Settings → Calendars shows them.
+  const declinedHidden = settings.calendarDeclinedHidden !== false
 
   // The events a stand-in's ID became once their server made them (server/calendar/writing.ts), for the one open to follow.
   const [renamed, setRenamed] = useState<Record<string, string>>({})
@@ -97,8 +99,11 @@ export function useCalendar({ leave }: { leave: () => void }) {
     return showEvent(asked.date ?? new Date(), undefined, asked.view ?? undefined)
   }
 
-  /** The calendar's commands, while it is on: what moves about it while it shows, and the day beside the mail otherwise. */
-  const calendarCommands = (threadId?: string): Command[] => [
+  /**
+   * The calendar's commands, while it is on: what moves about it while it shows, and the day beside the mail otherwise;
+   * `doneHidden`, while Tasks are on, whether done tasks are left off their days.
+   */
+  const calendarCommands = (threadId?: string, doneHidden?: boolean): Command[] => [
     ...(calendarOpen
       ? [
           { id: 'calendar-today', label: t('Today'), group: t('Calendar'), keys: k('calendar-today'), run: () => calendarView.current?.today() },
@@ -110,12 +115,15 @@ export function useCalendar({ leave }: { leave: () => void }) {
       : [{ id: 'day-panel', label: dayShown ? t('Hide the day') : t('Show the day'), group: t('Calendar'), keys: k('day-panel'), run: () => toggleDay(threadId) }]),
     { id: 'new-event', label: t('New event'), group: t('Calendar'), keys: k('new-event'), run: () => eventDialogs.actions.create() },
     { id: 'new-event-editor', label: t('New event in the editor'), group: t('Calendar'), run: () => eventDialogs.actions.create(undefined, true) },
+    { id: 'calendar-declined', label: declinedHidden ? t('Show declined events') : t('Hide declined events'), group: t('Calendar'), run: () => saveSettings({ calendarDeclinedHidden: !declinedHidden }) },
+    ...(doneHidden !== undefined ? [{ id: 'calendar-done', label: doneHidden ? t('Show done tasks') : t('Hide done tasks'), group: t('Calendar'), run: () => saveSettings({ calendarDoneHidden: !doneHidden }) }] : []),
     { id: 'subscribe-calendar', label: t('Subscribe to a calendar'), group: t('Calendar'), run: () => setOverlay({ name: 'subscribe-calendar' }) },
     { id: 'manage-calendars', label: t('Manage calendars'), group: t('Calendar'), run: () => openSettings('calendars') },
   ]
 
   return {
     calendarOn,
+    declinedHidden,
     calendarOpen,
     close: () => setCalendarOpen(false),
     calendars,

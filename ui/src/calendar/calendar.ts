@@ -12,6 +12,13 @@ export const HOUR = 64
 /** An event's colour, for its styles to draw it in. */
 export const eventStyle = (color: string): CSSProperties => ({ '--event': color }) as CSSProperties
 
+/** The classes every view draws an event's state by: what you said to it, whether it was called off, and whether it leaves you free. */
+export function stateOf(o: Occurrence) {
+  if (o.status === 'cancelled') return ['cancelled']
+  if (o.answer === 'declined') return ['declined']
+  return [o.answer === 'tentative' && 'tentative', o.answer === 'needs-action' && 'unanswered', !o.busy && 'free']
+}
+
 export type { Occurrence }
 
 export type Mode = 'day' | 'week' | 'month' | 'agenda'

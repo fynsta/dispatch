@@ -353,7 +353,7 @@ function mainPane(scope: AppLayoutScope) {
   return (
         <main>
           {calendarOpen ? (
-            <CalendarView ref={calendarView} calendars={calendar.calendars} accounts={accounts} version={calendar.calendarVersion} renamed={calendar.renamed} actions={calendar.dialogs.actions}
+            <CalendarView ref={calendarView} calendars={calendar.calendars} accounts={accounts} version={calendar.calendarVersion} renamed={calendar.renamed} declinedHidden={calendar.declinedHidden} actions={calendar.dialogs.actions}
               pending={calendar.dialogs.pending}
               onSettled={calendar.dialogs.settle}
               onManage={() => openSettings('calendars')}
@@ -563,6 +563,7 @@ function sidePanels(scope: AppLayoutScope) {
             accounts={accounts}
             version={calendar.calendarVersion}
             renamed={calendar.renamed}
+            declinedHidden={calendar.declinedHidden}
             actions={calendar.dialogs.actions}
             pending={calendar.dialogs.pending}
             onSettled={calendar.dialogs.settle}

@@ -265,8 +265,10 @@ function settingsOverlay(scope: AppOverlaysScope) {
           {overlay.section === 'calendars' && (
             <CalendarSettings
               accounts={accounts}
-              doneHidden={settings.calendarDoneHidden !== false}
+              doneHidden={tasks.doneHidden}
               onDoneHidden={tasks.tasksOn ? (calendarDoneHidden) => saveSettings({ calendarDoneHidden }) : undefined}
+              declinedHidden={calendar.declinedHidden}
+              onDeclinedHidden={(calendarDeclinedHidden) => saveSettings({ calendarDeclinedHidden })}
               onSubscribe={() => setOverlay({ name: 'subscribe-calendar' })}
               onChanged={() => (calendar.refreshCalendars(), refreshAccounts())}
             />

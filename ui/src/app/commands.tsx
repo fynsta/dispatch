@@ -64,7 +64,7 @@ function planningCommands(scope: AppScope): Command[] {
   const { openSettings } = scope.screen
   const { elsewhere, mailOnly, reader, peopleOn, inContacts, exposed, setBccRequest } = scope
   return [
-    ...(calendar.calendarOn ? calendar.commands(openThread?.id) : [{ id: 'calendar-on', label: t('Turn on the calendar'), group: t('Calendar'), run: () => openSettings('views') }]),
+    ...(calendar.calendarOn ? calendar.commands(openThread?.id, tasks.tasksOn ? tasks.doneHidden : undefined) : [{ id: 'calendar-on', label: t('Turn on the calendar'), group: t('Calendar'), run: () => openSettings('views') }]),
     ...(tasks.tasksOn
       ? tasks.commands({
           fromConversation: !elsewhere && mailOnly && current ? () => void tasks.taskFrom(targets()[0]) : undefined,

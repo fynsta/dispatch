@@ -1,7 +1,7 @@
 import { CalendarDays, ChevronLeft, ChevronRight } from 'lucide-react'
 import { forwardRef, useEffect, type ComponentProps, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { call, type Account, type CalendarInfo, type Task, type TaskMail } from '../api'
-import { addDays, daysOf, eventStyle, HOUR, isAllDay, keyOf, movableIn, msOf, onDay, sameDay, spanOf, startOfDay, step, titleOf, whenOf, withStayTimes, type Mode, type Occurrence } from './calendar'
+import { addDays, daysOf, eventStyle, HOUR, isAllDay, keyOf, movableIn, msOf, onDay, sameDay, spanOf, startOfDay, stateOf, step, titleOf, whenOf, withStayTimes, type Mode, type Occurrence } from './calendar'
 import { colorOf } from './Calendars'
 import { EventName } from './EventName'
 import { dayDraft, rangeDraft, slotDraft, writableOf, type Pending } from './eventDrafts'
@@ -22,7 +22,7 @@ const OPENS_AT = 8
 const MODES: Record<Mode, string> = { day: phrase('Day'), week: phrase('Week'), month: phrase('Month'), agenda: phrase('Agenda') }
 
 /** The occurrences of the calendars shown in a span, loaded again when `version` says something changed. */
-export function useOccurrences(from: Date, to: Date, version: number, renamed?: Record<string, string>) {
+export function useOccurrences(from: Date, to: Date, version: number, renamed?: Record<string, string>, declinedHidden = false) {
   const [found, setFound] = useState<Occurrence[] | null>(null)
   const [error, setError] = useState<string | null>(null)
   const span = `${from.toISOString()} ${to.toISOString()}`
@@ -36,7 +36,10 @@ export function useOccurrences(from: Date, to: Date, version: number, renamed?: 
     }
   }, [span, version])
   // Until the calendar has loaded again, its events listed under the IDs their server has since given them.
-  const occurrences = useMemo(() => (found ? withStayTimes(found.map((o) => (renamed?.[o.id] ? { ...o, id: renamed[o.id] } : o))) : null), [found, renamed])
+  const occurrences = useMemo(
+    () => (found ? withStayTimes(found.filter((o) => !(declinedHidden && o.answer === 'declined')).map((o) => (renamed?.[o.id] ? { ...o, id: renamed[o.id] } : o))) : null),
+    [found, renamed, declinedHidden],
+  )
   return { occurrences, error }
 }
 
@@ -80,7 +83,7 @@ function useOpenAt(ref: React.RefObject<HTMLDivElement | null>, key: string) {
 }
 
 /** All-day events above a day's hours. */
-function AllDay({
+export function AllDay({
   day,
   occurrences,
   colors,
@@ -104,7 +107,7 @@ function AllDay({
       {occurrences
         .filter((o) => onDay(o, day) && isAllDay(o, day))
         .map((o) => (
-          <button key={o.id} className={['event', 'all-day-event', o.id === selected && 'selected', o.status === 'cancelled' && 'cancelled'].filter(Boolean).join(' ')} style={eventStyle(colors(o))} title={o.summary} onClick={() => onOpen(o)}>
+          <button key={o.id} className={['event', 'all-day-event', o.id === selected && 'selected', ...stateOf(o)].filter(Boolean).join(' ')} style={eventStyle(colors(o))} title={o.summary} onClick={() => onOpen(o)}>
             <EventName o={o} />
           </button>
         ))}
@@ -230,7 +233,7 @@ function MonthGrid({
                 return (
                   <button
                     key={keyOf(o)}
-                    className={['event', 'month-event', allDay ? 'all-day-event' : 'timed', o.id === selected && 'selected', o.answer === 'declined' && 'declined', o.answer === 'tentative' && allDay && 'tentative', o.status === 'cancelled' && 'cancelled']
+                    className={['event', 'month-event', allDay ? 'all-day-event' : 'timed', o.id === selected && 'selected', ...stateOf(o)]
                       .filter(Boolean)
                       .join(' ')}
                     style={eventStyle(colors(o))}
@@ -292,6 +295,8 @@ export const CalendarView = forwardRef<
     version: number
     /** The IDs events made had until their server made them, and those they have now, which one open or picked follows. */
     renamed?: Record<string, string>
+    /** Whether events you declined are left out, as Settings has it. */
+    declinedHidden?: boolean
     actions: EventActions
     /** A new event's time, drawn until it shows (see useEventActions), which `onSettled` says. */
     pending?: Pending | null
@@ -307,7 +312,7 @@ export const CalendarView = forwardRef<
     /** The mail an event came from, opened. */
     onOpenMail?: (mail: TaskMail) => void
   }
->(function CalendarView({ calendars, accounts, version, renamed, actions, pending, onSettled, onManage, tasks, eventSash, onPerson, onOpenMail }, ref) {
+>(function CalendarView({ calendars, accounts, version, renamed, declinedHidden, actions, pending, onSettled, onManage, tasks, eventSash, onPerson, onOpenMail }, ref) {
   const [mode, setMode] = useState<Mode>(() => {
     try {
       return (localStorage.getItem('calendar-mode') as Mode) || 'week'
@@ -336,7 +341,7 @@ export const CalendarView = forwardRef<
   } | null>(null)
   const days = useMemo(() => daysOf(mode, anchor), [mode, anchor.getTime()])
   const { from, to } = spanOf(days)
-  const { occurrences, error } = useOccurrences(from, to, version, renamed)
+  const { occurrences, error } = useOccurrences(from, to, version, renamed, declinedHidden)
   // An event asked for by its uid (`show`), opened once its day has come: the occurrence on that day, if it repeats.
   const [wanted, setWanted] = useState<{ uid: string; day: number } | null>(null)
   useEffect(() => {
@@ -535,7 +540,7 @@ export const CalendarView = forwardRef<
                       <button
                         key={keyOf(o)}
                         role="listitem"
-                        className={['agenda-row', o.id === selected && 'selected', o.answer === 'declined' && 'declined', o.status === 'cancelled' && 'cancelled'].filter(Boolean).join(' ')}
+                        className={['agenda-row', o.id === selected && 'selected', ...stateOf(o)].filter(Boolean).join(' ')}
                         style={eventStyle(colors(o))}
                         onClick={() => openOne(o)}
                         onContextMenu={(e) => (e.preventDefault(), setSelected(o.id), setMenu({ occurrence: o, x: e.clientX, y: e.clientY }))}

@@ -109,15 +109,16 @@ describe('the calendar', () => {
     go('c')
     await waitFor(() => expect(document.querySelector('.calendar')).toBeTruthy())
     press('4', { metaKey: true, shiftKey: true, code: 'Digit4' })
-    await waitFor(() => expect(agendaRows()).toEqual(['Standup', 'Planning', 'Holiday', 'Review']))
+    // Review, which you declined, is left out.
+    await waitFor(() => expect(agendaRows()).toEqual(['Standup', 'Planning', 'Holiday']))
     // J starts at the first event not yet over, whenever the test runs, and goes on from there.
     press('j')
     const first = document.querySelector('.agenda-row.selected .agenda-what')!.textContent
     press('j')
     const second = document.querySelector('.agenda-row.selected .agenda-what')!.textContent
-    expect(agendaRows().indexOf(second)).toBe(Math.min(agendaRows().indexOf(first) + 1, 3))
+    expect(agendaRows().indexOf(second)).toBe(Math.min(agendaRows().indexOf(first) + 1, 2))
     press('k')
-    expect(document.querySelector('.agenda-row.selected .agenda-what')!.textContent).toBe(first === second ? agendaRows()[2] : first)
+    expect(document.querySelector('.agenda-row.selected .agenda-what')!.textContent).toBe(first === second ? agendaRows()[1] : first)
     press('Enter')
     const detail = await screen.findByRole('complementary', { name: 'Event' })
     const opened = document.querySelector('.agenda-row.selected .agenda-what')!.textContent!
@@ -197,6 +198,48 @@ describe('the calendar', () => {
     expect([...icons('Anna Weber'), ...icons('Lisbon')]).toEqual(['Birthday', 'Flight'])
   })
 
+  it('marks what you said to an all-day event in the week’s top row, as the hours do for a timed one', async () => {
+    const server = withCalendar()
+    server.occurrences.push(occurrence('Coworking', dayOf(0), dayOf(1), { answer: 'tentative' }), occurrence('Retreat', dayOf(0), dayOf(1), { answer: 'declined' }))
+    server.settings.calendarDeclinedHidden = false
+    await start(server)
+    go('c')
+    const classes = (name: string) => [...document.querySelectorAll('.all-day-event')].find((e) => e.textContent?.includes(name))?.className
+    await waitFor(() => expect(classes('Coworking')).toContain('tentative'))
+    expect(classes('Retreat')).toContain('declined')
+  })
+
+  it('draws an invitation not answered yet hollow, with a dot before its name, and time it leaves free paler', async () => {
+    const server = withCalendar()
+    server.occurrences.push(occurrence('Kick-off', at(0, 11), at(0, 12), { answer: 'needs-action' }))
+    await start(server)
+    go('c')
+    const event = (name: string) => [...document.querySelectorAll('.week .event')].find((e) => e.textContent?.includes(name))!
+    await waitFor(() => expect(event('Kick-off').className).toContain('unanswered'))
+    expect(within(event('Kick-off') as HTMLElement).getByRole('img', { name: 'Not answered yet' })).toBeTruthy()
+    expect(event('Planning').className).not.toMatch(/unanswered|free/)
+    expect(event('Holiday').className).toContain('free')
+  })
+
+  it('leaves out events you declined, until ⌘K or Settings → Calendars shows them', async () => {
+    const server = await start()
+    go('c')
+    press('4', { metaKey: true, shiftKey: true, code: 'Digit4' })
+    await waitFor(() => expect(agendaRows()).toEqual(['Standup', 'Planning', 'Holiday']))
+    press('k', { metaKey: true })
+    fireEvent.click(screen.getByText('Show declined events'))
+    expect(server.requests('POST settings').at(-1)!.body).toEqual({ calendarDeclinedHidden: false })
+    await waitFor(() => expect(agendaRows()).toEqual(['Standup', 'Planning', 'Holiday', 'Review']))
+    expect(document.querySelector('.agenda-row.declined')?.textContent).toContain('Review')
+    press(',', { metaKey: true })
+    fireEvent.click(screen.getByRole('tab', { name: 'Calendars' }))
+    const hide = screen.getByRole('switch', { name: 'Hide declined events' })
+    expect(hide).not.toBeChecked()
+    fireEvent.click(hide)
+    expect(server.requests('POST settings').at(-1)!.body).toEqual({ calendarDeclinedHidden: true })
+    await waitFor(() => expect(agendaRows()).not.toContain('Review'))
+  })
+
   it('shows the month with M, what is on each day, opens a day by its date, and moves an event to another day by dragging it', async () => {
     const server = withCalendar()
     server.calendars.push({ id: 'c2', source: 'a1', name: 'Home', color: '#ff2968', writable: true, hidden: false, error: null, checked: null })
@@ -252,7 +295,7 @@ describe('the calendar', () => {
     const server = await start()
     go('c')
     press('4', { metaKey: true, shiftKey: true, code: 'Digit4' })
-    await waitFor(() => expect(agendaRows()).toHaveLength(4))
+    await waitFor(() => expect(agendaRows()).toHaveLength(3))
     server.occurrences.push(occurrence('Dinner', at(0, 19), at(0, 21)))
     emit({ type: 'calendar' })
     await waitFor(() => expect(agendaRows()).toContain('Dinner'))

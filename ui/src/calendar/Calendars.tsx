@@ -83,6 +83,8 @@ export function CalendarSettings({
   accounts,
   doneHidden = true,
   onDoneHidden,
+  declinedHidden = true,
+  onDeclinedHidden,
   onSubscribe,
   onChanged,
 }: {
@@ -90,6 +92,9 @@ export function CalendarSettings({
   /** Whether tasks done are left off their days, and the switch for it, while Tasks are on. */
   doneHidden?: boolean
   onDoneHidden?: (hidden: boolean) => void
+  /** Whether events you declined are left out, and the switch for it. */
+  declinedHidden?: boolean
+  onDeclinedHidden?: (hidden: boolean) => void
   onSubscribe: () => void
   onChanged: () => void
 }) {
@@ -268,6 +273,7 @@ export function CalendarSettings({
         </button>
       </Connection>
 
+      {onDeclinedHidden && <Switch label={t('Hide declined events')} checked={declinedHidden} onChange={onDeclinedHidden} />}
       {onDoneHidden && <Switch label={t('Hide done tasks')} checked={doneHidden} onChange={onDoneHidden} />}
 
       {error && <div className="error">{error}</div>}

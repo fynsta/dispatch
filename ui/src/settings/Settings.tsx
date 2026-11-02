@@ -93,6 +93,7 @@ const INDEX: { label: string; section: Section; also?: string }[] = [
   { label: phrase('Accounts'), section: 'accounts', also: 'add account email server password color name' },
   { label: phrase('Signing and encryption'), section: 'advanced', also: 'pgp s/mime certificate key' },
   { label: phrase('Calendars'), section: 'calendars', also: 'subscriptions ics' },
+  { label: phrase('Hide declined events'), section: 'calendars', also: 'rejected no invitations' },
   { label: phrase('Hide done tasks'), section: 'calendars', also: 'completed finished ticked' },
   { label: phrase('Your booking link'), section: 'booking', also: 'availability appointment schedule calendly book time free' },
   { label: phrase('Days off'), section: 'booking', also: 'holidays vacation availability' },

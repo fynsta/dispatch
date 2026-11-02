@@ -1,0 +1,239 @@
+<!doctype html>
+<!--
+  Event states: how an event in the week view could say whether you are going, haven't answered, might go, declined,
+  or it was called off, after how other calendars do it. Each option is drawn at true size (an hour is 64px), as a
+  long event and as a quarter-hour line. Open it from the repository after `npm install` (fonts come from
+  node_modules). Light or dark follows the system.
+-->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Event states</title>
+    <link rel="stylesheet" href="../node_modules/@fontsource-variable/dm-sans/opsz.css" />
+    <link rel="stylesheet" href="../node_modules/@fontsource-variable/manrope/index.css" />
+    <style>
+      :root {
+        --bg: #ffffff; --chip: #edf1f5; --line: #e2e7eb; --sidebar: #f6f8fa; --fg: #192127; --muted: #525e66; --faint: #616c74;
+        --accent: #245acb; --accent-fg: #ffffff;
+        --shadow: 0 24px 64px rgba(25, 33, 39, 0.16), 0 2px 8px rgba(25, 33, 39, 0.06);
+        --font: 'DM Sans Variable', -apple-system, sans-serif;
+        --font-display: 'Manrope Variable', 'DM Sans Variable', sans-serif;
+        --text-xs: 11px; --text-sm: 12px; --text: 13px; --title: 20px;
+        --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 20px; --s6: 24px; --s8: 32px;
+        --radius-sm: 6px; --pill: 999px;
+        --hour: 64px;
+        color-scheme: light;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #12171b; --chip: #232b32; --line: #283038; --sidebar: #0e1215; --fg: #e6ebee; --muted: #a3aeb5; --faint: #8e99a0;
+          --accent: #8cadf8; --accent-fg: #0d1520;
+          --shadow: 0 24px 64px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(255, 255, 255, 0.06);
+          color-scheme: dark;
+        }
+      }
+      * { box-sizing: border-box; }
+      html, body { margin: 0; background: var(--sidebar); color: var(--fg); font: var(--text) / 1.45 var(--font); }
+
+      .doc { max-width: 1320px; margin: 0 auto; padding: var(--s8) var(--s6) 96px; }
+      .doc > header h1 { font: 800 28px var(--font-display); letter-spacing: -0.035em; margin: 0 0 var(--s2); }
+      .doc > header p { color: var(--muted); margin: 0 0 var(--s2); max-width: 80ch; }
+      .options { display: flex; flex-wrap: wrap; gap: var(--s8) var(--s6); margin-top: var(--s8); align-items: flex-start; }
+      figure { margin: 0; display: flex; flex-direction: column; gap: var(--s2); width: 300px; }
+      figcaption { font-size: var(--text-sm); color: var(--muted); }
+      figcaption b { display: block; color: var(--fg); font: 800 15px var(--font-display); letter-spacing: -0.02em; margin-bottom: 2px; }
+      figcaption ul { margin: var(--s2) 0 0; padding-left: 16px; }
+      .rec { display: inline-block; margin-left: var(--s2); padding: 1px 8px; border-radius: var(--pill);
+        background: var(--accent); color: var(--accent-fg); font: 700 var(--text-xs) var(--font); vertical-align: 2px; }
+      figure.recommended > .frame { outline: 2px solid var(--accent); outline-offset: 4px; }
+      .frame { background: var(--bg); border-radius: 10px; box-shadow: var(--shadow); overflow: hidden; }
+
+      /* A day of hours, two columns: long events, and the same as quarter-hour lines. */
+      .grid { display: grid; grid-template-columns: 34px 1fr 1fr; height: calc(var(--hour) * 7.5); position: relative; }
+      .hours { position: relative; }
+      .hours span { position: absolute; right: 6px; font-size: var(--text-xs); color: var(--faint); transform: translateY(-50%); }
+      .col { position: relative; border-left: 1px solid var(--line);
+        background-image: linear-gradient(var(--line) 1px, transparent 1px); background-size: 100% var(--hour); background-position: 0 calc(var(--hour) / 4); }
+      .heads { display: grid; grid-template-columns: 34px 1fr 1fr; border-bottom: 1px solid var(--line);
+        font-size: var(--text-xs); color: var(--faint); text-transform: uppercase; letter-spacing: 0.06em; font-weight: 600; }
+      .heads span { padding: 6px 8px; border-left: 1px solid var(--line); }
+      .heads span:first-child { border: 0; }
+
+      /* Dispatch's event, as calendar.css draws it today. */
+      .ev { --event: #1badf8; position: absolute; left: 2px; right: 4px; overflow: hidden; display: flex; flex-direction: column;
+        padding: 2px 6px; border-left: 3px solid var(--event); border-radius: var(--radius-sm);
+        background: color-mix(in srgb, var(--event) 16%, var(--bg)); color: var(--fg); font-size: var(--text-sm); line-height: 1.3; }
+      .ev.green { --event: #34c759; }
+      .ev.orange { --event: #ff9500; }
+      .ev .t { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: flex; align-items: center; gap: 4px; }
+      .ev .w { color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .ev.short { flex-direction: row; align-items: center; gap: var(--s1); padding-block: 0; line-height: 1; height: 14px; }
+      .ev.short .t { flex: none; max-width: 70%; }
+      .glyph { flex: none; width: 12px; height: 12px; display: inline-flex; align-items: center; justify-content: center; }
+      .glyph svg { width: 12px; height: 12px; }
+
+      /* What each state is today: stripes for maybe, faded and struck for declined, hollow and dashed for cancelled. */
+      .now .maybe { background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--event) 16%, var(--bg)) 0 6px, var(--bg) 6px 12px); }
+      .now .declined { opacity: 0.55; }
+      .now .declined .t, .now .cancelled .t { text-decoration: line-through; }
+      .now .cancelled { background: var(--bg); color: var(--muted); outline: 1px dashed color-mix(in srgb, var(--event) 60%, transparent); outline-offset: -1px; }
+
+      /* A · Google Calendar: the fill says how sure you are. Hollow is unanswered, stripes are maybe. */
+      .google .ev { border-left-width: 0; padding-left: 7px; background: color-mix(in srgb, var(--event) 85%, var(--bg)); color: #fff; }
+      .google .ev .w { color: rgba(255, 255, 255, 0.85); }
+      .google .needs { background: var(--bg); color: var(--event); box-shadow: inset 0 0 0 1px var(--event); }
+      .google .needs .w { color: color-mix(in srgb, var(--event) 75%, var(--fg)); }
+      .google .maybe { background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--event) 85%, var(--bg)) 0 5px, color-mix(in srgb, var(--event) 55%, var(--bg)) 5px 10px); }
+      .google .declined { background: var(--bg); color: color-mix(in srgb, var(--event) 70%, var(--bg)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--event) 40%, var(--bg)); }
+      .google .declined .t { text-decoration: line-through; }
+      .google .declined .w { color: inherit; }
+      .google .cancelled { display: none; }
+      .google .free { background: color-mix(in srgb, var(--event) 85%, var(--bg)); }
+
+      /* B · Outlook: the bar on the left says how busy you are; the block's fill whether you've answered. */
+      .outlook .ev { border-left-width: 6px; border-radius: 3px; }
+      .outlook .needs, .outlook .maybe {
+        border-left-color: transparent;
+        border-image: repeating-linear-gradient(135deg, var(--event) 0 3px, var(--bg) 3px 6px) 0 0 0 6 / 0 0 0 6px; }
+      .outlook .declined { display: none; }
+      .outlook .cancelled { background: var(--chip); border-left-color: var(--faint); color: var(--muted); }
+      .outlook .cancelled .t::before { content: 'Canceled: '; font-weight: 500; }
+      .outlook .free { border-image: linear-gradient(var(--bg), var(--bg)) 0 0 0 6 / 0 0 0 6px; box-shadow: inset 1px 0 0 var(--event), inset 0 0 0 1px color-mix(in srgb, var(--event) 40%, var(--bg)); }
+
+      /* C · A sketch: the event looks the same; a mark before its title says the state. */
+      .fanta .glyph { color: var(--event); }
+      .fanta .needs .glyph { color: var(--accent); }
+      .fanta .declined { opacity: 0.55; }
+      .fanta .declined .t, .fanta .cancelled .t { text-decoration: line-through; }
+      .fanta .cancelled { background: var(--chip); border-left-color: var(--faint); }
+      .fanta .cancelled .glyph { color: var(--muted); }
+
+      /* D · A sketch: dashed while it isn't settled, then filled. */
+      .notion .needs { background: var(--bg); border-left-style: dashed; outline: 1px dashed color-mix(in srgb, var(--event) 70%, transparent); outline-offset: -1px; }
+      .notion .maybe { background: color-mix(in srgb, var(--event) 8%, var(--bg)); border-left-style: dashed; }
+      .notion .maybe .t::after { content: '?'; color: var(--event); font-weight: 800; }
+      .notion .declined { background: transparent; color: var(--faint); border-left-color: color-mix(in srgb, var(--event) 35%, var(--bg)); }
+      .notion .declined .t { text-decoration: line-through; font-weight: 500; }
+      .notion .declined .w { color: var(--faint); }
+      .notion .cancelled { background: var(--chip); color: var(--muted); border-left-color: var(--faint); }
+      .notion .cancelled .t { text-decoration: line-through; }
+
+      /* E · Dispatch, mixed: how full the block is says how sure you are, a mark says what to do. */
+      .mixed .needs { background: var(--bg); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--event) 55%, var(--bg)); }
+      .mixed .needs .glyph { color: var(--accent); }
+      .mixed .maybe { background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--event) 16%, var(--bg)) 0 6px, var(--bg) 6px 12px); }
+      .mixed .declined { background: var(--bg); color: var(--faint); border-left-color: color-mix(in srgb, var(--event) 35%, var(--bg)); }
+      .mixed .declined .t { text-decoration: line-through; font-weight: 500; }
+      .mixed .declined .w { color: var(--faint); }
+      .mixed .cancelled { background: var(--chip); color: var(--muted); border-left-color: var(--faint); }
+      .mixed .cancelled .t { text-decoration: line-through; }
+      .mixed .free { background: color-mix(in srgb, var(--event) 7%, var(--bg)); }
+
+      .legend { display: flex; flex-wrap: wrap; gap: var(--s2) var(--s4); margin-top: var(--s3); font-size: var(--text-sm); color: var(--muted); }
+    </style>
+  </head>
+  <body>
+    <div class="doc">
+      <header>
+        <h1>Event states</h1>
+        <p>
+          Today Dispatch draws <i>maybe</i> as stripes, <i>declined</i> faded and struck through and <i>cancelled</i> hollow with a
+          dashed outline. An invitation you haven't answered looks like one you accepted, and nothing tells
+          <i>free</i> time apart. Below, each option draws the same day at true size: from the top, going, no answer yet,
+          maybe, declined, cancelled and free, as long events on the left and quarter-hour lines on the right.
+        </p>
+        <p>
+          Declined events: Outlook and Apple Calendar take them off the calendar unless you ask (View → Show Declined
+          Events in Apple Calendar), Google keeps them struck through, and Google, Apple, Notion Calendar and Fantastical
+          all have a switch to show or hide them.
+        </p>
+      </header>
+      <div class="options" id="options"></div>
+    </div>
+
+    <template id="day">
+      <div class="frame">
+        <div class="heads"><span></span><span>Long</span><span>15 min</span></div>
+        <div class="grid">
+          <div class="hours"></div>
+          <div class="col long"></div>
+          <div class="col quarter"></div>
+        </div>
+      </div>
+    </template>
+
+    <script>
+      const icons = {
+        needs: '<svg viewBox="0 0 12 12"><circle cx="6" cy="6" r="3.2" fill="currentColor"/></svg>',
+        maybe: '<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M4.2 4.4a1.9 1.9 0 1 1 2.6 1.8c-.5.2-.8.6-.8 1.1v.3"/><circle cx="6" cy="9.6" r=".4" fill="currentColor"/></svg>',
+        declined: '<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M3.5 3.5l5 5M8.5 3.5l-5 5"/></svg>',
+        cancelled: '<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="6" cy="6" r="4.2"/><path d="M3 9L9 3"/></svg>',
+        free: '<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.4"><circle cx="6" cy="6" r="4.2"/></svg>',
+      }
+      // Each state, its event and where it sits: hours from 9:00, how long, in which calendar's colour.
+      const states = [
+        { state: 'going', title: 'Design review', when: '9:00 – 9:45', at: 0, minutes: 45 },
+        { state: 'needs', title: 'Q4 planning', when: '10:00 – 10:45', at: 1, minutes: 45 },
+        { state: 'maybe', title: 'Team offsite sync', when: '11:00 – 11:45', at: 2, minutes: 45 },
+        { state: 'declined', title: 'Vendor demo', when: '12:00 – 12:45', at: 3, minutes: 45 },
+        { state: 'cancelled', title: '1:1 with Jonas', when: '13:00 – 13:45', at: 4, minutes: 45 },
+        { state: 'free', title: 'Focus time', when: '14:00 – 15:00', at: 5, minutes: 60, color: 'green' },
+      ]
+      const options = [
+        { key: 'now', name: 'Today in Dispatch', about: 'For comparison. No answer and free look like going.' },
+        {
+          key: 'google', name: 'A · Google Calendar',
+          about: 'The fill says how sure you are. Help pages agree on these, though one older guide differs.',
+          points: ['No answer: outline only, no fill', 'Maybe: diagonal stripes', 'Declined: struck through, no fill; Settings → Show declined events hides them', 'Cancelled: the organizer deleting it takes it off guests’ calendars'],
+        },
+        {
+          key: 'outlook', name: 'B · Outlook',
+          about: 'The edge on the left says how busy you are, as Microsoft documents it.',
+          points: ['Maybe: a hatched edge (classic Outlook; in new Outlook these patterns take the calendar’s colour)', 'No answer: an invitation sits in the calendar as tentative, so it is drawn as maybe', 'Free: a white edge', 'Declined: taken off the calendar; work accounts can keep them, shown as free', 'Cancelled: stays, with “Canceled:” before the title, until you remove it'],
+        },
+        {
+          key: 'fanta', name: 'C · Marks before the title',
+          about: 'A sketch, from no app I could confirm: every event is drawn the same, and a mark before the title tells its state.', glyphs: true,
+          points: ['Reads at any size, even a quarter-hour line', 'Takes room from the title', 'Marks have to be learned'],
+        },
+        {
+          key: 'notion', name: 'D · Dashed until settled',
+          about: 'A sketch. Only an old guide says Apple once drew unanswered events dashed; Apple’s own help doesn’t.',
+          points: ['No answer: dashed and hollow', 'Maybe: dashed bar, a pale fill and “?”', 'Declined: no fill at all', 'Cancelled: grey and struck'],
+        },
+        {
+          key: 'mixed', name: 'E · Dispatch, mixed', recommended: true,
+          about: 'How full the block is says how sure you are, from Google; a dot says it waits for you.',
+          glyphs: ['needs'],
+          points: ['No answer: hollow, with an accent dot like an unread row; where an event is already a dot (a timed one in the month, the agenda), that dot is hollow instead', 'Maybe: stripes, as now', 'Declined: hollow and pale, struck', 'Cancelled: grey, so its colour no longer reads as a commitment', 'Free: a paler fill'],
+        },
+      ]
+
+      const root = document.getElementById('options')
+      const day = document.getElementById('day')
+      for (const option of options) {
+        const figure = document.createElement('figure')
+        figure.className = option.key + (option.recommended ? ' recommended' : '')
+        figure.append(day.content.cloneNode(true))
+        const hours = figure.querySelector('.hours')
+        hours.innerHTML = [9, 10, 11, 12, 13, 14, 15].map((h, i) => `<span style="top: calc(var(--hour) * ${i} + var(--hour) / 4)">${h}</span>`).join('')
+        for (const s of states) {
+          const glyph = option.glyphs === true || option.glyphs?.includes(s.state) ? icons[s.state] ?? '' : ''
+          const mark = glyph && `<span class="glyph">${glyph}</span>`
+          const cls = `ev ${s.state} ${s.color ?? ''}`
+          const top = `calc(var(--hour) * (${s.at} + 0.25))`
+          figure.querySelector('.long').insertAdjacentHTML('beforeend',
+            `<div class="${cls}" style="top: ${top}; height: calc(var(--hour) * ${s.minutes / 60} - 2px)"><span class="t">${mark}${s.title}</span><span class="w">${s.when}</span></div>`)
+          figure.querySelector('.quarter').insertAdjacentHTML('beforeend',
+            `<div class="${cls} short" style="top: ${top}"><span class="t">${mark}${s.title}</span><span class="w">${s.when.split(' – ')[0]}</span></div>`)
+        }
+        const caption = document.createElement('figcaption')
+        caption.innerHTML = `<b>${option.name}${option.recommended ? '<span class="rec">Recommended</span>' : ''}</b>${option.about}` +
+          (option.points ? `<ul>${option.points.map((p) => `<li>${p}</li>`).join('')}</ul>` : '')
+        figure.append(caption)
+        root.append(figure)
+      }
+    </script>
+  </body>
+</html>

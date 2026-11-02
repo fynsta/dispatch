@@ -322,6 +322,7 @@ export function useTasks({
     dialogs: taskDialogs,
     actions: taskActions,
     calendarTasks,
+    doneHidden,
     taskOf,
     openTasks,
     taskMode,

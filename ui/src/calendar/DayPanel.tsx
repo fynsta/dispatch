@@ -5,14 +5,13 @@ import { addDays, HOUR, isAllDay, movableIn, onDay, sameDay, startOfDay, type Oc
 import { colorOf } from './Calendars'
 import { rangeDraft, slotDraft, writableOf, type Pending } from './eventDrafts'
 import type { EventActions } from './Events'
-import { Hours, useFollow, useOccurrences, useSettled, type CalendarTasks } from './CalendarView'
+import { AllDay, Hours, useFollow, useOccurrences, useSettled, type CalendarTasks } from './CalendarView'
 import { locale, t } from '../i18n'
 import { tasksOnDay } from '../tasks/tasks'
 import { DayTasks } from '../tasks/TasksView'
 import { shown, titled, useKey } from '../keys'
 import { DayColumn } from './DayColumn'
 import { EventDetail } from './EventDetail'
-import { EventName } from './EventName'
 
 /**
  * A day of the calendars beside the mail, where the person panel otherwise is: today, or the day of the invitation being
@@ -25,6 +24,7 @@ export function DayPanel({
   accounts,
   version,
   renamed,
+  declinedHidden,
   actions,
   pending,
   onSettled,
@@ -41,6 +41,8 @@ export function DayPanel({
   version: number
   /** The IDs events made had while their server made them, and those they have now (`renamed` in CalendarView). */
   renamed?: Record<string, string>
+  /** Whether events you declined are left out (`declinedHidden` in CalendarView). */
+  declinedHidden?: boolean
   actions: EventActions
   pending?: Pending | null
   onSettled?: () => void
@@ -58,7 +60,7 @@ export function DayPanel({
   useFollow(renamed, (to) => setOpen((o) => (o && to[o.id] ? { ...o, id: to[o.id] } : o)))
   const from = startOfDay(day)
   const to = addDays(day, 1)
-  const { occurrences } = useOccurrences(from, to, version, renamed)
+  const { occurrences } = useOccurrences(from, to, version, renamed, declinedHidden)
   const byId = useMemo(() => new Map(calendars.map((c) => [c.id, c])), [calendars])
   const colors = (o: Occurrence) => colorOf(byId.get(o.calendar), accounts)
   const list = occurrences ?? []
@@ -94,14 +96,14 @@ export function DayPanel({
         <>
           {!calendars.length && <p className="muted small day-panel-note">{shown(t('No calendars yet: ⌘K → Manage calendars sets them up.'))}</p>}
           {(allDay.length > 0 || (tasks && tasksOnDay(tasks.data?.tasks ?? [], day).length > 0)) && (
-            <div className="all-day">
-              {tasks && <DayTasks day={day} data={tasks.data} accounts={accounts} actions={tasks.actions} onOpen={tasks.onOpen} />}
-              {allDay.map((o) => (
-                <button key={o.id} className="event all-day-event" style={{ '--event': colors(o) } as React.CSSProperties} onClick={() => setOpen(o)}>
-                  <EventName o={o} />
-                </button>
-              ))}
-            </div>
+            <AllDay
+              day={day}
+              occurrences={allDay}
+              colors={colors}
+              selected={null}
+              onOpen={setOpen}
+              extra={tasks && <DayTasks day={day} data={tasks.data} accounts={accounts} actions={tasks.actions} onOpen={tasks.onOpen} />}
+            />
           )}
           <div className="day-panel-hours" ref={hours}>
             <Hours />

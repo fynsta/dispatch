@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
-import { addDays, eventStyle, HOUR, keyOf, layoutDay, minuteOn, minutesOfDay, msOf, sameDay, startOfDay, whenOf, type Occurrence } from './calendar'
+import { addDays, eventStyle, HOUR, keyOf, layoutDay, minuteOn, minutesOfDay, msOf, sameDay, startOfDay, stateOf, whenOf, type Occurrence } from './calendar'
 import type { Pending } from './eventDrafts'
 import { EventName } from './EventName'
 import { t } from '../i18n'
@@ -268,9 +268,7 @@ export function DayColumn({
               className={[
                 'event',
                 o.id === selected && 'selected',
-                o.answer === 'declined' && 'declined',
-                o.answer === 'tentative' && 'tentative',
-                o.status === 'cancelled' && 'cancelled',
+                ...stateOf(o),
                 shownHeight < 30 && 'short',
                 moving?.resize && 'dragging',
                 moving && !moving.resize && !moving.copy && 'dragged-from',

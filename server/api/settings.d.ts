@@ -96,6 +96,8 @@ export type Settings = {
   calendarTasksHidden?: string[]
   /** Whether the calendar leaves out tasks that are done: Settings → Calendars. On unless turned off. */
   calendarDoneHidden?: boolean
+  /** Whether the calendar leaves out events you declined: Settings → Calendars. On unless turned off. */
+  calendarDeclinedHidden?: boolean
   /** Whether Tasks show, in the rail and the palette: Settings → Sections. On unless turned off. */
   tasks?: boolean
   people?: boolean

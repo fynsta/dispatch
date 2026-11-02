@@ -225,36 +225,89 @@
   color: var(--muted);
 }
 
-/* Not going, maybe and called off, each told apart from what is on. */
-.event.declined,
-.agenda-row.declined {
-  opacity: 0.55;
+/*
+ * How full an event is says how sure you are, as Google's calendar draws it: filled when going, striped for maybe,
+ * hollow while it waits for your answer or after you declined; grey once called off, and paler when it leaves you free.
+ * A timed event in the month is a dot and a line, which keeps only its title's look.
+ */
+.event.free:not(.timed) {
+  background: color-mix(in srgb, var(--event) 7%, var(--bg));
+}
+
+.event.unanswered:not(.timed) {
+  background: var(--bg);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--event) 55%, var(--bg));
+}
+
+/* Before the name of an invitation not answered yet, as before an unread row. */
+.event-unanswered {
+  display: inline-block;
+  flex: none;
+  width: 6px;
+  height: 6px;
+  margin-right: 5px;
+  border-radius: 50%;
+  background: var(--accent);
+  vertical-align: 1px;
+}
+
+/* Where an event is already a dot of its calendar's colour, the dot is hollow instead. */
+.month-event.timed.unanswered::before,
+.agenda-row.unanswered .dot {
+  background: transparent;
+  box-shadow: inset 0 0 0 1.5px var(--event);
+}
+
+.month-event.timed .event-unanswered,
+.agenda-row .event-unanswered {
+  display: none;
+}
+
+.event.tentative:not(.timed) {
+  background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--event) 16%, var(--bg)) 0 6px, var(--bg) 6px 12px);
+}
+
+.event.declined {
+  color: var(--faint);
+}
+
+.event.declined:not(.timed) {
+  background: var(--bg);
+  border-left-color: color-mix(in srgb, var(--event) 35%, var(--bg));
+}
+
+.event.declined .event-when {
+  color: var(--faint);
+}
+
+.event.cancelled {
+  color: var(--muted);
+}
+
+.event.cancelled:not(.timed) {
+  background: var(--chip);
+  border-left-color: var(--faint);
 }
 
 .event.declined .event-title,
 .event.cancelled .event-title,
+.all-day-event.declined,
+.all-day-event.cancelled,
 .agenda-row.declined .agenda-what,
 .agenda-row.cancelled .agenda-what {
   text-decoration: line-through;
 }
 
-/* Called off but still in the calendar, as Outlook keeps it: hollow, its outline dashed, until it is removed. */
-.event.cancelled {
-  background: var(--bg);
-  color: var(--muted);
+.event.declined .event-title {
+  font-weight: 500;
 }
 
-.event.cancelled:not(.selected) {
-  outline: 1px dashed color-mix(in srgb, var(--event) 60%, transparent);
-  outline-offset: -1px;
+.agenda-row.declined {
+  opacity: 0.55;
 }
 
 .agenda-row.cancelled {
   color: var(--muted);
-}
-
-.event.tentative {
-  background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--event) 16%, var(--bg)) 0 6px, var(--bg) 6px 12px);
 }
 
 /* The time an invitation asks for, over the day it is on. */
@@ -300,6 +353,8 @@
   position: static;
   width: 100%;
   padding: 1px 6px;
+  flex-direction: row;
+  align-items: center;
 }
 
 /* A month: its weeks share the height, and each day shows what is on it, as much as fits. */
