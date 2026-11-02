@@ -39,7 +39,8 @@ const fetch = vi.fn(async (url, init) => {
     const filter = searchParams.get('$filter')
     const path = pathname.replace('/v1.0/', '').replace('/photo/$value', '') + (filter ? ` where ${filter}` : '') + (searchParams.get('$skip') ? ` skip ${searchParams.get('$skip')}` : '')
     graphRequests.push({ asker, path, select: searchParams.get('$select') })
-    const known = graph[asker]?.[path] ?? (filter || path.startsWith('me/contactFolders') ? { json: { value: [] } } : 404)
+    // A folder's delta it doesn't have is answered as a Graph without delta would, for the folder to be listed whole.
+    const known = graph[asker]?.[path] ?? ((filter || path.startsWith('me/contactFolders')) && !path.endsWith('/delta') ? { json: { value: [] } } : 404)
     if (typeof known === 'number') return new Response(JSON.stringify({ error: { code: 'Failed', message: `Graph answers ${known}.` } }), { status: known })
     if (known.json) return new Response(JSON.stringify(known.json), { headers: { 'content-type': 'application/json' } })
     return new Response(Buffer.from(known.text), { headers: { 'content-type': known.type } })
@@ -105,7 +106,9 @@ describe('pictures from Google', () => {
     expect(asked['people/me/connections'].get('personFields')).toBe('names,emailAddresses,photos,organizations,memberships,metadata,phoneNumbers,addresses,birthdays,urls,biographies')
     expect(asked.contactGroups.get('groupFields')).toBe('name,groupType')
     expect(asked['people/me/connections'].get('pageSize')).toBe('1000')
-    expect(asked.otherContacts.get('readMask')).toBe('names,emailAddresses,photos')
+    expect(asked.otherContacts.get('readMask')).toBe('names,emailAddresses,photos,metadata')
+    // Each with a sync token to come, to ask only what changed next.
+    expect(asked['people/me/connections'].get('requestSyncToken')).toBe('true')
     expect(asked.otherContacts.getAll('sources')).toEqual(['READ_SOURCE_TYPE_CONTACT', 'READ_SOURCE_TYPE_PROFILE'])
   })
 
@@ -519,7 +522,8 @@ describe('Outlook contacts', () => {
     })
     expect(await profileOf('tom@becker.test')).toEqual({ name: 'Tom Becker' })
     expect(oauth.accessToken).toHaveBeenCalledWith(me, CONTACTS_SCOPE)
-    expect(graphRequests[0].select).toBe(`id,displayName,emailAddresses,companyName,jobTitle,department,lastModifiedDateTime,${OUTLOOK_DETAILS}`)
+    // First what folder its contacts are in, for Graph's delta, then them.
+    expect(graphRequests.map((r) => r.select).slice(0, 2)).toEqual(['parentFolderId', `id,displayName,emailAddresses,companyName,jobTitle,department,lastModifiedDateTime,${OUTLOOK_DETAILS}`])
   })
 
   it('reads what a contact holds besides, a birthday on the day Outlook meant, and keeps those without an address who have a birthday', async () => {

@@ -17,7 +17,8 @@ import { t } from '../words.ts'
  * Address books beside the accounts' own contacts: CardDAV ones (iCloud, Fastmail, Nextcloud…), whose people count as saved
  * contacts as Google's and Outlook's do, and company LDAP directories, searched as recipients are typed and People is
  * filtered, and asked who has an address for the person panel. pictures.js asks here as it asks Google and Microsoft.
- * A CardDAV book is read whole and kept for hours, as Google's contacts are; what a directory answered, for an hour.
+ * A CardDAV book is read whole once, then asked each minute what changed, as Google's contacts are; what a directory
+ * answered is kept for an hour.
  */
 
 // The books: [{ id, kind: 'carddav' | 'ldap', name, url (a CardDAV book's home, an LDAP directory's server), username,
@@ -34,11 +35,12 @@ export type Found = NonNullable<Awaited<ReturnType<typeof ldap.lookup>>>
 export const addressBooks = (): Book[] => readData('address-books.json', [])
 export const saveAddressBooks = (list: Book[]) => writeData('address-books.json', list)
 
-const FRESH = 6 * 3600_000
+const FRESH = 60_000
 const RETRY = 10 * 60_000
 const LOOKUP = 3600_000
 
 const read: Map<string, { value: Promise<BookContents>; until?: number }> = new Map() // CardDAV book id → { value: Promise<{ books, contacts }>, until }
+const last: Map<string, BookContents> = new Map() // CardDAV book id → what it held when last read, with what to ask only the changes since
 const status: Map<string, { count?: number; writable?: boolean; error?: string; checked: string }> = new Map() // book id → { count, error, checked }
 const looked: Map<string, { value: Promise<Found | undefined>; until: number }> = new Map() // `${book id} ${address}` → { value: Promise, until }
 
@@ -103,6 +105,7 @@ export function remove(id: string) {
   saveAddressBooks(addressBooks().filter((b) => b.id !== id))
   removeSecret(id)
   forget(id)
+  last.delete(id)
   status.delete(id)
 }
 
@@ -132,15 +135,19 @@ function forget(id: string) {
   for (const key of grouped.keys()) if (key.split(' ')[0] === id) grouped.delete(key)
 }
 
-/** A CardDAV book's address books and people, kept for hours; none for minutes when it can't be read. */
+/**
+ * A CardDAV book's address books and people, asked each minute only what changed since it was last read (carddav.js);
+ * what was read last, or none, for minutes when it can't be read.
+ */
 function contactsOf(book: Book) {
   const entry = read.get(book.id)
   if (entry && (!entry.until || entry.until > Date.now())) return entry.value
   const failures = `address book ${book.id}`
   const fresh: { value: Promise<BookContents>; until?: number } = {
-    value: carddav.contacts(book).then(
+    value: carddav.contacts(book, last.get(book.id)?.read).then(
       (value) => {
         fresh.until = Date.now() + FRESH
+        last.set(book.id, value)
         status.set(book.id, { count: new Set(value.contacts.flatMap((c) => c.addresses)).size, writable: value.books.some((b) => b.writable), checked: new Date().toISOString() })
         if (log.recovered(failures)) log.info('address books: working again', { book: book.id })
         return value
@@ -149,7 +156,7 @@ function contactsOf(book: Book) {
         fresh.until = Date.now() + RETRY
         status.set(book.id, { checked: new Date().toISOString(), error: error.message })
         log.failing(failures, 'address books: could not read one', { book: book.id, error })
-        return { books: [], contacts: [], groups: [] }
+        return last.get(book.id) ?? { books: [], contacts: [], groups: [], read: new Map() }
       },
     ),
   }

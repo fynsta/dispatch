@@ -15,7 +15,7 @@ const providers = vi.hoisted(() => ({
 vi.mock('./save-contact.ts', () => providers)
 // What the accounts hold now, read again where a copy changed; `records` until a test says otherwise.
 const read = vi.hoisted(() => ({ records: null as unknown[] | null, forget: vi.fn() }))
-vi.mock('./pictures.ts', () => ({ savedRecords: vi.fn(async () => read.records), forget: read.forget }))
+vi.mock('./pictures.ts', () => ({ savedRecords: vi.fn(async () => read.records), readSoon: read.forget }))
 vi.mock('./addressbooks.ts', () => ({ refresh: vi.fn(async () => {}) }))
 
 let done: any[]

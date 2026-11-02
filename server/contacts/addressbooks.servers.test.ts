@@ -200,6 +200,29 @@ describe('CardDAV', () => {
     expect(await duplicates()).toEqual([])
   })
 
+  it('asks the book only what changed since it was read, and has what another app added, changed and deleted', async () => {
+    const path = await makeBook('Contacts')
+    await put(path, 'a', card('a', 'Anna Weber', 'anna@acme.de'))
+    await put(path, 'b', card('b', 'Ben', 'ben@example.com'))
+    const book = await books.add({ kind: 'carddav', url: CARDDAV, username: user, password: PASSWORD })
+    await put(path, 'c', card('c', 'Clara', 'clara@example.com'))
+    await put(path, 'a', card('a', 'Anna Schmidt', 'anna@acme.de'))
+    expect((await dav(`${path}b.vcf`, 'DELETE')).ok).toBe(true)
+    const asked: string[] = []
+    const real = globalThis.fetch
+    vi.stubGlobal('fetch', (url, init) => (asked.push(`${init?.method ?? 'GET'} ${String(init?.body ?? '').match(/sync-collection|addressbook-multiget/)?.[0] ?? ''}`), real(url, init)))
+    try {
+      await books.refresh(book.id)
+      const saved = await savedContacts()
+      expect([...saved.keys()].sort()).toEqual(['anna@acme.de', 'clara@example.com'])
+      expect(saved.get('anna@acme.de').name).toBe('Anna Schmidt')
+      // A sync-collection, then the two cards it named, not the whole book.
+      expect(asked.filter((a) => a.startsWith('REPORT'))).toEqual(['REPORT sync-collection', 'REPORT addressbook-multiget'])
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
   it('reads a book again, and says what went wrong when it can’t', async () => {
     const path = await makeBook('Contacts')
     const book = await books.add({ kind: 'carddav', url: CARDDAV, username: user, password: PASSWORD })
@@ -208,7 +231,8 @@ describe('CardDAV', () => {
     // The server moved away meanwhile.
     saveAddressBooks(addressBooks().map((b) => ({ ...b, url: 'http://localhost:1/' })))
     expect(await books.refresh(book.id)).toMatchObject({ error: 'Could not reach localhost:1.' })
-    expect((await savedContacts()).has('dana@example.com')).toBe(false)
+    // What it held when last read stands in meanwhile, as an account's contacts do.
+    expect((await savedContacts()).has('dana@example.com')).toBe(true)
   })
 })
 

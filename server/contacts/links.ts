@@ -3,7 +3,7 @@ import * as log from '../log.ts'
 import { settings, updateSettings } from '../settings.ts'
 import { applied, contentOf, editsOf, fingerprint, recordId, unchanged } from './duplicates.ts'
 import type { Content, ContactRecord, Edits, Where } from './duplicates.ts'
-import { forget, savedRecords } from './pictures.ts'
+import { readSoon, savedRecords } from './pictures.ts'
 import * as addressBooks from './addressbooks.ts'
 import { contactPicture, lineOf, mayChange, nameOf } from './save-contact.ts'
 import { say, told, wait, waitingOf } from './writing.ts'
@@ -18,8 +18,8 @@ import { t } from '../words.ts'
  * written, never what was written, as a provider keeps some of it in its own way.
  */
 
-/** How often the linked copies are compared; the accounts' lists themselves are read again each quarter hour (pictures.ts). */
-const EVERY = 5 * 60_000
+/** How often the linked copies are compared, as often as the accounts are asked what changed (pictures.ts). */
+const EVERY = 60_000
 /** A copy missing from this many reads in a row was deleted, and leaves its link. */
 const GONE = 3
 
@@ -131,9 +131,9 @@ async function compare(given?: ContactRecord[]) {
   if (wrote) told()
 }
 
-/** Forgets what was read of the accounts and address books `places` are in, so the next read is fresh. */
+/** Has the accounts and address books `places` are in asked again for what changed, so the next read is fresh. */
 async function readAgain(places: Where[]) {
-  for (const account of new Set(places.flatMap((p) => p.account ?? []))) forget(account)
+  for (const account of new Set(places.flatMap((p) => p.account ?? []))) readSoon(account)
   await Promise.all([...new Set(places.flatMap((p) => p.book ?? []))].map((book) => addressBooks.refresh(book).catch(() => {})))
 }
 

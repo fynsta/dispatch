@@ -11,6 +11,7 @@ import type { Photo } from './vcard.ts'
 import { recordId } from './duplicates.ts'
 import type { ContactRecord, Where } from './duplicates.ts'
 import { noDetails } from './details.ts'
+import { expired, forgetChanges, googleList, graphDelta } from './changes.ts'
 import type { ContactDetails } from './details.ts'
 import { GOOGLE_DETAILS, googleDetails, OUTLOOK_DETAILS, outlookDetails } from './contactfields.ts'
 import type { GoogleDetails } from './contactfields.ts'
@@ -24,17 +25,17 @@ import type { GoogleDetails } from './contactfields.ts'
 //   only with a token for ProfilePhoto.Read.All, and titles and departments with one for User.Read.All, which signing in
 //   doesn't ask for, so the admin approval that mail needs never depends on them: an admin allows them apart, and until then
 //   everyone keeps their initials, and colleagues their domain.
-//   Its own Outlook contacts, read whole like Google's once the account allows Contacts.Read, which people may allow
+//   Its own Outlook contacts, read as Google's are once the account allows Contacts.Read, which people may allow
 //   themselves: their names, other addresses and organisations, for People and the person panel, from every contact
 //   folder, as Outlook lists them all under Your contacts.
 // - Address books (addressbooks.js): the people in CardDAV books, with their pictures, and who a company's LDAP directory says
 //   someone is, with the picture it keeps.
 // Shared mailboxes ask nothing of their own: the account they were added through has the contacts and colleagues.
 // Password accounts have none to offer but those. What is found is kept for hours, what failed for minutes; an account's
-// list of contacts is read again after a quarter of an hour, so one saved in Google or Outlook shows soon, the last list
-// standing in meanwhile.
+// list of contacts is read whole once, then asked each minute only what changed (changes.ts), so one saved or changed in
+// Google or Outlook shows soon, the last list standing in meanwhile.
 const FRESH = 6 * 3600_000
-const LIST_FRESH = 15 * 60_000
+const LIST_FRESH = 60_000
 const RETRY = 10 * 60_000
 const PEOPLE = 'https://people.googleapis.com/v1/'
 const GRAPH = 'https://graph.microsoft.com/v1.0/'
@@ -205,12 +206,19 @@ export async function readContactsAgain(account: Account) {
   return (await accountContacts()).find((c) => c.account === account.id) as import('../api/people.js').AccountContacts
 }
 
+/** Has the account's contacts asked again at their next read, for what changed since. */
+export function readSoon(accountId: string) {
+  for (const key of kept.keys()) if (/^(google|outlook) /.test(key) && key.split(' ')[1] === accountId) kept.delete(key)
+}
+
 /**
- * Drops what is known of the account's pictures, after it signs in again or goes.
+ * Drops what is known of the account's pictures, after it signs in again or goes, and what was read of its contacts, so
+ * they are read whole next.
  */
 export function forget(accountId: string) {
   for (const key of kept.keys()) if (key.split(' ')[1] === accountId) kept.delete(key)
   read.delete(accountId)
+  forgetChanges(accountId)
 }
 onForget(forget)
 
@@ -270,8 +278,10 @@ async function contacts(account: Account): Promise<GooglePeople> {
     const body = await response.json().catch(() => ({}))
     if (response.ok) return body
     const scope = body.error?.details?.some((d: { reason?: string }) => d.reason === 'ACCESS_TOKEN_SCOPE_INSUFFICIENT')
-    throw Object.assign(new Error(body.error?.message ?? t('{name} answered {status}.', { name: 'Google', status: response.status })), { scope })
+    throw Object.assign(new Error(body.error?.message ?? t('{name} answered {status}.', { name: 'Google', status: response.status })), { scope, expired: expired(body) })
   }
+  // A list of people, read whole the first time and then only what changed (changes.ts).
+  const changed = (path: string, params: string[][], field: string) => googleList(account.id, path, field, (more) => get(path, [...params, ...more]))
   const all: (path: string, params: string[][], field: string) => Promise<any[]> = async (path, params, field): Promise<any[]> => {
     const people = []
     let pageToken: string | undefined
@@ -327,7 +337,7 @@ async function contacts(account: Account): Promise<GooglePeople> {
   // The account's labels, and who is in each: the first address of each contact in it, with their name.
   const groups: Label[] = []
   try {
-    const connections: GooglePerson[] = await all('people/me/connections', [['personFields', `${fields},memberships,metadata,${GOOGLE_DETAILS}`]], 'connections')
+    const connections: GooglePerson[] = await changed('people/me/connections', [['personFields', `${fields},memberships,metadata,${GOOGLE_DETAILS}`]], 'connections')
     for (const person of connections) add(person, true)
     const labels: { resourceName: string; name: string; formattedName?: string }[] = (await all('contactGroups', [['groupFields', 'name,groupType']], 'contactGroups')).filter((g) => g.groupType === 'USER_CONTACT_GROUP')
     for (const label of labels) {
@@ -339,7 +349,7 @@ async function contacts(account: Account): Promise<GooglePeople> {
     }
     // With the profile as a source too, other contacts carry the picture of the person's Google profile.
     const sources = [['sources', 'READ_SOURCE_TYPE_CONTACT'], ['sources', 'READ_SOURCE_TYPE_PROFILE']]
-    for (const person of await all('otherContacts', [['readMask', 'names,emailAddresses,photos'], ...sources], 'otherContacts')) add(person)
+    for (const person of await changed('otherContacts', [['readMask', 'names,emailAddresses,photos,metadata'], ...sources], 'otherContacts')) add(person)
   } catch (error) {
     // Signed in before Dispatch asked for contacts, or with them unticked: the account's own picture is all there is.
     if (!((error as { scope?: boolean }).scope)) throw error
@@ -443,25 +453,37 @@ async function graphPicture(account: Account, address: string): Promise<Photo | 
 async function graphContacts(account: Account): Promise<OutlookPeople> {
   const token = await accessToken(account, CONTACTS_SCOPE)
   // Graph answers in JSON of its own.
+  const page: (url: string) => Promise<any> = async (url): Promise<any> => {
+    const response = await fetch(url, { headers: { authorization: `Bearer ${token}`, prefer: 'odata.maxpagesize=500' } })
+    const body = await response.json().catch(() => ({}))
+    if (!response.ok) throw Object.assign(new Error(body.error?.message ?? t('{name} answered {status}.', { name: 'Microsoft', status: response.status })), { status: response.status })
+    return body
+  }
   const all: (path: string) => Promise<any[]> = async (path): Promise<any[]> => {
     const found = []
-    let url = `${GRAPH}${path}`
-    while (url) {
-      const response = await fetch(url, { headers: { authorization: `Bearer ${token}` } })
-      const body = await response.json().catch(() => ({}))
-      if (!response.ok) throw new Error(body.error?.message ?? t('{name} answered {status}.', { name: 'Microsoft', status: response.status }))
+    for (let url = `${GRAPH}${path}`; url; ) {
+      const body = await page(url)
       found.push(...(body.value ?? []))
       url = body['@odata.nextLink']
     }
     return found
   }
-  const select = `$select=id,displayName,emailAddresses,companyName,jobTitle,department,lastModifiedDateTime,${OUTLOOK_DETAILS}&$top=500`
-  const contacts = await all(`me/contacts?${select}`)
+  const fields = `id,displayName,emailAddresses,companyName,jobTitle,department,lastModifiedDateTime,${OUTLOOK_DETAILS}`
+  // A folder's contacts by Graph's delta, only what changed after the first time (changes.ts); listed whole where Graph
+  // doesn't answer it.
+  const inFolder = (id: string) =>
+    graphDelta(account.id, id, `${GRAPH}me/contactFolders/${encodeURIComponent(id)}/contacts/delta?$select=${fields}`, page).catch((error) => {
+      if ([400, 404, 405, 501].includes(error.status)) return all(`me/contactFolders/${encodeURIComponent(id)}/contacts?$select=${fields}&$top=500`)
+      throw error
+    })
+  // Graph's delta goes by folder: the Contacts folder's ID is what its contacts say they are in; without one it is
+  // listed whole, which for a folder without contacts is little.
+  const home = (await page(`${GRAPH}me/contacts?$select=parentFolderId&$top=1`)).value?.[0]?.parentFolderId
+  const contacts = home ? await inFolder(home) : await all(`me/contacts?$select=${fields}&$top=500`)
   const folders = await all('me/contactFolders?$select=id&$top=100')
   for (let i = 0; i < folders.length; i++) {
-    const id = encodeURIComponent(folders[i].id)
-    contacts.push(...(await all(`me/contactFolders/${id}/contacts?${select}`)))
-    folders.push(...(await all(`me/contactFolders/${id}/childFolders?$select=id&$top=100`)))
+    contacts.push(...(await inFolder(folders[i].id)))
+    folders.push(...(await all(`me/contactFolders/${encodeURIComponent(folders[i].id)}/childFolders?$select=id&$top=100`)))
   }
   const profiles: Map<string, Profile> = new Map()
   const unaddressed: Unaddressed[] = []

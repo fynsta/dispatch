@@ -83,7 +83,9 @@ Server and UI have a folder per area, under `server/` and `ui/src/`:
   blocking, saving, editing and groups for their accounts, behind what the windows show at once. `person.ts` says who
   someone is and whom you owe an answer; `save-contact.ts` writes contacts and Google's labels, `vcard.ts` CardDAV's
   cards. `zones.ts` is where someone seems to be, the best guess from what Dispatch learns of them (`learnt-zones.ts` keeps what Exchange and invitations say), for their time in the event editor and the person panel. `details.ts` is what a contact holds besides (phone numbers, postal addresses, birthday, websites, a note) and
-  its rules, for the server and the UI alike; `contactfields.ts` reads and writes them as Google and Outlook keep them.
+  its rules, for the server and the UI alike; `contactfields.ts` reads and writes them as Google and Outlook keep them,
+  and `changes.ts` asks Google and Graph only what changed in an account's contacts since they were read (CardDAV's
+  sync-collection is `carddav.ts`'s).
   `duplicates.ts` says which saved contacts are one person, what merging them keeps and what it does in each account
   (merged within one, kept in sync between them), for both sides too; `merge.ts` lists them and queues the merge, held a
   few seconds for Undo; `links.ts` keeps the copies a merge left in several accounts in sync from then on. In the UI, `app/usePeople.tsx` holds People's state and keys, `app/useGroups.ts` what changes groups, and `people/` the
