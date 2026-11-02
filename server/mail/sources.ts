@@ -9,6 +9,7 @@ import * as feeds from '../feeds/feeds.ts'
 import { addressesOf } from '../accounts/identities.ts'
 import { actionOf } from './actions.ts'
 import { codeOf } from './codes.ts'
+import { headerIn, headOf } from './mime.ts'
 import { flightsIn, spanned } from '../bookings/flights.ts'
 import { withChanges } from '../bookings/flightChanges.ts'
 import { hotelsIn } from '../bookings/hotels.ts'
@@ -750,11 +751,7 @@ export function filesOf(parsed: Pick<Parsed, 'attachments'>, invite: unknown, bo
 export function attachmentName(a: Pick<import('mailparser').Attachment, 'filename' | 'contentType' | 'content'>, index: number) {
   if (a.filename) return a.filename
   if (/^message\/rfc822$/i.test(a.contentType) && a.content) {
-    const head = a.content
-      .toString('utf8')
-      .split(/\r?\n\r?\n/)[0]
-      .replace(/\r?\n[ \t]+/g, ' ')
-    const subject = head.match(/^subject:[ \t]*(.*)$/im)?.[1]
+    const subject = headerIn(headOf(a.content.toString('utf8')), 'subject')
     return fileName(subject && libmime.decodeWords(subject), 'eml')
   }
   return `attachment-${index + 1}`

@@ -6,6 +6,7 @@ import addressparser from 'nodemailer/lib/addressparser'
 import { getDomain, parse } from 'tldts'
 import type { Account } from '../accounts/accounts.ts'
 import { domainOf } from '../mail/addresses.ts'
+import { headerIn, headOf } from '../mail/mime.ts'
 import { givesPassword, isLocked } from './protect.ts'
 import { popularDomains, topCount } from './data/domain-data.js'
 import { labelOf, related, siteOf } from './domains.ts'
@@ -208,9 +209,8 @@ export function forwardedSenders(parsed: ParsedMail) {
   }
   for (const a of parsed.attachments ?? []) {
     if (a.contentType !== 'message/rfc822' || !a.content) continue
-    const head = a.content.toString('utf8').split(/\r?\n\r?\n/)[0].replace(/\r?\n[ \t]+/g, ' ')
-    const from = head.match(/^from:[ \t]*(.*)$/im)
-    if (from) add(libmime.decodeWords(from[1]), true)
+    const from = headerIn(headOf(a.content.toString('utf8')), 'from')
+    if (from !== undefined) add(libmime.decodeWords(from), true)
   }
   return found
 }

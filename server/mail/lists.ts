@@ -3,8 +3,9 @@
  * posting address, or NO for lists that take no mail (announcements).
  */
 
-/** A header's value from raw header text, with folded lines joined. */
-const valueIn: (headers: string, name: string) => string = (headers, name): string => headers.replace(/\r?\n[ \t]+/g, ' ').match(new RegExp(`^${name}:(.*)$`, 'im'))?.[1].trim() ?? ''
+import { headerIn } from './mime.ts'
+
+const valueIn = (headers: string, name: string) => headerIn(headers, name) ?? ''
 
 /** The lower-cased List-Id identifier: the text in <>, or the whole value when the list leaves out the brackets. */
 export function listIdOf(headers: string) {

@@ -47,7 +47,8 @@ Server and UI have a folder per area, under `server/` and `ui/src/`:
   message booked which event is kept once found, in `calendar/links.ts`, with a stay's times to check in and out, which
   the views draw as well (`withStayTimes` in `ui/src/calendar/calendar.ts`).
   `languages.ts` detects the mail's languages and selects the fallback patterns in `vocabulary.ts`; `dates.ts` supplies
-  locale month names. `quoting.ts` shares quote boundaries between the reader, drafts and AI; `forwarded.ts` finds the mail a forward passes on and its header, which the reader shows as a card (`ui/src/mail/forwards.tsx`); `addresses.ts` what an
+  locale month names. `quoting.ts` shares quote boundaries between the reader, drafts and AI; `forwarded.ts` finds the mail a forward passes on and its header, which the reader shows as a card (`ui/src/mail/forwards.tsx`); `mime.ts` reads raw headers and parts, for import,
+  lists and signing alike; `addresses.ts` what an
   address is and what it says (its domain, no-reply, free mail), for the server and every field in the window that takes
   one; `foldernames.ts` what folders are called (by role, Exchange's own) and may be called, for both sides.
   `backup.ts` and `export.ts` write the account's mail, and with it `calendar/export.ts`'s calendars and the address books'

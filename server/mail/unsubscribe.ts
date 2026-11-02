@@ -1,13 +1,14 @@
 import { request } from 'node:https'
 import * as log from '../log.ts'
 import { pointsInside, publicLookup } from '../public-only.ts'
+import { headerIn, unfold } from './mime.ts'
 import * as smtp from './send.ts'
 import { t } from '../words.ts'
 
 /** The unsubscribe methods in a message's List-Unsubscribe headers: https URL, mailto, and RFC 8058 one-click support. */
 export function offers(headers: string) {
-  const unfolded = headers.replace(/\r?\n[ \t]+/g, ' ')
-  const uris = [...(unfolded.match(/^list-unsubscribe:(.*)$/im)?.[1] ?? '').matchAll(/<([^>]+)>/g)].map((m) => m[1].trim())
+  const unfolded = unfold(headers)
+  const uris = [...(headerIn(headers, 'list-unsubscribe') ?? '').matchAll(/<([^>]+)>/g)].map((m) => m[1].trim())
   return {
     url: uris.find((u) => /^https?:\/\//i.test(u)),
     mailto: uris.find((u) => /^mailto:/i.test(u)),

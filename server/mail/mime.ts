@@ -1,7 +1,23 @@
 /**
- * MIME helpers for signing and encryption. What gets signed or encrypted is a part's content (its Content-* headers
- * plus its body) byte for byte; the message's other headers stay outside.
+ * Raw MIME: a message's headers as written, before or without mailparser, and its parts for signing and encryption.
+ * What gets signed or encrypted is a part's content (its Content-* headers plus its body) byte for byte; the message's
+ * other headers stay outside.
  */
+
+/** Header text with folded continuation lines joined into one line each. */
+export const unfold = (text: string) => text.replace(/\r?\n[ \t]+/g, ' ')
+
+/** The headers of a raw message as text: everything before the first blank line. */
+export const headOf = (raw: string) => raw.split(/\r?\n\r?\n/)[0]
+
+/** The first value of the header `name` in raw header text, unfolded and trimmed; undefined when there is none. */
+export const headerIn = (headers: string, name: string) => new RegExp(`^${name}:[ \\t]*(.*)$`, 'im').exec(unfold(headers))?.[1].trim()
+
+/** The message with every line ending CRLF, as IMAP expects. */
+export const crlf = (raw: Buffer) => Buffer.from(raw.toString('latin1').replace(/\r?\n/g, '\r\n'), 'latin1')
+
+/** Content with bare-LF line endings converted to CRLF; some clients sign or encrypt with LF only. Content with CRLF already is left byte for byte. */
+export const crlfWhereBare = (buffer: Buffer) => (buffer.includes('\r\n') ? buffer : crlf(buffer))
 
 /** Splits a message or MIME part at the end of its headers into header lines (folded continuations joined with CRLF) and body. */
 export function entity(raw: Buffer) {
@@ -16,10 +32,9 @@ export function entity(raw: Buffer) {
 }
 
 export const nameOf = (line: string) => line.slice(0, line.indexOf(':')).trim().toLowerCase()
-export const valueOf = (headers: string[], name: string) => {
-  const line = headers.find((l) => nameOf(l) === name)
-  return line ? line.slice(line.indexOf(':') + 1).replace(/\r\n[ \t]+/g, ' ').trim() : ''
-}
+/** The values of every header line (as `entity` gives them) named `name`, unfolded and trimmed. */
+export const valuesOf = (headers: string[], name: string) => headers.filter((l) => nameOf(l) === name).map((l) => unfold(l.slice(l.indexOf(':') + 1)).trim())
+export const valueOf = (headers: string[], name: string) => valuesOf(headers, name)[0] ?? ''
 export const isContent = (line: string) => nameOf(line).startsWith('content-')
 
 /** A part's body with its base64 transfer encoding undone. */
@@ -28,12 +43,9 @@ export function decoded(headers: string[], body: Buffer) {
   return encoding === 'base64' ? Buffer.from(body.toString('latin1').replace(/[^A-Za-z0-9+/=]/g, ''), 'base64') : body
 }
 
-/** Converts bare-LF line endings to CRLF; some clients encrypt or sign content with LF only. */
-export const crlf = (buffer: Buffer) => (buffer.includes('\r\n') ? buffer : Buffer.from(buffer.toString('latin1').replace(/\n/g, '\r\n'), 'latin1'))
-
 /** Replaces the message's Content-* headers and body with those of `inner`, keeping its other headers. */
 export function withContent(headers: string[], inner: Buffer) {
-  const { headers: innerHeaders, body } = entity(crlf(inner))
+  const { headers: innerHeaders, body } = entity(crlfWhereBare(inner))
   const head = [...headers.filter((l) => !isContent(l)), ...innerHeaders.filter(isContent)]
   return Buffer.concat([Buffer.from(`${head.join('\r\n')}\r\n\r\n`, 'latin1'), body])
 }
@@ -69,7 +81,7 @@ export function partsOf(body: Buffer, boundary: string) {
 
 /** Normalizes `raw` to CRLF and splits it into `outer` (non-Content headers) and `content` (Content-* headers plus body). */
 export function contentOf(raw: Buffer | string) {
-  const { headers, body } = entity(Buffer.from(raw.toString('latin1').replace(/\r?\n/g, '\r\n'), 'latin1'))
+  const { headers, body } = entity(crlf(typeof raw === 'string' ? Buffer.from(raw, 'latin1') : raw))
   return { outer: headers.filter((l) => !isContent(l)), content: Buffer.concat([Buffer.from(`${headers.filter(isContent).join('\r\n')}\r\n\r\n`, 'latin1'), body]) }
 }
 

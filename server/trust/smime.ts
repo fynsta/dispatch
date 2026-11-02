@@ -14,7 +14,7 @@ import { parseHeaderValue } from 'nodemailer/lib/mime-funcs'
 import * as pkijs from 'pkijs'
 import type { Security } from '../api/trust.js'
 import * as keychain from './keychain.ts'
-import { contentOf, decoded, entity, signedParts, valueOf, withContent } from './mime.ts'
+import { contentOf, decoded, entity, signedParts, valueOf, withContent } from '../mail/mime.ts'
 import { computer } from '../system.ts'
 import { language, t } from '../words.ts'
 

@@ -7,6 +7,7 @@ import { woken } from './woken.ts'
 import * as cache from './cache.ts'
 import { keysOf, learn, learnGossip, learnKey, learnKeyFiles } from '../trust/keys.ts'
 import { listIdOf } from './lists.ts'
+import { headerIn } from './mime.ts'
 import * as pgp from '../trust/pgp.ts'
 import { originOf } from './forwarded.ts'
 import { previewOf } from './preview.ts'
@@ -39,8 +40,7 @@ export type Image = { cid: string; type: string; data: Buffer }
 export const BODY_MOST = 64 * 1024
 
 export function references(m: Pick<Fetched, 'headers'>) {
-  const header = m.headers?.toString().match(/^references:(.*(?:\r?\n[ \t].*)*)/im)?.[1] ?? ''
-  return header.match(/<[^<>\s]+>/g) ?? []
+  return headerIn(m.headers?.toString() ?? '', 'references')?.match(/<[^<>\s]+>/g) ?? []
 }
 
 export const HTML_MOST = 1024 * 1024 // maximum encoded HTML size the cache stores per message

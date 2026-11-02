@@ -13,6 +13,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { pipeline } from 'node:stream/promises'
 import { archiveKind, archiveMessages } from './archives.ts'
+import { crlf, headerIn } from './mime.ts'
 import { t } from '../words.ts'
 
 const NL = 10
@@ -156,11 +157,6 @@ async function* mbox(head: Buffer, rest: AsyncIterable<Uint8Array> | Uint8Array[
 const CRLF = Buffer.from('\r\n')
 const eolLength = (bytes: Buffer) => (bytes.at(-1) !== NL ? 0 : bytes.at(-2) === 13 ? 2 : 1)
 
-/** The message with all line endings converted to CRLF, as IMAP expects. */
-export function crlf(raw: Buffer) {
-  return Buffer.from(raw.toString('latin1').replace(/\r?\n/g, '\r\n'), 'latin1')
-}
-
 // Gmail's system labels under the names Google Takeout uses.
 const TAKEOUT_NAMES: Record<string, string> = { '\\Inbox': 'Inbox', '\\Sent': 'Sent', '\\Important': 'Important', '\\Starred': 'Starred', '\\Draft': 'Drafts', '\\Drafts': 'Drafts' }
 
@@ -190,8 +186,8 @@ export function withTakeoutLabels(raw: Buffer, labels: string[]) {
  */
 function described(raw: Buffer, fromLine = ''): FileMessage {
   const end = raw.indexOf('\r\n\r\n')
-  const headers = raw.toString('latin1', 0, end === -1 ? raw.length : end).replace(/\r\n[ \t]+/g, ' ')
-  const header = (name: string) => new RegExp(`^${name}:[ \\t]*(.*)$`, 'im').exec(headers)?.[1].trim()
+  const headers = raw.toString('latin1', 0, end === -1 ? raw.length : end)
+  const header = (name: string) => headerIn(headers, name)
   let seen = true
   let flagged = false
   let deleted = false

@@ -3,7 +3,7 @@ import libqp from 'libqp'
 import addressparser from 'nodemailer/lib/addressparser'
 import { parseHeaderValue } from 'nodemailer/lib/mime-funcs'
 import * as openpgp from 'openpgp'
-import { contentOf, crlf as crlfBytes, decoded, entity, nameOf, partsOf, signedParts, valueOf, withContent } from './mime.ts'
+import { contentOf, crlfWhereBare, decoded, entity, partsOf, signedParts, valueOf, valuesOf, withContent } from '../mail/mime.ts'
 import { t } from '../words.ts'
 
 /**
@@ -127,8 +127,7 @@ export const gossipHeader = (address: string, armored: string) => keyHeader(addr
 
 /** The { address, key } pairs from the Autocrypt-Gossip headers among `headers`, skipping unreadable ones. */
 async function gossipOf(headers: string[]) {
-  const lines = headers.filter((l) => nameOf(l) === 'autocrypt-gossip').map((l) => l.slice(l.indexOf(':') + 1).replace(/\r\n[ \t]+/g, ' ').trim())
-  const found = await Promise.all(lines.map((line) => autocryptOf(line).catch(() => null)))
+  const found = await Promise.all(valuesOf(headers, 'autocrypt-gossip').map((line) => autocryptOf(line).catch(() => null)))
   return found.filter((g) => g !== null)
 }
 
@@ -224,7 +223,7 @@ export async function open(source: Buffer, { keys = [], keysFor = () => [] }: { 
       const opened = await decrypt(decoded(partHeaders, partBody).toString('latin1'), 'binary')
       security.encrypted = opened.content ? { ok: true } : { ok: false, problem: opened.problem }
       if (!opened.content) break
-      gossip = await gossipOf(entity(crlfBytes(Buffer.from(opened.content))).headers)
+      gossip = await gossipOf(entity(crlfWhereBare(Buffer.from(opened.content))).headers)
       raw = withContent(headers, Buffer.from(opened.content))
     } else if (kind === 'multipart/signed' && /pgp-signature/i.test(type.params.protocol ?? '')) {
       const parts = type.params.boundary && signedParts(body, type.params.boundary)
