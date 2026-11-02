@@ -1,6 +1,6 @@
 // Live sync: Jonas is in Gmail and in Outlook. Synced once from the banner, the two are linked. Then Gmail gets his new
-// title on the web and Outlook his new number on the phone; once Dispatch reads Outlook's contacts again (every quarter
-// hour, or now with Read again), each copy is given the other's change, field by field. Stop syncing, in the panel, ends
+// title on the web and Outlook his new number on the phone; once Dispatch asks Outlook what changed (every minute, or now
+// with Read again), each copy is given the other's change, field by field. Stop syncing, in the panel, ends
 // it. Run with PROVIDERS=1.
 async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, contactChanged }) => {
   const seen = []
@@ -39,7 +39,7 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, contactChanged }
   seen.push(`web: ${JSON.stringify(await contactChanged({ account: 'mila@gmail.com', email: 'jonas@northwind.test', title: 'Head of Sales' }))}`)
   await say('…and Outlook on the phone his new number', 2200)
   seen.push(`phone: ${JSON.stringify(await contactChanged({ account: 'mila@fieldwork.de', email: 'jonas@northwind.test', mobile: '+49 151 7778889' }))}`)
-  await say('Dispatch reads Outlook’s contacts every quarter hour; Read again does it now', 2800)
+  await say('Dispatch asks each account every minute what changed; Read again asks now', 2800)
   await key('⌘K', 'k', { metaKey: true })
   await until('the palette', () => $('.palette input'))
   await typeIn($('.palette input'), 'address books', 50)

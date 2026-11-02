@@ -214,11 +214,26 @@ export function providers({ groups = {}, shared = [], outlookMail, accounts, con
     return answer({ items: since ? items.filter((e) => patched.has(e.id)) : items.filter((e) => e.status !== 'cancelled'), nextSyncToken: 'events' })
   }
 
+  // The contacts as they were when each sync token was given, by the token: asked with one, only those changed since come,
+  // and those deleted marked so, as the People API does.
+  const synced = new Map()
+  function connections(email, url) {
+    const all = book.get(email).saved.map(googlePerson)
+    const now = new Map(all.map((p) => [p.resourceName, JSON.stringify(p)]))
+    const since = url.searchParams.get('syncToken')
+    const was = since && synced.get(since)
+    if (since && !was) return answer({ error: { code: 400, message: 'Sync token is expired.', status: 'FAILED_PRECONDITION', details: [{ reason: 'EXPIRED_SYNC_TOKEN' }] } }, 400)
+    const token = `sync-${synced.size + 1}`
+    synced.set(token, now)
+    const changed = was ? [...all.filter((p) => was.get(p.resourceName) !== now.get(p.resourceName)), ...[...was.keys()].filter((r) => !now.has(r)).map((resourceName) => ({ resourceName, metadata: { deleted: true } }))] : all
+    return answer({ connections: changed, nextSyncToken: token })
+  }
+
   async function people(url, init, email) {
     const path = url.pathname.replace('/v1/', '')
     const { name } = byEmail.get(email)
     if (path === 'people/me') return answer({ names: [{ displayName: name }], emailAddresses: [{ value: email }] })
-    if (path === 'people/me/connections') return has(email, GOOGLE_READ_CONTACTS) ? answer({ connections: book.get(email).saved.map(googlePerson) }) : scopeShort(403)
+    if (path === 'people/me/connections') return has(email, GOOGLE_READ_CONTACTS) ? connections(email, url) : scopeShort(403)
     if (path === 'contactGroups') {
       if (!has(email, GOOGLE_READ_CONTACTS)) return scopeShort(403)
       if (init?.method === 'POST') {
