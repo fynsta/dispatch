@@ -1722,6 +1722,19 @@ describe('asking before sending', () => {
       await waitFor(() => expect(onSend).toHaveBeenCalledTimes(1))
     })
 
+    it('says a reply goes to a list that sends as itself, offering no sender to reply to instead', async () => {
+      const dev = { name: 'Anna via Dev', address: 'dev@lists.example.com' }
+      const post = { ...big, from: dev, replyTo: [dev], to: [dev], cc: [], list: { id: 'dev', name: 'Dev', post: dev.address } } as unknown as Message
+      const { onSend } = open(replyDraft('reply', post, me))
+      send()
+      expect(asked()).toHaveTextContent('This reply goes to everyone on Dev.')
+      expect(screen.queryByRole('button', { name: /Reply to sender only/ })).toBeNull()
+      fireEvent.keyDown(screen.getByRole('button', { name: /Send anyway/ }), { key: 'r' })
+      expect(asked()).not.toBeNull()
+      fireEvent.click(screen.getByRole('button', { name: /Send anyway/ }))
+      await waitFor(() => expect(onSend).toHaveBeenCalledTimes(1))
+    })
+
     it('does not ask where Settings has it off', async () => {
       const { onSend } = open(replyDraft('all', big, me), { nudges: false })
       send()

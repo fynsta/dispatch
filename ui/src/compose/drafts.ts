@@ -198,14 +198,27 @@ export function replyDraft(
     ...withOriginal(draft.text, [t('On {date}, {name} wrote:', { date: when(message), name: formatPerson(message.from) })], originalOf(message, part), true),
     inReplyTo: message.messageId,
     references: [...message.references, message.messageId].filter((id): id is string => Boolean(id)),
-    answering: {
-      sender: list(own(message.from) ? message.to.filter((p) => !own(p)) : [message.from]),
-      people: [...new Set([message.from, ...message.to, ...message.cc].map((p) => p.address?.toLowerCase()).filter((a): a is string => Boolean(a)))],
-      // A reply to the list was asked for; any other reaches it where the list takes replies.
-      ...(message.list && kind !== 'list' && {
-        list: { name: message.list.name, addresses: [message.list.post, ...message.replyTo.map((p) => p.address)].filter((a): a is string => Boolean(a)).map((a) => a.toLowerCase()) },
-      }),
-    },
+    answering: answeringOf(kind, message, own),
+  }
+}
+
+/**
+ * Whom `message` was between, for the questions before its reply goes: the sender is whom Reply goes to, or its From
+ * where that is the list, and none where the list sends as itself. A reply to the list was asked for; any other may
+ * reach it where the list takes replies.
+ */
+function answeringOf(kind: ReplyKind, message: Message, own: (p: Person) => boolean): NonNullable<Draft['answering']> {
+  const lower = (people: Person[]) => [...new Set(people.map((p) => p.address?.toLowerCase()).filter((a): a is string => Boolean(a)))]
+  // A list that takes replies sets Reply-To to itself; one set to the author is theirs.
+  const author = message.from.address?.toLowerCase()
+  const listed = message.list ? lower([...(message.list.post ? [{ name: '', address: message.list.post }] : []), ...message.replyTo]).filter((a) => a !== author || a === message.list?.post?.toLowerCase()) : []
+  const onList = (p: Person) => listed.includes(p.address?.toLowerCase() ?? '')
+  const replied = own(message.from) ? message.to.filter((p) => !own(p)) : message.replyTo.length ? message.replyTo : [message.from]
+  const sender = replied.filter((p) => !onList(p)).length ? replied.filter((p) => !onList(p)) : [message.from].filter((p) => !onList(p) && !own(p))
+  return {
+    sender: list(sender),
+    people: lower([message.from, ...message.to, ...message.cc]),
+    ...(message.list && kind !== 'list' && { list: { name: message.list.name, addresses: listed } }),
   }
 }
 

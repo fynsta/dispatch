@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { corrected, MANY_RECIPIENTS, nudgeFor, oneEditApart, typoOf, without, type Answering } from './nudges'
+import { corrected, fixed, MANY_RECIPIENTS, nudgeFor, oneEditApart, organisationOf, typoOf, without, type Answering } from './nudges'
 
 const own = ['fynn@firma.de']
 const none = new Set<string>()
@@ -83,5 +83,45 @@ describe('without and corrected', () => {
   it('take an address out, or change it, keeping names', () => {
     expect(without('Anna <anna@firma.de>, ben@x.com', ['ben@x.com'])).toBe('Anna <anna@firma.de>')
     expect(corrected('Lena <lena.vogl@firma.de>, ben@x.com', 'lena.vogl@firma.de', 'lena.vogel@firma.de')).toBe('Lena <lena.vogel@firma.de>, ben@x.com')
+    expect(corrected('lena.vogl@firma.de', 'lena.vogl@firma.de', 'lena.vogel@firma.de')).toBe('lena.vogel@firma.de')
+  })
+  it('change the address, not a name that is the address, as Outlook writes them', () => {
+    expect(corrected('lena.vogl@firma.de <lena.vogl@firma.de>', 'lena.vogl@firma.de', 'lena.vogel@firma.de')).toBe('lena.vogl@firma.de <lena.vogel@firma.de>')
+  })
+})
+
+describe('organisationOf', () => {
+  it('takes a subdomain as its organisation, and keeps a country’s own second level', () => {
+    expect(organisationOf('eu.firma.de')).toBe('firma.de')
+    expect(organisationOf('firma.de')).toBe('firma.de')
+    expect(organisationOf('mail.firma.co.uk')).toBe('firma.co.uk')
+  })
+  it('counts a colleague at a subdomain as inside the thread’s organisation', () => {
+    const draft = { to: 'anna@firma.de', cc: 'bo@eu.firma.de', bcc: '', inReplyTo: '<a@x>', answering: answering() }
+    expect(nudgeFor(draft, { own, contacts, waived: none })).toBeUndefined()
+  })
+})
+
+describe('fixed', () => {
+  const list = { name: 'Dev', addresses: ['dev@lists.firma.de'] }
+
+  it('replies to the sender alone, keeping Bcc', () => {
+    expect(fixed({ to: 'anna@firma.de', cc: 'a@firma.de, b@firma.de', bcc: 'me@firma.de', answering: answering() }, { about: 'many', count: 9 })).toEqual({ to: 'Anna <anna@firma.de>', cc: '', bcc: 'me@firma.de' })
+  })
+  it('offers nothing for many where there is no sender to reply to', () => {
+    expect(fixed({ to: 'a@firma.de', cc: 'b@firma.de', bcc: '', answering: answering({ sender: '' }) }, { about: 'many', count: 9 })).toBeUndefined()
+  })
+  it('takes the list out, keeping whoever else was added', () => {
+    expect(fixed({ to: 'dev@lists.firma.de', cc: 'Ben <ben@firma.de>', bcc: '', answering: answering({ list }) }, { about: 'list', name: 'Dev' })).toEqual({ to: '', cc: 'Ben <ben@firma.de>', bcc: '' })
+  })
+  it('puts the sender in where the list was all it went to', () => {
+    expect(fixed({ to: 'Dev <dev@lists.firma.de>', cc: '', bcc: '', answering: answering({ list }) }, { about: 'list', name: 'Dev' })).toEqual({ to: 'Anna <anna@firma.de>', cc: '', bcc: '' })
+  })
+  it('offers nothing for a list that sends as itself, which leaves no sender', () => {
+    expect(fixed({ to: 'dev@lists.firma.de', cc: '', bcc: '', answering: answering({ list, sender: '' }) }, { about: 'list', name: 'Dev' })).toBeUndefined()
+  })
+  it('puts the address meant in, and takes outsiders out, in every field', () => {
+    expect(fixed({ to: 'lena.vogl@firma.de', cc: '', bcc: 'x <lena.vogl@firma.de>' }, { about: 'typo', typed: 'lena.vogl@firma.de', suggestion: 'lena.vogel@firma.de' })).toEqual({ to: 'lena.vogel@firma.de', cc: '', bcc: 'x <lena.vogel@firma.de>' })
+    expect(fixed({ to: 'anna@firma.de', cc: 'ben@extern.com', bcc: 'carl@extern.com' }, { about: 'external', addresses: ['ben@extern.com', 'carl@extern.com'] })).toEqual({ to: 'anna@firma.de', cc: '', bcc: '' })
   })
 })

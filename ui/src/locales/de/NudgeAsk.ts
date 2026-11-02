@@ -4,7 +4,7 @@ export default {
   'Use {address}': '{address} verwenden',
   'This reply goes to {count} people.': 'Diese Antwort geht an {count} Personen.',
   'This reply goes to everyone on {list}.': 'Diese Antwort geht an alle in {list}.',
-  'Did you mean {address}?': 'Meintest du {address}?',
+  'Did you mean {address} rather than {typed}?': 'Meintest du {address} statt {typed}?',
   '{addresses} isn’t in this thread, and isn’t at your organisation.': '{addresses} ist nicht Teil dieser Unterhaltung und gehört nicht zu deiner Organisation.',
   '{addresses} aren’t in this thread, and aren’t at your organisation.': '{addresses} sind nicht Teil dieser Unterhaltung und gehören nicht zu deiner Organisation.',
 }

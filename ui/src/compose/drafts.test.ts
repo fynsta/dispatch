@@ -84,8 +84,27 @@ describe('replyDraft', () => {
 
   it('says whom a reply to a message from a list reaches the list at, unless the list was asked for', () => {
     const m = message({ list: { id: 'dev.x', name: 'Dev', post: 'dev@x.org' }, replyTo: [{ name: '', address: 'Dev@x.org' }] })
-    expect(replyDraft('all', m, account).answering?.list).toEqual({ name: 'Dev', addresses: ['dev@x.org', 'dev@x.org'] })
+    expect(replyDraft('all', m, account).answering?.list).toEqual({ name: 'Dev', addresses: ['dev@x.org'] })
     expect(replyDraft('list', m, account).answering?.list).toBeUndefined()
+  })
+
+  it('replies to the sender only where Reply goes, but never to the list', () => {
+    const desk = { name: 'Desk', address: 'desk@example.com' }
+    expect(replyDraft('all', message({ replyTo: [desk] }), account).answering?.sender).toBe('Desk <desk@example.com>')
+    const dev = { name: 'Dev', address: 'dev@x.org' }
+    const list = { id: 'dev.x', name: 'Dev', post: 'dev@x.org' }
+    expect(replyDraft('reply', message({ list, replyTo: [dev] }), account).answering?.sender).toBe('Anna <anna@example.com>')
+  })
+
+  it('has no sender to reply to alone where the list sends as itself', () => {
+    const dev = { name: 'Anna via Dev', address: 'dev@x.org' }
+    const m = message({ from: dev, replyTo: [dev], to: [dev], list: { id: 'dev.x', name: 'Dev', post: 'dev@x.org' } })
+    expect(replyDraft('reply', m, account).answering).toMatchObject({ sender: '', list: { addresses: ['dev@x.org'] } })
+  })
+
+  it('keeps a Reply-To the author set to themselves out of the list’s addresses', () => {
+    const m = message({ replyTo: [anna], list: { id: 'dev.x', name: 'Dev', post: 'dev@x.org' } })
+    expect(replyDraft('all', m, account).answering?.list?.addresses).toEqual(['dev@x.org'])
   })
 
   it('names who a reply to your own message goes back to as the sender', () => {

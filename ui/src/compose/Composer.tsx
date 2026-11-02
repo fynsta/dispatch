@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ChangeEvent, type DragEvent, type KeyboardEvent } from 'react'
-import { loadGroups } from './AddressInput'
+import { loadContacts, loadGroups } from './AddressInput'
 import { call, type Account, type Attachment, type ClosedLink, type Contact, type ContactGroup, type Draft, type Identity, type Person, type Saved, type Snippet, type TemplateInfo, type VoiceState } from '../api'
 import { markForwards } from '../mail/forwards'
 import { useDictation } from '../voice/Dictation'
@@ -10,9 +10,8 @@ import { isRecipient, recipients, signatureBlock, signatureOf, swapSignature, ta
 import { type RichText } from './Editor'
 import { mentionsAttachment, ownText } from './forgotten'
 import { filesLimit, filesSize, largestOf, size } from './largest'
-import { corrected, nudgeFor, without, type Nudge } from './nudges'
+import { fixed, nudgeFor, without, type Nudge } from './nudges'
 import { nudgeKey } from './NudgeAsk'
-import { loadContacts } from './AddressInput'
 import { locale, t, tn } from '../i18n'
 import { composingKey } from '../keys'
 import { composerLayout } from './composerLayout'
@@ -235,8 +234,7 @@ export function Composer(props: Props) {
   /** The no-reply addresses taken out, back to writing. */
   function removeNoReply() {
     setAsking(null)
-    const kept = (line = '') => recipients(line).filter((r) => !noReply.includes(addressIn(r))).join(', ')
-    setDraft((d) => ({ ...d, to: kept(d.to), cc: kept(d.cc), bcc: kept(d.bcc) }))
+    setDraft((d) => ({ ...d, to: without(d.to, noReply), cc: without(d.cc, noReply), bcc: without(d.bcc, noReply) }))
     body.current?.focus()
   }
 
@@ -634,16 +632,15 @@ export function Composer(props: Props) {
   const [contacts, setContacts] = useState<Contact[]>([])
   useEffect(() => void (nudges && loadContacts().then(setContacts)), [nudges])
 
-  /** What the nudge asked about offers: only the sender, the address meant, or the outsiders out. */
-  function fixNudge() {
-    const nudge = asking?.nudge
-    if (!nudge) return
-    setAsking(null)
-    if (nudge.about === 'many' || nudge.about === 'list') setDraft((d) => ({ ...d, to: d.answering?.sender ?? d.to, cc: '' }))
-    else if (nudge.about === 'typo') setDraft((d) => ({ ...d, to: corrected(d.to, nudge.typed, nudge.suggestion), cc: corrected(d.cc, nudge.typed, nudge.suggestion), bcc: corrected(d.bcc, nudge.typed, nudge.suggestion) }))
-    else setDraft((d) => ({ ...d, to: without(d.to, nudge.addresses), cc: without(d.cc, nudge.addresses), bcc: without(d.bcc, nudge.addresses) }))
-    body.current?.focus()
-  }
+  // What the nudge asked about offers, back to writing; none where it has nothing to offer.
+  const nudgeFixed = asking?.nudge && fixed(draft, asking.nudge)
+  const fixNudge = nudgeFixed
+    ? () => {
+        setAsking(null)
+        setDraft((d) => ({ ...d, ...nudgeFixed }))
+        body.current?.focus()
+      }
+    : undefined
 
   /** Checked like sending, then the time to send at is picked. */
   function later() {
@@ -856,7 +853,7 @@ export function Composer(props: Props) {
     // While asking, ↵ presses the button it is on, ⌘↵ sends anyway, as it would have sent, and Esc goes back to writing.
     if (asking && e.key === 'Enter' && (e.metaKey || e.ctrlKey)) anyway()
     else if (asking && e.key === 'Escape') backTo('body')
-    else if (asking?.nudge && !e.metaKey && !e.ctrlKey && !e.altKey && e.key.toUpperCase() === nudgeKey(asking.nudge) && (e.target as HTMLElement).closest('.ask')) fixNudge()
+    else if (asking?.nudge && fixNudge && !e.metaKey && !e.ctrlKey && !e.altKey && e.key.toUpperCase() === nudgeKey(asking.nudge) && (e.target as HTMLElement).closest('.ask')) fixNudge()
     else if (naming !== null && e.key === 'Escape') (setNaming(null), body.current?.focus())
     else if (e.code === 'KeyF' && (e.metaKey || e.ctrlKey) && !e.shiftKey) openFind(e.altKey ? 'replace' : 'find')
     else if (e.code === 'KeyG' && (e.metaKey || e.ctrlKey) && !e.altKey) findBar ? go(e.shiftKey ? -1 : 1) : openFind('find')

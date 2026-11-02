@@ -15,6 +15,7 @@ import { addressesIn } from './drafts'
 import { Editor, type RichText } from './Editor'
 import { size } from './largest'
 import { NudgeAsk } from './NudgeAsk'
+import { AskBar } from './AskBar'
 import { t, tn, tx } from '../i18n'
 import { When } from '../components/When'
 import { describe, remindChoices, sendChoices } from '../times'
@@ -55,6 +56,73 @@ export function composerLayout(scope: ComposerLayoutScope) {
     setAsking, openWriting, signing, toggleSign, toggleEncrypt, queued, status, discard, picking,
     sendLater, sharing, shareIn, discarding, discarded, setDiscarding
   } = scope
+
+  /** What the composer says of what it asks about other than the recipients, and what it offers to put it right. */
+  const askedAbout = (about: Asking['about']): { label: string; icon: ReactNode; text: ReactNode; children?: ReactNode } =>
+    about === 'refused'
+      ? { label: t('Sending was refused'), icon: <ShieldOff size={15} />, text: t('Exchange refused your last message from {address}: your organisation hadn’t let you send from it. If an admin has since, it goes.', { address: refused?.email ?? '' }) }
+      : about === 'noreply'
+        ? {
+            label: t('No-reply address'),
+            icon: <MailX size={15} />,
+            text: tn(noReply.length, '{addresses} takes no replies.', '{addresses} take no replies.', { addresses: noReply.join(', ') }),
+            children: (
+              <button className="ghost" onClick={removeNoReply}>
+                <X size={15} /> {tn(noReply.length, 'Remove it', 'Remove them')}
+              </button>
+            ),
+          }
+        : about === 'size'
+          ? {
+              label: t('Attachments too large'),
+              icon: <Paperclip size={15} />,
+              text: t('The attachments come to {size}, more than {limit}: it may come back undelivered.', { size: size(total), limit: size(limit) }),
+              children: (
+                <>
+                  <button className="ghost" onClick={removeLargest}>
+                    <X size={15} /> {t('Remove the largest')}
+                  </button>
+                  {canShare && (
+                    <button className="ghost" onClick={() => shareAsLinks()}>
+                      <Link2 size={15} /> {tn(overLimit().length, 'Share it as a link', 'Share them as links')}
+                    </button>
+                  )}
+                </>
+              ),
+            }
+          : about === 'documents'
+            ? {
+                label: t('Documents not shared'),
+                icon: <Link2 size={15} />,
+                text: closed.map(closedText).join(' '),
+                children: (
+                  <button className="ghost" onClick={() => void window.open(closed[0].link, '_blank', 'noreferrer')}>
+                    <SquareArrowOutUpRight size={15} /> {t('Open it to share it')}
+                  </button>
+                ),
+              }
+            : about === 'attachment'
+              ? {
+                  label: t('No attachment'),
+                  icon: <Paperclip size={15} />,
+                  text: t('The message mentions an attachment, but nothing is attached.'),
+                  children: (
+                    <button className="ghost" onClick={() => backTo('files')}>
+                      <Paperclip size={15} /> {t('Add attachment')}
+                    </button>
+                  ),
+                }
+              : {
+                  label: t('No subject'),
+                  icon: <TextCursorInput size={15} />,
+                  text: t('The message has no subject.'),
+                  children: (
+                    <button className="ghost" onClick={() => backTo('subject')}>
+                      {t('Add subject')}
+                    </button>
+                  ),
+                }
+
   return (
     <div className={windowed ? 'window-scrim' : 'scrim'} {...dropping}>
       <div className={['composer', windowed && 'windowed', filesOver && 'taking-files'].filter(Boolean).join(' ')} data-drop={t('Drop to attach')} onKeyDown={onKeyDown}>
@@ -383,85 +451,9 @@ export function composerLayout(scope: ComposerLayoutScope) {
             </span>
           </form>
         )}
-        {asking?.nudge && <NudgeAsk nudge={asking.nudge} then={asking.then} onFix={fixNudge} onAnyway={anyway} />}
+        {asking?.nudge && <NudgeAsk key={asking.about} nudge={asking.nudge} then={asking.then} onFix={fixNudge} onAnyway={anyway} />}
         {asking && !asking.nudge && (
-          <div
-            key={asking.about}
-            className="ask"
-            role="alertdialog"
-            aria-label={
-              asking.about === 'refused'
-                ? t('Sending was refused')
-                : asking.about === 'noreply'
-                  ? t('No-reply address')
-                : asking.about === 'attachment'
-                  ? t('No attachment')
-                  : asking.about === 'size'
-                    ? t('Attachments too large')
-                    : asking.about === 'documents'
-                      ? t('Documents not shared')
-                      : t('No subject')
-            }
-          >
-            {asking.about === 'refused' ? (
-              <ShieldOff size={15} />
-            ) : asking.about === 'noreply' ? (
-              <MailX size={15} />
-            ) : asking.about === 'subject' ? (
-              <TextCursorInput size={15} />
-            ) : asking.about === 'documents' ? (
-              <Link2 size={15} />
-            ) : (
-              <Paperclip size={15} />
-            )}
-            <span>
-              {asking.about === 'refused'
-                ? t('Exchange refused your last message from {address}: your organisation hadn’t let you send from it. If an admin has since, it goes.', { address: refused?.email ?? '' })
-                : asking.about === 'noreply'
-                ? tn(noReply.length, '{addresses} takes no replies.', '{addresses} take no replies.', { addresses: noReply.join(', ') })
-                : asking.about === 'attachment'
-                ? t('The message mentions an attachment, but nothing is attached.')
-                : asking.about === 'size'
-                  ? t('The attachments come to {size}, more than {limit}: it may come back undelivered.', { size: size(total), limit: size(limit) })
-                  : asking.about === 'documents'
-                    ? closed.map(closedText).join(' ')
-                    : t('The message has no subject.')}
-            </span>
-            <span className="ask-actions">
-              <span className="muted small">{tx('{key} to keep writing', { key: <kbd key="key">Esc</kbd> })}</span>
-              {asking.about === 'size' ? (
-                <>
-                  <button className="ghost" onClick={removeLargest}>
-                    <X size={15} /> {t('Remove the largest')}
-                  </button>
-                  {canShare && (
-                    <button className="ghost" onClick={() => shareAsLinks()}>
-                      <Link2 size={15} /> {tn(overLimit().length, 'Share it as a link', 'Share them as links')}
-                    </button>
-                  )}
-                </>
-              ) : asking.about === 'documents' ? (
-                <button className="ghost" onClick={() => void window.open(closed[0].link, '_blank', 'noreferrer')}>
-                  <SquareArrowOutUpRight size={15} /> {t('Open it to share it')}
-                </button>
-              ) : asking.about === 'refused' ? null : asking.about === 'noreply' ? (
-                <button className="ghost" onClick={removeNoReply}>
-                  <X size={15} /> {tn(noReply.length, 'Remove it', 'Remove them')}
-                </button>
-              ) : asking.about === 'attachment' ? (
-                <button className="ghost" onClick={() => backTo('files')}>
-                  <Paperclip size={15} /> {t('Add attachment')}
-                </button>
-              ) : (
-                <button className="ghost" onClick={() => backTo('subject')}>
-                  {t('Add subject')}
-                </button>
-              )}
-              <button className="primary" autoFocus onClick={anyway}>
-                {asking.then === 'send' ? t('Send anyway') : t('Send later anyway')} <kbd>↵</kbd>
-              </button>
-            </span>
-          </div>
+          <AskBar key={asking.about} {...askedAbout(asking.about)} then={asking.then} onAnyway={anyway} />
         )}
         <DictationStrip d={d} voice={voice} after={afterword && <Dictated words={afterword.words} onTidy={ai ? () => tidy() : undefined} />} onVoice={onVoice} onSetup={onVoiceSettings} />
         <div className="composer-foot" ref={spilling}>
@@ -689,7 +681,8 @@ export type ComposerLayoutScope = {
   removeLargest: () => void
   backTo: (where: 'body' | 'subject' | 'files') => void
   anyway: () => void
-  fixNudge: () => void
+  /** Does what the nudge asked offers; undefined where it offers nothing. */
+  fixNudge?: () => void
   afterword: { words: number; start: number; end: number; } | null
   tidy: (done?: { start: number; end: number; } | null) => void
   onVoice: (voice: VoiceState) => void

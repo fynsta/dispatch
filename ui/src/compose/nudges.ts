@@ -48,6 +48,16 @@ const OPEN_DOMAINS = new Set(['gmail.com', 'googlemail.com', 'hotmail.com', 'out
 const domainOf = (address: string) => address.slice(address.lastIndexOf('@') + 1)
 const localOf = (address: string) => address.slice(0, address.lastIndexOf('@'))
 
+/**
+ * The domain an organisation has its addresses under, so eu.firma.de and firma.de are one: its last two labels, or three
+ * where the second-to-last is a country's own, as in firma.co.uk.
+ */
+export function organisationOf(domain: string) {
+  const labels = domain.split('.')
+  const country = labels.length > 2 && labels.at(-1)!.length === 2 && labels.at(-2)!.length <= 3
+  return labels.slice(country ? -3 : -2).join('.')
+}
+
 /** Whether `a` and `b` are one letter apart: one inserted, left out, changed, or two next to each other swapped. */
 export function oneEditApart(a: string, b: string) {
   if (a === b || Math.abs(a.length - b.length) > 1) return false
@@ -79,14 +89,14 @@ export function nudgeFor(
   { own, contacts, waived }: { own: string[]; contacts: Contact[]; waived: ReadonlySet<string> },
 ): Nudge | undefined {
   const to = recipients(draft.to).map(addressIn)
-  const cc = recipients(draft.cc).map(addressIn)
-  const all = [...new Set([...to, ...cc, ...recipients(draft.bcc).map(addressIn)])].filter((a) => a.includes('@') && !own.includes(a))
+  const cc = recipients(draft.cc ?? '').map(addressIn)
+  const all = [...new Set([...to, ...cc, ...recipients(draft.bcc ?? '').map(addressIn)])].filter((a) => a.includes('@') && !own.includes(a))
   const { answering } = draft
   const known = new Set(answering?.people)
 
-  if (!waived.has('many') && draft.inReplyTo && cc.length && answering?.sender && to.length + cc.length >= MANY_RECIPIENTS) return { about: 'many', count: to.length + cc.length }
+  if (!waived.has('many') && draft.inReplyTo && cc.length && to.length + cc.length >= MANY_RECIPIENTS) return { about: 'many', count: to.length + cc.length }
 
-  if (!waived.has('list') && answering?.list && answering.sender && [...to, ...cc].some((a) => answering.list!.addresses.includes(a))) return { about: 'list', name: answering.list.name }
+  if (!waived.has('list') && answering?.list && [...to, ...cc].some((a) => answering.list!.addresses.includes(a))) return { about: 'list', name: answering.list.name }
 
   if (!waived.has('typo')) {
     for (const typed of all) {
@@ -96,8 +106,8 @@ export function nudgeFor(
   }
 
   if (!waived.has('external') && answering) {
-    const company = own.length ? domainOf(own[0]) : ''
-    const inside = (a: string) => domainOf(a) === company
+    const company = own.length ? organisationOf(domainOf(own[0])) : ''
+    const inside = (a: string) => organisationOf(domainOf(a)) === company
     if (company && !OPEN_DOMAINS.has(company) && answering.people.every(inside)) {
       const outsiders = all.filter((a) => !inside(a) && !known.has(a))
       if (outsiders.length) return { about: 'external', addresses: outsiders }
@@ -106,8 +116,32 @@ export function nudgeFor(
 }
 
 /** The recipients of `line` as it stands once those `leave` are out. */
-export const without = (line: string, leave: string[]) => recipients(line).filter((r) => !leave.includes(addressIn(r))).join(', ')
+export const without = (line = '', leave: string[]) => recipients(line).filter((r) => !leave.includes(addressIn(r))).join(', ')
 
-/** `line` with the address `typed` replaced by `suggestion`, keeping the name it was written with. */
-export const corrected = (line: string, typed: string, suggestion: string) =>
-  recipients(line).map((r) => (addressIn(r) === typed ? r.replace(new RegExp(typed.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i'), suggestion) : r)).join(', ')
+/** `line` with the address `typed` replaced by `suggestion`, keeping the name it was written with, even one that is the address. */
+export const corrected = (line = '', typed: string, suggestion: string) =>
+  recipients(line).map((r) => (addressIn(r) !== typed ? r : /<[^>]*>\s*$/.test(r) ? r.replace(/<[^>]*>\s*$/, `<${suggestion}>`) : suggestion)).join(', ')
+
+type Lines = Pick<Draft, 'to' | 'cc' | 'bcc'>
+
+/**
+ * The recipients once what `nudge` offers is done: the sender alone, the list taken out (the sender in its place if
+ * nobody is left), the address meant, or the outsiders out. Undefined where there is nothing to offer, as for a list
+ * that sends its mail as itself.
+ */
+export function fixed(draft: Lines & Pick<Draft, 'answering'>, nudge: Nudge): Lines | undefined {
+  const sender = draft.answering?.sender
+  if (nudge.about === 'many') return sender ? { to: sender, cc: '', bcc: draft.bcc } : undefined
+  if (nudge.about === 'list') {
+    const list = draft.answering?.list?.addresses ?? []
+    const [to, cc] = [without(draft.to, list), without(draft.cc, list)]
+    if (to || cc) return { to, cc, bcc: draft.bcc }
+    return sender ? { to: sender, cc, bcc: draft.bcc } : undefined
+  }
+  if (nudge.about === 'typo') {
+    const fix = (line: string) => corrected(line, nudge.typed, nudge.suggestion)
+    return { to: fix(draft.to), cc: fix(draft.cc), bcc: fix(draft.bcc) }
+  }
+  const out = (line: string) => without(line, nudge.addresses)
+  return { to: out(draft.to), cc: out(draft.cc), bcc: out(draft.bcc) }
+}
