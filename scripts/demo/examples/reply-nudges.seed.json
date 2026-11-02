@@ -1,0 +1,32 @@
+{
+  "account": { "name": "Mila Krause", "email": "mila@test.local" },
+  "signature": "Mila",
+  "messages": [
+    { "from": "Mila Krause <mila@test.local>", "to": "Lena Vogel <lena.vogel@test.local>", "subject": "Offsite", "text": "Hi Lena", "folder": "Sent", "seen": true, "minutesAgo": 3000 },
+    { "from": "Mila Krause <mila@test.local>", "to": "Lena Vogel <lena.vogel@test.local>", "subject": "Budget", "text": "Hi Lena", "folder": "Sent", "seen": true, "minutesAgo": 2900 },
+    { "from": "Mila Krause <mila@test.local>", "to": "Lena Vogel <lena.vogel@test.local>", "subject": "Agenda", "text": "Hi Lena", "folder": "Sent", "seen": true, "minutesAgo": 2800 },
+    {
+      "from": "Mara Klein <mara@test.local>",
+      "to": "Mila Krause <mila@test.local>, Jonas Weber <jonas@test.local>",
+      "subject": "Contract draft",
+      "text": "Hi both,\n\nthe contract draft is ready for a look.\n\nMara",
+      "minutesAgo": 30
+    },
+    {
+      "from": "Jonas Weber <jonas@test.local>",
+      "to": "Dev list <dev@lists.test.local>",
+      "subject": "[dev] Release notes",
+      "text": "Hi all,\n\nrelease notes are in the wiki.\n\nJonas",
+      "headers": ["List-Id: Dev list <dev.lists.test.local>", "List-Post: <mailto:dev@lists.test.local>", "Reply-To: Dev list <dev@lists.test.local>"],
+      "minutesAgo": 60
+    },
+    {
+      "from": "Lena Vogel <lena.vogel@test.local>",
+      "to": "Mila Krause <mila@test.local>, a1@test.local, a2@test.local, a3@test.local, a4@test.local",
+      "cc": "a5@test.local, a6@test.local, a7@test.local",
+      "subject": "All hands on Friday",
+      "text": "Hi everyone,\n\nall hands moves to Friday at 10.\n\nLena",
+      "minutesAgo": 90
+    }
+  ]
+}
