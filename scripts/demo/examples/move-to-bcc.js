@@ -1,6 +1,6 @@
 // A name in a message's header shows its person in the panel; and with more than ten of a contact group in To, the
 // composer says they would see each other's addresses, and Move to Bcc puts them where they don't. Run with PROVIDERS=1.
-async ({ sleep, $, say, press, keydown, typeIn, click, field }) => {
+async ({ sleep, $, say, press, keydown, typeIn, click, field, recipients }) => {
   const seen = []
   const options = () => [...document.querySelectorAll('.suggestion')].map((o) => o.textContent)
   const panel = () => $('aside.person h2')?.textContent
@@ -36,9 +36,9 @@ async ({ sleep, $, say, press, keydown, typeIn, click, field }) => {
   seen.push(`said: ${$('.note.exposed').textContent}`)
   await say('Everyone would see everyone’s address', 2000)
   await click([...$('.note.exposed').querySelectorAll('button')].find((b) => b.textContent === 'Move to Bcc'))
-  await until('Bcc', () => field('Bcc')?.value)
+  await until('Bcc', () => field('Bcc') && recipients('Bcc'))
   await sleep(1600)
-  seen.push(`To: "${field('To').value}"`, `Bcc: ${field('Bcc').value.split(', ').length} people`, `note: ${$('.note.exposed') ? 'still there' : 'gone'}`)
+  seen.push(`To: "${recipients('To')}"`, `Bcc: ${recipients('Bcc').split(', ').length} people`, `note: ${$('.note.exposed') ? 'still there' : 'gone'}`)
   await say('Move to Bcc keeps them from each other', 2000)
   return seen
 }

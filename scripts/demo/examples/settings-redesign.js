@@ -1,6 +1,6 @@
 // Settings, redesigned: its sections in groups, the accounts with what each is used for, a Google account's permissions
-// as one card, Calendars and Tasks as sections of their own; and adding a Google account asks for everything at once, on
-// one consent screen. Run with PROVIDERS=1.
+// as one card, Calendars and Tasks as sections of their own; and adding a Google account again asks for everything it
+// lacks at once, on one consent screen. Run with PROVIDERS=1.
 async ({ sleep, $, say, press, keydown, setValue, click, consent }) => {
   const seen = []
   const inSheet = (re) => [...document.querySelectorAll('.sheet button')].find((b) => re.test(b.textContent))
@@ -33,14 +33,14 @@ async ({ sleep, $, say, press, keydown, setValue, click, consent }) => {
   await sleep(2200)
   seen.push(`calendars: ${[...document.querySelectorAll('.calendar-group h3')].map((h) => h.textContent.trim()).join(' | ')}`)
   await say('Tasks too')
-  await click(inSheet(/^\s*Tasks$/))
+  await click(inSheet(/^\s*Task lists$/))
   await sleep(2200)
   seen.push(`tasks: ${[...document.querySelectorAll('.calendar-group h3')].map((h) => h.textContent.trim()).join(' | ')}`)
 
-  await say('Adding a Google account asks for everything at once')
+  await say('Adding it again asks for everything missing at once')
   await click(inSheet(/^\s*Accounts$/))
   await sleep(500)
-  await click([...document.querySelectorAll('.accounts > button.primary')].find((b) => /Add account/.test(b.textContent)))
+  await click($('.settings-card-add'))
   await sleep(500)
   const email = 'mila@gmail.com'
   for (let i = 1; i <= email.length; i++) (setValue($('input[type=email]'), email.slice(0, i)), await sleep(40))
