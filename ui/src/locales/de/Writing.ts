@@ -1,7 +1,7 @@
 export default {
   Writing: 'Schreiben',
   'Check spelling as you type': 'Rechtschreibung beim Tippen prüfen',
-  'Ask before a reply reaches more people than it should': 'Nachfragen, wenn eine Antwort mehr Leute erreicht als nötig',
+  'Check recipients before sending': 'Empfänger vor dem Senden prüfen',
   Signatures: 'Signaturen',
   'Added below new messages, replies and forwards from the account.': 'Wird unter neue Nachrichten, Antworten und Weiterleitungen von diesem Konto gesetzt.',
   'No signature': 'Keine Signatur',

@@ -57,7 +57,7 @@ export function WritingSettings({ accounts, settings, templates, onSave, onSpell
       <h2>{t('Writing')}</h2>
 
       <Switch label={t('Check spelling as you type')} checked={settings.spellcheck !== false} onChange={onSpellcheck} />
-      <Switch label={t('Ask before a reply reaches more people than it should')} checked={settings.nudges !== false} onChange={onNudges} />
+      <Switch label={t('Check recipients before sending')} checked={settings.nudges !== false} onChange={onNudges} />
 
       {settings.voice && onVoice && <DictationSettings state={settings.voice} ai={settings.ai} onChange={onVoice} />}
 

@@ -112,7 +112,7 @@ describe('WritingSettings', () => {
 
   it('turns the questions before a reply goes off and on at once, on unless set off', async () => {
     const { onNudges, user } = setup()
-    const nudges = screen.getByRole('switch', { name: 'Ask before a reply reaches more people than it should' })
+    const nudges = screen.getByRole('switch', { name: 'Check recipients before sending' })
     expect(nudges).toBeChecked()
     await user.click(nudges)
     expect(onNudges).toHaveBeenCalledWith(false)

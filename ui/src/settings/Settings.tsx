@@ -100,7 +100,7 @@ const INDEX: { label: string; section: Section; also?: string }[] = [
   { label: phrase('Public address'), section: 'server', also: 'booking domain reverse proxy https' },
   { label: phrase('Tasks'), section: 'tasks', also: 'reminders lists' },
   { label: phrase('Check spelling as you type'), section: 'writing', also: 'spellcheck' },
-  { label: phrase('Ask before a reply reaches more people than it should'), section: 'writing', also: 'nudges reply all list typo warn' },
+  { label: phrase('Check recipients before sending'), section: 'writing', also: 'nudges reply all mailing list typo mistyped outsider external warn' },
   { label: phrase('Signatures'), section: 'writing' },
   { label: phrase('Snippets'), section: 'writing' },
   { label: phrase('Templates'), section: 'writing' },
