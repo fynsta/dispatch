@@ -1,4 +1,6 @@
+import { ArrowLeft } from 'lucide-react'
 import { useId, type ReactNode } from 'react'
+import { t } from '../i18n'
 
 /** Whether a choice says too much for a row of buttons beside its name, and is a menu instead. */
 export const asMenu = (options: [unknown, string][]) => options.length > 5 || options.reduce((n, [, text]) => n + text.length, 0) > 44
@@ -66,3 +68,10 @@ export function Switch({ label, note, checked, disabled, onChange }: { label: st
 }
 
 export const Hint = ({ children }: { children: ReactNode }) => <p className="muted small hint">{children}</p>
+
+/** Back from a page of Settings to the section it opened from, as Accounts' pages and Export mail have. */
+export const Back = ({ onClick, disabled }: { onClick: () => void; disabled?: boolean }) => (
+  <button type="button" className="back" disabled={disabled} onClick={onClick}>
+    <ArrowLeft size={16} /> {t('Back')}
+  </button>
+)

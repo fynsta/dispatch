@@ -1,6 +1,7 @@
-import { ArrowLeft, ArrowRight, ChevronRight, Plus } from 'lucide-react'
+import { ArrowRight, ChevronRight, Plus } from 'lucide-react'
 import { useEffect, useState, type FormEvent } from 'react'
 import { AccountSettings, type AccountChanges } from './AccountSettings'
+import { Back } from '../components/Controls'
 import { phrase, t } from '../i18n'
 import { accountName, call, type Account, type Discovery, type NewAccount, type Server } from '../api'
 import { ServiceIcon, SERVICE_NAMES, type Service } from './Services'
@@ -344,10 +345,4 @@ const ServiceHead = ({ service, email }: { service: Service; email: string }) =>
     <h2>{email}</h2>
     <span className="muted small">{service === 'other' ? t('Mail over IMAP') : SERVICE_NAMES[service]}</span>
   </div>
-)
-
-const Back = ({ onClick }: { onClick: () => void }) => (
-  <button type="button" className="back" onClick={onClick}>
-    <ArrowLeft size={16} /> {t('Back')}
-  </button>
 )

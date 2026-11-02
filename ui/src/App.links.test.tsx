@@ -297,7 +297,7 @@ describe('from the Mac app', () => {
     expect(palette().queryByText('Make Dispatch the default mail app')).toBeNull()
   })
 
-  it('opens Settings → Advanced, where mail is exported, from ⌘K in the app only', async () => {
+  it('opens Export mail, a page of Settings → Advanced, from ⌘K in the app only', async () => {
     const server = inbox()
     server.desktop = { quickLook: true, mailApp: 'default', saveAll: true }
     await start(server)
@@ -305,7 +305,13 @@ describe('from the Mac app', () => {
     press('k', { metaKey: true })
     fireEvent.click(palette().getByText('Export mail and backup'))
     expect(await screen.findByRole('heading', { name: 'Export mail' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Export…' })).toBeInTheDocument()
+    expect(screen.getByRole('checkbox', { name: 'Mail' })).toBeInTheDocument()
+    // Back is Advanced, where its choices don't show, only the way to them.
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }))
+    expect(screen.getByRole('heading', { name: 'Advanced' })).toBeInTheDocument()
+    expect(screen.queryByRole('checkbox', { name: 'Mail' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Export…' }))
+    expect(screen.getByRole('heading', { name: 'Export mail' })).toBeInTheDocument()
   })
 
   it('offers no export in a browser', async () => {

@@ -10,7 +10,7 @@ const done = { folder: 'Dispatch export 2026-11-02', messages: 1250, folders: 7,
 
 function open(accounts = [one, two]) {
   const server = new FakeServer({ accounts }).install()
-  render(<ExportMail accounts={accounts} />)
+  render(<ExportMail accounts={accounts} onBack={() => {}} />)
   return server
 }
 

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { accountName, apiLines, type Account } from '../api'
-import { Choice } from '../components/Controls'
+import { Back, Choice } from '../components/Controls'
 import { phrase, t, tn } from '../i18n'
 
 type Line = import('../../../server/api/files.js').ExportLine
@@ -17,12 +17,12 @@ type Done = Extract<Line, { done: unknown }>['done']
 type Going = { account?: string; folder?: string; messages: number; done?: Done }
 
 /**
- * Settings → Advanced → Export mail: a copy of what is kept on the servers, which Dispatch can't be the only keeper of,
+ * Settings → Advanced → Export mail, a page of its own: a copy of what is kept on the servers, which Dispatch can't be the only keeper of,
  * each ticked on its own: the mail, as .eml files in folders or one .mbox file for each folder, for one account or all; the
- * contacts; the calendars. Into a new folder in one the app asks for. It says how far it is, and Cancel, or closing Settings, stops it with
+ * contacts; the calendars. Into a new folder in one the app asks for. It says how far it is, and Cancel, or closing Settings, stops it, and Back waits for it to end with
  * what was written kept, so that no export goes on where nothing shows it.
  */
-export function ExportMail({ accounts }: { accounts: Account[] }) {
+export function ExportMail({ accounts, onBack }: { accounts: Account[]; onBack: () => void }) {
   const [which, setWhich] = useState('')
   const [format, setFormat] = useState<'eml' | 'mbox'>('eml')
   const [include, setInclude] = useState({ mail: true, contacts: true, calendars: true })
@@ -59,7 +59,8 @@ export function ExportMail({ accounts }: { accounts: Account[] }) {
   const running = working && going !== null && !going.done
   return (
     <>
-      <h3>{t('Export mail')}</h3>
+      <Back onClick={onBack} disabled={working} />
+      <h2>{t('Export mail')}</h2>
       <div className="stacked inline">
         <span>{t('Include')}</span>
         <span className="export-mail-include">

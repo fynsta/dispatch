@@ -24,7 +24,7 @@ export type Overlay =
   | { name: 'when'; title: string; choices: Choice[]; onPick: (at: Date) => void }
   | { name: 'shortcuts' }
   | { name: 'about' }
-  | { name: 'settings'; section: Section; start?: { name: 'email' } | { name: 'settings'; id: string } }
+  | { name: 'settings'; section: Section; start?: { name: 'email' } | { name: 'settings'; id: string } | { name: 'export' } }
   | { name: 'autoreply'; accountIds: string[] }
   | { name: 'filters'; accountIds?: string[] }
   | { name: 'new-filter'; accountIds: string[]; query?: string }

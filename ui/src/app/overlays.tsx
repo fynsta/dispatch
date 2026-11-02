@@ -255,7 +255,7 @@ function settingsOverlay(scope: AppOverlaysScope) {
           {overlay.section === 'accounts' && (
             <Accounts
               accounts={accounts}
-              start={overlay.start}
+              start={overlay.start?.name === 'export' ? undefined : overlay.start}
               signatures={settings.signatures ?? {}}
               onMailbox={(accountId, sheet) => setOverlay(sheet === 'autoreply' ? { name: 'autoreply', accountIds: [accountId] } : { name: 'filters', accountIds: [accountId] })}
               onSave={saveAccount}
@@ -328,6 +328,7 @@ function settingsOverlay(scope: AppOverlaysScope) {
               accounts={accounts}
               onSave={saveSettings}
               canExport={desktop.saveAll}
+              exporting={overlay.start?.name === 'export'}
               // Signed and encrypted mail reads otherwise with a certificate, or without.
               onCertificate={() => (bodies.forgetSecured(), refreshAccounts())}
               onImported={(shown) => (setSettings(shown), refreshAccounts(), refreshTemplates())}

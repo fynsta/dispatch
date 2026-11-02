@@ -467,6 +467,7 @@ export function AdvancedSettings({
   accounts,
   onSave,
   canExport = false,
+  exporting: exportingFirst = false,
   onCertificate,
   onImported,
 }: {
@@ -475,9 +476,18 @@ export function AdvancedSettings({
   onSave: (changes: Partial<Settings>) => void
   /** Whether the app can ask for a folder to export into: in the app. */
   canExport?: boolean
+  /** Whether it opens at Export mail, as ⌘K's Export mail and backup does. */
+  exporting?: boolean
   onCertificate?: () => void
   onImported?: (shown: Settings) => void
 }) {
+  const [exporting, setExporting] = useState(exportingFirst && canExport)
+  if (exporting)
+    return (
+      <div className="advanced">
+        <ExportMail accounts={accounts} onBack={() => setExporting(false)} />
+      </div>
+    )
   return (
     <div className="advanced">
       <h2>{t('Advanced')}</h2>
@@ -498,7 +508,14 @@ export function AdvancedSettings({
 
       <SettingsFile onImported={onImported} />
       <LinkSafety enabled={settings.linkSafety === true} onSave={onSave} />
-      {canExport && <ExportMail accounts={accounts} />}
+      {canExport && (
+        <div className="stacked inline">
+          <span>{t('Export mail')}</span>
+          <button className="ghost" onClick={() => setExporting(true)}>
+            {t('Export…')}
+          </button>
+        </div>
+      )}
 
       {accounts.length > 0 && <h3>{t('Signing and encryption')}</h3>}
       {accounts.map((account) => (
