@@ -114,8 +114,9 @@ doesn't name it again: "Block", not "Block Anna".
 
 ## Prove your work with a video
 
-When a change shows in the app, record it doing what it should and hand the video over with your report. A simple bug
-fix needs none: its test shows it.
+When a change adds or alters a flow in the app, something the user does over several steps, record it doing what it
+should and hand the video over with your report. A change to how something looks (a size, a colour, a layout) or a
+simple bug fix needs none: a still or its test shows it.
 
 ```bash
 scripts/demo/run.sh scripts/demo/examples/forgotten-attachment.js

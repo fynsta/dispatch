@@ -151,7 +151,7 @@
   position: relative;
   border-left: 1px solid var(--line);
   background-image: linear-gradient(var(--line) 1px, transparent 1px);
-  background-size: 100% 48px;
+  background-size: 100% calc(100% / 24);
 }
 
 .event {
@@ -190,6 +190,7 @@
   align-items: center;
   gap: var(--s1);
   padding-block: 0;
+  line-height: 1;
 }
 
 .event.short .event-title {

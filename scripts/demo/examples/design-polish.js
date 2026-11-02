@@ -43,7 +43,7 @@ async ({ sleep, $, say, press, keydown, click, pointAt, row }) => {
 
   await press('G C', () => (key('g'), key('c')))
   await sleep(1500)
-  $('.week-grid').scrollTop = 8 * 48 - 12
+  $('.week-grid').scrollTop = 8 * 64 - 16
   seen.push(`calendar sidebar flat rows: ${[...document.querySelectorAll('nav[aria-label=Calendar] .sidebar-flat .item .name')].map((n) => n.textContent).join(', ')}`)
   await pointAt($('nav[aria-label=Calendar] .sidebar-flat .item'))
   await say('The same in Calendar', 2000)

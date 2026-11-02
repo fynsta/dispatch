@@ -49,7 +49,7 @@ async ({ sleep, $, say, press, keydown, click, pointAt, row }) => {
 
   await press('G C', () => (key('g'), key('c')))
   await sleep(1500)
-  $('.week-grid').scrollTop = 8 * 48 - 12
+  $('.week-grid').scrollTop = 8 * 64 - 16
   await sleep(400)
   const standup = [...document.querySelectorAll('.event')].find((e) => /Standup/.test(e.textContent))
   seen.push(`standup: "${standup?.textContent}", ${Math.round(standup?.getBoundingClientRect().height ?? 0)}px`)

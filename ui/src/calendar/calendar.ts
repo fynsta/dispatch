@@ -6,8 +6,8 @@ import { locale, phrase, t, tn } from '../i18n'
 // Days, weeks and where events go in them, for the calendar's views. Times are this Mac's; an all-day event's start and end
 // are days (YYYY-MM-DD), its end the day after its last, as iCalendar has them.
 
-// An hour of the grid is this tall, in pixels.
-export const HOUR = 48
+// An hour of the grid is this tall, in pixels: a quarter of it is a line of text.
+export const HOUR = 64
 
 /** An event's colour, for its styles to draw it in. */
 export const eventStyle = (color: string): CSSProperties => ({ '--event': color }) as CSSProperties
@@ -106,8 +106,8 @@ export const isAllDay = (o: Occurrence, day: Date) => o.allDay || (msOf(o.start)
 
 export type Placed = { occurrence: Occurrence; top: number; height: number; column: number; columns: number }
 
-// An event is at least a line of text tall (20px, with the gap under it), so a quarter of an hour still shows its title.
-const SHORTEST = (20 / HOUR) * 60
+// An event shorter than a quarter of an hour is drawn as one, so it still shows its title.
+const SHORTEST = 15
 
 /**
  * Where a day's timed events go in its column: from the minute they start to the minute they end (cut at the day's edges),

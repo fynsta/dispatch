@@ -20,11 +20,11 @@ async ({ sleep, $, keydown, shot }) => {
 
   key('g'), key('c')
   await waitFor(() => eventNamed(/Design review/))
-  $('.week-grid').scrollTop = 9 * 48
+  $('.week-grid').scrollTop = 9 * 64
   await sleep(500)
 
   const wednesday = columns()[3].getBoundingClientRect()
-  const letGo = await hold(columns()[3], wednesday.left + 40, wednesday.top + 12 * 48, 0, 72)
+  const letGo = await hold(columns()[3], wednesday.left + 40, wednesday.top + 12 * 64, 0, 96)
   await sleep(300)
   seen.push(`making: ${$('.making-event')?.textContent}`)
   await shot('drag-make')
@@ -37,7 +37,7 @@ async ({ sleep, $, keydown, shot }) => {
   const review = eventNamed(/Design review/)
   const r = review.getBoundingClientRect()
   const friday = columns()[5].getBoundingClientRect()
-  const copyGo = await hold(review, r.left + 20, r.top + 10, friday.left - r.left + 8, 48, { altKey: true })
+  const copyGo = await hold(review, r.left + 20, r.top + 10, friday.left - r.left + 8, 64, { altKey: true })
   await sleep(300)
   seen.push(`copying: ${$('.event.ghost.copying')?.textContent}`)
   await shot('drag-copy')

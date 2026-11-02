@@ -22,7 +22,7 @@ async ({ sleep, $, say, press, keydown, click, drag, network }) => {
 
   await say('Dragged an hour later, the review moves at once')
   seen.push(`design review before: ${when(/Design review/)}`)
-  await drag(eventNamed(/Design review/), 0, 48)
+  await drag(eventNamed(/Design review/), 0, 64)
   await until('the review to move', () => /15:00|3:00/.test(when(/Design review/) ?? ''))
   seen.push(`design review after the drag: ${when(/Design review/)}`)
   await until('the notice', () => /can’t be reached/.test(toast()))

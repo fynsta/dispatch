@@ -86,7 +86,7 @@ async ({ sleep, $, keydown, keyHere, typeIn, click, pointAt, row, field, top, sh
   key('c')
   await sleep(1500)
   // The week opens at the hour it is filmed, which at night is before the day's events.
-  $('.week-grid').scrollTop = 8 * 48 - 12
+  $('.week-grid').scrollTop = 8 * 64 - 16
   await sleep(300)
   seen.push(`calendar: ${document.querySelectorAll('.week .event').length} events`)
   await shot('calendar')

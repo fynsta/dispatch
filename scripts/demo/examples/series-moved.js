@@ -17,7 +17,7 @@ async ({ sleep, $, say, press, keydown, click, drag }) => {
 
   await press('G C', () => (key('g'), key('c')))
   await waitFor(review)
-  $('.week-grid').scrollTop = 8 * 48
+  $('.week-grid').scrollTop = 8 * 64
   await sleep(600)
   seen.push(`this week: ${weekdays[dayOf()]}`)
   await say('The review repeats every Wednesday; drag it to Thursday', 2200)

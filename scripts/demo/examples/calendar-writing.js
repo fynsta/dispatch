@@ -32,7 +32,7 @@ async ({ sleep, $, say, press, keydown, click, drag, typeIn }) => {
   await say('Dragging moves an event; its bottom edge changes how long it is')
   const review = eventNamed(/Design review/)
   seen.push(`design review before: ${when(/Design review/)}`)
-  await drag(review, 0, 48)
+  await drag(review, 0, 64)
   await waitFor(() => /15:00|3:00/.test(when(/Design review/) ?? ''))
   seen.push(`design review after the drag: ${when(/Design review/)}`)
   await sleep(1400)

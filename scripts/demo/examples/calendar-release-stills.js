@@ -20,11 +20,11 @@ async ({ sleep, $, keydown, shot }) => {
 
   key('g'), key('c')
   await waitFor(() => eventNamed(/Design review/))
-  $('.week-grid').scrollTop = 9 * 48
+  $('.week-grid').scrollTop = 9 * 64
   await sleep(500)
 
   const wednesday = columns()[3].getBoundingClientRect()
-  await dragOn(columns()[3], wednesday.left + 40, wednesday.top + 12 * 48, 0, 72)
+  await dragOn(columns()[3], wednesday.left + 40, wednesday.top + 12 * 64, 0, 96)
   await sleep(30)
   seen.push(`let go: outline ${$('.making-event') ? 'drawn' : 'gone'}, editor ${$('form[aria-label="New event"]') ? 'open' : 'not yet'}`)
   await shot('release-make')
@@ -45,7 +45,7 @@ async ({ sleep, $, keydown, shot }) => {
   const review = eventNamed(/Design review/)
   const r = review.getBoundingClientRect()
   const before = review.querySelector('.event-when').textContent
-  await dragOn(review, r.left + 20, r.top + 10, 0, 48)
+  await dragOn(review, r.left + 20, r.top + 10, 0, 64)
   let back = 0
   for (const until = Date.now() + 4000; Date.now() < until && eventNamed(/Design review/)?.querySelector('.event-when').textContent === before; await sleep(5)) {
     if (!$('.event.ghost') && eventNamed(/Design review/)?.querySelector('.event-when').textContent === before) back++

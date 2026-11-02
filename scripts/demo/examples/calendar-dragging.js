@@ -16,13 +16,13 @@ async ({ sleep, $, say, press, keydown, click, drag, typeIn }) => {
   await press('G C', () => (key('g'), key('c')))
   await waitFor(() => eventNamed(/Design review/))
   // The grid scrolled so that noon, where the drags start, is in view.
-  $('.week-grid').scrollTop = 9 * 48
+  $('.week-grid').scrollTop = 9 * 64
   await sleep(400)
 
   await say('Drag over empty time to make an event then')
   // Wednesday's column, from noon an hour and a half down; its time shows as it goes.
   const wednesday = columns()[3]
-  await drag(wednesday, 0, 72)
+  await drag(wednesday, 0, 96)
   await waitFor(() => $('form[aria-label="New event"]'))
   seen.push(`editor from the drag: ${$('input[aria-label="Start time"]')?.value} – ${$('input[aria-label="End time"]')?.value}`)
   await typeIn($('.event-title-input'), 'Budget review', 50)
@@ -33,7 +33,7 @@ async ({ sleep, $, say, press, keydown, click, drag, typeIn }) => {
   seen.push(`made: Budget review, ${when(/Budget review/)}`)
 
   await say('Drag with ⌥ held to copy an event')
-  await drag(eventNamed(/Design review/), columns()[5].getBoundingClientRect().left - eventNamed(/Design review/).getBoundingClientRect().left + 8, 48, { altKey: true, label: '⌥' })
+  await drag(eventNamed(/Design review/), columns()[5].getBoundingClientRect().left - eventNamed(/Design review/).getBoundingClientRect().left + 8, 64, { altKey: true, label: '⌥' })
   await waitFor(() => [...document.querySelectorAll('.week .event:not(.ghost)')].filter((e) => /Design review/.test(e.textContent)).length === 2)
   seen.push(`design reviews: ${[...document.querySelectorAll('.week .event:not(.ghost)')].filter((e) => /Design review/.test(e.textContent)).map((e) => e.querySelector('.event-when')?.textContent).join(', ')}`)
   await say('The copy is made; the event stays where it was', 2400)
