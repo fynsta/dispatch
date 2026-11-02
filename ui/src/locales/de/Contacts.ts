@@ -68,6 +68,7 @@ export default {
   'Make {address} the main address': '{address} zur Hauptadresse machen',
   'Add an address': 'Adresse hinzufügen',
   'Saved in {place}': 'Gesichert in {place}',
+  'Stop syncing': 'Nicht mehr abgleichen',
   'Write to all {n}': 'An alle {n} schreiben',
   'New group of them': 'Neue Gruppe aus ihnen',
   'All mail with them': 'Alle Mails mit ihnen',

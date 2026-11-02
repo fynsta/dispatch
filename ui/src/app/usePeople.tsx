@@ -364,6 +364,7 @@ export function usePeople({
         : { id: 'person-vip', ...says(t('Make a VIP'), named('Make {name} a VIP', { name })), group, run: () => setVip(address, name, true) },
       ...(savable(address).length ? [{ id: 'person-save', ...says(t('Save to contacts'), named('Save {name} to contacts', { name })), group, run: () => chooseWhereToSave(person) }] : []),
       ...(people[address]?.savedIn ? [{ id: 'person-edit', ...says(t('Edit contact'), named('Edit {name}', { name })), group, keys: inContacts ? 'E' : undefined, run: () => editPerson(address) }] : []),
+      ...(people[address]?.syncedWith.length ? [{ id: 'person-unlink', ...says(t('Stop syncing'), named('Stop syncing {name}', { name })), group, run: () => void stopSyncing(address, name) }] : []),
       ...(isSaved(address) === false && contacts?.some((c) => c.saved)
         ? [{ id: 'person-same', ...says(t('Same person as…'), named('{name} is the same person as…', { name })), group, run: () => sameAs({ name, address }) }]
         : []),
@@ -483,6 +484,16 @@ export function usePeople({
   /** New contact, typed in: in People, what its find field holds starts it. */
   function newContact() {
     setOverlay({ name: 'new-contact', start: inContacts ? contactFilter : '' })
+  }
+
+  /** Their contact is no longer kept in sync with its copies in other accounts; each stays as it is. */
+  async function stopSyncing(address: string, name: string) {
+    try {
+      await call('POST /api/contacts/unlink', { address })
+      notify(t('{name}’s copies are no longer kept in sync', { name: name || address }))
+    } catch (e) {
+      notify((e as Error).message)
+    }
   }
 
   /** Duplicate contacts merged into one, which Z calls off until the server begins on it. */
@@ -841,6 +852,7 @@ export function usePeople({
     newContact,
     saveNewContact,
     findDuplicates: () => setOverlay({ name: 'duplicates' }),
+    stopSyncing,
     duplicates,
     merged,
     /** Changes each time what shows of people is read again. */

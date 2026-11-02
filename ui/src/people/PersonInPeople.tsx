@@ -1,4 +1,4 @@
-import { Bookmark, Hash, Plus } from 'lucide-react'
+import { Bookmark, Hash, Plus, RefreshCw } from 'lucide-react'
 import type { CSSProperties } from 'react'
 import { msOf, whenOf, type Occurrence } from '../calendar/calendar'
 import type { CalendarInfo, ContactGroup, PersonInfo } from '../api'
@@ -55,13 +55,15 @@ export function PersonInPeople({ info, calendars, onEvent, onSave }: {
 
 /**
  * The foot of People's panel: the contact groups someone is in, with Add to group where groups can be kept, and where
- * their contact is kept.
+ * their contact is kept, in every account it is kept in sync in.
  */
-export function PersonFoot({ info, groups, onGroup, onAddToGroup }: {
+export function PersonFoot({ info, groups, onGroup, onAddToGroup, onStopSyncing }: {
   info: PersonInfo
   groups: ContactGroup[]
   onGroup: (group: ContactGroup) => void
   onAddToGroup?: () => void
+  /** Stops keeping their contact's copies in other accounts in sync. */
+  onStopSyncing?: () => void
 }) {
   return (
     <>
@@ -82,11 +84,27 @@ export function PersonFoot({ info, groups, onGroup, onAddToGroup }: {
           </div>
         </section>
       )}
-      {info.savedIn && (
-        <p className="person-saved-in muted small">
-          <Bookmark size={12} /> {t('Saved in {place}', { place: info.savedIn })}
-        </p>
-      )}
+      {info.savedIn && <SavedIn info={info} onStopSyncing={onStopSyncing} />}
     </>
+  )
+}
+
+/**
+ * Where their contact is kept: every account and address book its copies are kept in sync in, one line, as they are
+ * equals; with Stop syncing where there are several.
+ */
+function SavedIn({ info, onStopSyncing }: { info: PersonInfo; onStopSyncing?: () => void }) {
+  const places = [info.savedIn as string, ...info.syncedWith]
+  const synced = places.length > 1
+  const Icon = synced ? RefreshCw : Bookmark
+  return (
+    <p className="person-saved-in muted small">
+      <Icon size={12} /> {t('Saved in {place}', { place: new Intl.ListFormat(locale(), { type: 'conjunction' }).format(places) })}
+      {synced && onStopSyncing && (
+        <button className="link" onClick={onStopSyncing}>
+          {t('Stop syncing')}
+        </button>
+      )}
+    </p>
   )
 }

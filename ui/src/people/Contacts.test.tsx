@@ -42,6 +42,7 @@ const info = (c: Correspondent): PersonInfo => ({
   department: null,
   saved: c.saved,
   savedIn: null,
+  syncedWith: [],
   details: null,
   domain: c.domain,
   bulk: false,
@@ -767,6 +768,27 @@ describe('a group shown alone', () => {
     expect(screen.queryByRole('dialog')).toBeNull()
     fireEvent.click(within(menu).getByRole('menuitem', { name: 'Rename…' }))
     expect(await screen.findByPlaceholderText('New name for Board…')).toBeTruthy()
+  })
+})
+
+describe('copies kept in sync', () => {
+  it('names every account a contact’s copies are kept in sync in, as equals, and stops syncing them from the panel', async () => {
+    let synced = ['me@northwind.test']
+    const server = await start({}, [me], (s) => {
+      s.on('GET person', ({ params }) => ({ ...info(people.find((c) => c.address === params.get('address'))!), savedIn: 'me@gmail.com', syncedWith: synced }))
+      s.on('POST contacts/unlink', () => ((synced = []), {}))
+    })
+    await openContacts()
+    const line = () => panel()!.querySelector('.person-saved-in')
+    await waitFor(() => expect(line()?.textContent).toBe(' Saved in me@gmail.com and me@northwind.testStop syncing'))
+    expect(line()!.querySelector('svg')).toHaveClass('lucide-refresh-cw')
+    fireEvent.click(within(line() as HTMLElement).getByRole('button', { name: 'Stop syncing' }))
+    await waitFor(() => expect(server.requests('POST contacts/unlink')).toHaveLength(1))
+    expect(server.requests('POST contacts/unlink')[0].body).toEqual({ address: 'anna@acme.example' })
+    expect(await screen.findByText('Anna Schmidt’s copies are no longer kept in sync')).toBeInTheDocument()
+    act(() => emit({ type: 'people' }))
+    await waitFor(() => expect(line()?.textContent).toBe(' Saved in me@gmail.com'))
+    expect(line()!.querySelector('svg')).toHaveClass('lucide-bookmark')
   })
 })
 

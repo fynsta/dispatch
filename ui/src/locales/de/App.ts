@@ -6,6 +6,8 @@ export default {
   'New group': 'Neue Gruppe',
   'Merge duplicate contacts': 'Doppelte Kontakte zusammenführen',
   'Merged {name}': '{name} zusammengeführt',
+  'Stop syncing {name}': '{name} nicht mehr abgleichen',
+  '{name}’s copies are no longer kept in sync': 'Die Kopien von {name} werden nicht mehr abgeglichen',
   'Put {name} in {group}': '{name} ist jetzt in {group}',
   'Add to group…': 'Zu Gruppe hinzufügen …',
   'Made the group {group}': 'Gruppe {group} angelegt',

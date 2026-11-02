@@ -545,6 +545,7 @@ function sidePanels(scope: AppLayoutScope) {
                   groups={(people.groups ?? []).filter((g) => g.members.some((m) => m.address === people.personInfo!.address || people.personInfo!.addresses.includes(m.address)))}
                   onGroup={(g) => people.showContacts('groups', g.id)}
                   onAddToGroup={people.canGroup ? () => people.addToGroup([shownPerson]) : undefined}
+                  onStopSyncing={() => void people.stopSyncing(people.personInfo!.address, people.personInfo!.name)}
                 />
               )
             }

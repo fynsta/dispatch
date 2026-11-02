@@ -210,11 +210,18 @@
   color: var(--muted);
 }
 
+/* Where their contact is kept, in each account its copies are kept in sync in, and Stop syncing. */
 .person-saved-in {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 6px;
   margin: var(--s4) 0 0;
+}
+
+.person-saved-in .link {
+  color: var(--accent);
+  font-weight: 600;
 }
 
 /* Someone not among your contacts, with Save. */
