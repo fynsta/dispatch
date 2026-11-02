@@ -199,6 +199,10 @@ describe('a folder another user shares to be read only', () => {
     await startIn()
     const row = within(screen.getByRole('navigation', { name: 'Accounts' })).getByRole('button', { name: /Support/ })
     await waitFor(() => expect(row).toHaveTextContent('1'))
+    // Read, it counts no more, as the inbox's count goes down as its mail is read.
+    press('j')
+    press('u', { shiftKey: true })
+    await waitFor(() => expect(row).not.toHaveTextContent('1'))
   })
 
   it('is listed under Shared, whose it is said on hover', async () => {

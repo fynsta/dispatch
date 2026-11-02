@@ -44,9 +44,16 @@ afterEach(() => {
 })
 
 describe('identities', () => {
-  it('adds the mailboxes that share folders with the account, by their addresses', async () => {
+  it('adds the mailboxes that share their inbox with the account, by their addresses, and not a colleague’s one folder', async () => {
     const a = account()
-    folders.set(a.id, [{ path: 'INBOX', name: 'INBOX', role: 'inbox' }, { path: 'Shared/Team@Example.com', name: 'Team', shared: { owner: 'Team@Example.com', inbox: true } }, { path: 'Shared/Team@Example.com/Sales', name: 'Sales', shared: { owner: 'Team@Example.com', inbox: false } }, { path: 'Shared/jonas', name: 'jonas', shared: { owner: 'jonas', inbox: true } }, { path: 'Public', name: 'Public', shared: { owner: null, inbox: false } }])
+    folders.set(a.id, [
+      { path: 'INBOX', name: 'INBOX', role: 'inbox' },
+      { path: 'Shared/Team@Example.com', name: 'Team', shared: { owner: 'Team@Example.com', inbox: true } },
+      { path: 'Shared/Team@Example.com/Sales', name: 'Sales', shared: { owner: 'Team@Example.com', inbox: false } },
+      { path: 'Shared/jonas', name: 'jonas', shared: { owner: 'jonas', inbox: true } },
+      { path: 'Shared/lena@example.com/Projects', name: 'Projects', shared: { owner: 'lena@example.com', inbox: false } },
+      { path: 'Public', name: 'Public', shared: { owner: null, inbox: false } },
+    ])
     expect(await identities(a)).toEqual([
       { name: 'Me', email: 'me@example.com', source: 'account' },
       { name: '', email: 'team@example.com', source: 'shared' },

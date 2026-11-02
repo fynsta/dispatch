@@ -25,11 +25,12 @@ const sendAsLists: Map<string, { list: Identity[]; at: number; failed?: boolean 
 const typedIn = (accountId: string): { name?: string; email: string }[] => settings().identities?.[accountId] ?? []
 
 /**
- * The addresses of the mailboxes that share folders with the account, as the copy of its folders knows them, where the
- * mailbox's name on the server is its address: mail answered in their folders goes out as them, once the server allows it.
+ * The addresses of the mailboxes that share their inbox with the account, as a team's or a delegate's does, as the copy of
+ * its folders knows them, where the mailbox's name on the server is its address: mail answered in their folders goes out
+ * as them, once the server allows it. A colleague sharing a folder alone doesn't make their address the user's.
  */
 const sharedBy = (account: Pick<Account, 'id'>) =>
-  [...new Set((cache.folderList(account.id) ?? []).flatMap((f) => (f.shared?.owner && isAddress(f.shared.owner) ? [f.shared.owner.trim().toLowerCase()] : [])))]
+  [...new Set((cache.folderList(account.id) ?? []).flatMap((f) => (f.shared?.inbox && f.shared.owner && isAddress(f.shared.owner) ? [f.shared.owner.trim().toLowerCase()] : [])))]
 
 /**
  * Every identity of the account, its own first, each address once; with `retry`, a failed read of Gmail's is made again.
