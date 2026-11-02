@@ -27,7 +27,7 @@ import { SUBSCRIPTION } from './sources.ts'
 // file of 8 may have already; 10 for the events Gmail made, without the note Google gives in place of what they say; 11
 // adds `booked`; 12 leaves out the birthdays Google makes, which the Birthdays calendar has; 13 adds a stay's times to
 // `booked`.
-const VERSION = 13
+const VERSION = 14
 const SCHEMA = `
   CREATE TABLE calendars (
     id TEXT PRIMARY KEY,

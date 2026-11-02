@@ -33,6 +33,8 @@ const AGAIN = 30 * DAY
 // The lines that name, in an occurrence's iCalendar, the series it is one of, and how that series repeats, as an RRULE.
 export const SERIES = 'X-DISPATCH-SERIES'
 export const RULE = 'X-DISPATCH-RRULE'
+// The line that marks an occurrence changed apart from its series, which Exchange answers apart from it.
+const APART = 'X-DISPATCH-APART'
 const NO_ACCESS = phrase('Dispatch may not read this account’s calendars yet. Sign in again to allow it; at work or school, your organisation’s admin may have to approve it first.')
 const NO_SHARED = phrase('Dispatch may not read shared mailboxes’ calendars yet. Signing in to the account it opens through again allows it.')
 /**
@@ -329,6 +331,7 @@ function icsOf(account: CalendarAccount, event: Json, files: EventFile[] = []) {
   for (const file of files) lines.push(attachLine(file))
   // An occurrence names its series, which changes all of them; and whether, and when, it reminds.
   if (event.seriesMasterId) lines.push(`${SERIES}:${event.seriesMasterId}`)
+  if (event.type === 'exception') lines.push(`${APART}:TRUE`)
   const rule = event.seriesRecurrence && ruleFrom(event.seriesRecurrence)
   if (rule) lines.push(`${RULE}:${rule}`)
   if (event.isReminderOn === false) lines.push(`${NO_ALARM}:TRUE`)
@@ -524,6 +527,12 @@ function movedPattern(pattern: Json, from: number, to: number): Json {
   return out
 }
 
+/** Whether an occurrence kept as `ics` was changed apart from its series, such as moved: Exchange answers it alone. */
+export function apart(ics: string) {
+  const event = calendarOf(ics)?.events[0]
+  return Boolean(event && text(event, APART))
+}
+
 /** The series an occurrence kept as `ics` is one of, or the event itself. */
 function seriesOf({ href, ics }: Pick<Target, 'href' | 'ics'>) {
   const event = ics && calendarOf(ics)?.events[0]
@@ -678,7 +687,8 @@ export async function remove(account: CalendarAccount, calendar: Calendar, resou
 }
 
 /**
- * Answers an invitation in the calendar, all of a series, telling the organizer if they requested responses and `tell`.
+ * Answers an invitation in the calendar, all of a series but an occurrence changed apart from it (see `apart`), which is
+ * answered alone, as Outlook does; telling the organizer if they requested responses and `tell`.
  * With a `proposal` of another time ({ start, end, comment }), Exchange keeps it with the meeting for the organizer, for
  * this occurrence alone; it goes with a Maybe or a No, as in Outlook.
  */
@@ -690,7 +700,7 @@ export async function respond(account: CalendarAccount, calendar: Calendar, reso
     return void (await graph(account, `${event}/${answer === 'declined' ? 'decline' : 'tentativelyAccept'}`, { method: 'POST', body }))
   }
   const action = { accepted: 'accept', tentative: 'tentativelyAccept', declined: 'decline' }[answer]
-  const event = `me/events/${encodeURIComponent(seriesOf(resource))}`
+  const event = `me/events/${encodeURIComponent(apart(resource.ics) ? resource.href : seriesOf(resource))}`
   const { responseRequested } = tell ? await graph(account, event) : { responseRequested: false }
   await graph(account, `${event}/${action}`, { method: 'POST', body: { sendResponse: responseRequested !== false } })
 }

@@ -223,9 +223,10 @@ export async function respond(id: string, answer: Rsvp, { tell = true, proposal 
   const resource = resourceFor(id)
   const { calendar, account } = writerFor(resource.calendar, { answering: true })
   const mine = new Set(addressesOf(account))
-  // A Microsoft series is answered whole.
+  // A Microsoft series is answered whole, but for an occurrence changed apart from it, which is answered alone.
+  const answered = mscal.apart(resource.ics) ? [] : siblings(calendar.id, resource).filter((s) => !mscal.apart(s.ics))
   guess(calendar.id, () => ({
-    set: ([resource, ...siblings(calendar.id, resource)].map((r) => ({ href: r.href, ics: answerIn(r.ics, r.uid, mine, answer, { tell }) })).filter((r) => r.ics) as import('./copy.ts').Resource[]),
+    set: ([resource, ...answered].map((r) => ({ href: r.href, ics: answerIn(r.ics, r.uid, mine, answer, { tell }) })).filter((r) => r.ics) as import('./copy.ts').Resource[]),
   }))
   const done = wait(calendar, { kind: 'respond', resource, answer, tell, ...(proposal && { proposal }), title: event(id)?.summary ?? '' })
   return { done, given: () => Promise.race([done, flush(calendar.id)]) }
