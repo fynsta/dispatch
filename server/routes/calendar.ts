@@ -41,9 +41,9 @@ export function calendarRoutes(app: import('../api/calendar.js').App, { broadcas
     if (invite.answer === answer) return res.json({ answer })
     // In the account's calendar, it is answered there, which marks it in the calendar too and tells the organizer; one the
     // server refuses comes back unanswered.
-    const inCalendar = calendarOn() && calendars.inCalendar(account.id, invite.uid)
+    const inCalendar = calendarOn() && (invite.event ?? calendars.inCalendar(account.id, invite.uid, { at: invite.occurrence ?? null }))
     if (inCalendar) {
-      await (await calendars.respond(inCalendar, answer, { tell })).given()
+      await (await calendars.respond(inCalendar, answer, { tell, which: invite.occurrence ? 'one' : 'all' })).given()
       saveAnswer(`${account.id} ${invite.uid}`, { answer, calendar: answer })
       log.info('rsvp: answered in the calendar', { account: account.id, answer })
       return res.json({ answer, calendar: true })
@@ -268,7 +268,7 @@ export function calendarRoutes(app: import('../api/calendar.js').App, { broadcas
     res.json({})
   })
 
-  // `done` marks the mail that called it off done, found while the copy still holds it.
+  // Its mail is matched against the event, so it is found before the event goes from the copy.
   app.delete('/api/event', async (req, res) => {
     const { id, which, done } = req.body
     const calling = done ? await callingOff(String(id)) : null
@@ -281,8 +281,8 @@ export function calendarRoutes(app: import('../api/calendar.js').App, { broadcas
   })
 
   app.post('/api/event/answer', async (req, res) => {
-    const { id, answer, tell } = req.body
-    await calendars.respond(id, answer, { tell: tell !== false })
+    const { id, answer, tell, which } = req.body
+    await calendars.respond(id, answer, { tell: tell !== false, which: which === 'one' ? 'one' : 'all' })
     res.json({ answer })
   })
 }

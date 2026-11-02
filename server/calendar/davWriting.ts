@@ -82,9 +82,10 @@ export async function davRemove(account: CalendarAccount, calendar: Calendar, re
   return { etag, mail: await invitations(account, calendar, resource.ics, resource.uid, { guests, method: 'CANCEL', key: ics ? resource.key : null }) }
 }
 
-export async function davRespond(account: CalendarAccount, calendar: Calendar, resource: Target, answer: import('../api/calendar.js').Rsvp, { tell = true } = {}) {
+export async function davRespond(account: CalendarAccount, calendar: Calendar, resource: Target, answer: import('../api/calendar.js').Rsvp, { tell = true, which = 'all' }: { tell?: boolean; which?: import('../api/calendar.js').Answering } = {}) {
   const mine = new Set(addressesOf(account))
-  const ics = answerIn(resource.ics, resource.uid, mine, answer, { tell })
+  const alone = which === 'one' && resource.repeats
+  const ics = answerIn(resource.ics, resource, mine, answer, { tell, which })
   if (!ics) throw new Error(t('You are not invited to that event.'))
   const { etag } = await caldav.put(account, absoluteHref(calendar, resource.href), ics, { etag: resource.etag, create: false })
   const answered = (calendarOf(ics) as NonNullable<ReturnType<typeof calendarOf>>)
@@ -96,7 +97,7 @@ export async function davRespond(account: CalendarAccount, calendar: Calendar, r
   const alias = invited && invited.address !== account.email.toLowerCase() && invited
   const named = alias && (await identities(account as unknown as import('../accounts/accounts.ts').Account).catch(() => [])).find((i) => i.email === alias.address)?.name
   const me = alias ? { name: named || alias.name || account.name || '', address: alias.address } : meOf(account)
-  return { etag, mail: [{ method: 'REPLY', ics: replyTo(ics, me, answer), to: [organizer], summary: text(answered.events[0], 'SUMMARY'), ...(alias && { from: me.address }) }] }
+  return { etag, mail: [{ method: 'REPLY', ics: replyTo(ics, me, answer, new Date(), alone ? resource.key : null), to: [organizer], summary: text(answered.events[0], 'SUMMARY'), ...(alias && { from: me.address }) }] }
 }
 
 /**

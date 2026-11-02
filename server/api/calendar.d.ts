@@ -142,6 +142,9 @@ export type Rsvp = 'accepted' | 'tentative' | 'declined'
 /** Which occurrences of a repeating event a change is to: this one, this one and those after it, or all of them. */
 export type Which = 'one' | 'following' | 'all'
 
+/** Which occurrences of a repeating event an answer is to: this one alone, or all of them. */
+export type Answering = Exclude<Which, 'following'>
+
 export type Span = { start: string; end: string }
 /**
  * When the user (`you`) and each guest are busy from `from` to `to`, a guest's null where their calendar can't be seen;
@@ -191,6 +194,6 @@ export type Routes = {
   'POST /api/event': { body: Partial<EventDraft> & { calendar: string }; answer: { id: string | null } }
   'PATCH /api/event': { body: Partial<EventDraft> & { id: string; which?: Which }; answer: {} }
   'DELETE /api/event': { body: { id: string; which?: Which; done?: boolean }; answer: {} }
-  'POST /api/event/answer': { body: { id: string; answer: Rsvp; tell?: boolean }; answer: { answer: Rsvp } }
+  'POST /api/event/answer': { body: { id: string; answer: Rsvp; tell?: boolean; which?: Answering }; answer: { answer: Rsvp } }
 }
 export type App = AppOf<Routes>

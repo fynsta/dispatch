@@ -766,7 +766,7 @@ export class FakeServer {
       return {}
     },
     'POST event/answer': ({ body }) => {
-      this.changed.push({ answered: body.id, answer: body.answer })
+      this.changed.push({ answered: body.id, answer: body.answer, ...(body.which === 'one' && { which: 'one' }) })
       this.occurrences = this.occurrences.map((o) => (o.id === body.id ? { ...o, answer: body.answer } : o))
       return { answer: body.answer }
     },

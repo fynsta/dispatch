@@ -7,6 +7,7 @@ import * as birthdays from './birthdays.ts'
 import { BIRTHDAYS } from './birthdays.ts'
 import { subscriptionCalendars, subscriptionChanges } from './subscriptions.ts'
 import { davCreate, davRemove, davRespond, davUpdate } from './davWriting.ts'
+import type { Answering } from '../api/calendar.js'
 
 /*
  * Where calendars come from, by kind: subscriptions Dispatch fetches itself (an .ics or webcal:// address), and the
@@ -98,7 +99,7 @@ export type Writer = {
 create(account: Account,calendar: CalendarRow,draft: Draft,options: { uid?: string} ): Promise<Written|void>
 update(account: Account,calendar: CalendarRow,resource: Target,patch: Draft,options: { which: Which} ): Promise<Written|void>
 remove(account: Account,calendar: CalendarRow,resource: Target,options: { which: Which; untold?: string[]} ): Promise<Written|void>
-respond(account: Account,calendar: CalendarRow,resource: Target,answer: import('../api/calendar.js').Rsvp,options: { tell?: boolean; proposal?: Proposal} ): Promise<Written|void>
+respond(account: Account,calendar: CalendarRow,resource: Target,answer: import('../api/calendar.js').Rsvp,options: { tell?: boolean; proposal?: Proposal; which?: Answering} ): Promise<Written|void>
 busy?(account: Account,addresses: string[],from: string,to: string): Promise<Record<string,{ start: string; end: string} []|null>>
 }
 

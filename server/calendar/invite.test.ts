@@ -117,6 +117,17 @@ describe('replyTo', () => {
     expect(reply).toContain('ATTENDEE;PARTSTAT=ACCEPTED;CN="Me":mailto:me@example.com')
   })
 
+  it('answers one occurrence of a repeating event that the calendar holds whole, naming the occurrence', () => {
+    const changed = GOOGLE.replace('SUMMARY:Q3 budget review', 'SUMMARY:Q3 budget review\r\nRRULE:FREQ=WEEKLY').replace(
+      'END:VCALENDAR',
+      'BEGIN:VEVENT\r\nUID:abc123@google.com\r\nRECURRENCE-ID;TZID=Europe/Berlin:20261029T100000\r\nDTSTART;TZID=Europe/Berlin:20261029T120000\r\nDTEND;TZID=Europe/Berlin:20261029T130000\r\nSUMMARY:Q3 budget review\r\nEND:VEVENT\r\nEND:VCALENDAR',
+    )
+    const reply = replyTo(changed, { name: 'Me', address: 'me@example.com' }, 'declined', NOW, '2026-10-29T09:00:00.000Z')
+    expect(reply).toContain('RECURRENCE-ID;TZID=Europe/Berlin:20261029T100000\r\n')
+    expect(reply).toContain('DTSTART;TZID=Europe/Berlin:20261029T120000\r\n')
+    expect(reply).not.toContain('RRULE:FREQ=WEEKLY')
+  })
+
   it('folds lines longer than 75 octets', () => {
     const long = GOOGLE.replace('SUMMARY:Q3 budget review', `SUMMARY:${'Überlänge '.repeat(12)}`)
     const reply = replyTo(long, { name: '', address: 'me@example.com' }, 'declined', NOW)

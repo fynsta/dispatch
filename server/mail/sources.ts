@@ -593,7 +593,7 @@ export async function meetingIn(account: MailAccount, { uid, start, subject, top
   if (uid) return fromCalendar(calendars.cancelledIn(account.id, { uid, start }), topic)
   const meeting = account.kind === 'microsoft' && messageId ? await meetingOf(account, messageId) : null
   if (!meeting) return account.kind === 'microsoft' && messageId ? null : fromCalendar(calendars.cancelledIn(account.id, { titles: [subject, topic].filter((t) => t !== undefined), organizer }), topic)
-  if (meeting.type === 'meetingRequest') return invited(calendars.invitedIn(account.id, meeting.eventId, meeting.start))
+  if (meeting.type === 'meetingRequest') return invited(calendars.invitedIn(account.id, meeting.eventId, meeting.start), meeting.alone)
   if (meeting.type !== 'meetingCancelled' || !meeting.start) return null
   const found = calendars.cancelledIn(account.id, {
     titles: [subject, topic, meeting.subject].filter((t) => t !== undefined),
@@ -656,8 +656,11 @@ export async function callingOff(id: string): Promise<import('../api/mail.js').I
   return found && { accountId: found.account.id, folder: found.m.folder, uid: found.m.uid, messageId: found.m.messageId ?? null }
 }
 
-/** A meeting the account is invited to in its calendar as an invitation to it, with `event`, its occurrence there. */
-function invited(found: ReturnType<typeof calendars.invitedIn>) {
+/**
+ * A meeting the account is invited to in its calendar as an invitation to it, with `event`, its occurrence there; one of a
+ * series the invitation is about `alone` names it as its `occurrence`.
+ */
+function invited(found: ReturnType<typeof calendars.invitedIn>, alone = false) {
   const read = found && calendars.event(found.id)
   if (!read) return null
   return {
@@ -676,6 +679,7 @@ function invited(found: ReturnType<typeof calendars.invitedIn>) {
     files: read.files,
     answer: isAnswer(found.answer) ? found.answer : null,
     event: found.id,
+    ...(alone && found.repeats && { occurrence: found.start }),
   }
 }
 

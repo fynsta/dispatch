@@ -661,6 +661,20 @@ describe('making and changing events', () => {
     expect(await screen.findByText(/You said no to “Party”/)).toBeTruthy()
   })
 
+  it('asks whether to answer one occurrence of a repeating invitation or all of them', async () => {
+    const server = withHome()
+    server.occurrences.push(occurrence('Retro', at(0, 7), at(0, 8), { calendar: 'c2', repeats: true, mine: false, answer: 'needs-action' }))
+    await start(server)
+    await openAgenda()
+    pick('Retro')
+    press('y')
+    const asked = await screen.findByRole('alertdialog', { name: 'Say yes to “Retro”?' })
+    expect(within(asked).getByRole('button', { name: /All events/ })).toHaveFocus()
+    expect(within(asked).queryByRole('button', { name: /This and following/ })).toBeNull()
+    fireEvent.keyDown(asked, { key: 't' })
+    await waitFor(() => expect(server.changed).toEqual([{ answered: 'Retro@' + at(0, 7), answer: 'accepted', which: 'one' }]))
+  })
+
   it('gives an event a meeting link as a Join line atop its notes, and shows it in its own field again', async () => {
     const server = await start(withHome())
     await openAgenda()

@@ -230,6 +230,18 @@ function pinned(calendar: Component, master: Component, zone: string | null | un
   calendar.children = calendar.children.filter((c) => c !== changes.get(key)).concat(occurrence)
 }
 
+/**
+ * The occurrence `key` of a repeating event changed apart from it, added to its calendar: the event once, at the time it
+ * `was`, named by when its rule would have it start.
+ */
+function apartFrom(calendar: Component, master: Component, key: string, was: { start: string; end: string | null }) {
+  const occurrence: Component = { name: 'VEVENT', lines: master.lines.filter((l) => !SERIES.includes(l.name)), children: master.children.map((c) => ({ ...c })) }
+  occurrence.lines.push(line(likeStart('RECURRENCE-ID', master, key)))
+  apply(occurrence, calendar, { start: was.start, end: was.end ?? undefined, allDay: was.start.length === 10 })
+  calendar.children.push(occurrence)
+  return occurrence
+}
+
 // What an occurrence changed apart may differ in from its event and still be the same as the occurrence its rule makes.
 const OWN = [...SERIES, 'DTSTART', 'DTEND', 'DURATION', 'DTSTAMP', 'LAST-MODIFIED', 'SEQUENCE']
 
@@ -352,15 +364,7 @@ export function changeEvent(ics: string, { uid, key, was }: { uid: string; key?:
   let target = edited ?? (which === 'one' && repeats ? null : master)
   // Every occurrence moved from one changed apart moves the rule, and that one with it.
   if (which === 'all' && target && master && ((repeats && patch.start && was) || twin(target, master, zones))) target = master
-  if (!target && which === 'one' && master) {
-    // An occurrence changed apart is the event once, at its own time, named by when its rule would have it start.
-    const occurrence = (was as { start: string, end: string | null })
-    target = { name: 'VEVENT', lines: master.lines.filter((l) => !SERIES.includes(l.name)), children: master.children.map((c) => ({ ...c })) }
-    target.lines.push(line(likeStart('RECURRENCE-ID', master, (key as string))))
-    const allDay = occurrence.start.length === 10
-    apply(target, calendar, { start: occurrence.start, end: occurrence.end ?? undefined, allDay })
-    calendar.children.push(target)
-  }
+  if (!target && which === 'one' && master) target = apartFrom(calendar, master, key as string, was as { start: string; end: string | null })
   if (!target) throw new Error(t('That event is no longer in the calendar.'))
   if (which === 'all' && repeats && target === master && patch.start && was) {
     // The rule moves with the occurrence, and so do the occurrences it changes and leaves out.
@@ -601,16 +605,48 @@ export function withoutOccurrence(ics: string, { uid, key }: { uid: string; key:
   return calendar.children.some((c) => c.name === 'VEVENT') ? write(calendar) : null
 }
 
-/**
- * Answers the event `uid` in a resource as the attendee whose address is one of `addresses`: its PARTSTAT, in the event and
- * each occurrence changed apart. Not to `tell` the organizer, its ORGANIZER says that the server is not to (RFC 6638's
- * SCHEDULE-AGENT=CLIENT). Null when they are not invited to it.
- */
-export function answerIn(ics: string, uid: string, addresses: Set<string>, answer: string, { tell = true } = {}) {
+const partstatOf = (event: Component, addresses: Set<string>) =>
+  event.lines.find((l) => l.name === 'ATTENDEE' && addresses.has(addressOf(l)))?.params.PARTSTAT?.toUpperCase() ?? 'NEEDS-ACTION'
+
+/** Whether an occurrence changed apart is answered with its `event`: it says what the event did, or nothing. */
+const follows = (occurrence: Component, event: Component | null, addresses: Set<string>) => !event || ['NEEDS-ACTION', partstatOf(event, addresses)].includes(partstatOf(occurrence, addresses))
+
+/** The occurrences of the event `uid` changed apart in a resource that answering all of it answers too (see answerIn), by key. */
+export function answeredWith(ics: string, uid: string, addresses: Set<string>): string[] {
   const [calendar] = components(ics).filter((c) => c.name === 'VCALENDAR')
+  if (!calendar) return []
+  const { master, changes } = partsOf(calendar, uid)
+  return [...changes].flatMap(([key, change]) => (key && follows(change, master, addresses) ? [key] : []))
+}
+
+/**
+ * Whether answering all of a series answers an occurrence of it changed apart that is a resource of its own, as Exchange
+ * keeps each (see answerIn): `occurrence` and `series`, another of the series' that wasn't, are their iCalendar.
+ */
+export function answeredWithSeries(occurrence: string, series: string | undefined, addresses: Set<string>) {
+  const eventIn = (ics: string | undefined) => (ics ? (calendarOf(ics)?.events[0] ?? null) : null)
+  const changed = eventIn(occurrence)
+  return Boolean(changed && follows(changed, eventIn(series), addresses))
+}
+
+/**
+ * Answers the event `uid` in a resource as the attendee whose address is one of `addresses`: its PARTSTAT. With `which`
+ * 'one', in the occurrence `key` alone, changed apart from the event if it isn't yet (it `was` then); with 'all', in the event
+ * and each occurrence changed apart that says what the event did or nothing, while one answered apart keeps its answer.
+ * Not to `tell` the organizer, its ORGANIZER says that the server is not to (RFC 6638's SCHEDULE-AGENT=CLIENT). Null when
+ * they are not invited to it.
+ */
+export function answerIn(ics: string, { uid, key, was }: { uid: string; key?: string; was?: { start: string; end: string | null } }, addresses: Set<string>, answer: string, { tell = true, which = 'all' }: { tell?: boolean; which?: 'one' | 'all' } = {}) {
+  const [calendar] = components(ics).filter((c) => c.name === 'VCALENDAR')
+  if (!calendar) return null
   const mine = (l: Line) => l.name === 'ATTENDEE' && addresses.has(addressOf(l))
-  const events = (calendar?.children ?? []).filter((c) => c.name === 'VEVENT' && text(c, 'UID') === uid && c.lines.some(mine))
-  if (!calendar || !events.length) return null
+  const { master, changes, repeats } = partsOf(calendar, uid)
+  const answered =
+    which === 'one' && repeats && master && key && was
+      ? [changes.get(key) ?? apartFrom(calendar, master, key, was)]
+      : [master, ...[...changes.values()].filter((c) => follows(c, master, addresses))]
+  const events = answered.filter((e): e is Component => Boolean(e?.lines.some(mine)))
+  if (!events.length) return null
   const written = (l: Line, params: Record<string, string>) => line(`${l.name}${Object.entries(params).map(([k, v]) => `;${k}=${/[;:,]/.test(v) ? `"${v}"` : v}`).join('')}:${l.value}`)
   for (const event of events) {
     event.lines = event.lines.map((l) => {

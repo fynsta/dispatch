@@ -8,7 +8,7 @@ import * as log from '../log.ts'
  * which signing in asks for (graph.js), found by its Message-ID.
  */
 
-export type Meeting = { type: string; subject?: string; start?: string | null; end?: string | null; allDay?: boolean; location?: string; eventId?: string | null };
+export type Meeting = { type: string; subject?: string; start?: string | null; end?: string | null; allDay?: boolean; location?: string; eventId?: string | null; alone?: boolean };
 
 const kept: Map<string, { meeting: Meeting | null; until: number }> = new Map() // `${account id} ${Message-ID}` → { meeting, until }
 // What Exchange said stays true of a message; that it couldn't say is asked again after a while.
@@ -25,7 +25,7 @@ const timeOf = (time: { dateTime?: string } | undefined, allDay: boolean) => {
 }
 
 /**
- * The meeting a Microsoft account's message is about, as Exchange has it: { type, subject, start, end, allDay, location, eventId },
+ * The meeting a Microsoft account's message is about, as Exchange has it: { type, subject, start, end, allDay, location, eventId, alone },
  * `type` being Graph's meetingMessageType ('meetingCancelled' for a cancelling, 'meetingRequest', …, or 'none' for a
  * message not about a meeting); null when Graph can't say, as when the account's admin hasn't allowed Mail.ReadBasic.
  */
@@ -54,6 +54,7 @@ export async function meetingOf(account: import('./imap.ts').MailAccount, messag
       if (meeting.type === 'meetingRequest') {
         const expanded = await graph(account, `me/messages/${encodeURIComponent(id)}?$expand=microsoft.graph.eventMessage/event`, { headers: { prefer: 'outlook.timezone="UTC"' } })
         meeting.eventId = expanded?.event?.id ?? null
+        meeting.alone = ['occurrence', 'exception'].includes(expanded?.event?.type)
         // A calendar event may be added or removed after the message arrived.
         until = Date.now() + FAILED_FOR
       }

@@ -1,0 +1,25 @@
+{
+  "account": { "name": "Mila Krause", "email": "mila@test.local" },
+  "signature": "Mila Krause",
+  "midweek": true,
+  "calendars": [
+    {
+      "name": "Work",
+      "color": "#1BADF8",
+      "events": [
+        {
+          "summary": "Founder Labs standup",
+          "day": -2,
+          "at": "09:30",
+          "minutes": 15,
+          "rrule": "FREQ=DAILY;COUNT=5",
+          "organizer": "lena@fieldwork.test",
+          "attendees": [
+            { "name": "Lena Vogel", "address": "lena@fieldwork.test", "status": "ACCEPTED" },
+            { "name": "Mila Krause", "address": "mila@test.local" }
+          ]
+        }
+      ]
+    }
+  ]
+}

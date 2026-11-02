@@ -8,6 +8,9 @@ export default {
   'Move {event}?': '{event} verschieben?',
   'Change {event}?': '{event} ändern?',
   'Change how {event} repeats?': 'Ändern, wie sich {event} wiederholt?',
+  'Say yes to {event}?': '{event} zusagen?',
+  'Say maybe to {event}?': '{event} mit Vielleicht beantworten?',
+  'Say no to {event}?': '{event} absagen?',
   'No calendar can have events yet: ⌘K → Manage calendars shows an account’s.':
     'Noch kein Kalender kann Ereignisse haben: ⌘K → „Kalender verwalten“ zeigt die eines Kontos.',
   'Untitled event': 'Ereignis ohne Titel',

@@ -436,6 +436,14 @@ describe('writing to Google calendars', () => {
     expect(written.at(-1)).toMatchObject({ method: 'PATCH', params: { sendUpdates: 'none' } })
   })
 
+  it('answers one occurrence alone, by its instance', async () => {
+    const key = iso(soon + 7 * 24 * HOUR)
+    const instance = `standup_${key.replace(/[-:]/g, '').replace(/\.\d{3}/, '')}`
+    events['me@gmail.com'] = [...events['me@gmail.com'], { ...standup, id: instance }]
+    await gcal.respond(account, calendar, { href: 'standup', key, repeats: true }, 'declined', { which: 'one' })
+    expect(written.at(-1)).toMatchObject({ method: 'PATCH', path: `/calendars/me@gmail.com/events/${instance}` })
+  })
+
   it('answers as the address invited, when it is another of the account’s that Google does not mark as its own', async () => {
     updateSettings({ identities: { g1: [{ name: 'Me at Work', email: 'me@work.example' }] } })
     events['me@gmail.com'] = [{ ...standup, id: 'aliased', attendees: [{ email: 'anna@example.com', responseStatus: 'accepted' }, { email: 'Me@Work.example', responseStatus: 'needsAction' }] }]

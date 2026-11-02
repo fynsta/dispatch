@@ -301,16 +301,35 @@ describe('taking an occurrence away', () => {
 })
 
 describe('answering', () => {
+  const anna = new Set(['anna@example.com'])
+  const standup = { uid: 'standup@example.com' }
+  const answers = (ics) => {
+    const { events, zones } = calendarOf(ics)
+    return expand(events, zones, Date.parse('2026-10-01T00:00:00Z'), Date.parse('2026-12-01T00:00:00Z')).map((o) => readEvent(o.event, zones).attendees.find((a) => a.address === 'anna@example.com').status)
+  }
+
   it('sets the attendee’s PARTSTAT, and is null for someone not invited', () => {
-    const ics = answerIn(weekly, 'standup@example.com', new Set(['anna@example.com']), 'declined')
+    const ics = answerIn(weekly, standup, anna, 'declined')
     expect(ics).toContain('ATTENDEE;PARTSTAT=DECLINED;CN=Anna:mailto:anna@example.com')
-    expect(answerIn(weekly, 'standup@example.com', new Set(['carla@example.com']), 'accepted')).toBeNull()
+    expect(answerIn(weekly, standup, new Set(['carla@example.com']), 'accepted')).toBeNull()
   })
 
   it('answers without the server telling the organizer, and lets it tell them again with the next answer', () => {
-    const quiet = answerIn(weekly, 'standup@example.com', new Set(['anna@example.com']), 'declined', { tell: false })
+    const quiet = answerIn(weekly, standup, anna, 'declined', { tell: false })
     expect(quiet).toMatch(/^ORGANIZER;[^\r\n]*SCHEDULE-AGENT=CLIENT/m)
-    expect(answerIn(quiet, 'standup@example.com', new Set(['anna@example.com']), 'accepted')).not.toContain('SCHEDULE-AGENT')
+    expect(answerIn(quiet, standup, anna, 'accepted')).not.toContain('SCHEDULE-AGENT')
+  })
+
+  it('answers one occurrence alone, changed apart from its event', () => {
+    expect(answers(answerIn(weekly, second, anna, 'declined', { which: 'one' }))).toEqual(['tentative', 'declined', 'tentative', 'tentative'])
+  })
+
+  it('answers all of an event and the occurrences changed apart that say what it did, but not those answered apart', () => {
+    const fourth = { uid: 'standup@example.com', key: '2026-11-12T09:00:00.000Z', was: { start: '2026-11-12T09:00:00.000Z', end: '2026-11-12T09:30:00.000Z' } }
+    const moved = changeEvent(weekly, fourth, { start: '2026-11-13T09:00:00.000Z', end: '2026-11-13T09:30:00.000Z', allDay: false }, { which: 'one' }).ics
+    const apart = answerIn(moved, second, anna, 'declined', { which: 'one' })
+    expect(answers(apart)).toEqual(['tentative', 'declined', 'tentative', 'tentative'])
+    expect(answers(answerIn(apart, standup, anna, 'accepted', { which: 'all' }))).toEqual(['accepted', 'declined', 'accepted', 'accepted'])
   })
 
   it('knows who organizes an event', () => {

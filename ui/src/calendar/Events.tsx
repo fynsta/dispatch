@@ -65,12 +65,22 @@ export type EventActions = {
 }
 
 const SAID = { accepted: phrase('You said yes to {event}'), tentative: phrase('You said maybe to {event}'), declined: phrase('You said no to {event}') }
-// What the calendar asks before changing a repeating event, by what it is to do; how it repeats is never one's alone.
+// What the calendar asks before changing or answering a repeating event, by what it is to do.
 const ASKS = {
   delete: phrase('Delete {event}?'),
   move: phrase('Move {event}?'),
   change: phrase('Change {event}?'),
   repeat: phrase('Change how {event} repeats?'),
+  accepted: phrase('Say yes to {event}?'),
+  tentative: phrase('Say maybe to {event}?'),
+  declined: phrase('Say no to {event}?'),
+}
+// How it repeats is never one occurrence's alone, and an answer is to one or all.
+const OFFERED: Partial<Record<keyof typeof ASKS, Which[]>> = {
+  repeat: ['following', 'all'],
+  accepted: ['all', 'one'],
+  tentative: ['all', 'one'],
+  declined: ['all', 'one'],
 }
 
 /**
@@ -158,8 +168,8 @@ export function useEventActions({ calendars, accounts, notify }: { calendars: Ca
   const failed = (what: string) => (e: unknown) => notify(`${what}: ${(e as Error).message}`)
 
   /**
-   * Runs `act` for this occurrence, those from it on, or all, asking first for a repeating one; what `act` does, or false
-   * when not asked to. A change to how it repeats is from this one on or to all.
+   * Runs `act` for this occurrence, those from it on, or all, as OFFERED, asking first for a repeating one; what `act`
+   * does, or false when not asked to.
    */
   const which = <T,>(o: { summary: string; repeats: boolean }, ask: keyof typeof ASKS, act: (which: Which) => T): Promise<T | false> =>
     o.repeats
@@ -168,7 +178,7 @@ export function useEventActions({ calendars, accounts, notify }: { calendars: Ca
             name: 'which',
             title: t(ASKS[ask], { event: named(o) }),
             question: ask === 'repeat' ? '' : t('It repeats.'),
-            ...(ask === 'repeat' && { offered: ['following', 'all'] as Which[] }),
+            ...(OFFERED[ask] && { offered: OFFERED[ask] }),
             onPick: (w) => resolve(act(w)),
             onCancel: () => resolve(false),
           }),
@@ -266,9 +276,11 @@ export function useEventActions({ calendars, accounts, notify }: { calendars: Ca
         })
         .catch(failed(t('The event could not be opened'))),
     answer: (o, answer, tell = true) =>
-      call('POST /api/event/answer', { id: o.id, answer, tell })
-        .then(() => notify(t(SAID[answer], { event: named(o) })))
-        .catch(failed(t('The invitation was not answered'))),
+      which(o, answer, (w) =>
+        call('POST /api/event/answer', { id: o.id, answer, tell, which: w === 'one' ? 'one' : 'all' })
+          .then(() => notify(t(SAID[answer], { event: named(o) })))
+          .catch(failed(t('The invitation was not answered'))),
+      ),
     move: (o, start, end, allDay = false) =>
       which(o, 'move', (w) =>
         call('PATCH /api/event', { id: o.id, which: w, ...(allDay ? { start: dayKey(start), end: dayKey(end) } : { start: start.toISOString(), end: end.toISOString() }), allDay })

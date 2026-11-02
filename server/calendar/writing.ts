@@ -12,41 +12,22 @@ import { queue, standIn, standsIn } from '../queue.ts'
 import { phrase, t } from '../words.ts'
 import { calendarRow, current, data, fetchWhole, fromId, idOf, keepReminders, keptBy, list, ownReminders, putInCopy, rename } from './copy.ts'
 import { meOf } from './davWriting.ts'
-import { answerIn, changeEvent, endingBefore, newEvent, splitEvent, untilFor, withoutOccurrence } from './events.ts'
+import { answeredWith, answeredWithSeries, answerIn, changeEvent, endingBefore, newEvent, splitEvent, untilFor, withoutOccurrence } from './events.ts'
 import { calendarOf, day, text } from './ical.ts'
 import * as mscal from './mscal.ts'
 import { event } from './reading.ts'
 import { kindOf, ownerOf, SUBSCRIPTION, writerOf } from './sources.ts'
+import type { Answering, CalendarEvent, Rsvp, Which } from '../api/calendar.js'
+import type { CalendarRow, OccurrenceRow, WaitingRow } from './copy.ts'
+import type { Account, Draft, Mail, Proposal, Target, Written } from './sources.ts'
 
-export type Account = import('./sources.ts').Account
-
-export type Draft = import('./sources.ts').Draft
-
-export type Target = import('./sources.ts').Target
-
-export type Written = import('./sources.ts').Written
-
-export type Proposal = import('./sources.ts').Proposal
-
-export type Mail = import('./sources.ts').Mail
-
-export type Which = import('../api/calendar.js').Which
-
-export type Rsvp = import('../api/calendar.js').Rsvp
-
-export type CalendarEvent = import('../api/calendar.js').CalendarEvent
-
-export type CalendarRow = import('./copy.ts').CalendarRow
-
-export type OccurrenceRow = import('./copy.ts').OccurrenceRow
-
-export type WaitingRow = import('./copy.ts').WaitingRow
+export type { Mail }
 
 /**
  * What waits for a calendar's server, as `waiting` keeps it: what to do, and the `title` of its event, to say what it was.
  * A change from an occurrence on keeps the stand-in of the event it `made`, and the reminders Dispatch keeps of it.
  */
-export type Action = { title?: string; resource?: Target; made?: string | null; ours?: number[]; kept?: number[] } & ({ kind: 'create'; href: string; uid: string; draft: Draft } | { kind: 'update'; resource: Target; patch: Draft; which: Which } | { kind: 'remove'; resource: Target; which: Which; untold: string[] } | { kind: 'respond'; resource: Target; answer: Rsvp; tell: boolean; proposal?: Proposal })
+export type Action = { title?: string; resource?: Target; made?: string | null; ours?: number[]; kept?: number[] } & ({ kind: 'create'; href: string; uid: string; draft: Draft } | { kind: 'update'; resource: Target; patch: Draft; which: Which } | { kind: 'remove'; resource: Target; which: Which; untold: string[] } | { kind: 'respond'; resource: Target; answer: Rsvp; tell: boolean; which?: Answering; proposal?: Proposal })
 export type Done = { uid: string | null; mail: Mail[] }
 
 // What the windows are told, the notices, and the mail for guests: index.js's (see onWrite).
@@ -134,6 +115,22 @@ function siblings(calendarId: string, resource: Target) {
       .all(calendarId, resource.href, `${mscal.SERIES}:${series}`) as (Pick<OccurrenceRow, 'href' | 'uid' | 'key' | 'start' | 'end'> & { ics: string })[])
 }
 
+/** The other occurrences of a Microsoft series that answering all of it answers in the copy (see answeredWithSeries). */
+function seriesAnsweredWith(calendarId: string, resource: Target, mine: Set<string>) {
+  const kin = siblings(calendarId, resource)
+  const series = [resource, ...kin].find((r) => !mscal.apart(r.ics))?.ics
+  return kin.filter((s) => !mscal.apart(s.ics) || answeredWithSeries(s.ics, series, mine))
+}
+
+/**
+ * The occurrences changed apart that answering all of an event answers, which Google and Exchange don't answer with the
+ * event: each is answered alone.
+ */
+function answeredApart(kind: string | undefined, calendarId: string, resource: Target, together: ReturnType<typeof seriesAnsweredWith>, mine: Set<string>) {
+  const occurrences = kind === 'google' ? answeredWith(resource.ics, resource.uid, mine).map((key) => ({ ...resource, key })) : together.filter((s) => mscal.apart(s.ics))
+  return occurrences.map((o) => resourceFor(idOf({ ...o, calendar: calendarId })))
+}
+
 const later = (at: string, by: number) => (at.length === 10 ? day(Date.parse(at) + by) : new Date(Date.parse(at) + by).toISOString())
 
 // --- What the user does
@@ -212,23 +209,28 @@ export async function remove(id: string, { which = 'all', untold = [] }: { which
 }
 
 /**
- * Answers an invitation in a calendar: accepted, tentative or declined, telling the organizer unless not to `tell`. Resolves
- * to { done }, as `create` has it; the answer it already has is not given again, unless with a `proposal` of another time
- * ({ start, end, comment }), which only a Microsoft calendar's writer takes. `given()` resolves once the server took it, or
- * can't be reached and it waits; it fails as the server refuses.
+ * Answers an invitation in a calendar: accepted, tentative or declined, telling the organizer unless not to `tell`; of a
+ * repeating event's, `which` 'one' answers this occurrence alone, 'all' every one but those answered apart (see answerIn).
+ * Resolves to { done }, as `create` has it; an occurrence's answer is not given again, unless with a `proposal` of another
+ * time ({ start, end, comment }), which only a Microsoft calendar's writer takes. `given()` resolves once the server took it,
+ * or can't be reached and it waits; it fails as the server refuses.
  */
-export async function respond(id: string, answer: Rsvp, { tell = true, proposal = null }: { tell?: boolean; proposal?: Proposal | null } = {}) {
+export async function respond(id: string, answer: Rsvp, { tell = true, proposal = null, which = 'all' }: { tell?: boolean; proposal?: Proposal | null; which?: Answering } = {}) {
   if (!['accepted', 'tentative', 'declined'].includes(answer)) throw new Error(t('That is not an answer.'))
-  if (!proposal && event(id)?.answer === answer) return { done: Promise.resolve(), given: () => Promise.resolve() }
   const resource = resourceFor(id)
-  const { calendar, account } = writerFor(resource.calendar, { answering: true })
+  if (!resource.repeats) which = 'all'
+  const answersOneOccurrence = which === 'one' || !resource.repeats
+  if (!proposal && answersOneOccurrence && event(id)?.answer === answer) return { done: Promise.resolve(), given: () => Promise.resolve() }
+  const { calendar, account, kind } = writerFor(resource.calendar, { answering: true })
   const mine = new Set(addressesOf(account))
-  // A Microsoft series is answered whole, but for an occurrence changed apart from it, which is answered alone.
-  const answered = mscal.apart(resource.ics) ? [] : siblings(calendar.id, resource).filter((s) => !mscal.apart(s.ics))
+  const together = which === 'one' ? [] : seriesAnsweredWith(calendar.id, resource, mine)
+  const apart = which === 'one' ? [] : answeredApart(kind, calendar.id, resource, together, mine)
   guess(calendar.id, () => ({
-    set: ([resource, ...answered].map((r) => ({ href: r.href, ics: answerIn(r.ics, r.uid, mine, answer, { tell }) })).filter((r) => r.ics) as import('./copy.ts').Resource[]),
+    set: [resource, ...together].map((r) => ({ href: r.href, ics: answerIn(r.ics, r, mine, answer, { tell, which }) })).filter((r): r is import('./copy.ts').Resource => Boolean(r.ics)),
   }))
-  const done = wait(calendar, { kind: 'respond', resource, answer, tell, ...(proposal && { proposal }), title: event(id)?.summary ?? '' })
+  const title = event(id)?.summary ?? ''
+  const done = wait(calendar, { kind: 'respond', resource, answer, tell, which, ...(proposal && { proposal }), title })
+  for (const r of apart) wait(calendar, { kind: 'respond', resource: r, answer, tell, which: 'one', title })
   return { done, given: () => Promise.race([done, flush(calendar.id)]) }
 }
 
@@ -362,7 +364,7 @@ async function replay(id: string, action: Action): Promise<Written | void> {
   if (action.kind === 'create') result = await writer.create(account, calendar, action.draft, { uid: action.uid })
   else if (action.kind === 'update') result = await writer.update(account, calendar, action.resource, action.patch, { which: action.which })
   else if (action.kind === 'remove') result = await writer.remove(account, calendar, action.resource, { which: action.which, untold: action.untold })
-  else result = await writer.respond(account, calendar, action.resource, action.answer, { tell: action.tell !== false, ...(action.proposal && { proposal: action.proposal }) })
+  else result = await writer.respond(account, calendar, action.resource, action.answer, { tell: action.tell !== false, which: action.which ?? 'all', ...(action.proposal && { proposal: action.proposal }) })
   log.info('calendars: done at the server', { calendar: id, kind: action.kind })
   // Stand-ins named in what waits name the event made now; and what waits to change a resource changes it as it is now.
   const made = action.kind === 'create' ? { from: action.href, to: result } : action.made && { from: action.made, to: result?.made }

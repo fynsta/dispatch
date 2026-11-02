@@ -687,12 +687,12 @@ export async function remove(account: CalendarAccount, calendar: Calendar, resou
 }
 
 /**
- * Answers an invitation in the calendar, all of a series but an occurrence changed apart from it (see `apart`), which is
- * answered alone, as Outlook does; telling the organizer if they requested responses and `tell`.
+ * Answers an invitation in the calendar: all of a series, or with `which` 'one' this occurrence alone, which Exchange then
+ * keeps apart from the series (see `apart`); telling the organizer if they requested responses and `tell`.
  * With a `proposal` of another time ({ start, end, comment }), Exchange keeps it with the meeting for the organizer, for
  * this occurrence alone; it goes with a Maybe or a No, as in Outlook.
  */
-export async function respond(account: CalendarAccount, calendar: Calendar, resource: Target, answer: import('../api/calendar.js').Rsvp, { tell = true, proposal = null }: { tell?: boolean; proposal?: { start: string; end: string; comment?: string } | null } = {}): Promise<void> {
+export async function respond(account: CalendarAccount, calendar: Calendar, resource: Target, answer: import('../api/calendar.js').Rsvp, { tell = true, proposal = null, which = 'all' }: { tell?: boolean; proposal?: { start: string; end: string; comment?: string } | null; which?: import('../api/calendar.js').Answering } = {}): Promise<void> {
   if (proposal) {
     const event = `me/events/${encodeURIComponent(resource.href)}`
     const proposedNewTime = { start: timeOf(proposal.start, false), end: timeOf(proposal.end, false) }
@@ -700,7 +700,7 @@ export async function respond(account: CalendarAccount, calendar: Calendar, reso
     return void (await graph(account, `${event}/${answer === 'declined' ? 'decline' : 'tentativelyAccept'}`, { method: 'POST', body }))
   }
   const action = { accepted: 'accept', tentative: 'tentativelyAccept', declined: 'decline' }[answer]
-  const event = `me/events/${encodeURIComponent(apart(resource.ics) ? resource.href : seriesOf(resource))}`
+  const event = `me/events/${encodeURIComponent(which === 'one' ? resource.href : seriesOf(resource))}`
   const { responseRequested } = tell ? await graph(account, event) : { responseRequested: false }
   await graph(account, `${event}/${action}`, { method: 'POST', body: { sendResponse: responseRequested !== false } })
 }

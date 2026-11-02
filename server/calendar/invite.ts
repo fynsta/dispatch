@@ -53,11 +53,11 @@ export function occurrenceUid(ics: string) {
 
 /**
  * The answer to an invitation from `me` ({ name, address }): accepted, tentative or declined, as an iCalendar REPLY.
- * It repeats what names the event and its time, and the time zones that time is in.
+ * It repeats what names the event and its time, and the time zones that time is in; with `key`, of that occurrence alone.
  */
-export function replyTo(ics: string, me: Person, answer: string, now = new Date()) {
+export function replyTo(ics: string, me: Person, answer: string, now = new Date(), key: string | null = null) {
   if (!ANSWERS[answer]) throw new Error(t('There is no invitation to answer.'))
-  return iTip(ics, 'REPLY', ['DTSTART', 'DTEND', 'DURATION', 'RRULE'], [attendee(me, answer)], now)
+  return iTip(ics, 'REPLY', ['DTSTART', 'DTEND', 'DURATION', 'RRULE'], [attendee(me, answer)], now, key)
 }
 
 /**
@@ -86,12 +86,13 @@ const attendee = (me: Person, answer: string, said = '') =>
 /**
  * An iTIP message `method` about the event an invitation's iCalendar text holds: what names it and its organizer, the lines
  * `named` of it besides, then `lines`, with the time zones those use. It names the repeating event, or else the one
- * occurrence of it the invitation changes alone.
+ * occurrence of it the invitation changes alone; with `key`, the occurrence changed apart that starts then.
  */
-function iTip(ics: string, method: string, named: string[], lines: string[], now: Date) {
+function iTip(ics: string, method: string, named: string[], lines: string[], now: Date, key: string | null = null) {
   const calendar = components(ics).find((c) => c.name === 'VCALENDAR')
   const events = calendar?.children.filter((c) => c.name === 'VEVENT') ?? []
-  const event = events.find((e) => !first(e, 'RECURRENCE-ID')) ?? events[0]
+  const timeZones = calendar?.children.filter((c) => c.name === 'VTIMEZONE') ?? []
+  const event = key ? events.find((e) => time(first(e, 'RECURRENCE-ID'), timeZones)?.at === key) : (events.find((e) => !first(e, 'RECURRENCE-ID')) ?? events[0])
   if (!calendar || !event) throw new Error(t('There is no invitation to answer.'))
   const kept = event.lines.filter((l) => ['UID', 'RECURRENCE-ID', 'SEQUENCE', 'SUMMARY', 'ORGANIZER', ...named].includes(l.name))
   const used = new Set(kept.map((l) => l.params.TZID).filter(Boolean))

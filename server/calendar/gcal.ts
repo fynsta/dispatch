@@ -443,10 +443,11 @@ export async function remove(account: CalendarAccount, calendar: Calendar, { hre
 }
 
 /**
- * Answers an invitation in the calendar as the account: accepted, tentative or declined; Google tells the organizer if `tell`.
+ * Answers an invitation in the calendar as the account: accepted, tentative or declined, with `which` 'one' this occurrence
+ * alone; Google tells the organizer if `tell`.
  */
-export async function respond(account: CalendarAccount, calendar: Calendar, { href }: Pick<Target, 'href'>, answer: import('../api/calendar.js').Rsvp, { tell = true } = {}): Promise<void> {
-  const path = `${eventsOf(calendar)}/${encodeURIComponent(href)}`
+export async function respond(account: CalendarAccount, calendar: Calendar, { href, key, repeats }: Pick<Target, 'href' | 'key' | 'repeats'>, answer: import('../api/calendar.js').Rsvp, { tell = true, which = 'all' }: { tell?: boolean; which?: import('../api/calendar.js').Answering } = {}): Promise<void> {
+  const path = `${eventsOf(calendar)}/${encodeURIComponent(repeats && which === 'one' ? instanceId(href, key) : href)}`
   const event = await google(account, path)
   // Invited at another of the account's addresses, Google may not know it for the account's own.
   const mine = addressesOf(account)
