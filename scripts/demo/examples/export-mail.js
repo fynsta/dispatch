@@ -35,8 +35,9 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, setValue, shot }
   as.value = '1'
   as.dispatchEvent(new Event('change', { bubbles: true }))
   await sleep(600)
+  const first = status()
   await click(exportButton())
-  await until('the second export', () => /1 of|Exported/.test(status() ?? '') && status() !== seen[1].slice(7))
+  await until('the second export', () => status() && status() !== first)
   seen.push(`second: ${status()}`)
   await sleep(1800)
   return seen

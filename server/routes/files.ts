@@ -11,7 +11,7 @@ import * as reach from '../reach.ts'
 import { saveFiles } from '../mail/save-files.ts'
 import { attachmentName, listedFiles } from '../mail/sources.ts'
 import { language, t } from '../words.ts'
-import { inert, linesOf } from './shared.ts'
+import { inert, linesOf, misfit } from './shared.ts'
 
 type MessageAt = import('../api/files.js').MessageAt
 
@@ -119,14 +119,16 @@ export function filesRoutes(app: import('../api/files.js').App, { broadcast, des
   app.post('/api/export', async (req, res) => {
     if (!desktop?.chooseFolder) return res.status(404).json({ error: t('Exporting is only in the app.') })
     const { format, extras } = req.body
+    if (format !== 'eml' && format !== 'mbox') throw misfit()
     const accounts = req.body.accounts ? req.body.accounts.map((id) => getAccount(id)) : listAccounts().filter((a) => !a.via)
-    if (format !== 'eml' && format !== 'mbox') return res.status(400).json({ error: t('That isn’t something Dispatch can use.') })
     res.type('application/x-ndjson')
     const say = linesOf(res)
-    const into = await desktop.chooseFolder(t('Export Mail'))
-    if (!into) return (say({ declined: true }), res.end())
+    // Dropped while the folder is asked for, it is not begun once one is picked.
     const stop = new AbortController()
     res.on('close', () => stop.abort())
+    const into = await desktop.chooseFolder(t('Export Mail'))
+    if (stop.signal.aborted) return
+    if (!into) return (say({ declined: true }), res.end())
     try {
       const done = await backup({
         into,

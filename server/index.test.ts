@@ -2789,6 +2789,29 @@ describe('the Mac app', () => {
         expect(desktop.chooseFolder).not.toHaveBeenCalled()
       })
 
+      it('begins nothing once a folder is picked, where the request was dropped while it was asked for', async () => {
+        account('one@example.com')
+        const folder = mkdtempSync(join(tmpdir(), 'dispatch-export-route-'))
+        try {
+          let pick
+          desktop.chooseFolder.mockImplementationOnce(() => new Promise((resolve) => (pick = resolve)))
+          mail.folders.mockImplementation(async () => [{ path: 'INBOX', name: 'Inbox', role: 'inbox' }])
+          mail.sources.mockClear()
+          const stop = new AbortController()
+          const asked = fetch(`${app.base}/api/export`, { method: 'POST', headers: { 'x-dispatch-token': token, 'content-type': 'application/json' }, body: JSON.stringify({ format: 'eml', extras: false }), signal: stop.signal }).then((r) => r.text()).catch(() => null)
+          await vi.waitFor(() => expect(pick).toBeTypeOf('function'))
+          stop.abort()
+          await asked
+          await new Promise((resolve) => setTimeout(resolve, 50))
+          pick(folder)
+          await new Promise((resolve) => setTimeout(resolve, 100))
+          expect(readdirSync(folder)).toEqual([])
+          expect(mail.sources).not.toHaveBeenCalled()
+        } finally {
+          rmSync(folder, { recursive: true, force: true })
+        }
+      })
+
       it('stops as the request is dropped, with what was written kept', async () => {
         account('one@example.com')
         const folder = mkdtempSync(join(tmpdir(), 'dispatch-export-route-'))

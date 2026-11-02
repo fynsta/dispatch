@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { accountName, apiLines, type Account } from '../api'
 import { Choice, Hint, Switch } from '../components/Controls'
 import { t, tn } from '../i18n'
@@ -12,8 +12,8 @@ type Going = { account?: string; folder?: string; messages: number; done?: Done 
 /**
  * Settings → Advanced → Export mail: a copy of everything kept on the servers, which Dispatch can't be the only keeper
  * of, as .eml files in folders or one .mbox file for each folder, for one account or all, with the contacts and calendars if
- * asked, into a new folder in one the app asks for. It goes on as long as the window is open, says how far it is, and
- * Cancel stops it with what was written kept.
+ * asked, into a new folder in one the app asks for. It says how far it is, and Cancel, or closing Settings, stops it with
+ * what was written kept, so that no export goes on where nothing shows it.
  */
 export function ExportMail({ accounts }: { accounts: Account[] }) {
   const [which, setWhich] = useState('')
@@ -24,6 +24,7 @@ export function ExportMail({ accounts }: { accounts: Account[] }) {
   const [cancelled, setCancelled] = useState(false)
   const stop = useRef<AbortController | null>(null)
   const [working, setWorking] = useState(false)
+  useEffect(() => () => stop.current?.abort(), [])
 
   async function start() {
     const controller = (stop.current = new AbortController())

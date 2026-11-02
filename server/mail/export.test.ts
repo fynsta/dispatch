@@ -53,6 +53,36 @@ describe('exportMail', () => {
     expect(back[1].raw.toString()).toContain('From here on\r\nFrom me')
   })
 
+  it('never writes one folder’s .mbox over another’s whose name comes out the same', async () => {
+    // A Mac's disk takes Work and work as one name; a colon and a space come out the same.
+    const folders = [folder('Work', 'Work'), folder('work', 'work'), folder('a:b', 'a:b'), folder('a b', 'a b')]
+    await exportMail(account, into, { format: 'mbox', reading: reading(folders, { Work: [message(1, 'One')], work: [message(2, 'Two')], 'a:b': [message(3, 'Three')], 'a b': [message(4, 'Four')] }) })
+    const files = await readdir(join(into, 'me@example.com'))
+    const held = await Promise.all(files.map((f) => readFile(join(into, 'me@example.com', f), 'utf8')))
+    for (const subject of ['One', 'Two', 'Three', 'Four']) expect(held.filter((text) => text.includes(`Subject: ${subject}`))).toHaveLength(1)
+  })
+
+  it('fails a folder the disk refuses, and goes on, rather than stopping the server', async () => {
+    const folders = [folder('INBOX', 'Inbox'), folder('Archive', 'Archive')]
+    const { chmod } = await import('node:fs/promises')
+    await exportMail(account, into, { format: 'mbox', reading: reading([folders[0]], {}) })
+    // Its account folder can't be written now: the next export's files can't be made in it.
+    await chmod(join(into, 'me@example.com'), 0o500)
+    try {
+      const done = await exportMail(account, into, { format: 'mbox', reading: reading(folders, { INBOX: [message(1, 'A')], Archive: [message(2, 'B')] }) })
+      expect(done.folders).toBe(0)
+      expect(done.failed.map((f) => f.folder)).toEqual(['INBOX', 'Archive'])
+    } finally {
+      await chmod(join(into, 'me@example.com'), 0o700)
+    }
+  })
+
+  it('leaves out the folders other users share, as their mail is theirs', async () => {
+    const done = await exportMail(account, into, { format: 'eml', reading: reading([folder('INBOX', 'Inbox'), folder('Shared/team', 'team', { shared: { owner: 'team', inbox: true } })], { INBOX: [message(1, 'Mine')], 'Shared/team': [message(2, 'Theirs')] }) })
+    expect(done).toMatchObject({ folders: 1, messages: 1 })
+    expect(await readdir(join(into, 'me@example.com'))).toEqual(['Inbox'])
+  })
+
   it('names the account folder after its label, and leaves feeds out', async () => {
     const done = await exportMail({ ...account, label: 'Work' }, into, { format: 'eml', reading: reading([folder('INBOX', 'Inbox'), folder('feed/news', 'News', { url: 'https://x/rss' })], { INBOX: [message(1, 'Hi')] }) })
     expect(done.folders).toBe(1)
