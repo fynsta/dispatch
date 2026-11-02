@@ -106,7 +106,7 @@ export function DayPanel({
             />
           )}
           <div className="day-panel-hours" ref={hours}>
-            <Hours />
+            <Hours day={day} />
             <DayColumn
               day={day}
               occurrences={list}

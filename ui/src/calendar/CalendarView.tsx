@@ -1,7 +1,8 @@
 import { CalendarDays, ChevronLeft, ChevronRight } from 'lucide-react'
 import { forwardRef, useEffect, type ComponentProps, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { call, type Account, type CalendarInfo, type Task, type TaskMail } from '../api'
-import { addDays, daysOf, eventStyle, HOUR, isAllDay, keyOf, movableIn, msOf, onDay, sameDay, spanOf, startOfDay, stateOf, step, titleOf, whenOf, withStayTimes, type Mode, type Occurrence } from './calendar'
+import { addDays, daysOf, eventStyle, HOUR, isAllDay, keyOf, movableIn, msOf, onDay, sameDay, spanOf, startOfDay, stateOf, step, titleOf, whenOf, withStayTimes, zoneName, type Mode, type Occurrence } from './calendar'
+import { useGutterZone } from './zones'
 import { colorOf } from './Calendars'
 import { EventName } from './EventName'
 import { dayDraft, rangeDraft, slotDraft, writableOf, type Pending } from './eventDrafts'
@@ -59,14 +60,17 @@ export function useSettled(list: Occurrence[], pending: Pending | null | undefin
   }, [list, pending?.made])
 }
 
-/** The hours down the side of the grid. */
-export function Hours() {
+/** The hours down the side of the grid, with what the clock in the second zone (Settings → Calendars) shows at each, if one is set. */
+export function Hours({ day = new Date() }: { day?: Date }) {
   const label = new Intl.DateTimeFormat(locale(), { hour: 'numeric' })
+  const second = useGutterZone()
+  const there = second && new Intl.DateTimeFormat(locale(), { hour: 'numeric', timeZone: second })
   return (
     <div className="hours" style={{ height: 24 * HOUR }}>
       {Array.from({ length: 23 }, (_, h) => (
         <span key={h} style={{ top: (h + 1) * HOUR }}>
           {label.format(new Date(2000, 0, 1, h + 1))}
+          {there && <small title={zoneName(second)}>{there.format(new Date(day.getFullYear(), day.getMonth(), day.getDate(), h + 1))}</small>}
         </span>
       ))}
     </div>
@@ -320,6 +324,7 @@ export const CalendarView = forwardRef<
       return 'week'
     }
   })
+  const gutterZone = useGutterZone()
   const [anchor, setAnchorOnly] = useState(() => startOfDay(new Date()))
   // The day of the month the view was put on, which stepping through months comes back to after a short one.
   const began = useRef(anchor.getDate())
@@ -560,7 +565,7 @@ export const CalendarView = forwardRef<
           ) : (
             <div className={`week days-${days.length}`}>
               <div className="week-head">
-                <span className="gutter" />
+                <span className="gutter">{gutterZone && <small>{zoneName(gutterZone)}</small>}</span>
                 {days.map((day) => (
                   <div key={day.getTime()} className={sameDay(day, new Date()) ? 'week-day today' : 'week-day'} {...(tasks && takesTasks(day, tasks.data, tasks.actions))}>
                     <span className="weekday">{new Intl.DateTimeFormat(locale(), { weekday: 'short' }).format(day)}</span>
@@ -578,7 +583,7 @@ export const CalendarView = forwardRef<
                 ))}
               </div>
               <div className="week-grid" ref={grid}>
-                <Hours />
+                <Hours day={days[0]} />
                 {days.map((day) => (
                   <DayColumn
                     key={day.getTime()}

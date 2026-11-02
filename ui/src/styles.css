@@ -30,6 +30,7 @@
 @import './styles/booking.css';
 @import './styles/availability.css';
 @import './styles/guest-times.css';
+@import './styles/guest-clocks.css';
 @import './styles/tasks.css';
 @import './styles/menubar.css';
 @import './styles/export-mail.css';

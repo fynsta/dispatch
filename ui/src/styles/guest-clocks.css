@@ -1,0 +1,53 @@
+/* What time it is for guests in other zones, under an event's time in the editor and in a proposed new time. */
+.guest-clocks {
+  margin-top: var(--s2);
+  font-size: var(--text-sm);
+}
+
+.guest-clocks-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px var(--s3);
+}
+
+.guest-clocks-time {
+  color: var(--fg);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Outside the hours people are up. */
+.guest-clocks-late {
+  color: var(--faint);
+}
+
+.guest-clocks-time sup {
+  margin-left: 2px;
+  font-size: var(--text-xs);
+}
+
+.guest-clocks-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.guest-clocks-zones {
+  display: grid;
+  grid-template-columns: minmax(0, 120px) auto;
+  justify-content: start;
+  align-items: center;
+  gap: 2px var(--s3);
+  margin-top: var(--s2);
+}
+
+.guest-clocks-guest {
+  display: contents;
+}
+
+.guest-clocks-name {
+  overflow: hidden;
+  color: var(--muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

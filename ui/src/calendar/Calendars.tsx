@@ -3,7 +3,9 @@ import { useEffect, useState, type FormEvent, type KeyboardEvent } from 'react'
 import { calendarColor } from '../../../server/colors.ts'
 import { accountName, call, type Account, type CalendarInfo } from '../api'
 import { AllowAccess } from '../settings/Access'
-import { Switch } from '../components/Controls'
+import { Choice, Switch } from '../components/Controls'
+import { hereZone } from './calendar'
+import { allZones } from './ZonePicker'
 import { Connection, Offer } from '../settings/Connections'
 import { t } from '../i18n'
 import { composingKey } from '../keys'
@@ -85,10 +87,15 @@ export function CalendarSettings({
   onDoneHidden,
   declinedHidden = true,
   onDeclinedHidden,
+  zone = '',
+  onZone,
   onSubscribe,
   onChanged,
 }: {
   accounts: Account[]
+  /** The second time zone the week's hours show, '' for none, and what sets it. */
+  zone?: string
+  onZone: (zone: string) => void
   /** Whether tasks done are left off their days, and the switch for it, while Tasks are on. */
   doneHidden?: boolean
   onDoneHidden?: (hidden: boolean) => void
@@ -272,6 +279,13 @@ export function CalendarSettings({
           <Plus size={15} /> {t('Subscribe to a calendar')}
         </button>
       </Connection>
+
+      <Choice
+        label={t('Second time zone')}
+        value={zone}
+        options={[['', t('None')], ...allZones().filter((z) => z !== hereZone()).map((z): [string, string] => [z, z.replace(/_/g, ' ')])]}
+        onChange={onZone}
+      />
 
       {onDeclinedHidden && <Switch label={t('Hide declined events')} checked={declinedHidden} onChange={onDeclinedHidden} />}
       {onDoneHidden && <Switch label={t('Hide done tasks')} checked={doneHidden} onChange={onDoneHidden} />}

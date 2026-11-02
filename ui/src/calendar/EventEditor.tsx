@@ -7,14 +7,15 @@ import { Dialog } from '../components/Dialog'
 import { TimePicker } from '../components/TimePicker'
 import { phrase, t, tn } from '../i18n'
 import { composingKey, shown } from '../keys'
-import { computer } from '../platform'
-import { addDays, dayKey, hereZone, instantIn, linkOf, meetingName, msOf, repeatChoices, ruleText, sameRule, wallOf } from './calendar'
+import { addDays, dayKey, instantIn, linkOf, meetingName, msOf, repeatChoices, ruleText, sameRule, wallOf } from './calendar'
 import { colorOf } from './Calendars'
 import { changes, defaultReminders, draftFrom, fieldsOf, KEPT, peopleIn, rezoned, type Fields } from './editorFields'
 import { defaultCalendar, remember, writableOf } from './eventDrafts'
 import { useEventFiles } from './EventFiles'
+import { GuestClocks } from './GuestClocks'
 import { GuestTimes } from './GuestTimes'
 import { PlaceInput } from './PlaceInput'
+import { ZonePicker } from './ZonePicker'
 
 const REMINDERS: [number, string][] = [
   [0, phrase('When it starts')],
@@ -44,27 +45,6 @@ const keepsAll = (kind: string | undefined, reminders: number[]) => {
   const before = reminders.filter((m) => m >= 0).length
   return kind === 'google' ? before === reminders.length : kind === 'microsoft' ? reminders.length <= 1 && before === reminders.length : true
 }
-
-function ZonePicker({ label, value, onChange }: { label: string; value: string; onChange: (zone: string) => void }) {
-  const named = (z: string) => z.replace(/_/g, ' ')
-  return (
-    <label className={value === hereZone() ? 'event-zone event-zone-here' : 'event-zone'} title={`${label}: ${named(value)}`}>
-      <span className="event-zone-name" aria-hidden>
-        {named(value.split('/').pop()!)}
-      </span>
-      <select aria-label={label} value={value} onChange={(e) => onChange(e.target.value)}>
-        {[...new Set([hereZone(), value, ...allZones()])].map((z) => (
-          <option key={z} value={z}>
-            {z === hereZone() ? computer(t('{zone} (this Mac)', { zone: named(z) })) : named(z)}
-          </option>
-        ))}
-      </select>
-    </label>
-  )
-}
-
-let zones: string[] | null = null
-const allZones = () => (zones ??= (Intl as unknown as { supportedValuesOf?: (key: string) => string[] }).supportedValuesOf?.('timeZone') ?? [hereZone()])
 
 /**
  * The whole editor, for a new event (`draft`) or one to change (`event`): what, when and in which zone, where, who comes,
@@ -237,6 +217,7 @@ export function EventEditor({
               </span>
             )}
           </div>
+          {!fields.allDay && guests.length > 0 && <GuestClocks guests={guests} at={instantIn(fields.startDate, fields.startTime, fields.zone)} zone={fields.zone} />}
         </>,
         'event-row-when',
       )}

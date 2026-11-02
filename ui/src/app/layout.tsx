@@ -12,6 +12,7 @@ import { PeoplePicked } from '../people/PeoplePicked'
 import { EditContact } from '../people/EditContact'
 import { PersonInPeople } from '../people/PersonInPeople'
 import { msOf } from '../calendar/calendar'
+import { ZonesProvider } from '../calendar/zones'
 import { Reader } from '../mail/Reader'
 import { Rail } from '../components/Rail'
 import { Sash } from '../components/Sash'
@@ -41,6 +42,7 @@ export function appLayout(scope: AppLayoutScope) {
   const sidebarWidth = sizeOf('sidebar') > 0 && sizeOf('sidebar') < SIZES.sidebar[1] ? SIZES.sidebar[0] : sizeOf('sidebar')
   return (
     <Keys.Provider value={keymap}>
+    <ZonesProvider settings={scope.data.settings} onSave={scope.data.saveSettings}>
     <div
       className={['app', mac && navigator.userAgent.includes('Electron') && 'electron', sizeOf('sidebar') === 0 && 'sidebar-hiding', scope.filesOver && 'taking-files'].filter(Boolean).join(' ')}
       {...dropping}
@@ -68,6 +70,7 @@ export function appLayout(scope: AppLayoutScope) {
 
       {overlays}
     </div>
+    </ZonesProvider>
     </Keys.Provider>
   )
 }

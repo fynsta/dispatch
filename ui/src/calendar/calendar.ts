@@ -229,6 +229,24 @@ export function instantIn(date: string, time: string, zone = hereZone()) {
   return new Date(wall - offset(wall - offset(wall)))
 }
 
+/** A zone by its city, as people say it: "America/New_York" is "New York". */
+export const zoneName = (zone: string) => zone.split('/').pop()!.replace(/_/g, ' ')
+
+/** The hours people are up, from 8:00 to 20:00; a time on their clock outside them is early or late. */
+const UP = [8 * 60, 20 * 60]
+
+/**
+ * What the clock in `zone` shows at an instant: its time, whether that is in the hours people are up, and how many days
+ * it is from the day `from` shows, or the day here.
+ */
+export function clockIn(at: Date, zone: string, from = hereZone()) {
+  const wall = wallOf(at, zone)
+  const minutes = Number(wall.time.slice(0, 2)) * 60 + Number(wall.time.slice(3))
+  const days = Math.round((Date.parse(wall.date) - Date.parse(wallOf(at, from).date)) / DAY)
+  const text = new Intl.DateTimeFormat(locale(), { hour: 'numeric', minute: '2-digit', timeZone: zone }).format(at)
+  return { text, up: minutes >= UP[0] && minutes <= UP[1], days }
+}
+
 /** What a meeting link joins, by where it goes: "Google Meet", "Zoom", "Teams"…, or "the meeting". */
 export function meetingName(url: string) {
   let host = ''

@@ -102,6 +102,10 @@ export type Settings = {
   calendarDoneHidden?: boolean
   /** Whether the calendar leaves out events you declined: Settings → Calendars. On unless turned off. */
   calendarDeclinedHidden?: boolean
+  /** A second time zone the week's hours show beside this Mac's, an IANA name: Settings → Calendars. None unless set. */
+  calendarZone?: string
+  /** The zone each guest is in, by lowercased address, as the event editor and a proposed new time show their local time; chosen there, as no provider keeps one for a contact. */
+  guestZones?: Record<string, string>
   /** Whether Tasks show, in the rail and the palette: Settings → Sections. On unless turned off. */
   tasks?: boolean
   people?: boolean

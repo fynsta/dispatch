@@ -4,11 +4,13 @@ import { DatePicker } from '../components/DatePicker'
 import { TimePicker } from '../components/TimePicker'
 import { t } from '../i18n'
 import { describe } from '../times'
-import { instantIn, wallOf } from './calendar'
+import { hereZone, instantIn, wallOf } from './calendar'
+import { GuestClocks } from './GuestClocks'
 
 /**
  * Proposing another time for an invitation, on its card: the day and the times picked as the event editor picks them, at
- * the first free time to begin with, and the other free times to take; a note to the organizer; Cancel and Propose. ↵ in
+ * the first free time to begin with, and the other free times to take; the organizer's time then, where they are in another
+ * zone; a note to the organizer; Cancel and Propose. ↵ in
  * the note proposes, Esc closes.
  */
 export function NewTime({ invite, onPropose, onClose }: { invite: Invite; onPropose: (time: Span, comment: string) => Promise<unknown>; onClose: () => void }) {
@@ -71,6 +73,7 @@ export function NewTime({ invite, onPropose, onClose }: { invite: Invite; onProp
         <span className="event-when-to">–</span>
         <TimePicker label={t('End time')} value={end.time} onChange={setEnd} />
       </div>
+      {invite.organizer?.address && <GuestClocks guests={[{ ...invite.organizer, address: invite.organizer.address }]} at={new Date(time.start)} zone={hereZone()} />}
       {free.length > 0 && (
         <div className="new-time-free" role="group" aria-label={t('Suggestions')}>
           <span>{t('Suggestions')}</span>

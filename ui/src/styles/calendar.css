@@ -146,6 +146,21 @@
   font-size: var(--text-xs);
 }
 
+/* The second zone's hour under each, and its name above them. */
+.hours small,
+.week-head .gutter small {
+  display: block;
+  color: var(--faint);
+  font-size: var(--text-xs);
+  opacity: 0.8;
+  text-align: right;
+}
+
+.week-head .gutter {
+  align-self: end;
+  padding: 0 var(--s2) var(--s1) 0;
+}
+
 /* A day's hours: a line every hour, events placed by the minute. */
 .day-column {
   position: relative;

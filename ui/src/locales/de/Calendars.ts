@@ -26,4 +26,6 @@ export default {
   Subscribe: 'Abonnieren',
   'Not shown': 'Nicht eingeblendet',
   'Subscribe to a calendar': 'Kalender abonnieren',
+  'Second time zone': 'Zweite Zeitzone',
+  None: 'Keine',
 } satisfies Record<string, string>

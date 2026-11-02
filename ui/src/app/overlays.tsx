@@ -265,6 +265,8 @@ function settingsOverlay(scope: AppOverlaysScope) {
           {overlay.section === 'calendars' && (
             <CalendarSettings
               accounts={accounts}
+              zone={settings.calendarZone}
+              onZone={(calendarZone) => saveSettings({ calendarZone })}
               doneHidden={tasks.doneHidden}
               onDoneHidden={tasks.tasksOn ? (calendarDoneHidden) => saveSettings({ calendarDoneHidden }) : undefined}
               declinedHidden={calendar.declinedHidden}

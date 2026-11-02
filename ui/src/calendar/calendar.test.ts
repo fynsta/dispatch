@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { daysOf, dayKey, endOf, firstDayOfWeek, instantIn, isAllDay, keyOf, layoutDay, movableIn, onDay, repeatChoices, ruleText, sameRule, step, titleOf, wallOf, whenOf, withoutEnd, withStayTimes, type Occurrence } from './calendar'
+import { clockIn, daysOf, dayKey, endOf, firstDayOfWeek, instantIn, isAllDay, keyOf, layoutDay, movableIn, onDay, repeatChoices, ruleText, sameRule, step, titleOf, wallOf, whenOf, withoutEnd, withStayTimes, type Occurrence } from './calendar'
 
 // The tests keep this Mac in Berlin.
 const at = (local: string) => new Date(local).toISOString()
@@ -225,5 +225,24 @@ describe('wall times in a zone', () => {
     expect(instantIn('2026-11-01', '01:30', 'America/New_York').toISOString()).toBe('2026-11-01T05:30:00.000Z')
     // One the clocks skip is the hour on, as before.
     expect(instantIn('2026-03-29', '02:30', 'Europe/Berlin').toISOString()).toBe('2026-03-29T01:30:00.000Z')
+  })
+})
+
+describe('clockIn', () => {
+  const at = new Date('2026-11-03T14:30:00Z')
+
+  it('says what another zone’s clock shows and whether people are up then', () => {
+    expect(clockIn(at, 'Europe/Berlin', 'Europe/Berlin')).toMatchObject({ up: true, days: 0 })
+    expect(clockIn(at, 'Asia/Tokyo', 'Europe/Berlin')).toMatchObject({ up: false, days: 0 })
+    expect(clockIn(new Date('2026-11-03T16:30:00Z'), 'Asia/Tokyo', 'Europe/Berlin')).toMatchObject({ up: false, days: 1 })
+    expect(clockIn(new Date('2026-11-03T04:30:00Z'), 'America/Los_Angeles', 'Europe/Berlin')).toMatchObject({ up: false, days: -1 })
+    expect(clockIn(at, 'America/New_York', 'Europe/Berlin')).toMatchObject({ up: true, days: 0 })
+  })
+
+  it('counts 8:00 and 20:00 as up, and a minute either side of them as not', () => {
+    expect(clockIn(new Date('2026-11-03T07:00:00Z'), 'UTC').up).toBe(false)
+    expect(clockIn(new Date('2026-11-03T08:00:00Z'), 'UTC').up).toBe(true)
+    expect(clockIn(new Date('2026-11-03T20:00:00Z'), 'UTC').up).toBe(true)
+    expect(clockIn(new Date('2026-11-03T20:01:00Z'), 'UTC').up).toBe(false)
   })
 })

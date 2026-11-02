@@ -48,6 +48,8 @@ export const PORTABLE = [
   'calendarTasksHidden',
   'calendarDoneHidden',
   'calendarDeclinedHidden',
+  'calendarZone',
+  'guestZones',
   'tasks',
   'people',
   'blocked',
