@@ -1,0 +1,49 @@
+{
+  "account": { "name": "Mila Krause", "email": "mila@test.local" },
+  "signature": "Mila Krause",
+  "calendars": [
+    {
+      "name": "Work",
+      "color": "#1BADF8",
+      "events": [
+        {
+          "uid": "advisory-board@fieldwork.test",
+          "summary": "Monthly | Advisory Board",
+          "day": 4,
+          "at": "18:00",
+          "minutes": 60,
+          "location": "Microsoft Teams-Besprechung",
+          "organizer": "jan@fieldwork.test",
+          "attendees": [
+            { "name": "Jan Weller", "address": "jan@fieldwork.test", "status": "ACCEPTED" },
+            { "name": "Yannis Ward", "address": "yannis@fieldwork.test", "status": "ACCEPTED" },
+            { "name": "Peter Lorenz", "address": "peter@fieldwork.test", "status": "NEEDS-ACTION" },
+            { "name": "Jonas Steiner", "address": "steiner@fieldwork.test", "status": "TENTATIVE" },
+            { "name": "Karl Hofmann", "address": "karl@fieldwork.test", "status": "DECLINED" },
+            { "address": "mila@test.local", "status": "NEEDS-ACTION" }
+          ]
+        }
+      ]
+    }
+  ],
+  "messages": [
+    {
+      "from": "Jan Weller <jan@fieldwork.test>",
+      "subject": "Monthly | Advisory Board",
+      "text": "The Advisory Board meets on Friday this month.",
+      "invite": {
+        "uid": "advisory-board@fieldwork.test",
+        "summary": "Monthly | Advisory Board",
+        "day": 4,
+        "at": "18:00",
+        "minutes": 60,
+        "location": "Microsoft Teams-Besprechung",
+        "attendees": [
+          { "name": "Yannis Ward", "address": "yannis@fieldwork.test", "status": "ACCEPTED" },
+          { "address": "mila@test.local", "status": "ACCEPTED" }
+        ]
+      },
+      "minutesAgo": 20
+    }
+  ]
+}
