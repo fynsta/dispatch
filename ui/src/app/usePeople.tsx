@@ -270,6 +270,15 @@ export function usePeople({
     }
   }, [personVisible, shownAddress, askedAgain])
 
+  // How many people are saved more than once, which People offers to merge over its list.
+  const [duplicates, setDuplicates] = useState(0)
+  useEffect(() => {
+    if (inContacts)
+      call('GET /api/contacts/duplicates')
+        .then((groups) => setDuplicates(groups.length))
+        .catch(() => {})
+  }, [inContacts, askedAgain])
+
   function savePerson(changes: NonNullable<Settings['person']>) {
     const next = { ...settings.person, ...changes }
     setSettings((s) => ({ ...s, person: next }))
@@ -832,6 +841,7 @@ export function usePeople({
     newContact,
     saveNewContact,
     findDuplicates: () => setOverlay({ name: 'duplicates' }),
+    duplicates,
     merged,
     /** Changes each time what shows of people is read again. */
     peopleVersion: askedAgain,

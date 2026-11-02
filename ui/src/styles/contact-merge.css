@@ -47,11 +47,40 @@
   white-space: nowrap;
 }
 
+/* Where it is kept, and what the merge does with it. */
 .contact-merge-where {
-  max-width: 160px;
+  display: grid;
+  justify-items: end;
+  gap: 2px;
+  max-width: 180px;
+  text-align: right;
+}
+
+.contact-merge-where > * {
+  max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.contact-merge-fate {
+  color: var(--faint);
+}
+
+.contact-merge-box-space {
+  width: 16px;
+}
+
+.sheet p.contact-merge-note {
+  margin: var(--s2) 0 0;
+}
+
+.contact-merge-failure {
+  margin-top: var(--s3);
+}
+
+.contact-merge-failure p {
+  margin-bottom: var(--s2);
 }
 
 .contact-merge-tag {

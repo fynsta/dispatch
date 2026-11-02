@@ -169,7 +169,7 @@ function sheetOverlays(scope: AppOverlaysScope) {
       {overlay?.name === 'new-contact' && (
         <NewContactSheet places={people.contactPlaces()} start={overlay.start} onSave={people.saveNewContact} onManage={() => openSettings('address-books')} onClose={() => setOverlay(null)} />
       )}
-      {overlay?.name === 'duplicates' && <DuplicateContacts version={people.peopleVersion} onMerged={people.merged} onClose={() => setOverlay(null)} />}
+      {overlay?.name === 'duplicates' && <DuplicateContacts accounts={accounts} version={people.peopleVersion} onMerged={people.merged} onClose={() => setOverlay(null)} />}
       {calendar.dialogs.element}
       {tasks.dialogs.element}
       {overlay?.name === 'booking-link' && bookable && (

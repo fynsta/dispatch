@@ -469,6 +469,8 @@ function mainPane(scope: AppLayoutScope) {
               onAddPeople={people.addPeople}
               onGroupMenu={people.openGroupMenu}
               onTakeOut={people.takeOut}
+              duplicates={people.duplicates}
+              onDuplicates={people.findDuplicates}
             />
           ) : besideList ? (
             <div className="empty">

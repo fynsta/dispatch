@@ -1,22 +1,27 @@
 import { Check, Mail, X } from 'lucide-react'
 import { useEffect, useState, type KeyboardEvent } from 'react'
-import { gains, mergedOf } from '../../../server/contacts/duplicates.ts'
-import { call, type DuplicateGroup } from '../api'
+import { gains, mergedOf, planOf } from '../../../server/contacts/duplicates.ts'
+import { call, type Account, type DuplicateGroup } from '../api'
 import { Avatar } from '../components/Avatar'
 import { Dialog } from '../components/Dialog'
 import { Empty } from '../components/EmptyArt'
 import { locale, t, tn } from '../i18n'
 import { titled } from '../keys'
+import { AllowAccess } from '../settings/Access'
 import { ContactFacts } from './ContactFacts'
 
 type Contact = DuplicateGroup['records'][number]
+/** What went wrong merging; `accountId`, an account that hasn't allowed Dispatch to change its contacts. */
+type Failure = { text: string; accountId?: string }
 
 /**
- * Merge duplicate contacts: the saved contacts that are probably one person, a group at a time. ↑ and ↓ pick the one
- * kept, Space leaves the one picked out, ↵ merges, → goes on to the next. Below, the contact as the merge leaves it, what
- * it gains, and whether a picture goes.
+ * Merge duplicate contacts: the saved contacts that are probably one person, a group at a time. ↑ and ↓ pick the one kept,
+ * Space leaves the one picked out, ↵ merges, → goes on to the next, D says they are different people. Each row says what
+ * the merge does with it: copies in one account or address book are merged into one there, and those in others are kept
+ * in sync. Below, the contact as the merge leaves it, and what it gains.
  */
-export function DuplicateContacts({ version, onMerged, onClose }: {
+export function DuplicateContacts({ accounts, version, onMerged, onClose }: {
+  accounts: Account[]
   /** Changes as the contacts do, to look again. */
   version: number
   /** Merged: who, and what takes it back. */
@@ -29,36 +34,50 @@ export function DuplicateContacts({ version, onMerged, onClose }: {
   const [keep, setKeep] = useState<string | null>(null)
   const [left, setLeft] = useState<string[]>([])
   const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const [failure, setFailure] = useState<Failure | null>(null)
 
   const look = () =>
     call('GET /api/contacts/duplicates')
       .then(setGroups)
-      .catch((e) => setError(e.message))
+      .catch((e) => setFailure({ text: e.message }))
   useEffect(() => void look(), [version])
 
   const shown = groups?.filter((g) => !skipped.includes(g.id)) ?? []
   const group = shown[0]
-  useEffect(() => (setKeep(null), setLeft([]), setError(null)), [group?.id])
+  useEffect(() => (setKeep(null), setLeft([]), setFailure(null)), [group?.id])
 
   const kept = group?.records.find((r) => r.id === keep) ?? group?.records[0]
   const merging = group && kept ? [kept, ...group.records.filter((r) => r !== kept && !left.includes(r.id))] : []
   const merged = merging.length ? mergedOf(merging) : null
+  const plan = planOf(merging)
+  const deleted = plan.flatMap((p) => p.gone)
+  const synced = plan.map((p) => p.stays).filter((r) => r !== kept)
+  const asking = failure?.accountId ? accounts.find((a) => a.id === failure.accountId) : undefined
 
-  async function merge() {
-    if (!kept || !merged || merging.length < 2 || busy) return
+  /** Runs `work` for the sheet, showing what went wrong. */
+  async function act(work: () => Promise<unknown>) {
+    if (busy) return
     setBusy(true)
-    setError(null)
+    setFailure(null)
     try {
-      const { id } = await call('POST /api/contacts/merge', { keep: kept.id, merge: merging.slice(1).map((r) => r.id) })
-      onMerged(merged.name || merged.addresses[0] || kept.where, id)
+      await work()
       await look()
     } catch (e) {
-      setError((e as Error).message)
+      const error = e as Error & { access?: string; accountId?: string }
+      setFailure({ text: error.message, accountId: error.access ? error.accountId : undefined })
     } finally {
       setBusy(false)
     }
   }
+
+  const merge = () =>
+    kept && merged && merging.length > 1 &&
+    act(async () => {
+      const { id } = await call('POST /api/contacts/merge', { keep: kept.id, merge: merging.slice(1).map((r) => r.id) })
+      onMerged(merged.name || merged.addresses[0] || kept.where, id)
+    })
+  const apart = () => group && act(() => call('POST /api/contacts/duplicates/apart', { id: group.id }))
+  const skip = () => group && setSkipped((s) => [...s, group.id])
 
   const step = (by: number) => {
     if (!group || !kept) return
@@ -69,13 +88,7 @@ export function DuplicateContacts({ version, onMerged, onClose }: {
 
   function onKey(e: KeyboardEvent<HTMLElement>) {
     if ((e.target as HTMLElement).closest('button') && (e.key === 'Enter' || e.key === ' ')) return
-    const keys: Record<string, () => void> = {
-      ArrowDown: () => step(1),
-      ArrowUp: () => step(-1),
-      ' ': () => kept && leaveOut(kept.id),
-      Enter: () => void merge(),
-      ArrowRight: () => group && setSkipped((s) => [...s, group.id]),
-    }
+    const keys: Record<string, () => unknown> = { ArrowDown: () => step(1), ArrowUp: () => step(-1), ' ': () => kept && leaveOut(kept.id), Enter: merge, ArrowRight: skip, d: apart }
     const run = keys[e.key]
     if (!run || e.metaKey || e.ctrlKey || e.altKey) return
     e.preventDefault()
@@ -89,9 +102,9 @@ export function DuplicateContacts({ version, onMerged, onClose }: {
       </button>
       <h2>{t('Duplicate contacts')}</h2>
       {!groups ? (
-        error ? (
+        failure ? (
           <p className="error small" role="alert">
-            {error}
+            {failure.text}
           </p>
         ) : (
           <div className="empty">
@@ -106,6 +119,7 @@ export function DuplicateContacts({ version, onMerged, onClose }: {
           <div className="contact-merge-list" role="radiogroup" aria-label={t('Keep')}>
             {group.records.map((r) => row(r))}
           </div>
+          {synced.length > 0 && <p className="muted small contact-merge-note">{t('Other accounts keep their own copy, with everything in it.')}</p>}
           <div className="contact-merge-result" aria-live="polite">
             <div className="contact-merge-head">
               <span className="contact-merge-label">{t('After merging')}</span>
@@ -128,20 +142,25 @@ export function DuplicateContacts({ version, onMerged, onClose }: {
               )}
               <ContactFacts details={merged.details} onCopy={(text) => void navigator.clipboard?.writeText(text).catch(() => {})} />
             </dl>
-            {merged.picture === 'lost' && <p className="muted small">{t('Only a contact that goes has a picture. Keep it to keep the picture.')}</p>}
           </div>
-          {error && (
-            <p className="error small" role="alert">
-              {error}
-            </p>
+          {failure && (
+            <div className="contact-merge-failure">
+              <p className="error small" role="alert">
+                {failure.text}
+              </p>
+              {asking && <AllowAccess account={asking} permission="save-contacts" onAllowed={() => void merge()} />}
+            </div>
           )}
           <div className="sheet-buttons">
-            <button type="button" className="ghost" onClick={() => setSkipped((s) => [...s, group.id])}>
+            <button type="button" className="ghost" title={t('They aren’t shown together again')} onClick={() => void apart()}>
+              {t('Different people')} <kbd>D</kbd>
+            </button>
+            <button type="button" className="ghost" onClick={skip}>
               {t('Not now')} <kbd>→</kbd>
             </button>
             <button type="button" className="primary" disabled={merging.length < 2 || busy} onClick={() => void merge()}>
               {busy && <span className="spinner inline" />}
-              {tn(merging.length, 'Merge {n} contact', 'Merge {n} contacts')} <kbd>↵</kbd>
+              {deleted.length ? t('Merge') : t('Sync')} <kbd>↵</kbd>
             </button>
           </div>
         </>
@@ -151,9 +170,10 @@ export function DuplicateContacts({ version, onMerged, onClose }: {
 
   function row(r: Contact) {
     const on = r === kept
-    const out = left.includes(r.id)
+    const out = !merging.includes(r)
     const name = r.name || r.addresses[0] || t('No name')
     const facts = [...r.addresses, ...r.details.phones.map((p) => p.value)]
+    const fate = on ? t('Kept') : out ? t('Left as it is') : deleted.includes(r) ? t('Merged in and deleted') : t('Kept in sync')
     return (
       <div key={r.id} className={['contact-merge-row', on && 'contact-merge-kept', out && 'contact-merge-out'].filter(Boolean).join(' ')} role="radio" aria-checked={on} onClick={() => setKeep(r.id)}>
         <Avatar person={{ name: r.name, address: r.addresses[0] ?? '' }} small />
@@ -161,9 +181,12 @@ export function DuplicateContacts({ version, onMerged, onClose }: {
           <strong>{name}</strong>
           <span className="muted small">{facts.join(' · ') || t('Nothing but a name')}</span>
         </span>
-        <span className="muted small contact-merge-where">{r.where}</span>
+        <span className="contact-merge-where">
+          <span className="muted small">{r.where}</span>
+          <span className={on ? 'contact-merge-tag' : 'contact-merge-fate small'}>{fate}</span>
+        </span>
         {on ? (
-          <span className="contact-merge-tag">{t('Kept')}</span>
+          <span className="contact-merge-box-space" />
         ) : (
           <button
             type="button"
@@ -192,6 +215,7 @@ export function DuplicateContacts({ version, onMerged, onClose }: {
       g.websites.length && tn(g.websites.length, '{n} website', '{n} websites'),
       g.birthday && t('a birthday'),
       g.notes && t('a note'),
+      !kept.photo && merging.some((r) => r.photo) && t('a picture'),
     ].filter((p): p is string => Boolean(p))
     return parts.length ? <span className="muted small">{t('Gains {list}', { list: new Intl.ListFormat(locale(), { type: 'conjunction' }).format(parts) })}</span> : null
   }

@@ -162,6 +162,20 @@ describe('contacts', () => {
     expect(screen.getByRole('dialog', { name: 'New contact' })).toBeInTheDocument()
   })
 
+  it('offers over the list to review people saved more than once, only where there are some', async () => {
+    const twice = { id: 'zoe', records: [] }
+    let groups = [twice]
+    await start({}, [me], (server) => server.on('GET contacts/duplicates', () => groups))
+    await openContacts()
+    expect(await screen.findByText('1 person is saved more than once')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Review' }))
+    expect(screen.getByRole('dialog', { name: 'Duplicate contacts' })).toBeInTheDocument()
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' })
+    groups = []
+    act(() => emit({ type: 'people' }))
+    await waitFor(() => expect(screen.queryByText('1 person is saved more than once')).toBeNull())
+  })
+
   it('searches all mail for the words of its search with ⌘↵, as Tasks do', async () => {
     const server = await start()
     await openContacts()

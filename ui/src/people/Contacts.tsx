@@ -1,4 +1,4 @@
-import { ArrowUpRight, Bookmark, Check, Ellipsis, Search, SquarePen, UserPlus, X } from 'lucide-react'
+import { ArrowUpRight, Bookmark, Check, Combine, Ellipsis, Search, SquarePen, UserPlus, X } from 'lucide-react'
 import { Fragment, useEffect, useRef, type KeyboardEvent, type MouseEvent, type RefObject } from 'react'
 import { has } from '../../../server/fold.ts'
 import { nextBirthday } from '../../../server/contacts/details.ts'
@@ -95,6 +95,9 @@ type Props = {
   onAddPeople: (group: ContactGroup) => void
   onGroupMenu: (group: ContactGroup, at: { x: number; y: number }) => void
   onTakeOut: (group: ContactGroup, contact: ContactRow) => void
+  /** How many people are saved more than once, offered over everyone and the saved contacts, to merge. */
+  duplicates?: number
+  onDuplicates?: () => void
 }
 
 /**
@@ -102,7 +105,7 @@ type Props = {
  * contacts, or one of your groups, as their sidebar picks; the one picked shows in the person panel beside. Its search filters
  * them by name, address and organisation, and adds whom the company directories have for it.
  */
-export function Contacts({ contacts, filter, shown, index, field, finding, findKey, onFinding, onSearchAll, onFilter, onSelect, onOpen, onWriteGroup, onMenu, order, onOrder, marked, onMark, group, onAddPeople, onGroupMenu, onTakeOut }: Props) {
+export function Contacts({ contacts, filter, shown, index, field, finding, findKey, onFinding, onSearchAll, onFilter, onSelect, onOpen, onWriteGroup, onMenu, order, onOrder, marked, onMark, group, onAddPeople, onGroupMenu, onTakeOut, duplicates = 0, onDuplicates }: Props) {
   const key = useKey()
   const list = useRef<HTMLDivElement>(null)
   const picking = marked.size > 0
@@ -171,6 +174,15 @@ export function Contacts({ contacts, filter, shown, index, field, finding, findK
         />
       ) : (
         <FindButton keys={findKey} onOpen={() => onFinding(true)} />
+      )}
+      {duplicates > 0 && onDuplicates && !filter && (shown === 'all' || shown === 'saved') && (
+        <div className="list-banner contacts-duplicates">
+          <Combine size={13} />
+          <span>{tn(duplicates, '{n} person is saved more than once', '{n} people are saved more than once')}</span>
+          <button className="link" onClick={onDuplicates}>
+            {t('Review')}
+          </button>
+        </div>
       )}
       {!contacts ? (
         <div className="empty">
