@@ -631,8 +631,9 @@
   vertical-align: -2px;
 }
 
-/* Signatures, snippets and templates. */
-.writing h3 {
+/* The headings of Settings → Writing (signatures, snippets and templates) and of Settings → Shortcuts. */
+.writing h3,
+.key-settings h3 {
   margin: var(--s6) 0 var(--s1);
   font-size: var(--text-xs);
   font-weight: 600;

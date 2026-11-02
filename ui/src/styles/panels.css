@@ -390,8 +390,9 @@
   filter: brightness(1.08);
 }
 
-/* What is known of them, a line each beside its icon, as an event's place and guests. */
-.person-facts {
+/* What is known of a person or an event, a line each beside its icon. */
+.person-facts,
+.event-facts {
   display: flex;
   flex-direction: column;
   gap: var(--s3);
@@ -400,21 +401,24 @@
   border-top: 1px solid var(--line);
 }
 
-.person-facts > div {
+.person-facts > div,
+.event-facts > div {
   display: grid;
   grid-template-columns: 18px minmax(0, 1fr);
   gap: var(--s3);
   align-items: start;
 }
 
-.person-facts dt {
+.person-facts dt,
+.event-facts dt {
   display: flex;
   justify-content: center;
   padding-top: 1px;
   color: var(--muted);
 }
 
-.person-facts dd {
+.person-facts dd,
+.event-facts dd {
   min-width: 0;
   margin: 0;
   line-height: 1.45;
@@ -490,17 +494,16 @@
   font-size: var(--text-sm);
 }
 
-.person-waits-open {
-  padding: 0;
-  border: 0;
-  background: none;
-  color: inherit;
-  font: inherit;
+/* Buttons that read as the text they are, underlined when pointed at: a message waiting, an event's place and guests. */
+.person-waits-open,
+.event-place,
+button.attendee-name {
   text-align: left;
-  cursor: pointer;
 }
 
-.person-waits-open:hover {
+.person-waits-open:hover,
+.event-place:hover,
+button.attendee-name:hover {
   text-decoration: underline;
 }
 

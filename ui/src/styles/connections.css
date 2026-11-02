@@ -145,16 +145,7 @@
   display: flex;
 }
 
-/* Settings → Shortcuts: each shortcut, its keys beside it. */
-.key-settings h3 {
-  margin: var(--s6) 0 var(--s1);
-  font-size: var(--text-xs);
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.1em;
-  color: var(--faint);
-}
-
+/* Settings → Shortcuts: each shortcut, its keys beside it, under headings as Writing's (composer.css). */
 .key-tools {
   display: flex;
   gap: var(--s3);

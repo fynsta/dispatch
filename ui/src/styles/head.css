@@ -1,3 +1,13 @@
+/* Calendar, People and Tasks: a column of their head, when shown by itself, and what fills the rest. */
+.calendar,
+.contacts,
+.tasks-view {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
 /* A section's head (SectionHead.tsx): its title, then the ways to show it, in the window's head beside what every
    section has; on a section shown by itself, in a head of its own. */
 .section-head {

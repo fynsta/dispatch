@@ -67,7 +67,9 @@
   background: var(--selected);
 }
 
-.list-row[data-selected]::before {
+/* The accent bar on the row the keys act on, in Mail's and People's lists and in Tasks. */
+.list-row[data-selected]::before,
+.task[data-selected]::before {
   content: '';
   position: absolute;
   left: 0;

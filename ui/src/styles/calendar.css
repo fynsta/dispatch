@@ -2,13 +2,6 @@
 
 /* The calendar, in place of the list: a week or day of hours, or the agenda, with the event opened beside it; its title
    and ways about it are in the head. Each event is tinted with its calendar's color, set inline as --event. */
-.calendar {
-  height: 100%;
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-}
-
 .calendar-nav {
   display: flex;
   align-items: center;
@@ -729,34 +722,9 @@
   color: var(--accent-fg);
 }
 
-/* Where, who organizes, who comes and what it says: an icon beside each. */
+/* Where, who organizes, who comes and what it says, laid out as a person's facts (panels.css), a little further apart. */
 .event-facts {
-  display: flex;
-  flex-direction: column;
   gap: var(--s4);
-  margin: var(--s5) 0 0;
-  padding-top: var(--s4);
-  border-top: 1px solid var(--line);
-}
-
-.event-facts > div {
-  display: grid;
-  grid-template-columns: 18px 1fr;
-  gap: var(--s3);
-  align-items: start;
-}
-
-.event-facts dt {
-  display: flex;
-  padding-top: 1px;
-  color: var(--muted);
-}
-
-.event-facts dd {
-  min-width: 0;
-  margin: 0;
-  line-height: 1.45;
-  overflow-wrap: anywhere;
 }
 
 /* The files it links to, each opening where it is kept. */
@@ -795,21 +763,6 @@
   margin: 0;
 }
 
-/* The place, as text that shows on a map when clicked. */
-.event-place {
-  padding: 0;
-  border: 0;
-  background: none;
-  color: inherit;
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-
-.event-place:hover {
-  text-decoration: underline;
-}
-
 .event-guests-count {
   display: block;
   margin-bottom: var(--s2);
@@ -841,19 +794,6 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-button.attendee-name {
-  padding: 0;
-  border: 0;
-  background: none;
-  color: inherit;
-  font: inherit;
-  text-align: left;
-}
-
-button.attendee-name:hover {
-  text-decoration: underline;
 }
 
 .event-detail .attendee-answer {

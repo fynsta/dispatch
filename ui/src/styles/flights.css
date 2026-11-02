@@ -92,8 +92,9 @@
   font-size: var(--text-xs);
 }
 
-/* How long it takes, on a line from one airport to the other. */
-.flight-stub-length {
+/* How long it takes, on a line from one end to the other: a flight, a train, the nights of a stay (booked.css). */
+.flight-stub-length,
+.booked-between {
   display: flex;
   align-items: center;
   gap: var(--s2);
@@ -108,7 +109,9 @@
 }
 
 .flight-stub-length::before,
-.flight-stub-length::after {
+.flight-stub-length::after,
+.booked-between::before,
+.booked-between::after {
   content: '';
   flex: 1;
   height: 1px;

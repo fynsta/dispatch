@@ -2,12 +2,6 @@
 
 /* Tasks (TASKS.md, design/tasks.html): the view in the list's and the reader's place, a head as the calendar's, the
    tasks in groups on the left and the one picked on its page on the right; and the mark and strip on the mail side. */
-.tasks-view {
-  height: 100%;
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-}
 
 /* Clipped sideways: where the list takes all the room, the sash's grip at its edge would make the view scroll. */
 .tasks-body {
@@ -182,17 +176,6 @@
 
 .tasks-new-list {
   margin: var(--s3) var(--s3) var(--s4);
-}
-
-.task[data-selected]::before {
-  content: '';
-  position: absolute;
-  left: 0;
-  top: 28%;
-  bottom: 28%;
-  width: 3px;
-  border-radius: 3px;
-  background: var(--accent);
 }
 
 .task > .tick {
