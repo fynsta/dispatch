@@ -31,6 +31,7 @@ const { mail, mailbox } = vi.hoisted(() => ({
     connection: vi.fn(),
     original: vi.fn(),
     emptyFolder: vi.fn(),
+    inList: vi.fn(async () => []),
   },
   mailbox: { setFolderColor: vi.fn() },
 }))
@@ -420,6 +421,17 @@ describe('while it cannot be reached', () => {
     await done()
     expect(mute.list()).toEqual([])
     expect(notices().at(-1)).toMatch(/would not do this: Archive “Invoice” \(NO \[CANNOT\] Not allowed\)/)
+  })
+
+  it('mutes a mailing list’s mail in the inbox from the copy, without asking the server, once the copy holds it all', async () => {
+    await goOffline()
+    cache.put(account.id, 'INBOX', [record(3, 'Digest 1', { list: 'news.example.com' }), record(4, 'Digest 2', { list: 'news.example.com' })])
+    cache.saveFolder(account.id, 'INBOX', { uidvalidity: '1', complete: true })
+    const thread = { items: [{ accountId: account.id, folder: 'INBOX', uid: 3, messageId: '<m3@example.com>' }], ids: ['<m3@example.com>'], threadId: null }
+    const undo = await mute.mute([thread], { accountId: account.id, id: 'news.example.com', name: 'News' })
+    expect(mail.inList).not.toHaveBeenCalled()
+    expect(undo).toHaveLength(2)
+    expect(inFolder('INBOX').map((m) => m.subject)).not.toContain('Digest 2')
   })
 })
 

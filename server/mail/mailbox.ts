@@ -708,17 +708,23 @@ export async function setFolderColor(account: Account, path: string, color: stri
   log.info('mailbox: set a folder color', { account: account.id })
 }
 
+type Moved = { from: string; to: string | null }[]
+
+/** Where each path is after `moved`: its new path, null for a folder deleted, or itself. */
+function pathAfter(moved: Moved) {
+  const changed: Map<string | undefined, string | null> = new Map(moved.map((m) => [m.from, m.to]))
+  return (path: string | undefined) => (changed.has(path) ? changed.get(path) : path)
+}
+
 /**
- * Updates everything that refers to folders by path after folders were renamed or deleted (`moved` is [{ from, to }],
- * `to` null for a deletion): the colors Dispatch stores, the sidebar order, and filters that move mail to those folders
- * where Dispatch or a Sieve script holds them. Gmail and Outlook identify labels and folders by ID, which survives a
- * rename, so a Gmail label keeps its color.
+ * Updates what Dispatch keeps by folder path after folders were renamed or deleted (`moved` is [{ from, to }], `to` null
+ * for a deletion): the colors it stores and the sidebar order. Gmail and Outlook identify labels and folders by ID, which
+ * survives a rename, so a Gmail label keeps its color.
  */
-export async function foldersChanged(account: Account, moved: { from: string; to: string | null }[]) {
+export function pathsChanged(account: Account, moved: Moved) {
   labelCache.delete(account.id)
   forgetGraphFolders(account.id)
-  const changed: Map<string | undefined, string | null> = new Map(moved.map((m) => [m.from, m.to]))
-  const after = (path: string | undefined) => (changed.has(path) ? changed.get(path) : path)
+  const after = pathAfter(moved)
   const { folderColors = {}, sidebar = {} } = settings()
   const colors = Object.entries(folderColors[account.id] ?? {}).flatMap(([path, color]) => (after(path) ? [[after(path), color]] : []))
   const order = sidebar.folders?.[account.id]?.map(after).filter(Boolean)
@@ -726,6 +732,15 @@ export async function foldersChanged(account: Account, moved: { from: string; to
     ...(account.kind !== 'google' && folderColors[account.id] && { folderColors: { ...folderColors, [account.id]: Object.fromEntries(colors) } }),
     ...(order && { sidebar: { ...sidebar, folders: { ...sidebar.folders, [account.id]: order } } }),
   })
+}
+
+/**
+ * Updates everything that refers to folders by path once the server has renamed or deleted them: what `pathsChanged`
+ * does, and filters that move mail to those folders where Dispatch or a Sieve script holds them.
+ */
+export async function foldersChanged(account: Account, moved: Moved) {
+  pathsChanged(account, moved)
+  const after = pathAfter(moved)
   if (!moved.some((m) => m.to) || account.kind !== 'password') return
   try {
     const { where, rules } = await filters(account)

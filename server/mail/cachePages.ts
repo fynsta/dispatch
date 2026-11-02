@@ -13,7 +13,7 @@ people: string; subject: string; date: string; seen: number; starred: number; dr
 forwarded: number; bulk: number; attachment: number; snippet: string; body: string|null; files: string|null
 labels: string|null; html: Uint8Array|null; zone: string|null; action: string|null; images: number|null
 reply_to: string|null; source: string|null; source_bytes: number|null; email_id: string|null; origin: string|null
-meeting: number|null
+meeting: number|null; list: string|null
 }
 
 export type Summary = import('../api/mail.js').Summary

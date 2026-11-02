@@ -1209,6 +1209,23 @@ describe('folders', () => {
     }
   })
 
+  it('are known from the copy after a restart, without listing them again, for a folder made or mail moved', async () => {
+    host = new FakeHost('imap.example.com', { folders: IMAP_FOLDERS })
+    const account = imapAccount()
+    cache.open(mkdtempSync(join(tmpdir(), 'dispatch-mail-')))
+    try {
+      await mail.folders(account)
+      // As Dispatch starts again: the copy is kept, what was listed in this run is not.
+      await mail.forget(account.id)
+      const listed = host.called('list').length
+      expect(await mail.folderFor(account, 'archive')).toBe('Archive')
+      expect((await mail.folderTree(account)).list.map((f) => f.path)).toContain('Archive')
+      expect(host.called('list')).toHaveLength(listed)
+    } finally {
+      cache.close()
+    }
+  })
+
   it('says which folder a folder is in', async () => {
     host = new FakeHost('imap.example.com', {
       folders: [{ path: 'INBOX' }, { path: 'Projects' }, { path: 'Projects/Pitch Night' }, { path: 'Clients', flags: ['\\Noselect'] }, { path: 'Clients/Acme' }],

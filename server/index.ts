@@ -392,7 +392,7 @@ export async function startServer({
   // The user's mail actions change the copy at once and queue in the outbox until the server has applied them
   // (outbox.js). An account that is reachable again sends what waited for it.
   outbox.start((event) => {
-    // A folder rename or delete done offline has now reached the server: filters follow it, which they couldn't offline.
+    // A folder rename or delete has reached the server: filters follow it.
     if (event.type === 'folders' && 'moved' in event) {
       const { moved } = event
       Promise.resolve()

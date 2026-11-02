@@ -314,7 +314,7 @@ describe('the copy of mail', () => {
     expect(cache.page('a', 'INBOX', 0, 50).map((m) => [m.uid, m.origin])).toEqual([[3, undefined], [2, undefined], [1, { name: 'Anna Becker', address: 'anna@example.org' }]])
     cache.close()
     const db = new DatabaseSync(join(dir, 'mail.db'))
-    db.exec('ALTER TABLE messages DROP COLUMN origin; ALTER TABLE messages DROP COLUMN meeting; PRAGMA user_version = 16')
+    db.exec('ALTER TABLE messages DROP COLUMN origin; ALTER TABLE messages DROP COLUMN meeting; ALTER TABLE messages DROP COLUMN list; PRAGMA user_version = 16')
     db.close()
     cache.open(dir)
     expect(cache.page('a', 'INBOX', 0, 50).map((m) => [m.uid, m.origin])).toEqual([[3, undefined], [2, { name: 'Anna Becker', address: 'anna@example.org' }], [1, undefined]])
@@ -324,7 +324,7 @@ describe('the copy of mail', () => {
     cache.put('a', 'INBOX', [record({ uid: 1, meeting: true }), record({ uid: 2, date: '2026-10-02T10:00:00.000Z', meeting: false })])
     cache.close()
     const db = new DatabaseSync(join(dir, 'mail.db'))
-    db.exec('ALTER TABLE messages DROP COLUMN meeting; PRAGMA user_version = 19')
+    db.exec('ALTER TABLE messages DROP COLUMN meeting; ALTER TABLE messages DROP COLUMN list; PRAGMA user_version = 19')
     db.close()
     cache.open(dir)
     cache.put('a', 'INBOX', [record({ uid: 3, date: '2026-10-03T10:00:00.000Z', meeting: false })])
@@ -340,7 +340,7 @@ describe('the copy of mail', () => {
     cache.put('a', 'INBOX', [record({ uid: 1, subject: 'Kept' })])
     cache.close()
     const db = new DatabaseSync(join(dir, 'mail.db'))
-    db.exec('DROP INDEX messages_by_email; ALTER TABLE messages DROP COLUMN email_id; ALTER TABLE messages DROP COLUMN origin; ALTER TABLE messages DROP COLUMN meeting; PRAGMA user_version = 15')
+    db.exec('DROP INDEX messages_by_email; ALTER TABLE messages DROP COLUMN email_id; ALTER TABLE messages DROP COLUMN origin; ALTER TABLE messages DROP COLUMN meeting; ALTER TABLE messages DROP COLUMN list; PRAGMA user_version = 15')
     db.close()
     cache.open(dir)
     expect(search('kept')).toEqual(['Kept'])
@@ -441,6 +441,18 @@ describe('folders renamed', () => {
     expect(cache.folder('a', 'Customers/Acme')).toMatchObject({ uidvalidity: '7', complete: true })
     expect(cache.folder('a', 'Clients/Acme')).toBeNull()
     expect(search('Two', [{ path: 'Customers/Acme' }])).toEqual(['Two'])
+  })
+})
+
+describe('a mailing list’s mail in the copy', () => {
+  it('is all of it once the folder is complete and each message’s list is known', () => {
+    cache.put('a', 'INBOX', [record({ subject: 'Digest', list: 'news.example.com' }), record({ subject: 'Anna' }), record({ subject: 'Other list', list: 'other.example.com' })])
+    expect(cache.inList('a', 'INBOX', 'news.example.com')).toMatchObject({ messages: [{ subject: 'Digest' }], whole: false })
+    cache.saveFolder('a', 'INBOX', { uidvalidity: '7', complete: true })
+    expect(cache.inList('a', 'INBOX', 'news.example.com').whole).toBe(true)
+    // Mail kept before its list was has none to tell.
+    database().prepare("UPDATE messages SET list = NULL WHERE subject = 'Anna'").run()
+    expect(cache.inList('a', 'INBOX', 'news.example.com').whole).toBe(false)
   })
 })
 

@@ -47,6 +47,9 @@ export const noFolder = (account: MailAccount, role: string) => new Error(t('{ac
 
 export const folderCache: Map<string, AccountFolder[]> = new Map() // account id → folders
 
+// The account's folders as last listed, in this run or the one before, with the changes waiting in the outbox.
+const lastListed = (account: MailAccount): AccountFolder[] | null => folderCache.get(account.id) ?? cache.folderList(account.id)
+
 /**
  * Who owns a folder shared by someone else: in the server's namespace of other users' folders (RFC 2342, used by
  * Dovecot and others), `owner` is the user it belongs to and `inbox` says whether it is their inbox; in a public folder
@@ -84,7 +87,7 @@ export const holdFolders = (waiting: (accountId: string) => boolean) => (folders
 
 export async function folders(account: MailAccount): Promise<AccountFolder[]> {
   // Folder changes waiting in the outbox are shown applied until the server has them.
-  if (foldersWait(account.id) && (folderCache.has(account.id) || cache.folderList(account.id))) return keptFolders(account)
+  if (foldersWait(account.id) && lastListed(account)) return keptFolders(account)
   let list: import('imapflow').ListResponse[]
   let client: ImapFlow
   try {
@@ -174,14 +177,17 @@ export async function mailFoldersOnly(account: MailAccount, folders: AccountFold
   }
 }
 
+/** The account's folders as last listed; listed now when they never were. */
+export const knownFolders = async (account: MailAccount) => lastListed(account) ?? (await folders(account))
+
 /** Whether `path` is a folder another user shares with the account. */
 export async function isShared(account: MailAccount, path: string) {
-  const list = folderCache.get(account.id) ?? (await folders(account).catch(() => []))
+  const list = await knownFolders(account).catch(() => [])
   return Boolean(list.find((f) => f.path === path)?.shared)
 }
 
 export async function folderFor(account: MailAccount, role: string) {
-  const list = folderCache.get(account.id) ?? (await folders(account))
+  const list = await knownFolders(account)
   return list.find((f) => f.role === role)?.path
 }
 
@@ -193,7 +199,7 @@ export const ROLE_WORDS: Record<string, string> = { inbox: phrase('inbox'), arch
  * folder with that role, which they must share too so the mail stays theirs; otherwise the account's own.
  */
 export async function destinationFor(account: MailAccount, path: string, role: string) {
-  const list = folderCache.get(account.id) ?? (await folders(account))
+  const list = await knownFolders(account)
   const from = list.find((f) => f.path === path)
   // Mail deleted from Trash or Spam is removed permanently: its Trash destination is the folder it is already in, which mail.move and the outbox treat as delete.
   if (role === 'trash' && deletesForGood(from?.role ?? from?.shared?.role)) return path
@@ -227,20 +233,21 @@ export async function snoozeFolder(account: MailAccount) {
 /** Whether `path` is `folder` itself or inside it, with levels separated by `delimiter`. */
 export const within = (path: string, folder: string, delimiter: string) => path === folder || path.startsWith(folder + delimiter)
 
-/** The account's folders as listed now, plus the hierarchy delimiter the server uses; the last listing while the server is unreachable. */
+/** The account's folders as `knownFolders` has them, plus the hierarchy delimiter the server uses. */
 export async function folderTree(account: MailAccount): Promise<Tree> {
-  const list = await folders(account)
+  const list = await knownFolders(account)
+  const kept = cache.folderDelimiter(account.id)
+  if (kept) return { list, delimiter: kept }
   const client = await clients.get(account.id)?.catch(() => null)
   const delimiter =
     (client?.usable && client.namespace?.delimiter) ||
-    cache.folderDelimiter(account.id) ||
     (client?.usable && (await client.list()).find((f) => f.delimiter)?.delimiter) ||
     '/'
   return { list, delimiter }
 }
 
 /** The account's folders as last listed, with any changes made since while the server was unreachable. */
-export const keptFolders = (account: MailAccount): AccountFolder[] => folderCache.get(account.id) ?? cache.folderList(account.id) ?? []
+export const keptFolders = (account: MailAccount): AccountFolder[] => lastListed(account) ?? []
 
 /** Stores a folder list modified by outbox.ts while the server is unreachable, until the next real listing replaces it. */
 export function keepFolders(account: MailAccount, list: AccountFolder[]) {
@@ -394,6 +401,6 @@ export async function deleteFoldersOnServer(account: MailAccount, paths: string[
 }
 
 export async function roleOf(account: MailAccount, path: string) {
-  const list = folderCache.get(account.id) ?? (await folders(account))
+  const list = await knownFolders(account)
   return list.find((f) => f.path === path)?.role ?? null
 }

@@ -24,7 +24,7 @@ export { conversation, page, pageAfter, search, searchPage, unseen, withAddress 
 
 // A cache of a different version is dropped and re-synced rather than migrated; everything comes back from the servers.
 // Bump this whenever what is stored, or how it is derived, changes.
-const VERSION = 20
+const VERSION = 21
 // Additive changes, keyed by the version each produces, applied in place so everything needn't be synced again.
 const ADDED = {
   16: "ALTER TABLE messages ADD COLUMN email_id TEXT; CREATE INDEX messages_by_email ON messages (account, email_id) WHERE email_id <> ''",
@@ -42,6 +42,7 @@ const ADDED = {
   19: (db: DatabaseSync) => db.exec(STAYS),
   // Previously cached mail is examined as sync fetches its structure (see wantingMeetings).
   20: 'ALTER TABLE messages ADD COLUMN meeting INTEGER',
+  21: 'ALTER TABLE messages ADD COLUMN list TEXT',
 }
 // Flight data per message (parsed by flights.ts, stored by cacheBookings.ts): flights booked and cancelled, booking
 // codes and flights named, as JSON.
@@ -114,6 +115,8 @@ const SCHEMA = `
     origin TEXT,
     -- 1 for mail about a meeting: an invitation, an answer to one, a cancelling; null until fetched with its structure.
     meeting INTEGER,
+    -- The List-Id of the mailing list it came through; empty for none, null for mail kept before it was.
+    list TEXT,
     UNIQUE (account, folder, uid)
   );
   -- The images an HTML message shows from its own parts, by Content-ID without the angle brackets and in lower case,
@@ -299,7 +302,7 @@ uid: number; messageId?: string|null; threadId?: string|null; parents?: string[]
 cc?: Person[]; bcc?: Person[]; replyTo?: Person[]; subject?: string; date: string; seen?: boolean; starred?: boolean
 draft?: boolean; answered?: boolean; forwarded?: boolean; bulk?: boolean; attachment?: boolean; snippet?: string
 body?: string|null; files?: File[]|null; labels?: string[]|null; zone?: string|null; emailId?: string|null
-origin?: Person|null; meeting?: boolean
+origin?: Person|null; meeting?: boolean; list?: string
 }
 
 /**
@@ -311,15 +314,15 @@ export function put(accountId: string, path: string, records: Summarised[]) {
   if (!db || !records.length) return
   const upsert = db.prepare(
     `INSERT INTO messages (account, folder, uid, message_id, thread_id, parents, sender, recipients, from_text, to_text, cc_text, bcc_text,
-       people, subject, date, seen, starred, draft, answered, forwarded, bulk, attachment, snippet, body, files, labels, zone, reply_to, email_id, origin, meeting)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+       people, subject, date, seen, starred, draft, answered, forwarded, bulk, attachment, snippet, body, files, labels, zone, reply_to, email_id, origin, meeting, list)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
      ON CONFLICT (account, folder, uid) DO UPDATE SET message_id = excluded.message_id, thread_id = excluded.thread_id, parents = excluded.parents,
        sender = excluded.sender, recipients = excluded.recipients, from_text = excluded.from_text, to_text = excluded.to_text, cc_text = excluded.cc_text,
        bcc_text = excluded.bcc_text, people = excluded.people, subject = excluded.subject, date = excluded.date, seen = excluded.seen,
        starred = excluded.starred, draft = excluded.draft, answered = excluded.answered, forwarded = excluded.forwarded, bulk = excluded.bulk, attachment = excluded.attachment, snippet = CASE WHEN html IS NULL THEN excluded.snippet ELSE snippet END,
        body = coalesce(excluded.body, body), files = coalesce(excluded.files, files), labels = excluded.labels,
        zone = coalesce(excluded.zone, zone), reply_to = coalesce(excluded.reply_to, reply_to), email_id = coalesce(excluded.email_id, email_id),
-       origin = coalesce(excluded.origin, origin), meeting = coalesce(excluded.meeting, meeting)
+       origin = coalesce(excluded.origin, origin), meeting = coalesce(excluded.meeting, meeting), list = excluded.list
      RETURNING rowid`,
   )
   const unref = db.prepare('DELETE FROM refs WHERE message = ?')
@@ -362,6 +365,7 @@ export function put(accountId: string, path: string, records: Summarised[]) {
         m.emailId === undefined ? null : (m.emailId ?? ''),
         m.origin ? JSON.stringify(m.origin) : null,
         m.meeting === undefined ? null : m.meeting ? 1 : 0,
+        m.list ?? '',
       ) as { rowid: number })
       unref.run(rowid)
       for (const id of m.parents ?? []) ref.run(rowid, accountId, id)
@@ -640,7 +644,7 @@ export function remove(accountId: string, path: string, uids: number[]) {
 }
 
 const COLUMNS =
-  'message_id, thread_id, parents, sender, recipients, from_text, to_text, cc_text, bcc_text, people, subject, date, seen, starred, draft, answered, forwarded, bulk, attachment, snippet, body, files, labels, html, zone, action, images, reply_to, source, source_bytes, email_id, origin, meeting'
+  'message_id, thread_id, parents, sender, recipients, from_text, to_text, cc_text, bcc_text, people, subject, date, seen, starred, draft, answered, forwarded, bulk, attachment, snippet, body, files, labels, html, zone, action, images, reply_to, source, source_bytes, email_id, origin, meeting, list'
 
 /**
  * Copies messages from folder `from` into folder `to` under the UIDs given by `pairs` ([{ from, to }]); with `keep`
@@ -681,6 +685,17 @@ export function described(accountId: string, path: string, uids: number[]) {
 export function accountsWith(messageId: string | null | undefined): string[] {
   if (!db || !messageId) return []
   return (db.prepare('SELECT DISTINCT account FROM messages WHERE message_id = ?').all(messageId) as { account: string }[]).map((r) => r.account)
+}
+
+/**
+ * The kept messages in a folder that came through the mailing list `list`, as list summaries; `whole` once the copy holds
+ * all of the folder and knows each message's list, so the server has none it doesn't.
+ */
+export function inList(accountId: string, path: string, list: string) {
+  if (!db) return { messages: [], whole: false }
+  const rows = (db.prepare('SELECT * FROM messages WHERE account = ? AND folder = ? AND list = ?').all(accountId, path, list) as MessageRow[])
+  const unknown = db.prepare('SELECT 1 FROM messages WHERE account = ? AND folder = ? AND list IS NULL LIMIT 1').get(accountId, path)
+  return { messages: rows.map(summary), whole: Boolean(folder(accountId, path)?.complete) && !unknown }
 }
 
 /** The newest cached copy of the message with `messageId` in an account, as a list summary; null if none. */

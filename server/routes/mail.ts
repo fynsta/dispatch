@@ -56,7 +56,7 @@ export function mailRoutes(app: import('../api/mail.js').App, { broadcast, move,
   app.post('/api/folders/rename', async (req, res) => {
     const account = getAccount(req.body.accountId)
     const { path, moved } = await outbox.renameFolder(account, req.body.path, { name: req.body.name, parent: req.body.parent })
-    await mailbox.foldersChanged(account, moved)
+    mailbox.pathsChanged(account, moved)
     res.json({ path, moved })
   })
 
@@ -70,7 +70,7 @@ export function mailRoutes(app: import('../api/mail.js').App, { broadcast, move,
   app.post('/api/folders/delete', async (req, res) => {
     const account = getAccount(req.body.accountId)
     const deleted = await outbox.deleteFolder(account, req.body.path)
-    await mailbox.foldersChanged(account, deleted.map((from) => ({ from, to: null })))
+    mailbox.pathsChanged(account, deleted.map((from) => ({ from, to: null })))
     res.json({ deleted })
   })
 

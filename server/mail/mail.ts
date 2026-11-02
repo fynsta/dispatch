@@ -3,7 +3,7 @@ import * as log from '../log.ts'
 import * as reach from '../reach.ts'
 import { forGmail, criteria as toCriteria, scope } from './query.ts'
 import { t } from '../words.ts'
-import { SNOOZED, destinationFor, folderCache, folderFor, folders, graphMissing, noFolder, notMail, roleOf } from './folders.ts'
+import { SNOOZED, destinationFor, folderCache, folderFor, folders, graphMissing, knownFolders, noFolder, notMail, roleOf } from './folders.ts'
 import { about, clients, connection, disconnect, imap, inMailbox, opened, pack } from './imap.ts'
 import { BODY_MOST, bodyText, htmlOf, references, summaries } from './messages.ts'
 import { isRobot } from './addresses.ts'
@@ -186,7 +186,7 @@ export async function searchPage(account: MailAccount, path: string, query: stri
  */
 export async function searchFolders(account: MailAccount, path: string, query: string, { wide = false } = {}) {
   const google = account.kind === 'google'
-  const list = folderCache.get(account.id) ?? (await folders(account))
+  const list = await knownFolders(account)
   const { places, without } = scope(query)
   const named = (place: string) =>
     list.find((f) => f.role === place) ?? list.find((f) => [f.name, f.path].some((n) => n.toLowerCase() === place.toLowerCase()))
