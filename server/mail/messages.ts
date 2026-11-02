@@ -1,4 +1,5 @@
 // Messages as the server gives them: their summaries for lists, their text, HTML and images, their source, and a message as the reader opens it.
+import { Splitter } from '@zone-eu/mailsplit'
 import { simpleParser } from 'mailparser'
 import { pgpIdentities, smimeIdentities } from '../trust/own-keys.ts'
 import { woken } from './woken.ts'
@@ -23,8 +24,11 @@ export type Part = import('imapflow').MessageStructureObject
 
 export type ParsedMail = import('mailparser').ParsedMail
 
+/** An attachment as `parse` gives it: `alternative`, a version of the body rather than a file. */
+export type Attachment = import('mailparser').Attachment & { alternative?: boolean }
+
 /** A message as `message` parses it: `security` is what S/MIME or PGP found, `offline` that the copy gave it, without `flags`. */
-export type Parsed = ParsedMail & { security: import('../api/trust.js').Security | null; flags?: Set<string>; offline?: boolean }
+export type Parsed = Omit<ParsedMail, 'attachments'> & { attachments: Attachment[]; security: import('../api/trust.js').Security | null; flags?: Set<string>; offline?: boolean }
 
 export type ImagePart = { cid: string; part: string; type: string; encoding: string; size: number }
 
@@ -365,14 +369,36 @@ async function parsed(bytes: Buffer, flags?: Set<string>): Promise<Parsed> {
   const opened = await smime.open(bytes, { keys, anchors: keys.flatMap((k) => k.certificates.slice(1)) })
   // A signature that holds brings the certificate to encrypt mail to its signer with.
   if (opened.signer) learn(opened.signer)
-  if (opened.security) return withKeys(Object.assign(await simpleParser(opened.source, PARSING), { security: opened.security, flags }))
+  if (opened.security) return withKeys(Object.assign(await parse(opened.source), { security: opened.security, flags }))
   const own = pgpIdentities()
   const { source, security, autocrypt, gossip } = await pgp.open(bytes, { keys: own.map((k) => k.key), keysFor: (address) => [...keysOf(address), ...own.filter((k) => k.addresses.includes(address)).map((k) => k.publicKey)] })
   // So does an Autocrypt header, for PGP.
   if (autocrypt) await learnKey(autocrypt.address, autocrypt.key)
   // And the keys of the others it went to, which it says in the Autocrypt-Gossip headers inside.
   for (const { address, key } of gossip) await learnGossip(address, key)
-  return withKeys(Object.assign(await simpleParser(source, PARSING), { security, flags }))
+  return withKeys(Object.assign(await parse(source), { security, flags }))
+}
+
+/**
+ * A message's source parsed, with the parts mailparser lists as attachments that are versions of its body, those in
+ * multipart/alternative other than its text and HTML (Gmail's AMP one, Apple's for the Watch), marked `alternative`.
+ */
+export async function parse(source: Buffer): Promise<Omit<ParsedMail, 'attachments'> & { attachments: Attachment[] }> {
+  const [mail, versions] = await Promise.all([simpleParser(source, PARSING), alternatives(source)])
+  for (const a of mail.attachments as Attachment[]) if (a.partId && versions.has(a.partId)) a.alternative = true
+  return mail
+}
+
+/** The part numbers of the parts of a message in multipart/alternative, numbered as mailparser's `partId`s are. */
+async function alternatives(source: Buffer) {
+  const found = new Set<string>()
+  const splitter = new Splitter()
+  splitter.end(source)
+  for await (const chunk of splitter) {
+    if (chunk.type !== 'node' || !chunk.parentNode || chunk.parentNode.contentType !== 'multipart/alternative') continue
+    found.add((chunk.partNr || []).filter((nr: string | number) => typeof nr === 'number').join('.'))
+  }
+  return found
 }
 
 /**

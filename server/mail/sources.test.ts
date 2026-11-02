@@ -14,6 +14,7 @@ import * as cache from './cache.ts'
 import * as mail from './mail.ts'
 import * as reach from '../reach.ts'
 import * as calendars from '../calendar/calendars.ts'
+import { parse } from './messages.ts'
 import { filesOf, gmailAddsUntil, restOf, sourceOf } from './sources.ts'
 import * as sync from './sync.ts'
 
@@ -329,5 +330,15 @@ describe('the files of a message that names none', () => {
     const raw = ['From: a@example.org', 'To: me@example.com', 'Subject: Files', 'MIME-Version: 1.0', 'Content-Type: multipart/mixed; boundary=b', '', '--b', 'Content-Type: text/plain', '', 'See attached.', '--b', 'Content-Type: message/rfc822', '', 'From: Inner <inner@example.org>', 'Subject: =?UTF-8?Q?Gr=C3=BC=C3=9Fe?= aus Köln', 'Content-Type: text/plain', '', 'Inner body', '--b', 'Content-Type: application/octet-stream', 'Content-Transfer-Encoding: base64', '', 'AAAA', '--b--', ''].join('\r\n')
     const parsed = await simpleParser(Buffer.from(raw))
     expect(filesOf(parsed, null, null, null).map((f) => f.filename)).toEqual(['Grüße aus Köln.eml', 'attachment-2'])
+  })
+
+  it('lists no file for the AMP version of a message, as Google Drive’s share requests carry beside the HTML', async () => {
+    const raw = ['From: drive-shares-dm-noreply@google.com', 'To: me@example.com', 'Subject: Share request', 'MIME-Version: 1.0', 'Content-Type: multipart/alternative; boundary=b', '', '--b', 'Content-Type: text/plain; charset="UTF-8"', '', 'Someone requests access.', '--b', 'Content-Type: text/x-amp-html; charset="UTF-8"', '', '<!doctype html><html amp4email><body>Share a document?</body></html>', '--b', 'Content-Type: text/html; charset="UTF-8"', '', '<html><body>Share a document?</body></html>', '--b--', ''].join('\r\n')
+    expect(filesOf(await parse(Buffer.from(raw)), null, null, null)).toEqual([])
+  })
+
+  it('lists no file for a version of the body in multipart/alternative, but does such a part beside it', async () => {
+    const raw = ['From: a@example.org', 'To: me@example.com', 'Subject: Notes', 'MIME-Version: 1.0', 'Content-Type: multipart/mixed; boundary=m', '', '--m', 'Content-Type: multipart/alternative; boundary=b', '', '--b', 'Content-Type: text/plain', '', 'Notes attached.', '--b', 'Content-Type: text/watch-html', '', '<b>Notes attached.</b>', '--b', 'Content-Type: text/html', '', '<p>Notes attached.</p>', '--b--', '--m', 'Content-Type: text/watch-html', '', '<b>Notes</b>', '--m--', ''].join('\r\n')
+    expect(filesOf(await parse(Buffer.from(raw)), null, null, null).map((f) => f.filename)).toEqual(['attachment-2'])
   })
 })

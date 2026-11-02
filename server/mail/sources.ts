@@ -687,7 +687,8 @@ export function invitationOf(bounce: { recipients: { address: string }[]; origin
  * The files a message lists, each by its place among its parts. The images its HTML shows inline belong to the HTML, and
  * an invitation's calendar part, which has no name, shows as the invitation; an attached .ics stays a file. A delivery
  * report's own part shows as the bounce, and the message that came back is a file named after its subject; a read
- * receipt's parts show as the receipt.
+ * receipt's parts show as the receipt. A version of the body other than its text and HTML, such as Gmail's AMP one, is
+ * no file, unless it is named.
  */
 export function filesOf(parsed: Pick<Parsed, 'attachments'>, invite: unknown, bounce: Bounce, receipt: unknown) {
   return parsed.attachments
@@ -695,6 +696,7 @@ export function filesOf(parsed: Pick<Parsed, 'attachments'>, invite: unknown, bo
     .filter(
       (a) =>
         !a.related &&
+        !(a.alternative && !a.filename) &&
         !(invite && !a.filename && /^text\/calendar$/i.test(a.contentType)) &&
         !isReport(a) &&
         !(receipt && isReceiptPart(a)),
