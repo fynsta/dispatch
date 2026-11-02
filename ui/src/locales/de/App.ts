@@ -310,6 +310,7 @@ export default {
   'Open mail to the right of the list': 'E-Mails rechts neben der Liste öffnen',
   'Open mail below the list': 'E-Mails unter der Liste öffnen',
   'Change keyboard shortcuts': 'Tastaturkurzbefehle ändern',
+  'Export mail and backup': 'E-Mails exportieren und sichern',
   'Make Dispatch the default mail app': 'Dispatch als Standard-E-Mail-App festlegen',
   'Dispatch is up to date.': 'Dispatch ist auf dem neuesten Stand.',
   'Could not look for a new version: {error}': 'Die Suche nach einer neuen Version ist fehlgeschlagen: {error}',

@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type ChangeEvent, type KeyboardEvent, type
 import { call, settingsFileUrl, type Account, type LinkSafety, type Settings, type SettingsImported, type Updates } from '../api'
 import type { Appearance } from '../mail/appearance'
 import { CertificateSettings } from './Certificate'
+import { ExportMail } from './ExportMail'
 import { PgpSettings } from './PgpKey'
 import { Choice, Hint, PictureChoice, Switch } from '../components/Controls'
 import { LANGUAGES, phrase, t, tn, tx } from '../i18n'
@@ -465,12 +466,15 @@ export function AdvancedSettings({
   settings,
   accounts,
   onSave,
+  canExport = false,
   onCertificate,
   onImported,
 }: {
   settings: Settings
   accounts: Account[]
   onSave: (changes: Partial<Settings>) => void
+  /** Whether the app can ask for a folder to export into: in the app. */
+  canExport?: boolean
   onCertificate?: () => void
   onImported?: (shown: Settings) => void
 }) {
@@ -494,6 +498,7 @@ export function AdvancedSettings({
 
       <SettingsFile onImported={onImported} />
       <LinkSafety enabled={settings.linkSafety === true} onSave={onSave} />
+      {canExport && <ExportMail accounts={accounts} />}
 
       {accounts.length > 0 && <h3>{t('Signing and encryption')}</h3>}
       {accounts.map((account) => (

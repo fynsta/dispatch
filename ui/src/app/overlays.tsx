@@ -327,6 +327,7 @@ function settingsOverlay(scope: AppOverlaysScope) {
               settings={settings}
               accounts={accounts}
               onSave={saveSettings}
+              canExport={desktop.saveAll}
               // Signed and encrypted mail reads otherwise with a certificate, or without.
               onCertificate={() => (bodies.forgetSecured(), refreshAccounts())}
               onImported={(shown) => (setSettings(shown), refreshAccounts(), refreshTemplates())}

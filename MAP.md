@@ -49,6 +49,8 @@ Server and UI have a folder per area, under `server/` and `ui/src/`:
   `languages.ts` detects the mail's languages and selects the fallback patterns in `vocabulary.ts`; `dates.ts` supplies
   locale month names. `quoting.ts` shares quote boundaries between the reader, drafts and AI; `forwarded.ts` finds the mail a forward passes on and its header, which the reader shows as a card (`ui/src/mail/forwards.tsx`); `addresses.ts` what an
   address is, for the server and every field in the window that takes one.
+  `backup.ts` and `export.ts` write the account's mail, and with it `calendar/export.ts`'s calendars and the address books'
+  cards, as files into a folder the app asks for (Settings → Advanced, `ui/src/settings/ExportMail.tsx`).
 - `bookings/` (server): what mail books, which mail shows and calendar names events by. `flights.ts`, `itineraries.ts`
   and `passes.ts` (Wallet boarding passes) read the flights, checked against the airports and airlines in `data/`
   (`scripts/update-flight-data.mjs`); `hotels.ts` hotel stays, `trains.ts` trains, `reservations.ts` tables, tickets and

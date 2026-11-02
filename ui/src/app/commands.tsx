@@ -277,6 +277,7 @@ function settingsCommands(scope: AppScope): Command[] {
     { id: 'language', label: t('Language'), group: t('Settings'), run: () => openSettings('general') },
     { id: 'notifications', label: t('Notifications'), group: t('Settings'), run: () => openSettings('notifications') },
     { id: 'saved-searches', label: t('Saved searches'), group: t('Settings'), run: () => openSettings('searches') },
+    ...(desktop.saveAll ? [{ id: 'export-mail', label: t('Export mail and backup'), group: t('Settings'), run: () => openSettings('advanced') }] : []),
     ...(
       [
         ['off', t('Open mail in place of the list')],

@@ -1,0 +1,13 @@
+/* Settings → Advanced → Export mail: how far it is, and what it could not read. */
+
+.export-mail-progress {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  word-break: break-word;
+}
+
+.export-mail-failed {
+  margin: var(--s1) 0 0;
+  padding-left: var(--s4);
+}

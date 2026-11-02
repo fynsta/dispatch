@@ -1,0 +1,25 @@
+{
+  "account": { "name": "Mila Krause", "email": "mila@test.local" },
+  "signature": "Mila",
+  "addressBook": [
+    { "name": "Clara Neumann", "email": "clara@neumann-design.test", "organization": "Neumann Design", "title": "Art Director" },
+    { "name": "Tobias Brandt", "email": "tobias.brandt@posteo.test", "organization": "Nord Rowing Club", "title": "Captain" }
+  ],
+  "addressBookAdded": true,
+  "calendars": [
+    {
+      "name": "Work",
+      "color": "#1BADF8",
+      "events": [
+        { "summary": "Standup", "day": -3, "at": "09:30", "minutes": 15, "rrule": "FREQ=DAILY;COUNT=12" },
+        { "summary": "Design review", "day": 1, "at": "14:30", "minutes": 60, "location": "Room 4.12" }
+      ]
+    }
+  ],
+  "messages": [
+    { "from": "Jonas Weber <jonas@northwind.test>", "subject": "Q3 numbers", "text": "Hi Mila,\n\nhere are the Q3 numbers.\n\nJonas", "minutesAgo": 3000, "seen": true },
+    { "from": "Lena Vogel <lena@test.local>", "subject": "Team offsite in May", "text": "Hi Mila,\n\nthree options for the offsite are below.\n\nLena", "minutesAgo": 240 },
+    { "from": "Lena Vogel <lena@test.local>", "subject": "Team offsite in May", "text": "Hi Mila,\n\nplease pick one by Friday.\n\nLena", "minutesAgo": 120 },
+    { "from": "Mila Krause <mila@test.local>", "to": "Jonas Weber <jonas@northwind.test>", "folder": "Sent", "subject": "Re: Q3 numbers", "text": "Thanks Jonas, looks good.", "minutesAgo": 2900 }
+  ]
+}

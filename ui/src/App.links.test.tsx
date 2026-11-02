@@ -297,6 +297,24 @@ describe('from the Mac app', () => {
     expect(palette().queryByText('Make Dispatch the default mail app')).toBeNull()
   })
 
+  it('opens Settings → Advanced, where mail is exported, from ⌘K in the app only', async () => {
+    const server = inbox()
+    server.desktop = { quickLook: true, mailApp: 'default', saveAll: true }
+    await start(server)
+    await waitFor(() => expect(server.requests('GET desktop')[0]?.result).toBeDefined())
+    press('k', { metaKey: true })
+    fireEvent.click(palette().getByText('Export mail and backup'))
+    expect(await screen.findByRole('heading', { name: 'Export mail' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Export…' })).toBeInTheDocument()
+  })
+
+  it('offers no export in a browser', async () => {
+    const server = await start()
+    await waitFor(() => expect(server.requests('GET desktop')[0]?.result).toBeDefined())
+    press('k', { metaKey: true })
+    expect(palette().queryByText('Export mail and backup')).toBeNull()
+  })
+
   it('offers neither in a browser', async () => {
     const server = await start()
     await waitFor(() => expect(server.requests('GET desktop')[0]?.result).toBeDefined())

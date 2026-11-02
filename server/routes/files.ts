@@ -1,8 +1,9 @@
 import { simpleParser } from 'mailparser'
 import { once } from 'node:events'
 import { basename } from 'node:path'
-import { getAccount } from '../accounts/accounts.ts'
+import { getAccount, listAccounts } from '../accounts/accounts.ts'
 import * as log from '../log.ts'
+import { backup } from '../mail/backup.ts'
 import * as mail from '../mail/mail.ts'
 import * as cache from '../mail/cache.ts'
 import { fileName, mboxEntry, messagesIn } from '../mail/mailfiles.ts'
@@ -10,7 +11,7 @@ import * as reach from '../reach.ts'
 import { saveFiles } from '../mail/save-files.ts'
 import { attachmentName, listedFiles } from '../mail/sources.ts'
 import { language, t } from '../words.ts'
-import { inert } from './shared.ts'
+import { inert, linesOf } from './shared.ts'
 
 type MessageAt = import('../api/files.js').MessageAt
 
@@ -113,6 +114,38 @@ export function filesRoutes(app: import('../api/files.js').App, { broadcast, des
     }
   })
 
+  // A backup: the mail of the accounts asked for, or of all, with the contacts and calendars if asked, into a new folder in
+  // the one the user picks. A mailbox is written as it is read, so one of any size fits; the answer says how far it is.
+  app.post('/api/export', async (req, res) => {
+    if (!desktop?.chooseFolder) return res.status(404).json({ error: t('Exporting is only in the app.') })
+    const { format, extras } = req.body
+    const accounts = req.body.accounts ? req.body.accounts.map((id) => getAccount(id)) : listAccounts().filter((a) => !a.via)
+    if (format !== 'eml' && format !== 'mbox') return res.status(400).json({ error: t('That isn’t something Dispatch can use.') })
+    res.type('application/x-ndjson')
+    const say = linesOf(res)
+    const into = await desktop.chooseFolder(t('Export Mail'))
+    if (!into) return (say({ declined: true }), res.end())
+    const stop = new AbortController()
+    res.on('close', () => stop.abort())
+    try {
+      const done = await backup({
+        into,
+        day: new Date().toISOString().slice(0, 10),
+        accounts,
+        format,
+        extras: Boolean(extras),
+        reading: { folders: mail.folders, sources: mail.sources },
+        signal: stop.signal,
+        onFolder: (account, path) => say({ folder: path, account: account.label || account.email }),
+        onMessages: (messages) => messages % 25 === 0 && say({ messages }),
+      })
+      say({ done: { ...done, folder: basename(done.folder) } })
+    } catch (error) {
+      if (!stop.signal.aborted) (log.warn('export: could not write', { error }), say({ error: (error as Error).message }))
+    }
+    res.end()
+  })
+
   app.get('/api/attachment', async (req, res) => {
     const { account, folder, uid, index } = req.query
     const attachment = (await mail.message(getAccount(account), folder, uid)).attachments[Number(index)]
@@ -128,7 +161,7 @@ export function filesRoutes(app: import('../api/files.js').App, { broadcast, des
     // The files the reader lists, not the inline images of its HTML or an invitation's or a report's own parts.
     const attachments = await listedFiles(getAccount(account), await mail.message(getAccount(account), folder, uid))
     if (!attachments.length) return res.status(404).json({ error: t('This message has no attachments.') })
-    const into = await desktop.chooseFolder()
+    const into = await desktop.chooseFolder(t('Save All Attachments'))
     if (!into) return res.json({ files: [] })
     res.json({ folder: basename(into), files: await saveFiles(into, attachments) })
   })

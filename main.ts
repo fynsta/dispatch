@@ -341,12 +341,12 @@ function openBehind(url: string) {
 }
 
 /**
- * Asks where Save all saves a message's attachments, as Apple Mail's Save All… does: a folder, Downloads to begin with,
- * where a new one can be made. Resolves to its path, or to nothing if the user cancels.
+ * Asks where Save all saves a message's attachments, or an export its folder, as Apple Mail's Save All… does: a folder,
+ * Downloads to begin with, where a new one can be made. Resolves to its path, or to nothing if the user cancels.
  */
-async function chooseFolder() {
+async function chooseFolder(title: string) {
   const options: import('electron').OpenDialogOptions = {
-    title: t('Save All Attachments'),
+    title,
     buttonLabel: t('Save'),
     defaultPath: app.getPath('downloads'),
     properties: ['openDirectory', 'createDirectory'],

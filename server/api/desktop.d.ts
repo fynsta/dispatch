@@ -25,8 +25,8 @@ export type Abilities = {
   language?: (chosen: string | undefined) => unknown
   print?: (html: string, allowed: string[], title: string) => unknown
   pdf?: (html: string, allowed: string[]) => Promise<Buffer>
-  // A folder the user picks, or none; headless, at once, the demo's.
-  chooseFolder?: () => string | undefined | Promise<string | undefined>
+  // A folder the user picks, or none, the dialog titled `title`; headless, at once, the demo's.
+  chooseFolder?: (title: string) => string | undefined | Promise<string | undefined>
   open?: (url: string, options: { behind: boolean }) => unknown
   browser?: () => Promise<string | null>
   windows?: { open(id: string): unknown; close(id: string): unknown; main?(): unknown; view?(id: string, link: string): unknown }

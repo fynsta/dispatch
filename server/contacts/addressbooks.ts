@@ -157,6 +157,11 @@ function contactsOf(book: Book) {
 const cardBooks = () => addressBooks().filter((b) => b.kind === 'carddav')
 const directories = () => addressBooks().filter((b) => b.kind === 'ldap')
 
+/** The cards of each CardDAV book as the book keeps them, each once, for a book's contacts as a file. */
+export async function cardsOf() {
+  return Promise.all(cardBooks().map(async (book) => ({ name: book.name, cards: [...new Map((await contactsOf(book)).contacts.map((c) => [c.href, c.card])).values()] })))
+}
+
 /** The people in CardDAV books, by address, as pictures.js keeps profiles: saved contacts, with their pictures. */
 export async function saved() {
   const people = new Map<string, Profile>()

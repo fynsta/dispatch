@@ -58,6 +58,7 @@ export const GERMAN = {
   Rise: 'Aufstieg',
   // main.ts: the folder Save all saves attachments into.
   'Save All Attachments': 'Alle Anhänge sichern',
+  'Export Mail': 'E-Mails exportieren',
   Save: 'Sichern',
   // main.ts: the menu bar, its own commands.
   'Settings…': 'Einstellungen…',
@@ -552,6 +553,7 @@ export const GERMAN = {
   'Only web pages open in the browser.': 'Nur Webseiten öffnen sich im Browser.',
   'Quick Look is only in the app on a Mac.': 'Übersicht gibt es nur in der App auf einem Mac.',
   'Saving all attachments at once is only in the app.': 'Alle Anhänge auf einmal sichern geht nur in der App.',
+  'Exporting is only in the app.': 'Exportieren geht nur in der App.',
   'This message has no attachments.': 'Diese E-Mail hat keine Anhänge.',
   'Printing is only in the app.': 'Drucken geht nur in der App.',
   'Saving as PDF is only in the app.': 'Als PDF sichern geht nur in der App.',

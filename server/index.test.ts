@@ -1,7 +1,7 @@
 // The backend over HTTP: who may ask it, signing in, accounts, mail, drafts and sending, triage, events, feeds,
 // calendars and booking, tasks, the Mac app's abilities, AI and dictation.
 import { mail, smtp, oauth, pictures, identities, caller, token, base, port, shortcutsKey, api, events, withHost, account, summary, mocks, schedule, staticDir, server, broadcast, tell, move, close, settled, draftAt, calendarAccess, taskAction, mailAction, scheduleEvents, sendHeld } from '../test/backend.ts'
-import { mkdtempSync, chmodSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, chmodSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, basename } from 'node:path'
 import { describe, expect, it, vi, afterAll, beforeAll, beforeEach, afterEach } from 'vitest'
@@ -2742,6 +2742,83 @@ describe('the Mac app', () => {
       } finally {
         rmSync(folder, { recursive: true, force: true })
       }
+    })
+
+    describe('exporting', () => {
+      const exported = async (body) => {
+        const response = await fetch(`${app.base}/api/export`, { method: 'POST', headers: { 'x-dispatch-token': token, 'content-type': 'application/json' }, body: JSON.stringify(body) })
+        return { status: response.status, lines: (await response.text()).split('\n').filter(Boolean).map((l) => JSON.parse(l)) }
+      }
+      const eml = (subject) => Buffer.from(`Subject: ${subject}\r\n\r\nHello\r\n`)
+
+      it('writes the mail of every account into a new folder in the one picked, saying how far it is, and what it made', async () => {
+        const one = account('one@example.com')
+        account('two@example.com')
+        const folder = mkdtempSync(join(tmpdir(), 'dispatch-export-route-'))
+        try {
+          desktop.chooseFolder.mockResolvedValueOnce(folder)
+          mail.folders.mockImplementation(async () => [{ path: 'INBOX', name: 'Inbox', role: 'inbox' }])
+          mail.sources.mockImplementation(async function* (a) {
+            yield { uid: 1, source: eml(`Hello from ${a.email}`), internalDate: new Date('2026-01-05T09:04:03Z'), flags: new Set() }
+          })
+          const { status, lines } = await exported({ format: 'eml', extras: false })
+          expect(status).toBe(200)
+          expect(desktop.chooseFolder).toHaveBeenLastCalledWith('Export Mail')
+          expect(lines.filter((l) => 'folder' in l && !('done' in l))).toEqual([{ folder: 'INBOX', account: 'one@example.com' }, { folder: 'INBOX', account: 'two@example.com' }])
+          const { done } = lines.at(-1)
+          expect(done).toMatchObject({ messages: 2, folders: 2, contacts: 0, calendars: 0, failed: [] })
+          expect(done.folder).toMatch(/^Dispatch export \d{4}-\d{2}-\d{2}$/)
+          expect(readFileSync(join(folder, done.folder, 'one@example.com', 'Inbox', 'Hello from one@example.com.eml'), 'utf8')).toBe('Subject: Hello from one@example.com\r\n\r\nHello\r\n')
+          // Another into the same folder never goes into the first.
+          desktop.chooseFolder.mockResolvedValueOnce(folder)
+          const again = (await exported({ format: 'mbox', accounts: [one.id], extras: false })).lines.at(-1).done
+          expect(again.folder).toBe(`${done.folder} 2`)
+          expect(readFileSync(join(folder, again.folder, 'one@example.com', 'Inbox.mbox'), 'utf8')).toContain('Subject: Hello from one@example.com')
+        } finally {
+          rmSync(folder, { recursive: true, force: true })
+        }
+      })
+
+      it('writes nothing where the user picks no folder, and refuses what it can’t do', async () => {
+        account('one@example.com')
+        desktop.chooseFolder.mockResolvedValueOnce(undefined)
+        expect((await exported({ format: 'eml', extras: false })).lines).toEqual([{ declined: true }])
+        desktop.chooseFolder.mockClear()
+        expect((await exported({ format: 'zip', extras: false })).status).toBe(400)
+        expect(desktop.chooseFolder).not.toHaveBeenCalled()
+      })
+
+      it('stops as the request is dropped, with what was written kept', async () => {
+        account('one@example.com')
+        const folder = mkdtempSync(join(tmpdir(), 'dispatch-export-route-'))
+        try {
+          desktop.chooseFolder.mockResolvedValueOnce(folder)
+          mail.folders.mockImplementation(async () => [{ path: 'INBOX', name: 'Inbox', role: 'inbox' }])
+          mail.sources.mockImplementation(async function* () {
+            for (let i = 1; i <= 1000; i++) {
+              yield { uid: i, source: eml(`Message ${i}`), internalDate: new Date(), flags: new Set() }
+              await new Promise((resolve) => setTimeout(resolve, 5))
+            }
+          })
+          const stop = new AbortController()
+          const response = await fetch(`${app.base}/api/export`, { method: 'POST', headers: { 'x-dispatch-token': token, 'content-type': 'application/json' }, body: JSON.stringify({ format: 'eml', extras: false }), signal: stop.signal })
+          const reader = response.body.getReader()
+          // The first line says the folder is being read.
+          await reader.read()
+          stop.abort()
+          await expect(reader.read()).rejects.toThrow()
+          await new Promise((resolve) => setTimeout(resolve, 200))
+          const [exportFolder] = readdirSync(folder)
+          const written = readdirSync(join(folder, exportFolder, 'one@example.com', 'Inbox'))
+          expect(written.length).toBeGreaterThan(0)
+          expect(written.length).toBeLessThan(1000)
+          const before = written.length
+          await new Promise((resolve) => setTimeout(resolve, 100))
+          expect(readdirSync(join(folder, exportFolder, 'one@example.com', 'Inbox')).length).toBe(before)
+        } finally {
+          rmSync(folder, { recursive: true, force: true })
+        }
+      })
     })
 
     it('opens web pages in the browser, behind the app when asked, and nothing else', async () => {
