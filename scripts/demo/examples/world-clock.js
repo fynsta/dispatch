@@ -11,7 +11,11 @@ async ({ sleep, $, say, press, keydown, click, typeIn, button }) => {
     Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(select, value)
     select.dispatchEvent(new Event('change', { bubbles: true }))
   }
-  const clocks = () => [...document.querySelectorAll('.guest-clocks-time')].map((n) => `${n.textContent}${n.classList.contains('guest-clocks-late') ? ' (muted)' : ''}`)
+  const clocks = () =>
+    [...document.querySelectorAll('.guest-clocks-row')].map((r) => {
+      const time = r.querySelector('.guest-clocks-time')
+      return `${r.querySelector('.guest-clocks-name').textContent} ${time.textContent}${time.classList.contains('guest-clocks-late') ? ' (muted)' : ''} ${r.querySelector('.event-zone-name').textContent}`
+    })
 
   await press('G C', () => (key('g'), key('c')))
   await sleep(800)
@@ -39,12 +43,12 @@ async ({ sleep, $, say, press, keydown, click, typeIn, button }) => {
   await say('Anna organizes meetings in Tokyo, so her time there shows by itself', 3000)
 
   await say('Guests’ time zones sets where anyone else is, and Dispatch remembers it', 2400)
-  await click($('.guest-clocks-toggle'))
+  await click($('.guest-clocks-more'))
   await sleep(800)
   choose($('select[aria-label="Time zone of Tom Becker"]'), 'America/New_York')
   await sleep(1400)
   seen.push(`clocks at 10:00: ${clocks().join(' · ')}`)
-  await say('Their local time for the start shows beside it, muted when it is outside 8:00–20:00', 3200)
+  await say('Each guest’s time when it starts shows under them, muted outside 8:00–20:00', 3200)
 
   await say('Moving the start moves their times with it')
   const start = $('.event-editor .time-picker-value[aria-label="Start time"]')

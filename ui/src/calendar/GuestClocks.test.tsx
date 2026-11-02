@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { FakeServer } from '../../../test/fake-backend'
 import type { Settings } from '../api'
@@ -23,26 +23,31 @@ function show(settings: Settings, onSave = vi.fn(), found: Record<string, string
   return onSave
 }
 
-describe('GuestClocks', () => {
-  it('shows a guest’s time in their zone, muted when it is outside the hours people are up', () => {
-    show({ guestZones: { [anna.address]: 'Asia/Tokyo', [ben.address]: 'America/New_York' } })
-    const tokyo = screen.getByText(/Anna/)
-    expect(tokyo).toHaveTextContent('Anna 11:30 PM Tokyo')
-    expect(tokyo).toHaveClass('guest-clocks-late')
-    const newYork = screen.getByText(/Ben/)
-    expect(newYork).toHaveTextContent('Ben 9:30 AM New York')
-    expect(newYork).not.toHaveClass('guest-clocks-late')
+// Each guest's row as it reads: name, time (muted, in brackets) and zone.
+const rows = () =>
+  [...document.querySelectorAll('.guest-clocks-row')].map((r) => {
+    const time = r.querySelector('.guest-clocks-time')!
+    const shown = time.classList.contains('guest-clocks-late') ? `(${time.textContent})` : time.textContent
+    return `${r.querySelector('.guest-clocks-name')!.textContent} ${shown} ${r.querySelector('.event-zone-name')!.textContent}`
   })
 
-  it('leaves out guests in the event’s own zone and those with none', () => {
+describe('GuestClocks', () => {
+  it('gives each guest in another zone a row with their time there, muted when it is outside the hours people are up', () => {
+    show({ guestZones: { [anna.address]: 'Asia/Tokyo', [ben.address]: 'America/New_York' } })
+    expect(rows()).toEqual(['Anna (11:30 PM) Tokyo', 'Ben 9:30 AM New York'])
+  })
+
+  it('leaves out guests in the event’s own zone and those with none, until Guests’ time zones gives them a row', () => {
     show({ guestZones: { [anna.address]: 'Europe/Paris' } })
-    expect(screen.queryByText(/Anna/, { selector: '.guest-clocks-time' })).toBeNull()
-    expect(screen.queryByText(/Ben/, { selector: '.guest-clocks-time' })).toBeNull()
+    expect(rows()).toEqual([])
+    fireEvent.click(screen.getByRole('button', { name: 'Guests’ time zones' }))
+    expect(rows()).toEqual(['Anna 3:30 PM Paris', 'Ben 3:30 PM Berlin'])
+    expect(screen.queryByRole('button', { name: 'Guests’ time zones' })).toBeNull()
   })
 
   it('takes the zone of the events a guest organizes until one is chosen for them', async () => {
     const onSave = show({}, vi.fn(), { [anna.address]: 'Asia/Tokyo' })
-    expect(await screen.findByText(/Anna/, { selector: '.guest-clocks-time' })).toHaveTextContent('Anna 11:30 PM Tokyo')
+    await waitFor(() => expect(rows()).toEqual(['Anna (11:30 PM) Tokyo']))
     fireEvent.click(screen.getByRole('button', { name: 'Guests’ time zones' }))
     // Berlin, the event's zone, is chosen for her: kept, as it isn't the one found.
     fireEvent.change(screen.getByLabelText('Time zone of Anna'), { target: { value: 'Europe/Berlin' } })
@@ -51,6 +56,9 @@ describe('GuestClocks', () => {
 
   it('keeps a zone chosen for a guest by address, and drops it when the event’s zone is chosen again', () => {
     const onSave = show({ guestZones: { [ben.address]: 'Asia/Tokyo' } })
+    // Ben has a row already, where his zone picks another.
+    fireEvent.change(screen.getByLabelText('Time zone of Ben'), { target: { value: 'America/New_York' } })
+    expect(onSave).toHaveBeenLastCalledWith({ guestZones: { [ben.address]: 'America/New_York' } })
     fireEvent.click(screen.getByRole('button', { name: 'Guests’ time zones' }))
     fireEvent.change(screen.getByLabelText('Time zone of Anna'), { target: { value: 'America/Chicago' } })
     expect(onSave).toHaveBeenLastCalledWith({ guestZones: { [ben.address]: 'Asia/Tokyo', [anna.address]: 'America/Chicago' } })

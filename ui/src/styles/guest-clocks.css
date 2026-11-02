@@ -1,19 +1,28 @@
-/* What time it is for guests in other zones, under an event's time in the editor and in a proposed new time. */
+/*
+ * What time it is for guests in other zones, under the guests in the editor and in a proposed new time: a row each, its
+ * name as wide as the free/busy rows' below it, so the two line up.
+ */
 .guest-clocks {
-  margin-top: var(--s2);
+  margin-top: var(--s3);
   font-size: var(--text-sm);
 }
 
-.guest-clocks-line {
-  display: flex;
-  flex-wrap: wrap;
+.guest-clocks-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 88px) auto auto;
+  justify-content: start;
   align-items: center;
   gap: 2px var(--s3);
+}
+
+.guest-clocks-row {
+  display: contents;
 }
 
 .guest-clocks-time {
   color: var(--fg);
   font-variant-numeric: tabular-nums;
+  text-align: right;
 }
 
 /* Outside the hours people are up. */
@@ -26,23 +35,14 @@
   font-size: var(--text-xs);
 }
 
-.guest-clocks-toggle {
+.guest-clocks-more {
   display: inline-flex;
   align-items: center;
   gap: 4px;
 }
 
-.guest-clocks-zones {
-  display: grid;
-  grid-template-columns: minmax(0, 120px) auto;
-  justify-content: start;
-  align-items: center;
-  gap: 2px var(--s3);
-  margin-top: var(--s2);
-}
-
-.guest-clocks-guest {
-  display: contents;
+.guest-clocks-grid + .guest-clocks-more {
+  margin-top: var(--s1);
 }
 
 .guest-clocks-name {

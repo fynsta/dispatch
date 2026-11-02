@@ -217,7 +217,6 @@ export function EventEditor({
               </span>
             )}
           </div>
-          {!fields.allDay && guests.length > 0 && <GuestClocks guests={guests} at={instantIn(fields.startDate, fields.startTime, fields.zone)} zone={fields.zone} />}
         </>,
         'event-row-when',
       )}
@@ -242,6 +241,7 @@ export function EventEditor({
           <Users size={16} />,
           <>
             <AddressInput label={t('Guests')} placeholder={t('Add guests')} value={fields.guests} onChange={(v) => set('guests', v)} />
+            {!fields.allDay && guests.length > 0 && <GuestClocks guests={guests} at={instantIn(fields.startDate, fields.startTime, fields.zone)} zone={fields.zone} />}
             {account && (kind === 'google' || kind === 'microsoft') && !fields.allDay && guests.length > 0 && (
               <GuestTimes
                 calendar={fields.calendar}
