@@ -1,0 +1,20 @@
+{
+  "account": { "name": "Mila Krause", "email": "mila@test.local" },
+  "signature": "Mila",
+  "addressBookAdded": true,
+  "addressBook": [
+    { "name": "Anna Schmidt", "email": "anna@northwind.test", "organization": "Northwind", "title": "Head of Design", "phones": ["+49 170 2345678"] },
+    { "name": "Anna M. Schmidt", "email": "anna.schmidt@posteo.test", "phones": ["0170 2345678"], "note": "Prefers calls in the morning." },
+    { "name": "Jonas Weber", "email": "jonas@test.local" },
+    { "name": "Jonas", "email": "jonas@test.local", "phones": ["+49 151 4455667"] },
+    { "name": "Mara Köhler", "email": "mara@northwind.test", "organization": "Northwind", "phones": ["+49 30 9876543"] },
+    { "name": "Northwind reception", "phones": ["030 9876543"] },
+    { "name": "Ingrid Hansen", "email": "ingrid@fjord.test", "organization": "Fjord Ventures", "title": "Partner" }
+  ],
+  "messages": [
+    { "from": "Anna Schmidt <anna@northwind.test>", "subject": "Lunch on Friday?", "text": "Hi Mila,\n\nare you free for lunch on Friday? The place by the river.\n\nAnna", "minutesAgo": 30 },
+    { "from": "Anna Schmidt <anna.schmidt@posteo.test>", "subject": "Birthday dinner", "text": "Saturday at eight then, I'll book the table.", "minutesAgo": 8600, "seen": true },
+    { "from": "Jonas Weber <jonas@test.local>", "subject": "Offsite in May", "text": "Hi Mila,\n\nwhich week works for you?\n\nJonas", "minutesAgo": 300, "seen": true },
+    { "from": "Mara Köhler <mara@northwind.test>", "subject": "Design review notes", "text": "Hi Mila,\n\nmy notes from the review are below.\n\nMara", "minutesAgo": 180, "seen": true }
+  ]
+}

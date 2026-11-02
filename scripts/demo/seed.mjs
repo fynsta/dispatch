@@ -182,7 +182,7 @@ if (seed.calendars?.length) {
 
 // `addressBook`: contacts on Radicale, in an address book of the account's, as a phone would keep them there; Dispatch
 // doesn't read it until the driver adds it, or `addressBookAdded` adds it at once. Each { name, email, organization,
-// title, emails, groups }: `emails` their other addresses, `groups` the names of the groups they are in, kept as Apple's
+// title, emails, phones, note, groups }: `emails` their other addresses, `phones` their mobile numbers, `groups` the names of the groups they are in, kept as Apple's
 // Contacts keeps them.
 if (seed.addressBook?.length) {
   const auth = { authorization: `Basic ${Buffer.from(`${email}:pass`).toString('base64')}` }
@@ -203,9 +203,11 @@ if (seed.addressBook?.length) {
   for (const c of seed.addressBook) {
     const uid = crypto.randomUUID()
     const [given, ...rest] = c.name.split(' ')
-    const card = ['BEGIN:VCARD', 'VERSION:3.0', `UID:${uid}`, `FN:${c.name}`, `N:${rest.join(' ')};${given};;;`, ...[c.email, ...(c.emails ?? [])].map((e) => `EMAIL;TYPE=INTERNET:${e}`)]
+    const card = ['BEGIN:VCARD', 'VERSION:3.0', `UID:${uid}`, `FN:${c.name}`, `N:${rest.join(' ')};${given};;;`, ...[c.email, ...(c.emails ?? [])].filter(Boolean).map((e) => `EMAIL;TYPE=INTERNET:${e}`)]
     if (c.organization) card.push(`ORG:${escape(c.organization)}`)
     if (c.title) card.push(`TITLE:${escape(c.title)}`)
+    for (const phone of c.phones ?? []) card.push(`TEL;TYPE=CELL:${phone}`)
+    if (c.note) card.push(`NOTE:${escape(c.note)}`)
     await putCard(c.name, card)
     for (const group of c.groups ?? []) members.set(group, [...(members.get(group) ?? []), uid])
   }
