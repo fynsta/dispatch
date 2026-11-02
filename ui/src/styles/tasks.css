@@ -33,19 +33,6 @@
   overflow: auto;
 }
 
-.tasks-empty {
-  display: grid;
-  justify-items: center;
-  gap: var(--s3);
-  padding: var(--s8) var(--s4);
-  color: var(--muted);
-  text-align: center;
-}
-
-.tasks-empty p {
-  margin: 0;
-}
-
 /* The ring a task is ticked in, filled once done. */
 .tick {
   flex: none;

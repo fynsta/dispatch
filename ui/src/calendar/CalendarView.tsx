@@ -1,4 +1,4 @@
-import { CalendarDays, ChevronLeft, ChevronRight } from 'lucide-react'
+import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { forwardRef, useEffect, type ComponentProps, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { call, type Account, type CalendarInfo, type Task, type TaskMail } from '../api'
 import { addDays, daysOf, eventStyle, HOUR, hourIn, isAllDay, keyOf, movableIn, msOf, onDay, sameDay, spanOf, startOfDay, stateOf, step, titleOf, whenOf, withStayTimes, zoneName, type Mode, type Occurrence } from './calendar'
@@ -9,6 +9,7 @@ import { dayDraft, rangeDraft, slotDraft, writableOf, type Pending } from './eve
 import type { EventActions } from './Events'
 import { locale, phrase, t } from '../i18n'
 import { clock } from '../times'
+import { Empty } from '../components/EmptyArt'
 import { Sash } from '../components/Sash'
 import { SectionHead } from '../components/SectionHead'
 import { titled, useKey } from '../keys'
@@ -494,14 +495,17 @@ export const CalendarView = forwardRef<
       </SectionHead>
       {error && <p className="error">{error}</p>}
       {!calendars.length ? (
-        <div className="calendar-empty">
-          <CalendarDays size={28} />
-          <p>{t('No calendars yet.')}</p>
-          <p className="muted small">{t('Show an IMAP account’s calendars, or subscribe to one by its address.')}</p>
-          <button className="ghost" onClick={onManage}>
-            {t('Set up calendars')}
-          </button>
-        </div>
+        <Empty
+          kind="calendar"
+          detail={t('Show an IMAP account’s calendars, or subscribe to one by its address.')}
+          action={
+            <button className="ghost" onClick={onManage}>
+              {t('Set up calendars')}
+            </button>
+          }
+        >
+          {t('No calendars yet.')}
+        </Empty>
       ) : (
         <div className="calendar-body">
           {mode === 'month' ? (

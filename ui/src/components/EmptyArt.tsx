@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 
 /** What a list is empty of; each kind has a small drawing in the welcome screen's style. */
-export type EmptyKind = 'inbox' | 'drafts' | 'sent' | 'done' | 'spam' | 'trash' | 'snoozed' | 'starred' | 'folder' | 'search' | 'people'
+export type EmptyKind = 'inbox' | 'drafts' | 'sent' | 'done' | 'spam' | 'trash' | 'snoozed' | 'starred' | 'folder' | 'search' | 'people' | 'calendar' | 'tasks'
 
 /** Drawing kind for a folder role; custom and unknown folders get the open folder. */
 export const emptyKindOf = (role: string | null | undefined): EmptyKind => ({ inbox: 'inbox', sent: 'sent', drafts: 'drafts', archive: 'done', spam: 'spam', trash: 'trash', snoozed: 'snoozed', starred: 'starred' } as Record<string, EmptyKind>)[role ?? ''] ?? 'folder'
@@ -187,6 +187,36 @@ const ART: Record<EmptyKind, ReactNode> = {
       <Sparks at={[[30, 30, 4], [138, 36, 3]]} />
     </>
   ),
+  // A calendar page on its rings, one day marked.
+  calendar: (
+    <>
+      <Ground />
+      <g className="float">
+        <rect className="paper" x="40" y="30" width="80" height="70" rx="8" />
+        <path className="tint" d="M40 38a8 8 0 0 1 8-8h64a8 8 0 0 1 8 8v12H40z" />
+        <path className="accent bold" d="M60 22v14M100 22v14" />
+        <path className="soft" d="M52 66h56M52 82h56M70 56v36M90 56v36" />
+        <rect className="solid" x="94" y="86" width="12" height="9" rx="2" />
+      </g>
+      <Sparks at={[[28, 40, 4], [138, 70, 4], [128, 18, 3]]} />
+    </>
+  ),
+  // A list with its first task ticked off and the last still to write.
+  tasks: (
+    <>
+      <Ground />
+      <g className="float">
+        <rect className="paper" x="46" y="22" width="68" height="80" rx="7" />
+        <circle className="solid" cx="60" cy="42" r="7" />
+        <path className="check" d="M56.5 42.5 59 45 63.5 39" />
+        <circle cx="60" cy="62" r="7" />
+        <path className="soft" d="M74 42h28M74 62h28" />
+        <circle className="accent" cx="60" cy="82" r="7" />
+        <path className="accent dots" d="M74 82h22" />
+      </g>
+      <Sparks at={[[30, 36, 4], [136, 32, 3], [132, 88, 3]]} />
+    </>
+  ),
 }
 
 export function EmptyArt({ kind }: { kind: EmptyKind }) {
@@ -197,13 +227,15 @@ export function EmptyArt({ kind }: { kind: EmptyKind }) {
   )
 }
 
-/** An empty list: the drawing with a line of text under it. */
-export function Empty({ kind, children }: { kind: EmptyKind; children: ReactNode }) {
+/** An empty list or view: the drawing with a line of text under it, then an optional `detail` line and `action` button. */
+export function Empty({ kind, children, detail, action }: { kind: EmptyKind; children: ReactNode; detail?: ReactNode; action?: ReactNode }) {
   return (
     <div className="empty">
       <div className="empty-body">
         <EmptyArt kind={kind} />
         <p>{children}</p>
+        {detail && <p className="empty-detail">{detail}</p>}
+        {action}
       </div>
     </div>
   )

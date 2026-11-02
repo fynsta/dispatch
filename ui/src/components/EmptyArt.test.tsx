@@ -2,7 +2,7 @@ import { render, screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { Empty, EmptyArt, emptyKindOf, type EmptyKind } from './EmptyArt'
 
-const KINDS: EmptyKind[] = ['inbox', 'drafts', 'sent', 'done', 'spam', 'trash', 'snoozed', 'starred', 'folder', 'search', 'people']
+const KINDS: EmptyKind[] = ['inbox', 'drafts', 'sent', 'done', 'spam', 'trash', 'snoozed', 'starred', 'folder', 'search', 'people', 'calendar', 'tasks']
 
 describe('the drawings of empty lists', () => {
   it('draws every kind, hidden from a screen reader, which has the line under it', () => {

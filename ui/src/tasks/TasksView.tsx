@@ -6,6 +6,7 @@ import { Sash } from '../components/Sash'
 import { SectionHead } from '../components/SectionHead'
 import type { Command } from '../components/Palette'
 import { ContextMenu } from '../components/ContextMenu'
+import { Empty } from '../components/EmptyArt'
 import { dayKey, repeatText, startOfDay } from '../calendar/calendar'
 import { locale, phrase, t, tn } from '../i18n'
 import { titled, useKey } from '../keys'
@@ -549,14 +550,18 @@ export const TasksView = forwardRef<
               </div>
             ))}
             {!shownCount && !rows.length && (
-              <div className="tasks-empty">
-                <p>{finding?.trim() ? t('No task has those words.') : t(EMPTY[mode])}</p>
-                {!finding && (
-                  <button className="ghost" onClick={() => actions.create()}>
-                    <Plus size={14} /> {t('New task')} {key('task-new') && <kbd>{key('task-new')}</kbd>}
-                  </button>
-                )}
-              </div>
+              <Empty
+                kind={finding?.trim() ? 'search' : 'tasks'}
+                action={
+                  !finding && (
+                    <button className="ghost" onClick={() => actions.create()}>
+                      <Plus size={14} /> {t('New task')} {key('task-new') && <kbd>{key('task-new')}</kbd>}
+                    </button>
+                  )
+                }
+              >
+                {finding?.trim() ? t('No task has those words.') : t(EMPTY[mode])}
+              </Empty>
             )}
           </div>
           {sash && <Sash label="tasks" sizes="before" {...sash} />}

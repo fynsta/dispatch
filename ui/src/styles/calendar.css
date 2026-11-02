@@ -58,20 +58,6 @@
   display: flex;
 }
 
-.calendar-empty {
-  margin: auto;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: var(--s2);
-  color: var(--muted);
-  text-align: center;
-}
-
-.calendar-empty p {
-  margin: 0;
-}
-
 .calendar-note {
   padding: var(--s2) var(--s4);
 }
