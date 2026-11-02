@@ -82,6 +82,7 @@ export function sectionSidebar(scope: AppScope) {
           onShow={people.showContacts}
           onGroupMenu={people.openGroupMenu}
           onNewGroup={people.newGroup}
+          onDuplicates={people.findDuplicates}
           onManage={() => openSettings('address-books')}
           onHide={toggleSidebar}
         />

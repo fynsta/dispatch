@@ -48,6 +48,7 @@ import MenuBar from './de/MenuBar'
 import NudgeAsk from './de/NudgeAsk'
 import MessageList from './de/MessageList'
 import NewContact from './de/NewContact'
+import DuplicateContacts from './de/DuplicateContacts'
 import Palette from './de/Palette'
 import PersonPanel from './de/PersonPanel'
 import PgpKey from './de/PgpKey'
@@ -116,6 +117,7 @@ export const TABLES: Record<string, Record<string, string>> = {
   EditDetails: EditDetails,
   EventKindIcon: EventKindIcon,
   NewContact: NewContact,
+  DuplicateContacts: DuplicateContacts,
   Dictation: Dictation,
   Editor: Editor,
   DayPanel: DayPanel,

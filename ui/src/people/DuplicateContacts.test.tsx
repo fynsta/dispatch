@@ -1,0 +1,66 @@
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { noDetails } from '../../../server/contacts/details.ts'
+import { account, FakeServer } from '../../../test/fake-backend'
+import type { DuplicateGroup } from '../api'
+import { DuplicateContacts } from './DuplicateContacts'
+
+const contact = (id: string, fields: Partial<DuplicateGroup['records'][number]>) => ({ id, place: { account: 'a1', contact: id }, where: 'me@gmail.com', name: '', addresses: [], organization: null, title: null, photo: false, details: noDetails(), ...fields })
+const anna: DuplicateGroup = {
+  id: 'anna',
+  records: [
+    contact('c1', { name: 'Anna Weber', addresses: ['anna@acme.example'], details: { ...noDetails(), phones: [{ kind: 'mobile', value: '+49 170 2345678' }] } }),
+    contact('c2', { name: 'Anna', addresses: ['anna@home.example'], photo: true, where: 'iCloud' }),
+    contact('c3', { name: 'A. Weber', addresses: ['anna@acme.example'] }),
+  ],
+}
+const ben: DuplicateGroup = { id: 'ben', records: [contact('b1', { name: 'Ben Fischer' }), contact('b2', { name: 'Ben Fischer' })] }
+
+function setup(groups: DuplicateGroup[]) {
+  const server = new FakeServer({ accounts: [account('a1', 'me@gmail.com')] })
+  server.on('GET contacts/duplicates', () => groups)
+  server.on('POST contacts/merge', () => ({ id: 'merge-1' }))
+  server.install()
+  const onMerged = vi.fn()
+  render(<DuplicateContacts version={0} onMerged={onMerged} onClose={() => {}} />)
+  return { server, onMerged }
+}
+// fireEvent sends `key` alone, where a keyboard sends keyCode too; the sheet reads only `key`.
+const key = (k: string) => fireEvent.keyDown(screen.getByRole('dialog'), { key: k })
+const kept = () => document.querySelector('.contact-merge-kept strong')?.textContent
+
+afterEach(() => vi.restoreAllMocks())
+
+describe('merging duplicate contacts', () => {
+  it('keeps the first, picked with ↑ and ↓, leaves one out with Space, and merges the rest with ↵', async () => {
+    const { server, onMerged } = setup([anna, ben])
+    await screen.findByText('2 people saved more than once')
+    expect(kept()).toBe('Anna Weber')
+    expect(screen.getByText('Gains 1 address')).toBeTruthy()
+    key('ArrowDown')
+    expect(kept()).toBe('Anna')
+    key('ArrowDown')
+    key(' ')
+    key('ArrowUp')
+    expect(screen.getByRole('button', { name: /Merge 2 contacts/ })).toBeTruthy()
+    key('Enter')
+    await waitFor(() => expect(server.requests('POST contacts/merge')).toHaveLength(1))
+    expect(server.requests('POST contacts/merge')[0].body).toEqual({ keep: 'c2', merge: ['c1'] })
+    await waitFor(() => expect(onMerged).toHaveBeenCalledWith('Anna Weber', 'merge-1'))
+  })
+
+  it('says a picture goes where only a contact that is deleted has one, and → goes on to the next', async () => {
+    setup([anna, ben])
+    await screen.findByText('2 people saved more than once')
+    expect(screen.getByText('Only a contact that goes has a picture. Keep it to keep the picture.')).toBeTruthy()
+    key('ArrowRight')
+    expect(kept()).toBe('Ben Fischer')
+    key('ArrowRight')
+    expect(screen.getByText('That was every possible duplicate.')).toBeTruthy()
+  })
+
+  it('says so where no contact is saved twice', async () => {
+    setup([])
+    expect(await screen.findByText('No contact is saved twice.')).toBeTruthy()
+  })
+})

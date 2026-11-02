@@ -36,6 +36,7 @@ export type Overlay =
   | { name: 'ask' }
   | { name: 'save-contact'; account: Account; person: Person; organization?: string; error: string }
   | { name: 'new-contact'; start: string }
+  | { name: 'duplicates' }
   | null
 /** Something Z takes back, newest last. */
 export type Undo = { run: () => Promise<void> | void }

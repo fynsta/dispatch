@@ -4,6 +4,8 @@ export default {
   'This link is listed as phishing. Open the message to review its warning.': 'Dieser Link ist als Phishing aufgeführt. Öffne die Nachricht, um die Warnung zu prüfen.',
   'Remove from {group}': 'Aus {group} entfernen',
   'New group': 'Neue Gruppe',
+  'Merge duplicate contacts': 'Doppelte Kontakte zusammenführen',
+  'Merged {name}': '{name} zusammengeführt',
   'Put {name} in {group}': '{name} ist jetzt in {group}',
   'Add to group…': 'Zu Gruppe hinzufügen …',
   'Made the group {group}': 'Gruppe {group} angelegt',

@@ -16,6 +16,7 @@ export default {
   'The contacts saved in your accounts and address books': 'Die Kontakte, die in deinen Accounts und Adressbüchern gesichert sind',
   'No saved contacts yet.': 'Noch keine gesicherten Kontakte.',
   'Manage address books': 'Adressbücher verwalten',
+  'Duplicate contacts': 'Doppelte Kontakte',
   Groups: 'Gruppen',
   'Write to all': 'An alle schreiben',
   Unanswered: 'Unbeantwortet',

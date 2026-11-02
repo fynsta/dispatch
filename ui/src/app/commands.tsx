@@ -74,6 +74,7 @@ function planningCommands(scope: AppScope): Command[] {
     ...(peopleOn ? [] : [{ id: 'people-on', label: t('Turn on People'), group: t('People'), run: () => openSettings('views') }]),
     ...(peopleOn ? [{ id: 'new-contact', label: t('New contact'), group: t('People'), keys: inContacts && !openThread ? k('compose') : undefined, run: people.newContact }] : []),
     ...(peopleOn ? [{ id: 'new-group', label: t('New group'), group: t('People'), run: people.newGroup }] : []),
+    ...(peopleOn ? [{ id: 'duplicates', label: t('Merge duplicate contacts'), group: t('People'), run: people.findDuplicates }] : []),
     { id: 'address-books', label: t('Address books'), group: t('People'), run: () => openSettings('address-books') },
     ...booking.commands(Boolean(composing)),
     ...(composing && exposed ? [{ id: 'move-to-bcc', label: t('Move to Bcc'), group: t('Actions'), run: () => setBccRequest((n) => n + 1) }] : []),

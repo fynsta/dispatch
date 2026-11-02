@@ -1,4 +1,4 @@
-import { Bookmark, Cake, Hash, Plus, Reply, Settings2, Users, type LucideIcon } from 'lucide-react'
+import { Bookmark, Cake, Combine, Hash, Plus, Reply, Settings2, Users, type LucideIcon } from 'lucide-react'
 import type { MouseEvent } from 'react'
 import type { ContactGroup } from '../api'
 import { NavGroup, NavItem, SideNav } from '../components/SideNav'
@@ -18,8 +18,8 @@ const GROUPS = 'people-groups'
 
 /**
  * People's sidebar: everyone you have mail with, those waiting for your answer, your saved contacts or those whose
- * birthday is known, each with how many, then under Groups each group by its name; at its foot, a new group and the
- * address books' settings.
+ * birthday is known, each with how many, then under Groups each group by its name; at its foot, a new group, the
+ * contacts saved twice, and the address books' settings.
  */
 export function PeopleSidebar({
   shown,
@@ -31,6 +31,7 @@ export function PeopleSidebar({
   onShow,
   onGroupMenu,
   onNewGroup,
+  onDuplicates,
   onManage,
   onHide,
 }: {
@@ -45,6 +46,7 @@ export function PeopleSidebar({
   /** A right-click on a group: what can be done with it. */
   onGroupMenu: (group: ContactGroup, at: { x: number; y: number }) => void
   onNewGroup: () => void
+  onDuplicates: () => void
   onManage: () => void
   onHide: () => void
 }) {
@@ -57,6 +59,7 @@ export function PeopleSidebar({
       foot={
         <>
           <NavItem icon={Plus} label={t('New group')} onClick={onNewGroup} />
+          <NavItem icon={Combine} label={t('Duplicate contacts')} onClick={onDuplicates} />
           <NavItem icon={Settings2} label={t('Manage address books')} onClick={onManage} />
         </>
       }

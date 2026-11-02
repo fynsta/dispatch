@@ -476,6 +476,12 @@ export function usePeople({
     setOverlay({ name: 'new-contact', start: inContacts ? contactFilter : '' })
   }
 
+  /** Duplicate contacts merged into one, which Z calls off until the server begins on it. */
+  function merged(name: string, id: string) {
+    notify(t('Merged {name}', { name }), true)
+    remember({ run: () => call('POST /api/contacts/merge/undo', { id }).then(() => notify(t('Undone'))) })
+  }
+
   /**
    * Saves a new contact where it was asked to, and picks them in People. What went wrong throws, for the sheet to show,
    * except a permission the account hasn't given, which is asked for as Save to contacts asks.
@@ -825,6 +831,10 @@ export function usePeople({
     contactPlaces,
     newContact,
     saveNewContact,
+    findDuplicates: () => setOverlay({ name: 'duplicates' }),
+    merged,
+    /** Changes each time what shows of people is read again. */
+    peopleVersion: askedAgain,
     unblockPerson,
     openPersonMenu,
     personMenu,
