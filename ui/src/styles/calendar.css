@@ -831,24 +831,6 @@
   font-size: var(--text-sm);
 }
 
-.event-detail .initials {
-  flex: none;
-  width: 24px;
-  height: 24px;
-  display: grid;
-  place-items: center;
-  border-radius: 50%;
-  background: var(--chip);
-  color: var(--muted);
-  font-size: 10px;
-  font-weight: 700;
-}
-
-.event-detail .attendee-me .initials {
-  background: var(--accent);
-  color: var(--accent-fg);
-}
-
 .event-detail .attendee-me .attendee-name {
   font-weight: 600;
 }

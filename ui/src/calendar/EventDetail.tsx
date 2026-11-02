@@ -6,7 +6,7 @@ import { eventStyle, meetingName, msOf, repeatText, whenOf, type Occurrence } fr
 import { FileLinks } from './EventFiles'
 import { bookingText, type EventActions } from './Events'
 import { locale, phrase, t, tn } from '../i18n'
-import { initialsOf } from '../../../server/colors.ts'
+import { Avatar } from '../components/Avatar'
 import { ContextMenu } from '../components/ContextMenu'
 import { MailCard } from '../components/MailCard'
 import { named } from '../components/Palette'
@@ -187,9 +187,7 @@ export function EventDetail({ id, renamed, color, version, actions, onClose, onP
                   <ul className="attendees">
                     {guests.map((a) => (
                       <li key={a.address} className={`answer-${a.status}${a.me ? ' attendee-me' : ''}`}>
-                        <span className="initials" aria-hidden>
-                          {initialsOf(a.name || a.address || '?')}
-                        </span>
+                        <Avatar small person={{ name: a.name || undefined, address: a.address || undefined }} />
                         {a.me ? (
                           <span className="attendee-name" title={a.address}>
                             {t('Me')}
