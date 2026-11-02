@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { accountName, apiLines, type Account } from '../api'
-import { Choice, Hint } from '../components/Controls'
+import { Choice } from '../components/Controls'
 import { phrase, t, tn } from '../i18n'
 
 type Line = import('../../../server/api/files.js').ExportLine
@@ -60,20 +60,23 @@ export function ExportMail({ accounts }: { accounts: Account[] }) {
   return (
     <>
       <h3>{t('Export mail')}</h3>
-      <div className="stacked export-mail-include">
-        {INCLUDED.map(([key, label]) => (
-          <label key={key} className="check">
-            <input type="checkbox" checked={include[key]} disabled={working} onChange={(e) => setInclude((i) => ({ ...i, [key]: e.target.checked }))} />
-            <span>{t(label)}</span>
-          </label>
-        ))}
+      <div className="stacked inline">
+        <span>{t('Include')}</span>
+        <span className="export-mail-include">
+          {INCLUDED.map(([key, label]) => (
+            <label key={key} className="check">
+              <input type="checkbox" checked={include[key]} disabled={working} onChange={(e) => setInclude((i) => ({ ...i, [key]: e.target.checked }))} />
+              <span>{t(label)}</span>
+            </label>
+          ))}
+        </span>
       </div>
       {include.mail && accounts.length > 1 && (
         <Choice label={t('Accounts')} value={which} options={[['', t('All accounts')], ...accounts.map((a) => [a.id, accountName(a)] as [string, string])]} onChange={setWhich} />
       )}
       {include.mail && (
         <Choice
-          label={t('As')}
+          label={t('Mail as')}
           value={format}
           options={[
             ['eml', t('.eml files in folders')],
@@ -82,8 +85,19 @@ export function ExportMail({ accounts }: { accounts: Account[] }) {
           onChange={setFormat}
         />
       )}
-      <div className="stacked inline">
-        <span />
+      <div className="stacked inline export-mail-go">
+        <span className="muted small export-mail-status" role="status">
+          {running ? (
+            <>
+              <span className="spinner inline" />
+              {going.folder ? t('Exporting {account} · {folder}…', { account: going.account ?? '', folder: going.folder }) : t('Exporting…')} {tn(going.messages, '{n} message so far', '{n} messages so far')}
+            </>
+          ) : cancelled ? (
+            t('Cancelled. What was written so far is kept.')
+          ) : going?.done ? (
+            finished(going.done)
+          ) : null}
+        </span>
         {working ? (
           <button className="ghost" onClick={() => stop.current?.abort()}>
             {t('Cancel')}
@@ -94,38 +108,29 @@ export function ExportMail({ accounts }: { accounts: Account[] }) {
           </button>
         )}
       </div>
-      {running && (
-        <p className="muted small export-mail-progress" role="status">
-          <span className="spinner inline" />{' '}
-          {going.folder ? t('Exporting {account} · {folder}…', { account: going.account ?? '', folder: going.folder }) : t('Exporting…')} {tn(going.messages, '{n} message so far', '{n} messages so far')}
-        </p>
-      )}
-      {cancelled && <Hint>{t('Cancelled. What was written so far is kept.')}</Hint>}
       {error && <div className="error">{error}</div>}
-      {going?.done && <Finished done={going.done} />}
-    </>
-  )
-}
-
-function Finished({ done }: { done: Done }) {
-  const parts = [tn(done.messages, '{n} message', '{n} messages'), tn(done.folders, 'in {n} folder', 'in {n} folders')]
-  if (done.contacts) parts.push(tn(done.contacts, '{n} contact', '{n} contacts'))
-  if (done.calendars) parts.push(tn(done.calendars, '{n} calendar', '{n} calendars'))
-  return (
-    <div className="imported" role="status">
-      {t('Exported to “{folder}”: {what}.', { folder: done.folder, what: parts.join(', ') })}
-      {done.failed.length > 0 && (
-        <>
-          {' ' + t('These could not be read:')}
+      {going?.done && going.done.failed.length > 0 && (
+        <div className="hint muted small">
+          {t('These could not be read:')}
           <ul className="export-mail-failed">
-            {done.failed.map((f) => (
+            {going.done.failed.map((f) => (
               <li key={`${f.account}/${f.folder}`}>
                 {[f.account, f.folder].filter(Boolean).join(' · ')}: {f.error}
               </li>
             ))}
           </ul>
-        </>
+        </div>
       )}
-    </div>
+    </>
   )
+}
+
+/** What an export wrote, leaving out what it held none of: "Exported to “…”: 4 messages in 6 folders, 2 contacts." */
+function finished(done: Done) {
+  const parts = [
+    done.messages ? `${tn(done.messages, '{n} message', '{n} messages')} ${tn(done.folders, 'in {n} folder', 'in {n} folders')}` : '',
+    done.contacts ? tn(done.contacts, '{n} contact', '{n} contacts') : '',
+    done.calendars ? tn(done.calendars, '{n} calendar', '{n} calendars') : '',
+  ].filter(Boolean)
+  return parts.length ? t('Exported to “{folder}”: {what}.', { folder: done.folder, what: parts.join(', ') }) : t('Nothing to export.')
 }

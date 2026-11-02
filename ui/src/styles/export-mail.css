@@ -1,18 +1,45 @@
-/* Settings → Advanced → Export mail: how far it is, and what it could not read. */
+/* Settings → Advanced → Export mail: what it holds, and below its choices, how far it is beside its button. */
 
-.export-mail-progress {
+/* Beside their row's name, in a line; written as Settings' rows' own names are, which these are not. */
+.settings-body div.stacked > span.export-mail-include {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  gap: var(--s2) var(--s5);
+  margin: 0 0 0 auto;
+  font-weight: 400;
+}
+
+.export-mail-include > label.check {
+  width: auto;
+}
+
+/* The button belongs to the choices above it, not a setting of its own: no line between them. */
+.settings-body > * > div.stacked.export-mail-go {
+  margin-top: var(--s4);
+  padding-top: 0;
+  border-top: 0;
+  flex-wrap: nowrap;
+}
+
+.settings-body div.stacked > span.export-mail-status {
+  flex: 1;
+  min-width: 0;
   display: flex;
   align-items: center;
   gap: var(--s2);
-  word-break: break-word;
+  margin: 0;
+  font-size: var(--text-sm);
+  font-weight: 400;
+  line-height: 1.45;
+  color: var(--muted);
+}
+
+.export-mail-go > button {
+  flex: none;
 }
 
 .export-mail-failed {
   margin: var(--s1) 0 0;
   padding-left: var(--s4);
-}
-
-/* What the export holds, one checkbox under another. */
-.export-mail-include {
-  gap: var(--s1);
 }

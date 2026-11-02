@@ -1,6 +1,8 @@
 export default {
   'Export mail': 'E-Mails exportieren',
-  As: 'Als',
+  'Mail as': 'E-Mails als',
+  Include: 'Enthält',
+  'Nothing to export.': 'Nichts zu exportieren.',
   '.eml files in folders': '.eml-Dateien in Ordnern',
   'One .mbox file per folder': 'Eine .mbox-Datei pro Ordner',
   'Export…': 'Exportieren…',

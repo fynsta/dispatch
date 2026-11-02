@@ -8,7 +8,10 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, setValue, shot }
     for (const end = Date.now() + ms; !ready(); await sleep(100)) if (Date.now() > end) throw new Error(`Waited in vain for ${what}; shown: ${$('.advanced')?.innerText}`)
   }
   const exportButton = () => [...document.querySelectorAll('.advanced button')].find((b) => b.textContent.trim() === 'Export…')
-  const status = () => $('.advanced .imported')?.innerText.replace(/\s+/g, ' ').trim()
+  const status = () => {
+    const said = $('.export-mail-status')?.innerText.replace(/\s+/g, ' ').trim()
+    return said?.startsWith('Exported') ? said : undefined
+  }
   await until('the inbox', () => document.querySelectorAll('.list-row').length >= 2)
   await sleep(1500)
 
