@@ -1,6 +1,8 @@
 /* The popover of the menu bar's icon: the newest unread mail, one row each, the one the keys act on with its buttons. */
 
 .menubar {
+  /* Where a row's text starts, past its sender's picture: its buttons and reply line up under it. */
+  --menubar-indent: calc(var(--s3) + 38px + var(--s3));
   height: 100vh;
   display: flex;
   flex-direction: column;
@@ -75,7 +77,7 @@
 .menubar-actions {
   display: flex;
   gap: var(--s2);
-  padding: 0 var(--s3) var(--s2) calc(var(--s3) + 38px + var(--s3));
+  padding: 0 var(--s3) var(--s2) var(--menubar-indent);
 }
 
 .menubar-actions button {
@@ -92,9 +94,10 @@
 }
 
 .menubar-reply {
+  display: block;
   box-sizing: border-box;
-  width: calc(100% - var(--s3) * 2 - 38px - var(--s3));
-  margin: 0 var(--s3) var(--s2) calc(var(--s3) + 38px + var(--s3));
+  width: calc(100% - var(--menubar-indent) - var(--s3));
+  margin: 0 var(--s3) var(--s2) var(--menubar-indent);
   padding: var(--s1) var(--s2);
   border: 1px solid var(--line);
   border-radius: var(--radius-sm);

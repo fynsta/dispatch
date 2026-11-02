@@ -59,8 +59,11 @@ export type Unread = {
   replies: Record<string, DraftReply[]>
   feeds: Record<string, number>
 }
-/** An unread conversation as the menu bar's popover lists it, `account` where it came to when there are several. */
-export type MenuBarMail = { id: string; accountId: string; folder: string; uid: number; messageId: string | null; from: string; subject: string; preview: string; date: string; account?: string }
+/**
+ * An unread conversation as the menu bar's popover lists it, by its newest message, with the Message-IDs it answers and
+ * the host's thread ID, by which Done finds the rest; `account` where it came to when there are several.
+ */
+export type MenuBarMail = { id: string; accountId: string; folder: string; uid: number; messageId: string | null; parents: string[]; threadId: string | null; from: string; subject: string; preview: string; date: string; account?: string }
 /**
  * A message as Shortcuts' actions give it: `link` the dispatch: link that opens its conversation, `account` its account's
  * address, `id` what /api/message is asked for it by (the command line's `show`).

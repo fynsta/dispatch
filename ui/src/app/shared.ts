@@ -71,7 +71,7 @@ export const timeOf = (at: Date) => {
 /** What a conversation's size is asked and kept by: it, and how many of its messages the list has. */
 export const sizeKey = (t: Thread) => `${t.id}\n${t.messages.length}`
 /** The Message-IDs a conversation's messages have and answer, by which its other messages are found. */
-export const idsOf = (messages: Summary[]) => [...new Set(messages.flatMap((m) => [m.messageId, ...m.parents]).filter((id): id is string => Boolean(id)))]
+export const idsOf = (messages: Pick<Summary, 'messageId' | 'parents'>[]) => [...new Set(messages.flatMap((m) => [m.messageId, ...m.parents]).filter((id): id is string => Boolean(id)))]
 /** The labels of the user's own a conversation's messages have, by their folders' paths. */
 export const labelsOn = (messages: Summary[]) => [...new Set(messages.flatMap((m) => m.labels ?? []))].sort()
 /** A conversation as the server finds the rest of it: its messages, the Message-IDs they have and answer, and the host's thread ID. */

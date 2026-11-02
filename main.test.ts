@@ -1292,14 +1292,31 @@ describe('on Windows and Linux', () => {
     expect(popover.visible).toBe(false)
     fake.tray.handlers.click()
     expect(popover.visible).toBe(true)
+    // A click on the icon while it is open takes the focus first, then comes as a click: the one closes it.
+    const now = vi.spyOn(Date, 'now').mockReturnValue(10_000)
     popover.emit('blur')
     expect(popover.visible).toBe(false)
+    now.mockReturnValue(10_100)
     fake.tray.handlers.click()
+    expect(popover.visible).toBe(false)
+    // A click a moment later opens it again.
+    now.mockReturnValue(11_000)
+    fake.tray.handlers.click()
+    expect(popover.visible).toBe(true)
     expect(popover.emit('close').prevented).toBe(true)
     expect(popover.visible).toBe(false)
     expect(fake.windows.filter((w) => w.options.show === false)).toEqual([popover])
     // Turned off, it goes for good.
     fake.options.desktop.menuBar(false)
+    expect(popover.destroy).toHaveBeenCalled()
+  })
+
+  it('lets the popover go as Dispatch quits, which it would hold up by only hiding', async () => {
+    await launch()
+    fake.options.desktop.menuBar(true)
+    fake.tray.handlers.click()
+    const popover = fake.windows.find((w) => w.options.show === false)
+    fake.appHandlers['before-quit']()
     expect(popover.destroy).toHaveBeenCalled()
   })
 

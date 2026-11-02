@@ -107,7 +107,7 @@ let foremost: BrowserWindow | null = null
 // Those opened at one thing, which they show alone.
 const focused = new WeakSet()
 let quitting = false
-app.on('before-quit', () => (quitting = true))
+app.on('before-quit', () => ((quitting = true), tray.quit()))
 
 /**
  * Brings the main window last in front forward, opening one if none is, and hands its UI `event`, which waits for it to

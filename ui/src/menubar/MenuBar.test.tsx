@@ -5,7 +5,7 @@ import { MenuBar } from './MenuBar'
 
 type Mail = import('../../../server/api/desktop.js').MenuBarMail
 
-const row = (uid: number, from: string, subject: string, fields: Partial<Mail> = {}): Mail => ({ id: `a1:${uid}`, accountId: 'a1', folder: 'INBOX', uid, messageId: `<${uid}@test>`, from, subject, preview: `About ${subject}`, date: '2026-10-20T10:00:00.000Z', ...fields })
+const row = (uid: number, from: string, subject: string, fields: Partial<Mail> = {}): Mail => ({ id: `a1:${uid}`, accountId: 'a1', folder: 'INBOX', uid, messageId: `<${uid}@test>`, parents: [], threadId: null, from, subject, preview: `About ${subject}`, date: '2026-10-20T10:00:00.000Z', ...fields })
 
 function open(mail: Mail[], unread = mail.length) {
   const server = new FakeServer({ accounts: [account('a1', 'me@example.com')] }).install()
@@ -50,12 +50,14 @@ describe('the menu bar popover', () => {
     expect(current()).toContain('Ben')
   })
 
-  it('marks the one it is on done with E, as the window does, takes it from the list at once, and lists again', async () => {
-    const server = open([row(2, 'Anna', 'Lunch?'), row(1, 'Ben', 'Numbers')])
+  it('marks the conversation it is on done with E, as the window does, takes it from the list at once, and lists again', async () => {
+    const server = open([row(2, 'Anna', 'Lunch?', { parents: ['<1@test>'], threadId: 't1' }), row(1, 'Ben', 'Numbers')])
     await screen.findByText('Lunch?')
     press('e')
     await waitFor(() => expect(server.requests('POST move')).toHaveLength(1))
-    expect(server.requests('POST move')[0].body).toEqual({ items: [{ accountId: 'a1', folder: 'INBOX', uid: 2, messageId: '<2@test>' }], to: 'archive' })
+    const item = { accountId: 'a1', folder: 'INBOX', uid: 2, messageId: '<2@test>' }
+    // The rest of it too, which the server finds by these, not the newest message alone.
+    expect(server.requests('POST move')[0].body).toEqual({ items: [item], conversations: [{ items: [item], ids: ['<2@test>', '<1@test>'], threadId: 't1' }], to: 'archive' })
     await waitFor(() => expect(screen.queryByText('Lunch?')).toBeNull())
     expect(screen.getByText('1 unread')).toBeInTheDocument()
     await waitFor(() => expect(server.requests('GET menubar')).toHaveLength(2), { timeout: 4000 })

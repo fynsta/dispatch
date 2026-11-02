@@ -6,6 +6,8 @@ type Template = import('electron').MenuItemConstructorOptions[]
 
 /** The popover's size, in points; its list scrolls. */
 export const POPOVER = { width: 380, height: 440 }
+/** How long after the popover lost focus a click on the icon is the one that took it away, in ms. */
+const CLOSING = 300
 
 /** What the server says of unread mail, "3" or "•", in words: the tray's tooltip. */
 export const unreadWords = (text: string) => (text === '•' ? t('Unread mail') : t('{n} unread', { n: text }))
@@ -46,6 +48,8 @@ export function trayItem({ icon, mac, windows, show, address }: { icon: (name: s
   let on = false
   let badged = ''
   let popover: BrowserWindow | null = null
+  // When the popover last hid as it lost focus: a click on the icon blurs it first, and that click is to close it.
+  let blurred = 0
 
   function menu() {
     if (mac) return
@@ -69,10 +73,11 @@ export function trayItem({ icon, mac, windows, show, address }: { icon: (name: s
 
   function toggle() {
     if (popover?.isVisible()) return popover.hide()
-    if (!tray) return
+    if (!tray || Date.now() - blurred < CLOSING) return
     popover ??= made()
     const icon = tray.getBounds()
-    popover.setPosition(...(Object.values(popoverAt(icon, screen.getDisplayNearestPoint({ x: icon.x, y: icon.y }).workArea)) as [number, number]))
+    const { x, y } = popoverAt(icon, screen.getDisplayNearestPoint({ x: icon.x, y: icon.y }).workArea)
+    popover.setPosition(x, y)
     popover.show()
     popover.focus()
   }
@@ -93,7 +98,7 @@ export function trayItem({ icon, mac, windows, show, address }: { icon: (name: s
       webPreferences: { sandbox: true, contextIsolation: true },
     })
     window.loadURL(`${address()}&menubar=1`)
-    window.on('blur', () => window.hide())
+    window.on('blur', () => ((blurred = Date.now()), window.hide()))
     // Esc closes the page's window, which only hides the popover until the icon is clicked again.
     window.on('close', (event) => {
       if (popover !== window) return
@@ -133,5 +138,7 @@ export function trayItem({ icon, mac, windows, show, address }: { icon: (name: s
     /** The menu again, in the language Dispatch shows. */
     menu,
     exists: () => tray !== null,
+    /** As Dispatch quits: the popover goes, which closing would otherwise only hide, holding the quit up. */
+    quit: close,
   }
 }

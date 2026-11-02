@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { call, type Settings } from '../api'
+import { idsOf } from '../app/shared'
 import { Avatar } from '../components/Avatar'
 import { setLanguage, t, tn, useLanguage } from '../i18n'
 import { keymapOf, keyOf, shown } from '../keys'
@@ -52,7 +53,9 @@ export function MenuBar() {
 
   async function done(m: Mail) {
     try {
-      await call('POST /api/move', { items: [{ accountId: m.accountId, folder: m.folder, uid: m.uid, messageId: m.messageId }], to: 'archive' })
+      // The whole conversation, as the window's Done moves it, not its newest message alone.
+      const item = { accountId: m.accountId, folder: m.folder, uid: m.uid, messageId: m.messageId }
+      await call('POST /api/move', { items: [item], conversations: [{ items: [item], ids: idsOf([m]), threadId: m.threadId }], to: 'archive' })
       // Gone at once; what the next newest are, and how many are left, once the copy of mail has caught up.
       setData((d) => d && { unread: Math.max(d.unread - 1, 0), mail: d.mail.filter((other) => other.id !== m.id) })
       setAt((i) => Math.min(i, Math.max(mail.length - 2, 0)))
@@ -71,8 +74,11 @@ export function MenuBar() {
     }
   }
 
+  // The keys Settings → Shortcuts gives Next, Previous, Done, Open and Reply, which the window has too.
+  const keys = keymapOf(settings.keys)
+  const hint = (id: string) => shown(keys[id]?.[0] ?? '')
+
   useEffect(() => {
-    const keys = keymapOf(settings.keys)
     const on = (id: string, key: string | null) => Boolean(key && keys[id]?.includes(key))
     function press(e: KeyboardEvent) {
       const key = keyOf(e)
@@ -94,9 +100,6 @@ export function MenuBar() {
     window.addEventListener('keydown', press)
     return () => window.removeEventListener('keydown', press)
   })
-
-  const keys = keymapOf(settings.keys)
-  const hint = (id: string) => shown(keys[id]?.[0] ?? '')
 
   return (
     <div className="menubar">
