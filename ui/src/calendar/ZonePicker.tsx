@@ -3,20 +3,26 @@ import { computer } from '../platform'
 import { hereZone, zoneName } from './calendar'
 
 let zones: string[] | null = null
-export const allZones = () => (zones ??= (Intl as unknown as { supportedValuesOf?: (key: string) => string[] }).supportedValuesOf?.('timeZone') ?? [hereZone()])
+const allZones = () => (zones ??= (Intl as unknown as { supportedValuesOf?: (key: string) => string[] }).supportedValuesOf?.('timeZone') ?? [hereZone()])
 
-/** A zone to pick from all there are, shown by its city; this Mac's is first. */
+/** Every zone to pick from, as [zone, its name], this Mac's first, and `also` among them where the system doesn't list it. */
+export const zoneChoices = (also?: string): [string, string][] =>
+  [...new Set([hereZone(), ...(also ? [also] : []), ...allZones()])].map((z) => {
+    const named = z.replace(/_/g, ' ')
+    return [z, z === hereZone() ? computer(t('{zone} (this Mac)', { zone: named })) : named]
+  })
+
+/** A zone to pick from all there are, shown by its city. */
 export function ZonePicker({ label, value, onChange }: { label: string; value: string; onChange: (zone: string) => void }) {
-  const named = (z: string) => z.replace(/_/g, ' ')
   return (
-    <label className={value === hereZone() ? 'event-zone event-zone-here' : 'event-zone'} title={`${label}: ${named(value)}`}>
+    <label className={value === hereZone() ? 'event-zone event-zone-here' : 'event-zone'} title={`${label}: ${value.replace(/_/g, ' ')}`}>
       <span className="event-zone-name" aria-hidden>
         {zoneName(value)}
       </span>
       <select aria-label={label} value={value} onChange={(e) => onChange(e.target.value)}>
-        {[...new Set([hereZone(), value, ...allZones()])].map((z) => (
+        {zoneChoices(value).map(([z, named]) => (
           <option key={z} value={z}>
-            {z === hereZone() ? computer(t('{zone} (this Mac)', { zone: named(z) })) : named(z)}
+            {named}
           </option>
         ))}
       </select>

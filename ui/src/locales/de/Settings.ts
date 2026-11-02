@@ -159,6 +159,7 @@ export default {
   'Days off': 'Freie Tage',
   'Hide declined events': 'Abgelehnte Ereignisse ausblenden',
   'Hide done tasks': 'Erledigte Aufgaben ausblenden',
+  'Second time zone': 'Zweite Zeitzone',
   'Public address': 'Öffentliche Adresse',
   'Read receipts': 'Lesebestätigungen',
   'Ask each time': 'Jedes Mal fragen',

@@ -1,5 +1,4 @@
 export default {
-  'Time zones': 'Zeitzonen',
-  'Guests’ time zones': 'Zeitzonen der Gäste',
+  'Guests’ time zones': 'Zeitzonen der Teilnehmer',
   'Time zone of {name}': 'Zeitzone von {name}',
 } satisfies Record<string, string>

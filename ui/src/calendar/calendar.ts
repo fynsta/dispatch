@@ -247,6 +247,12 @@ export function clockIn(at: Date, zone: string, from = hereZone()) {
   return { text, up: minutes >= UP[0] && minutes <= UP[1], days }
 }
 
+/** The hour the clock in `zone` shows at an instant, with its minutes where they aren't :00, as in India's. */
+export function hourIn(at: Date, zone: string) {
+  const whole = wallOf(at, zone).time.endsWith(':00')
+  return new Intl.DateTimeFormat(locale(), { hour: 'numeric', ...(!whole && { minute: '2-digit' }), timeZone: zone }).format(at)
+}
+
 /** What a meeting link joins, by where it goes: "Google Meet", "Zoom", "Teams"…, or "the meeting". */
 export function meetingName(url: string) {
   let host = ''

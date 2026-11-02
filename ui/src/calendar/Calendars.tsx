@@ -4,8 +4,7 @@ import { calendarColor } from '../../../server/colors.ts'
 import { accountName, call, type Account, type CalendarInfo } from '../api'
 import { AllowAccess } from '../settings/Access'
 import { Choice, Switch } from '../components/Controls'
-import { hereZone } from './calendar'
-import { allZones } from './ZonePicker'
+import { zoneChoices } from './ZonePicker'
 import { Connection, Offer } from '../settings/Connections'
 import { t } from '../i18n'
 import { composingKey } from '../keys'
@@ -283,7 +282,7 @@ export function CalendarSettings({
       <Choice
         label={t('Second time zone')}
         value={zone}
-        options={[['', t('None')], ...allZones().filter((z) => z !== hereZone()).map((z): [string, string] => [z, z.replace(/_/g, ' ')])]}
+        options={[['', t('Off')], ...zoneChoices(zone || undefined)]}
         onChange={onZone}
       />
 

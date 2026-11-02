@@ -1,7 +1,7 @@
 import { CalendarDays, ChevronLeft, ChevronRight } from 'lucide-react'
 import { forwardRef, useEffect, type ComponentProps, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { call, type Account, type CalendarInfo, type Task, type TaskMail } from '../api'
-import { addDays, daysOf, eventStyle, HOUR, isAllDay, keyOf, movableIn, msOf, onDay, sameDay, spanOf, startOfDay, stateOf, step, titleOf, whenOf, withStayTimes, zoneName, type Mode, type Occurrence } from './calendar'
+import { addDays, daysOf, eventStyle, HOUR, hourIn, isAllDay, keyOf, movableIn, msOf, onDay, sameDay, spanOf, startOfDay, stateOf, step, titleOf, whenOf, withStayTimes, zoneName, type Mode, type Occurrence } from './calendar'
 import { useGutterZone } from './zones'
 import { colorOf } from './Calendars'
 import { EventName } from './EventName'
@@ -64,13 +64,12 @@ export function useSettled(list: Occurrence[], pending: Pending | null | undefin
 export function Hours({ day = new Date() }: { day?: Date }) {
   const label = new Intl.DateTimeFormat(locale(), { hour: 'numeric' })
   const second = useGutterZone()
-  const there = second && new Intl.DateTimeFormat(locale(), { hour: 'numeric', timeZone: second })
   return (
     <div className="hours" style={{ height: 24 * HOUR }}>
       {Array.from({ length: 23 }, (_, h) => (
         <span key={h} style={{ top: (h + 1) * HOUR }}>
           {label.format(new Date(2000, 0, 1, h + 1))}
-          {there && <small title={zoneName(second)}>{there.format(new Date(day.getFullYear(), day.getMonth(), day.getDate(), h + 1))}</small>}
+          {second && <small title={zoneName(second)}>{hourIn(new Date(day.getFullYear(), day.getMonth(), day.getDate(), h + 1), second)}</small>}
         </span>
       ))}
     </div>

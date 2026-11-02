@@ -5,6 +5,7 @@ import { withBookings } from '../calendar/links.ts'
 import * as identities from '../accounts/identities.ts'
 import { draftOf } from '../calendar/events.ts'
 import { freeBusy } from '../calendar/freebusy.ts'
+import { organizersZones } from '../calendar/zones.ts'
 import { mapsLink } from '../calendar/maps.ts'
 import { places } from '../calendar/places.ts'
 import { counterTo, declineCounterTo, imip, inviteText, replyTo } from '../calendar/invite.ts'
@@ -247,6 +248,8 @@ export function calendarRoutes(app: import('../api/calendar.js').App, { broadcas
     if (!isTime(start) || !isTime(end) || !Array.isArray(guests) || !guests.every((g) => typeof g === 'string')) throw misfit()
     res.json(await freeBusy({ calendar: String(calendar), guests, start, end, uid: uid ? String(uid) : undefined }))
   })
+
+  app.get('/api/guest-zones', (req, res) => res.json(organizersZones(String(req.query.guests ?? '').split(',').filter(Boolean))))
 
   app.get('/api/clashes',(req, res) => res.json(calendars.clashes(String(req.query.start), String(req.query.end), { uid: req.query.uid })))
 

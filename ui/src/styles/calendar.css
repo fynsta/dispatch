@@ -146,13 +146,23 @@
   font-size: var(--text-xs);
 }
 
-/* The second zone's hour under each, and its name above them. */
+/* The second zone's hour under each, the hour here staying on its line, and the zone's name above them. */
+.hours small {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  white-space: nowrap;
+}
+
 .hours small,
 .week-head .gutter small {
-  display: block;
   color: var(--faint);
-  font-size: var(--text-xs);
-  opacity: 0.8;
+  font-size: 0.9em;
+  opacity: 0.75;
+}
+
+.week-head .gutter small {
+  display: block;
   text-align: right;
 }
 
