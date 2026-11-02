@@ -1,0 +1,14 @@
+{
+  "account": { "kind": "google", "name": "Mila Krause", "email": "mila@gmail.com" },
+  "others": [{ "kind": "microsoft", "name": "Mila Krause", "email": "mila@fieldwork.de" }],
+  "signature": "Mila",
+  "allowed": { "mila@gmail.com": ["save-contacts"], "mila@fieldwork.de": ["save-contacts"] },
+  "contacts": {
+    "mila@gmail.com": { "saved": [{ "id": "c1", "name": "Jonas Becker", "email": "jonas@northwind.test", "organization": "Northwind", "title": "Sales" }] },
+    "mila@fieldwork.de": { "saved": [{ "name": "Jonas Becker", "email": "jonas@northwind.test", "fields": { "mobilePhone": "+49 151 4455667" } }] }
+  },
+  "messages": [
+    { "from": "Jonas Becker <jonas@northwind.test>", "subject": "Offsite in May", "text": "Hi Mila,\n\nwhich week works for you?\n\nJonas", "minutesAgo": 300 },
+    { "from": "Mara Köhler <mara@northwind.test>", "subject": "Design review notes", "text": "Hi Mila,\n\nmy notes are below.\n\nMara", "minutesAgo": 600, "seen": true }
+  ]
+}

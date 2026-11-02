@@ -582,9 +582,11 @@ window.demo = (() => {
 
   /** The contacts saved at the providers' stand-ins so far: { account, provider, name, email, organization } each. */
   const savedContacts = () => provider('/created')
+  /** Changes a contact at a provider's stand-in as a phone would: the one with `email` in `account`, given a `title` or a `mobile` number. */
+  const contactChanged = ({ account, email, ...change }) => provider(`/contact?${new URLSearchParams({ account, email, ...change })}`, 'POST')
 
   return {
-    ...{ sleep, $, shot, savedContacts, answered, guest, guestSaw, fileOf, fileRead, reminders, remindersRead, spotlight, spotlightRead, shortcut, shortcutRead, keydown, keyHere, setValue, paste, button, row, field, recipients, body, top, pickFiles, saved, nextPdf, network, networked, deliver, delivered, act, nextWindow, showing, inWindow },
+    ...{ sleep, $, shot, savedContacts, contactChanged, answered, guest, guestSaw, fileOf, fileRead, reminders, remindersRead, spotlight, spotlightRead, shortcut, shortcutRead, keydown, keyHere, setValue, paste, button, row, field, recipients, body, top, pickFiles, saved, nextPdf, network, networked, deliver, delivered, act, nextWindow, showing, inWindow },
     ...Object.fromEntries(Object.entries({ say, press, typeIn, reveal, pointAt, wheel, click, rightClick, drag, dragFile, showPage, showWindow, consent, speak }).map(([name, fn]) => [name, act(fn)])),
   }
 })()

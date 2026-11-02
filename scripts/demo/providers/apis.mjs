@@ -276,7 +276,7 @@ export function providers({ groups = {}, shared = [], outlookMail, accounts, con
       for (const field of url.searchParams.get('updatePersonFields').split(',')) {
         if (field === 'names') contact.name = body.names?.[0]?.displayName ?? body.names?.[0]?.unstructuredName ?? ''
         else if (field === 'emailAddresses') [contact.email = contact.email, ...contact.emails] = (body.emailAddresses ?? []).map((e) => e.value)
-        else if (field === 'organizations') contact.organization = body.organizations?.[0]?.name ?? ''
+        else if (field === 'organizations') [contact.organization, contact.title] = [body.organizations?.[0]?.name ?? '', body.organizations?.[0]?.title ?? '']
         else contact.fields = { ...contact.fields, [field]: body[field] }
       }
       console.log(`demo-contacts: ${email} changed ${contact.name}: ${JSON.stringify(Object.fromEntries(Object.entries(body).filter(([k]) => k !== 'etag')))}`)
@@ -611,7 +611,7 @@ export function providers({ groups = {}, shared = [], outlookMail, accounts, con
   /**
    * A server on `port` for the driver, which the page may ask: GET /pending, the sign-in waiting for consent (or null);
    * POST /allow?id= allows it and goes back to Dispatch, as the provider's page would; GET /created, the contacts saved;
-   * GET /uploaded, the files put in Drive and OneDrive.
+   * GET /uploaded, the files put in Drive and OneDrive; POST /contact?…, a contact changed as on a phone.
    */
   function listen(port) {
     return createServer(async (req, res) => {
@@ -620,6 +620,17 @@ export function providers({ groups = {}, shared = [], outlookMail, accounts, con
       if (url.pathname === '/pending') return send(pending[0] ?? null)
       if (url.pathname === '/created') return send(created)
       if (url.pathname === '/uploaded') return send(uploaded)
+      // A contact changed as a phone would change it: the one with `email` in `account`, given a `title` and a `mobile` number.
+      if (url.pathname === '/contact' && req.method === 'POST') {
+        const q = url.searchParams
+        const contact = book.get(q.get('account'))?.saved.find((c) => c.email === q.get('email'))
+        if (!contact) return send({ error: 'No such contact.' })
+        const google = byEmail.get(q.get('account'))?.kind === 'google'
+        if (q.has('title')) contact.title = q.get('title')
+        if (q.has('mobile')) contact.fields = { ...contact.fields, ...(google ? { phoneNumbers: [{ value: q.get('mobile'), type: 'mobile' }] } : { mobilePhone: q.get('mobile') }) }
+        console.log(`demo-contacts: ${q.get('account')} changed ${contact.name} on the phone: ${q}`)
+        return send({ changed: contact.name })
+      }
       if (url.pathname === '/allow' && req.method === 'POST') {
         const at = pending.findIndex((p) => p.id === Number(url.searchParams.get('id')))
         if (at < 0) return send({ error: 'No such sign-in.' })
