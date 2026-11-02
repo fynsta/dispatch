@@ -582,7 +582,7 @@ describe('making and changing events', () => {
     press('b')
     const input = await screen.findByRole('textbox', { name: 'New event' })
     fireEvent.change(input, { target: { value: 'Lunch with Anna tomorrow 12:30 for 1h at Café Rosa' } })
-    const read = document.querySelector('.quick-event-read')!
+    const read = document.querySelector('.quick-event .quick-line-read')!
     expect(read.textContent).toContain('Lunch with Anna')
     expect(read.textContent).toContain('Café Rosa')
     expect(screen.getByText(/in Home/)).toBeTruthy()
@@ -830,7 +830,7 @@ describe('making and changing events', () => {
     press('b')
     const input = await screen.findByRole('textbox', { name: 'New event' })
     fireEvent.change(input, { target: { value: 'Yoga every week 7am' } })
-    expect(document.querySelector('.quick-event-read')!.textContent).toMatch(/Every week on \w+day/)
+    expect(document.querySelector('.quick-event .quick-line-read')!.textContent).toMatch(/Every week on \w+day/)
     fireEvent.keyDown(input, { key: 'Enter' })
     await waitFor(() => expect(server.changed).toEqual([{ made: expect.objectContaining({ summary: 'Yoga', repeat: 'FREQ=WEEKLY' }) }]))
     press('b')

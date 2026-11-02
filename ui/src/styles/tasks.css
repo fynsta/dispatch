@@ -563,22 +563,7 @@
   font-size: var(--text-sm);
 }
 
-/* The line that makes a task: the new event's, with what it read under it. */
-.quick-task-read {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--s2) var(--s4);
-}
-
-.quick-task-read .quick-task-what {
-  font-weight: 600;
-}
-
-.quick-task-read svg {
-  vertical-align: -2px;
-}
-
+/* The line that makes a task: the conversation it is linked to, under what it read. */
 .quick-task-mail {
   font-size: var(--text-sm);
   color: var(--muted);

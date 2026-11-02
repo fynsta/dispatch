@@ -53,7 +53,7 @@ async ({ sleep, $, say, press, keydown, click, row, typeIn }) => {
   await sleep(600)
   await typeIn(document.activeElement, 'Mittagessen mit Anna morgen 12:30 für 1 Std bei Café Rosa')
   await sleep(1600)
-  seen.push(`quick event: ${$('.quick-event-what')?.textContent ?? ''} ${document.activeElement?.closest('.scrim, .palette')?.textContent?.slice(0, 160) ?? ''}`)
+  seen.push(`quick event: ${$('.quick-event .quick-line-what')?.textContent ?? ''} ${document.activeElement?.closest('.scrim, .palette')?.textContent?.slice(0, 160) ?? ''}`)
   await press('Esc', () => keydown(document.activeElement ?? document.body, 'Escape'))
   await sleep(800)
 

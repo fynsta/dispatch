@@ -1,8 +1,12 @@
 import { CalendarDays, Check, CircleCheck, Sparkles } from 'lucide-react'
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
-import { call, type Summary, type TaskSuggestion } from '../api'
+import type { Summary, TaskSuggestion } from '../api'
 import { t, tx } from '../i18n'
+import { useListKeys } from '../listKeys'
 import { dueText } from '../tasks/tasks'
+import { useCalled } from '../useCalled'
+
+const ARROW_OF: Record<string, string> = { j: 'ArrowDown', k: 'ArrowUp' }
 
 /**
  * ⌘J → Suggest tasks: tasks the AI finds in the conversation. ↑/↓ move, ↵ creates the picked task linked to the
@@ -15,16 +19,8 @@ export function SuggestedTasks({ items, subject, onMake, onEdit, onClose }: { it
   const [made, setMade] = useState<Set<number>>(new Set())
   const panel = useRef<HTMLElement>(null)
 
-  useEffect(() => {
-    let current = true
-    call('POST /api/ai/tasks', { items, subject })
-      .then(({ suggestions }) => current && setSuggestions(suggestions))
-      .catch((e) => current && setError(e.message))
-    panel.current?.focus()
-    return () => {
-      current = false
-    }
-  }, [])
+  useCalled('POST /api/ai/tasks', [{ items, subject }], [], ({ suggestions }) => setSuggestions(suggestions), { failed: (e) => setError(e.message) })
+  useEffect(() => panel.current?.focus(), [])
 
   async function make(i: number) {
     const s = suggestions?.[i]
@@ -38,14 +34,13 @@ export function SuggestedTasks({ items, subject, onMake, onEdit, onClose }: { it
     }
   }
 
+  const move = useListKeys({ count: suggestions?.length ?? 0, index: picked, onIndex: setPicked })
+
   function onKeyDown(e: KeyboardEvent) {
-    const count = suggestions?.length ?? 0
-    if (e.key === 'ArrowDown' || e.key === 'j') setPicked((p) => Math.min(p + 1, Math.max(count - 1, 0)))
-    else if (e.key === 'ArrowUp' || e.key === 'k') setPicked((p) => Math.max(p - 1, 0))
-    else if (e.key === 'Enter') make(picked)
+    if (e.key === 'Enter') make(picked)
     else if (e.key === 'Tab' && suggestions?.[picked]) onEdit(suggestions[picked])
     else if (e.key === 'Escape') onClose()
-    else return
+    else if (!move({ key: ARROW_OF[e.key] ?? e.key })) return
     e.preventDefault()
     e.stopPropagation()
   }

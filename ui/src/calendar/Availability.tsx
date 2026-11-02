@@ -5,6 +5,7 @@ import { lengthText } from './BookingSettings'
 import { locale, t } from '../i18n'
 import { clock } from '../times'
 import { Switch } from '../components/Controls'
+import { Dialog } from '../components/Dialog'
 
 const DAYS = 14
 
@@ -125,81 +126,79 @@ export function Availability({
   }
 
   return (
-    <div className="scrim" onMouseDown={onClose}>
-      <div className="sheet availability" role="dialog" aria-label={copying ? t('Get a booking link') : t('Share availability')} tabIndex={-1} ref={(el) => el?.focus()} onKeyDown={onKeyDown} onMouseDown={(e) => e.stopPropagation()}>
-        <h2>
-          <CalendarClock size={16} /> {copying ? t('Get a booking link') : t('Share availability')}
-        </h2>
-        {copying && <p className="muted small">{t('Booked once, then closed, and gone after two weeks if nobody books.')}</p>}
-        {lengths && lengths.length > 1 && (
-          <div className="choice" role="radiogroup" aria-label={t('How long')}>
-            {lengths.map((n) => (
-              <button key={n} type="button" role="radio" aria-checked={n === length} onClick={() => setLength(n)}>
-                {lengthText(n)}
-              </button>
-            ))}
-          </div>
-        )}
-        {calendars.length > 1 && (
-          <label className="availability-calendar">
-            <span>{t('Booked in')}</span>
-            <select value={calendar ?? ''} onChange={(e) => setCalendar(e.target.value)}>
-              {calendars.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name}
-                </option>
-              ))}
-            </select>
-          </label>
-        )}
-        <div className="availability-days" aria-busy={!times || undefined}>
-          {days.map((d) => {
-            const free = freeOn(d.key)
-            const out = left.has(d.key)
-            return (
-              <button
-                key={d.key}
-                type="button"
-                className={`availability-day${out ? ' out' : ''}${free.length ? '' : ' none'}`}
-                disabled={!free.length}
-                aria-pressed={free.length ? !out : undefined}
-                title={free.length ? (out ? t('Offer this day') : t('Leave this day out')) : t('Nothing free')}
-                onClick={() => toggle(d.key)}
-              >
-                <span className="availability-date">{new Date(d.start).toLocaleDateString(locale(), { weekday: 'short', day: 'numeric', month: 'short' })}</span>
-                <span className="availability-bar">
-                  {free.map((x) => {
-                    const at = place(Date.parse(x.start), Date.parse(x.end), d.start)
-                    return at && <i key={x.start} className="free" style={at} />
-                  })}
-                  {(times?.busy ?? []).map((b, i) => {
-                    if (b.allDay) return b.start.slice(0, 10) <= d.key && d.key < (b.end ?? b.start).slice(0, 10) ? <i key={i} className="busy" style={{ left: 0, width: '100%' }} /> : null
-                    const at = place(Date.parse(b.start), Date.parse(b.end ?? b.start), d.start)
-                    return at && <i key={i} className="busy" style={at} />
-                  })}
-                </span>
-                <span className="availability-count muted small">{free.length && !out ? String(free.length) : ''}</span>
-              </button>
-            )
-          })}
-        </div>
-        <Switch label={t('Also as text')} checked={asText} onChange={setAsText} />
-        {error && <p className="setting-warning">{error}</p>}
-        <div className="sheet-buttons">
-          {copying && ownLink && onCopyOwn && (
-            <button className="ghost" onClick={onCopyOwn}>
-              {t('Copy your own link instead')}
+    <Dialog className="sheet availability" label={copying ? t('Get a booking link') : t('Share availability')} onClose={onClose} onKeyDown={onKeyDown}>
+      <h2>
+        <CalendarClock size={16} /> {copying ? t('Get a booking link') : t('Share availability')}
+      </h2>
+      {copying && <p className="muted small">{t('Booked once, then closed, and gone after two weeks if nobody books.')}</p>}
+      {lengths && lengths.length > 1 && (
+        <div className="choice" role="radiogroup" aria-label={t('How long')}>
+          {lengths.map((n) => (
+            <button key={n} type="button" role="radio" aria-checked={n === length} onClick={() => setLength(n)}>
+              {lengthText(n)}
             </button>
-          )}
-          <button className="ghost" onClick={onClose}>
-            {t('Cancel')}
-          </button>
-          <button className="primary" disabled={!offered.length || busy} onClick={insert}>
-            {busy ? t('Making the link…') : copying ? t('Copy link  ↵') : t('Put in  ↵')}
-          </button>
+          ))}
         </div>
+      )}
+      {calendars.length > 1 && (
+        <label className="availability-calendar">
+          <span>{t('Booked in')}</span>
+          <select value={calendar ?? ''} onChange={(e) => setCalendar(e.target.value)}>
+            {calendars.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+      <div className="availability-days" aria-busy={!times || undefined}>
+        {days.map((d) => {
+          const free = freeOn(d.key)
+          const out = left.has(d.key)
+          return (
+            <button
+              key={d.key}
+              type="button"
+              className={`availability-day${out ? ' out' : ''}${free.length ? '' : ' none'}`}
+              disabled={!free.length}
+              aria-pressed={free.length ? !out : undefined}
+              title={free.length ? (out ? t('Offer this day') : t('Leave this day out')) : t('Nothing free')}
+              onClick={() => toggle(d.key)}
+            >
+              <span className="availability-date">{new Date(d.start).toLocaleDateString(locale(), { weekday: 'short', day: 'numeric', month: 'short' })}</span>
+              <span className="availability-bar">
+                {free.map((x) => {
+                  const at = place(Date.parse(x.start), Date.parse(x.end), d.start)
+                  return at && <i key={x.start} className="free" style={at} />
+                })}
+                {(times?.busy ?? []).map((b, i) => {
+                  if (b.allDay) return b.start.slice(0, 10) <= d.key && d.key < (b.end ?? b.start).slice(0, 10) ? <i key={i} className="busy" style={{ left: 0, width: '100%' }} /> : null
+                  const at = place(Date.parse(b.start), Date.parse(b.end ?? b.start), d.start)
+                  return at && <i key={i} className="busy" style={at} />
+                })}
+              </span>
+              <span className="availability-count muted small">{free.length && !out ? String(free.length) : ''}</span>
+            </button>
+          )
+        })}
       </div>
-    </div>
+      <Switch label={t('Also as text')} checked={asText} onChange={setAsText} />
+      {error && <p className="setting-warning">{error}</p>}
+      <div className="sheet-buttons">
+        {copying && ownLink && onCopyOwn && (
+          <button className="ghost" onClick={onCopyOwn}>
+            {t('Copy your own link instead')}
+          </button>
+        )}
+        <button className="ghost" onClick={onClose}>
+          {t('Cancel')}
+        </button>
+        <button className="primary" disabled={!offered.length || busy} onClick={insert}>
+          {busy ? t('Making the link…') : copying ? t('Copy link  ↵') : t('Put in  ↵')}
+        </button>
+      </div>
+    </Dialog>
   )
 }
 

@@ -1,10 +1,11 @@
 import type { CalendarInfo, EventDraft } from '../api'
+import { store, stored } from '../stored'
 import { addDays, dayKey, startOfDay } from './calendar'
 
 /** Time drawn for a new event while it is being created; `made` is set once saved, until the calendar shows it. */
 export type Pending = { start: string; end: string; made: boolean }
 
-const LAST_CALENDAR = 'event-calendar'
+const LAST_CALENDAR = 'calendar.last'
 
 /** Calendars new events can go in (writable, not subscriptions), visible ones first. */
 export const writableOf = (calendars: CalendarInfo[]) => calendars.filter((c) => c.writable && c.source !== 'subscription').sort((a, b) => Number(a.hidden) - Number(b.hidden))
@@ -12,22 +13,11 @@ export const writableOf = (calendars: CalendarInfo[]) => calendars.filter((c) =>
 /** The calendar for a new event: the last used while still writable, else the first writable one. */
 export function defaultCalendar(calendars: CalendarInfo[]) {
   const writable = writableOf(calendars)
-  let last: string | null = null
-  try {
-    last = localStorage.getItem(LAST_CALENDAR)
-  } catch {
-    // Storage unavailable; the choice just isn't remembered.
-  }
+  const last = stored<string>(LAST_CALENDAR)
   return writable.find((c) => c.id === last) ?? writable[0] ?? null
 }
 
-export const remember = (calendar: string) => {
-  try {
-    localStorage.setItem(LAST_CALENDAR, calendar)
-  } catch {
-    // Storage unavailable.
-  }
-}
+export const remember = (calendar: string) => store(LAST_CALENDAR, calendar)
 
 /** Draft for a new event in a calendar slot: one hour from `at`. */
 export const slotDraft = (at: Date): Partial<EventDraft> => ({

@@ -3,7 +3,10 @@ import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode 
 import { commandRan } from '../focusBack'
 import { english, t, tx } from '../i18n'
 import { composingKey, shown } from '../keys'
+import { useListKeys } from '../listKeys'
 import { plain, rank } from '../meaning'
+import { Dialog } from './Dialog'
+import { store, stored } from '../stored'
 
 /**
  * `swatch` draws a color before the label (null draws a ring, meaning no color). `checked` shows whether the thing is
@@ -22,25 +25,17 @@ export function named(text: string, names: Record<string, string>, rest: Record<
   return { label: t(text, { ...rest, ...names }), shown: tx(text, parts) }
 }
 
-const PICKS = 'dispatch.palette.picks'
+const PICKS = 'palette.picks'
 
 /** Remembered runs, oldest first, as [palette (its English placeholder), typed text, command ID]. */
 function picks(): [string, string, string][] {
-  try {
-    const kept = JSON.parse(localStorage.getItem(PICKS) ?? '[]')
-    return Array.isArray(kept) ? kept : []
-  } catch {
-    return []
-  }
+  const kept = stored(PICKS)
+  return Array.isArray(kept) ? kept : []
 }
 
 function remember(palette: string, typed: string, id: string) {
   const kept = picks().filter(([p, q]) => p !== palette || q !== typed)
-  try {
-    localStorage.setItem(PICKS, JSON.stringify([...kept, [palette, typed, id]].slice(-200)))
-  } catch {
-    // Storage unavailable: the palette just doesn't learn.
-  }
+  store(PICKS, [...kept, [palette, typed, id]].slice(-200))
 }
 
 /**
@@ -93,9 +88,7 @@ export function Palette({
   useEffect(() => {
     if (typed) input.current?.select()
   }, [])
-  useEffect(() => {
-    list.current?.querySelector('[data-selected]')?.scrollIntoView({ block: 'nearest' })
-  }, [index])
+  const move = useListKeys({ count: matches.length, index, onIndex: setIndex, list })
 
   function run(command?: Command) {
     if (!command) return
@@ -107,71 +100,67 @@ export function Palette({
 
   function onKeyDown(e: KeyboardEvent) {
     if (composingKey(e)) return
-    if (e.key === 'ArrowDown') setIndex(Math.min(index + 1, matches.length - 1))
-    else if (e.key === 'ArrowUp') setIndex(Math.max(index - 1, 0))
-    else if (e.key === 'Enter') run(matches[index])
+    if (e.key === 'Enter') run(matches[index])
     else if (e.key === 'Escape') onClose()
-    else return
+    else if (!move(e)) return
     e.preventDefault()
     e.stopPropagation()
   }
 
   return (
-    <div className="scrim high" onMouseDown={onClose}>
-      <div className="palette" role="dialog" aria-label={placeholder} onMouseDown={(e) => e.stopPropagation()} onKeyDown={onKeyDown}>
-        <label className="palette-input">
-          <Search size={16} />
-          <input
-            ref={input}
-            autoFocus
-            role="combobox"
-            aria-label={placeholder}
-            aria-expanded
-            aria-controls={`${id}list`}
-            aria-autocomplete="list"
-            aria-activedescendant={matches.length ? `${id}${index}` : undefined}
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-            placeholder={placeholder}
-          />
-        </label>
-        <div className="palette-list" ref={list} id={`${id}list`} role="listbox" aria-label={placeholder}>
-          {matches.map((c, i) => (
-            <div
-              key={c.id}
-              id={`${id}${i}`}
-              className="palette-item"
-              role="option"
-              aria-selected={i === index}
-              aria-checked={c.checked === undefined ? undefined : c.checked === 'some' ? 'mixed' : c.checked}
-              data-selected={i === index || undefined}
-              onMouseEnter={() => setIndex(i)}
-              onClick={() => run(c)}
-            >
-              {c.checked !== undefined && (
-                <span className="check" data-on={c.checked || undefined}>
-                  {c.checked === true ? <Check size={13} strokeWidth={3} /> : c.checked === 'some' ? <Minus size={13} strokeWidth={3} /> : null}
-                </span>
-              )}
-              {c.swatch !== undefined && <span className="dot" style={c.swatch ? { background: c.swatch } : undefined} data-none={!c.swatch || undefined} />}
-              <span>{c.shown ?? c.label}</span>
-              <span className="muted small">{via.get(c.id) ? `${c.group} · ${via.get(c.id)}` : c.group}</span>
-              {c.keys && <kbd>{shown(c.keys)}</kbd>}
-            </div>
-          ))}
-          {refused ? (
+    <Dialog high className="palette" label={placeholder} onClose={onClose} onKeyDown={onKeyDown}>
+      <label className="palette-input">
+        <Search size={16} />
+        <input
+          ref={input}
+          autoFocus
+          role="combobox"
+          aria-label={placeholder}
+          aria-expanded
+          aria-controls={`${id}list`}
+          aria-autocomplete="list"
+          aria-activedescendant={matches.length ? `${id}${index}` : undefined}
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          placeholder={placeholder}
+        />
+      </label>
+      <div className="palette-list" ref={list} id={`${id}list`} role="listbox" aria-label={placeholder}>
+        {matches.map((c, i) => (
+          <div
+            key={c.id}
+            id={`${id}${i}`}
+            className="palette-item"
+            role="option"
+            aria-selected={i === index}
+            aria-checked={c.checked === undefined ? undefined : c.checked === 'some' ? 'mixed' : c.checked}
+            data-selected={i === index || undefined}
+            onMouseEnter={() => setIndex(i)}
+            onClick={() => run(c)}
+          >
+            {c.checked !== undefined && (
+              <span className="check" data-on={c.checked || undefined}>
+                {c.checked === true ? <Check size={13} strokeWidth={3} /> : c.checked === 'some' ? <Minus size={13} strokeWidth={3} /> : null}
+              </span>
+            )}
+            {c.swatch !== undefined && <span className="dot" style={c.swatch ? { background: c.swatch } : undefined} data-none={!c.swatch || undefined} />}
+            <span>{c.shown ?? c.label}</span>
+            <span className="muted small">{via.get(c.id) ? `${c.group} · ${via.get(c.id)}` : c.group}</span>
+            {c.keys && <kbd>{shown(c.keys)}</kbd>}
+          </div>
+        ))}
+        {refused ? (
+          <div className="palette-item muted" role="option" aria-selected={false} aria-disabled>
+            <span>{refused}</span>
+          </div>
+        ) : (
+          !matches.length && (
             <div className="palette-item muted" role="option" aria-selected={false} aria-disabled>
-              <span>{refused}</span>
+              {typed ? t('Type a name') : t('No match')}
             </div>
-          ) : (
-            !matches.length && (
-              <div className="palette-item muted" role="option" aria-selected={false} aria-disabled>
-                {typed ? t('Type a name') : t('No match')}
-              </div>
-            )
-          )}
-        </div>
+          )
+        )}
       </div>
-    </div>
+    </Dialog>
   )
 }

@@ -10,6 +10,7 @@ import { Empty } from '../components/EmptyArt'
 import { dayKey, repeatText, startOfDay } from '../calendar/calendar'
 import { locale, phrase, t, tn } from '../i18n'
 import { titled, useKey } from '../keys'
+import { useSelectedInView } from '../listKeys'
 import { listStyle, Picked, starrable, TaskPage, TaskTools, Tick } from './TaskPage'
 import { dueDay, dueText, groupsOf, late, listColor, listName, matches, notesLine, reordered, snoozes, stepsOf, TASK_MODES, tasksOnDay, type TaskGroup, type TaskMode } from './tasks'
 
@@ -260,9 +261,7 @@ export const TasksView = forwardRef<
     if (at >= 0) lastAt.current = at
     else if (rows.length) setSelected((id) => (rows.some((r) => r.id === id) ? id : rows[Math.min(lastAt.current, rows.length - 1)].id))
   }, [at, rows])
-  useEffect(() => {
-    list.current?.querySelector('[data-selected]')?.scrollIntoView({ block: 'nearest' })
-  }, [selected])
+  useSelectedInView(list, selected)
   // The selected task's page was closed (Esc or Close); it stays closed until another task is selected or it is reopened.
   const [shut, setShut] = useState(false)
   useEffect(() => setShut(false), [pickedId])

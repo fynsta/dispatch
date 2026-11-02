@@ -1,6 +1,7 @@
-import { useEffect, useState, type KeyboardEvent } from 'react'
-import { call } from '../api'
+import { useState, type KeyboardEvent } from 'react'
 import { composingKey } from '../keys'
+import { useListKeys } from '../listKeys'
+import { useCalled } from '../useCalled'
 
 /** The editor's place field, with place suggestions while typing; ↵ or Tab accepts the highlighted one. */
 export function PlaceInput({ value, onChange, label, placeholder }: { value: string; onChange: (value: string) => void; label: string; placeholder: string }) {
@@ -10,20 +11,10 @@ export function PlaceInput({ value, onChange, label, placeholder }: { value: str
   const term = value.trim()
 
   // Debounced: fetch once typing pauses.
-  useEffect(() => {
-    if (!open || !term || found.term === term) return
-    let current = true
-    const timer = setTimeout(() => {
-      call('GET /api/places', { q: term })
-        .then((places) => current && setFound({ term, places }))
-        .catch(() => {})
-    }, 150)
-    return () => {
-      current = false
-      clearTimeout(timer)
-    }
-  }, [open, term])
+  const asking = open && term && found.term !== term ? term : null
+  useCalled('GET /api/places', asking ? [{ q: asking }] : null, [asking], (places) => setFound({ term: asking!, places }), { delay: 150 })
   const matches = open && found.term === term ? found.places : []
+  const move = useListKeys({ count: matches.length, index, onIndex: setIndex, wrap: true })
 
   function pick(place: string) {
     onChange(place)
@@ -32,11 +23,9 @@ export function PlaceInput({ value, onChange, label, placeholder }: { value: str
 
   function onKeyDown(e: KeyboardEvent<HTMLInputElement>) {
     if (!matches.length || composingKey(e)) return
-    if (e.key === 'ArrowDown') setIndex((i) => (i + 1) % matches.length)
-    else if (e.key === 'ArrowUp') setIndex((i) => (i - 1 + matches.length) % matches.length)
-    else if ((e.key === 'Enter' && !e.metaKey && !e.ctrlKey) || e.key === 'Tab') pick(matches[index])
+    if ((e.key === 'Enter' && !e.metaKey && !e.ctrlKey) || e.key === 'Tab') pick(matches[index])
     else if (e.key === 'Escape') setOpen(false)
-    else return
+    else if (!move(e)) return
     e.preventDefault()
     e.stopPropagation()
   }

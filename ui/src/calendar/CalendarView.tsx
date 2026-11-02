@@ -1,6 +1,7 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { forwardRef, useEffect, type ComponentProps, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { call, type Account, type CalendarInfo, type Task, type TaskMail } from '../api'
+import type { Account, CalendarInfo, Task, TaskMail } from '../api'
+import { useCalled } from '../useCalled'
 import { addDays, daysOf, eventStyle, HOUR, hourIn, isAllDay, keyOf, movableIn, msOf, onDay, sameDay, spanOf, startOfDay, stateOf, step, titleOf, whenOf, withStayTimes, zoneName, type Mode, type Occurrence } from './calendar'
 import { useGutterZone } from './zones'
 import { colorOf } from './Calendars'
@@ -16,6 +17,7 @@ import { titled, useKey } from '../keys'
 import { tasksOnDay } from '../tasks/tasks'
 import { DayTasks, takesTasks, type TaskActions, type TaskData } from '../tasks/TasksView'
 import { DayColumn } from './DayColumn'
+import { store, stored } from '../stored'
 import { EventDetail, EventMenu } from './EventDetail'
 
 // The grid scrolls to the hour before now, but no later than this hour.
@@ -28,15 +30,7 @@ export function useOccurrences(from: Date, to: Date, version: number, renamed?: 
   const [found, setFound] = useState<Occurrence[] | null>(null)
   const [error, setError] = useState<string | null>(null)
   const span = `${from.toISOString()} ${to.toISOString()}`
-  useEffect(() => {
-    let current = true
-    call('GET /api/occurrences', { from: from.toISOString(), to: to.toISOString() })
-      .then((list) => current && (setFound(list), setError(null)))
-      .catch((e) => current && setError(e.message))
-    return () => {
-      current = false
-    }
-  }, [span, version])
+  useCalled('GET /api/occurrences', [{ from: from.toISOString(), to: to.toISOString() }], [span, version], (list) => (setFound(list), setError(null)), { failed: (e) => setError(e.message) })
   // Until the reload finishes, list events under the IDs the server has since assigned.
   const occurrences = useMemo(
     () => (found ? withStayTimes(found.filter((o) => !(declinedHidden && o.answer === 'declined')).map((o) => (renamed?.[o.id] ? { ...o, id: renamed[o.id] } : o))) : null),
@@ -123,6 +117,7 @@ export function AllDay({
 const MONTH_ROW = 20
 const MONTH_DATE = 28
 const DRAGGED = 'application/x-dispatch-event'
+const MODE = 'calendar.mode'
 
 /**
  * The month grid: whole weeks, including days of the neighbouring months. Each day lists as many items as fit (all-day
@@ -310,13 +305,7 @@ export const CalendarView = forwardRef<
     onOpenMail?: (mail: TaskMail) => void
   }
 >(function CalendarView({ calendars, accounts, version, renamed, declinedHidden, actions, pending, onSettled, onManage, tasks, eventSash, onPerson, onOpenMail }, ref) {
-  const [mode, setMode] = useState<Mode>(() => {
-    try {
-      return (localStorage.getItem('calendar-mode') as Mode) || 'week'
-    } catch {
-      return 'week'
-    }
-  })
+  const [mode, setMode] = useState<Mode>(() => stored<Mode>(MODE) ?? 'week')
   const gutterZone = useGutterZone()
   const [anchor, setAnchorOnly] = useState(() => startOfDay(new Date()))
   // Day of month the user last chose; month stepping returns to it after a shorter month.
@@ -367,11 +356,7 @@ export const CalendarView = forwardRef<
 
   function changeMode(next: Mode) {
     setMode(next)
-    try {
-      localStorage.setItem('calendar-mode', next)
-    } catch {
-      // Storage unavailable; the mode just isn't remembered.
-    }
+    store(MODE, next)
   }
 
   // J and K step through events in chronological order, starting from the first that hasn't ended.

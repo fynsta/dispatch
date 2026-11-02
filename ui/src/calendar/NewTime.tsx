@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
-import { call, displayName, type Invite, type Span } from '../api'
+import { displayName, type Invite, type Span } from '../api'
+import { useCalled } from '../useCalled'
 import { DatePicker } from '../components/DatePicker'
 import { TimePicker } from '../components/TimePicker'
 import { t } from '../i18n'
@@ -23,20 +24,11 @@ export function NewTime({ invite, onPropose, onClose }: { invite: Invite; onProp
   const organizer = invite.organizer?.address ? { ...invite.organizer, address: invite.organizer.address } : null
   const { clock, away } = useGuestClocks(organizer ? [organizer] : [], new Date(time.start), hereZone())
 
-  useEffect(() => {
-    let current = true
-    call('GET /api/free-times', { start: invite.start, end: invite.end!, uid: invite.uid })
-      .then((times) => {
-        if (!current) return
-        setFree(times)
-        if (times[0]) setTime(times[0])
-      })
-      .catch(() => {})
-    row.current?.querySelector<HTMLElement>('.date-picker-value')?.focus()
-    return () => {
-      current = false
-    }
-  }, [invite.uid, invite.start, invite.end])
+  useCalled('GET /api/free-times', [{ start: invite.start, end: invite.end!, uid: invite.uid }], [invite.uid, invite.start, invite.end], (times) => {
+    setFree(times)
+    if (times[0]) setTime(times[0])
+  })
+  useEffect(() => row.current?.querySelector<HTMLElement>('.date-picker-value')?.focus(), [invite.uid])
 
   // Moving the start keeps the length (as in the editor); the end stays on the start's day.
   function setStart(date: string, at: string) {

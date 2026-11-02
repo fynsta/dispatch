@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
+import { useEffect, useState } from 'react'
 import { call, type Account, type Booking, type CalendarEvent,type CalendarInfo, type EventDraft, type Rsvp, type Which as Occurrences } from '../api'
 import { dayKey, type Occurrence } from './calendar'
-import { Confirm } from '../components/Confirm'
+import { Ask, Confirm, type Answer } from '../components/Confirm'
 import { phrase, t } from '../i18n'
 import { shown } from '../keys'
 import { dayText, describe } from '../times'
@@ -89,48 +89,32 @@ export function Which({
   question,
   offered = ['one', 'following', 'all'],
   onPick,
+  onCancel,
   onClose,
 }: {
   title: string
   question: string
   offered?: Which[]
   onPick: (which: Which) => void
+  onCancel: () => void
   onClose: () => void
 }) {
-  const first = useRef<HTMLButtonElement>(null)
-  useEffect(() => first.current?.focus(), [])
-  // Report the pick before closing, since closing alone would report no choice.
-  const pick = (which: Which) => (onPick(which), onClose())
-  const KEYS: Record<string, Which> = { t: 'one', f: 'following', a: 'all' }
-  function onKeyDown(e: KeyboardEvent) {
-    const which = KEYS[e.key.toLowerCase()]
-    if (e.key === 'Escape') onClose()
-    else if (which && offered.includes(which)) pick(which)
-    else return
-    e.preventDefault()
-    e.stopPropagation()
-  }
-  const button = (which: Which, label: string, key: string) =>
-    offered.includes(which) && (
-      <button ref={which === offered[0] ? first : undefined} className={which === offered[0] ? 'primary' : 'ghost'} onClick={() => pick(which)}>
-        {label} <kbd>{key}</kbd>
-      </button>
-    )
+  const choices: [Which, string, string][] = [
+    ['all', t('All events'), 'A'],
+    ['following', t('This and following'), 'F'],
+    ['one', t('This event'), 'T'],
+  ]
+  const answers = choices.filter(([which]) => offered.includes(which)).map(([which, label, key]): Answer => ({ label, key, main: which === offered[0], run: () => onPick(which) }))
   return (
-    <div className="scrim high" onMouseDown={onClose}>
-      <div className="sheet confirm which" role="alertdialog" aria-label={title} onMouseDown={(e) => e.stopPropagation()} onKeyDown={onKeyDown}>
-        <h2>{title}</h2>
-        {question && <p className="muted">{question}</p>}
-        <div className="confirm-actions">
-          <button className="ghost" onClick={onClose}>
-            {t('Cancel')} <kbd>Esc</kbd>
-          </button>
-          {button('all', t('All events'), 'A')}
-          {button('following', t('This and following'), 'F')}
-          {button('one', t('This event'), 'T')}
-        </div>
-      </div>
-    </div>
+    <Ask
+      className="which"
+      title={title}
+      detail={question}
+      cancel={t('Cancel')}
+      answers={answers}
+      onCancel={onCancel}
+      onClose={onClose}
+    />
   )
 }
 
@@ -330,7 +314,7 @@ export function useEventActions({ calendars, accounts, notify }: { calendars: Ca
         }}
       />
     ) : dialog?.name === 'which' ? (
-      <Which title={dialog.title} question={dialog.question} offered={dialog.offered} onPick={dialog.onPick} onClose={() => (dialog.onCancel(), close())} />
+      <Which title={dialog.title} question={dialog.question} offered={dialog.offered} onPick={dialog.onPick} onCancel={dialog.onCancel} onClose={close} />
     ) : dialog?.name === 'confirm' ? (
       <Confirm title={dialog.title} detail={dialog.detail} confirm={dialog.confirm} cancel={t('Cancel')} danger onConfirm={dialog.onConfirm} onClose={close} />
     ) : null

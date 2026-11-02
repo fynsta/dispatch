@@ -3,6 +3,8 @@ import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode 
 import { call, type Account, type AiCatalog, type AiChanges, type AiProvider, type AiState } from '../api'
 import { locale, phrase, t, tn, tx } from '../i18n'
 import { shown } from '../keys'
+import { stepOf, useListKeys } from '../listKeys'
+import { useCalled } from '../useCalled'
 import { Hint, Switch } from '../components/Controls'
 
 /** Each provider's display name, the page where API keys are created (`keys`), and the key prefix (`looks`) shown as placeholder. */
@@ -70,23 +72,21 @@ export function AiSettings({ state, accounts, onChange, onTour }: { state: AiSta
 
   // Lists the provider's models as soon as it can be queried, which also verifies the key (or shows why it fails),
   // and selects the first model if none is set. Listing models sends no mail.
-  useEffect(() => {
-    if (!reachable) return
-    let current = true
-    call('POST /api/ai/check')
-      .then((listed) => {
-        if (!current) return
-        const { models } = listed
-        setCatalog(listed)
-        setChecked({
-          ok: true,
-          text: state.provider === 'other' ? tn(models.length, 'It answers, with {n} model.', 'It answers, with {n} models.') : tn(models.length, 'The key works, with {n} model.', 'The key works, with {n} models.'),
-        })
-        if (!state.model && models[0]) save({ model: models[0] })
+  useCalled(
+    'POST /api/ai/check',
+    reachable ? [] : null,
+    [reachable, state.provider, state.key, state.url],
+    (listed) => {
+      const { models } = listed
+      setCatalog(listed)
+      setChecked({
+        ok: true,
+        text: state.provider === 'other' ? tn(models.length, 'It answers, with {n} model.', 'It answers, with {n} models.') : tn(models.length, 'The key works, with {n} model.', 'The key works, with {n} models.'),
       })
-      .catch((e) => current && (setCatalog(null), setChecked({ ok: false, text: (e as Error).message })))
-    return () => void (current = false)
-  }, [reachable, state.provider, state.key, state.url])
+      if (!state.model && models[0]) save({ model: models[0] })
+    },
+    { failed: (e) => (setCatalog(null), setChecked({ ok: false, text: e.message })) },
+  )
 
   const onKeyField = (e: KeyboardEvent) => e.key === 'Enter' && (e.preventDefault(), saveKey())
   // The model a family name currently stands for: the server's answer after each change, else looked up in the catalog.
@@ -304,6 +304,7 @@ function ModelField({
 
   const options = open ? optionsFor(catalog, open === 'all' ? '' : text) : []
   const picked = options[active]
+  const move = useListKeys({ count: options.length, index: active, onIndex: setActive, wrap: true, field: true })
 
   function take(next: string) {
     setOpen(null)
@@ -315,11 +316,10 @@ function ModelField({
   }
 
   function onKeyDown(e: KeyboardEvent<HTMLInputElement>) {
-    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+    if (stepOf(e)) {
       e.preventDefault()
       if (!open) return void (setOpen(text.trim() ? 'typed' : 'all'), setActive(0))
-      const by = e.key === 'ArrowDown' ? 1 : -1
-      setActive((i) => (i + by + options.length) % Math.max(options.length, 1))
+      move(e)
     } else if (e.key === 'Enter') {
       e.preventDefault()
       take(picked ? picked.value : text)

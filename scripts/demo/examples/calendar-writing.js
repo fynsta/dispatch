@@ -22,7 +22,7 @@ async ({ sleep, $, say, press, keydown, click, drag, typeIn }) => {
   await waitFor(() => $('input[aria-label="New event"]'))
   const line = $('input[aria-label="New event"]')
   await typeIn(line, 'Lunch with Anna tomorrow 12:30 for 1h at Café Rosa', 45)
-  seen.push(`read as: ${$('.quick-event-read')?.textContent}`)
+  seen.push(`read as: ${$('.quick-event .quick-line-read')?.textContent}`)
   await say('…read as it is typed: what, when, how long and where', 2800)
   await press('↵', () => keyIn(line, 'Enter'))
   await waitFor(() => eventNamed(/Lunch with Anna/))

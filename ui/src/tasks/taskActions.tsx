@@ -1,32 +1,20 @@
 import { Bell, CalendarDays, CirclePlus, Clock, Mail, Repeat } from 'lucide-react'
-import { useEffect, useMemo, useState, type KeyboardEvent } from 'react'
+import { useMemo, useState } from 'react'
 import { call, type Account, type Task, type TaskFields, type TaskFile, type TaskList, type TaskMail } from '../api'
-import { has } from '../../../server/fold.ts'
 import { read as readFile } from '../compose/Composer'
 import { addDays, dayKey, repeatText, startOfDay } from '../calendar/calendar'
+import { Choose, type Option } from '../components/Choose'
+import { QuickLine, QuickRead, type Sent } from '../components/QuickLine'
 import { t, tn, tx } from '../i18n'
-import { composingKey, shown } from '../keys'
+import { shown } from '../keys'
+import { store, stored } from '../stored'
 import { dueDay, dueOf, dueText, listColor, listFor, listName, snoozes, withOrder } from './tasks'
 import { on, parseTask, read } from '../times'
 import type { NewTask, TaskActions, TaskData } from './TasksView'
 
-export const LAST_LIST = 'task-list'
-
-export const lastList = () => {
-  try {
-    return localStorage.getItem(LAST_LIST)
-  } catch {
-    return null
-  }
-}
-
-export const rememberList = (id: string) => {
-  try {
-    localStorage.setItem(LAST_LIST, id)
-  } catch {
-    // Storage unavailable; the list just isn't remembered.
-  }
-}
+const LAST_LIST = 'tasks.list'
+const lastList = () => stored<string>(LAST_LIST)
+const rememberList = (id: string) => store(LAST_LIST, id)
 
 /**
  * Task operations, applied optimistically on screen and then confirmed by the server, plus the quick-entry line and
@@ -258,271 +246,149 @@ export function QuickTask({
   onClose: () => void
 }) {
   const [text, setText] = useState(from.text ?? '')
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string | null>(null)
   const list = (from.list && lists.find((l) => l.id === from.list && l.writable)) || listFor(lists, { accountId: from.mail?.accountId, last: lastList() })
   const line = useMemo(() => parseTask(text), [text])
   const keepsTime = list?.keeps.time !== false
   // The day or time typed in the line, else the one the task came with.
   const due = line.due ? dueOf({ ...line, timed: line.timed && keepsTime }) : (from.due ?? null)
 
-  async function make(then: 'close' | 'done' | 'show') {
-    if (!list || busy) return
-    if (!line.title.trim()) return setError(t('Give the task a name, as “Send Anna the contract friday”.'))
-    setBusy(true)
-    setError(null)
-    try {
-      await onMake(list.id, { title: line.title, due, important: line.important, ...(from.notes && { notes: from.notes }), ...(line.repeat && list.keeps.repeat && { repeat: line.repeat }) }, then)
-      onClose()
-    } catch (e) {
-      setError((e as Error).message)
-      setBusy(false)
-    }
-  }
-
-  function onKeyDown(e: KeyboardEvent) {
-    if (composingKey(e)) return
-    if (e.key === 'Enter') make(e.metaKey && from.andDone ? 'done' : 'close')
-    else if (e.key === 'Tab' && !e.shiftKey) make('show')
-    else if (e.key === 'Escape') onClose()
-    else return
-    e.preventDefault()
-    e.stopPropagation()
+  async function send(how: Sent) {
+    if (!list) return
+    if (!line.title.trim()) throw new Error(t('Give the task a name, as “Send Anna the contract friday”.'))
+    const then = how === 'tab' ? 'show' : how === 'command' && from.andDone ? 'done' : 'close'
+    await onMake(list.id, { title: line.title, due, important: line.important, ...(from.notes && { notes: from.notes }), ...(line.repeat && list.keeps.repeat && { repeat: line.repeat }) }, then)
+    onClose()
   }
 
   return (
-    <div className="scrim high" onMouseDown={onClose}>
-      <div className="palette quick-task" onMouseDown={(e) => e.stopPropagation()} onKeyDown={onKeyDown}>
-        <label className="palette-input">
-          <CirclePlus size={16} />
-          <input
-            autoFocus
-            aria-label={from.mail ? t('New task from this conversation') : t('New task')}
-            value={text}
-            disabled={busy}
-            onFocus={(e) => e.currentTarget.select()}
-            onChange={(e) => (setText(e.target.value), setError(null))}
-            placeholder={t('New task… “Send Anna the contract friday 10:00 !”')}
-          />
-        </label>
-        <div className="palette-list">
-          <div className="palette-item quick-task-read" aria-live="polite">
-            <span className="dot" style={{ background: listColor(list ?? undefined, accounts) }} />
-            <span className="quick-task-what">
-              {line.important && <span className="important">!</span>}
-              {line.title || <span className="muted">{t('Untitled task')}</span>}
-            </span>
-            <span className="muted">
-              {due && due.length > 10 ? <Clock size={12} /> : <CalendarDays size={12} />} {due ? dueText(due, new Date(), { full: true }) : t('No day')}
-              {line.timed && !keepsTime && ` · ${t('{list} keeps the day alone', { list: listName(list ?? undefined, accounts) })}`}
-            </span>
-            {line.repeat && (
-              <span className="muted">
-                <Repeat size={12} /> {list?.keeps.repeat === false ? t('{list} keeps no repeats', { list: listName(list, accounts) }) : repeatText(line.repeat)}
-              </span>
-            )}
-          </div>
-          {from.notes && <div className="palette-item muted small quick-task-notes">{from.notes}</div>}
-          {from.mail && (
-            <div className="palette-item quick-task-mail">
-              <Mail size={13} />
-              <span>
-                {tx('Linked to {subject}', { subject: <strong key="s">{from.mail.subject || t('the conversation')}</strong> })}
-              </span>
-            </div>
-          )}
-          {error ? (
-            <div className="palette-item danger" role="alert">
-              {error}
-            </div>
-          ) : (
-            <div className="palette-item muted small">
-              <span>
-                {tx('{enter} in {list}', { enter: busy ? <span key="k" className="spinner inline" /> : <kbd key="k">↵</kbd>, list: listName(list ?? undefined, accounts) })}
-                {from.andDone && (
-                  <>
-                    {' '}
-                    · <kbd>{shown('⌘↵')}</kbd> {from.andDone.label}
-                  </>
-                )}{' '}
-                · {tx('{tab} to open it in Tasks', { tab: <kbd key="k">Tab</kbd> })}
-              </span>
-            </div>
-          )}
+    <QuickLine
+      className="quick-task"
+      icon={<CirclePlus size={16} />}
+      label={from.mail ? t('New task from this conversation') : t('New task')}
+      placeholder={t('New task… “Send Anna the contract friday 10:00 !”')}
+      text={text}
+      selected
+      hint={(enter) => (
+        <>
+          {tx('{enter} in {list}', { enter, list: listName(list ?? undefined, accounts) })}
+          {from.andDone && (
+            <>
+              {' '}
+              · <kbd>{shown('⌘↵')}</kbd> {from.andDone.label}
+            </>
+          )}{' '}
+          · {tx('{tab} to open it in Tasks', { tab: <kbd key="k">Tab</kbd> })}
+        </>
+      )}
+      onText={setText}
+      onSend={send}
+      onClose={onClose}
+    >
+      <QuickRead
+        color={listColor(list ?? undefined, accounts)}
+        what={
+          <>
+            {line.important && <span className="important">!</span>}
+            {line.title || <span className="muted">{t('Untitled task')}</span>}
+          </>
+        }
+      >
+        <span className="muted">
+          {due && due.length > 10 ? <Clock size={12} /> : <CalendarDays size={12} />} {due ? dueText(due, new Date(), { full: true }) : t('No day')}
+          {line.timed && !keepsTime && ` · ${t('{list} keeps the day alone', { list: listName(list ?? undefined, accounts) })}`}
+        </span>
+        {line.repeat && (
+          <span className="muted">
+            <Repeat size={12} /> {list?.keeps.repeat === false ? t('{list} keeps no repeats', { list: listName(list, accounts) }) : repeatText(line.repeat)}
+          </span>
+        )}
+      </QuickRead>
+      {from.notes && <div className="palette-item muted small quick-task-notes">{from.notes}</div>}
+      {from.mail && (
+        <div className="palette-item quick-task-mail">
+          <Mail size={13} />
+          <span>{tx('Linked to {subject}', { subject: <strong key="s">{from.mail.subject || t('the conversation')}</strong> })}</span>
         </div>
-      </div>
-    </div>
+      )}
+    </QuickLine>
   )
 }
 
 /** Picker for a due date: today, tomorrow, the weekend, next week, none, or a typed day or time such as "fri 10:00". */
 export function DuePicker({ tasks, onPick, onClose }: { tasks: Task[]; onPick: (due: string | null) => void; onClose: () => void }) {
-  const [text, setText] = useState('')
-  const [index, setIndex] = useState(0)
   const now = new Date()
-  const typed = text.trim() ? read(text.trim(), now, { past: true }) : null
-  const choices: { label: string; due: string | null; typed?: boolean }[] = [
-    ...(typed ? [{ label: '', due: typed.timed ? typed.at.toISOString() : dayKey(typed.at), typed: true }] : []),
-    ...[
-      ...snoozes(now),
-      { label: t('No day'), due: null },
-    ].filter((c) => !text.trim() || has(c.label, text.trim())),
-  ]
-  useEffect(() => setIndex(0), [text])
-
-  function pick(choice = choices[index]) {
-    if (!choice) return
-    onClose()
-    onPick(choice.due)
-  }
-
-  function onKeyDown(e: KeyboardEvent) {
-    if (composingKey(e)) return
-    if (e.key === 'ArrowDown') setIndex((i) => Math.min(i + 1, choices.length - 1))
-    else if (e.key === 'ArrowUp') setIndex((i) => Math.max(i - 1, 0))
-    else if (e.key === 'Enter') pick()
-    else if (e.key === 'Escape') onClose()
-    else return
-    e.preventDefault()
-    e.stopPropagation()
-  }
-
   return (
-    <div className="scrim high" onMouseDown={onClose}>
-      <div className="palette" onMouseDown={(e) => e.stopPropagation()} onKeyDown={onKeyDown}>
-        <label className="palette-input">
-          <CalendarDays size={16} />
-          <input
-            autoFocus
-            aria-label={t('When it is due')}
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-            placeholder={tasks.length > 1 ? tn(tasks.length, 'When is {n} task due? Or type “fri”, “3.11. 10:00”', 'When are {n} tasks due? Or type “fri”, “3.11. 10:00”') : t('When is “{title}” due? Or type “fri”, “3.11. 10:00”', { title: tasks[0].title })}
-          />
-        </label>
-        <div className="palette-list">
-          {choices.map((c, i) => (
-            <div key={c.typed ? 'typed' : c.label} className="palette-item" data-selected={i === index || undefined} onMouseEnter={() => setIndex(i)} onClick={() => pick(c)}>
-              <span>{c.typed ? dueText(c.due!, now, { full: true }) : c.label}</span>
-              {!c.typed && c.due && <span className="muted small">{dueText(c.due, now, { full: true })}</span>}
-            </div>
-          ))}
-          {!choices.length && <div className="palette-item muted">{t('That is not a day: try “tomorrow”, “fri 10:00” or “3.11.”')}</div>}
-        </div>
-      </div>
-    </div>
+    <Choose
+      icon={<CalendarDays size={16} />}
+      label={t('When it is due')}
+      placeholder={tasks.length > 1 ? tn(tasks.length, 'When is {n} task due? Or type “fri”, “3.11. 10:00”', 'When are {n} tasks due? Or type “fri”, “3.11. 10:00”') : t('When is “{title}” due? Or type “fri”, “3.11. 10:00”', { title: tasks[0].title })}
+      options={[...snoozes(now), { label: t('No day'), due: null }].map((c) => timeOption(c.label, c.due, now))}
+      read={(typed) => {
+        const found = read(typed, now, { past: true })
+        return found && timeOption('', found.timed ? found.at.toISOString() : dayKey(found.at), now)
+      }}
+      nothing={t('That is not a day: try “tomorrow”, “fri 10:00” or “3.11.”')}
+      onPick={onPick}
+      onClose={onClose}
+    />
   )
+}
+
+/** A due or remind time to pick, with its full date and time as the hint, or as the label for a typed one. */
+const timeOption = (label: string, value: string | null, now: Date): Option<string | null> => {
+  const full = value ? dueText(value, now, { full: true }) : undefined
+  return { label: label || full!, value, hint: full }
 }
 
 /** Picker for a reminder: at the due time (if timed), that day's morning, this evening, tomorrow morning, none, or a typed time such as "fri 9:00". */
 export function RemindPicker({ task, onPick, onClose }: { task: Task; onPick: (remind: string | null) => void; onClose: () => void }) {
-  const [text, setText] = useState('')
-  const [index, setIndex] = useState(0)
   const now = new Date()
   const at = (day: Date, hour: number) => on(day, 0, hour)
-  const typed = text.trim() ? read(text.trim(), now) : null
   const day = task.due ? dueDay(task)! : null
-  const choices: { label: string; remind: string | null; typed?: boolean }[] = [
-    ...(typed ? [{ label: '', remind: (typed.timed ? typed.at : at(typed.at, 9)).toISOString(), typed: true }] : []),
-    ...[
-      ...(task.due && task.due.length > 10 && Date.parse(task.due) > now.getTime() ? [{ label: t('When it is due'), remind: task.due }] : []),
-      ...(day && at(day, 9) > now ? [{ label: t('That morning'), remind: at(day, 9).toISOString() }] : []),
-      ...(now.getHours() < 18 ? [{ label: t('This evening'), remind: at(now, 18).toISOString() }] : []),
-      { label: t('Tomorrow morning'), remind: at(addDays(now, 1), 9).toISOString() },
-      { label: t('No reminder'), remind: null },
-    ].filter((c) => !text.trim() || has(c.label, text.trim())),
+  const choices = [
+    ...(task.due && task.due.length > 10 && Date.parse(task.due) > now.getTime() ? [{ label: t('When it is due'), remind: task.due }] : []),
+    ...(day && at(day, 9) > now ? [{ label: t('That morning'), remind: at(day, 9).toISOString() }] : []),
+    ...(now.getHours() < 18 ? [{ label: t('This evening'), remind: at(now, 18).toISOString() }] : []),
+    { label: t('Tomorrow morning'), remind: at(addDays(now, 1), 9).toISOString() },
+    { label: t('No reminder'), remind: null },
   ]
-  useEffect(() => setIndex(0), [text])
-
-  function pick(choice = choices[index]) {
-    if (!choice) return
-    onClose()
-    onPick(choice.remind)
-  }
-
-  function onKeyDown(e: KeyboardEvent) {
-    if (composingKey(e)) return
-    if (e.key === 'ArrowDown') setIndex((i) => Math.min(i + 1, choices.length - 1))
-    else if (e.key === 'ArrowUp') setIndex((i) => Math.max(i - 1, 0))
-    else if (e.key === 'Enter') pick()
-    else if (e.key === 'Escape') onClose()
-    else return
-    e.preventDefault()
-    e.stopPropagation()
-  }
-
   return (
-    <div className="scrim high" onMouseDown={onClose}>
-      <div className="palette" onMouseDown={(e) => e.stopPropagation()} onKeyDown={onKeyDown}>
-        <label className="palette-input">
-          <Bell size={16} />
-          <input autoFocus aria-label={t('When to remind')} value={text} onChange={(e) => setText(e.target.value)} placeholder={t('When to remind of “{title}”? Or type “fri 9:00”', { title: task.title })} />
-        </label>
-        <div className="palette-list">
-          {choices.map((c, i) => (
-            <div key={c.typed ? 'typed' : c.label} className="palette-item" data-selected={i === index || undefined} onMouseEnter={() => setIndex(i)} onClick={() => pick(c)}>
-              <span>{c.typed ? dueText(c.remind!, now, { full: true }) : c.label}</span>
-              {!c.typed && c.remind && <span className="muted small">{dueText(c.remind, now, { full: true })}</span>}
-            </div>
-          ))}
-          {!choices.length && <div className="palette-item muted">{t('That is not a time: try “tomorrow 9:00” or “fri 18:00”.')}</div>}
-        </div>
-      </div>
-    </div>
+    <Choose
+      icon={<Bell size={16} />}
+      label={t('When to remind')}
+      placeholder={t('When to remind of “{title}”? Or type “fri 9:00”', { title: task.title })}
+      options={choices.map((c) => timeOption(c.label, c.remind, now))}
+      read={(typed) => {
+        const found = read(typed, now)
+        return found && timeOption('', (found.timed ? found.at : at(found.at, 9)).toISOString(), now)
+      }}
+      nothing={t('That is not a time: try “tomorrow 9:00” or “fri 18:00”.')}
+      onPick={onPick}
+      onClose={onClose}
+    />
   )
 }
 
 /** Picker for a repeat rule: never, daily, weekly, every two weeks, monthly, yearly, or typed such as "every 3 days". */
 export function RepeatPicker({ task, onPick, onClose }: { task: Task; onPick: (repeat: string | null) => void; onClose: () => void }) {
-  const [text, setText] = useState('')
-  const [index, setIndex] = useState(0)
-  // Typed text is parsed as a rule; "3 days" means every 3 days, in English or German.
-  const typed = text.trim() ? (parseTask(text.trim()).repeat ?? parseTask(`every ${text.trim()}`).repeat ?? parseTask(`alle ${text.trim()}`).repeat) : null
   const presets = ['FREQ=DAILY', 'FREQ=WEEKLY', 'FREQ=WEEKLY;INTERVAL=2', 'FREQ=MONTHLY', 'FREQ=YEARLY']
   // A rule no preset matches (custom days or end, set by another app) is offered first as it is, so ↵ keeps it.
   const kept = task.repeat && !presets.includes(task.repeat) ? [task.repeat] : []
-  const choices: { label: string; repeat: string | null; typed?: boolean }[] = [
-    ...(typed ? [{ label: repeatText(typed), repeat: typed, typed: true }] : []),
-    ...[
-      ...[...kept, ...presets].map((repeat) => ({ label: repeatText(repeat), repeat })),
-      { label: t('Doesn’t repeat'), repeat: null },
-    ].filter((c) => !text.trim() || (has(c.label, text.trim()) && c.repeat !== typed)),
-  ]
-  useEffect(() => setIndex(0), [text])
-
-  function pick(choice = choices[index]) {
-    if (!choice) return
-    onClose()
-    if (choice.repeat !== task.repeat) onPick(choice.repeat)
-  }
-
-  function onKeyDown(e: KeyboardEvent) {
-    if (composingKey(e)) return
-    if (e.key === 'ArrowDown') setIndex((i) => Math.min(i + 1, choices.length - 1))
-    else if (e.key === 'ArrowUp') setIndex((i) => Math.max(i - 1, 0))
-    else if (e.key === 'Enter') pick()
-    else if (e.key === 'Escape') onClose()
-    else return
-    e.preventDefault()
-    e.stopPropagation()
-  }
-
+  const option = (repeat: string): Option<string | null> => ({ label: repeatText(repeat), value: repeat })
   return (
-    <div className="scrim high" onMouseDown={onClose}>
-      <div className="palette" onMouseDown={(e) => e.stopPropagation()} onKeyDown={onKeyDown}>
-        <label className="palette-input">
-          <Repeat size={16} />
-          <input autoFocus aria-label={t('How it repeats')} value={text} onChange={(e) => setText(e.target.value)} placeholder={t('How does “{title}” repeat? Or type “every 3 days”', { title: task.title })} />
-        </label>
-        <div className="palette-list">
-          {choices.map((c, i) => (
-            <div key={c.typed ? 'typed' : c.label} className="palette-item" data-selected={i === index || undefined} onMouseEnter={() => setIndex(i)} onClick={() => pick(c)}>
-              <span>{c.label}</span>
-            </div>
-          ))}
-          {!choices.length && <div className="palette-item muted">{t('That is not a way to repeat: try “every 3 days” or “every month”.')}</div>}
-        </div>
-      </div>
-    </div>
+    <Choose
+      icon={<Repeat size={16} />}
+      label={t('How it repeats')}
+      placeholder={t('How does “{title}” repeat? Or type “every 3 days”', { title: task.title })}
+      options={[...[...kept, ...presets].map(option), { label: t('Doesn’t repeat'), value: null }]}
+      // Typed text is parsed as a rule; "3 days" means every 3 days, in English or German.
+      read={(typed) => {
+        const rule = parseTask(typed).repeat ?? parseTask(`every ${typed}`).repeat ?? parseTask(`alle ${typed}`).repeat
+        return rule ? option(rule) : null
+      }}
+      nothing={t('That is not a way to repeat: try “every 3 days” or “every month”.')}
+      onPick={(repeat) => repeat !== task.repeat && onPick(repeat)}
+      onClose={onClose}
+    />
   )
 }

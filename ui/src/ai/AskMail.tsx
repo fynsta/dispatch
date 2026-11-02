@@ -4,7 +4,9 @@ import { apiStream, type Found, type VoiceState } from '../api'
 import { msOf } from '../calendar/calendar'
 import { DictationStrip, useSpokenLine } from '../voice/Dictation'
 import { locale, t, tn, tx } from '../i18n'
+import { Dialog } from '../components/Dialog'
 import { composingKey } from '../keys'
+import { useListKeys } from '../listKeys'
 import { computer } from '../platform'
 
 /** Renders one answer line: **bold** and `code` formatted, [1]-style citations as buttons that open that message. */
@@ -129,12 +131,13 @@ export function AskMail({ onOpen, onClose, voice }: { onOpen: (found: Found) => 
     if (!stop.signal.aborted) setRunning(false)
   }
 
+  const move = useListKeys({ count: sources.length, index: picked, onIndex: setPicked, field: true })
+
   function onKeyDown(e: KeyboardEvent) {
     if (composingKey(e)) return
-    const step = e.key === 'ArrowDown' ? 1 : e.key === 'ArrowUp' ? -1 : 0
     if (dictation.key(e)) return e.preventDefault(), e.stopPropagation()
     if (dictation.phase !== 'idle' && e.key === 'Escape') dictation.stop()
-    else if (step && sources.length) setPicked((p) => Math.max(-1, Math.min(sources.length - 1, p + step)))
+    else if (move(e)) return e.preventDefault(), e.stopPropagation()
     else if (e.key === 'Enter' && picked >= 0) onOpen(sources[picked])
     else if (e.key === 'Enter' && question.trim() && (question.trim() !== asked || !running)) ask()
     else if (e.key === 'Escape') onClose()
@@ -144,59 +147,57 @@ export function AskMail({ onOpen, onClose, voice }: { onOpen: (found: Found) => 
   }
 
   return (
-    <div className="scrim high" onMouseDown={onClose}>
-      <div className="palette ask-mail" role="dialog" aria-label={t('Ask your mail')} onMouseDown={(e) => e.stopPropagation()} onKeyDown={onKeyDown}>
-        <label className="palette-input">
-          <Sparkles size={16} />
-          <input autoFocus value={question} onChange={(e) => (setQuestion(e.target.value), setPicked(-1))} placeholder={t('Ask your mail: when does my lease end?')} aria-label={t('Ask your mail')} />
-        </label>
-        <DictationStrip d={dictation} voice={voice} onVoice={() => {}} />
-        <div className="palette-list">
-          {!asked && <div className="palette-item muted">{computer(t('Your question becomes searches of the mail and calendars on this Mac; only what they find goes to the model.'))}</div>}
-          {asked && queries === null && !error && (
-            <div className="palette-item muted">
-              <span className="spinner inline" /> {t('Searching…')}
-            </div>
-          )}
-          {queries && (
-            <div className="palette-item muted small">
-              {/* A single span keeps the row's flex gap from splitting the text and queries. */}
-              <span>{followed.length ? tx('Searched for {queries}, then {followed}', { queries: searchList(queries), followed: searchList(followed) }) : tx('Searched for {queries}', { queries: searchList(queries) })}</span>
-            </div>
-          )}
-          {queries && !sources.length && !running && !error && <div className="palette-item">{t('Nothing in your mail matched.')}</div>}
-          {(answer || (running && sources.length > 0)) && (
-            <div className="ask-answer" aria-busy={running || undefined}>
-              {answer ? <Answer text={answer} count={sources.length} onCite={(i) => onOpen(sources[i])} /> : <p className="muted">{reading(sources)}</p>}
-            </div>
-          )}
-          {error && (
-            <div className="palette-item danger" role="alert">
-              {error}
-            </div>
-          )}
-          {sources.map((s, i) => (
-            <button key={'event' in s ? s.event.id : s.summary.id} className="palette-item ask-source" aria-selected={i === picked} data-selected={i === picked || undefined} onMouseEnter={() => setPicked(i)} onClick={() => onOpen(s)}>
-              <span className="ask-number">{i + 1}</span>
-              {'event' in s ? (
-                <>
-                  <strong>
-                    <CalendarDays size={14} aria-label={t('Event')} />
-                  </strong>
-                  <span className="ask-subject">{s.event.summary || t('Untitled event')}</span>
-                  <time className="muted small">{new Date(msOf(s.event.start)).toLocaleDateString(locale(), { dateStyle: 'medium' })}</time>
-                </>
-              ) : (
-                <>
-                  <strong>{s.summary.from.name || s.summary.from.address}</strong>
-                  <span className="ask-subject">{s.summary.subject || t('(no subject)')}</span>
-                  <time className="muted small">{new Date(s.summary.date).toLocaleDateString(locale(), { dateStyle: 'medium' })}</time>
-                </>
-              )}
-            </button>
-          ))}
-        </div>
+    <Dialog high className="palette ask-mail" label={t('Ask your mail')} onClose={onClose} onKeyDown={onKeyDown}>
+      <label className="palette-input">
+        <Sparkles size={16} />
+        <input autoFocus value={question} onChange={(e) => (setQuestion(e.target.value), setPicked(-1))} placeholder={t('Ask your mail: when does my lease end?')} aria-label={t('Ask your mail')} />
+      </label>
+      <DictationStrip d={dictation} voice={voice} onVoice={() => {}} />
+      <div className="palette-list">
+        {!asked && <div className="palette-item muted">{computer(t('Your question becomes searches of the mail and calendars on this Mac; only what they find goes to the model.'))}</div>}
+        {asked && queries === null && !error && (
+          <div className="palette-item muted">
+            <span className="spinner inline" /> {t('Searching…')}
+          </div>
+        )}
+        {queries && (
+          <div className="palette-item muted small">
+            {/* A single span keeps the row's flex gap from splitting the text and queries. */}
+            <span>{followed.length ? tx('Searched for {queries}, then {followed}', { queries: searchList(queries), followed: searchList(followed) }) : tx('Searched for {queries}', { queries: searchList(queries) })}</span>
+          </div>
+        )}
+        {queries && !sources.length && !running && !error && <div className="palette-item">{t('Nothing in your mail matched.')}</div>}
+        {(answer || (running && sources.length > 0)) && (
+          <div className="ask-answer" aria-busy={running || undefined}>
+            {answer ? <Answer text={answer} count={sources.length} onCite={(i) => onOpen(sources[i])} /> : <p className="muted">{reading(sources)}</p>}
+          </div>
+        )}
+        {error && (
+          <div className="palette-item danger" role="alert">
+            {error}
+          </div>
+        )}
+        {sources.map((s, i) => (
+          <button key={'event' in s ? s.event.id : s.summary.id} className="palette-item ask-source" aria-selected={i === picked} data-selected={i === picked || undefined} onMouseEnter={() => setPicked(i)} onClick={() => onOpen(s)}>
+            <span className="ask-number">{i + 1}</span>
+            {'event' in s ? (
+              <>
+                <strong>
+                  <CalendarDays size={14} aria-label={t('Event')} />
+                </strong>
+                <span className="ask-subject">{s.event.summary || t('Untitled event')}</span>
+                <time className="muted small">{new Date(msOf(s.event.start)).toLocaleDateString(locale(), { dateStyle: 'medium' })}</time>
+              </>
+            ) : (
+              <>
+                <strong>{s.summary.from.name || s.summary.from.address}</strong>
+                <span className="ask-subject">{s.summary.subject || t('(no subject)')}</span>
+                <time className="muted small">{new Date(s.summary.date).toLocaleDateString(locale(), { dateStyle: 'medium' })}</time>
+              </>
+            )}
+          </button>
+        ))}
       </div>
-    </div>
+    </Dialog>
   )
 }

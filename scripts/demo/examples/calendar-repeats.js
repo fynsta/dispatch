@@ -43,7 +43,7 @@ async ({ sleep, $, say, press, keydown, click, typeIn, pointAt, act }) => {
   const line = $('input[aria-label="New event"]')
   await typeIn(line, 'Yoga with Lena every tue 7am', 50)
   await sleep(500)
-  seen.push(`read as: ${$('.quick-event-read')?.textContent}`)
+  seen.push(`read as: ${$('.quick-event .quick-line-read')?.textContent}`)
   await sleep(1800)
   await press('↵', () => keyIn(line, 'Enter'))
   await waitFor(() => chips(/Yoga/).length)

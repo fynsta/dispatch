@@ -1,6 +1,7 @@
 import { Globe } from 'lucide-react'
-import { useEffect, useState } from 'react'
-import { call, displayName, type Person, type Whereabouts } from '../api'
+import { useState } from 'react'
+import { displayName, type Person, type Whereabouts } from '../api'
+import { useCalled } from '../useCalled'
 import { t } from '../i18n'
 import { clockIn, placeName, wallOf } from './calendar'
 import { placed, useZones, whyThere } from './zones'
@@ -17,13 +18,7 @@ export function useGuestClocks(guests: (Person & { address: string })[], at: Dat
   const [found, setFound] = useState<Record<string, Whereabouts>>({})
   const addresses = guests.map((g) => g.address.toLowerCase()).join()
 
-  useEffect(() => {
-    let current = true
-    if (addresses) call('GET /api/people/zones', { people: addresses }).then((zones) => current && setFound(zones), () => {})
-    return () => {
-      current = false
-    }
-  }, [addresses])
+  useCalled('GET /api/people/zones', addresses ? [{ people: addresses }] : null, [addresses], setFound)
 
   const guessed = (address: string) => found[address.toLowerCase()]
   const whereOf = (address: string) => placed(picked, address, guessed(address))

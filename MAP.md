@@ -101,9 +101,13 @@ Server and UI have a folder per area, under `server/` and `ui/src/`:
   AI stays in `settings/`.
 - `voice/`: dictation.
 - `settings/` (UI): Settings and its sections, the welcome, About.
-- `components/` (UI): what any part uses: menus, dialogs, the palette, tours, tooltips, date and time pickers,
-  avatars, the cards (`Note.tsx`) and one-line strips (`Strip.tsx`) above a message, and the switches and choices
-  settings are made of (`Controls.tsx`).
+- `components/` (UI): what any part uses: menus, dialogs (`Dialog.tsx`, which every overlay is built on, and
+  `Confirm.tsx`'s `Ask` for a question with its answers), the palette, `Choose.tsx` for a picker in the palette's place
+  (`When` and the tasks' due, remind and repeat pickers), `QuickLine.tsx` for a new event or task typed in one line,
+  tours, tooltips, date and time pickers, avatars, the cards (`Note.tsx`) and one-line strips (`Strip.tsx`) above a
+  message, and the switches and choices settings are made of (`Controls.tsx`).
+  At the top of `ui/src/`: `useCalled.ts` calls a route from an effect, dropping answers that come too late;
+  `listKeys.ts` moves ↑ and ↓ through a list; `stored.ts` keeps a window's conveniences in the browser.
 
 What the app as a whole runs on stays at the top of `server/` and `ui/src/`, such as `server/store.ts`, which opens
 every SQLite file and brings it to its version (`lazyStore` holds one open, with its `inTransaction`), and `server/files.ts`, which reads and writes the app data's JSON files

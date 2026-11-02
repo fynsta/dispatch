@@ -7,6 +7,7 @@ import { locale, t } from '../i18n'
 import { clock } from '../times'
 import type { Thread } from './threads'
 import { titled, useKey } from '../keys'
+import { useSelectedInView } from '../listKeys'
 import { mac } from '../platform'
 import { useAppearance } from './appearance'
 import { FeedIcon } from '../settings/Feeds'
@@ -89,9 +90,7 @@ export function MessageList({ threads, index, checked, selecting, isOwn, account
   const list = useRef<HTMLDivElement>(null)
   const end = useRef<HTMLDivElement>(null)
 
-  useEffect(() => {
-    list.current?.querySelector('[data-selected]')?.scrollIntoView({ block: 'nearest' })
-  }, [index])
+  useSelectedInView(list, index)
 
   // Loads the next older page while the end is still three screens away, so scrolling never waits. The root is the
   // scrolling element (`main`): a margin on the window would stop at main's edge.

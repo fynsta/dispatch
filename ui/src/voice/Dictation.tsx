@@ -8,6 +8,7 @@ import { shown, titled } from '../keys'
 import { computer, mac, system } from '../platform'
 import { Choice, Hint, Switch } from '../components/Controls'
 import { download, listen, VoiceError, type Listening } from './voice'
+import { store, stored } from '../stored'
 
 /*
  * Dictation (⌘D): the hook that listens and delivers what is heard, the strip below the text that shows its state
@@ -19,24 +20,13 @@ const OWN_NAMES: Record<VoiceLanguage, string> = { en: 'English', de: 'Deutsch' 
 const SHORT: Record<VoiceLanguage, string> = { en: 'EN', de: 'DE' }
 // Dictation stops by itself after this long (ms) without a word.
 const SILENCE = 20_000
-const LANGUAGES = 'dispatch.voice.languages'
+const LANGUAGES = 'voice.languages'
 
 /** The language last used with a person, stored in this browser only. */
-function remembered(key?: string): VoiceLanguage | undefined {
-  if (!key) return undefined
-  try {
-    return JSON.parse(localStorage.getItem(LANGUAGES) ?? '{}')[key]
-  } catch {
-    return undefined
-  }
-}
+const languages = () => stored<Record<string, VoiceLanguage>>(LANGUAGES) ?? {}
+const remembered = (key?: string) => (key ? languages()[key] : undefined)
 function remember(key: string | undefined, language: VoiceLanguage) {
-  if (!key) return
-  try {
-    localStorage.setItem(LANGUAGES, JSON.stringify({ ...JSON.parse(localStorage.getItem(LANGUAGES) ?? '{}'), [key]: language }))
-  } catch {
-    // Without storage, the conversation's language stays the first guess.
-  }
+  if (key) store(LANGUAGES, { ...languages(), [key]: language })
 }
 
 export type Phase = 'idle' | 'starting' | 'listening' | 'stopping'

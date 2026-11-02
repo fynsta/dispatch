@@ -25,7 +25,7 @@ describe('t', () => {
 
 describe('the document’s language', () => {
   it('is the one shown from the first frame, not only once it changes', async () => {
-    localStorage.setItem('dispatch.language', 'de')
+    localStorage.setItem('dispatch.language', '"de"')
     document.documentElement.lang = 'en'
     vi.resetModules()
     await import('./i18n')

@@ -1,5 +1,6 @@
-import { useEffect, useState, type MouseEvent } from 'react'
-import { call, displayName, type Account, type FreeBusy, type Person, type Span } from '../api'
+import { useState, type MouseEvent } from 'react'
+import { displayName, type Account, type FreeBusy, type Person, type Span } from '../api'
+import { useCalled } from '../useCalled'
 import { locale, t } from '../i18n'
 import { AllowAccess } from '../settings/Access'
 import { describe } from '../times'
@@ -48,18 +49,19 @@ export function GuestTimes({
   // Refetch when the guests, the length or the week change, but not when the time moves within the fetched week.
   const week = inWeek ? dayKey(new Date(found.from)) : dayKey(start)
 
-  useEffect(() => {
-    let current = true
-    const timer = setTimeout(() => {
-      call('POST /api/free-busy', { calendar, guests: addresses, start: start.toISOString(), end: end.toISOString(), uid })
-        .then((answer) => current && (setFound(answer), setRefused(null)))
-        .catch((e: { access?: string; permission?: string }) => current && e.access && setRefused(e.permission ?? 'calendars'))
-    }, 300)
-    return () => {
-      current = false
-      clearTimeout(timer)
-    }
-  }, [calendar, addresses.join(), length, week, asked])
+  useCalled(
+    'POST /api/free-busy',
+    [{ calendar, guests: addresses, start: start.toISOString(), end: end.toISOString(), uid }],
+    [calendar, addresses.join(), length, week, asked],
+    (answer) => (setFound(answer), setRefused(null)),
+    {
+      delay: 300,
+      failed: (e) => {
+        const { access, permission } = e as Error & { access?: string; permission?: string }
+        if (access) setRefused(permission ?? 'calendars')
+      },
+    },
+  )
 
   if (refused)
     return (

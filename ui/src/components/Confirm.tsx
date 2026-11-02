@@ -1,25 +1,109 @@
-import { useLayoutEffect, useRef, type KeyboardEvent } from 'react'
+import { useLayoutEffect, useRef, type KeyboardEvent, type ReactNode } from 'react'
 import { Dialog } from './Dialog'
 
 // ↵ is ignored for this long after the dialog opens, so the keypress that opened it doesn't answer it.
 const ARMING = 400
 
 /**
- * Yes/no dialog: ↵ confirms, Esc cancels. `careful` adds a red warning under the detail (for what can't be undone
- * across several accounts). `waiting` disables yes while what it is about is still being counted. ↵ is ignored when
- * held down or pressed right after opening.
+ * One answer to an `Ask`. `main` marks the one that starts focused, so ↵ gives it (else the last); `key` is a letter
+ * that gives it from anywhere in the dialog; `run` is left out for an answer that only closes.
  */
+export type Answer = { label: string; key?: string; danger?: boolean; main?: boolean; run?: () => void }
 
-export function Confirm({
+/**
+ * A question in a dialog, with its answers as buttons. Esc, or `cancel` where it is named, closes it with no answer and
+ * calls `onCancel`; an answer closes it, then runs. `careful` adds a red warning under the detail (for what can't be
+ * undone across several accounts). `waiting` disables the main answer while what it is about is still being counted.
+ * ↵ is ignored when held down or pressed right after opening.
+ */
+export function Ask({
   title,
+  icon,
   detail,
-  confirm,
+  children,
+  answers,
   cancel,
-  danger,
   careful,
   waiting = false,
-  onConfirm,
+  className = '',
+  onCancel,
   onClose,
+}: {
+  title: string
+  icon?: ReactNode
+  detail?: string
+  children?: ReactNode
+  answers: Answer[]
+  cancel?: string
+  careful?: string
+  waiting?: boolean
+  className?: string
+  onCancel?: () => void
+  onClose: () => void
+}) {
+  const main = answers.find((a) => a.main) ?? answers.at(-1)
+  const focused = useRef<HTMLButtonElement>(null)
+  const opened = useRef(Date.now())
+  // Layout effect: focus lands before first paint, so ↵ pressed as the dialog appears reaches the main answer.
+  useLayoutEffect(() => focused.current?.focus(), [waiting])
+
+  const dismiss = () => (onCancel?.(), onClose())
+  const give = (answer: Answer) => (onClose(), answer.run?.())
+
+  function onKeyDown(e: KeyboardEvent) {
+    if (e.key === 'Enter' && (e.repeat || Date.now() - opened.current < ARMING)) return e.preventDefault()
+    const keyed = !e.metaKey && !e.ctrlKey && !e.altKey && answers.find((a) => a.key?.toLowerCase() === e.key.toLowerCase())
+    if (e.key === 'Escape') dismiss()
+    else if (keyed) give(keyed)
+    else return
+    e.preventDefault()
+    e.stopPropagation()
+  }
+
+  return (
+    <Dialog high alert className={['sheet confirm', careful && 'careful', className].filter(Boolean).join(' ')} label={title} onClose={dismiss} onKeyDown={onKeyDown}>
+      <h2>
+        {icon}
+        {icon && ' '}
+        {title}
+      </h2>
+      {detail && <p className="muted">{detail}</p>}
+      {children}
+      {careful && <p className="warning">{careful}</p>}
+      <div className="confirm-actions">
+        {cancel && (
+          <button className="ghost" onClick={dismiss}>
+            {cancel} <kbd>Esc</kbd>
+          </button>
+        )}
+        {answers.map((answer) => (
+          <button
+            key={answer.label}
+            ref={answer === main ? focused : undefined}
+            className={answer.danger ? 'ghost danger' : answer === main ? 'primary' : 'ghost'}
+            disabled={answer === main && waiting}
+            onClick={() => give(answer)}
+          >
+            {answer.label}
+            {(answer.key || answer === main) && (
+              <>
+                {' '}
+                <kbd>{answer.key ?? '↵'}</kbd>
+              </>
+            )}
+          </button>
+        ))}
+      </div>
+    </Dialog>
+  )
+}
+
+/** A yes/no `Ask`: ↵ confirms, Esc cancels. */
+export function Confirm({
+  confirm,
+  danger,
+  onConfirm,
+  ...ask
 }: {
   title: string
   detail: string
@@ -31,40 +115,5 @@ export function Confirm({
   onConfirm: () => void
   onClose: () => void
 }) {
-  const yes = useRef<HTMLButtonElement>(null)
-  const opened = useRef(Date.now())
-  // Layout effect: focus lands before first paint, so ↵ pressed as the dialog appears reaches yes.
-  useLayoutEffect(() => yes.current?.focus(), [waiting])
-
-  function onKeyDown(e: KeyboardEvent) {
-    if (e.key === 'Enter' && (e.repeat || Date.now() - opened.current < ARMING)) return e.preventDefault()
-    if (e.key !== 'Escape') return
-    e.preventDefault()
-    e.stopPropagation()
-    onClose()
-  }
-
-  return (
-    <Dialog high alert className={careful ? 'sheet confirm careful' : 'sheet confirm'} label={title} onClose={onClose} onKeyDown={onKeyDown}>
-      <h2>{title}</h2>
-      <p className="muted">{detail}</p>
-      {careful && <p className="warning">{careful}</p>}
-      <div className="confirm-actions">
-        <button className="ghost" onClick={onClose}>
-          {cancel} <kbd>Esc</kbd>
-        </button>
-        <button
-          ref={yes}
-          className={danger ? 'ghost danger' : 'primary'}
-          disabled={waiting}
-          onClick={() => {
-            onClose()
-            onConfirm()
-          }}
-        >
-          {confirm} <kbd>↵</kbd>
-        </button>
-      </div>
-    </Dialog>
-  )
+  return <Ask {...ask} answers={[{ label: confirm, danger, run: onConfirm }]} />
 }

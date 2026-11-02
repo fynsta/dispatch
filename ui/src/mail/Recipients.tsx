@@ -1,5 +1,6 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { displayName, type Person, type Summary } from '../api'
+import { useAsked } from '../useCalled'
 import type { Bodies } from './bodies'
 import { phrase, t, tx } from '../i18n'
 import { titled, useKey } from '../keys'
@@ -37,13 +38,7 @@ export function Recipients({ summary, bodies, version, unfolded, onToggle, ...ac
     const m = bodies.ready(summary)
     return { cc: m?.cc ?? [], bcc: m?.bcc ?? [] }
   })
-  useEffect(() => {
-    let current = true
-    bodies.get(summary).then((m) => current && setCopied({ cc: m.cc ?? [], bcc: m.bcc ?? [] }), () => {})
-    return () => {
-      current = false
-    }
-  }, [summary.id, version])
+  useAsked(() => bodies.get(summary), [summary.id, version], (m) => setCopied({ cc: m.cc ?? [], bcc: m.bcc ?? [] }))
   const people: Record<Field, Person[]> = { to: summary.to, ...copied }
   return (
     <>

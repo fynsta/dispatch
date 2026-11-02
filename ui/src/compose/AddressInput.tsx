@@ -6,6 +6,8 @@ import { isRecipient, recipients } from './drafts'
 import { groupKind, loadGroupAddresses } from '../people/groups'
 import { t, tn } from '../i18n'
 import { composingKey } from '../keys'
+import { useListKeys } from '../listKeys'
+import { useDirectory } from '../useCalled'
 
 /** Offset where the chip part of the field ends: just after the last comma, semicolon or line break outside quotes and <…>. */
 function chipsEnd(line: string) {
@@ -149,19 +151,8 @@ export function AddressInput({
   const left = focused ? typed.trimStart() : ''
   // Directories are queried once typing pauses (the server returns none if there are no directories).
   const [found, setFound] = useState<{ term: string; people: Contact[] }>({ term: '', people: [] })
-  useEffect(() => {
-    if (!open || term.length < 2 || term.includes('@') || found.term === term) return
-    let current = true
-    const timer = setTimeout(() => {
-      call('GET /api/directory', { q: term })
-        .then((list) => current && setFound({ term, people: list.map((p) => ({ name: p.name, address: p.addresses[0], weight: 0 })) }))
-        .catch(() => {})
-    }, 200)
-    return () => {
-      current = false
-      clearTimeout(timer)
-    }
-  }, [open, term])
+  const asking = open && term.length >= 2 && !term.includes('@') && found.term !== term ? term : null
+  useDirectory(asking, (list) => setFound({ term: asking!, people: list.map((p) => ({ name: p.name, address: p.addresses[0], weight: 0 })) }))
   const taken = new Set(chips.map(addressIn))
   const knownPeople = open ? suggest(people, typed, taken) : []
   const directoryPeople = open && found.term === term ? found.people.filter((p) => !isTaken(taken, p.address) && !knownPeople.some((k) => k.address === p.address)) : []
@@ -173,6 +164,7 @@ export function AddressInput({
     ...[...knownPeople, ...directoryPeople].map((person) => ({ kind: 'person' as const, person })),
     ...matchingGroups.filter((g) => !leadingGroups.includes(g)).map((group) => ({ kind: 'group' as const, group })),
   ].slice(0, 8)
+  const move = useListKeys({ count: matches.length, index, onIndex: setIndex, wrap: true })
 
   function pick(s: Suggestion) {
     const added = s.kind === 'person' ? [s.person] : s.group.members.filter((m) => !isTaken(taken, m.address))
@@ -218,8 +210,7 @@ export function AddressInput({
       if (e.key === 'Enter' && !e.metaKey && !e.ctrlKey && term) settle()
       else if (e.key === 'Backspace' && chips.length && field.selectionStart === 0 && field.selectionEnd === 0) remove(chips.length - 1)
       else return
-    } else if (e.key === 'ArrowDown') (setMoved(true), setIndex((i) => (i + 1) % matches.length))
-    else if (e.key === 'ArrowUp') (setMoved(true), setIndex((i) => (i - 1 + matches.length) % matches.length))
+    } else if (move(e)) setMoved(true)
     else if ((e.key === 'Enter' && !e.metaKey && !e.ctrlKey) || e.key === 'Tab') {
       // A fully typed address is taken as is, not completed to a longer one, unless the user navigated to a suggestion.
       const whole = !moved && isRecipient(term) && !matches.some((m) => m.kind === 'person' && m.person.address.toLowerCase() === term.toLowerCase())

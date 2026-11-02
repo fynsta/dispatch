@@ -43,7 +43,7 @@ async ({ sleep, $, say, press, keydown, typeIn, click, row }) => {
   await wait(line)
   await typeIn(line(), 'Water the plants every week')
   await sleep(900)
-  seen.push(`it read: ${$('.quick-task-read')?.textContent}`)
+  seen.push(`it read: ${$('.quick-task .quick-line-read')?.textContent}`)
   await press('↵', () => keydown(line(), 'Enter'))
   await sleep(1400)
   await press('G K', () => (keydown(body, 'g'), keydown(body, 'k')))

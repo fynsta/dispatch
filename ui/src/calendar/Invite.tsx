@@ -1,6 +1,7 @@
 import { CalendarCheck2, CalendarClock, CalendarDays, CalendarX2, Trash2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { call, displayName, itemOf, type Invite, type Message, type Occurrence, type Person, type Rsvp, type Span, type Summary } from '../api'
+import { useCalled } from '../useCalled'
 import { phrase, t, tn } from '../i18n'
 import { Note, type Tone } from '../components/Note'
 import { shown } from '../keys'
@@ -35,16 +36,7 @@ const ANSWERED: Record<string, [string, Tone]> = {
 function useClashes(invite: Invite) {
   const [clashes, setClashes] = useState<Occurrence[]>([])
   const asks = !invite.cancelled && !invite.allDay && Boolean(invite.end) && !['REPLY', 'DECLINECOUNTER'].includes(invite.method) && !invite.outcome
-  useEffect(() => {
-    if (!asks) return
-    let current = true
-    call('GET /api/clashes', { start: invite.start, end: invite.end!, uid: invite.uid })
-      .then((list) => current && setClashes(list))
-      .catch(() => {})
-    return () => {
-      current = false
-    }
-  }, [asks, invite.start, invite.end, invite.uid])
+  useCalled('GET /api/clashes', asks ? [{ start: invite.start, end: invite.end!, uid: invite.uid }] : null, [asks, invite.start, invite.end, invite.uid], setClashes)
   return asks ? clashes : []
 }
 
@@ -70,23 +62,13 @@ function useMeeting(message: Message, accountId: string, version: number) {
   const [found, setFound] = useState<Meeting>({ invite: null, calendars: false, removed: false })
   const ask = message.meeting
   const asked = JSON.stringify(ask ?? null)
-  useEffect(() => {
-    if (!ask) return
-    let current = true
-    call('GET /api/meeting', { account: accountId, ...ask })
-      .then(({ invite, calendars }) => {
-        if (!current) return
-        setFound((was) => {
-          const removed = was.removed || (Boolean(was.invite?.event) && !invite?.event)
-          return { invite: invite ?? (was.invite?.cancelled ? was.invite : null), calendars, removed }
-        })
-      })
-      .catch(() => {})
-    return () => {
-      current = false
-    }
-    // `asked` is a stable key for `ask`, which is a new object on every message render.
-  }, [asked, accountId, version])
+  // `asked` is a stable key for `ask`, which is a new object on every message render.
+  useCalled('GET /api/meeting', ask ? [{ account: accountId, ...ask }] : null, [asked, accountId, version], ({ invite, calendars }) =>
+    setFound((was) => {
+      const removed = was.removed || (Boolean(was.invite?.event) && !invite?.event)
+      return { invite: invite ?? (was.invite?.cancelled ? was.invite : null), calendars, removed }
+    }),
+  )
   return found
 }
 

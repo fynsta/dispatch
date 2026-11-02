@@ -1,6 +1,7 @@
 import { MailX } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { call, type Bounce } from '../api'
+import { useCalled } from '../useCalled'
 import { phrase, t, tn } from '../i18n'
 import { when } from '../calendar/meetingTimes'
 import { Note } from '../components/Note'
@@ -35,15 +36,7 @@ function reasonFor({ address, action, reason }: Bounce['recipients'][number], ty
 function useInvitation(bounce: Bounce, at?: string) {
   const [invitation, setInvitation] = useState(bounce.invitation)
   const asked = JSON.stringify({ recipients: bounce.recipients.map((r) => ({ address: r.address })), original: { uid: bounce.original?.uid ?? null }, at })
-  useEffect(() => {
-    let current = true
-    call('POST /api/bounce/invitation', JSON.parse(asked))
-      .then((found) => current && setInvitation(found))
-      .catch(() => {})
-    return () => {
-      current = false
-    }
-  }, [asked])
+  useCalled('POST /api/bounce/invitation', [JSON.parse(asked)], [asked], setInvitation)
   return invitation
 }
 

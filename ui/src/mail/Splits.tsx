@@ -1,6 +1,7 @@
 import { Check, Inbox, Pencil, Plus, Search, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { call, type SavedSearch } from '../api'
+import type { SavedSearch } from '../api'
+import { useCalled } from '../useCalled'
 import { Dialog } from '../components/Dialog'
 import { phrase, t, tn } from '../i18n'
 import { shown, titled } from '../keys'
@@ -38,17 +39,11 @@ export function SplitSheet({ inbox, query: start, onSplit, onClose }: SheetProps
   const typed = words.trim()
 
   // Previews the matching inbox mail once typing pauses.
-  useEffect(() => {
-    setFound(null)
-    if (!typed) return
-    let current = true
-    const timer = setTimeout(() => {
-      call('GET /api/messages', { account: inbox.account, q: `${typed} in:inbox` })
-        .then((page) => current && setFound(threadsOf(page.messages)))
-        .catch(() => current && setFound([]))
-    }, 300)
-    return () => ((current = false), clearTimeout(timer))
-  }, [typed, inbox.account])
+  useEffect(() => setFound(null), [typed, inbox.account])
+  useCalled('GET /api/messages', typed ? [{ account: inbox.account, q: `${typed} in:inbox` }] : null, [typed, inbox.account], (page) => setFound(threadsOf(page.messages)), {
+    delay: 300,
+    failed: () => setFound([]),
+  })
 
   const unread = found?.filter((thread) => thread.messages.some((m) => !m.seen)).length ?? 0
   return (

@@ -2,6 +2,7 @@ import { AlignLeft, Cake, Copy, Mail, MapPin, Paperclip, Pencil, Repeat, Trash2,
 import { turns } from '../../../server/contacts/details.ts'
 import { useEffect, useState } from 'react'
 import { call, type Booking, type CalendarEvent, type TaskMail } from '../api'
+import { useCalled } from '../useCalled'
 import { eventStyle, meetingName, msOf, repeatText, whenOf, type Occurrence } from './calendar'
 import { FileLinks } from './EventFiles'
 import { bookingText, type EventActions } from './Events'
@@ -47,24 +48,8 @@ export function EventDetail({ id, renamed, color, version, actions, onClose, onP
     setShown(id)
     if (renamed?.[shown] !== id) (setEvent(null), setError(null), setBooking(null))
   }
-  useEffect(() => {
-    let current = true
-    call('GET /api/event/booking', { id })
-      .then((found) => current && setBooking(found))
-      .catch(() => {})
-    return () => {
-      current = false
-    }
-  }, [id])
-  useEffect(() => {
-    let current = true
-    call('GET /api/event', { id })
-      .then((e) => current && (setEvent(e), setError(null)))
-      .catch((e) => current && setError(e.message))
-    return () => {
-      current = false
-    }
-  }, [id, version])
+  useCalled('GET /api/event/booking', [{ id }], [id], setBooking)
+  useCalled('GET /api/event', [{ id }], [id, version], (e) => (setEvent(e), setError(null)), { failed: (e) => setError(e.message) })
   const invited = event && !event.mine && event.answer && event.writable && !event.cancelled
   const at = event && new Date(msOf(event.start))
   // The user's own entry first.

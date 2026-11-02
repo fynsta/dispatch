@@ -6,6 +6,7 @@ import { CertificateSettings } from './Certificate'
 import { ExportMail } from './ExportMail'
 import { PgpSettings } from './PgpKey'
 import { Choice, Hint, PictureChoice, Switch } from '../components/Controls'
+import { Dialog } from '../components/Dialog'
 import { LANGUAGES, phrase, t, tn, tx } from '../i18n'
 import { composingKey, shown, titled, useKey } from '../keys'
 import { rank } from '../meaning'
@@ -202,88 +203,86 @@ export function SettingsWindow({
   }
 
   return (
-    <div className="scrim" onMouseDown={onClose}>
-      <div className="sheet settings" role="dialog" aria-label={t('Settings')} onMouseDown={(e) => e.stopPropagation()}>
-        <div className="settings-nav" ref={tabs} onKeyDown={onKeyDown}>
-          <div className="settings-title">{t('Settings')}</div>
-          <div className="settings-search">
-            <Search size={15} />
-            <input
-              type="text"
-              role="searchbox"
-              value={query}
-              placeholder={t('Search settings')}
-              aria-label={t('Search settings')}
-              onChange={(e) => setQuery(e.target.value)}
-              onKeyDown={(e) => {
-                if (composingKey(e)) return
-                if (e.key === 'Escape' && query) {
-                  e.nativeEvent.stopPropagation()
-                  setQuery('')
-                } else if (e.key === 'Enter' && found[0]) open(found[0])
-                else if (e.key === 'ArrowDown') {
-                  e.preventDefault()
-                  tabs.current?.querySelector<HTMLElement>('.settings-results button')?.focus()
-                }
-              }}
-            />
-            {query && (
-              <button className="icon" title={t('Clear search')} aria-label={t('Clear search')} onClick={() => setQuery('')}>
-                <X size={13} />
-              </button>
-            )}
-          </div>
-          {/* Only the sections are tabs, not the search field above them or the results that replace them. */}
-          <div className="settings-sections" {...(query.trim() ? { role: 'presentation' } : { role: 'tablist', 'aria-orientation': 'vertical', 'aria-label': t('Settings') })}>
-            {query.trim() ? (
-              <div className="settings-results" role="presentation">
-                {found.length ? (
-                  found.map((entry) => {
-                    const Icon = SECTIONS.find((s) => s.id === entry.section)!.icon
-                    return (
-                      <button key={entry.label} onClick={() => open(entry)}>
-                        <Icon size={15} />
-                        <span>
-                          {t(entry.label)}
-                          <small>{sectionLabel(entry)}</small>
-                        </span>
-                      </button>
-                    )
-                  })
-                ) : (
-                  <p className="muted small">{t('No setting found.')}</p>
-                )}
-              </div>
-            ) : (
-              groups.map(({ heading, sections }) => (
-                <div key={heading ?? ''} role="presentation" className="settings-group">
-                  {heading && <div className="settings-heading" aria-hidden>{t(heading)}</div>}
-                  {sections.map(({ id, label, icon: Icon }) => (
-                    <button
-                      key={id}
-                      id={`settings-${id}`}
-                      role="tab"
-                      aria-selected={id === section}
-                      aria-controls="settings-panel"
-                      tabIndex={id === section ? 0 : -1}
-                      onClick={() => onSection(id)}
-                    >
-                      <Icon size={15} /> {t(label)}
+    <Dialog className="sheet settings" label={t('Settings')} onClose={onClose}>
+      <div className="settings-nav" ref={tabs} onKeyDown={onKeyDown}>
+        <div className="settings-title">{t('Settings')}</div>
+        <div className="settings-search">
+          <Search size={15} />
+          <input
+            type="text"
+            role="searchbox"
+            value={query}
+            placeholder={t('Search settings')}
+            aria-label={t('Search settings')}
+            onChange={(e) => setQuery(e.target.value)}
+            onKeyDown={(e) => {
+              if (composingKey(e)) return
+              if (e.key === 'Escape' && query) {
+                e.nativeEvent.stopPropagation()
+                setQuery('')
+              } else if (e.key === 'Enter' && found[0]) open(found[0])
+              else if (e.key === 'ArrowDown') {
+                e.preventDefault()
+                tabs.current?.querySelector<HTMLElement>('.settings-results button')?.focus()
+              }
+            }}
+          />
+          {query && (
+            <button className="icon" title={t('Clear search')} aria-label={t('Clear search')} onClick={() => setQuery('')}>
+              <X size={13} />
+            </button>
+          )}
+        </div>
+        {/* Only the sections are tabs, not the search field above them or the results that replace them. */}
+        <div className="settings-sections" {...(query.trim() ? { role: 'presentation' } : { role: 'tablist', 'aria-orientation': 'vertical', 'aria-label': t('Settings') })}>
+          {query.trim() ? (
+            <div className="settings-results" role="presentation">
+              {found.length ? (
+                found.map((entry) => {
+                  const Icon = SECTIONS.find((s) => s.id === entry.section)!.icon
+                  return (
+                    <button key={entry.label} onClick={() => open(entry)}>
+                      <Icon size={15} />
+                      <span>
+                        {t(entry.label)}
+                        <small>{sectionLabel(entry)}</small>
+                      </span>
                     </button>
-                  ))}
-                </div>
-              ))
-            )}
-          </div>
+                  )
+                })
+              ) : (
+                <p className="muted small">{t('No setting found.')}</p>
+              )}
+            </div>
+          ) : (
+            groups.map(({ heading, sections }) => (
+              <div key={heading ?? ''} role="presentation" className="settings-group">
+                {heading && <div className="settings-heading" aria-hidden>{t(heading)}</div>}
+                {sections.map(({ id, label, icon: Icon }) => (
+                  <button
+                    key={id}
+                    id={`settings-${id}`}
+                    role="tab"
+                    aria-selected={id === section}
+                    aria-controls="settings-panel"
+                    tabIndex={id === section ? 0 : -1}
+                    onClick={() => onSection(id)}
+                  >
+                    <Icon size={15} /> {t(label)}
+                  </button>
+                ))}
+              </div>
+            ))
+          )}
         </div>
-        <div className="settings-body" id="settings-panel" ref={panel} role="tabpanel" aria-labelledby={`settings-${section}`}>
-          {children}
-        </div>
-        <button className="icon close" onClick={onClose} title={titled(t('Close'), 'Esc')} aria-label={t('Close')}>
-          <X size={16} />
-        </button>
       </div>
-    </div>
+      <div className="settings-body" id="settings-panel" ref={panel} role="tabpanel" aria-labelledby={`settings-${section}`}>
+        {children}
+      </div>
+      <button className="icon close" onClick={onClose} title={titled(t('Close'), 'Esc')} aria-label={t('Close')}>
+        <X size={16} />
+      </button>
+    </Dialog>
   )
 }
 

@@ -1,6 +1,7 @@
 import { CaseSensitive, ChevronDown, ChevronUp, CornerDownRight, Forward, Pencil, Reply, ReplyAll, Send, ShieldCheck, TextSearch, Trash2, X } from 'lucide-react'
 import { Fragment, useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as KeyEvent, type ReactNode, type RefObject } from 'react'
 import { displayName, FEEDS, type Account, type EventDraft, type Invite, type Message, type Person, type Summary, type TaskSuggestion, type VoiceState } from '../api'
+import { useAsked } from '../useCalled'
 import { ConversationAsk } from '../ai/ConversationAsk'
 import { SuggestedTasks } from '../ai/SuggestedTasks'
 import { Avatar } from '../components/Avatar'
@@ -604,13 +605,7 @@ export function Reader({ thread, conversation, account, aliases = [], bodies, im
 /** A shield beside the sender's address when the message's signature is valid; the tooltip names the signer. */
 export function SignedMark({ summary, bodies, version }: { summary: Summary; bodies: Bodies; version?: Props['safetyVersion'] }) {
   const [signed, setSigned] = useState(() => bodies.ready(summary)?.security?.signed)
-  useEffect(() => {
-    let current = true
-    bodies.get(summary).then((m) => current && setSigned(m.security?.signed), () => {})
-    return () => {
-      current = false
-    }
-  }, [summary.id, version])
+  useAsked(() => bodies.get(summary), [summary.id, version], (m) => setSigned(m.security?.signed))
   if (!signed?.ok) return null
   const who = [signed.name, signed.address].filter(Boolean).join(' · ')
   const label = t('Signed by {name}', { name: who })

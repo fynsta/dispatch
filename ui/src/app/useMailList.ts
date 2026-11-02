@@ -7,6 +7,7 @@ import { pickedAfter, threadsOf, type Thread } from '../mail/threads'
 import { useData } from './data'
 import { useView } from './view'
 import { idsOf, newestFirst, oldestFirst, sizeKey } from './shared'
+import { useAsked, useCalled } from '../useCalled'
 
 /** Identifies the list a view and search show, so a message waiting to open can be tied to it. */
 export const listKey = (view: View, search: string) => JSON.stringify([view.account ?? null, view.folder ?? null, view.role ?? null, view.split ?? null, search])
@@ -100,21 +101,13 @@ export function useMailList() {
   // refetched when the list changes or a reply has been sent.
   const [sizes, setSizes] = useState<Record<string, number>>({})
   const [sizesAsked, askSizes] = useState(0)
-  useEffect(() => {
-    const wanted = threads.slice(0, 200).filter((t) => t.accountId !== FEEDS)
-    if (!wanted.length) return
-    let current = true
-    const timer = setTimeout(() => {
-      const conversations = wanted.map((t) => ({ key: sizeKey(t), accountId: t.accountId, folder: t.folder, threadId: t.latest.threadId, ids: idsOf(t.messages) }))
-      call('POST /api/sizes', { conversations })
-        .then((r) => current && setSizes(r.sizes))
-        .catch(() => {})
-    }, 200)
-    return () => {
-      current = false
-      clearTimeout(timer)
-    }
-  }, [threads, sizesAsked])
+  const sized = threads.slice(0, 200).filter((t) => t.accountId !== FEEDS)
+  useAsked(
+    sized.length ? () => call('POST /api/sizes', { conversations: sized.map((t) => ({ key: sizeKey(t), accountId: t.accountId, folder: t.folder, threadId: t.latest.threadId, ids: idsOf(t.messages) })) }) : null,
+    [threads, sizesAsked],
+    (r) => setSizes(r.sizes),
+    { delay: 200 },
+  )
   const found = threads.findIndex((t) => t.messages.some((m) => m.id === selectedId))
   // The selection follows its conversation as mail comes and goes; if that conversation left the list, the index stays where it was.
   const lastIndex = useRef(0)
@@ -287,23 +280,18 @@ export function useMailList() {
   }, [threads, loading])
 
   // Fetches the whole conversation, including replies kept in other folders, for the reader.
-  useEffect(() => {
-    // When refetching the same thread, keep showing the current copy until the new one arrives.
-    setConversation((c) => (c && c.threadId === openThread?.id ? c : null))
-    if (!openThread) return
-    const thread = openThread
-    let current = true
-    call('POST /api/conversation', { accountId: thread.accountId, folder: thread.folder, threadId: thread.latest.threadId, ids: idsOf(thread.messages) })
-      .then((list) => {
-        if (!current) return
-        const missing = thread.messages.filter((m) => !list.some((c) => c.id === m.id || (m.messageId && c.messageId === m.messageId)))
-        setConversation({ threadId: thread.id, messages: [...list, ...missing].sort(oldestFirst) })
-      })
-      .catch(() => {})
-    return () => {
-      current = false
-    }
-  }, [openThread?.id, conversationAsked])
+  // When refetching the same thread, keep showing the current copy until the new one arrives.
+  useEffect(() => setConversation((c) => (c && c.threadId === openThread?.id ? c : null)), [openThread?.id, conversationAsked])
+  const thread = openThread
+  useCalled(
+    'POST /api/conversation',
+    thread ? [{ accountId: thread.accountId, folder: thread.folder, threadId: thread.latest.threadId, ids: idsOf(thread.messages) }] : null,
+    [openThread?.id, conversationAsked],
+    (list) => {
+      const missing = thread!.messages.filter((m) => !list.some((c) => c.id === m.id || (m.messageId && c.messageId === m.messageId)))
+      setConversation({ threadId: thread!.id, messages: [...list, ...missing].sort(oldestFirst) })
+    },
+  )
 
   useEffect(() => {
     if (reading && !openThread) setReading(false)

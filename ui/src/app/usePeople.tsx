@@ -34,6 +34,7 @@ import { useList } from './listing'
 import { useScreen } from './screen'
 import { idsOf, KIND_NAMES } from './shared'
 import { imagesAllowed } from '../mail/reading'
+import { useCalled, useDirectory } from '../useCalled'
 
 /** A company-directory entry as People lists it: no mail with them yet and not a saved contact. */
 const fromDirectory = (p: DirectoryPerson): Correspondent => ({
@@ -144,33 +145,17 @@ export function usePeople({
     setContactFinding(wanted.current !== null)
     wanted.current = null
     setContactIndex(0)
-    let current = true
-    call('GET /api/people')
-      .then((list) => current && setContacts(list))
-      .catch((e) => notify((e as Error).message))
-    call('GET /api/groups')
-      .then((list) => current && setGroups(list))
-      .catch(() => current && setGroups([]))
-    return () => {
-      current = false
-    }
-  }, [inContacts, accountIds, notify])
+  }, [inContacts, accountIds])
+  const listing = inContacts && accountIds ? ([] as []) : null
+  useCalled('GET /api/people', listing, [inContacts, accountIds], setContacts, { failed: (e) => notify(e.message) })
+  useCalled('GET /api/groups', listing, [inContacts, accountIds], setGroups, { failed: () => setGroups([]) })
 
   // Filtering People also queries the directories once typing pauses; entries People doesn't already list are appended.
+  const directoryAsked = inContacts && contactFilter.trim().length >= 2 && addressBooks.some((b) => b.kind === 'ldap') ? contactFilter.trim() : null
   useEffect(() => {
-    const text = contactFilter.trim()
-    if (!inContacts || text.length < 2 || !addressBooks.some((b) => b.kind === 'ldap')) return setDirectory([])
-    let current = true
-    const timer = setTimeout(() => {
-      call('GET /api/directory', { q: text })
-        .then((found) => current && setDirectory(found.map(fromDirectory)))
-        .catch(() => current && setDirectory([]))
-    }, 250)
-    return () => {
-      current = false
-      clearTimeout(timer)
-    }
-  }, [inContacts, contactFilter, addressBooks])
+    if (!directoryAsked) setDirectory([])
+  }, [directoryAsked])
+  useDirectory(directoryAsked, (found) => setDirectory(found.map(fromDirectory)))
 
   const refreshAddressBooks = useCallback(() => {
     call('GET /api/address-books')
@@ -256,16 +241,9 @@ export function usePeople({
   // Cached info shows at once and is refetched whenever someone is shown, since new mail may have arrived or newly
   // granted access may reveal more (`askedAgain`).
   const [askedAgain, setAskedAgain] = useState(0)
-  useEffect(() => {
-    if (!personVisible || !shownAddress) return
-    let current = true
-    call('GET /api/person', { address: shownAddress })
-      .then((info) => current && setPeople((known) => ({ ...known, [shownAddress]: info })))
-      .catch(() => {})
-    return () => {
-      current = false
-    }
-  }, [personVisible, shownAddress, askedAgain])
+  useCalled('GET /api/person', personVisible && shownAddress ? [{ address: shownAddress }] : null, [personVisible, shownAddress, askedAgain], (info) =>
+    setPeople((known) => ({ ...known, [shownAddress!]: info })),
+  )
 
   // Number of people saved more than once; People offers to merge them above its list.
   const [duplicates, setDuplicates] = useState(0)

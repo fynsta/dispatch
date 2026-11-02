@@ -4,6 +4,7 @@ import { attachmentUrl, feedPageIconUrl, type Message, type Person, type Securit
 import { Translation } from '../ai/Translation'
 import { useAppearance, useDarkScheme } from './appearance'
 import type { Bodies } from './bodies'
+import { Ask } from '../components/Confirm'
 import { ContextMenu } from '../components/ContextMenu'
 import { darken } from './dark'
 import type { Command } from '../components/Palette'
@@ -437,43 +438,25 @@ export function sameUrl(a: string, b: string) {
 
 /** Dialog to dismiss a message's warning for good: for this message only, or for all of its sender's mail (`sender` is '' when already trusted). ↵ and Esc keep the warning. */
 export function DismissAsk({ sender, listed, onMessage, onSender, onClose }: { sender: string; listed: boolean; onMessage: () => void; onSender: () => void; onClose: () => void }) {
-  const keep = useRef<HTMLButtonElement>(null)
-  useEffect(() => keep.current?.focus(), [])
-  const then = (act: () => void) => () => (onClose(), act())
   return (
-    <div className="scrim high" onMouseDown={onClose}>
-      <div
-        className="sheet confirm alarm"
-        role="alertdialog"
-        aria-label={t('Dismiss this warning for good?')}
-        onMouseDown={(e) => e.stopPropagation()}
-        onKeyDown={(e) => e.key === 'Escape' && (e.preventDefault(), e.stopPropagation(), onClose())}
-      >
-        <h2>
-          <ShieldAlert size={20} /> {t('Dismiss this warning for good?')}
-        </h2>
-        <p className="muted">
-          {listed
-            ? t('Hide this note for this message. Listed links will still ask before opening.')
-            : sender
+    <Ask
+      className="alarm"
+      icon={<ShieldAlert size={20} />}
+      title={t('Dismiss this warning for good?')}
+      detail={
+        listed
+          ? t('Hide this note for this message. Listed links will still ask before opening.')
+          : sender
             ? t('Only if you know who sent it. Trusting {sender} hides the warnings on all their mail.', { sender })
-            : t('Only if you know who sent it. The warning won’t show again, and the message’s links will open without asking.')}
-        </p>
-        <div className="confirm-actions">
-          <button className="ghost danger" onClick={then(onMessage)}>
-            {t('This message only')}
-          </button>
-          {sender && (
-            <button className="ghost danger" onClick={then(onSender)}>
-              {t('Always trust {sender}', { sender })}
-            </button>
-          )}
-          <button ref={keep} className="primary" onClick={onClose}>
-            {t('Keep warning')} <kbd>↵</kbd>
-          </button>
-        </div>
-      </div>
-    </div>
+            : t('Only if you know who sent it. The warning won’t show again, and the message’s links will open without asking.')
+      }
+      answers={[
+        { label: t('This message only'), danger: true, run: onMessage },
+        ...(sender ? [{ label: t('Always trust {sender}', { sender }), danger: true, run: onSender }] : []),
+        { label: t('Keep warning') },
+      ]}
+      onClose={onClose}
+    />
   )
 }
 
@@ -518,37 +501,17 @@ export function LinkAddress({ url, className }: { url: string; className: string
 
 /** Confirmation before opening a link in a suspicious message: shows where it goes (host large) and why to doubt it. ↵ and Esc don't open; opening needs a click, or Tab then ↵. */
 export function LinkAsk({ url, reasons, onOpen, onClose }: { url: string; reasons: string[]; onOpen?: () => void; onClose: () => void }) {
-  const no = useRef<HTMLButtonElement>(null)
-  useEffect(() => no.current?.focus(), [])
+  const open = () => (onOpen ? onOpen() : void window.open(url, '_blank', 'noreferrer'))
   return (
-    <div className="scrim high" onMouseDown={onClose}>
-      <div
-        className="sheet confirm alarm link-ask"
-        role="alertdialog"
-        aria-label={t('Open this link?')}
-        onMouseDown={(e) => e.stopPropagation()}
-        onKeyDown={(e) => e.key === 'Escape' && (e.preventDefault(), e.stopPropagation(), onClose())}
-      >
-        <h2>
-          <ShieldAlert size={20} /> {t('Open this link?')}
-        </h2>
-        <p className="link-goes">{t('It goes to')}</p>
-        <LinkAddress url={url} className="link-where" />
-        <div className="link-why">
-          {reasons.map((reason) => (
-            <p key={reason}>{reason}</p>
-          ))}
-        </div>
-        <div className="confirm-actions">
-          <button className="ghost danger" onClick={() => { onClose(); if (onOpen) onOpen(); else window.open(url, '_blank', 'noreferrer') }}>
-            {t('Open anyway')}
-          </button>
-          <button ref={no} className="primary" onClick={onClose}>
-            {t('Don’t open')} <kbd>↵</kbd>
-          </button>
-        </div>
+    <Ask className="alarm link-ask" icon={<ShieldAlert size={20} />} title={t('Open this link?')} answers={[{ label: t('Open anyway'), danger: true, run: open }, { label: t('Don’t open') }]} onClose={onClose}>
+      <p className="link-goes">{t('It goes to')}</p>
+      <LinkAddress url={url} className="link-where" />
+      <div className="link-why">
+        {reasons.map((reason) => (
+          <p key={reason}>{reason}</p>
+        ))}
       </div>
-    </div>
+    </Ask>
   )
 }
 

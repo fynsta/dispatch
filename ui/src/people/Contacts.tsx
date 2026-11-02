@@ -1,10 +1,11 @@
 import { ArrowUpRight, Bookmark, Check, Combine, Ellipsis, Search, SquarePen, UserPlus, X } from 'lucide-react'
-import { Fragment, useEffect, useRef, type KeyboardEvent, type MouseEvent, type RefObject } from 'react'
+import { Fragment, useRef, type KeyboardEvent, type MouseEvent, type RefObject } from 'react'
 import { has } from '../../../server/fold.ts'
 import { nextBirthday } from '../../../server/contacts/details.ts'
 import { displayName, type ContactGroup, type Correspondent } from '../api'
 import { locale, t, tn } from '../i18n'
 import { shown as keyShown, titled, useKey } from '../keys'
+import { useListKeys } from '../listKeys'
 import { shortDate } from '../mail/MessageList'
 import { Action } from '../mail/Toolbar'
 import { Avatar } from '../components/Avatar'
@@ -108,15 +109,12 @@ export function Contacts({ contacts, filter, shown, index, field, finding, findK
   const now = new Date()
   const bandFor = (c: Correspondent) => (shown === 'birthdays' ? birthdayBand(c, now) : bandOf(c, order, now))
 
-  useEffect(() => {
-    list.current?.querySelector('[data-selected]')?.scrollIntoView({ block: 'nearest' })
-  }, [index])
+  const move = useListKeys({ count: contacts?.length ?? 0, index, onIndex: onSelect, list })
 
   // In the search field, ↑ and ↓ still move through the list and ↵ opens the selected row.
   const onKey = (e: KeyboardEvent<HTMLInputElement>) => {
-    const step = e.key === 'ArrowDown' ? 1 : e.key === 'ArrowUp' ? -1 : 0
-    if (step && contacts?.length) onSelect(Math.min(Math.max(index + step, 0), contacts.length - 1))
-    else if (e.key === 'Enter' && !e.metaKey && !e.ctrlKey && contacts?.[index]) onOpen(contacts[index])
+    if (move(e)) return true
+    if (e.key === 'Enter' && !e.metaKey && !e.ctrlKey && contacts?.[index]) onOpen(contacts[index])
     else return false
     return true
   }

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import { call, type Booked, type EventDraft, type Flight, type Message, type Summary } from '../api'
+import type { Booked, EventDraft, Flight, Message, Summary } from '../api'
+import { useCalled } from '../useCalled'
 import { locale, t, tx } from '../i18n'
 import { AddToCalendar, at, BookedMail, dayIn, dayOf, said, whenIn } from './Booked'
 import { EventKindIcon } from '../components/EventKindIcon'
@@ -9,16 +10,7 @@ export function useBooked<K extends keyof Booked>(kind: K, message: Message, sum
   const [booked, setBooked] = useState<Booked[K]>((message[kind] ?? []) as Booked[K])
   useEffect(() => setBooked((message[kind] ?? []) as Booked[K]), [message])
   const waiting = booked.some((b) => !b.event)
-  useEffect(() => {
-    if (!version || !waiting) return
-    let current = true
-    call('GET /api/bookings', { account: summary.accountId, folder: summary.folder, uid: String(summary.uid) })
-      .then((found) => current && found[kind]?.length && setBooked(found[kind]))
-      .catch(() => {})
-    return () => {
-      current = false
-    }
-  }, [version])
+  useCalled('GET /api/bookings', version && waiting ? [{ account: summary.accountId, folder: summary.folder, uid: String(summary.uid) }] : null, [version], (found) => found[kind]?.length && setBooked(found[kind]))
   return booked
 }
 

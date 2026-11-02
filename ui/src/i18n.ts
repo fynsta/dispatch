@@ -1,5 +1,6 @@
 import { cloneElement, isValidElement, useSyncExternalStore, type ReactNode } from 'react'
 import { GERMAN } from './locales/de'
+import { store, stored } from './stored'
 
 /**
  * Translation of the app's text into the language picked in Settings → General, or the system's. Text is written in
@@ -13,7 +14,7 @@ export const LANGUAGES: [Language, string][] = [
   ['de', 'Deutsch'],
 ]
 const TABLES: Record<Language, Record<string, string>> = { en: {}, de: GERMAN }
-const STORED = 'dispatch.language'
+const STORED = 'language'
 
 /** The system's language if Dispatch supports it; English otherwise. */
 export function systemLanguage(): Language {
@@ -25,18 +26,14 @@ export function systemLanguage(): Language {
   return 'en'
 }
 
-const stored = (): Language | undefined => {
-  try {
-    const kept = localStorage.getItem(STORED)
-    return kept === 'en' || kept === 'de' ? kept : undefined
-  } catch {
-    return undefined
-  }
+const storedLanguage = (): Language | undefined => {
+  const kept = stored(STORED)
+  return kept === 'en' || kept === 'de' ? kept : undefined
 }
 
 // Also kept in localStorage, so a window shows the right language from its first frame, before the settings load.
-let current: Language = stored() ?? systemLanguage()
-let chosen: Language | 'system' = stored() ?? 'system'
+let current: Language = storedLanguage() ?? systemLanguage()
+let chosen: Language | 'system' = storedLanguage() ?? 'system'
 // Set on the document so screen readers pick the right voice.
 if (typeof document !== 'undefined') document.documentElement.lang = current
 const listeners = new Set<() => void>()
@@ -45,12 +42,7 @@ const listeners = new Set<() => void>()
 export function setLanguage(language: Language | 'system' | undefined) {
   chosen = language && language !== 'system' ? language : 'system'
   const next = chosen === 'system' ? systemLanguage() : chosen
-  try {
-    if (chosen === 'system') localStorage.removeItem(STORED)
-    else localStorage.setItem(STORED, chosen)
-  } catch {
-    // Without storage, the next window uses the language from the settings once loaded.
-  }
+  store(STORED, chosen === 'system' ? undefined : chosen)
   if (next === current) return
   current = next
   document.documentElement.lang = next

@@ -14,6 +14,8 @@ import { fixed, nudgeFor, without, type Nudge } from './nudges'
 import { nudgeKey } from './NudgeAsk'
 import { locale, t, tn } from '../i18n'
 import { composingKey } from '../keys'
+import { stepOf, stepped } from '../listKeys'
+import { useAsked, useCalled } from '../useCalled'
 import { composerLayout } from './composerLayout'
 import { useFind } from './useFind'
 import { useWriteWithAi, type Writing } from './useWriteWithAi'
@@ -370,12 +372,7 @@ export function Composer(props: Props) {
   // The account server's size limit, fetched once there are files; undefined until it answers.
   const hasFiles = draft.attachments.length > 0
   const [largest, setLargest] = useState<{ accountId: string; largest: number | null }>()
-  useEffect(() => {
-    if (!hasFiles) return
-    let stale = false
-    largestOf(draft.accountId).then((l) => !stale && setLargest({ accountId: draft.accountId, largest: l }))
-    return () => void (stale = true)
-  }, [draft.accountId, hasFiles])
+  useAsked(hasFiles ? () => largestOf(draft.accountId) : null, [draft.accountId, hasFiles], (l) => setLargest({ accountId: draft.accountId, largest: l }))
   const serverSaid = largest?.accountId === draft.accountId ? largest.largest : undefined
   const total = filesSize(draft.attachments, draft.text)
   const limit = filesLimit(serverSaid)
@@ -545,33 +542,31 @@ export function Composer(props: Props) {
   const [unencryptable, setUnencryptable] = useState<{ problem: string; missing: string[] } | null>(null)
   const [looked, setLooked] = useState<'looking' | number>(0)
   const lockedTo = encrypting ? [draft.to, draft.cc, draft.bcc].flatMap(recipients).filter(isRecipient).map(addressIn).join(',') : ''
-  useEffect(() => {
-    setUnencryptable(null)
-    if (!lockedTo || looked === 'looking') return
-    let stale = false
-    const timer = setTimeout(() => {
-      call('GET /api/encryption', { account: draft.accountId, addresses: lockedTo })
-        .then(({ problem, missing }) => !stale && setUnencryptable(problem ? { problem, missing } : null))
-        .catch(() => {})
-    }, 300)
-    return () => ((stale = true), clearTimeout(timer))
-  }, [lockedTo, draft.accountId, looked])
+  useEffect(() => setUnencryptable(null), [lockedTo, draft.accountId, looked])
+  useCalled(
+    'GET /api/encryption',
+    lockedTo && looked !== 'looking' ? [{ account: draft.accountId, addresses: lockedTo }] : null,
+    [lockedTo, draft.accountId, looked],
+    ({ problem, missing }) => setUnencryptable(problem ? { problem, missing } : null),
+    { delay: 300 },
+  )
 
   // Shared documents linked in the user's text that some recipients can't open; the server is asked once the links and
   // recipients stop changing (the `files` permission).
   const [closed, setClosed] = useState<ClosedLink[]>([])
   const linked = useMemo(() => [...new Set([...ownText(draft.text).matchAll(/https:\/\/[^\s()<>[\]]+/g)].map((m) => m[0]))].join(' '), [draft.text])
   const everyone = [draft.to, draft.cc, draft.bcc].flatMap(recipients).filter(isRecipient).map(addressIn).join(',')
+  const asksAccess = Boolean(linked && everyone)
   useEffect(() => {
-    if (!linked || !everyone) return setClosed([])
-    let stale = false
-    const timer = setTimeout(() => {
-      call('POST /api/links/access', { account: draft.accountId, links: linked.split(' '), recipients: everyone.split(',') })
-        .then((r) => !stale && setClosed(r.closed))
-        .catch(() => {})
-    }, 800)
-    return () => ((stale = true), clearTimeout(timer))
-  }, [linked, everyone, draft.accountId])
+    if (!asksAccess) setClosed([])
+  }, [asksAccess])
+  useCalled(
+    'POST /api/links/access',
+    asksAccess ? [{ account: draft.accountId, links: linked.split(' '), recipients: everyone.split(',') }] : null,
+    [linked, everyone, draft.accountId],
+    (r) => setClosed(r.closed),
+    { delay: 800 },
+  )
   const closedText = (c: (typeof closed)[number]) => {
     const people = new Intl.ListFormat(locale(), { type: 'conjunction' }).format(c.people)
     return c.name ? t('“{name}” isn’t shared with {people}.', { people, name: c.name }) : t('The document linked to isn’t shared with {people}.', { people })
@@ -744,8 +739,7 @@ export function Composer(props: Props) {
     const now = typedIn(area)
     const offers = offersFor(now)
     if (!offers.length || e.metaKey || e.ctrlKey) return
-    if (e.key === 'ArrowDown') setChoice((i) => (i + 1) % offers.length)
-    else if (e.key === 'ArrowUp') setChoice((i) => (i - 1 + offers.length) % offers.length)
+    if (stepOf(e)) setChoice((i) => stepped(i, stepOf(e), offers.length, { wrap: true }))
     else if (e.key === 'Enter' || e.key === 'Tab') insert(offers[now?.name === typing?.name ? choice : 0] ?? offers[0], now)
     else if (e.key === 'Escape') setTyping(null)
     else return

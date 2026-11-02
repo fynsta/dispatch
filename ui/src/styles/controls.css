@@ -468,22 +468,7 @@
   border-color: var(--line);
 }
 
-/* Making and changing events: the line that reads a new one, the editor, and what the event view and the grid add. */
-.quick-event-read {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--s2) var(--s4);
-}
-
-.quick-event-read .quick-event-what {
-  font-weight: 600;
-}
-
-.quick-event-read svg {
-  vertical-align: -2px;
-}
-
+/* Making and changing events: the editor, and what the event view and the grid add. */
 .sheet.event-editor {
   --event: var(--accent);
   width: min(520px, 92vw);

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { call, type GroupAddress, type Person } from '../api'
+import { useAsked } from '../useCalled'
 import { t } from '../i18n'
 
 // Cache of the server's known group addresses (see groups.js), keyed by address. Refetched after ten minutes or on
@@ -27,14 +28,10 @@ export function loadGroupAddresses() {
 /** The known group addresses by address; empty until loaded. */
 export function useGroupAddresses() {
   const [groups, setGroups] = useState<Map<string, GroupAddress>>(new Map())
+  useAsked(loadGroupAddresses, [], setGroups)
   useEffect(() => {
-    let current = true
-    loadGroupAddresses().then((found) => current && setGroups(found))
     hearing.add(setGroups)
-    return () => {
-      current = false
-      hearing.delete(setGroups)
-    }
+    return () => void hearing.delete(setGroups)
   }, [])
   return groups
 }

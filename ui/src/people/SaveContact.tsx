@@ -1,4 +1,5 @@
 import { useEffect, useRef, type KeyboardEvent } from 'react'
+import { Dialog } from '../components/Dialog'
 import { AllowAccess } from '../settings/Access'
 import type { Account } from '../api'
 import { t } from '../i18n'
@@ -8,8 +9,8 @@ import { t } from '../i18n'
  * signs in to Google or Microsoft again to grant `save-contacts`, then the contact is saved. Esc closes it.
  */
 export function SaveContactAccess({ account, name, error, onAllowed, onClose }: { account: Account; name: string; error: string; onAllowed: () => void; onClose: () => void }) {
-  const sheet = useRef<HTMLDivElement>(null)
-  useEffect(() => sheet.current?.querySelector<HTMLButtonElement>('button.primary')?.focus(), [])
+  const why = useRef<HTMLParagraphElement>(null)
+  useEffect(() => why.current?.parentElement?.querySelector<HTMLButtonElement>('button.primary')?.focus(), [])
 
   function onKeyDown(e: KeyboardEvent) {
     if (e.key !== 'Escape') return
@@ -19,17 +20,17 @@ export function SaveContactAccess({ account, name, error, onAllowed, onClose }: 
   }
 
   return (
-    <div className="scrim high" onMouseDown={onClose}>
-      <div ref={sheet} className="sheet confirm" role="dialog" aria-label={t('Save {name} to contacts', { name })} onMouseDown={(e) => e.stopPropagation()} onKeyDown={onKeyDown}>
-        <h2>{t('Save {name} to contacts', { name })}</h2>
-        <p className="muted">{error}</p>
-        <AllowAccess account={account} permission="save-contacts" onAllowed={onAllowed} />
-        <div className="confirm-actions">
-          <button className="ghost" onClick={onClose}>
-            {t('Not now')} <kbd>Esc</kbd>
-          </button>
-        </div>
+    <Dialog high className="sheet confirm" label={t('Save {name} to contacts', { name })} onClose={onClose} onKeyDown={onKeyDown}>
+      <h2>{t('Save {name} to contacts', { name })}</h2>
+      <p ref={why} className="muted">
+        {error}
+      </p>
+      <AllowAccess account={account} permission="save-contacts" onAllowed={onAllowed} />
+      <div className="confirm-actions">
+        <button className="ghost" onClick={onClose}>
+          {t('Not now')} <kbd>Esc</kbd>
+        </button>
       </div>
-    </div>
+    </Dialog>
   )
 }

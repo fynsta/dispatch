@@ -3,6 +3,7 @@ import { Fragment, useEffect, useId, useRef, useState } from 'react'
 import { call, type Contact, type SavedSearch } from '../api'
 import { phrase, t } from '../i18n'
 import { composingKey, titled } from '../keys'
+import { useListKeys } from '../listKeys'
 import { completions, recentOf, suggested, wantsPeople, type Completion } from './searches'
 
 type Props = {
@@ -61,6 +62,7 @@ export function SearchField({ text, onText, asking, placeholder, searches, recen
         ]
       : []
   const picked = items[at]
+  const move = useListKeys({ count: items.length, index: at, onIndex: setAt, wrap: true, field: true })
   const type = (value: string) => (setAt(-1), onText(value))
   /** A completion is put into the field (which keeps focus for further typing); a search is run. */
   function choose(item: Item) {
@@ -106,10 +108,7 @@ export function SearchField({ text, onText, asking, placeholder, searches, recen
             if (completion) (e.preventDefault(), choose(completion))
             return
           }
-          if (!items.length || (e.key !== 'ArrowDown' && e.key !== 'ArrowUp')) return
-          e.preventDefault()
-          const by = e.key === 'ArrowDown' ? 1 : -1
-          setAt((i) => (i + by < -1 ? items.length - 1 : i + by >= items.length ? -1 : i + by))
+          if (move(e)) e.preventDefault()
         }}
         placeholder={placeholder}
       />
