@@ -6,7 +6,7 @@ import MimeNode from 'nodemailer/lib/mime-node'
 import SMTPConnection from 'nodemailer/lib/smtp-connection'
 import { getSecret } from '../secrets.ts'
 import { pgpIdentity, smimeIdentity } from '../trust/own-keys.ts'
-import { needsAccess, sendGmail } from '../accounts/apis.ts'
+import { graphToken, needsAccess, sendGmail } from '../accounts/apis.ts'
 import { messageIdFor } from './addresses.ts'
 import { htmlToText, isFormatted, messageHtml, plainOf } from './format.ts'
 import { GRAPH_SEND_SCOPE, SHARED_SEND_SCOPE, sendMime } from '../accounts/graph.ts'
@@ -14,7 +14,6 @@ import { sender } from '../accounts/identities.ts'
 import { encryptionTo } from '../trust/keys.ts'
 import * as log from '../log.ts'
 import { isLocal, saveToSent } from './mail.ts'
-import { accessToken } from '../accounts/oauth.ts'
 import * as pgp from '../trust/pgp.ts'
 import { coverNote, protect } from '../trust/protect.ts'
 import { sendRefused } from '../accounts/shared.ts'
@@ -276,9 +275,7 @@ export async function send(account: MailAccount, draft: Outgoing): Promise<Refus
 export async function deliver(account: MailAccount, raw: Buffer,{ from, recipients, inReplyTo, toSent = true, bcc }: { from: string; recipients: string[]; inReplyTo?: string; toSent?: boolean; bcc?: string }): Promise<Refused | void> {
   if (account.kind === 'microsoft' && account.via) {
     // A shared mailbox sends as itself through the account it was added through, and keeps the copy in its own Sent Items.
-    const token = await accessToken(account, SHARED_SEND_SCOPE).catch((error) => {
-      throw /AADSTS\d+/.test(error.message) ? needsAccess('microsoft', `Microsoft hasn’t allowed Dispatch to send from shared mailboxes such as ${account.email}.`, 'shared') : error
-    })
+    const token = await graphToken(account, SHARED_SEND_SCOPE, () => needsAccess('microsoft', `Microsoft hasn’t allowed Dispatch to send from shared mailboxes such as ${account.email}.`, 'shared'))
     try {
       await sendMime(token, raw, account.email)
       sendRefused(account, false)
@@ -300,10 +297,8 @@ export async function deliver(account: MailAccount, raw: Buffer,{ from, recipien
     return log.info('send: sent', { account: account.id, via: 'graph', shared: true, onBehalf: true, recipients: recipients.length })
   }
   if (account.kind === 'microsoft') {
-    const token = await accessToken(account, GRAPH_SEND_SCOPE).catch((error) => {
-      // AADSTS65001 and similar: the organization's admin approved reading mail but not sending it.
-      throw /AADSTS\d+/.test(error.message) ? needsAccess('microsoft', phrase('Microsoft hasn’t allowed Dispatch to send from this account. Its settings in Dispatch ask again.'), 'send') : error
-    })
+    // Refused when the organization's admin approved reading mail but not sending it.
+    const token = await graphToken(account, GRAPH_SEND_SCOPE, () => needsAccess('microsoft', phrase('Microsoft hasn’t allowed Dispatch to send from this account. Its settings in Dispatch ask again.'), 'send'))
     await sendMime(token, raw)
     return log.info('send: sent', { account: account.id, via: 'graph', recipients: recipients.length })
   }

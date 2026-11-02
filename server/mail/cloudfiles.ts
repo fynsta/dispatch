@@ -4,7 +4,7 @@
  * only to files Dispatch created. The link works for anyone who has it, or only for the organisation's members where
  * the organisation disallows public links (`scope`).
  */
-import { needsAccess } from '../accounts/apis.ts'
+import { graphToken, needsAccess } from '../accounts/apis.ts'
 import { domainOf } from './addresses.ts'
 import { isPersonalMicrosoft } from '../accounts/discover.ts'
 import { UPLOAD_SCOPE } from '../accounts/graph.ts'
@@ -81,10 +81,7 @@ async function toDrive(account: Account, { filename, contentType, content }: Fil
 
 /** Uploads to OneDrive's Dispatch folder (the path creates it if missing); a name clash gets a renamed file. */
 async function toOneDrive(account: Account, { filename, content }: File): Promise<import('../api/compose.js').Shared> {
-  const token = await accessToken(account, UPLOAD_SCOPE).catch((error: Error) => {
-    if (/AADSTS\d+/.test(error.message)) throw needsAccess('microsoft', NO_ONEDRIVE, 'uploads')
-    throw error
-  })
+  const token = await graphToken(account, UPLOAD_SCOPE, () => needsAccess('microsoft', NO_ONEDRIVE, 'uploads'))
   const ask = (path: string, body: unknown) =>
     fetch(`${GRAPH}${path}`, { method: 'POST', headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' }, body: JSON.stringify(body) }).then((r) =>
       answered(r, 'OneDrive'),
