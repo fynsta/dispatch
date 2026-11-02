@@ -7,6 +7,9 @@
   "license": "AGPL-3.0-or-later",
   "type": "module",
   "main": "main.ts",
+  "bin": {
+    "dispatch": "server/cli.ts"
+  },
   "scripts": {
     "backend": "DISPATCH_HEADLESS=1 electron .",
     "dev": "vite",

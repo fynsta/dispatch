@@ -31,9 +31,9 @@ export function accelerator(key: string | undefined) {
  * On a Mac the settings are in the app menu; elsewhere, in File, with Quit, and About is in Help.
  *
  * `show` sends the window in front a command, `openWindow` opens another, `zoomBy` zooms every window, and `updates()` is
- * how Dispatch updates itself, where it does.
+ * how Dispatch updates itself, where it does; `installCommand` links the `dispatch` command into the user's PATH, where it can.
  */
-export function menuBar({ show, openWindow, zoomBy, updates }: { show: (event: import('../server/events.js').ServerEvent) => void; openWindow: (options: { link?: string }) => import('electron').BrowserWindow; zoomBy: (by: number) => void; updates: () => import('../server/api/desktop.js').Abilities['updates'] }) {
+export function menuBar({ show, openWindow, zoomBy, updates, installCommand }: { installCommand?: () => unknown; show: (event: import('../server/events.js').ServerEvent) => void; openWindow: (options: { link?: string }) => import('electron').BrowserWindow; zoomBy: (by: number) => void; updates: () => import('../server/api/desktop.js').Abilities['updates'] }) {
   let keys = keymap({}, mac)
 
   function set() {
@@ -160,6 +160,7 @@ export function menuBar({ show, openWindow, zoomBy, updates }: { show: (event: i
           submenu: [
             command(t('Keyboard Shortcuts'), 'shortcuts'),
             command(t('Report a Bug…'), 'report-bug'),
+            ...(installCommand ? [{ label: t('Install Command Line Tool…'), click: () => installCommand() }] : []),
             ...(updates() ? [{ label: t('Check for Updates…'), click: () => updates()?.check({ manual: true }) }] : []),
             ...(mac ? [] : [separator, command(t('About {name}', { name: app.name }), 'about')]),
           ],

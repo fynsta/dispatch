@@ -3,7 +3,7 @@ import { vi } from 'vitest'
 
 // Electron as main.ts uses it: windows, notifications and the app, recorded so tests can look at them and click them.
 export const fake = (() => {
-  const fake = { broadcast: vi.fn(), tell: vi.fn(), toWindow: vi.fn(), move: vi.fn(async () => []), mailAction: vi.fn(async () => {}), snoozeReminder: vi.fn(), taskAction: vi.fn(async () => {}), shell: { openExternal: vi.fn() }, nativeTheme: { shouldUseDarkColors: false, themeSource: 'system' } }
+  const fake = { broadcast: vi.fn(), tell: vi.fn(), toWindow: vi.fn(), move: vi.fn(async () => []), mailAction: vi.fn(async () => {}), snoozeReminder: vi.fn(), taskAction: vi.fn(async () => {}), shell: { openExternal: vi.fn() }, dialog: { showMessageBox: vi.fn(async () => ({ response: 0 })), showErrorBox: vi.fn() }, nativeTheme: { shouldUseDarkColors: false, themeSource: 'system' } }
   // The mocked module keeps these objects across fresh imports of main.ts, so they are cleared rather than replaced.
   fake.app = {
     setName: vi.fn(),
@@ -17,6 +17,7 @@ export const fake = (() => {
     setAppUserModelId: vi.fn(),
     requestSingleInstanceLock: vi.fn(() => true),
     getPath: vi.fn(() => fake.appData),
+    getAppPath: vi.fn(() => '/Applications/Dispatch.app/Contents/Resources/app'),
     isPackaged: true,
     isDefaultProtocolClient: vi.fn(() => false),
     setAsDefaultProtocolClient: vi.fn(() => true),
@@ -163,7 +164,7 @@ vi.mock('electron', () => {
   const nativeImage = { createFromPath: (path) => image(path), createFromBitmap: (pixels, size) => ({ pixels, ...size }) }
   // Where Linux keeps the key secrets are encrypted with: a keyring, or none ('basic_text').
   const safeStorage = { getSelectedStorageBackend: () => fake.keyring, setUsePlainTextEncryption: (on) => (fake.plainText = on) }
-  return { app: fake.app, BrowserWindow, Menu: fake.Menu, nativeImage, Notification, nativeTheme: fake.nativeTheme, powerMonitor, safeStorage, session: fake.session, shell: fake.shell, systemPreferences: fake.systemPreferences, Tray }
+  return { app: fake.app, BrowserWindow, Menu: fake.Menu, nativeImage, Notification, dialog: fake.dialog, nativeTheme: fake.nativeTheme, powerMonitor, safeStorage, session: fake.session, shell: fake.shell, systemPreferences: fake.systemPreferences, Tray }
 })
 vi.mock('../desktop/server.ts', () => ({ startServerProcess: fake.startServer }))
 // Notifications' icons, which a page of no window draws: each says what it would draw.

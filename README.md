@@ -137,6 +137,11 @@ how many messages and events it found, and the searches it kept (`TRACE ai:` lin
 DISPATCH_DEBUG=imap,smtp ~/Applications/Dispatch.app/Contents/MacOS/Dispatch
 ```
 
+The `dispatch` command (`server/cli.ts`, `bin` in package.json) is plain Node, run as it is: `npm link` puts your checkout's
+on the PATH, and Help → Install Command Line Tool links the installed app's. It finds the running app by `cli.json` in the
+data folder, which a headless backend writes with `DISPATCH_CLI=1`, or by `DISPATCH_URL` and `DISPATCH_TOKEN`, so
+`DISPATCH_URL=http://localhost:4517 DISPATCH_TOKEN=… dispatch unread` also drives a standalone server.
+
 ## Test
 
 ```bash

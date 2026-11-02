@@ -105,6 +105,9 @@ The rest of the top of `server/`, by what it is for:
 
 - `link.ts` (with `routes/link.ts` and `routes/later.ts`): this Mac linked to a Dispatch server of its own, which runs
   the snoozes, sends and reminders while the Mac sleeps; `sealing.ts` keeps that server's secrets.
+- `cli.ts`: the `dispatch` command for terminals and scripts, one dependency-free script that asks the server the routes
+  the window uses; the app writes where the server is to cli.json (`desktop/cli.ts`, which also links the command into the
+  user's PATH from Help).
 - On the Mac: `handoff.ts` (Handoff), `spotlight.ts` (mail in Spotlight), `shortcuts.ts` (what Shortcuts actions
   read), `reminding.ts` (events' reminders), `notifications.ts` and `notified.ts` (which mail notifies, and taking
   those notifications back), `tones.ts` (their sounds, made by `scripts/tones.mjs` into `ui/public/sounds`), `updates.ts` (updating on Windows and Linux), `report.ts` (Report a Bug).

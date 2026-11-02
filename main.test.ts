@@ -1,10 +1,14 @@
 // The Mac app: starting, links, spelling, notifications of mail, events and tasks, Shortcuts, Spotlight and Handoff, mail
 // links, printing, the menu bar, Quick Look, drafts' windows, alerts, the microphone, Windows and Linux, and updating.
 import { account, message, item, buttons, launch, fake, platform } from './test/main-app.ts'
+import { installCli } from './desktop/cli.ts'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+
+// The command is linked into the folders of the user's own, which no test may touch.
+vi.mock('./desktop/cli.ts', async (original) => ({ ...(await original<typeof import('./desktop/cli.ts')>()), installCli: vi.fn() }))
 
 describe('starting', () => {
   it('starts the server on any free port and opens a window on it', async () => {
@@ -532,6 +536,24 @@ describe('Shortcuts, Spotlight and Handoff', () => {
     expect(existsSync(file())).toBe(false)
   })
 
+  it('tells the command line where the server is, with the window’s token, until it quits, and writes none headless', async () => {
+    const cli = join(data, 'cli.json')
+    await launch()
+    expect(JSON.parse(readFileSync(cli, 'utf8'))).toEqual({ url: 'http://127.0.0.1:5555', token: 't', written: expect.any(Number) })
+    fake.appHandlers['will-quit']({ preventDefault() {} })
+    expect(existsSync(cli)).toBe(false)
+    await launch({ headless: true })
+    expect(existsSync(cli)).toBe(false)
+  })
+
+  it('links the command into the PATH from Help, and says where it went and what is left to do', async () => {
+    vi.mocked(installCli).mockReturnValue({ link: '/home/me/.local/bin/dispatch', dir: '/home/me/.local/bin', onPath: false })
+    await launch()
+    fake.menu.template.flatMap((menu) => menu.submenu ?? []).find((i) => i.label === 'Install Command Line Tool…').click()
+    await vi.waitFor(() => expect(fake.dialog.showMessageBox).toHaveBeenCalled())
+    expect(fake.dialog.showMessageBox.mock.calls[0][0]).toMatchObject({ message: 'The dispatch command is installed in /home/me/.local/bin.', detail: '/home/me/.local/bin is not on your PATH. Add it to run dispatch in a terminal.' })
+  })
+
   it('opens a message found in Spotlight, and a conversation handed off from another Mac', async () => {
     await launch()
     const event = { preventDefault: vi.fn() }
@@ -829,7 +851,7 @@ describe('the menu bar', () => {
 
   it('leaves its keys to the window, which saw them first: C typed in the composer stays a letter', async () => {
     await launch()
-    for (const [label, item] of Object.entries(items())) if (label !== 'Refresh') item.click(null, fake.windows[0], { triggeredByAccelerator: true })
+    for (const [label, item] of Object.entries(items())) if (label !== 'Refresh' && label !== 'Install Command Line Tool…') item.click(null, fake.windows[0], { triggeredByAccelerator: true })
     expect(fake.tell).not.toHaveBeenCalled()
   })
 

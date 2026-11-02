@@ -1,7 +1,7 @@
 import { app, BrowserWindow, dialog, Menu, nativeImage, nativeTheme, safeStorage, session, shell, systemPreferences, Tray } from 'electron'
 import { randomUUID } from 'node:crypto'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { homedir, tmpdir } from 'node:os'
 import { basename, dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { settings } from './server/settings.ts'
@@ -10,6 +10,7 @@ import { safeName } from './server/mail/save-files.ts'
 import { createUpdates } from './server/updates.ts'
 import { setLanguage, t } from './server/words.ts'
 import { passwordStore } from './desktop/keyring.ts'
+import { forgetCli, installCli, tellCli } from './desktop/cli.ts'
 import { menuBar } from './desktop/menu.ts'
 import { notifier } from './desktop/notify.ts'
 import { pdf, print, printToFolder } from './desktop/print.ts'
@@ -33,7 +34,7 @@ let server: import('./server/events.js').Senders & Record<string, any>
 // A link that launched Dispatch comes before the server is up, and is opened once it is.
 let launchedBy: import('./server/events.js').ServerEvent | null = null
 const { notify, withdraw, remind, remindTask, tasksDue, alert } = notifier({ show, server: () => server, open: openFromMail })
-const menu = menuBar({ show, openWindow, zoomBy, updates: () => updates })
+const menu = menuBar({ show, openWindow, zoomBy, updates: () => updates, installCommand: windows ? undefined : installCommand })
 
 // Dispatch is offered for mail links by the CFBundleURLTypes that scripts/package.sh writes, and on Windows and Linux
 // by what its installer registers (package.json's `build`); it becomes the default only when asked to, from ⌘K, since
@@ -415,6 +416,26 @@ function forgetShortcuts() {
   } catch {}
 }
 
+// The `dispatch` command (server/cli.ts) finds the server by cli.json in the data folder, written while Dispatch runs; a
+// headless backend writes it only where DISPATCH_CLI says, as it shares the app's data folder.
+const cliToken = () => new URL(server.url).searchParams.get('token') as string
+function tellCommand() {
+  try {
+    tellCli(app.getPath('userData'), origin, cliToken())
+  } catch (error) {
+    console.warn('The command line: could not write cli.json', error)
+  }
+}
+/** Links the command into the user's PATH, from the menu, and says where it went. */
+async function installCommand() {
+  try {
+    const { link, dir, onPath } = installCli(join(app.getAppPath(), 'server', 'cli.ts'), { home: homedir(), path: process.env.PATH })
+    await dialog.showMessageBox({ type: 'info', message: t('The dispatch command is installed in {folder}.', { folder: dir }), detail: onPath ? link : t('{folder} is not on your PATH. Add it to run dispatch in a terminal.', { folder: dir }) })
+  } catch (error) {
+    dialog.showErrorBox(t('The dispatch command could not be installed.'), (error as Error).message)
+  }
+}
+
 // Quick Look's files go; what was sent in Undo's seconds goes now, rather than when Dispatch opens again; and it logs out
 // of the mail servers before it goes, for at most three seconds, as they count a connection only cut off against the
 // account a while longer (Gmail allows 15, for every app). Sending has fifteen: one cut off is in Drafts at the next start.
@@ -422,6 +443,7 @@ let loggedOut = false
 app.on('will-quit', (event) => {
   if (previews) rmSync(previews, { recursive: true, force: true })
   forgetShortcuts()
+  if (server) forgetCli(app.getPath('userData'), cliToken())
   if (loggedOut || !server) return
   event.preventDefault()
   loggedOut = true
@@ -503,6 +525,7 @@ app.whenReady().then(async () => {
   hearOnlyHere()
   showPictures()
   if (mac && (!headless || process.env.DISPATCH_SHORTCUTS === '1')) tellShortcuts()
+  if (!headless || process.env.DISPATCH_CLI === '1') tellCommand()
   if (headless) {
     // The address without its token, which nothing prints: whoever starts it gives one in DISPATCH_TOKEN to open it with.
     console.log(`Dispatch backend ready: ${new URL(server.url).origin}/`)

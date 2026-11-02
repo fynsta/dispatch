@@ -91,6 +91,11 @@ export const GERMAN = {
   'Keyboard Shortcuts': 'Tastaturkurzbefehle',
   'Check for Updates…': 'Nach Updates suchen …',
   'Report a Bug…': 'Fehler melden …',
+  'Install Command Line Tool…': 'Befehlszeilenwerkzeug installieren …',
+  'The dispatch command is installed in {folder}.': 'Der Befehl dispatch ist in {folder} installiert.',
+  '{folder} is not on your PATH. Add it to run dispatch in a terminal.': '{folder} liegt nicht im PATH. Füge den Ordner hinzu, um dispatch im Terminal zu verwenden.',
+  'The dispatch command could not be installed.': 'Der Befehl dispatch konnte nicht installiert werden.',
+  '{link} exists and is not a link, so it was left alone.': '{link} existiert und ist kein Link, deshalb wurde es nicht angetastet.',
   // main.ts: the standard menus, whose labels Electron gives in English only.
   'About {name}': 'Über {name}',
   Services: 'Dienste',
