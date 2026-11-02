@@ -1,5 +1,5 @@
 // People's panel for someone: their meetings, coming and past, above their conversations, which leave out the mail
-// about a meeting (Anna's invitation); and their groups at the foot, after the files.
+// about a meeting (Anna's invitation); and their groups and where they are saved at the foot, after the files.
 async ({ sleep, $, say, press, keydown, shot }) => {
   const seen = []
   const panel = () => $('aside.person')
@@ -17,12 +17,12 @@ async ({ sleep, $, say, press, keydown, shot }) => {
   seen.push(`sections: ${texts(':scope > section > h3').join(' | ')}`)
   seen.push(`meetings: ${texts('.person-event').join(' | ')}`)
   seen.push(`conversations: ${[...panel().querySelectorAll('section')].find((s) => /Conversations/.test(s.querySelector('h3')?.textContent))?.querySelectorAll('.entry .title').length} · ${texts('.entry:not(.person-event):not(.attached) .title').join(' | ')}`)
-  seen.push(`groups: ${texts('.person-chip').join(' | ')}`)
+  seen.push(`groups: ${texts('.person-chip').join(' | ')} · last: ${panel().lastElementChild.textContent.trim()}`)
   await say('Meetings with Anna above the conversations; her invitation isn’t among them', 2400)
   await shot('people-meetings')
   panel().scrollTop = panel().scrollHeight
   await sleep(600)
-  await say('Groups at the foot', 1600)
+  await say('Groups and where she is saved at the foot', 1600)
   await shot('people-meetings-foot')
   await say('')
   return seen

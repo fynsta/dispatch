@@ -74,7 +74,7 @@ type Props = {
   /** Edit contact, for a saved one; and the form, in place of what the panel shows, while it is edited. */
   onEdit?: () => void
   editor?: ReactNode
-  /** What People shows of them besides: above their conversations, their meetings and where they are saved; `after` their files, their groups. */
+  /** What People shows of them besides: above their conversations, their meetings; `after` their files, their groups and where they are saved. */
   children?: ReactNode
   after?: ReactNode
 }

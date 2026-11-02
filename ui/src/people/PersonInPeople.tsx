@@ -6,7 +6,7 @@ import { locale, t } from '../i18n'
 
 /**
  * What People's panel shows of someone above their conversations besides what the reader's does: their meetings in the
- * calendars, those coming and those past, and where their contact is kept, or a card to save them.
+ * calendars, those coming and those past, and a card to save them where they aren't saved.
  */
 export function PersonInPeople({ info, calendars, onEvent, onSave }: {
   info: PersonInfo
@@ -41,48 +41,52 @@ export function PersonInPeople({ info, calendars, onEvent, onSave }: {
           {past.map((o) => meeting(o, true))}
         </section>
       )}
-      {info.savedIn ? (
-        <p className="person-saved-in muted small">
-          <Bookmark size={12} /> {t('Saved in {place}', { place: info.savedIn })}
-        </p>
-      ) : (
-        onSave &&
-        !info.saved && (
-          <div className="person-unsaved">
-            <span>{t('{name} isn’t among your contacts.', { name: first })}</span>
-            <button onClick={onSave}>
-              <Bookmark size={14} /> {t('Save')}
-            </button>
-          </div>
-        )
+      {!info.savedIn && onSave && !info.saved && (
+        <div className="person-unsaved">
+          <span>{t('{name} isn’t among your contacts.', { name: first })}</span>
+          <button onClick={onSave}>
+            <Bookmark size={14} /> {t('Save')}
+          </button>
+        </div>
       )}
     </>
   )
 }
 
-/** The contact groups someone is in, at the foot of People's panel, and Add to group where groups can be kept. */
-export function PersonGroups({ info, groups, onGroup, onAddToGroup }: {
+/**
+ * The foot of People's panel: the contact groups someone is in, with Add to group where groups can be kept, and where
+ * their contact is kept.
+ */
+export function PersonFoot({ info, groups, onGroup, onAddToGroup }: {
   info: PersonInfo
   groups: ContactGroup[]
   onGroup: (group: ContactGroup) => void
   onAddToGroup?: () => void
 }) {
-  if (!groups.length && !(info.saved && onAddToGroup)) return null
   return (
-    <section className="person-groups">
-      <h3>{t('Groups')}</h3>
-      <div className="person-chips">
-        {groups.map((g) => (
-          <button key={g.id} className="person-chip" title={g.where} onClick={() => onGroup(g)}>
-            <Hash size={13} /> {g.name}
-          </button>
-        ))}
-        {onAddToGroup && (
-          <button className="person-chip person-chip-add" onClick={onAddToGroup}>
-            <Plus size={13} /> {t('Add to group')}
-          </button>
-        )}
-      </div>
-    </section>
+    <>
+      {(groups.length > 0 || (info.saved && onAddToGroup)) && (
+        <section className="person-groups">
+          <h3>{t('Groups')}</h3>
+          <div className="person-chips">
+            {groups.map((g) => (
+              <button key={g.id} className="person-chip" title={g.where} onClick={() => onGroup(g)}>
+                <Hash size={13} /> {g.name}
+              </button>
+            ))}
+            {onAddToGroup && (
+              <button className="person-chip person-chip-add" onClick={onAddToGroup}>
+                <Plus size={13} /> {t('Add to group')}
+              </button>
+            )}
+          </div>
+        </section>
+      )}
+      {info.savedIn && (
+        <p className="person-saved-in muted small">
+          <Bookmark size={12} /> {t('Saved in {place}', { place: info.savedIn })}
+        </p>
+      )}
+    </>
   )
 }

@@ -10,7 +10,7 @@ import { Contacts, withAll } from '../people/Contacts'
 import { PersonPanel } from '../people/PersonPanel'
 import { PeoplePicked } from '../people/PeoplePicked'
 import { EditContact } from '../people/EditContact'
-import { PersonGroups, PersonInPeople } from '../people/PersonInPeople'
+import { PersonFoot, PersonInPeople } from '../people/PersonInPeople'
 import { msOf } from '../calendar/calendar'
 import { ZonesProvider } from '../calendar/zones'
 import { Reader } from '../mail/Reader'
@@ -538,7 +538,7 @@ function sidePanels(scope: AppLayoutScope) {
             after={
               inContacts &&
               people.personInfo && (
-                <PersonGroups
+                <PersonFoot
                   info={people.personInfo}
                   groups={(people.groups ?? []).filter((g) => g.members.some((m) => m.address === people.personInfo!.address || people.personInfo!.addresses.includes(m.address)))}
                   onGroup={(g) => people.showContacts('groups', g.id)}
