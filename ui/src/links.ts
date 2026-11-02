@@ -1,9 +1,9 @@
-import { CONTACTS, type Account, type EventDraft, type Folder, type Identity } from './api'
+import { CONTACTS, FEEDS, type Account, type EventDraft, type Folder, type Identity } from './api'
 import { addDays, dayKey, startOfDay, type Mode } from './calendar/calendar'
 import { ROLE_NAMES, roleName } from './mail/folders'
 import { t } from './i18n'
 import { parseMailto, type MailLink } from './compose/mailto'
-import type { View } from './mail/Sidebar'
+import { TOGETHER, type View } from './mail/Sidebar'
 import { TASK_MODES, type TaskMode } from './tasks/tasks'
 
 /**
@@ -13,6 +13,7 @@ import { TASK_MODES, type TaskMode } from './tasks/tasks'
  *   dispatch://open?account=…&folder=…                           an inbox or folder; without either, every inbox
  *   dispatch://message?id=…&account=…                            the conversation of the message with that Message-ID
  *   dispatch://people                                            People
+ *   dispatch://feeds                                             Feeds
  *   dispatch://calendar?date=…&view=…                            the calendar, at a day (today without one): day, week, month or agenda
  *   dispatch://event?title=…&start=…&end=…&location=…&notes=…    the editor, with a new event filled in
  *   dispatch://tasks?view=…                                      Tasks: today, upcoming, anytime, lists, starred or done (today without one)
@@ -25,6 +26,7 @@ export type AppLink =
   | { action: 'open'; account: string; folder: string }
   | { action: 'message'; id: string; account: string }
   | { action: 'people' }
+  | { action: 'feeds' }
   | { action: 'calendar'; date: Date | null; view: Mode | null }
   | { action: 'event'; draft: Partial<EventDraft> }
   | { action: 'tasks'; view: TaskMode | null }
@@ -80,6 +82,7 @@ export function parseLink(url: string): AppLink | null {
     return id ? { action: 'message', id: `<${id}>`, account } : null
   }
   if (action.toLowerCase() === 'people') return { action: 'people' }
+  if (action.toLowerCase() === 'feeds') return { action: 'feeds' }
   if (action.toLowerCase() === 'calendar') {
     const view = params.get('view')?.toLowerCase()
     return { action: 'calendar', date: dayOf(params.get('date') ?? ''), view: view === 'day' || view === 'week' || view === 'month' || view === 'agenda' ? view : null }
@@ -127,12 +130,12 @@ const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase()
 const accountNamed = (accounts: Account[], name: string) =>
   accounts.find((a) => same(a.email, name)) ?? accounts.find((a) => same(a.label ?? '', name) || same(a.name, name))
 
-/**
- * A folder by its role, by the name Dispatch shows for that role (Done for the archive), in English or the language shown,
- * or by its path or name.
- */
+/** The role a name stands for: its own, the name Dispatch shows for it (Done for the archive), in English or the language shown. */
+const roleNamed = (name: string) => Object.keys(ROLE_NAMES).find((r) => same(r, name) || same(ROLE_NAMES[r], name) || same(roleName(r), name))
+
+/** A folder by its role, by the name Dispatch shows for that role, or by its path or name. */
 function foldersNamed(folders: Folder[], name: string) {
-  const role = Object.keys(ROLE_NAMES).find((r) => same(r, name) || same(ROLE_NAMES[r], name) || same(roleName(r), name))
+  const role = roleNamed(name)
   if (role) {
     const found = folders.filter((f) => f.role === role)
     if (found.length) return found
@@ -160,6 +163,7 @@ export function resolveLink(
     return { error: t('There is no account or address {name} to write from.', { name: link.from }) }
   }
   if (link.action === 'people') return { view: { account: CONTACTS } }
+  if (link.action === 'feeds') return { view: { account: FEEDS } }
   const account = link.account ? accountNamed(accounts, link.account) : undefined
   if (link.account && !account) return { error: t('There is no account {name}.', { name: link.account }) }
   if (link.action === 'message') return { message: { messageId: link.id, ...(account && { accountId: account.id }) } }
@@ -167,6 +171,9 @@ export function resolveLink(
   if (link.action === 'search') return { view: inAccount, search: link.query }
   // The inbox of no account in particular is all of them together, as G I shows it.
   if (!link.folder || (!account && same(link.folder, 'inbox'))) return { view: inAccount }
+  // Without an account, a role All accounts has is its folders together, as the sidebar lists them.
+  const together = account ? undefined : roleNamed(link.folder)
+  if (together && TOGETHER.includes(together)) return { view: { role: together } }
   const found = (account ? [account] : accounts).flatMap((a) => foldersNamed(folders[a.id] ?? [], link.folder).map((f) => ({ account: a.id, folder: f })))
   if (!found.length) return {
       error: account

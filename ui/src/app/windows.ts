@@ -39,11 +39,12 @@ export function windowLinks({
 
   const addressOf = (accountId: string) => accounts?.find((a) => a.id === accountId)?.email
 
-  /** The link to a place in the sidebar, the calendar or Tasks; none for feeds, or what every account has together. */
+  /** The link to a place in the sidebar, the calendar or Tasks. */
   function linkOf(to: View | 'calendar' | 'tasks'): string | undefined {
     if (to === 'calendar' || to === 'tasks') return `dispatch://${to}`
     if (to.account === CONTACTS) return 'dispatch://people'
-    if (to.account === FEEDS || to.role) return undefined
+    if (to.account === FEEDS) return 'dispatch://feeds'
+    if (to.role) return `dispatch://open?${query({ folder: to.role })}`
     return `dispatch://open${to.account ? `?${query({ account: addressOf(to.account), folder: to.folder })}` : ''}`
   }
 

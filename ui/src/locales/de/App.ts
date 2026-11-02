@@ -569,6 +569,8 @@ export default {
   'Export as mbox': 'Als mbox exportieren',
   'Clear Trash…': 'Papierkorb leeren …',
   Unstar: 'Markierung entfernen',
+  'Feeds in a new window': 'Feeds in neuem Fenster',
+  'Feeds are off: Settings → Views turns them on.': 'Feeds sind aus: Einstellungen → Ansichten schaltet sie ein.',
   'Label…': 'Label …',
   'Snooze…': 'Zurückstellen …',
   'Split off {name}': '{name} abgetrennt',

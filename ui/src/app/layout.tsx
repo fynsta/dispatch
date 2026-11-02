@@ -1,4 +1,4 @@
-import { AppWindow, ArrowLeft, Bell, BellOff, Check, CircleCheck, ChevronDown, ChevronUp, Clock, Command as CommandIcon, FolderInput, Forward, Mail, MailOpen, PanelLeftOpen, PanelRight, Reply, ReplyAll, Search, Settings, ShieldAlert, Star, Tag, Trash2 } from 'lucide-react'
+import { ArrowLeft, Bell, BellOff, Check, CircleCheck, ChevronDown, ChevronUp, Clock, Command as CommandIcon, FolderInput, Forward, Mail, MailOpen, PanelLeftOpen, PanelRight, Reply, ReplyAll, Search, Settings, ShieldAlert, SquareArrowOutUpRight, Star, Tag, Trash2 } from 'lucide-react'
 import type { CSSProperties } from 'react'
 import { t, tn } from '../i18n'
 import { CalendarView } from '../calendar/CalendarView'
@@ -294,7 +294,7 @@ function headerTools(scope: AppLayoutScope) {
             <Action icon={<Search size={18} />} label={t('Search')} keys={k('search')} onClick={openSearch} />
           )}
           {desktop.windows && !focusedWindow && linkHere() && (
-            <Action icon={<AppWindow size={18} />} label={t('Open in a new window')} keys={k('window-open')} className="dispensable" onClick={openHereInWindow} />
+            <Action icon={<SquareArrowOutUpRight size={18} />} label={t('Open in a new window')} keys={k('window-open')} className="dispensable" onClick={openHereInWindow} />
           )}
           <Action icon={<CommandIcon size={18} />} label={t('Commands')} keys={k('palette')} className="dispensable" onClick={() => setOverlay({ name: 'palette' })} />
           <HeadMore />

@@ -112,6 +112,7 @@ describe('where a link goes', () => {
     expect(resolve('dispatch://message?id=abc@mail.example')).toEqual({ message: { messageId: '<abc@mail.example>' } })
     expect(resolve('dispatch://message?id=abc@mail.example&account=Work')).toEqual({ message: { messageId: '<abc@mail.example>', accountId: 'a2' } })
     expect(resolve('dispatch://people')).toEqual({ view: { account: 'contacts' } })
+    expect(resolve('dispatch://feeds')).toEqual({ view: { account: 'feeds' } })
   })
 
   it('opens every inbox, or an account’s', () => {
@@ -128,19 +129,23 @@ describe('where a link goes', () => {
     expect(resolve('dispatch://open?folder=Acme')).toEqual({ view: { account: 'a2', folder: 'Projects/Acme' } })
   })
 
+  it('opens a role without an account as every account’s folders together', () => {
+    expect(resolve('dispatch://open?folder=sent')).toEqual({ view: { role: 'sent' } })
+    expect(resolve('dispatch://open?folder=Done')).toEqual({ view: { role: 'archive' } })
+  })
+
   it('finds a folder by the name Dispatch gives it in German too, and by its English name still', () => {
     setLanguage('de')
     try {
       expect(resolve('dispatch://open?account=me@home.org&folder=Erledigt')).toEqual({ view: { account: 'a1', folder: 'Archive' } })
       expect(resolve('dispatch://open?account=me@home.org&folder=Done')).toEqual({ view: { account: 'a1', folder: 'Archive' } })
-      expect(resolve('dispatch://open?folder=sent')).toEqual({ pick: 'Gesendet' })
+      expect(resolve('dispatch://open?folder=Gesendet')).toEqual({ view: { role: 'sent' } })
     } finally {
       setLanguage('en')
     }
   })
 
-  it('leaves the pick to the palette for a folder several accounts have', () => {
-    expect(resolve('dispatch://open?folder=sent')).toEqual({ pick: 'Sent' })
+  it('leaves the pick to the palette for a folder of no role several accounts have', () => {
     expect(resolve('dispatch://open?folder=Receipts')).toEqual({ pick: 'Receipts' })
   })
 

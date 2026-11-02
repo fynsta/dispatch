@@ -126,6 +126,7 @@ export const GERMAN = {
   'Calendar in New Window': 'Kalender in neuem Fenster',
   'Tasks in New Window': 'Aufgaben in neuem Fenster',
   'People in New Window': 'Personen in neuem Fenster',
+  'Feeds in New Window': 'Feeds in neuem Fenster',
   Help: 'Hilfe',
   // discover.js: signing in to a host by password, and what went wrong.
   'Enter your full email address.': 'Gib deine vollständige E-Mail-Adresse ein.',

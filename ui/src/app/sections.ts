@@ -88,6 +88,7 @@ export const SECTIONS: Section[] = [
     label: phrase('Feeds'),
     icon: Rss,
     shortcut: 'feeds',
+    inWindow: phrase('Feeds in a new window'),
     // Feeds go by Mail's keys; Done marks an item read.
     hints: [COMMANDS, hint(phrase('Subscribe'), 'compose'), hint(phrase('Mark read'), 'done'), hint(phrase('Star'), 'star'), hint(phrase('Open its page'), 'browser'), hint(phrase('Select'), 'select'), hint(phrase('Undo'), 'undo'), hint(phrase('Search'), 'search'), SHORTCUTS],
   },

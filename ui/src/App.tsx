@@ -425,6 +425,7 @@ function Main() {
     if (composing) return notify(t('Send or close this message first.'), false, 6000)
     if ('message' in target) return setOverlay(null), setLone(focusedWindow), void openMail(target.message.messageId, target.message.accountId)
     if ('view' in target && target.view.account === CONTACTS && !peopleOn) return notify(t('People are off: Settings → Views turns them on.'), false, 6000)
+    if ('view' in target && target.view.account === FEEDS && !showsFeeds(settings)) return notify(t('Feeds are off: Settings → Views turns them on.'), false, 6000)
     setReading(false)
     if ('pick' in target) return setOverlay({ name: 'palette', text: target.pick })
     setOverlay(null)

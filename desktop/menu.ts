@@ -43,7 +43,7 @@ export function menuBar({ show, openWindow, zoomBy, updates }: { show: (event: i
       const click: Item['click'] = (item, window, event) => (event?.triggeredByAccelerator && !(own && commanded(key ?? ''))) || run()
       return { label, accelerator: accelerator(key), ...(!mac && { registerAccelerator: own }), click }
     }
-    // A window opened here, without one in front to ask: another main window, or one at Calendar, Tasks or People.
+    // A window opened here, without one in front to ask: another main window, or one at Calendar, Tasks, People or Feeds.
     const opening: (label: string, id: string, link?: string) => Item = (label, id, link): Item => command(label, id, false, () => openWindow({ link }).focus())
     const newWindows = [
       opening(t('New Window'), 'window-new'),
@@ -52,6 +52,7 @@ export function menuBar({ show, openWindow, zoomBy, updates }: { show: (event: i
       opening(t('Calendar in New Window'), 'window-calendar', 'dispatch://calendar'),
       opening(t('Tasks in New Window'), 'window-tasks', 'dispatch://tasks'),
       opening(t('People in New Window'), 'window-people', 'dispatch://people'),
+      opening(t('Feeds in New Window'), 'window-feeds', 'dispatch://feeds'),
     ]
     // Electron names the standard items in English whatever the language, so in another they are named here.
     const english = language() === 'en'
