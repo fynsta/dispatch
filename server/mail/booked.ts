@@ -1,10 +1,8 @@
 import { listAccounts } from '../accounts/accounts.ts'
-import { addressesOf } from '../accounts/identities.ts'
 import * as calendars from '../calendar/calendars.ts'
 import { linkOf } from '../calendar/links.ts'
 import * as cache from './cache.ts'
-import * as mail from './mail.ts'
-import { sourceOf } from './sources.ts'
+import { firstFound, sourceOf } from './sources.ts'
 
 const DAY_MS = 86_400_000
 
@@ -15,9 +13,6 @@ type Account = import('../accounts/accounts.ts').Account
  * A message of an account's, as the list has it, as a link to it.
  */
 const mailOf: (m: import('../api/mail.js').Summary, accountId: string) => import('../api/tasks.js').TaskMail = (m, accountId): import('../api/tasks.js').TaskMail => ({ messageId: (m.messageId as string),accountId, subject: m.subject || null, from: m.from?.name || m.from?.address || null, address: m.from?.address ?? null, date: m.date })
-
-// How many of each search's messages, newest first, are read for the event.
-const READ = 5
 
 /**
  * What an event books, by how Gmail titles each kind, and the words to find its mail by: a flight's number as mail writes
@@ -70,15 +65,9 @@ export async function bookingOf(id: string, writtenTo: (() => Set<string>) | und
   const start = Date.parse(event.start)
   const day = (ms: number) => new Date(ms).toISOString().slice(0, 10)
   const query = `${by.words.join(' OR ')} after:${day(start - 401 * DAY_MS)} before:${day(start + 4 * DAY_MS)}`
-  const owner = calendars.list().find((c) => c.id === event.calendar)?.source
+  const owner = calendars.accountIdOf(event.calendar)
   const accounts = listAccounts().toSorted((a: Account, b: Account) => Number(b.id === owner) - Number(a.id === owner))
-  for (const account of accounts) {
-    for (const m of await mail.search(account, 'INBOX', query, addressesOf(account), READ).catch(() => [])) {
-      if (!m.messageId) continue
-      // Reading it keeps its links, so that this is not looked for again.
-      const booked = await bookedIn(account.id, m, by.kind)
-      if (booked) return ({ mail: mailOf(m, account.id), kind: by.kind, booked } as import('../api/calendar.js').Booking)
-    }
-  }
-  return null
+  // Reading it keeps its links, so that this is not looked for again.
+  const found = await firstFound(accounts, query, async (account, m) => m.messageId && bookedIn(account.id, m, by.kind))
+  return found && ({ mail: mailOf(found.m, found.account.id), kind: by.kind, booked: found.found } as import('../api/calendar.js').Booking)
 }

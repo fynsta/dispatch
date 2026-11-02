@@ -399,6 +399,9 @@ export function occurrenceOf(calendarId: string, uid: string) {
   return row ? shape(row) : null
 }
 
+/** The ID of the account a calendar is in, by the calendar's ID. */
+export const accountIdOf = (id: string) => calendarRow(id)?.source
+
 /** Whether a calendar was fetched the last time it was asked for: one that failed has its error kept. */
 export const fetched = (id: string) => Boolean(calendarRow(id)?.checked) && !calendarRow(id)?.error
 

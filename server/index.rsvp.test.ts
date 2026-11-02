@@ -1,6 +1,8 @@
-// Answering an invitation in a message, where the account's calendar doesn't have it: by mail to its organizer.
-import { mail, smtp, api, account } from '../test/backend.ts'
+// Answering an invitation in a message, where the account's calendar doesn't have it: by mail to its organizer; and the
+// mail that called a meeting off, once it is deleted from the calendar.
+import { mail, smtp, api, account, settled } from '../test/backend.ts'
 import { describe, expect, it } from 'vitest'
+import * as calendars from './calendar/calendars.ts'
 
 const lunch = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'METHOD:REQUEST', 'BEGIN:VEVENT', 'UID:lunch', 'DTSTART:20991001T120000Z', 'DTEND:20991001T130000Z', 'SUMMARY:Lunch', 'ORGANIZER:mailto:anna@example.com', 'ATTENDEE;PARTSTAT=NEEDS-ACTION:mailto:one@example.com', 'END:VEVENT', 'END:VCALENDAR'].join('\r\n')
 
@@ -20,5 +22,45 @@ describe('answering an invitation by mail', () => {
     await rsvp('declined')
     expect(smtp.send).toHaveBeenCalledTimes(1)
     expect(smtp.send.mock.calls[0][1]).toMatchObject({ subject: 'Declined: Lunch', icalEvent: { method: 'REPLY' } })
+  })
+})
+
+describe('deleting a meeting called off', () => {
+  // Tomorrow, within the span the calendar keeps.
+  const day = new Date(Date.now() + 86_400_000).toISOString().slice(0, 10).replace(/-/g, '')
+  const called = lunch
+    .replace('METHOD:REQUEST', 'METHOD:CANCEL')
+    .replace('SUMMARY:Lunch', 'SUMMARY:Lunch\r\nSTATUS:CANCELLED')
+    .replace(/20991001/g, day)
+  async function withCancelled() {
+    const one = account('one@example.com')
+    calendars.addSource('cancelled', (a) => a?.email === 'one@example.com', {
+      calendars: async () => [{ remote: '/home/', name: 'Home', writable: true }],
+      changes: async () => ({ cursor: null, all: [{ href: '/home/lunch.ics', ics: called.replace('METHOD:CANCEL\r\n', '') }] }),
+      create: async () => ({}),
+      update: async () => ({}),
+      remove: async () => ({}),
+      respond: async () => ({}),
+    })
+    await calendars.refreshNow()
+    mail.folderFor.mockImplementation(async (account, role) => ({ archive: 'Archive', trash: 'Trash' })[role] ?? null)
+    mail.search.mockResolvedValue([{ folder: 'INBOX', uid: 3, messageId: '<3@x>', subject: 'Cancelled: Lunch', from: { address: 'anna@example.com' }, date: '2099-09-30T10:00:00Z' }])
+    mail.message.mockResolvedValue({ subject: 'Cancelled: Lunch', messageId: '<3@x>', from: { value: [{ address: 'anna@example.com', name: 'Anna' }] }, headers: new Map(), attachments: [{ contentType: 'text/calendar', content: Buffer.from(called) }] })
+    return { one, id: calendars.occurrenceOf(calendars.writable()[0].id, 'lunch').id }
+  }
+
+  it('marks the mail that called it off done, when deleted in the calendar', async () => {
+    const { one, id } = await withCancelled()
+    expect(await api('event', { id, which: 'all', done: true }, 'DELETE')).toMatchObject({ status: 200, body: {} })
+    await settled()
+    expect(mail.move).toHaveBeenCalledWith(expect.objectContaining({ id: one.id }), 'INBOX', [{ uid: 3, messageId: '<3@x>' }], { path: 'Archive' })
+  })
+
+  // Removed from its mail, the window marks that mail done itself, with Undo.
+  it('leaves the mail where it is when not asked to', async () => {
+    const { id } = await withCancelled()
+    expect(await api('event', { id, which: 'all' }, 'DELETE')).toMatchObject({ status: 200, body: {} })
+    await settled()
+    expect(mail.move).not.toHaveBeenCalled()
   })
 })

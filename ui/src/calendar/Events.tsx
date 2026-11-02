@@ -50,7 +50,8 @@ export type EventActions = {
   edit: (id: string) => void
   /**
    * Deletes an event after asking; `now`, at once, as Outlook removes a meeting called off, and of a repeating one only
-   * this occurrence; `then`, what else happens once it is gone.
+   * this occurrence; `then`, what else happens once it is gone. Without `then`, the mail that called a meeting off is
+   * marked done with it, as removing it from that mail does.
    */
   remove: (o: Pick<Occurrence, 'id' | 'summary' | 'repeats'>, how?: { now?: boolean; then?: () => void }) => void
   /** Answers an invitation; `tell` false, without telling its organizer. */
@@ -247,7 +248,7 @@ export function useEventActions({ calendars, accounts, notify }: { calendars: Ca
           }
           const guests = event.mine && event.attendees.some((a) => a.address !== event.organizer?.address)
           const go = (w: Which) =>
-            call('DELETE /api/event', { id: o.id, which: w })
+            call('DELETE /api/event', { id: o.id, which: w, done: event.cancelled && !how?.then })
               .then(() => {
                 notify(guests ? t('Deleted {event}, and told its guests', { event: named(event) }) : t('Deleted {event}', { event: named(event) }))
                 how?.then?.()

@@ -6,7 +6,7 @@ const state = vi.hoisted(() => ({ event: null, accounts: [], found: {}, booked: 
 vi.mock('../calendar/calendars.ts', async (actual) => ({
   ...(await actual()),
   event: () => state.event,
-  list: () => [{ id: 'mine', source: 'work' }],
+  accountIdOf: (id) => (id === 'mine' ? 'work' : undefined),
 }))
 vi.mock('../accounts/accounts.ts', () => ({ listAccounts: () => state.accounts }))
 vi.mock('../accounts/identities.ts', () => ({ addressesOf: (a) => [a.email] }))
@@ -15,7 +15,7 @@ vi.mock('./mail.ts', () => ({
 }))
 vi.mock('../calendar/links.ts', () => ({ linkOf: (uid) => state.links[uid] ?? null }))
 vi.mock('./cache.ts', () => ({ withMessageId: (accountId, id) => state.kept[`${accountId} ${id}`] ?? null }))
-vi.mock('./sources.ts', () => ({ sourceOf: () => ({ message: async (folder, uid) => state.booked[uid] ?? {} }) }))
+vi.mock('./sources.ts', async (actual) => ({ ...(await actual()), sourceOf: () => ({ message: async (folder, uid) => state.booked[uid] ?? {} }) }))
 
 const { bookingOf } = await import('./booked.ts')
 

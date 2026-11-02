@@ -12,7 +12,7 @@ import { keyOf, timesFor } from '../calendar/proposals.ts'
 import * as log from '../log.ts'
 import * as mail from '../mail/mail.ts'
 import * as smtp from '../mail/send.ts'
-import { inviteOf, meetingAsk, meetingIn } from '../mail/sources.ts'
+import { callingOff, inviteOf, meetingIn, meetingOfMail } from '../mail/sources.ts'
 import * as tasks from '../tasks/tasks.ts'
 import { t } from '../words.ts'
 import { isTime, misfit, shown, writtenTo } from './shared.ts'
@@ -27,7 +27,7 @@ type Rsvp = import('../api/calendar.js').Rsvp
 /**
  * Calendars and events: showing, making and changing them, answering invitations.
  */
-export function calendarRoutes(app: import('../api/calendar.js').App, { broadcast, calendarOn, openExternal, showCalendars }: import('./shared.ts').Context) {
+export function calendarRoutes(app: import('../api/calendar.js').App, { broadcast, calendarOn, move, openExternal, showCalendars }: import('./shared.ts').Context) {
   // Answers an invitation in a message, accepted, tentative or declined, by mail to its organizer, which their calendar
   // reads; or Outlook's mail inviting to a meeting, which carries no invitation, in the calendar Exchange put it in.
   app.post('/api/rsvp', async (req, res) => {
@@ -35,8 +35,7 @@ export function calendarRoutes(app: import('../api/calendar.js').App, { broadcas
     const account = getAccount(accountId)
     const parsed = await mail.message(account, folder, uid)
     const ics = inviteText(parsed.attachments)
-    const ask = !ics && meetingAsk(parsed, null)
-    const invite = ics ? inviteOf(account, parsed) : ask ? await meetingIn(account, ask) : null
+    const invite = await meetingOfMail(account, parsed)
     const organizer = invite?.organizer
     if (!invite || !organizer?.address || invite.cancelled) return res.status(400).json({ error: t('There is no invitation to answer here.') })
     if (invite.answer === answer) return res.json({ answer })
@@ -269,9 +268,15 @@ export function calendarRoutes(app: import('../api/calendar.js').App, { broadcas
     res.json({})
   })
 
+  // `done` marks the mail that called it off done, found while the copy still holds it.
   app.delete('/api/event', async (req, res) => {
-    const { id, which } = req.body
+    const { id, which, done } = req.body
+    const calling = done ? await callingOff(String(id)) : null
     await calendars.remove(String(id), { which: which && WHICH.includes(which) ? which : 'all' })
+    if (calling) {
+      await move([calling], 'archive')
+      broadcast({ type: 'mail', accountId: calling.accountId })
+    }
     res.json({})
   })
 

@@ -619,6 +619,43 @@ export async function meetingIn(account: MailAccount, { uid, start, subject, top
   }
 }
 
+/** The meeting a mail is about, as `meetingIn` finds it in the calendar, or else the invitation it carries. */
+export async function meetingOfMail(account: MailAccount, parsed: Parsed) {
+  const invite = inviteOf(account, parsed)
+  const ask = meetingAsk(parsed, invite)
+  return ask ? meetingIn(account, ask) : invite
+}
+
+/**
+ * The first of the newest few messages a search finds, in each of `accounts` in turn, that `read` gives something of:
+ * the account, the message and what it gave. Null where none does.
+ */
+export async function firstFound<T>(accounts: MailAccount[], query: string, read: (account: MailAccount, m: Awaited<ReturnType<typeof mail.search>>[number]) => Promise<T | null | undefined | false>) {
+  for (const account of accounts) {
+    for (const m of await mail.search(account, 'INBOX', query, addressesOf(account), 5).catch(() => [])) {
+      const found = await read(account, m)
+      if (found) return { account, m, found }
+    }
+  }
+  return null
+}
+
+/**
+ * The mail in the inbox that calls off the event `id`, as its card says: among the newest from its organizer that name
+ * it, in the account whose calendar holds it. Asked while the calendar still holds it called off.
+ */
+export async function callingOff(id: string): Promise<import('../api/mail.js').Item | null> {
+  const event = calendars.event(id)
+  const organizer = event?.cancelled && event.organizer?.address
+  const account = organizer && listAccounts().find((a: MailAccount) => a.id === calendars.accountIdOf(event.calendar))
+  if (!account) return null
+  const found = await firstFound([account], `in:inbox from:${organizer} "${event.summary.replace(/"/g, '')}"`, async (account, m) => {
+    const parsed = await mail.message(account, m.folder, m.uid, { peek: true }).catch(() => null)
+    return parsed && (await meetingOfMail(account, parsed))?.event === id
+  })
+  return found && { accountId: found.account.id, folder: found.m.folder, uid: found.m.uid, messageId: found.m.messageId ?? null }
+}
+
 /** A meeting the account is invited to in its calendar as an invitation to it, with `event`, its occurrence there. */
 function invited(found: ReturnType<typeof calendars.invitedIn>) {
   const read = found && calendars.event(found.id)
