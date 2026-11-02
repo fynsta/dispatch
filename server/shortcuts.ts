@@ -2,7 +2,8 @@
  * What Dispatch's actions in Shortcuts read (native/shortcuts/): the accounts, how many are unread, and the messages a
  * search finds. They ask with a key of their own, which the server takes under /api/shortcuts/ alone and only to read
  * (index.js); the app writes it, with the server's address, to shortcuts.json in its data folder while it runs (main.ts),
- * where the actions, sandboxed, may read that file and nothing else.
+ * where the actions, sandboxed, may read that file and nothing else. The `dispatch` command (cli.ts) names accounts as
+ * they do, through `accountNamed`; it runs this module outside the app's asar, so it imports nothing but types.
  */
 
 type Account = import('./accounts/accounts.ts').Account
@@ -11,7 +12,7 @@ type Summary = import('./api/mail.js').Summary
 const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase()
 
 /** An account by its address, the name it is shown by, or its label, as dispatch: links name them (ui/src/links.ts). */
-export function accountNamed(accounts: Account[], name: string) {
+export function accountNamed<A extends Pick<Account, 'email' | 'label' | 'name'>>(accounts: A[], name: string) {
   return accounts.find((a) => same(a.email, name)) ?? accounts.find((a) => same(a.label ?? '', name) || same(a.name ?? '', name))
 }
 

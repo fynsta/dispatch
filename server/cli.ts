@@ -3,24 +3,27 @@
 // Shortcuts use, so there is nothing here the app doesn't already do. Plain Node, no dependencies; types are only
 // imported, which Node strips as it does for the server (tsconfig.json).
 //
-// It finds the server in cli.json in the app's data folder, which the app writes while it runs (desktop/cli.ts), or in
-// DISPATCH_URL and DISPATCH_TOKEN, which also reach a Dispatch server of its own (standalone.ts). DISPATCH_DATA names
-// another data folder. Exit codes: 0 done, 1 the server refused or nothing was found, 2 misused, 3 Dispatch not reachable.
+// It finds the server in cli.json in the app's data folder, which the app writes while it runs (desktop/connections.ts),
+// or in DISPATCH_URL and DISPATCH_TOKEN, which also reach a Dispatch server of its own (standalone.ts). DISPATCH_DATA
+// names another data folder. Where Node can't run it, the app does: `Dispatch --cli …` (main.ts, desktop/cli.ts).
+// Of the server's modules it imports only shortcuts.ts, which imports none, as the two run outside the app's asar
+// (package.json's asarUnpack).
+// Exit codes: 0 done, 1 the server refused or nothing was found, 2 misused, 3 Dispatch not reachable.
 import { randomUUID } from 'node:crypto'
 import { readFileSync, realpathSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { basename, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { accountNamed } from './shortcuts.ts'
 
 type Routes = import('./api/routes.js').All
 type Name = keyof Routes & string
-type Account = import('./api/accounts.js').Account
 type Occurrence = import('./api/calendar.js').Occurrence
 type Message = import('./api/mail.js').Message
 type ShortcutsMessage = import('./api/desktop.js').ShortcutsMessage
 
 /** Where a run reads its arguments and answers: the terminal's, or a test's. */
-export type Terminal = { out: (text: string) => void; err: (text: string) => void; stdin: () => Promise<string>; env: Record<string, string | undefined>; now?: () => Date }
+export type Terminal = { out: (text: string) => void; err: (text: string) => void; stdin: () => Promise<string>; env: Record<string, string | undefined>; now?: () => Date; columns?: number }
 
 class Usage extends Error {}
 /** The server could not be reached, or did not take the token. */
@@ -31,6 +34,7 @@ const USAGE = `Usage: dispatch <command> [options]
 
   unread [--account <name>] [--json]       how many messages are unread, and the newest
   search <query> [--account <name>] [--limit <n>] [--json]
+                                           the inboxes, as Dispatch's search finds; in:anywhere for all mail
   show <id> [--json]                       a message as plain text; <id> is what search prints
   send --to <address> --subject <text> [--cc <address>] [--bcc <address>] [--account <name>]
        [--body <text> | text on stdin] [--attach <file>]... [--now]
@@ -91,7 +95,7 @@ export function parse(args: string[]): Options {
   const flags = new Map<string, string[]>()
   const rest: string[] = []
   for (let i = 0; i < args.length; i++) {
-    const arg = args[i]
+    const arg = args[i] === '-h' ? '--help' : args[i]
     const given = /^--([a-z]+)(?:=(.*))?$/s.exec(arg)
     if (!given) {
       rest.push(arg)
@@ -124,27 +128,37 @@ const clock = (date: Date) => date.toLocaleTimeString('en-GB', { hour: '2-digit'
 const dayName = (date: Date) => date.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })
 const dateKey = (date: Date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
 
-/** A message's line in a list: its ID, date, sender and subject. */
-function line(m: ShortcutsMessage, now: Date) {
-  const date = new Date(m.date)
-  const when = dateKey(date) === dateKey(now) ? clock(date) : date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })
-  return `${m.unread ? '●' : ' '} ${pad(when, 6)}  ${pad(m.from, 22)}  ${pad(m.subject || '(no subject)', 60)}  ${m.id}`
+/**
+ * Messages as lines: unread, date, sender, subject and the ID `show` takes, last, so that the subject gets what the
+ * terminal's width leaves; piped, where there is no width, the subject is whole.
+ */
+function lines(messages: ShortcutsMessage[], { out, now, columns }: Terminal) {
+  const today = dateKey(now?.() ?? new Date())
+  for (const m of messages) {
+    const date = new Date(m.date)
+    const when = dateKey(date) === today ? clock(date) : date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })
+    const subject = m.subject || '(no subject)'
+    const room = columns ? Math.max(columns - 36 - m.id.length, 12) : subject.length
+    out(`${m.unread ? '●' : ' '} ${pad(when, 6)}  ${pad(m.from, 22)}  ${pad(subject, room)}  ${m.id}\n`)
+  }
 }
 
-async function unread(call: Call, options: Options, { out, now }: Terminal) {
+async function unread(call: Call, options: Options, terminal: Terminal) {
   const account = one(options, 'account')
   const [{ unread }, { messages }] = await Promise.all([call('GET /api/shortcuts/unread', { account }), call('GET /api/shortcuts/find', { q: 'is:unread', account, limit: '10' })])
-  if (one(options, 'json')) return out(`${JSON.stringify({ unread, messages }, null, 2)}\n`)
-  out(`${unread} unread\n`)
-  for (const m of messages) out(`${line(m, now?.() ?? new Date())}\n`)
+  if (one(options, 'json')) return terminal.out(`${JSON.stringify({ unread, messages }, null, 2)}\n`)
+  terminal.out(`${unread} unread\n`)
+  lines(messages, terminal)
 }
 
-async function search(call: Call, options: Options, { out, now }: Terminal) {
+/** Exits 1 where it finds nothing, as grep does, so a script can ask `if dispatch search …`. */
+async function search(call: Call, options: Options, terminal: Terminal) {
   const q = options.rest.slice(1).join(' ').trim()
   if (!q) throw new Usage('Say what to search for: dispatch search <query>.')
   const { messages } = await call('GET /api/shortcuts/find', { q, account: one(options, 'account'), limit: String(number(options, 'limit', 20)) })
-  if (one(options, 'json')) return out(`${JSON.stringify(messages, null, 2)}\n`)
-  for (const m of messages) out(`${line(m, now?.() ?? new Date())}\n`)
+  if (one(options, 'json')) terminal.out(`${JSON.stringify(messages, null, 2)}\n`)
+  else lines(messages, terminal)
+  return messages.length ? 0 : 1
 }
 
 /** An ID as /api/message wants it: the account, the folder, which may hold colons, and the UID. */
@@ -185,10 +199,10 @@ async function send(call: Call, options: Options, { out, err, stdin }: Terminal)
     }
     return { filename: basename(path), contentType: TYPES[path.split('.').pop()?.toLowerCase() ?? ''] ?? 'application/octet-stream', content: content.toString('base64'), size: content.length }
   })
-  const accounts: Account[] = await call('GET /api/accounts')
-  const named = one(options, 'account')?.toLowerCase()
-  const account = named ? accounts.find((a) => [a.email, a.label, a.name].some((n) => n?.toLowerCase() === named)) : accounts[0]
-  if (!account) throw new Refused(named ? `Dispatch has no account named ${one(options, 'account')}.` : 'Dispatch has no account to send from.')
+  const accounts = await call('GET /api/accounts')
+  const named = one(options, 'account')
+  const account = named ? accountNamed(accounts, named) : accounts[0]
+  if (!account) throw new Refused(named ? `Dispatch has no account named ${named}.` : 'Dispatch has no account to send from.')
   const draft = { accountId: account.id, to: to.join(', '), cc: addresses(options, 'cc').join(', '), bcc: addresses(options, 'bcc').join(', '), subject, text, attachments }
   if (one(options, 'now')) return report(await call('POST /api/send', draft), out, err, one(options, 'json'))
   // The server holds it for Undo's seconds, as for the window's sends, and goes on if this ends: Ctrl-C takes it back.
@@ -255,7 +269,15 @@ async function agenda(call: Call, options: Options, { out, now }: Terminal) {
   }
 }
 
-const COMMANDS = { unread, search, show, send, task, agenda }
+/** Each command, and the options it takes; another is a mistake, such as --sbject, rather than left out unseen. */
+const COMMANDS: Record<string, [(call: Call, options: Options, terminal: Terminal) => Promise<number | void>, string[]]> = {
+  unread: [unread, ['account', 'json']],
+  search: [search, ['account', 'limit', 'json']],
+  show: [show, ['json']],
+  send: [send, ['to', 'cc', 'bcc', 'subject', 'body', 'attach', 'account', 'now', 'json']],
+  task: [task, ['due', 'json']],
+  agenda: [agenda, ['days', 'json']],
+}
 
 /** Runs `args`, which are what follows `dispatch`, and answers the exit code. */
 export async function run(args: string[], terminal: Terminal): Promise<number> {
@@ -267,18 +289,19 @@ export async function run(args: string[], terminal: Terminal): Promise<number> {
       ;(asked ? terminal.out : terminal.err)(`${USAGE}\n`)
       return asked ? 0 : 2
     }
-    const command = COMMANDS[name as keyof typeof COMMANDS]
-    if (!command) throw new Usage(`There is no command ${name}.`)
-    await command(caller(terminal.env), options, terminal)
-    return 0
+    if (!Object.hasOwn(COMMANDS, name)) throw new Usage(`There is no command ${name}. dispatch --help lists them.`)
+    const [command, takes] = COMMANDS[name]
+    const unknown = [...options.flags.keys()].find((flag) => !takes.includes(flag))
+    if (unknown) throw new Usage(`${name} takes no --${unknown}.`)
+    return (await command(caller(terminal.env), options, terminal)) ?? 0
   } catch (error) {
     terminal.err(`dispatch: ${(error as Error).message}\n`)
     return error instanceof Usage ? 2 : error instanceof Unreachable ? 3 : 1
   }
 }
 
-// Run as a command, which may be a link to this file: not when a test imports it.
-if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
+/** Runs `args` in this process's terminal: as Node runs this file, or as the app runs it for `Dispatch --cli`. */
+export async function inTerminal(args: string[]) {
   const stdin = async () => {
     if (process.stdin.isTTY) return ''
     const chunks: Buffer[] = []
@@ -287,5 +310,16 @@ if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.me
   }
   // A reader that stops early, as `head` does, is no error.
   process.stdout.on('error', (error: NodeJS.ErrnoException) => error.code === 'EPIPE' && process.exit(0))
-  process.exitCode = await run(process.argv.slice(2), { out: (text) => void process.stdout.write(text), err: (text) => void process.stderr.write(text), stdin, env: process.env })
+  const columns = process.stdout.isTTY ? process.stdout.columns : undefined
+  return run(args, { out: (text) => void process.stdout.write(text), err: (text) => void process.stderr.write(text), stdin, env: process.env, columns })
 }
+
+// Run as a command, which may be a link to this file: not when a test or the app imports it, whose argv[1] may be no file.
+const self = () => {
+  try {
+    return realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)
+  } catch {
+    return false
+  }
+}
+if (process.argv[1] && self()) process.exitCode = await inTerminal(process.argv.slice(2))

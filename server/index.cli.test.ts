@@ -13,10 +13,10 @@ const folder = mkdtempSync(join(tmpdir(), 'dispatch-cli-'))
 afterAll(() => rmSync(folder, { recursive: true, force: true }))
 
 /** Runs the command as the terminal would, with the app's own cli.json or the environment, and gives what it printed. */
-async function dispatch(args: string[], { stdin = '', env = { DISPATCH_URL: base, DISPATCH_TOKEN: token } as Record<string, string | undefined> } = {}) {
+async function dispatch(args: string[], { stdin = '', columns = undefined as number | undefined, env = { DISPATCH_URL: base, DISPATCH_TOKEN: token } as Record<string, string | undefined> } = {}) {
   let out = ''
   let err = ''
-  const code = await run(args, { out: (t) => (out += t), err: (t) => (err += t), stdin: async () => stdin, env, now: () => new Date('2026-10-22T09:00:00') })
+  const code = await run(args, { out: (t) => (out += t), err: (t) => (err += t), stdin: async () => stdin, env, columns, now: () => new Date('2026-10-22T09:00:00') })
   return { code, out, err }
 }
 
@@ -49,7 +49,12 @@ describe('reading', () => {
     mail.search.mockResolvedValue([found(2, '2026-10-22T08:00:00.000Z', { seen: true })])
     const plain = await dispatch(['search', 'from:anna', 'budget'])
     expect(mail.search).toHaveBeenCalledWith(expect.anything(), 'INBOX', 'from:anna budget', [], undefined)
-    expect(plain.out).toMatch(/^ {2}10:00 {3}Anna +Message 2 +me@example.com:INBOX:2\n$/)
+    expect(plain).toMatchObject({ code: 0, out: '  10:00   Anna                    Message 2  me@example.com:INBOX:2\n' })
+    // In a terminal, the subject gets what its width leaves.
+    mail.search.mockResolvedValue([found(2, '2026-10-22T08:00:00.000Z', { subject: 'A subject far too long for a narrow terminal' })])
+    expect((await dispatch(['search', 'anna'], { columns: 80 })).out).toHaveLength(81)
+    expect((await dispatch(['search', 'anna'], { columns: 80 })).out).toBe('● 10:00   Anna                    A subject far too lon…  me@example.com:INBOX:2\n')
+    mail.search.mockResolvedValue([found(2, '2026-10-22T08:00:00.000Z', { seen: true })])
     const json = JSON.parse((await dispatch(['search', 'anna', '--json'])).out)
     expect(json).toEqual([expect.objectContaining({ id: 'me@example.com:INBOX:2', subject: 'Message 2', unread: false })])
   })
@@ -128,6 +133,10 @@ describe('reaching Dispatch', () => {
     account('me@example.com')
     expect(await dispatch(['show', 'nonsense'])).toMatchObject({ code: 2 })
     expect(await dispatch(['frobnicate'])).toMatchObject({ code: 2 })
+    expect(await dispatch(['send', '--to', 'a@example.com', '--sbject', 'Hi', '--body', 'x'])).toMatchObject({ code: 2, err: 'dispatch: send takes no --sbject.\n' })
+    mail.search.mockResolvedValue([])
+    expect(await dispatch(['search', 'nothing'])).toMatchObject({ code: 1, out: '' })
+    expect(await dispatch(['-h'])).toMatchObject({ code: 0, out: expect.stringContaining('Usage: dispatch') })
     expect(await dispatch(['unread', '--account', 'nobody'])).toMatchObject({ code: 1, err: 'dispatch: Dispatch has no account named nobody.\n' })
   })
 })
