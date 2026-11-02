@@ -586,7 +586,7 @@ export type ComposerLayoutScope = {
   onPopOut: ((draft: Draft) => void) | undefined
   popOut: () => Promise<void>
   close: () => Promise<void>
-  senders: ({ name: string; email: string; source: 'account' | 'google' | 'manual'; account: Account; } | { name: string; email: string; account: Account; })[]
+  senders: ({ name: string; email: string; source: 'account' | 'google' | 'manual' | 'shared'; account: Account; } | { name: string; email: string; account: Account; })[]
   senderKey: (accountId: string, email?: string) => string
   setSender: (e: React.ChangeEvent<HTMLSelectElement>) => void
   setAddress: (field: 'to' | 'cc' | 'bcc') => (value: string) => void

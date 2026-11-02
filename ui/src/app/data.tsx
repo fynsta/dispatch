@@ -40,6 +40,8 @@ export type Counts = {
   draftReplies: Record<string, DraftReply[]>
   /** Unread mail in each split of each account's inbox, by account and split, '' the inbox's own list. */
   splitUnread: Record<string, Record<string, number>>
+  /** Unread mail in each folder others share, by account and folder path. */
+  sharedUnread: Record<string, Record<string, number>>
 }
 
 export type Data = Counts & {
@@ -107,6 +109,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
   const [draftCounts, setDraftCounts] = useState<Record<string, number>>({})
   const [draftReplies, setDraftReplies] = useState<Record<string, DraftReply[]>>({})
   const [splitUnread, setSplitUnread] = useState<Record<string, Record<string, number>>>({})
+  const [sharedUnread, setSharedUnread] = useState<Record<string, Record<string, number>>>({})
   const [settings, setSettings] = useState<Settings>({})
   const [settingsLoaded, setSettingsLoaded] = useState(false)
   const [desktop, setDesktop] = useState<Desktop>({ quickLook: false, mailApp: null, login: null, print: false, pdf: false, windows: false, open: false, keyring: true })
@@ -228,7 +231,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
   const refreshUnread = useCallback(() => {
     const asked = ++unreadAsked.current
     call('GET /api/unread')
-      .then((r) => asked === unreadAsked.current && (setUnread(r.accounts), setSplitUnread(r.splits), setDraftCounts(r.drafts), setDraftReplies(r.replies), setFeedUnread(r.feeds)))
+      .then((r) => asked === unreadAsked.current && (setUnread(r.accounts), setSplitUnread(r.splits), setSharedUnread(r.shared), setDraftCounts(r.drafts), setDraftReplies(r.replies), setFeedUnread(r.feeds)))
       .catch(() => {})
   }, [])
 
@@ -251,14 +254,16 @@ export function DataProvider({ children }: { children: ReactNode }) {
 
   // Which accounts there are: a label or color changed leaves the list as it is.
   const accountIds = accounts?.map((a) => a.id).join(' ') ?? null
+  // And which mailboxes share folders with them, whose addresses are among those they send from.
+  const sharingIds = Object.values(folders).flatMap((list) => list.flatMap((f) => (f.shared?.owner ? [f.shared.owner] : []))).sort().join(' ')
   useEffect(() => {
     if (accountIds) refreshIdentities()
-  }, [accountIds, refreshIdentities])
+  }, [accountIds, sharingIds, refreshIdentities])
 
   const data: Data = {
     accounts, setAccounts, refreshAccounts, folders, foldersLoaded, refreshFolders, nameOf, roleOf, folderLabelOf, isOwn,
     bodies, settings, settingsLoaded, setSettings, saveSettings, keymap, k, desktop, setDesktop, identities, refreshIdentities,
-    unread, feedUnread, draftCounts, draftReplies, splitUnread, refreshUnread, countUnread, setDraftCounts, setDraftReplies,
+    unread, feedUnread, draftCounts, draftReplies, splitUnread, sharedUnread, refreshUnread, countUnread, setDraftCounts, setDraftReplies,
     scheduled, keptDrafts, reminders, refreshScheduled, outbox, refreshOutbox, muted, refreshMuted, toast, setToast, notify,
   }
   return <DataContext.Provider value={data}>{children}</DataContext.Provider>

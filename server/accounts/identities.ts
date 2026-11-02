@@ -1,6 +1,8 @@
 import { onForget } from '../forget.ts'
 import { settings, updateSettings } from '../settings.ts'
 import { gmail } from './apis.ts'
+import { isAddress } from '../mail/addresses.ts'
+import * as cache from '../mail/cache.ts'
 import { htmlToMarkdown, markdownToHtml } from '../mail/format.ts'
 import * as log from '../log.ts'
 import { t } from '../words.ts'
@@ -23,6 +25,13 @@ const sendAsLists: Map<string, { list: Identity[]; at: number; failed?: boolean 
 const typedIn = (accountId: string): { name?: string; email: string }[] => settings().identities?.[accountId] ?? []
 
 /**
+ * The addresses of the mailboxes that share folders with the account, as the copy of its folders knows them, where the
+ * mailbox's name on the server is its address: mail answered in their folders goes out as them, once the server allows it.
+ */
+const sharedBy = (account: Pick<Account, 'id'>) =>
+  [...new Set((cache.folderList(account.id) ?? []).flatMap((f) => (f.shared?.owner && isAddress(f.shared.owner) ? [f.shared.owner.trim().toLowerCase()] : [])))]
+
+/**
  * Every identity of the account, its own first, each address once; with `retry`, a failed read of Gmail's is made again.
  */
 export async function identities(account: Account, { retry = false } = {}): Promise<Identity[]> {
@@ -30,6 +39,7 @@ export async function identities(account: Account, { retry = false } = {}): Prom
     { name: account.name, email: account.email, source: 'account' },
     ...(account.kind === 'google' ? await sendAs(account, { retry }) : []),
     ...typedIn(account.id).map(({ name, email }) => ({ name: name ?? '', email: email.trim().toLowerCase(), source: 'manual' } as Identity)),
+    ...sharedBy(account).map((email) => ({ name: '', email, source: 'shared' }) as Identity),
   ]
   return all.filter((identity, i) => all.findIndex((other) => other.email === identity.email) === i)
 }

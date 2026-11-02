@@ -36,8 +36,8 @@ export type PgpKey = { fingerprint: string; addresses: string[]; name: string | 
  * organisation's admin may allow it.
  */
 export type Permission = { id: string; what: string; scopes: string[]; granted: boolean; admin: boolean }
-/** A name and address an account sends from: its own, a Gmail "Send mail as" address, or one typed in. */
-export type Identity = { name: string; email: string; source: 'account' | 'google' | 'manual' }
+/** A name and address an account sends from: its own, a Gmail "Send mail as" address, one typed in, or a mailbox that shares folders with it. */
+export type Identity = { name: string; email: string; source: 'account' | 'google' | 'manual' | 'shared' }
 /** A mail server, IMAP or SMTP. */
 export type Server = { host: string; port: number }
 /** Who keeps a host Dispatch knows, for its icon: 'icloud', 'yahoo', 'aol', 'fastmail', 'gmx', 'webde'. */

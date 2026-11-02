@@ -10,7 +10,7 @@ import type { AppScope } from './scope'
 /** The sidebar of the section shown: Mail's accounts and folders, the calendar's month and calendars, Tasks' ways and lists, People's, or the feeds. */
 export function sectionSidebar(scope: AppScope) {
   const { folderOps, feedOps, calendar, tasks, people, section } = scope
-  const { folders, unread, outbox, feedUnread, draftCounts, splitUnread, desktop, notify, settings, saveSettings } = scope.data
+  const { folders, unread, outbox, feedUnread, draftCounts, splitUnread, sharedUnread, desktop, notify, settings, saveSettings } = scope.data
   const { setOverlay, openSettings } = scope.screen
   const { view } = scope.looking
   const { takesThreads, dropThreads } = scope.triage
@@ -112,6 +112,7 @@ export function sectionSidebar(scope: AppScope) {
           waiting={waitingCommands().flatMap((c) => (c.accountId ? [c.accountId] : []))}
           onOffline={showWaiting}
           drafts={draftCounts}
+          sharedUnread={sharedUnread}
           view={splitsShown === 'sidebar' ? view : inboxView}
           together={together}
           collapsed={collapsed}

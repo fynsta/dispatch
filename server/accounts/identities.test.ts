@@ -6,6 +6,9 @@ import { forget, identities, pushSignatures, sender } from './identities.ts'
 
 const oauth = vi.hoisted(() => ({ accessToken: vi.fn(async (account) => `token-${account.email}`), hasScope: vi.fn(async () => true), GMAIL_SETTINGS_SCOPE: 'settings' }))
 vi.mock('./oauth.ts', () => oauth)
+// The folders the copy of mail has listed for each account, which show the mailboxes sharing theirs.
+const folders = vi.hoisted(() => new Map<string, unknown[]>())
+vi.mock('../mail/cache.ts', () => ({ folderList: (id: string) => folders.get(id) ?? null }))
 
 // What Gmail's settings API answers: a list of send-as addresses, or a status it refuses with; and the signatures given it.
 let sendAs
@@ -30,6 +33,7 @@ const google = () => account({ kind: 'google', email: 'me@gmail.com', imap: { ho
 beforeEach(() => {
   sendAs = []
   patched = []
+  folders.clear()
   vi.stubGlobal('fetch', fetch)
 })
 
@@ -40,6 +44,16 @@ afterEach(() => {
 })
 
 describe('identities', () => {
+  it('adds the mailboxes that share folders with the account, by their addresses', async () => {
+    const a = account()
+    folders.set(a.id, [{ path: 'INBOX', name: 'INBOX', role: 'inbox' }, { path: 'Shared/Team@Example.com', name: 'Team', shared: { owner: 'Team@Example.com', inbox: true } }, { path: 'Shared/Team@Example.com/Sales', name: 'Sales', shared: { owner: 'Team@Example.com', inbox: false } }, { path: 'Shared/jonas', name: 'jonas', shared: { owner: 'jonas', inbox: true } }, { path: 'Public', name: 'Public', shared: { owner: null, inbox: false } }])
+    expect(await identities(a)).toEqual([
+      { name: 'Me', email: 'me@example.com', source: 'account' },
+      { name: '', email: 'team@example.com', source: 'shared' },
+    ])
+    expect((await sender(a, 'team@example.com')).address).toBe('team@example.com')
+  })
+
   it('has the account’s own address first, then those typed in, each once', async () => {
     const a = account()
     updateSettings({ identities: { [a.id]: [{ name: 'Support', email: ' Help@Example.com ' }, { name: 'Again', email: 'me@example.com' }] } })

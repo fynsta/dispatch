@@ -61,6 +61,8 @@ type Props = {
   unread: Record<string, number>
   /** How many drafts each account has, by account ID, counted beside Drafts. */
   drafts?: Record<string, number>
+  /** What is unread in each folder others share, by account ID and folder path, counted beside it. */
+  sharedUnread?: Record<string, Record<string, number>>
   /** The accounts whose servers can't be reached, and those with something done offline still waiting to be done. */
   offline: string[]
   waiting: string[]
@@ -106,6 +108,7 @@ export function Sidebar({
   folders,
   unread,
   drafts = {},
+  sharedUnread = {},
   offline,
   waiting,
   onOffline,
@@ -337,7 +340,7 @@ export function Sidebar({
                     { account: a.id, folder: f.path },
                     folderName(f),
                     gmailLabel ? <Tag size={15} className="label-icon" style={f.color ? ({ '--label': shownColor(f.color) } as CSSProperties) : undefined} /> : f.shared?.inbox ? Inbox : (f.role && ICONS[f.role]) || FolderIcon,
-                    f.role === 'drafts' ? (drafts[a.id] ?? 0) : 0,
+                    f.role === 'drafts' ? (drafts[a.id] ?? 0) : f.shared ? (sharedUnread[a.id]?.[f.path] ?? 0) : 0,
                     depth,
                     f.shared ? sharedTitle(f) : f.role ? undefined : f.path,
                     dragged,

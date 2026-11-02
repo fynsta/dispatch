@@ -14,6 +14,15 @@ type Account = import('../accounts/accounts.ts').Account
 /** A shared mailbox left out of notifications is left out of the Dock's count too, and the menu bar's: its mail is the team's. */
 export const quietAccounts = (): Account[] => listAccounts().filter((a: Account) => a.via && settings().notifications?.left?.includes(a.id))
 
+/** What is unread in each folder others share with the account, as the copy has it, the folders with none left out. */
+const sharedUnseen = (account: Account) =>
+  Object.fromEntries(
+    (cache.folderList(account.id) ?? [])
+      .filter((f) => f.shared)
+      .map((f) => [f.path, cache.unseen(account.id, f.path)] as const)
+      .filter(([, n]) => n > 0),
+  )
+
 /**
  * What the sidebar, the Dock and Shortcuts count: unread mail per account and per split, Drafts and the conversations
  * they answer, and the feeds apart. `withSplitMail(searches)` gives the saved searches their task mail; the Dock's text
@@ -46,6 +55,7 @@ export async function unreadCounts({ withSplitMail, onBadge, withdrawRead }: { w
     total,
     accounts: Object.fromEntries(counts.map((c) => [c.accountId, c.unread ?? 0])),
     splits: (Object.fromEntries(counts.filter((c) => c.splits).map((c) => [c.accountId, c.splits])) as Record<string, Record<string, number>>),
+    shared: Object.fromEntries(listAccounts().map((a: Account) => [a.id, sharedUnseen(a)])),
     drafts,
     replies,
     feeds: feedsOn() ? feeds.unread() : {},

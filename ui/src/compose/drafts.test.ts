@@ -311,6 +311,16 @@ describe('identities', () => {
     expect(draft.cc).toBe('Ben <ben@example.com>, carla@example.com')
   })
 
+  it('answers mail in a mailbox’s shared folder as that mailbox, unless it went to another of your addresses', () => {
+    const team = { name: '', email: 'team@example.com', source: 'shared' as const }
+    const m = message({ to: [ben] })
+    expect(replyAs('reply', m, account, [...identities, team], {}, undefined, {}, 'Team@example.com')).toMatchObject({ from: 'team@example.com' })
+    expect(replyAs('reply', m, account, [...identities, team], {}, undefined, {}, 'other@example.com')).not.toHaveProperty('from')
+    expect(replyAs('reply', m, account, [...identities, team], {}, undefined, {})).not.toHaveProperty('from')
+    const toSales = message({ to: [{ name: 'Sales', address: 'sales@example.com' }] })
+    expect(replyAs('reply', toSales, account, [...identities, team], {}, undefined, {}, 'team@example.com')).toMatchObject({ from: 'sales@example.com' })
+  })
+
   it('answers your own message from an alias to the people it went to, not to you', () => {
     const m = message({ from: { name: 'Me', address: 'me@alias.com' }, to: [ben], cc: [me, carla] })
     const draft = replyAs('all', m, account, identities, {})

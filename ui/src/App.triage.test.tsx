@@ -195,6 +195,12 @@ describe('a folder another user shares to be read only', () => {
     return server
   }
 
+  it('counts its own unread beside it, apart from the inbox’s', async () => {
+    await startIn()
+    const row = within(screen.getByRole('navigation', { name: 'Accounts' })).getByRole('button', { name: /Support/ })
+    await waitFor(() => expect(row).toHaveTextContent('1'))
+  })
+
   it('is listed under Shared, whose it is said on hover', async () => {
     await startIn()
     expect(within(screen.getByRole('navigation', { name: 'Accounts' })).getByRole('button', { name: /Support/ })).toHaveAttribute('title', 'Shared by team@example.com · Read only')

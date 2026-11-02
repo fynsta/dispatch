@@ -257,7 +257,9 @@ export function replyAs(
   signatures: Record<string, string>,
   part?: string,
   groups: { group?: Person; members?: Set<string> } = {},
+  sharedBy?: string,
 ) {
-  const from = identityFor(message, account, identities)
+  // Mail in a folder another mailbox shares is answered as that mailbox, unless it was sent to one of the user's others.
+  const from = identityFor(message, account, identities) ?? identities.find((i) => i.source === 'shared' && i.email === sharedBy?.toLowerCase())?.email
   return replyDraft(kind, message, account, signatureOf(signatures, account.id, from), from, part, identities.map((i) => i.email), groups)
 }

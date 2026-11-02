@@ -1621,6 +1621,7 @@ describe('counts, people and settings', () => {
       total: 7,
       accounts: { [one.id]: 3, [two.id]: 4, [three.id]: 0 },
       splits: {},
+      shared: { [one.id]: {}, [two.id]: {}, [three.id]: {} },
       drafts: { [one.id]: 2, [two.id]: 0, [three.id]: 0 },
       replies: { [one.id]: [{ threadId: null, ids: ['<lunch@example.com>'] }], [two.id]: [], [three.id]: [] },
       feeds: {},
@@ -2805,6 +2806,7 @@ describe('the Mac app', () => {
           const reader = response.body.getReader()
           // The first line says the folder is being read.
           await reader.read()
+          await new Promise((resolve) => setTimeout(resolve, 80))
           stop.abort()
           await expect(reader.read()).rejects.toThrow()
           await new Promise((resolve) => setTimeout(resolve, 200))

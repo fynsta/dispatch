@@ -48,7 +48,7 @@ export function useCompose({
   const { current, openThread, openConversation, latestLoad, load, setMessages, setConversationAsked, askSizes } = useList()
   /** Asks for the open conversation again, as once a draft in it was sent. */
   const askConversation = () => setConversationAsked((n) => n + 1)
-  const { accounts, settings, notify, identities, desktop, bodies, refreshScheduled, refreshUnread } = useData()
+  const { accounts, folders, settings, notify, identities, desktop, bodies, refreshScheduled, refreshUnread } = useData()
   const { setOverlay, remember, forget } = useScreen()
   const { viewRole } = useView()
   /** Whether the Mac app gives a draft a window of its own. */
@@ -120,7 +120,7 @@ export function useCompose({
         replyAs(kind, message, account, identities[account.id] ?? [], settings.signatures ?? {}, to?.part, {
           group: group && { name: group.name, address: group.address },
           members,
-        }),
+        }, folders[account.id]?.find((f) => f.path === target.folder)?.shared?.owner ?? undefined),
         [[target, message]],
       )
       // Reply to all and to the list carry on the reply begun only where it is written to all those they would write to:

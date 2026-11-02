@@ -53,6 +53,8 @@ export type Unread = {
   total: number
   accounts: Record<string, number>
   splits: Record<string, Record<string, number>>
+  /** Unread mail in each folder another user shares with an account, by account and folder path; folders with none are left out. */
+  shared: Record<string, Record<string, number>>
   drafts: Record<string, number>
   replies: Record<string, DraftReply[]>
   feeds: Record<string, number>

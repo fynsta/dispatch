@@ -498,7 +498,11 @@ export class FakeServer {
       const replies = Object.fromEntries(
         this.accounts.map((a) => [a.id, this.in('Drafts', a.id).filter((m) => m.parents.length).map((m) => ({ threadId: m.threadId, ids: m.parents }))]),
       )
-      return { total: Object.values(accounts).reduce((sum, n) => sum + n, 0), accounts, splits, drafts, replies, feeds }
+      // Each folder others share, with what is unread in it, where something is.
+      const shared = Object.fromEntries(
+        this.accounts.map((a) => [a.id, Object.fromEntries(this.foldersOf(a.id).filter((f) => f.shared).map((f) => [f.path, this.in(f.path, a.id).filter((m) => !m.seen).length] as const).filter(([, n]) => n > 0))]),
+      )
+      return { total: Object.values(accounts).reduce((sum, n) => sum + n, 0), accounts, splits, shared, drafts, replies, feeds }
     },
     'POST feeds': ({ body }) => {
       if (/nothing/.test(body.url)) throw new Refusal('There is no feed at nothing.example.')
