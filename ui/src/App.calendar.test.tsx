@@ -144,10 +144,9 @@ describe('the calendar', () => {
     // The user's own line says Me, first, rather than their address.
     expect([...detail.querySelectorAll('.attendees li')].map((li) => li.textContent)).toEqual(['MMeMaybe', 'AAnnaGoing'])
     expect(within(detail).getByRole('link', { name: 'https://docs.example/plan' })).toBeTruthy()
-    // What is done to it stands in the window's head, as a conversation's does, and Close comes first.
-    const tools = screen.getByRole('toolbar', { name: 'Event' })
-    expect(tools.closest('header.top')).toBeTruthy()
-    expect(within(tools).getAllByRole('button')[0]).toHaveAccessibleName('Close')
+    // What is done to it stands at its top, as a person's does, and Close comes last.
+    const tools = within(detail).getByRole('toolbar', { name: 'Event' })
+    expect(within(tools).getAllByRole('button').at(-1)).toHaveAccessibleName('Close')
     // A guest shows in People.
     fireEvent.click(within(detail).getByRole('button', { name: 'Anna' }))
     await waitFor(() => expect(document.querySelector('.contacts')).toBeTruthy())

@@ -39,11 +39,11 @@ export function Tick({ task, onToggle, size = 'row' }: { task: Pick<Task, 'done'
 export const starrable = (tasks: Task[], lists: TaskList[]) => tasks.length > 0 && tasks.every((task) => !task.parent && lists.find((l) => l.id === task.list)?.keeps.important !== false)
 
 /**
- * Window-head actions for the selected tasks, like those for a conversation: clear selection (several), done, due day,
- * star, list, repeat, remind, open conversation and delete, each with its key. Repeat, remind and conversation apply
- * to a single task only.
+ * Actions for the selected tasks, above their page: done, due day, star, list, repeat, remind, open conversation and
+ * delete, each with its key, then close (one) or clear selection (several). Repeat, remind and conversation apply to a
+ * single task only.
  */
-export function TaskTools({ tasks, lists, actions, onPickList, onOpenMail, onClear }: { tasks: Task[]; lists: TaskList[]; actions: TaskActions; onPickList: (tasks: Task[]) => void; onOpenMail: (mail: TaskMail) => void; onClear?: () => void }) {
+export function TaskTools({ tasks, lists, actions, onPickList, onOpenMail, onClose }: { tasks: Task[]; lists: TaskList[]; actions: TaskActions; onPickList: (tasks: Task[]) => void; onOpenMail: (mail: TaskMail) => void; onClose: () => void }) {
   const key = useKey()
   const one = tasks.length === 1 ? tasks[0] : null
   const list = one && lists.find((l) => l.id === one.list)
@@ -51,13 +51,7 @@ export function TaskTools({ tasks, lists, actions, onPickList, onOpenMail, onCle
   const done = tasks.length > 0 && tasks.every((task) => task.done)
   const starred = tasks.length > 0 && tasks.every((task) => task.important)
   return (
-    <>
-      {onClear && (
-        <>
-          <Action icon={<X size={18} />} label={t('Clear')} keys="Esc" onClick={onClear} />
-          <span className="divider" />
-        </>
-      )}
+    <div className="task-tools" role="toolbar" aria-label={t('Task')}>
       <Action icon={<Check size={18} />} label={done ? t('Not done') : t('Done')} keys={key('task-done')} disabled={!tasks.length} onClick={() => actions.toggleDone(tasks)} />
       <Action icon={<Clock size={18} />} label={t('Another day…')} keys={key('task-due')} disabled={!tasks.length} onClick={() => actions.pickDue(tasks)} />
       <Action icon={<Star size={18} className={starred ? 'star' : undefined} />} label={starred ? t('Unstar') : t('Star')} keys={key('task-important')} disabled={!starrable(tasks, lists)} onClick={() => actions.star(tasks, !starred)} />
@@ -67,7 +61,8 @@ export function TaskTools({ tasks, lists, actions, onPickList, onOpenMail, onCle
       {one?.mail && <Action icon={<Mail size={18} />} label={t('Open the conversation')} keys={key('task-mail')} onClick={() => onOpenMail(one.mail!)} />}
       <span className="divider" />
       <Action icon={<Trash2 size={18} />} label={t('Delete')} keys={key('task-delete')} disabled={!tasks.length} onClick={() => actions.remove(tasks)} />
-    </>
+      <Action icon={<X size={18} />} label={one ? t('Close') : t('Clear')} keys="Esc" className="task-close" onClick={onClose} />
+    </div>
   )
 }
 
@@ -82,7 +77,6 @@ export function TaskPage({
   onOpenMail,
   onPickList,
   onPerson,
-  onClose,
 }: {
   task: Task
   all: Task[]
@@ -94,7 +88,6 @@ export function TaskPage({
   onPickList: (tasks: Task[]) => void
   /** Shows the mail's sender in People. */
   onPerson?: (address: string) => void
-  onClose: () => void
 }) {
   const key = useKey()
   const list = lists.find((l) => l.id === task.list)
@@ -112,14 +105,6 @@ export function TaskPage({
       <div className="task-heading">
         <Tick task={task} onToggle={() => actions.toggleDone(task)} size="page" />
         <input ref={titleField} className="task-title-input" aria-label={t('Title')} value={title} onChange={(e) => setTitle(e.target.value)} onBlur={saveTitle} onKeyDown={(e) => leave(e, saveTitle)} />
-        {starrable([task], lists) && (
-          <button className="icon task-star" aria-pressed={task.important} aria-label={t('Star')} title={titled(task.important ? t('Unstar') : t('Star'), key('task-important'))} onClick={() => actions.star([task], !task.important)}>
-            <Star size={18} className={task.important ? 'star' : undefined} />
-          </button>
-        )}
-        <button className="icon task-close" aria-label={t('Close')} title={titled(t('Close'), 'Esc')} onClick={onClose}>
-          <X size={18} />
-        </button>
       </div>
       <div className="task-fields">
         <button className={task.due && late(task, now) ? 'task-field late' : 'task-field'} title={titled(t('When it is due'), key('task-due'))} onClick={() => actions.pickDue(task)}>

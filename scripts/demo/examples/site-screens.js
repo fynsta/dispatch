@@ -92,6 +92,7 @@ async ({ sleep, $, keydown, keyHere, typeIn, click, pointAt, row, field, top, sh
   await shot('calendar')
   const planning = [...document.querySelectorAll('.week .event')].find((e) => /Design review/.test(e.textContent))
   await click(planning)
+  await pointAt(null)
   await sleep(900)
   seen.push(`event: ${$('.event-detail')?.textContent.slice(0, 40) ?? 'none'}`)
   await shot('calendar-event')

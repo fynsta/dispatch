@@ -603,12 +603,24 @@
   padding-inline: var(--s4);
 }
 
-/* In the day panel, which has no head of its own, what is done to the event stands over it. */
-.event-detail > .actions {
+.event-detail-tools {
   display: flex;
   align-items: center;
   gap: 2px;
-  margin: 0 0 var(--s2) calc(-1 * var(--s2));
+  min-height: 28px;
+  margin: calc(-1 * var(--s1)) calc(-1 * var(--s2)) var(--s3);
+}
+
+.event-detail-tools > .icon {
+  color: var(--muted);
+}
+
+.event-detail-tools > .icon:hover {
+  color: var(--fg);
+}
+
+.event-detail-close {
+  margin-left: auto;
 }
 
 /* What and when, beside a bar in the calendar's color. */

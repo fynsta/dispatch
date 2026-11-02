@@ -142,7 +142,7 @@ export function PersonPanel({ person, people, info, rows, accounts, isOwn, selec
           </button>
         )}
       </div>
-      {/* In People, the selected person's actions go in the window head, as for a task or an event. */}
+      {/* In People, the selected person's actions go in the window head. */}
       {always && (
         <HeadActions label={name}>
           {!info?.bulk && <Action icon={<SquarePen size={18} />} label={t('Write to {name}', { name: firstName })} onClick={onWrite} />}

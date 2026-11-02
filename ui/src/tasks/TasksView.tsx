@@ -3,7 +3,7 @@ import { forwardRef, useEffect, type ComponentProps, useImperativeHandle, useMem
 import type { Account, Task, TaskFields, TaskFile, TaskList, TaskMail } from '../api'
 import { FindButton, FindField } from '../components/FindField'
 import { Sash } from '../components/Sash'
-import { HeadActions, SectionHead } from '../components/SectionHead'
+import { SectionHead } from '../components/SectionHead'
 import type { Command } from '../components/Palette'
 import { ContextMenu } from '../components/ContextMenu'
 import { dayKey, startOfDay } from '../calendar/calendar'
@@ -495,11 +495,6 @@ export const TasksView = forwardRef<
       ) : (
         <FindButton keys={key('task-find')} onOpen={() => setFinding('')} />
       )}
-      {chosen.length > 0 && !(shut && !marked.size) && (
-        <HeadActions label={t('Task')}>
-          <TaskTools tasks={chosen} lists={lists} actions={actions} onPickList={onPickList} onOpenMail={onOpenMail} onClear={marked.size ? () => setMarked(new Set()) : undefined} />
-        </HeadActions>
-      )}
       {!data ? (
         <div className="empty">
           <span className="spinner" />
@@ -568,10 +563,13 @@ export const TasksView = forwardRef<
           {listAt && <ContextMenu x={listAt.x} y={listAt.y} items={listMenu(listAt.list)} onClose={() => setListAt(null)} />}
           {menu && <TaskMenu {...menu} lists={lists} actions={{ ...actions, pickList: onPickList, openMail: onOpenMail }} onClose={() => setMenu(null)} />}
           <div className="tasks-detail">
+            {chosen.length > 0 && !(shut && !marked.size) && (
+              <TaskTools tasks={chosen} lists={lists} actions={actions} onPickList={onPickList} onOpenMail={onOpenMail} onClose={() => (marked.size ? setMarked(new Set()) : setShut(true))} />
+            )}
             {chosen.length > 1 ? (
               <Picked tasks={chosen} />
             ) : (
-              picked && !shut && <TaskPage key={picked.id} task={picked} all={all} lists={lists} accounts={accounts} actions={actions} titleField={titleField} onOpenMail={onOpenMail} onPickList={onPickList} onPerson={onPerson} onClose={() => setShut(true)} />
+              picked && !shut && <TaskPage key={picked.id} task={picked} all={all} lists={lists} accounts={accounts} actions={actions} titleField={titleField} onOpenMail={onOpenMail} onPickList={onPickList} onPerson={onPerson} />
             )}
           </div>
         </div>

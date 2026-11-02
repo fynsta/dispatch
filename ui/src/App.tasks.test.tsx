@@ -221,13 +221,12 @@ describe('the Tasks view', () => {
     expect(screen.getByRole('combobox', { name: 'Search' })).toHaveValue('roadmap')
   })
 
-  it('shows what is done to the task picked in the window’s head, and closes its page with its × or Esc', async () => {
+  it('shows what is done to the task picked over its page, and closes the page with its × or Esc', async () => {
     await openTasks()
     const tools = screen.getByRole('toolbar', { name: 'Task' })
-    expect(tools.closest('header.top')).toBeTruthy()
-    expect(within(tools).getAllByRole('button').map((b) => b.getAttribute('aria-label'))).toEqual(['Done', 'Another day…', 'Star', 'Move to another list…', 'Repeat…', 'Remind…', 'Open the conversation', 'Delete'])
-    const page = document.querySelector<HTMLElement>('.task-page')!
-    fireEvent.click(within(page).getByRole('button', { name: 'Close' }))
+    expect(tools.closest('.tasks-detail')).toBeTruthy()
+    expect(within(tools).getAllByRole('button').map((b) => b.getAttribute('aria-label'))).toEqual(['Done', 'Another day…', 'Star', 'Move to another list…', 'Repeat…', 'Remind…', 'Open the conversation', 'Delete', 'Close'])
+    fireEvent.click(within(tools).getByRole('button', { name: 'Close' }))
     await waitFor(() => expect(document.querySelector('.task-page')).toBeNull())
     press('j')
     press('k')

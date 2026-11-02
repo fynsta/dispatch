@@ -10,7 +10,6 @@ import { initialsOf } from '../../../server/colors.ts'
 import { ContextMenu } from '../components/ContextMenu'
 import { MailCard } from '../components/MailCard'
 import { named } from '../components/Palette'
-import { HeadActions } from '../components/SectionHead'
 import { titled, useKey } from '../keys'
 import { linkify } from '../mail/links'
 import { Action } from '../mail/Toolbar'
@@ -34,7 +33,7 @@ function placeOf(place: string, meeting: string | null) {
 
 export const ANSWERS: Record<string, string> = { accepted: phrase('Going'), tentative: phrase('Maybe'), declined: phrase('Not going'), 'needs-action': phrase('Not answered yet') }
 
-/** One occurrence in full, beside the calendar or in the day panel. Clicking a guest shows them in People. */
+/** One occurrence in full, beside the calendar or in the day panel, with its actions at the top. Clicking a guest shows them in People. */
 export function EventDetail({ id, renamed, color, version, actions, onClose, onPerson, onOpenMail }: { id: string; renamed?: Record<string, string>; color: string; version?: number; actions?: EventActions; onClose: () => void; onPerson?: (address: string) => void; onOpenMail?: (mail: TaskMail) => void }) {
   const [event, setEvent] = useState<CalendarEvent | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -79,17 +78,16 @@ export function EventDetail({ id, renamed, color, version, actions, onClose, onP
     .trim()
   return (
     <aside className="event-detail" aria-label={t('Event')} style={eventStyle(color)}>
-      <HeadActions label={t('Event')}>
-        <Action icon={<X size={18} />} label={t('Close')} keys="Esc" onClick={onClose} />
+      <div className="event-detail-tools" role="toolbar" aria-label={t('Event')}>
         {actions && event?.writable && (
           <>
-            <span className="divider" />
-            {event.mine && <Action icon={<Pencil size={18} />} label={t('Edit')} keys={key('calendar-edit')} onClick={() => actions.edit(event.id)} />}
-            <Action icon={<Copy size={18} />} label={t('Duplicate')} keys={key('calendar-duplicate')} onClick={() => actions.duplicate(event.id)} />
-            {(event.mine || event.cancelled) && <Action icon={<Trash2 size={18} />} label={t('Delete')} keys={key('calendar-delete')} onClick={() => actions.remove(event)} />}
+            {event.mine && <Action icon={<Pencil size={16} />} label={t('Edit')} keys={key('calendar-edit')} onClick={() => actions.edit(event.id)} />}
+            <Action icon={<Copy size={16} />} label={t('Duplicate')} keys={key('calendar-duplicate')} onClick={() => actions.duplicate(event.id)} />
+            {(event.mine || event.cancelled) && <Action icon={<Trash2 size={16} />} label={t('Delete')} keys={key('calendar-delete')} onClick={() => actions.remove(event)} />}
           </>
         )}
-      </HeadActions>
+        <Action icon={<X size={16} />} label={t('Close')} keys="Esc" className="event-detail-close" onClick={onClose} />
+      </div>
       {error && <p className="error">{error}</p>}
       {!event && !error && <span className="spinner" />}
       {event && at && (

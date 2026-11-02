@@ -316,20 +316,34 @@
 .task-page {
   max-width: 720px;
   margin: 0 auto;
-  padding: var(--s8) var(--s7) 80px;
+  padding: var(--s4) var(--s7) 80px;
+}
+
+.task-tools {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  max-width: 720px;
+  margin: 0 auto;
+  padding: var(--s3) var(--s5) 0;
+}
+
+.task-tools > .icon {
+  color: var(--muted);
+}
+
+.task-tools > .icon:hover {
+  color: var(--fg);
+}
+
+.task-close {
+  margin-left: auto;
 }
 
 .task-heading {
   display: flex;
   gap: var(--s3);
   align-items: flex-start;
-}
-
-.task-star,
-.task-close {
-  flex: none;
-  margin-top: 2px;
-  color: var(--faint);
 }
 
 .task-picked {
