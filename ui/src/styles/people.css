@@ -213,13 +213,23 @@
 /* Where their contact is kept, in each account its copies are kept in sync in, and Stop syncing. */
 .person-saved-in {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
+  align-items: flex-start;
   gap: 6px;
   margin: var(--s4) 0 0;
 }
 
+.person-saved-in svg {
+  flex: none;
+  margin-top: 0.2em;
+}
+
+.person-saved-in > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 .person-saved-in .link {
+  margin-left: var(--s2);
   color: var(--accent);
   font-weight: 600;
 }

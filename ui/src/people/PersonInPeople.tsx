@@ -99,12 +99,15 @@ function SavedIn({ info, onStopSyncing }: { info: PersonInfo; onStopSyncing?: ()
   const Icon = synced ? RefreshCw : Bookmark
   return (
     <p className="person-saved-in muted small">
-      <Icon size={12} /> {t('Saved in {place}', { place: new Intl.ListFormat(locale(), { type: 'conjunction' }).format(places) })}
-      {synced && onStopSyncing && (
-        <button className="link" onClick={onStopSyncing}>
-          {t('Stop syncing')}
-        </button>
-      )}
+      <Icon size={12} />
+      <span>
+        {t('Saved in {place}', { place: new Intl.ListFormat(locale(), { type: 'conjunction' }).format(places) })}
+        {synced && onStopSyncing && (
+          <button className="link" onClick={onStopSyncing}>
+            {t('Stop syncing')}
+          </button>
+        )}
+      </span>
     </p>
   )
 }

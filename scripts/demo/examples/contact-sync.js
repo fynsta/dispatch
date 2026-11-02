@@ -2,7 +2,7 @@
 // title on the web and Outlook his new number on the phone; once Dispatch asks Outlook what changed (every minute, or now
 // with Read again), each copy is given the other's change, field by field. Stop syncing, in the panel, ends
 // it. Run with PROVIDERS=1.
-async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, contactChanged }) => {
+async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, contactChanged, shot }) => {
   const seen = []
   const rows = () => [...document.querySelectorAll('.list-row.contact strong')].map((s) => s.textContent)
   const banner = () => $('.contacts-duplicates')
@@ -34,6 +34,12 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, contactChanged }
   // The sync waits ten seconds for Undo, which the backend keeps in real time: three times as long at the page's speed.
   await sleep(36000)
   seen.push(`panel after sync: ${panel().slice(0, 160)}`)
+  await until('the places it is saved in', () => $('aside.person .person-saved-in')?.textContent.includes(' and '))
+  $('aside.person .person-saved-in').scrollIntoView({ block: 'end' })
+  await say(null)
+  await sleep(600)
+  seen.push(`saved in: ${$('aside.person .person-saved-in').textContent}`)
+  await shot('merged-contact-panel')
 
   await say('Meanwhile, Gmail on the web gets his new title…', 2200)
   seen.push(`web: ${JSON.stringify(await contactChanged({ account: 'mila@gmail.com', email: 'jonas@northwind.test', title: 'Head of Sales' }))}`)
@@ -56,12 +62,13 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, contactChanged }
   await sleep(1200)
   seen.push(`panel after: ${panel().slice(0, 160)}`)
   await say('Each copy got the other’s change, field by field', 2400)
-  const synced = () => $('aside.person .person-synced')
-  await until('the synced line', () => synced())
-  seen.push(`synced line: ${synced().textContent}`)
-  await say('The panel says where his copies are kept in sync', 2200)
-  await click(synced().querySelector('button'))
-  await until('no longer synced', () => !synced(), 20000)
+  const savedIn = () => $('aside.person .person-saved-in')
+  savedIn().scrollIntoView({ block: 'end' })
+  seen.push(`saved in: ${savedIn().textContent}`)
+  await say('The panel names both places he is saved in, kept in sync', 2200)
+  await click(savedIn().querySelector('button'))
+  await until('no longer synced', () => !savedIn().querySelector('button'), 20000)
+  seen.push(`then: ${savedIn().textContent}`)
   seen.push(`toast: ${$('.toast')?.textContent}`)
   await say('Stop syncing leaves each copy as it is', 2200)
   return seen
