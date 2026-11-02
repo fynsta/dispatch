@@ -182,7 +182,7 @@ export async function saved() {
           photo: card.photo,
           saved: true,
           // Where it is kept, to change it.
-          place: { book: books[i].id },
+          place: { book: books[i].id, contact: card.href },
           details: card.details,
         })
       }
@@ -205,7 +205,7 @@ export async function records(): Promise<ContactRecord[]> {
       .filter((c) => kept.some((b) => b.remote === c.book && b.writable))
       .map((c) => {
         const place = { book: books[i].id, contact: c.href }
-        return { id: recordId(place), place, name: c.name, addresses: c.addresses, organization: c.organization, title: c.title, details: c.details, photo: Boolean(c.photo) }
+        return { id: recordId(place), place, name: c.name, addresses: c.addresses, organization: c.organization, title: c.title, details: c.details, photo: Boolean(c.photo), updated: c.updated }
       }),
   )
 }

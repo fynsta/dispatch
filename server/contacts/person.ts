@@ -6,6 +6,8 @@ import { profileOf, savedContacts } from './pictures.ts'
 import { NO_REPLY, together } from './together.ts'
 import { search as searchEvents } from '../calendar/reading.ts'
 import { nameOf } from './save-contact.ts'
+import { linkedWith } from './links.ts'
+import { recordId } from './duplicates.ts'
 import { marked } from './no-answer.ts'
 import { whereabouts } from './zones.ts'
 import type { Account } from '../accounts/accounts.ts'
@@ -130,6 +132,8 @@ export async function personOf(address: string) {
     saved,
     // Where their contact is kept, by name, while Edit contact may change it there.
     savedIn: contact?.place ? nameOf(contact.place) || null : null,
+    // Where the copies kept in sync with it are, by name (links.ts).
+    syncedWith: contact?.place ? linkedWith(recordId(contact.place)).map(nameOf).filter(Boolean) : [],
     details: contact?.details ?? null,
     domain: domain && !FREE_MAIL.has(domain) ? domain : null,
     // Mail from a list or a machine says nothing of what you have to do with each other.

@@ -71,6 +71,8 @@ export type PersonInfo = {
   saved: boolean
   /** The account's address or the address book's name their contact is kept in, which Edit contact changes; null for none. */
   savedIn: string | null
+  /** The accounts' addresses or the address books' names their copies kept in sync with that contact are in; Stop syncing ends it. */
+  syncedWith: string[]
   /** What their saved contact holds besides: phone numbers, postal addresses, birthday, websites, a note; null if unsaved. */
   details: ContactDetails | null
   /** Their address's domain, unless it is free mail. */
@@ -159,6 +161,8 @@ export type Routes = {
   // Merges the contacts `merge` with `keep` a few seconds on: in each account or address book one stays, with everything; `id` takes it back until then.
   'POST /api/contacts/merge': { body: { keep: string; merge: string[] }; answer: { id: string } }
   'POST /api/contacts/merge/undo': { body: { id: string }; answer: { undone: true } }
+  // The saved contact with `address` is no longer kept in sync with its copies in other accounts; each stays as it is.
+  'POST /api/contacts/unlink': { body: { address: string }; answer: {} }
   'GET /api/address-books': { answer: AddressBook[] }
   'GET /api/account-contacts': { answer: AccountContacts[] }
   'POST /api/account-contacts/:id/refresh': { answer: AccountContacts }

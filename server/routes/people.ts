@@ -9,7 +9,7 @@ import { mark } from '../contacts/no-answer.ts'
 import { changeGroup, changeLabel, contactGroups, groupAddresses, groupMembers, newGroup } from '../contacts/groups.ts'
 import * as pictures from '../contacts/pictures.ts'
 import { editContact, saveContact } from '../contacts/save-contact.ts'
-import { differentPeople, duplicates, mergeContacts, undoMerge } from '../contacts/merge.ts'
+import { differentPeople, duplicates, mergeContacts, stopSyncing, undoMerge } from '../contacts/merge.ts'
 import { syncLinks } from '../contacts/links.ts'
 import { t } from '../words.ts'
 import { perAccount } from '../accounts/peraccount.ts'
@@ -106,6 +106,7 @@ export function peopleRoutes(app: import('../api/people.js').App, { broadcast }:
   app.get('/api/contacts/duplicates', async (req, res) => res.json(await duplicates()))
   app.post('/api/contacts/duplicates/apart', (req, res) => (differentPeople(String(req.body.id ?? '')), res.json({})))
   app.post('/api/contacts/merge', async (req, res) => res.json(await mergeContacts(String(req.body.keep ?? ''), [req.body.merge].flat().map(String))))
+  app.post('/api/contacts/unlink', async (req, res) => (await stopSyncing(String(req.body.address ?? '')), res.json({})))
   app.post('/api/contacts/merge/undo', (req, res) => (undoMerge(String(req.body.id ?? '')), res.json({ undone: true })))
 
   // Address books beside the accounts' contacts, CardDAV and LDAP, to add, read again and remove; see addressbooks.js.

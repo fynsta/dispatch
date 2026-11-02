@@ -102,7 +102,7 @@ describe('pictures from Google', () => {
     const asked = Object.fromEntries(requests.map((r) => [r.path, r.params]))
     expect(Object.keys(asked)).toEqual(['people/me', 'people/me/connections', 'contactGroups', 'otherContacts'])
     expect(asked['people/me'].get('personFields')).toBe('names,emailAddresses,photos,organizations,birthdays')
-    expect(asked['people/me/connections'].get('personFields')).toBe('names,emailAddresses,photos,organizations,memberships,phoneNumbers,addresses,birthdays,urls,biographies')
+    expect(asked['people/me/connections'].get('personFields')).toBe('names,emailAddresses,photos,organizations,memberships,metadata,phoneNumbers,addresses,birthdays,urls,biographies')
     expect(asked.contactGroups.get('groupFields')).toBe('name,groupType')
     expect(asked['people/me/connections'].get('pageSize')).toBe('1000')
     expect(asked.otherContacts.get('readMask')).toBe('names,emailAddresses,photos')
@@ -519,7 +519,7 @@ describe('Outlook contacts', () => {
     })
     expect(await profileOf('tom@becker.test')).toEqual({ name: 'Tom Becker' })
     expect(oauth.accessToken).toHaveBeenCalledWith(me, CONTACTS_SCOPE)
-    expect(graphRequests[0].select).toBe(`id,displayName,emailAddresses,companyName,jobTitle,department,${OUTLOOK_DETAILS}`)
+    expect(graphRequests[0].select).toBe(`id,displayName,emailAddresses,companyName,jobTitle,department,lastModifiedDateTime,${OUTLOOK_DETAILS}`)
   })
 
   it('reads what a contact holds besides, a birthday on the day Outlook meant, and keeps those without an address who have a birthday', async () => {

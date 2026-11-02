@@ -35,6 +35,7 @@ const QUIET = {
   'POST /api/contacts/merge': 'tells every window as it waits, as editing does (merge.test.ts)',
   'POST /api/contacts/merge/undo': 'tells every window as it calls the merge off (merge.test.ts)',
   'POST /api/contacts/duplicates/apart': 'tells every window as it remembers (merge.test.ts)',
+  'POST /api/contacts/unlink': 'tells every window as it stops syncing (merge.test.ts)',
   'POST /api/sizes': 'only reads',
   'POST /api/conversation': 'only reads',
   'POST /api/unsubscribe': 'writes to the list, not to the mail',

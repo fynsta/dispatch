@@ -45,6 +45,7 @@ describe('reading vCards', () => {
         'item2.EMAIL;type=INTERNET;type=pref:Anna@Acme.de',
         'PHOTO;ENCODING=b;TYPE=JPEG:/9j/4AAQ',
         ' SkZJRg==',
+        'REV:20261102T093000Z',
         'END:VCARD',
       ]),
     )
@@ -57,6 +58,7 @@ describe('reading vCards', () => {
       title: 'Product Lead',
       photo: { type: 'image/jpeg', data: Buffer.from('/9j/4AAQSkZJRg==', 'base64') },
       details: noDetails(),
+      updated: '2026-11-02T09:30:00.000Z',
     })
   })
 
@@ -140,7 +142,7 @@ describe('writing a vCard', () => {
     const text = writeCard({ uid: 'u1', name: 'Anna Maria Weber', address: 'anna@acme.de', organization: 'Acme; Co' })
     expect(text).toContain('N:Maria Weber;Anna;;;\r\n')
     expect(text).toContain('ORG:Acme\\; Co\r\n')
-    expect(readCards(text)).toEqual([{ uid: 'u1', name: 'Anna Maria Weber', addresses: ['anna@acme.de'], organization: 'Acme; Co', department: null, title: null, photo: null, details: noDetails() }])
+    expect(readCards(text)).toEqual([{ uid: 'u1', name: 'Anna Maria Weber', addresses: ['anna@acme.de'], organization: 'Acme; Co', department: null, title: null, photo: null, details: noDetails(), updated: null }])
   })
 
   it('names someone without a name by their address', () => {
@@ -166,7 +168,7 @@ describe('changing a vCard', () => {
   it('gives a contact its name, organisation, title and addresses, an address it had keeping its type, the rest as it was', () => {
     const changed = withContact(card, { name: 'Anna Weber', organization: 'Northwind', title: 'Lead', addresses: ['anna@weber.de', 'anna@acme.de'] })
     expect(readCards(changed)).toEqual([
-      { uid: 'u1', name: 'Anna Weber', addresses: ['anna@acme.de', 'anna@weber.de'], organization: 'Northwind', department: 'Design', title: 'Lead', photo: null, details: { ...noDetails(), phones: [{ kind: 'other', value: '+49 30 1234' }] } },
+      { uid: 'u1', name: 'Anna Weber', addresses: ['anna@acme.de', 'anna@weber.de'], organization: 'Northwind', department: 'Design', title: 'Lead', photo: null, details: { ...noDetails(), phones: [{ kind: 'other', value: '+49 30 1234' }] }, updated: null },
     ])
     expect(changed).toContain('N:Weber;Anna;;;\r\n')
     expect(changed).toContain('item1.EMAIL;TYPE=INTERNET,pref:anna@acme.de\r\n')

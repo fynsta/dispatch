@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { resetData } from '../../test/platform.ts'
 import { saveAccount } from '../accounts/accounts.ts'
 import { noDetails } from './details.ts'
-import { differentPeople, duplicates, mergeContacts, undoMerge } from './merge.ts'
+import { differentPeople, duplicates, mergeContacts, stopSyncing, undoMerge } from './merge.ts'
 import { onWrite, reset, settled, waitingOf } from './writing.ts'
 import { linksNow } from './links.ts'
 
@@ -107,6 +107,10 @@ describe('duplicate contacts in Google, Outlook and an iCloud address book', () 
     expect(linksNow().map((l) => l.members.map((m) => m.id).sort())).toEqual([[ids.c1(), ids.outlook(), ids.card()].sort()])
     const records = await pictures.savedRecords()
     pictures.savedRecords.mockResolvedValue(records.filter((r: { id: string }) => r.id !== ids.c2()))
+    expect(await duplicates()).toEqual([])
+    // Unlinked from the person panel, each stays as it is, and they aren't offered again.
+    await stopSyncing('Anna@acme.example')
+    expect(linksNow()).toEqual([])
     expect(await duplicates()).toEqual([])
   })
 

@@ -34,7 +34,8 @@ export async function pictureFrom(response: Response): Promise<Picture | null> {
   if (!response.ok) return null
   return { type: response.headers.get('content-type') ?? 'image/jpeg', data: Buffer.from(await response.arrayBuffer()).toString('base64') }
 }
-export type Card = { uid: string | null; name: string; addresses: string[]; organization: string | null; department: string | null; title: string | null; photo: Photo | null; details: ContactDetails }
+/** `updated`, when the card last changed, as its REV says, an ISO time. */
+export type Card = { uid: string | null; name: string; addresses: string[]; organization: string | null; department: string | null; title: string | null; photo: Photo | null; details: ContactDetails; updated: string | null }
 
 const isGroup = (lines: Line[]) => lines.some((l) => (l.name === 'KIND' || l.name === 'X-ADDRESSBOOKSERVER-KIND') && l.value.trim().toLowerCase() === 'group')
 
@@ -65,6 +66,7 @@ function readCard(card: Component): Card {
     organization: organization || null,
     department: department || null,
     title: value('TITLE') || null,
+    updated: revOf(value('REV')),
     photo: photoOf(all('PHOTO')[0]),
     details: cleanDetails({
       phones: all('TEL').map(phoneOf),
@@ -74,6 +76,15 @@ function readCard(card: Component): Card {
       notes: value('NOTE'),
     }),
   }
+}
+
+/** A REV as an ISO time, written in vCard's basic form (20261101T120000Z) or the extended one; null where it isn't a time. */
+function revOf(rev: string): string | null {
+  const m = rev.match(/^(\d{4})-?(\d{2})-?(\d{2})(?:T(\d{2}):?(\d{2}):?(\d{2})?)?/)
+  if (!m) return null
+  const [, y, mo, d, h = '00', mi = '00', s = '00'] = m
+  const time = new Date(`${y}-${mo}-${d}T${h}:${mi}:${s}${/Z$/i.test(rev) || !m[4] ? 'Z' : ''}`)
+  return Number.isNaN(time.getTime()) ? null : time.toISOString()
 }
 
 /** The kind a TEL or ADR line's TYPE says, of `kinds`; `other` for none of them. */

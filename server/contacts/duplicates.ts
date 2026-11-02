@@ -21,6 +21,8 @@ export type ContactRecord = {
   title: string | null
   details: ContactDetails
   photo: boolean
+  /** When the provider says it last changed, an ISO time; null where it doesn't say. */
+  updated?: string | null
 }
 
 /** What a merge would write: the contact that is kept, with everything the others held. */
@@ -186,6 +188,95 @@ export function inSync(records: ContactRecord[]): boolean {
     const same = (a: string | null, b: string) => fold(a).trim() === fold(b).trim()
     return same(r.name, merged.name) && same(r.organization, merged.organization) && same(r.title, merged.title) && !g.addresses.length && !g.phones.length && !g.places.length && !g.websites.length && !g.birthday && !g.notes && (r.photo || !records.some((o) => o.photo))
   })
+}
+
+/** What a contact holds, as a linked copy's is kept between two readings of it (links.ts). */
+export type Content = Pick<ContactRecord, 'name' | 'organization' | 'title' | 'addresses' | 'details' | 'photo'>
+export const contentOf = ({ name, organization, title, addresses, details, photo }: Content): Content => ({ name, organization, title, addresses, details, photo })
+
+/** Where a list differs between two readings: what was added, as written, and what was taken out, by its key. */
+type ListEdit<T> = { add: T[]; remove: string[] }
+/**
+ * What changed in a contact between two readings of it, field by field: a name, organisation, title, birthday or note
+ * given anew, and what was added to or taken out of its addresses, numbers, postal addresses and websites. `at`, when it
+ * changed, decides between copies that both changed one field.
+ */
+export type Edits = {
+  name?: string
+  organization?: string | null
+  title?: string | null
+  birthday?: string | null
+  notes?: string
+  photo?: boolean
+  addresses: ListEdit<string>
+  phones: ListEdit<Phone>
+  places: ListEdit<Postal>
+  websites: ListEdit<string>
+  at: string | null
+}
+
+const textKey = (value: string | null) => fold(value).trim()
+const phoneOf = (p: Phone) => phoneKey(p.value) ?? textKey(p.value)
+const addressKey = (a: string) => a.toLowerCase()
+
+function listEdit<T>(before: T[], after: T[], key: (item: T) => string): ListEdit<T> {
+  const had = new Set(before.map(key))
+  const has = new Set(after.map(key))
+  return { add: after.filter((item) => !had.has(key(item))), remove: [...had].filter((k) => !has.has(k)) }
+}
+
+/** The edits that make `before` into `after`, as two readings of one copy; `at` when it was read changed. */
+export function editsOf(before: Content, after: Content, at: string | null = null): Edits {
+  const edits: Edits = {
+    addresses: listEdit(before.addresses, after.addresses, addressKey),
+    phones: listEdit(before.details.phones, after.details.phones, phoneOf),
+    places: listEdit(before.details.places, after.details.places, placeKey),
+    websites: listEdit(before.details.websites, after.details.websites, siteKey),
+    at,
+  }
+  if (textKey(before.name) !== textKey(after.name)) edits.name = after.name
+  if (textKey(before.organization) !== textKey(after.organization)) edits.organization = after.organization
+  if (textKey(before.title) !== textKey(after.title)) edits.title = after.title
+  if (before.details.birthday !== after.details.birthday) edits.birthday = after.details.birthday
+  if (textKey(before.details.notes) !== textKey(after.details.notes)) edits.notes = after.details.notes
+  if (before.photo !== after.photo) edits.photo = after.photo
+  return edits
+}
+
+/** Whether edits change nothing. */
+export const unchanged = (e: Edits) => !Object.keys(e).some((k) => !['addresses', 'phones', 'places', 'websites', 'at'].includes(k)) && [e.addresses, e.phones, e.places, e.websites].every((l) => !l.add.length && !l.remove.length)
+
+function applyList<T>(items: T[], edits: ListEdit<T>[], key: (item: T) => string): T[] {
+  const removed = new Set(edits.flatMap((e) => e.remove))
+  const kept = items.filter((item) => !removed.has(key(item)))
+  return union([kept, ...edits.map((e) => e.add)], key)
+}
+
+/**
+ * `content` with every copy's `edits` made to it, field by field, its own items written as it has them: lists gain what
+ * any added and lose what any took out; where two gave one field anew, the one that changed last wins, else the first.
+ */
+export function applied(content: Content, edits: Edits[]): Content {
+  const order = edits.toSorted((a, b) => (a.at ?? '').localeCompare(b.at ?? ''))
+  const last = <K extends 'name' | 'organization' | 'title' | 'birthday' | 'notes' | 'photo'>(field: K, was: Edits[K]) => {
+    const given = order.filter((e) => field in e)
+    return given.length ? (given.at(-1) as Edits)[field] : was
+  }
+  const d = content.details
+  return {
+    name: last('name', content.name) as string,
+    organization: last('organization', content.organization) as string | null,
+    title: last('title', content.title) as string | null,
+    photo: last('photo', content.photo) as boolean,
+    addresses: applyList(content.addresses, order.map((e) => e.addresses), addressKey),
+    details: {
+      phones: applyList(d.phones, order.map((e) => e.phones), phoneOf),
+      places: applyList(d.places, order.map((e) => e.places), placeKey),
+      websites: applyList(d.websites, order.map((e) => e.websites), siteKey),
+      birthday: last('birthday', d.birthday) as string | null,
+      notes: last('notes', d.notes) as string,
+    },
+  }
 }
 
 /**

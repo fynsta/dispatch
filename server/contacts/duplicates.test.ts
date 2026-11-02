@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { noDetails } from './details.ts'
-import { duplicateGroups, gains, inSync, mergedOf, phoneKey, planOf } from './duplicates.ts'
+import { applied, duplicateGroups, editsOf, gains, inSync, mergedOf, phoneKey, planOf, unchanged } from './duplicates.ts'
 import type { ContactRecord } from './duplicates.ts'
 
 const contact = (id: string, fields: Partial<ContactRecord> & { phones?: string[] } = {}): ContactRecord => {
@@ -64,6 +64,30 @@ describe('finding duplicates', () => {
   it('compares numbers by their last nine digits, and not short ones', () => {
     expect(phoneKey('+49 (170) 234-5678')).toBe(phoneKey('0170 2345678'))
     expect(phoneKey('112')).toBeNull()
+  })
+})
+
+describe('edits between two readings of a copy', () => {
+  const was = contact('1', { name: 'Anna Weber', addresses: ['anna@acme.example'], organization: 'Studio Weber', phones: ['+49 170 2345678'] })
+
+  it('says field by field what changed, a number written another way being no change', () => {
+    const now = { ...was, title: 'Designer', addresses: ['anna@acme.example', 'anna@home.example'], details: { ...was.details, phones: [{ kind: 'mobile' as const, value: '+491702345678' }, { kind: 'work' as const, value: '+49 30 1234567' }] } }
+    const edits = editsOf(was, now, '2026-11-02T10:00:00Z')
+    expect(edits).toMatchObject({ title: 'Designer', addresses: { add: ['anna@home.example'], remove: [] }, phones: { add: [{ value: '+49 30 1234567' }], remove: [] }, at: '2026-11-02T10:00:00Z' })
+    expect('name' in edits || 'organization' in edits).toBe(false)
+    expect(unchanged(editsOf(was, { ...was, details: { ...was.details, phones: [{ kind: 'other', value: '0170 2345678' }] } }))).toBe(true)
+  })
+
+  it('makes each copy’s edits to another, keeping what that one has its own way, and the later of two given one field', () => {
+    const outlook = { ...was, details: { ...was.details, phones: [{ kind: 'mobile' as const, value: '0170 2345678' }] } }
+    const a = editsOf(was, { ...was, title: 'Designer', details: { ...was.details, phones: [] } }, '2026-11-02T09:00:00Z')
+    const b = editsOf(was, { ...was, title: 'Lead Designer', addresses: [...was.addresses, 'anna@home.example'] }, '2026-11-02T10:00:00Z')
+    const result = applied(outlook, [b, a])
+    expect(result.title).toBe('Lead Designer')
+    expect(result.addresses).toEqual(['anna@acme.example', 'anna@home.example'])
+    // The number one took out goes, though this copy writes it its own way.
+    expect(result.details.phones).toEqual([])
+    expect(result.organization).toBe('Studio Weber')
   })
 })
 

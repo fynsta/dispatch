@@ -8,7 +8,7 @@ import type { ContactRecord } from './duplicates.ts'
 import { savedRecords } from './pictures.ts'
 import { contactPicture, lineOf, mayChange, nameOf } from './save-contact.ts'
 import { NO_REPLY } from './together.ts'
-import { link, linked, linksNow, putBack, syncLinks } from './links.ts'
+import { link, linked, linkedWith, linksNow, putBack, syncLinks, unlink } from './links.ts'
 import type { Link } from './links.ts'
 import { callOff, told, wait, waitingOf } from './writing.ts'
 import { t } from '../words.ts'
@@ -36,7 +36,8 @@ function laidOver(records: ContactRecord[]): ContactRecord[] {
     })
 }
 
-const groupId = (records: ContactRecord[]) => records.map((r) => r.id).toSorted().join('\n')
+const idOf = (ids: string[]) => ids.toSorted().join('\n')
+const groupId = (records: ContactRecord[]) => idOf(records.map((r) => r.id))
 
 /**
  * The saved contacts that are probably one person, as /api/contacts/duplicates lists them, each with where it is kept;
@@ -109,6 +110,20 @@ export function undoMerge(id: string) {
 
 // The links as they were before each merge, by its ID, for Undo to put back.
 const undone = new Map<string, Link[]>()
+
+/**
+ * Stops keeping the saved contact with `address` in sync with its copies in other accounts: each stays as it is, and they
+ * aren't offered as duplicates again while they stay so.
+ */
+export async function stopSyncing(address: string) {
+  address = address.trim().toLowerCase()
+  const linkedOnes = (await savedRecords()).filter((r) => r.addresses.includes(address) && linkedWith(r.id).length)
+  for (const r of linkedOnes) {
+    const ids = unlink(r.id)
+    if (ids) differentPeople(idOf(ids))
+  }
+  told()
+}
 
 /** Remembers that the contacts of a group are different people, so it is no longer listed while they stay as they are. */
 export function differentPeople(id: string) {

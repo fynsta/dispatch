@@ -76,6 +76,7 @@ type GooglePerson = GoogleDetails & {
   photos?: { url: string; default?: boolean }[]
   organizations?: { name?: string; title?: string; department?: string; metadata?: { primary?: boolean } }[]
   memberships?: { contactGroupMembership?: { contactGroupResourceName?: string } }[]
+  metadata?: { sources?: { type?: string; updateTime?: string }[] }
 }
 
 /**
@@ -297,7 +298,7 @@ async function contacts(account: Account): Promise<GooglePeople> {
     const details = saved ? googleDetails(person) : null
     if (saved && details) {
       const place = { account: account.id, contact: person.resourceName }
-      records.push({ id: recordId(place), place, name: person.names?.[0]?.displayName ?? '', addresses: [...new Set(addresses)], organization: organization?.name ?? null, title: organization?.title ?? null, details, photo: Boolean(photo) })
+      records.push({ id: recordId(place), place, name: person.names?.[0]?.displayName ?? '', addresses: [...new Set(addresses)], organization: organization?.name ?? null, title: organization?.title ?? null, details, photo: Boolean(photo), updated: person.metadata?.sources?.find((s) => s.type === 'CONTACT')?.updateTime ?? null })
     }
     if (details && !addresses.length && details.birthday) unaddressed.push({ name: person.names?.[0]?.displayName ?? '', details, place: { account: account.id, contact: person.resourceName } })
     for (const address of addresses) {
@@ -326,7 +327,7 @@ async function contacts(account: Account): Promise<GooglePeople> {
   // The account's labels, and who is in each: the first address of each contact in it, with their name.
   const groups: Label[] = []
   try {
-    const connections: GooglePerson[] = await all('people/me/connections', [['personFields', `${fields},memberships,${GOOGLE_DETAILS}`]], 'connections')
+    const connections: GooglePerson[] = await all('people/me/connections', [['personFields', `${fields},memberships,metadata,${GOOGLE_DETAILS}`]], 'connections')
     for (const person of connections) add(person, true)
     const labels: { resourceName: string; name: string; formattedName?: string }[] = (await all('contactGroups', [['groupFields', 'name,groupType']], 'contactGroups')).filter((g) => g.groupType === 'USER_CONTACT_GROUP')
     for (const label of labels) {
@@ -454,7 +455,7 @@ async function graphContacts(account: Account): Promise<OutlookPeople> {
     }
     return found
   }
-  const select = `$select=id,displayName,emailAddresses,companyName,jobTitle,department,${OUTLOOK_DETAILS}&$top=500`
+  const select = `$select=id,displayName,emailAddresses,companyName,jobTitle,department,lastModifiedDateTime,${OUTLOOK_DETAILS}&$top=500`
   const contacts = await all(`me/contacts?${select}`)
   const folders = await all('me/contactFolders?$select=id&$top=100')
   for (let i = 0; i < folders.length; i++) {
@@ -469,7 +470,7 @@ async function graphContacts(account: Account): Promise<OutlookPeople> {
     const addresses: string[] = [...new Set((contact.emailAddresses ?? []).map((e: { address?: string }) => e.address?.toLowerCase()).filter((a: string | undefined) => a?.includes('@')) as string[])]
     const details = outlookDetails(contact)
     const place = { account: account.id, contact: contact.id }
-    records.push({ id: recordId(place), place, name: contact.displayName ?? '', addresses, organization: contact.companyName || null, title: contact.jobTitle || null, details, photo: false })
+    records.push({ id: recordId(place), place, name: contact.displayName ?? '', addresses, organization: contact.companyName || null, title: contact.jobTitle || null, details, photo: false, updated: contact.lastModifiedDateTime ?? null })
     if (!addresses.length && details.birthday) unaddressed.push({ name: contact.displayName ?? '', details, place })
     for (const address of addresses) {
       if (profiles.has(address)) continue
