@@ -15,27 +15,41 @@ function open(accounts = [one, two]) {
 }
 
 describe('Export mail', () => {
-  it('asks for all accounts as .eml files with contacts and calendars, and says what it wrote', async () => {
+  it('asks for every account’s mail as .eml files, the contacts and the calendars, and says what it wrote', async () => {
     const server = open()
     server.on('POST export', () => lines({ folder: 'INBOX', account: 'Me' }, { messages: 25 }, { done }))
     fireEvent.click(screen.getByRole('button', { name: 'Export…' }))
     await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Exported to “Dispatch export 2026-11-02”: 1250 messages'))
     expect(screen.getByRole('status')).toHaveTextContent('in 7 folders, 40 contacts, 2 calendars.')
-    expect(server.requests('POST export')[0].body).toEqual({ format: 'eml', extras: true })
+    expect(server.requests('POST export')[0].body).toEqual({ format: 'eml', mail: true, contacts: true, calendars: true })
     // Ready for another.
     expect(screen.getByRole('button', { name: 'Export…' })).toBeInTheDocument()
   })
 
-  it('exports one account as mbox without contacts and calendars when asked', async () => {
+  it('exports one account as mbox, and only what is ticked', async () => {
     const server = open()
     server.on('POST export', () => lines({ done: { ...done, contacts: 0, calendars: 0 } }))
     fireEvent.click(screen.getByRole('radio', { name: 'work@example.com' }))
     fireEvent.change(screen.getByRole('combobox', { name: 'As' }), { target: { value: '1' } })
-    fireEvent.click(screen.getByRole('switch', { name: 'Contacts and calendars too' }))
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Contacts' }))
     fireEvent.click(screen.getByRole('button', { name: 'Export…' }))
     await waitFor(() => expect(server.requests('POST export')).toHaveLength(1))
-    expect(server.requests('POST export')[0].body).toEqual({ format: 'mbox', extras: false, accounts: ['a2'] })
+    expect(server.requests('POST export')[0].body).toEqual({ format: 'mbox', mail: true, contacts: false, calendars: true, accounts: ['a2'] })
     await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('in 7 folders.'))
+  })
+
+  it('asks nothing of mail where mail is not ticked, and exports nothing where nothing is', async () => {
+    const server = open()
+    server.on('POST export', () => lines({ done: { ...done, messages: 0, folders: 0 } }))
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Mail' }))
+    expect(screen.queryByRole('radio', { name: 'All accounts' })).toBeNull()
+    expect(screen.queryByRole('combobox', { name: 'As' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Export…' }))
+    await waitFor(() => expect(server.requests('POST export')).toHaveLength(1))
+    expect(server.requests('POST export')[0].body).toEqual({ format: 'eml', mail: false, contacts: true, calendars: true })
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Contacts' }))
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Calendars' }))
+    expect(screen.getByRole('button', { name: 'Export…' })).toBeDisabled()
   })
 
   it('has no choice of account with one', () => {

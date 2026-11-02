@@ -2762,7 +2762,7 @@ describe('the Mac app', () => {
           mail.sources.mockImplementation(async function* (a) {
             yield { uid: 1, source: eml(`Hello from ${a.email}`), internalDate: new Date('2026-01-05T09:04:03Z'), flags: new Set() }
           })
-          const { status, lines } = await exported({ format: 'eml', extras: false })
+          const { status, lines } = await exported({ format: 'eml', mail: true, contacts: false, calendars: false })
           expect(status).toBe(200)
           expect(desktop.chooseFolder).toHaveBeenLastCalledWith('Export Mail')
           expect(lines.filter((l) => 'folder' in l && !('done' in l))).toEqual([{ folder: 'INBOX', account: 'one@example.com' }, { folder: 'INBOX', account: 'two@example.com' }])
@@ -2772,7 +2772,7 @@ describe('the Mac app', () => {
           expect(readFileSync(join(folder, done.folder, 'one@example.com', 'Inbox', 'Hello from one@example.com.eml'), 'utf8')).toBe('Subject: Hello from one@example.com\r\n\r\nHello\r\n')
           // Another into the same folder never goes into the first.
           desktop.chooseFolder.mockResolvedValueOnce(folder)
-          const again = (await exported({ format: 'mbox', accounts: [one.id], extras: false })).lines.at(-1).done
+          const again = (await exported({ format: 'mbox', accounts: [one.id], mail: true, contacts: false, calendars: false })).lines.at(-1).done
           expect(again.folder).toBe(`${done.folder} 2`)
           expect(readFileSync(join(folder, again.folder, 'one@example.com', 'Inbox.mbox'), 'utf8')).toContain('Subject: Hello from one@example.com')
         } finally {
@@ -2783,9 +2783,10 @@ describe('the Mac app', () => {
       it('writes nothing where the user picks no folder, and refuses what it can’t do', async () => {
         account('one@example.com')
         desktop.chooseFolder.mockResolvedValueOnce(undefined)
-        expect((await exported({ format: 'eml', extras: false })).lines).toEqual([{ declined: true }])
+        expect((await exported({ format: 'eml', mail: true, contacts: false, calendars: false })).lines).toEqual([{ declined: true }])
         desktop.chooseFolder.mockClear()
-        expect((await exported({ format: 'zip', extras: false })).status).toBe(400)
+        expect((await exported({ format: 'zip', mail: true, contacts: false, calendars: false })).status).toBe(400)
+        expect((await exported({ format: 'eml', mail: false, contacts: false, calendars: false })).status).toBe(400)
         expect(desktop.chooseFolder).not.toHaveBeenCalled()
       })
 
@@ -2798,7 +2799,7 @@ describe('the Mac app', () => {
           mail.folders.mockImplementation(async () => [{ path: 'INBOX', name: 'Inbox', role: 'inbox' }])
           mail.sources.mockClear()
           const stop = new AbortController()
-          const asked = fetch(`${app.base}/api/export`, { method: 'POST', headers: { 'x-dispatch-token': token, 'content-type': 'application/json' }, body: JSON.stringify({ format: 'eml', extras: false }), signal: stop.signal }).then((r) => r.text()).catch(() => null)
+          const asked = fetch(`${app.base}/api/export`, { method: 'POST', headers: { 'x-dispatch-token': token, 'content-type': 'application/json' }, body: JSON.stringify({ format: 'eml', mail: true, contacts: false, calendars: false }), signal: stop.signal }).then((r) => r.text()).catch(() => null)
           await vi.waitFor(() => expect(pick).toBeTypeOf('function'))
           stop.abort()
           await asked
@@ -2825,7 +2826,7 @@ describe('the Mac app', () => {
             }
           })
           const stop = new AbortController()
-          const response = await fetch(`${app.base}/api/export`, { method: 'POST', headers: { 'x-dispatch-token': token, 'content-type': 'application/json' }, body: JSON.stringify({ format: 'eml', extras: false }), signal: stop.signal })
+          const response = await fetch(`${app.base}/api/export`, { method: 'POST', headers: { 'x-dispatch-token': token, 'content-type': 'application/json' }, body: JSON.stringify({ format: 'eml', mail: true, contacts: false, calendars: false }), signal: stop.signal })
           const reader = response.body.getReader()
           // The first line says the folder is being read.
           await reader.read()

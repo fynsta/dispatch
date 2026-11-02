@@ -38,14 +38,15 @@ async function writeAll(folder: string, ext: string, texts: { name: string; text
 
 /**
  * Everything of `accounts` that is kept somewhere else than the user's disk, written into a new folder in `into`: each
- * account's mail (see exportMail) and, with `extras`, the address books as .vcf files and the calendars as .ics files.
+ * account's `mail` (see exportMail), the address books as .vcf files with `contacts`, and with `calendars` the calendars as
+ * .ics files.
  * `onFolder(account, path)` hears of each folder before it is read and `onMessages(total)` of each message written.
  * Resolves to what was written, and what could not be.
  */
-export async function backup({ into, day, accounts, format, extras, reading, signal, onFolder, onMessages }: { into: string; day: string; accounts: MailAccount[]; format: Format; extras: boolean; reading: Reading; signal?: AbortSignal; onFolder?: (account: MailAccount, path: string) => void; onMessages?: (total: number) => void }) {
+export async function backup({ into, day, accounts, format, include, reading, signal, onFolder, onMessages }: { into: string; day: string; accounts: MailAccount[]; format: Format; include: { mail: boolean; contacts: boolean; calendars: boolean }; reading: Reading; signal?: AbortSignal; onFolder?: (account: MailAccount, path: string) => void; onMessages?: (total: number) => void }) {
   const folder = await freshFolder(into, day)
   const result = { folder, messages: 0, folders: 0, contacts: 0, calendars: 0, failed: [] as { account: string; folder: string; error: string }[] }
-  for (const account of accounts) {
+  for (const account of include.mail ? accounts : []) {
     if (signal?.aborted) return result
     const before = result.messages
     try {
@@ -58,10 +59,12 @@ export async function backup({ into, day, accounts, format, extras, reading, sig
       result.failed.push({ account: account.email, folder: '', error: (error as Error).message })
     }
   }
-  if (extras && !signal?.aborted) {
+  if (include.contacts && !signal?.aborted) {
     const cards = (await cardsOf()).filter((book) => book.cards.length)
     await writeAll(join(folder, 'Contacts'), 'vcf', cards.map((book) => ({ name: book.name, text: `${book.cards.map((c) => c.trim()).join('\r\n')}\r\n` })))
     result.contacts = cards.reduce((sum, book) => sum + book.cards.length, 0)
+  }
+  if (include.calendars && !signal?.aborted) {
     const calendars = calendarFiles()
     await writeAll(join(folder, 'Calendars'), 'ics', calendars.map((c) => ({ name: c.name, text: c.ics })))
     result.calendars = calendars.length

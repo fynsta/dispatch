@@ -3,7 +3,6 @@ export default {
   As: 'Als',
   '.eml files in folders': '.eml-Dateien in Ordnern',
   'One .mbox file per folder': 'Eine .mbox-Datei pro Ordner',
-  'Contacts and calendars too': 'Kontakte und Kalender auch',
   'Export…': 'Exportieren…',
   'Exporting {account} · {folder}…': 'Exportiere {account} · {folder} …',
   'Exporting…': 'Exportiere …',

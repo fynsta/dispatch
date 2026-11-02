@@ -11,3 +11,8 @@
   margin: var(--s1) 0 0;
   padding-left: var(--s4);
 }
+
+/* What the export holds, one checkbox under another. */
+.export-mail-include {
+  gap: var(--s1);
+}

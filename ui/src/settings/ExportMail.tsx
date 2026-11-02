@@ -1,24 +1,31 @@
 import { useEffect, useRef, useState } from 'react'
 import { accountName, apiLines, type Account } from '../api'
-import { Choice, Hint, Switch } from '../components/Controls'
-import { t, tn } from '../i18n'
+import { Choice, Hint } from '../components/Controls'
+import { phrase, t, tn } from '../i18n'
 
 type Line = import('../../../server/api/files.js').ExportLine
+
+/** What an export can hold, each ticked on its own. */
+const INCLUDED = [
+  ['mail', phrase('Mail')],
+  ['contacts', phrase('Contacts')],
+  ['calendars', phrase('Calendars')],
+] as const
 type Done = Extract<Line, { done: unknown }>['done']
 
 /** What the export is doing, or has done: the folder and account it is on, the messages written so far, and how it ended. */
 type Going = { account?: string; folder?: string; messages: number; done?: Done }
 
 /**
- * Settings → Advanced → Export mail: a copy of everything kept on the servers, which Dispatch can't be the only keeper
- * of, as .eml files in folders or one .mbox file for each folder, for one account or all, with the contacts and calendars if
- * asked, into a new folder in one the app asks for. It says how far it is, and Cancel, or closing Settings, stops it with
+ * Settings → Advanced → Export mail: a copy of what is kept on the servers, which Dispatch can't be the only keeper of,
+ * each ticked on its own: the mail, as .eml files in folders or one .mbox file for each folder, for one account or all; the
+ * contacts; the calendars. Into a new folder in one the app asks for. It says how far it is, and Cancel, or closing Settings, stops it with
  * what was written kept, so that no export goes on where nothing shows it.
  */
 export function ExportMail({ accounts }: { accounts: Account[] }) {
   const [which, setWhich] = useState('')
   const [format, setFormat] = useState<'eml' | 'mbox'>('eml')
-  const [extras, setExtras] = useState(true)
+  const [include, setInclude] = useState({ mail: true, contacts: true, calendars: true })
   const [going, setGoing] = useState<Going | null>(null)
   const [error, setError] = useState('')
   const [cancelled, setCancelled] = useState(false)
@@ -33,7 +40,7 @@ export function ExportMail({ accounts }: { accounts: Account[] }) {
     setWorking(true)
     setGoing({ messages: 0 })
     try {
-      await apiLines('POST /api/export', { format, extras, ...(which && { accounts: [which] }) }, controller.signal, (line) => {
+      await apiLines('POST /api/export', { format, ...include, ...(which && include.mail && { accounts: [which] }) }, controller.signal, (line) => {
         if ('declined' in line) setGoing(null)
         else if ('error' in line) setError(line.error)
         else if ('done' in line) setGoing((g) => ({ ...g, messages: line.done.messages, done: line.done }))
@@ -53,19 +60,28 @@ export function ExportMail({ accounts }: { accounts: Account[] }) {
   return (
     <>
       <h3>{t('Export mail')}</h3>
-      {accounts.length > 1 && (
-        <Choice label={t('Export')} value={which} options={[['', t('All accounts')], ...accounts.map((a) => [a.id, accountName(a)] as [string, string])]} onChange={setWhich} />
+      <div className="stacked export-mail-include">
+        {INCLUDED.map(([key, label]) => (
+          <label key={key} className="check">
+            <input type="checkbox" checked={include[key]} disabled={working} onChange={(e) => setInclude((i) => ({ ...i, [key]: e.target.checked }))} />
+            <span>{t(label)}</span>
+          </label>
+        ))}
+      </div>
+      {include.mail && accounts.length > 1 && (
+        <Choice label={t('Accounts')} value={which} options={[['', t('All accounts')], ...accounts.map((a) => [a.id, accountName(a)] as [string, string])]} onChange={setWhich} />
       )}
-      <Choice
-        label={t('As')}
-        value={format}
-        options={[
-          ['eml', t('.eml files in folders')],
-          ['mbox', t('One .mbox file per folder')],
-        ]}
-        onChange={setFormat}
-      />
-      <Switch label={t('Contacts and calendars too')} checked={extras} onChange={setExtras} />
+      {include.mail && (
+        <Choice
+          label={t('As')}
+          value={format}
+          options={[
+            ['eml', t('.eml files in folders')],
+            ['mbox', t('One .mbox file per folder')],
+          ]}
+          onChange={setFormat}
+        />
+      )}
       <div className="stacked inline">
         <span />
         {working ? (
@@ -73,7 +89,7 @@ export function ExportMail({ accounts }: { accounts: Account[] }) {
             {t('Cancel')}
           </button>
         ) : (
-          <button className="ghost" onClick={start}>
+          <button className="ghost" disabled={!Object.values(include).some(Boolean)} onClick={start}>
             {t('Export…')}
           </button>
         )}

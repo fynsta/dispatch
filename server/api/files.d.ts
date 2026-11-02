@@ -13,10 +13,10 @@ export type Printable = { html: string; allowed: string[] }
 export type ImportedMail = { imported: number; skipped: number; failed: number; folder?: string; shown?: string }
 
 /**
- * What to export: the mail of `accounts` by their IDs (all of them, unless given), as `eml` files in folders or `mbox` files,
- * and with `extras` the address books as vCards and the calendars as iCalendar files.
+ * What to export, at least one of them: the `mail` of `accounts` by their IDs (all of them, unless given), as `eml` files in
+ * folders or `mbox` files; the address books, `contacts`, as vCards; the `calendars` as iCalendar files.
  */
-export type ExportRequest = { accounts?: string[]; format: 'eml' | 'mbox'; extras: boolean }
+export type ExportRequest = { accounts?: string[]; format: 'eml' | 'mbox'; mail: boolean; contacts: boolean; calendars: boolean }
 /**
  * How an export goes, a line each: `declined` once the user picks no folder; `folder` before each is read, then
  * `messages`, how many have been written in all; and `done`, with the folder it made, named, what went into it and what

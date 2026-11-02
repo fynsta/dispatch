@@ -114,12 +114,13 @@ export function filesRoutes(app: import('../api/files.js').App, { broadcast, des
     }
   })
 
-  // A backup: the mail of the accounts asked for, or of all, with the contacts and calendars if asked, into a new folder in
+  // A backup: the mail of the accounts asked for, or of all, the contacts and the calendars, as asked, into a new folder in
   // the one the user picks. A mailbox is written as it is read, so one of any size fits; the answer says how far it is.
   app.post('/api/export', async (req, res) => {
     if (!desktop?.chooseFolder) return res.status(404).json({ error: t('Exporting is only in the app.') })
-    const { format, extras } = req.body
-    if (format !== 'eml' && format !== 'mbox') throw misfit()
+    const { format } = req.body
+    const include = { mail: req.body.mail === true, contacts: req.body.contacts === true, calendars: req.body.calendars === true }
+    if ((format !== 'eml' && format !== 'mbox') || !Object.values(include).some(Boolean)) throw misfit()
     const accounts = req.body.accounts ? req.body.accounts.map((id) => getAccount(id)) : listAccounts().filter((a) => !a.via)
     res.type('application/x-ndjson')
     const say = linesOf(res)
@@ -135,8 +136,8 @@ export function filesRoutes(app: import('../api/files.js').App, { broadcast, des
         day: new Date().toISOString().slice(0, 10),
         accounts,
         format,
-        extras: Boolean(extras),
-        reading: { folders: mail.folders, sources: mail.sources },
+        include,
+        reading: { folders: mail.folders, sources: (account, path, options) => mail.sources(account, path, undefined, options) },
         signal: stop.signal,
         onFolder: (account, path) => say({ folder: path, account: account.label || account.email }),
         onMessages: (messages) => messages % 25 === 0 && say({ messages }),
