@@ -1,6 +1,7 @@
-// Live sync: Jonas is in Gmail and in Outlook. Synced once from the banner, the two are linked. Then his Outlook card
-// changes on the phone, a new title and number; once Dispatch reads Outlook's contacts again (every quarter hour, or now
-// with Read again), Gmail's card is given the change too. Run with PROVIDERS=1.
+// Live sync: Jonas is in Gmail and in Outlook. Synced once from the banner, the two are linked. Then Gmail gets his new
+// title on the web and Outlook his new number on the phone; once Dispatch reads Outlook's contacts again (every quarter
+// hour, or now with Read again), each copy is given the other's change, field by field. Stop syncing, in the panel, ends
+// it. Run with PROVIDERS=1.
 async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, contactChanged }) => {
   const seen = []
   const rows = () => [...document.querySelectorAll('.list-row.contact strong')].map((s) => s.textContent)
@@ -34,8 +35,10 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, contactChanged }
   await sleep(36000)
   seen.push(`panel after sync: ${panel().slice(0, 160)}`)
 
-  await say('On his phone, Jonas’s Outlook card gets a new title and number', 2600)
-  seen.push(`phone: ${JSON.stringify(await contactChanged({ account: 'mila@fieldwork.de', email: 'jonas@northwind.test', title: 'Head of Sales', mobile: '+49 151 7778889' }))}`)
+  await say('Meanwhile, Gmail on the web gets his new title…', 2200)
+  seen.push(`web: ${JSON.stringify(await contactChanged({ account: 'mila@gmail.com', email: 'jonas@northwind.test', title: 'Head of Sales' }))}`)
+  await say('…and Outlook on the phone his new number', 2200)
+  seen.push(`phone: ${JSON.stringify(await contactChanged({ account: 'mila@fieldwork.de', email: 'jonas@northwind.test', mobile: '+49 151 7778889' }))}`)
   await say('Dispatch reads Outlook’s contacts every quarter hour; Read again does it now', 2800)
   await key('⌘K', 'k', { metaKey: true })
   await until('the palette', () => $('.palette input'))
@@ -51,7 +54,15 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, contactChanged }
   await here('Esc', 'Escape')
   await until('the change in Gmail too', () => panel().includes('Head of Sales') && panel().includes('7778889'), 60000)
   await sleep(1200)
-  seen.push(`panel after the phone: ${panel().slice(0, 160)}`)
-  await say('Gmail’s card has the new title and number too', 2400)
+  seen.push(`panel after: ${panel().slice(0, 160)}`)
+  await say('Each copy got the other’s change, field by field', 2400)
+  const synced = () => $('aside.person .person-synced')
+  await until('the synced line', () => synced())
+  seen.push(`synced line: ${synced().textContent}`)
+  await say('The panel says where his copies are kept in sync', 2200)
+  await click(synced().querySelector('button'))
+  await until('no longer synced', () => !synced(), 20000)
+  seen.push(`toast: ${$('.toast')?.textContent}`)
+  await say('Stop syncing leaves each copy as it is', 2200)
   return seen
 }
