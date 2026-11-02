@@ -10,7 +10,7 @@ import { addressesOf } from '../accounts/identities.ts'
 import * as log from '../log.ts'
 import { queue, standIn, standsIn } from '../queue.ts'
 import { phrase, t } from '../words.ts'
-import { calendarRow, current, data, fetchWhole, fromId, idOf, keepReminders, keptBy, list, ownReminders, putInCopy, rename } from './copy.ts'
+import { calendarRow, current, data, fetchWhole, fromId, idOf, keepReminders, keptBy, list, ownReminders, putInCopy, rename, UNFOLDED } from './copy.ts'
 import { meOf } from './davWriting.ts'
 import { answerIn, changeEvent, endingBefore, newEvent, splitEvent, untilFor, withoutOccurrence } from './events.ts'
 import { calendarOf, day, text } from './ical.ts'
@@ -93,6 +93,9 @@ function guess(calendarId: string, work: () => Parameters<typeof putInCopy>[1]) 
   }
 }
 
+// The line by which each occurrence of a Microsoft series names it, whole, so that no longer ID starting with it matches.
+const seriesLine = (series: string) => `${mscal.SERIES}:${series}\r\n`
+
 /**
  * The other resources of the Microsoft series that `resource` belongs to (mscal.ts stores one resource per occurrence),
  * as [{ href, ics, uid, key, start, end }].
@@ -104,9 +107,9 @@ function siblings(calendarId: string, resource: Target) {
   return (data()
       .prepare(
         `SELECT r.href, r.ics, o.uid, o.key, o.start, o.end FROM resources r JOIN occurrences o ON o.calendar = r.calendar AND o.href = r.href
-       WHERE r.calendar = ? AND r.href != ? AND instr(r.ics, ?) > 0`,
+       WHERE r.calendar = ? AND r.href != ? AND instr(${UNFOLDED}, ?) > 0`,
       )
-      .all(calendarId, resource.href, `${mscal.SERIES}:${series}`) as (Pick<OccurrenceRow, 'href' | 'uid' | 'key' | 'start' | 'end'> & { ics: string })[])
+      .all(calendarId, resource.href, seriesLine(series)) as (Pick<OccurrenceRow, 'href' | 'uid' | 'key' | 'start' | 'end'> & { ics: string })[])
 }
 
 /**
@@ -368,7 +371,7 @@ function madeIn(calendarId: string, made: Written | null | undefined): Pick<Occu
       .get(calendarId, made?.href ?? '', made?.uid ?? '') as Pick<OccurrenceRow, 'uid'> | undefined)
   if (found || !made?.href) return found ?? null
   // A Microsoft series is the set of its occurrences' resources, each of which carries the series ID.
-  const occurrence = (data().prepare('SELECT href FROM resources WHERE calendar = ? AND instr(ics, ?) > 0 LIMIT 1').get(calendarId, `${mscal.SERIES}:${made.href}`) as Pick<OccurrenceRow, 'href'> | undefined)
+  const occurrence = (data().prepare(`SELECT href FROM resources WHERE calendar = ? AND instr(${UNFOLDED}, ?) > 0 LIMIT 1`).get(calendarId, seriesLine(made.href)) as Pick<OccurrenceRow, 'href'> | undefined)
   return (occurrence && data().prepare('SELECT uid FROM occurrences WHERE calendar = ? AND href = ? LIMIT 1').get(calendarId, occurrence.href) as Pick<OccurrenceRow, 'uid'> | undefined) ?? null
 }
 

@@ -103,6 +103,9 @@ export function close() {
 
 export const data = () => db ?? open()
 
+/** A resource's `ics` in SQL as one line per property, to find what a line longer than 75 bytes says. */
+export const UNFOLDED = "replace(replace(ics, char(13, 10, 32), ''), char(13, 10, 9), '')"
+
 /** Runs `work(db)` in one transaction, rolled back if it throws. */
 export function inTransaction<T>(work: (db: DatabaseSync) => T) {
   const db = data()

@@ -10,7 +10,7 @@ import { standsIn } from '../queue.ts'
 import { during } from '../stalls.ts'
 import { t } from '../words.ts'
 import { addressOf, fromFile, get, hostOf, subscriptionCalendars } from './subscriptions.ts'
-import { apply, calendarRow, data, forgetOwners, idOf, inTransaction, kept, list, msOf, occurrencesIn, ownReminders, ownersOf, shape } from './copy.ts'
+import { apply, calendarRow, data, forgetOwners, idOf, inTransaction, kept, list, msOf, occurrencesIn, ownReminders, ownersOf, shape, UNFOLDED } from './copy.ts'
 import { kindOf, kindOfAccount, ownerOf, sourceOf, SUBSCRIPTION, writerOf } from './sources.ts'
 import { fetchesWith, held, retry, waitsIn } from './writing.ts'
 import { event } from './reading.ts'
@@ -355,7 +355,7 @@ export function stop() {
  * `between` does, plus its description; null when none matches.
  */
 export function invitationTo(address: string, { uid, at = Date.now() } = ({} as { uid?: string | null, at?: number })) {
-  const found = (data().prepare('SELECT calendar, ics FROM resources WHERE instr(lower(ics), ?) > 0').all(address.toLowerCase()) as Pick<ResourceRow, 'calendar' | 'ics'>[])
+  const found = (data().prepare(`SELECT calendar, ics FROM resources WHERE instr(lower(${UNFOLDED}), ?) > 0`).all(address.toLowerCase()) as Pick<ResourceRow, 'calendar' | 'ics'>[])
     .flatMap((r) =>
       (calendarOf(r.ics)?.events ?? [])
         .filter((e) => !first(e, 'RECURRENCE-ID'))

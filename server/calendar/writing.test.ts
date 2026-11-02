@@ -5,6 +5,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { saveAccount } from '../accounts/accounts.ts'
 import { saveCalendarChoices } from './choices.ts'
 import * as calendars from './calendars.ts'
+import { fold } from './ical.ts'
 import { flush } from './writing.ts'
 
 const crlf = (lines) => lines.join('\r\n') + '\r\n'
@@ -172,6 +173,26 @@ describe('a change to an event', () => {
     await calendars.settled()
     expect(asked.map((a) => a[2])).toEqual([`"${ics(lunch).length}"`, '"Brunch"'])
     expect(summaries()).toEqual(['Dinner'])
+  })
+
+  it('takes every occurrence of an Outlook series out of the copy at once, its long series ID folded over lines', async () => {
+    // Graph's IDs run past an iCalendar line's 75 characters, so the series each occurrence names is folded.
+    const series = `AAMkAGI2TG93AAA${'x'.repeat(120)}=`
+    const occurrence = (n) => [
+      'UID:standup',
+      `RECURRENCE-ID:${stamp(soon + n * 2 * HOUR)}`,
+      `DTSTART:${stamp(soon + n * 2 * HOUR)}`,
+      `DTEND:${stamp(soon + n * 2 * HOUR + HOUR / 4)}`,
+      'SUMMARY:Standup',
+      'ORGANIZER:mailto:me@example.com',
+      fold(`X-DISPATCH-SERIES:${series}`),
+    ]
+    for (const n of [1, 2, 3]) stored[`/cal/home/standup-${n}.ics`] = ics(occurrence(n))
+    await calendars.refreshNow()
+    expect(summaries()).toEqual(['Lunch', 'Standup', 'Standup', 'Standup'])
+    const shown = calendars.between(soon - HOUR, soon + 24 * HOUR).filter((o) => o.summary === 'Standup')
+    await calendars.remove(shown[1].id, { which: 'all' })
+    expect(summaries()).toEqual(['Lunch'])
   })
 })
 

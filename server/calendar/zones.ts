@@ -1,4 +1,4 @@
-import { data } from './copy.ts'
+import { data, UNFOLDED } from './copy.ts'
 import { calendarOf, first, ianaZone, time } from './ical.ts'
 
 type ResourceRow = import('./copy.ts').ResourceRow
@@ -26,7 +26,7 @@ export function organizerZone(event: Component, zones: Component[] = []) {
 export function organizersZones(addresses: string[]): Record<string, { zone: string; at: number }> {
   const latest: Record<string, { zone: string; at: number }> = {}
   for (const address of new Set(addresses.map((a) => a.toLowerCase()))) {
-    const rows = data().prepare('SELECT ics FROM resources WHERE instr(lower(ics), ?) > 0').all(`mailto:${address}`) as Pick<ResourceRow, 'ics'>[]
+    const rows = data().prepare(`SELECT ics FROM resources WHERE instr(lower(${UNFOLDED}), ?) > 0`).all(`mailto:${address}`) as Pick<ResourceRow, 'ics'>[]
     for (const { ics } of rows) {
       const { events = [], zones = [] } = calendarOf(ics) ?? {}
       for (const event of events) {
