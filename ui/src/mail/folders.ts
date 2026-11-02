@@ -1,46 +1,13 @@
 import type { Account, Folder } from '../api'
-import { phrase, t } from '../i18n'
-import { roleSearch } from '../../../server/mail/foldernames.ts'
-
-// English names; `roleName` translates them.
-export const ROLE_NAMES: Record<string, string> = {
-  inbox: phrase('Inbox'),
-  starred: phrase('Starred'),
-  sent: phrase('Sent'),
-  drafts: phrase('Drafts'),
-  snoozed: phrase('Snoozed'),
-  // Gmail's automatic importance sorting.
-  important: phrase('Important'),
-  archive: phrase('Done'),
-  all: phrase('All mail'),
-  spam: phrase('Spam'),
-  trash: phrase('Trash'),
-  // Outlook's folder where Teams keeps chats; listed among the user's own folders but not changeable.
-  history: phrase('Conversation History'),
-}
-
-/** Folders Exchange creates in every mailbox under localized names, keyed by Graph's well-known name (the server's `builtIn`). */
-const BUILT_IN_NAMES: Record<string, string> = {
-  outbox: phrase('Outbox'),
-  conversationhistory: phrase('Conversation History'),
-  syncissues: phrase('Sync Issues'),
-  conflicts: phrase('Conflicts'),
-  localfailures: phrase('Local Failures'),
-  serverfailures: phrase('Server Failures'),
-  rssfeeds: phrase('RSS Feeds'),
-  calendar: phrase('Calendar'),
-  contacts: phrase('Contacts'),
-  tasks: phrase('Tasks'),
-  notes: phrase('Notes'),
-  journal: phrase('Journal'),
-}
+import { t } from '../i18n'
+import { EXCHANGE_NAMES, ROLE_NAMES, roleSearch } from '../../../server/mail/foldernames.ts'
 
 /** A role's display name, translated; for example "Sent" for every account's sent folder. */
 export const roleName = (role: string) => t(ROLE_NAMES[role] ?? role)
 // Sidebar order of the role folders.
 const ROLE_ORDER = ['inbox', 'starred', 'snoozed', 'important', 'drafts', 'sent', 'archive', 'all', 'spam', 'trash']
 
-export { deletesForGood, GMAIL_OWN } from '../../../server/mail/foldernames.ts'
+export { deletesForGood, GMAIL_OWN, ROLE_NAMES } from '../../../server/mail/foldernames.ts'
 
 /** Whether the account has `role`: a folder with that role, or a search standing in for it (Gmail's Done). */
 export const hasRole = (account: Account | undefined, list: Folder[] | undefined, role: string) =>
@@ -50,8 +17,8 @@ export const hasRole = (account: Account | undefined, list: Folder[] | undefined
 export const folderName = (f: Folder) =>
   f.role && ROLE_NAMES[f.role]
     ? roleName(f.role)
-    : f.builtIn && BUILT_IN_NAMES[f.builtIn]
-      ? t(BUILT_IN_NAMES[f.builtIn])
+    : f.builtIn && EXCHANGE_NAMES[f.builtIn]
+      ? t(EXCHANGE_NAMES[f.builtIn][0])
       : f.shared?.inbox && f.shared.owner
         ? f.shared.owner
         : f.name

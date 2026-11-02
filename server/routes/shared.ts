@@ -1,6 +1,7 @@
 // Helpers shared by several route files and index.ts: accounts as the UI sees them, refusals, draft saving.
 import { getAccount, listAccounts } from '../accounts/accounts.ts'
 import { pgpInfo, smimeInfo } from '../trust/own-keys.ts'
+import { messageIdFor } from '../mail/addresses.ts'
 import * as cache from '../mail/cache.ts'
 import * as log from '../log.ts'
 import * as mail from '../mail/mail.ts'
@@ -90,7 +91,7 @@ export const isTime = (at: unknown) => typeof at === 'string' && !Number.isNaN(D
 export async function saveToDrafts({ saved, kept, ...draft }: Draft): Promise<Saved> {
   const account = getAccount(draft.accountId)
   // Every version carries the same Message-ID, so a save can find copies of earlier versions the server stored unnoticed.
-  const messageId = kept ? `<draft.${String(kept).replace(/[^\w.-]/g, '')}@${account.email.split('@')[1]}>` : undefined
+  const messageId = kept ? messageIdFor(account.email, `draft.${String(kept).replace(/[^\w.-]/g, '')}`) : undefined
   const raw = await smtp.compose(account, { ...draft, ...(messageId && { messageId }) }, { forDrafts: true })
   const location = await mail.saveDraft(account, raw, saved?.accountId === account.id ? saved : null)
   if (saved && saved.accountId !== account.id) await outbox.discard(getAccount(saved.accountId), saved).catch(couldNotDiscard(saved))

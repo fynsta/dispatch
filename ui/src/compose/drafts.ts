@@ -61,9 +61,6 @@ export function recipients(line: string) {
 /** The addresses in a To, Cc or Bcc line, in lower case. */
 export const addressesIn = (line: string) => recipients(line).map(addressIn)
 
-/** Whether an address is a no-reply one (noreply@github.com, do-not-reply@shop.example); same rule as `NO_REPLY` in server/contacts/together.ts. */
-export const takesNoReplies = (address: string) => /(^|[.@_+-])(no-?reply|do-?not-?reply)([.@_+-]|$)/i.test(address)
-
 /** Whether an entry is a bare address or a name with an <address>. */
 export const isRecipient = (entry: string) => isAddress(addressIn(entry))
 

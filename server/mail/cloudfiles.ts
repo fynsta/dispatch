@@ -5,6 +5,7 @@
  * the organisation disallows public links (`scope`).
  */
 import { needsAccess } from '../accounts/apis.ts'
+import { domainOf } from './addresses.ts'
 import { isPersonalMicrosoft } from '../accounts/discover.ts'
 import { UPLOAD_SCOPE } from '../accounts/graph.ts'
 import * as log from '../log.ts'
@@ -27,8 +28,6 @@ export type Account = import('../accounts/accounts.ts').Account
 export type File = { filename: string; contentType: string; content: Buffer<ArrayBuffer> }
 
 export type Refused = Error & { status?: number; body?: any }
-
-const domainOf = (address: string) => (address.split('@').pop() as string).toLowerCase()
 
 async function answered(response: Response, what: string): Promise<any> {
   const body = await response.json().catch(() => ({}))

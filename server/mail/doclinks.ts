@@ -7,6 +7,7 @@
  */
 import { FILES_SCOPE } from '../accounts/graph.ts'
 import * as log from '../log.ts'
+import { domainOf } from './addresses.ts'
 import { accessToken, GOOGLE_DRIVE_SCOPE, hasScope } from '../accounts/oauth.ts'
 
 const TIMEOUT = 10_000
@@ -84,7 +85,7 @@ export async function documentName(link: string, accounts: Account[]) {
  * group members) can't be identified by address. Null if the account can't see the permissions.
  */
 async function openersAs(account: Account, document: Document, link: string): Promise<(Readers & { name?: string }) | null> {
-  const domain = (account.email.split('@').pop() as string).toLowerCase()
+  const domain = domainOf(account.email)
   const readers: Readers = { anyone: false, domains: [], people: [], unsure: false }
   if (document.provider === 'google') {
     if (!(await hasScope(account, GOOGLE_DRIVE_SCOPE))) return null

@@ -48,7 +48,8 @@ Server and UI have a folder per area, under `server/` and `ui/src/`:
   the views draw as well (`withStayTimes` in `ui/src/calendar/calendar.ts`).
   `languages.ts` detects the mail's languages and selects the fallback patterns in `vocabulary.ts`; `dates.ts` supplies
   locale month names. `quoting.ts` shares quote boundaries between the reader, drafts and AI; `forwarded.ts` finds the mail a forward passes on and its header, which the reader shows as a card (`ui/src/mail/forwards.tsx`); `addresses.ts` what an
-  address is, for the server and every field in the window that takes one.
+  address is and what it says (its domain, no-reply, free mail), for the server and every field in the window that takes
+  one; `foldernames.ts` what folders are called (by role, Exchange's own) and may be called, for both sides.
   `backup.ts` and `export.ts` write the account's mail, and with it `calendar/export.ts`'s calendars and the address books'
   cards, as files into a folder the app asks for (Settings → Advanced, `ui/src/settings/ExportMail.tsx`).
 - `bookings/` (server): what mail books, which mail shows and calendar names events by. `flights.ts`, `itineraries.ts`
@@ -77,7 +78,8 @@ Server and UI have a folder per area, under `server/` and `ui/src/`:
 - `tasks/`: tasks, their providers and Apple's Reminders; `tasks.ts` is the area's face and writes tasks, below it
   `db.ts` holds tasks.db and its rows, `sources.ts` which account and source a list is in, `fetching.ts` takes an
   account's lists into the copy, `waiting.ts` queues changes for their servers, `reading.ts` gives the lists and tasks as
-  the windows have them, `files.ts` holds a task's files, `when.ts` when tasks are due, and `syncing.ts` does what waits
+  the windows have them, `files.ts` holds a task's files, `when.ts` when tasks are due (with `due.ts`, what counts as due today, which the
+  window's count of Today shares), and `syncing.ts` does what waits
   and fetches, when due or at once.
 - `contacts/` (server), `people/` (UI): address books, CardDAV, LDAP, the person panel, groups; `writing.ts` queues
   blocking, saving, editing and groups for their accounts, behind what the windows show at once. `person.ts` says who

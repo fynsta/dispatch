@@ -1,6 +1,7 @@
 import { shortName, type Account, type Task, type TaskList } from '../api'
 import { listColor as colorOfList } from '../../../server/colors.ts'
 import { has } from '../../../server/fold.ts'
+import { isDueBy } from '../../../server/tasks/due.ts'
 import { addDays, dayKey, msOf, sameDay, startOfDay } from '../calendar/calendar'
 import { language, locale, phrase, t, tn } from '../i18n'
 import { computer } from '../platform'
@@ -226,8 +227,8 @@ export function groupsOf(mode: TaskMode, all: Task[], lists: TaskList[], now = n
   }))
 }
 
-/** Count of overdue and due-today open tasks, for the sidebar. */
-export const dueCount = (tasks: Task[], now = new Date()) => topLevel(tasks).filter((t) => !t.done && t.due && dueDay(t)! < addDays(startOfDay(now), 1)).length
+/** Count of overdue and due-today open tasks, for the sidebar and the rail; the morning notification counts the same. */
+export const dueCount = (tasks: Task[], now = new Date()) => tasks.filter((t) => isDueBy(t, dayKey(now))).length
 
 /** Open tasks created from mail, keyed by the mail's Message-ID, for the list mark and the reader strip. */
 export function tasksByMail(tasks: Task[]) {

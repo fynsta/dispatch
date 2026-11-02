@@ -1,5 +1,6 @@
 import { parseHTML } from 'linkedom'
 import { getDomain } from 'tldts'
+import { domainOf } from './addresses.ts'
 
 /*
  * Button for the page a message points to ("View Pull Request", "Track package"). Senders declare it as a schema.org
@@ -15,7 +16,7 @@ const LONGEST = 40
 /** The first ViewAction in `html` as `{ name, url }` (name is '' if the sender gave none) whose site matches `from`'s domain; else null. */
 export function actionOf(html: string | null | undefined, from: string | null | undefined) {
   if (!html || !/schema\.org/i.test(html)) return null
-  const site = getDomain(from?.split('@').pop() ?? '')
+  const site = getDomain(domainOf(from))
   if (!site) return null
   const { document } = parseHTML(html)
   const action = [...fromJson(document), ...fromMicrodata(document)].find((a) => a.url && getDomain(a.url.hostname) === site)

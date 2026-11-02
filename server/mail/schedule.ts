@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { addWoken } from './woken.ts'
+import { messageIdFor } from './addresses.ts'
 import { getAccount, listAccounts } from '../accounts/accounts.ts'
 import { readData, writeData } from '../files.ts'
 import * as log from '../log.ts'
@@ -117,9 +118,6 @@ export const reminders = (all = jobs()) =>
   all
     .filter((j): j is Remind => j.kind === 'remind')
     .map(({ id, at, accountId, to, subject }) => ({ id, at, accountId, to, subject }))
-
-/** A new Message-ID for a message from `account`, chosen before sending so that a reminder can recognize replies. */
-export const messageIdFor = (account: Account) => `<${randomUUID()}@${account.email.split('@')[1]}>`
 
 /** Returns the sent message with `messageId` to the inbox at `at`, unless someone answers it first. */
 export function remind(account: Account, { messageId, subject = '', to = '' }: { messageId?: string; subject?: string; to?: string }, at: string) {
@@ -456,7 +454,7 @@ async function send(job: Send) {
   sendingNow = job.id
   changed()
   try {
-    const messageId = draft.remind ? messageIdFor(account) : undefined
+    const messageId = draft.remind ? messageIdFor(account.email) : undefined
     let unsaved: import('./send.ts').Refused | undefined
     try {
       unsaved = (await smtp.send(account, { ...draft, messageId })) as import('./send.ts').Refused | undefined

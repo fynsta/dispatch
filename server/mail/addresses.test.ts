@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { addressIn, isAddress } from './addresses.ts'
+import { addressIn, domainOf, isAddress, isFreeMail, isRobot, messageIdFor, takesNoReplies } from './addresses.ts'
 
 describe('what an address is', () => {
   it('takes an address with or without a dot in its domain', () => {
@@ -16,5 +16,34 @@ describe('what an address is', () => {
     expect(addressIn('Anna Weber <Anna@Example.com>')).toBe('anna@example.com')
     expect(addressIn('"Weber, Anna" <anna@example.com> ')).toBe('anna@example.com')
     expect(addressIn(' Jonas@Example.com ')).toBe('jonas@example.com')
+  })
+})
+
+describe('what an address says', () => {
+  it('has its domain after the last @, in lower case, and takes what has none as a domain', () => {
+    expect(domainOf('Anna@Mail.Example.com')).toBe('mail.example.com')
+    expect(domainOf('"a@b"@example.com')).toBe('example.com')
+    expect(domainOf('example.com')).toBe('example.com')
+    expect(domainOf(undefined)).toBe('')
+  })
+
+  it('knows the addresses nobody reads', () => {
+    expect(['noreply@github.com', 'no-reply@shop.example', 'donotreply@bank.example', 'do-not-reply@x.de', 'rubocop@noreply.github.com', 'billing+noreply@x.de'].every(takesNoReplies)).toBe(true)
+    expect(['anna@example.com', 'noreplyanna@example.com', 'replies@example.com'].some(takesNoReplies)).toBe(false)
+  })
+
+  it('knows the addresses that send by themselves', () => {
+    expect(['mailer-daemon@x.de', 'notifications@github.com', 'bounce@list.example', 'noreply@x.de'].every(isRobot)).toBe(true)
+    expect(['anna@example.com', 'rubocop@noreply.github.com'].some(isRobot)).toBe(false)
+  })
+
+  it('knows the providers anyone has an address at', () => {
+    expect(['gmail.com', 'GMX.de', 'proton.me', 'bluewin.ch'].every(isFreeMail)).toBe(true)
+    expect(isFreeMail('northwind.test')).toBe(false)
+  })
+
+  it('makes a Message-ID at the address’s domain', () => {
+    expect(messageIdFor('anna@Example.com', 'draft.7')).toBe('<draft.7@example.com>')
+    expect(messageIdFor('anna@example.com')).toMatch(/^<[0-9a-f-]{36}@example\.com>$/)
   })
 })

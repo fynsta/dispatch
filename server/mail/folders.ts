@@ -2,7 +2,7 @@
 import { encodePath } from 'imapflow/lib/tools.js'
 import { graphFolders } from '../accounts/apis.ts'
 import * as cache from './cache.ts'
-import { cleaned, deletesForGood, GMAIL_OWN, refusal } from './foldernames.ts'
+import { cleaned, deletesForGood, EXCHANGE_NAMES, GMAIL_OWN, OUTLOOK_ROLES, refusal, ROLE_NAMES } from './foldernames.ts'
 import * as log from '../log.ts'
 import * as reach from '../reach.ts'
 import { phrase, t } from '../words.ts'
@@ -41,9 +41,6 @@ export const roleByName = (name: string) => Object.keys(NAMED_ROLES).find((role)
 
 // The folder snoozed conversations wait in, created by Dispatch; the second name is for hosts that reserve the first.
 export const SNOOZED = ['Snoozed', 'Dispatch Snoozed']
-
-/** The roles of folders that mail is moved to automatically (as listed in the sidebar). */
-export const ROLE_NAMES: Record<string, string> = { inbox: phrase('Inbox'), archive: phrase('Archive'), trash: phrase('Trash'), spam: phrase('Spam'), sent: phrase('Sent'), drafts: phrase('Drafts'), all: phrase('All Mail') }
 
 /** The error for an account that has no folder with this `role`. */
 export const noFolder = (account: MailAccount, role: string) => new Error(t('{account} has no {folder} folder.', { account: account.email, folder: ROLE_NAMES[role] ? t(ROLE_NAMES[role]) : role }))
@@ -129,47 +126,6 @@ export async function folders(account: MailAccount): Promise<AccountFolder[]> {
 export const graphMissing: Map<string, number> = new Map() // account id → time Graph last failed to list its folders
 
 export const notMail: Map<string, Set<string>> = new Map() // account id → paths of folders absent from Graph's last listing
-
-// Outlook's built-in folders, which Exchange won't delete or rename, keyed by Graph's names: the role each has where
-// IMAP may not mark one, and null for folders Outlook shows only in its all-folders list, which Dispatch hides too.
-// Exchange's Outbox holds only what Outlook itself has yet to send.
-export const OUTLOOK_ROLES: Record<string, string | null> = {
-  inbox: 'inbox',
-  drafts: 'drafts',
-  sentitems: 'sent',
-  deleteditems: 'trash',
-  junkemail: 'spam',
-  archive: 'archive',
-  conversationhistory: 'history',
-  outbox: null,
-  syncissues: null,
-  conflicts: null,
-  localfailures: null,
-  serverfailures: null,
-}
-
-// Folders Exchange creates in every mailbox: Graph's names mapped to the names IMAP lists them under in English and
-// German mailboxes, so they show in Dispatch's language rather than the mailbox's. Some are nested in another of
-// them (Conflicts in Sync Issues).
-export const EXCHANGE_NAMES: Record<string, string[]> = {
-  drafts: ['Drafts', 'Entwürfe'],
-  sentitems: ['Sent Items', 'Gesendete Elemente'],
-  deleteditems: ['Deleted Items', 'Gelöschte Elemente'],
-  junkemail: ['Junk Email', 'Junk E-mail', 'Junk-E-Mail'],
-  archive: ['Archive', 'Archiv'],
-  outbox: ['Outbox', 'Postausgang'],
-  conversationhistory: ['Conversation History', 'Unterhaltungsverlauf'],
-  syncissues: ['Sync Issues', 'Synchronisierungsprobleme'],
-  conflicts: ['Conflicts', 'Konflikte'],
-  localfailures: ['Local Failures', 'Lokale Fehler'],
-  serverfailures: ['Server Failures', 'Serverfehler'],
-  rssfeeds: ['RSS Feeds', 'RSS-Feeds'],
-  calendar: ['Calendar', 'Kalender'],
-  contacts: ['Contacts', 'Kontakte'],
-  tasks: ['Tasks', 'Aufgaben'],
-  notes: ['Notes', 'Notizen'],
-  journal: ['Journal'],
-}
 
 export const IN_SYNC_ISSUES = ['conflicts', 'localfailures', 'serverfailures']
 

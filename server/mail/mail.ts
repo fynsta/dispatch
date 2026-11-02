@@ -5,7 +5,8 @@ import { forGmail, criteria as toCriteria, scope } from './query.ts'
 import { t } from '../words.ts'
 import { SNOOZED, destinationFor, folderCache, folderFor, folders, graphMissing, noFolder, notMail, roleOf } from './folders.ts'
 import { about, clients, connection, disconnect, imap, inMailbox, opened, pack } from './imap.ts'
-import { BODY_MOST, bodyText, htmlOf, references, ROBOT, summaries } from './messages.ts'
+import { BODY_MOST, bodyText, htmlOf, references, summaries } from './messages.ts'
+import { isRobot } from './addresses.ts'
 export type MailAccount = import('./imap.ts').MailAccount
 
 export type ImapFlow = import('imapflow').ImapFlow
@@ -14,7 +15,7 @@ export type Listed = Awaited<ReturnType<typeof summaries>>[number]
 
 export type Moving = { uid?: number | null; messageId?: string | null }
 export { about, clients, connection, imap, inMailbox, isLocal, pack, verify } from './imap.ts'
-export { aboutMeeting, BODY_MOST, bodyText, filesIn, flagsOf, htmlOf, htmlPart, imageParts, imagesOf, isDrafts, message, original, ownLabels, piecesOf, references, ROBOT, source, sourceText, sources, sourcesOf, summaries, zoneIn } from './messages.ts'
+export { aboutMeeting, BODY_MOST, bodyText, filesIn, flagsOf, htmlOf, htmlPart, imageParts, imagesOf, isDrafts, message, original, ownLabels, piecesOf, references, source, sourceText, sources, sourcesOf, summaries, zoneIn } from './messages.ts'
 export { deleteFolder, deleteFoldersOnServer, destinationFor, doomedFolders, exchangeOwn, folderFor, folderSize, folderTree, folders, isExchange, isShared, keepFolders, keptFolders, makeFolder, makeFolderOnServer, newFolder, noFolder, renameFolder, renameFolderOnServer, renamedFolder, sharedOf, snoozeFolder } from './folders.ts'
 
 const PAGE = 50
@@ -700,7 +701,7 @@ export async function contacts(account: MailAccount) {
   const people: Map<string, Contact> = new Map()
   const count = (person: import('imapflow').MessageAddressObject, weight: number) => {
     const address = person.address?.toLowerCase()
-    if (!address || address === account.email || ROBOT.test(address)) return
+    if (!address || address === account.email || isRobot(address)) return
     const known = people.get(address) ?? { name: '', address, weight: 0 }
     known.name ||= person.name ?? ''
     known.weight += weight

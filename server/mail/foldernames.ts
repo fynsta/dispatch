@@ -1,7 +1,8 @@
-// Rules for folder names, checked by the server before creating or renaming a folder (folders.ts) and by the window while
-// typing (ui/src/app/folders.tsx), so the window never accepts a name the server refuses. The messages are English,
-// marked with `phrase` for the translation tests; each side translates them from its own table (server/words.ts,
-// ui/src/locales).
+// Folder names: what folders with a role and Exchange's own are called, as the sidebar and the server's errors name
+// them, and the rules for folder names, checked by the server before creating or renaming a folder (folders.ts) and by
+// the window while typing (ui/src/app/folders.tsx), so the window never accepts a name the server refuses. The words are
+// English, marked with `phrase` for the translation tests; each side translates them from its own table
+// (server/words.ts, ui/src/locales).
 
 const phrase = (text: string) => text
 
@@ -13,6 +14,69 @@ export const deletesForGood = (role: string | null | undefined): boolean => role
  * (`in:done`). Used by sources.roleView on the server and by the window to show Done.
  */
 export const roleSearch = (kind: string | undefined, role: string): string | null => (kind === 'google' && role === 'archive' ? 'in:done' : null)
+
+/** English names of the roles of folders that mail is moved to automatically, as the sidebar lists them; each side translates them. */
+export const ROLE_NAMES: Record<string, string> = {
+  inbox: phrase('Inbox'),
+  starred: phrase('Starred'),
+  sent: phrase('Sent'),
+  drafts: phrase('Drafts'),
+  snoozed: phrase('Snoozed'),
+  // Gmail's automatic importance sorting.
+  important: phrase('Important'),
+  archive: phrase('Done'),
+  all: phrase('All mail'),
+  spam: phrase('Spam'),
+  trash: phrase('Trash'),
+  // Outlook's folder where Teams keeps chats; listed among the user's own folders but not changeable.
+  history: phrase('Conversation History'),
+}
+
+/**
+ * Outlook's built-in folders, which Exchange won't delete or rename, keyed by Graph's names: the role each has where
+ * IMAP may not mark one, and null for folders Outlook shows only in its all-folders list, which Dispatch hides too.
+ * Exchange's Outbox holds only what Outlook itself has yet to send.
+ */
+export const OUTLOOK_ROLES: Record<string, string | null> = {
+  inbox: 'inbox',
+  drafts: 'drafts',
+  sentitems: 'sent',
+  deleteditems: 'trash',
+  junkemail: 'spam',
+  archive: 'archive',
+  conversationhistory: 'history',
+  outbox: null,
+  syncissues: null,
+  conflicts: null,
+  localfailures: null,
+  serverfailures: null,
+}
+
+/**
+ * Folders Exchange creates in every mailbox: Graph's names mapped to the names IMAP lists them under in English and
+ * German mailboxes, so they show in Dispatch's language rather than the mailbox's. The first, English name is the one
+ * the window shows, marked for translation where no role names the folder. Some are nested in another of them
+ * (Conflicts in Sync Issues).
+ */
+export const EXCHANGE_NAMES: Record<string, string[]> = {
+  drafts: ['Drafts', 'Entwürfe'],
+  sentitems: ['Sent Items', 'Gesendete Elemente'],
+  deleteditems: ['Deleted Items', 'Gelöschte Elemente'],
+  junkemail: ['Junk Email', 'Junk E-mail', 'Junk-E-Mail'],
+  archive: ['Archive', 'Archiv'],
+  outbox: [phrase('Outbox'), 'Postausgang'],
+  conversationhistory: ['Conversation History', 'Unterhaltungsverlauf'],
+  syncissues: [phrase('Sync Issues'), 'Synchronisierungsprobleme'],
+  conflicts: [phrase('Conflicts'), 'Konflikte'],
+  localfailures: [phrase('Local Failures'), 'Lokale Fehler'],
+  serverfailures: [phrase('Server Failures'), 'Serverfehler'],
+  rssfeeds: [phrase('RSS Feeds'), 'RSS-Feeds'],
+  calendar: [phrase('Calendar'), 'Kalender'],
+  contacts: [phrase('Contacts'), 'Kontakte'],
+  tasks: [phrase('Tasks'), 'Aufgaben'],
+  notes: [phrase('Notes'), 'Notizen'],
+  journal: [phrase('Journal')],
+}
 
 /** Gmail's maximum label length in characters, counting parent labels. */
 export const GMAIL_LONGEST = 225

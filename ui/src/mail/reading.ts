@@ -1,5 +1,6 @@
 // Helpers shared by the reader and the message body: link commands, host names, image permissions and file sizes.
 import { useState } from 'react'
+import { domainOf } from '../../../server/mail/addresses.ts'
 import { FEEDS, type Message, type Summary } from '../api'
 import type { Command } from '../components/Palette'
 import { locale, t } from '../i18n'
@@ -40,12 +41,12 @@ export function useImages(imagesFrom: string[], allow: (address: string) => void
   }
 }
 
-/** The part of a mail address after the @; empty for a feed's address (which has none). */
-export const domainOf = (address: string) => (address.includes('@') ? address.slice(address.lastIndexOf('@') + 1) : '')
+/** The part of a sender's address after the @; empty for a feed's address (which has none). */
+export const senderDomain = (address: string) => (address.includes('@') ? domainOf(address) : '')
 
 /** Whether images from `address` always show: the address itself or its domain (stored as `@domain`) is allowed. */
 export const imagesAllowed = (address: string, imagesFrom: string[]) =>
-  !!address && (imagesFrom.includes(address) || (!!domainOf(address) && imagesFrom.includes(`@${domainOf(address)}`)))
+  !!address && (imagesFrom.includes(address) || (!!senderDomain(address) && imagesFrom.includes(`@${senderDomain(address)}`)))
 
 /** A URL's host name without a leading www.; the input itself if it isn't a valid URL. */
 export function hostOf(url: string) {

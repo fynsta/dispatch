@@ -81,6 +81,10 @@ describe('a task’s day', () => {
   it('counts what is due today or overdue, for the sidebar', () => {
     expect(dueCount(tasks, now)).toBe(4)
   })
+
+  it('counts no step, even one whose task is not there, as the morning’s notification counts none', () => {
+    expect(dueCount([...tasks, task('Receipt', { parent: 'Done long ago', due: '2026-10-21' })], now)).toBe(4)
+  })
 })
 
 describe('a day in the calendar', () => {

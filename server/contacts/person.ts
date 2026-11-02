@@ -3,7 +3,8 @@ import * as cache from '../mail/cache.ts'
 import { groupAddresses, groupMembers, membersAllowed } from './groups.ts'
 import { identities } from '../accounts/identities.ts'
 import { profileOf, savedContacts } from './pictures.ts'
-import { NO_REPLY, together } from './together.ts'
+import { together } from './together.ts'
+import { isFreeMail, isRobot, takesNoReplies } from '../mail/addresses.ts'
 import { search as searchEvents } from '../calendar/reading.ts'
 import { nameOf } from './save-contact.ts'
 import { linkedWith } from './links.ts'
@@ -22,10 +23,6 @@ const FILES = 6
 const EVENTS = 3
 // Group members listed in the panel.
 const MEMBERS = 50
-// Consumer mail domains, which say nothing about where someone works.
-const FREE_MAIL = new Set(
-  'gmail.com googlemail.com outlook.com hotmail.com hotmail.de live.com live.de msn.com icloud.com me.com mac.com yahoo.com yahoo.de aol.com gmx.de gmx.net gmx.at gmx.ch gmx.com web.de t-online.de freenet.de posteo.de posteo.net mailbox.org proton.me protonmail.com pm.me tutanota.com tuta.io fastmail.com hey.com bluewin.ch'.split(' '),
-)
 // Folders ignored: spam, trash and drafts.
 const LEFT_OUT: (string | null)[] = ['spam', 'trash', 'drafts']
 /** Mail totals with one person, for the panel and Contacts. */
@@ -52,7 +49,7 @@ export async function personOf(address: string) {
   const contact = (await savedContacts().catch(() => new Map())).get(address)
   const saved = Boolean(contact)
   // Mail with any of their addresses counts as mail with them.
-  const others = (profile.addresses ?? []).map((a) => a.toLowerCase()).filter((a) => a !== address && !own.has(a) && !NO_REPLY.test(a))
+  const others = (profile.addresses ?? []).map((a) => a.toLowerCase()).filter((a) => a !== address && !own.has(a) && !takesNoReplies(a))
   const theirs = new Set([address, ...others])
   const seen = new Set()
   const messages = accounts
@@ -111,7 +108,6 @@ export async function personOf(address: string) {
     ...(allowing && !allowing.allowed && { allow: allowing.account }),
   }
 
-  const domain = address.split('@')[1]
   // An address many people send through (GitHub's, say) has no name of its own; each message's name is shown instead.
   // A Google other contact gathered under it is just as mixed.
   const relay = many(fromThem.map((m) => m.from.name))
@@ -135,7 +131,7 @@ export async function personOf(address: string) {
     // Names of the places holding linked copies (links.ts).
     syncedWith: contact?.place ? linkedWith(recordId(contact.place)).map(nameOf).filter(Boolean) : [],
     details: contact?.details ?? null,
-    domain: domain && !FREE_MAIL.has(domain) ? domain : null,
+    domain: workDomain(address),
     // Only mailing-list or automated mail: nothing to act on between you.
     bulk: fromThem.length > 0 && fromThem.every((m) => m.bulk),
     count: messages.length,
@@ -219,9 +215,6 @@ const merge = (a: Tally, b: Tally): Tally => ({
   lastThem: [a.lastThem, b.lastThem].filter((l): l is NonNullable<Tally['lastThem']> => Boolean(l)).sort((x, y) => x.date.localeCompare(y.date)).at(-1) ?? null,
 })
 
-// Automated addresses, never suggested as recipients.
-const ROBOT = /^(no-?reply|do-?not-?reply|mailer-daemon|postmaster|bounce|notifications?)\b/i
-
 /**
  * Recipient suggestions from the cached mail of `accounts`, weighted like mail.contacts weighs the newest 500 messages it
  * fetches: 3 per message you wrote to someone, 1 per message from someone. Saved contacts follow even without mail.
@@ -256,13 +249,12 @@ export async function suggestionsOf(accounts: Account[]) {
   const saved = await savedContacts().catch(() => new Map<string, Profile>())
   for (const address of saved.keys()) if (!own.has(address)) personFor(address)
   return [...people.values()]
-    .filter((p) => !ROBOT.test(p.address))
+    .filter((p) => !isRobot(p.address))
     .map((p) => ({ name: many(p.names) ? '' : mostOften(p.names) || mostOften(p.toNames) || saved.get(p.address)?.name || '', address: p.address, weight: p.weight }))
     .sort((a, b) => b.weight - a.weight)
 }
 
 function contact(person: Tally, profile: Profile | undefined, others: string[]): Correspondent {
-  const domain = person.address.split('@')[1]
   const theyWrote = person.lastThem && (!person.lastYou || person.lastThem.date > person.lastYou)
   return {
     address: person.address,
@@ -271,7 +263,7 @@ function contact(person: Tally, profile: Profile | undefined, others: string[]):
     name: profile?.name || (many(person.names) ? '' : mostOften(person.names) || mostOften(person.toNames)) || '',
     organization: profile?.organization ?? null,
     title: profile?.title ?? null,
-    domain: domain && !FREE_MAIL.has(domain) ? domain : null,
+    domain: workDomain(person.address),
     saved: Boolean(profile),
     birthday: profile?.details?.birthday ?? null,
     count: person.count,
@@ -303,6 +295,12 @@ function meetingsWith(addresses: Iterable<string>, now = new Date()) {
 
 /** A message summary without the fields only the panel reads. */
 const strip = ({ files, zone, ...summary }: import('../api/mail.js').Summary & { files?: unknown; zone?: unknown }): import('../api/mail.js').Summary => summary
+
+/** The domain of someone's address when it says where they work, which a consumer mail domain doesn't. */
+function workDomain(address: string) {
+  const domain = address.split('@')[1]
+  return domain && !isFreeMail(domain) ? domain : null
+}
 
 /** The most frequent name, or ''. */
 function mostOften(names: (string | null | undefined)[]) {

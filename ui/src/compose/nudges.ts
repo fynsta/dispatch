@@ -1,4 +1,4 @@
-import { addressIn } from '../../../server/mail/addresses.ts'
+import { addressIn, domainOf, isFreeMail } from '../../../server/mail/addresses.ts'
 import type { Contact, Draft } from '../api'
 import { recipients } from './drafts'
 
@@ -42,10 +42,6 @@ const DOMAIN_TYPOS: Record<string, string> = {
   'web.ed': 'web.de',
 }
 
-/** Public mail providers, which are never a company's own domain. */
-const OPEN_DOMAINS = new Set(['gmail.com', 'googlemail.com', 'hotmail.com', 'outlook.com', 'live.com', 'yahoo.com', 'icloud.com', 'me.com', 'gmx.de', 'gmx.net', 'web.de', 'proton.me', 'protonmail.com', 't-online.de'])
-
-const domainOf = (address: string) => address.slice(address.lastIndexOf('@') + 1)
 const localOf = (address: string) => address.slice(0, address.lastIndexOf('@'))
 
 /** The organisation's base domain, so eu.firma.de and firma.de match: the last two labels, or three for firma.co.uk. */
@@ -73,7 +69,7 @@ export function typoOf(address: string, contacts: Contact[]): string | undefined
   const domain = domainOf(address)
   // Short local parts differ by one letter legitimately (ann, anna).
   if (localOf(address).length < 4) return undefined
-  return contacts.find((c) => c.weight >= OFTEN && domainOf(c.address.toLowerCase()) === domain && oneEditApart(localOf(c.address.toLowerCase()), localOf(address)))?.address.toLowerCase()
+  return contacts.find((c) => c.weight >= OFTEN && domainOf(c.address) === domain && oneEditApart(localOf(c.address.toLowerCase()), localOf(address)))?.address.toLowerCase()
 }
 
 /**
@@ -105,7 +101,7 @@ export function nudgeFor(
   if (!waived.has('external') && answering) {
     const company = own.length ? organisationOf(domainOf(own[0])) : ''
     const inside = (a: string) => organisationOf(domainOf(a)) === company
-    if (company && !OPEN_DOMAINS.has(company) && answering.people.every(inside)) {
+    if (company && !isFreeMail(company) && answering.people.every(inside)) {
       const outsiders = all.filter((a) => !inside(a) && !known.has(a))
       if (outsiders.length) return { about: 'external', addresses: outsiders }
     }

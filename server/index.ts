@@ -23,6 +23,7 @@ import * as log from './log.ts'
 import { setPlatform } from './platform.ts'
 import * as mail from './mail/mail.ts'
 import * as mailbox from './mail/mailbox.ts'
+import { messageIdFor } from './mail/addresses.ts'
 import * as mute from './mail/mute.ts'
 import { notice } from './accounts/notice.ts'
 import { snoozeUntil } from './notifications.ts'
@@ -667,7 +668,7 @@ export async function startServer({
     if (reach.isDown(account.id)) return later()
     // The Message-ID is chosen here so replies can be matched to a message with a reminder, and so the open conversation
     // can recognise its copy in Sent as the former draft.
-    const messageId = schedule.messageIdFor(account)
+    const messageId = messageIdFor(account.email)
     let unsaved: Unsaved
     try {
       unsaved = (await smtp.send(account, { ...draft, messageId })) as Unsaved

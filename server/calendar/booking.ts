@@ -5,7 +5,7 @@ import { DAY } from './ical.ts'
 import { readData, writeData } from '../files.ts'
 import { fold } from '../fold.ts'
 import * as log from '../log.ts'
-import { isAddress } from '../mail/addresses.ts'
+import { domainOf, isAddress } from '../mail/addresses.ts'
 import { language, t } from '../words.ts'
 
 /*
@@ -271,7 +271,6 @@ const spanText = (start: string, end: string, zone: string) =>
 
 /** The first of `addresses` whose domain can't receive mail; null when all can. */
 async function firstUnreached(addresses: string[]) {
-  const domainOf = (a: string) => (a.split('@').pop() as string)
   const domains = [...new Set(addresses.map(domainOf))]
   const takes = new Map(await Promise.all(domains.map(async (d) => ([d, await deps.takesMail(d)] as [string, boolean]))))
   return addresses.find((a) => !takes.get(domainOf(a))) ?? null

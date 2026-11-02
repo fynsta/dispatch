@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import type { Account } from './accounts.ts'
 import { MAILBOX_SCOPES, SHARED_READ_SCOPE } from './graph.ts'
+import { OUTLOOK_ROLES } from '../mail/foldernames.ts'
 import { accessToken, GMAIL_SETTINGS_SCOPE, hasScope } from './oauth.ts'
 import { phrase, t } from '../words.ts'
 
@@ -103,9 +104,6 @@ export async function graphMessages(account: Account, messageId: string, { folde
 }
 
 const FOLDERS_TTL = 10 * 60_000
-// Graph's names for the folders Exchange creates in every mailbox; they can't be deleted or renamed, and IMAP lists them
-// under their localized names.
-const BUILT_IN = ['inbox', 'drafts', 'sentitems', 'deleteditems', 'junkemail', 'archive', 'outbox', 'conversationhistory', 'syncissues', 'conflicts', 'localfailures', 'serverfailures']
 export type GraphFolders = { byPath: Map<string, string>; byId: Map<string, string>; builtIn: Map<string, string>; archive: string | null; at: number }
 const graphFolderCache: Map<string, GraphFolders> = new Map() // account id → { byPath, byId, at }
 
@@ -138,7 +136,7 @@ export async function graphFolders(account: Account, { fresh = false } = {}): Pr
   // Outlook's built-in folders by ID; a mailbox may lack some.
   const builtIn: Map<string, string> = new Map()
   await Promise.all(
-    BUILT_IN.map(async (name) => {
+    Object.keys(OUTLOOK_ROLES).map(async (name) => {
       const folder = await graph(account, `me/mailFolders/${name}?$select=id`).catch(() => null)
       if (folder) builtIn.set(folder.id, name)
     }),

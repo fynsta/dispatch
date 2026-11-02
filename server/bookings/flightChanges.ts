@@ -1,5 +1,6 @@
 import { flightsBesides, keepFlights, unreadAbout } from '../mail/cacheBookings.ts'
 import type { Besides, Said } from '../mail/cacheBookings.ts'
+import { domainOf } from '../mail/addresses.ts'
 import { related } from '../trust/domains.ts'
 import { cancelledIn, flightsOf, referenceIn } from './flights.ts'
 import type { Flight, Mail } from './flights.ts'
@@ -130,8 +131,6 @@ export function sameBooking(mailA: Mine, mailB: Mine, all: Mine[], flight: Fligh
   const vouches = (voucher: Mine, other: Mine) => all.some((c) => c.codes.length && names(c) && related(domainOf(c.address), domainOf(voucher.address)) && shared(c.codes, other.codes))
   return vouches(mailA, mailB) || vouches(mailB, mailA)
 }
-
-const domainOf = (address: string | undefined) => String(address ?? '').split('@').pop()?.toLowerCase() ?? ''
 
 /**
  * Whether a flight booked by a later mail is `flight`, possibly moved: the same airline and number leaving on the same

@@ -1,5 +1,6 @@
 import { keepStays, staysBesides, unreadStays } from '../mail/cacheBookings.ts'
 import type { Besides, SaidOfStays } from '../mail/cacheBookings.ts'
+import { domainOf } from '../mail/addresses.ts'
 import { related } from '../trust/domains.ts'
 import { sameName } from './bookings.ts'
 import { staysIn } from './hotels.ts'
@@ -59,5 +60,3 @@ function sameStay(stay: Hotel, other: Hotel, mail: Mine, from: Mine) {
   if (stay.reference && other.reference) return stay.reference === other.reference
   return related(domainOf(mail.address), domainOf(from.address)) && stay.checkIn.slice(0, 10) === other.checkIn.slice(0, 10) && sameName(stay.name, other.name)
 }
-
-const domainOf = (address: string | undefined) => String(address ?? '').split('@').pop()!.toLowerCase()

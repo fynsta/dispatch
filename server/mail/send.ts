@@ -7,6 +7,7 @@ import SMTPConnection from 'nodemailer/lib/smtp-connection'
 import { getSecret } from '../secrets.ts'
 import { pgpIdentity, smimeIdentity } from '../trust/own-keys.ts'
 import { needsAccess, sendGmail } from '../accounts/apis.ts'
+import { messageIdFor } from './addresses.ts'
 import { htmlToText, isFormatted, messageHtml, plainOf } from './format.ts'
 import { GRAPH_SEND_SCOPE, SHARED_SEND_SCOPE, sendMime } from '../accounts/graph.ts'
 import { sender } from '../accounts/identities.ts'
@@ -247,7 +248,7 @@ export async function send(account: MailAccount, draft: Outgoing): Promise<Refus
   // (same Message-ID) encrypted to them and the visible recipients; the copy for the visible recipients, which also goes
   // to Sent, names no Bcc key (RFC 9787 §9.4). Through the APIs, which send to whoever a copy names, it names only them.
   const named = [draft.to, draft.cc].flatMap(addresses)
-  const main = { ...draft, bcc: '', messageId: draft.messageId ?? `<${randomUUID()}@${address.split('@')[1]}>` }
+  const main = { ...draft, bcc: '', messageId: draft.messageId ?? messageIdFor(address) }
   // All copies are built before any is sent, so one that can't be encrypted stops them all.
   const copies = [
     ...(named.length ? [{ raw: await compose(account, main), recipients: named }] : []),

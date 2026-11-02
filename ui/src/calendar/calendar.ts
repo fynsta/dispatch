@@ -1,6 +1,7 @@
 import type { CSSProperties } from 'react'
 import type { Occurrence } from '../../../server/api/calendar.js'
 import { ruleOfParts, ruleParts } from '../../../server/calendar/rrule.ts'
+import { dayKey } from '../../../server/tasks/due.ts'
 import { locale, phrase, t, tn } from '../i18n'
 
 // Date math and layout for the calendar views. Times are in the local zone; an all-day event's start and end are days
@@ -60,7 +61,7 @@ export const keyOf = (o: Occurrence) => (o.part ? `${o.id} ${o.part}` : o.id)
 export const startOfDay = (date: Date) => new Date(date.getFullYear(), date.getMonth(), date.getDate())
 export const addDays = (date: Date, days: number) => new Date(date.getFullYear(), date.getMonth(), date.getDate() + days)
 export const sameDay = (a: Date, b: Date) => a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate()
-export const dayKey = (date: Date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
+export { dayKey }
 
 /** First day of the week in the locale: 0 for Sunday, 1 for Monday, ...; Monday when the system doesn't say. */
 export function firstDayOfWeek(locale?: string): number {

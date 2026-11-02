@@ -5,6 +5,7 @@ import type { ParsedMail } from 'mailparser'
 import addressparser from 'nodemailer/lib/addressparser'
 import { getDomain, parse } from 'tldts'
 import type { Account } from '../accounts/accounts.ts'
+import { domainOf } from '../mail/addresses.ts'
 import { givesPassword, isLocked } from './protect.ts'
 import { popularDomains, topCount } from './data/domain-data.js'
 import { labelOf, related, siteOf } from './domains.ts'
@@ -48,7 +49,6 @@ const FILLER = new Set(
 
 /** The ICANN registrable domain, "mail.paypal.co.uk" → "paypal.co.uk"; the input itself when it has none. */
 const home = (domain?: string | null) => (domain ? (getDomain(domain, { allowPrivateDomains: false }) ?? domain).toLowerCase() : '')
-const domainOf = (address?: string | null) => address?.split('@').pop()?.toLowerCase() ?? ''
 /** A domain for display; punycode domains are shown as Unicode with the real form in parentheses: "pаypal.com (xn--pypal-4ve.com)". */
 const shown = (domain: string) => (domain.includes('xn--') ? `${domainToUnicode(domain)} (${domain})` : domain)
 

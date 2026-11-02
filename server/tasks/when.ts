@@ -3,6 +3,7 @@ import { DAY, day } from '../calendar/ical.ts'
 import { parseRule, walls } from '../calendar/recur.ts'
 import { t } from '../words.ts'
 import { data } from './db.ts'
+import { dayKey, isDueBy } from './due.ts'
 import { all } from './reading.ts'
 
 export type Task = import('../api/tasks.js').Task
@@ -20,12 +21,10 @@ export function due(since: number, until: number) {
   })
 }
 
-export const dayKey = (date: Date) => date.toLocaleDateString('sv')
-
 /** Top-level tasks not done and due today or earlier (what the morning notification counts), sorted by due. */
 export function dueToday(now = new Date()) {
   const today = dayKey(now)
-  return (all(now.getTime()).filter((t) => !t.done && !t.parent && t.due && (t.due.length === 10 ? t.due : dayKey(new Date(t.due))) <= today) as (Task & { due: string })[]).sort((a, b) => a.due.localeCompare(b.due))
+  return (all(now.getTime()).filter((t) => isDueBy(t, today)) as (Task & { due: string })[]).sort((a, b) => a.due.localeCompare(b.due))
 }
 
 /**

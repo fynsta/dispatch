@@ -73,7 +73,6 @@ export const mocks = (() => {
       sendLater: fn(() => 'job-1'),
       unschedule: fn(() => null),
       resume: fn(),
-      messageIdFor: fn(() => '<chosen@example.com>'),
       remind: fn(),
       hold: fn(async () => ({ messageId: '<chosen@example.com>' })),
       release: fn(),

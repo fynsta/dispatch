@@ -21,7 +21,7 @@ import { ForwardedText, markForwards, personOf } from './forwards'
 import { linkify, linkText } from './links'
 import { imagesOff, trackersBy, useFramePictures } from './images'
 import type { Props } from './Reader'
-import { domainOf, hostOf, linkCommands, size, type Images } from './reading'
+import { hostOf, senderDomain, linkCommands, size, type Images } from './reading'
 
 function PageIcon({ uid, fallback = false }: { uid: number; fallback?: boolean }) {
   const [failed, setFailed] = useState(false)
@@ -237,7 +237,7 @@ export function MessageBody({
     )
   const sender = message.from.address?.toLowerCase() ?? ''
   const trusted = images.shows(summary, message)
-  const domain = domainOf(sender)
+  const domain = senderDomain(sender)
   // A post about an external page links there with a full-width card (the page is what the post is about); the post's
   // title links to the post.
   const page = message.external ?? message.link

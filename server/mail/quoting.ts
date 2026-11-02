@@ -1,10 +1,15 @@
 import { languagesOf, wordsFor, patternsFor } from './languages.ts'
 
 // Shared by the reader, saved drafts and text sent to AI. Provider quote markup is stronger evidence than localized prose.
-export const QUOTES =
-  '.gmail_quote_container, .gmail_quote, #appendonsend, #divRplyFwdMsg, .moz-cite-prefix, .yahoo_quoted, blockquote[type="cite"]'
-export const TO_THE_END = '#appendonsend, #divRplyFwdMsg'
+const QUOTE_CLASSES = ['gmail_quote_container', 'gmail_quote', 'moz-cite-prefix', 'yahoo_quoted']
+const QUOTE_IDS = ['appendonsend', 'divRplyFwdMsg']
+export const TO_THE_END = QUOTE_IDS.map((id) => `#${id}`).join(', ')
+export const QUOTES = [...QUOTE_CLASSES.map((name) => `.${name}`), TO_THE_END, 'blockquote[type="cite"]'].join(', ')
 export const LONGEST_ATTRIBUTION = 300
+const MAY_QUOTE = new RegExp(`${[...QUOTE_CLASSES, ...QUOTE_IDS].join('|')}|type=["']?cite|border-top\\s*:`, 'i')
+
+/** Whether HTML may hold a quote, without parsing it: a marker's name is in it, or a top border, which Outlook's header has. */
+export const mayQuote = (html: string) => MAY_QUOTE.test(html)
 
 export function outlookHeader(element: Element): boolean {
   if (!/border-top\s*:/i.test(element.getAttribute('style') ?? '')) return false

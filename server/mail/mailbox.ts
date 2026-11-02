@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { isAddress } from './addresses.ts'
+import { domainOf, isAddress } from './addresses.ts'
 import { onForget } from '../forget.ts'
 import { localRules, saveLocalRules } from './rules.ts'
 import { settings, updateSettings } from '../settings.ts'
@@ -63,7 +63,7 @@ const PERSONAL_GOOGLE = ['gmail.com', 'googlemail.com']
 export async function capabilities(account: Account): Promise<{ autoReply: ReplyCan | null; filters: FilterCan }> {
   if (account.kind === 'google') {
     const audiences: import('../api/mail.js').Audience[] = ['all', 'contacts']
-    if (!PERSONAL_GOOGLE.includes(domainOf(account))) audiences.push('organisation')
+    if (!PERSONAL_GOOGLE.includes(domainOf(account.email))) audiences.push('organisation')
     return { autoReply: { where: 'google', audiences, schedule: true }, filters: { where: 'google', when: WHEN, then: THEN } }
   }
   // A shared mailbox's settings and rules belong to the mailbox and only an admin may change them in Microsoft, so Dispatch runs the filters itself.
@@ -83,8 +83,6 @@ export async function capabilities(account: Account): Promise<{ autoReply: Reply
     },
   }
 }
-
-const domainOf = (account: Account) => account.email.split('@')[1]
 
 // ——— Auto-reply ———
 
@@ -543,7 +541,7 @@ async function saveSieve(account: Account, change: Partial<SieveState>) {
   const can = await sieve.available(account)
   const addresses = (await identities(account)).map((i) => i.email)
   const paths = { archive: await mail.folderFor(account, 'archive'), trash: await mail.folderFor(account, 'trash'), spam: await mail.folderFor(account, 'spam') }
-  await sieve.putActive(account, SCRIPT, (active: string | null) => sieveScript({ ...state, include: active ?? state.include ?? null }, { extensions: can?.extensions ?? [], addresses, paths, domain: domainOf(account) }))
+  await sieve.putActive(account, SCRIPT, (active: string | null) => sieveScript({ ...state, include: active ?? state.include ?? null }, { extensions: can?.extensions ?? [], addresses, paths, domain: domainOf(account.email) }))
 }
 
 async function sieveRules(account: Account): Promise<Listed> {

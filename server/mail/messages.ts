@@ -1,5 +1,6 @@
 // Reading messages from the server: list summaries, text, HTML, inline images, raw source, and the full parsed message for the reader.
 import { Splitter } from '@zone-eu/mailsplit'
+import { isRobot } from './addresses.ts'
 import { simpleParser } from 'mailparser'
 import { pgpIdentities, smimeIdentities } from '../trust/own-keys.ts'
 import { woken } from './woken.ts'
@@ -36,8 +37,6 @@ export type Image = { cid: string; type: string; data: Buffer }
 
 // The plain text stored per message, as fetched by the sync and the new-mail watcher: only the start of the body.
 export const BODY_MOST = 64 * 1024
-
-export const ROBOT = /^(no-?reply|do-?not-?reply|mailer-daemon|postmaster|bounce|notifications?)\b/i
 
 export function references(m: Pick<Fetched, 'headers'>) {
   const header = m.headers?.toString().match(/^references:(.*(?:\r?\n[ \t].*)*)/im)?.[1] ?? ''
@@ -141,7 +140,7 @@ export const ownLabels = (labels: Iterable<string>) => [...labels].filter((l) =>
 
 export function isBulk(account: MailAccount, m: Pick<Fetched, 'envelope' | 'headers'>) {
   const from = m.envelope?.from?.[0]?.address?.toLowerCase() ?? ''
-  return from !== account.email && (BULK.test(m.headers?.toString() ?? '') || ROBOT.test(from))
+  return from !== account.email && (BULK.test(m.headers?.toString() ?? '') || isRobot(from))
 }
 
 /**
