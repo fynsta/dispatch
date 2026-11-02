@@ -18,7 +18,7 @@ import { phrase, t } from '../words.ts'
 // Save to contacts: someone you have mail with, added as a new contact to a Google account's contacts or a Microsoft
 // account's Outlook, so the address book your phone uses has them too. It writes their name, their address and, where
 // Dispatch knows it, their organisation. Edit contact changes a saved one's name, organisation, title and addresses where
-// it is kept; nothing deletes a contact. Each account allows both apart (the
+// it is kept; only a merge of duplicates (merge.ts) deletes contacts, through the same queue. Each account allows both apart (the
 // `save-contacts` permission in oauth.js), which signing in doesn't ask for. A CardDAV address book (addressbooks.js) takes
 // them too, as a new card in its first address book that may be written to. Password accounts have no contacts of their own.
 
@@ -35,7 +35,9 @@ const NO_MICROSOFT = phrase('Microsoft hasn’t allowed Dispatch to add to this 
 type Target = Account | { book: string }
 const inBook = (target: Target): target is { book: string } => Boolean((target as { book?: string }).book)
 type SaveAction = { place: Place; address: string; name: string; organization: string }
-type EditAction = SaveAction & { title: string; addresses: string[]; details?: ContactDetails }
+// `remove` are the contacts a merge deletes once this one has what they held, and `after` when the queue may begin on it
+// (merge.ts holds it back for Undo).
+type EditAction = SaveAction & { title: string; addresses: string[]; details?: ContactDetails; remove?: Place[]; after?: number }
 
 /** The line of writing.ts's queue a place's changes wait on. */
 export const lineOf = (place: Place) => (place.book ? `contacts book ${place.book}` : `contacts account ${place.account}`)
@@ -121,35 +123,61 @@ export async function editContact(address: string, fields: { name?: string; orga
   const theirs = new Set([address, ...(contact.addresses ?? [])])
   const taken = addresses.find((a) => !theirs.has(a) && saved.has(a))
   if (taken) throw new Error(t('{address} is another contact’s already.', { address: taken }))
-  const place = contact.place
-  if (place.account) {
-    const account = getAccount(place.account)
-    if (account.kind === 'google' && !(await hasScope(account, GOOGLE_CONTACTS_WRITE_SCOPE))) throw needsAccess('google', NO_GOOGLE, 'save-contacts')
-    if (account.kind === 'microsoft') {
-      if (addresses.length > OUTLOOK_ADDRESSES) throw new Error(t('Outlook keeps three addresses for a contact.'))
-      const refusal = details && outlookRefusal(details)
-      if (refusal) throw new Error(refusal)
-      await outlookToken(account)
-    }
-  }
-  wait({ kind: 'edit', line: lineOf(place), place, address, name, organization, title, addresses, ...(details && { details }) })
+  await mayChange(contact.place, { addresses, details })
+  wait({ kind: 'edit', line: lineOf(contact.place), place: contact.place, address, name, organization, title, addresses, ...(details && { details }) })
   told()
+}
+
+/**
+ * Throws what stops contacts in `place` from being changed, with the permission to ask for, or what the provider would
+ * not keep of `addresses` and `details`: Outlook's limits.
+ */
+export async function mayChange(place: Place, { addresses = [], details }: { addresses?: string[]; details?: ContactDetails } = {}) {
+  if (!place.account) return
+  const account = getAccount(place.account)
+  if (account.kind === 'google' && !(await hasScope(account, GOOGLE_CONTACTS_WRITE_SCOPE))) throw needsAccess('google', NO_GOOGLE, 'save-contacts')
+  if (account.kind === 'microsoft') {
+    if (addresses.length > OUTLOOK_ADDRESSES) throw new Error(t('Outlook keeps three addresses for a contact.'))
+    const refusal = details && outlookRefusal(details)
+    if (refusal) throw new Error(refusal)
+    await outlookToken(account)
+  }
 }
 
 doer<EditAction>('edit', {
   where: (action) => nameOf(action.place),
-  async run({ place, address, ...fields }) {
-    if (place.book) return addressBooks.editContact(place.book, address, fields)
-    const account = getAccount(place.account!)
-    // One saved since the contacts were read is found by its address.
-    const contact = place.contact ?? (account.kind === 'google' ? (await contactsWith(account, address))[0] : await outlookContactWith(account, address))
-    if (!contact) throw new Error(t('{name} is no longer among the contacts there.', { name: address }))
-    await (account.kind === 'google' ? googleEdit : outlookEdit)(account, contact, fields)
-    forget(account.id)
-    log.info('contacts: changed someone', { account: account.id })
+  async run({ place, address, remove = [], after, ...fields }) {
+    await change(place, address, fields)
+    for (const gone of remove) await deleteContact(gone)
   },
-  refused: (action, error) => say(t('Could not change {name} in {place}: {error}', { name: action.name || action.address, place: nameOf(action.place), error: error.message })),
+  refused: (action, error) =>
+    say(t(action.remove?.length ? 'Could not merge {name} in {place}: {error}' : 'Could not change {name} in {place}: {error}', { name: action.name || action.address, place: nameOf(action.place), error: error.message })),
 })
+
+/** Writes `fields` to the contact kept at `place`, found by its address where the contacts were read before it was saved. */
+async function change(place: Place, address: string, fields: Pick<EditAction, 'name' | 'organization' | 'title' | 'addresses' | 'details'>) {
+  if (place.book) return addressBooks.editContact(place.book, address, fields, place.contact)
+  const account = getAccount(place.account!)
+  const contact = place.contact ?? (account.kind === 'google' ? (await contactsWith(account, address))[0] : await outlookContactWith(account, address))
+  if (!contact) throw new Error(t('{name} is no longer among the contacts there.', { name: address }))
+  await (account.kind === 'google' ? googleEdit : outlookEdit)(account, contact, fields)
+  forget(account.id)
+  log.info('contacts: changed someone', { account: account.id })
+}
+
+/** Deletes the contact kept at `place`; one that is gone already is deleted. */
+async function deleteContact(place: Place) {
+  if (place.book) return addressBooks.deleteContact(place.book, place.contact!)
+  const account = getAccount(place.account!)
+  const contact = place.contact!
+  const gone = (error: { status?: number }) => {
+    if (error.status !== 404) throw error
+  }
+  if (account.kind === 'google') await googleWrite(account, `${contact}:deleteContact`, { method: 'DELETE' }).catch(gone)
+  else await outlookContacts(account, `/${encodeURIComponent(contact)}`, { method: 'DELETE' }).catch(gone)
+  forget(account.id)
+  log.info('contacts: deleted a duplicate', { account: account.id })
+}
 
 /**
  * Google's People API, `people:updateContact`: an address it had keeps its type, an organisation its department, and a
@@ -199,7 +227,7 @@ async function outlookContacts(account: Account, path: string, init: RequestInit
   const answer = await response.json().catch(() => ({}))
   if (response.ok) return answer
   if (response.status === 403) throw needsAccess('microsoft', answer.error?.message ?? NO_MICROSOFT, 'save-contacts')
-  throw new Error(answer.error?.message ?? t('{name} answered {status}.', { name: 'Microsoft', status: response.status }))
+  throw Object.assign(new Error(answer.error?.message ?? t('{name} answered {status}.', { name: 'Microsoft', status: response.status })), { status: response.status })
 }
 
 /** A token that may write Outlook's contacts, or what asks for the permission. */

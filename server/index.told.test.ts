@@ -32,6 +32,8 @@ const QUIET = {
   'PUT /api/filters/:id': 'filters are read when Settings opens',
   'DELETE /api/filters/:id': 'filters are read when Settings opens',
   'PATCH /api/contacts': 'tells every window as it waits, as saving does (save-contact.test.js)',
+  'POST /api/contacts/merge': 'tells every window as it waits, as editing does (merge.test.ts)',
+  'POST /api/contacts/merge/undo': 'tells every window as it calls the merge off (merge.test.ts)',
   'POST /api/sizes': 'only reads',
   'POST /api/conversation': 'only reads',
   'POST /api/unsubscribe': 'writes to the list, not to the mail',

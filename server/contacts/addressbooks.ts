@@ -7,6 +7,8 @@ import * as carddav from './carddav.ts'
 import { hostOf } from '../dav.ts'
 import * as ldap from './ldap.ts'
 import { withContact, withName } from './vcard.ts'
+import { recordId } from './duplicates.ts'
+import type { ContactRecord } from './duplicates.ts'
 import * as log from '../log.ts'
 import { t } from '../words.ts'
 
@@ -194,6 +196,19 @@ export async function unaddressed(): Promise<import('./pictures.ts').Unaddressed
   return (await Promise.all(books.map(contactsOf))).flatMap(({ contacts }, i) => contacts.filter((c) => !c.addresses.length).map((c) => ({ name: c.name, details: c.details, place: { book: books[i].id } })))
 }
 
+/** Every card in the CardDAV books that sit in an address book Dispatch may write to, whole, each the place of its own. */
+export async function records(): Promise<ContactRecord[]> {
+  const books = cardBooks()
+  return (await Promise.all(books.map(contactsOf))).flatMap(({ books: kept, contacts }, i) =>
+    contacts
+      .filter((c) => kept.some((b) => b.remote === c.book && b.writable))
+      .map((c) => {
+        const place = { book: books[i].id, contact: c.href }
+        return { id: recordId(place), place, name: c.name, addresses: c.addresses, organization: c.organization, title: c.title, details: c.details, photo: Boolean(c.photo) }
+      }),
+  )
+}
+
 const groupId = (book: Book, group: { uid?: string | null; name?: string }) => `${book.id} ${group.uid ?? group.name}`
 
 /**
@@ -352,10 +367,13 @@ export const changeGroupCard = (id: string, group: string, { rename }: { rename?
     await (rename ? carddav.rewrite(book, target, withName(target.card, rename)) : carddav.remove(book, target))
   })
 
-/** The card with `address` in the book `id` given its name, organisation, title and addresses, as vcard.js `withContact` writes them. */
-export const editContact = (id: string, address: string, fields: Parameters<typeof withContact>[1]) =>
+/**
+ * The card with `address` in the book `id`, or the one at `href`, given its name, organisation, title and addresses, as
+ * vcard.js `withContact` writes them.
+ */
+export const editContact = (id: string, address: string, fields: Parameters<typeof withContact>[1], href?: string) =>
   writeTo(id, async (book) => {
-    const card = (await contactsOf(book)).contacts.find((c) => c.addresses.includes(address))
+    const card = (await contactsOf(book)).contacts.find((c) => (href ? c.href === href : c.addresses.includes(address)))
     if (!card) throw new Error(t('{name} is no longer in {book}.', { name: address, book: book.name }))
     await carddav.rewrite(book, card, withContact(card.card, fields))
   })
@@ -364,4 +382,11 @@ export const editContact = (id: string, address: string, fields: Parameters<type
 export const addContact = (id: string, person: Parameters<typeof carddav.add>[2]) =>
   writeTo(id, async (book) => {
     await carddav.add(book, (await writableIn(book)).remote, person)
+  })
+
+/** Deletes the card at `href` from the book `id`; one already gone is deleted. */
+export const deleteContact = (id: string, href: string) =>
+  writeTo(id, async (book) => {
+    const card = (await contactsOf(book)).contacts.find((c) => c.href === href)
+    if (card) await carddav.remove(book, card)
   })

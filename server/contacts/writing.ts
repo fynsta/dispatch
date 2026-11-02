@@ -61,8 +61,16 @@ export const waitingOf = (kind: string) => waiting().filter((a) => a.kind === ki
  * Keeps `action` ({ kind, line, … }) to be done on its line, after what waits there already, and starts the line.
  */
 export function wait(action: NewAction) {
-  keep([...waiting(), { id: randomUUID(), ...action }])
+  const id = randomUUID()
+  keep([...waiting(), { id, ...action }])
   lines.soon(action.line)
+  startOnceDue(action)
+  return id
+}
+
+/** One held back (`after`, a time) starts its line once it may, and keeps what is behind it waiting meanwhile. */
+function startOnceDue({ after, line }: NewAction) {
+  if (after > Date.now()) setTimeout(() => lines.soon(line), after - Date.now() + 20).unref()
 }
 
 /**
@@ -85,7 +93,7 @@ const lines = queue({
   name: 'people',
   next: (line: string) => {
     const action = waiting().find((a) => a.line === line)
-    return action && { id: action.id, action }
+    return action && !(action.after > Date.now()) ? { id: action.id, action } : null
   },
   lines: () => waiting().map((a) => a.line),
   drop: (id: string) => keep(waiting().filter((a) => a.id !== id)),
@@ -106,7 +114,10 @@ const lines = queue({
 })
 
 /** Does what waited when Dispatch last quit, or couldn't be reached. */
-export const resume = lines.resume
+export function resume() {
+  lines.resume()
+  for (const action of waiting()) startOnceDue(action)
+}
 
 /** For tests: once what waits now and can be done is done. */
 export const settled = lines.settled

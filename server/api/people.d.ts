@@ -3,6 +3,13 @@ import type { Summary } from './mail.js'
 import type { Occurrence } from './calendar.js'
 import type { App as AppOf, Elsewhere } from './routes.js'
 import type { ContactDetails } from '../contacts/details.ts'
+import type { ContactRecord } from '../contacts/duplicates.ts'
+
+/**
+ * Saved contacts that are probably one person, as /api/contacts/duplicates lists them, the fullest first; `where` is the
+ * account's address or the address book's name each is kept in.
+ */
+export type DuplicateGroup = { id: string; records: (ContactRecord & { where: string })[] }
 
 export type Contact = { name: string; address: string; weight: number }
 /**
@@ -146,6 +153,10 @@ export type Routes = {
   'POST /api/contacts/save': { body: { accountId?: string; bookId?: string; address: string; name?: string; organization?: string }; answer: { saved: true } }
   // The saved contact with `address` as given; `addresses` all of theirs, the main one first; `details` as given, or as they were.
   'PATCH /api/contacts': { body: { address: string; name: string; organization: string; title: string; addresses: string[]; details?: ContactDetails }; answer: { changed: true } }
+  'GET /api/contacts/duplicates': { answer: DuplicateGroup[] }
+  // Keeps the contact `keep` with everything the contacts `merge` hold, and deletes those, a few seconds on; `id` takes it back until then.
+  'POST /api/contacts/merge': { body: { keep: string; merge: string[] }; answer: { id: string } }
+  'POST /api/contacts/merge/undo': { body: { id: string }; answer: { undone: true } }
   'GET /api/address-books': { answer: AddressBook[] }
   'GET /api/account-contacts': { answer: AccountContacts[] }
   'POST /api/account-contacts/:id/refresh': { answer: AccountContacts }
