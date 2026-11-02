@@ -4,6 +4,8 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { described, line, rebuilt } from '../server/remote.ts'
+import { sealer } from '../server/sealing.ts'
+import { resealOld } from './reseal.ts'
 
 /*
  * Starts the server in a process of its own (server/process.ts), which keeps the main process free for the windows and
@@ -36,6 +38,10 @@ function keyIn(dataDir: string) {
  */
 export function startServerProcess(options: { desktop?: import('../server/api/desktop.js').Abilities } & Record<string, any>, stopped: (code: number) => void): Promise<import('../server/events.js').Senders & Record<string, any>> {
   const { platform, ...rest } = options
+  const key = keyIn(platform.dataDir)
+  // TODO(fynn): remove with desktop/reseal.ts.
+  const { resealed, unopened } = resealOld(platform.dataDir, { open: (sealed) => safeStorage.decryptString(sealed), seal: sealer(Buffer.from(key, 'base64')).encryptString })
+  if (resealed || unopened.length) console.log(`Dispatch sealed ${resealed} secret(s) again with the server's key; ${unopened.length} did not open.`)
   const { shape, functions } = described({ ...rest, platform: { ...platform, secrets: undefined } })
   const child = utilityProcess.fork(fileURLToPath(new URL('../server/process.ts', import.meta.url)), [], { serviceName: 'Dispatch Server', stdio: 'inherit' })
   const end = line((message) => child.postMessage(message), functions)
@@ -57,6 +63,6 @@ export function startServerProcess(options: { desktop?: import('../server/api/de
       if (!started) reject(error)
       else if (!closing) stopped(code)
     })
-    child.postMessage({ options: shape, key: keyIn(platform.dataDir), resourcesPath: process.resourcesPath })
+    child.postMessage({ options: shape, key, resourcesPath: process.resourcesPath })
   })
 }
