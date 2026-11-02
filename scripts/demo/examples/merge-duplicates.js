@@ -29,8 +29,9 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, pointAt }) => {
   await sleep(1200)
   seen.push(`people before: ${rows().join(' | ')}`)
   await say('Anna is saved twice, with two different addresses', 2400)
-  await pointAt([...document.querySelectorAll('.sidebar .item')].find((b) => b.textContent.includes('Duplicate contacts')))
-  await say('Duplicate contacts, in the sidebar or ⌘K', 1800)
+  await until('the banner over People', () => $('.contacts-duplicates'))
+  await pointAt($('.contacts-duplicates button'))
+  await say('People offers them over the list, and ⌘K too', 1800)
   await pointAt(null)
 
   await openSheet()
@@ -72,7 +73,7 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, pointAt }) => {
   await here('Esc', 'Escape')
 
   await say('A few seconds on, the address book has it', 1800)
-  await until('one Anna in People', () => rows().filter((r) => r.startsWith('Anna')).length === 1 && rows().some((r) => r.startsWith('Anna Schmidt+1')), 40000)
+  await until('one Anna in People', () => rows().filter((r) => r.startsWith('Anna')).length === 1 && rows().some((r) => r.startsWith('Anna') && r.endsWith('+1')), 40000)
   await sleep(1500)
   seen.push(`people after: ${rows().join(' | ')}`)
   await openSheet()

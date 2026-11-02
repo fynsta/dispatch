@@ -4,6 +4,7 @@
 // the consent screen that `consent()` in helpers.js draws from `pending`. Contacts are the seed's, and Save to contacts adds
 // to them, which `created` lists for run.sh to print.
 import { createServer } from 'node:http'
+import { randomUUID } from 'node:crypto'
 import { documentOf } from '../../../server/mail/doclinks.ts'
 import { PERMISSIONS } from '../../../server/accounts/oauth.ts'
 import { fakeTasks } from '../../../test/fake-tasks.ts'
@@ -91,14 +92,14 @@ export function providers({ groups = {}, shared = [], outlookMail, accounts, con
     return answer({ access_token: `demo:${email}`, expires_in: 3600, scope: [...granted.get(email)].join(' ') })
   }
 
-  // A contact's `fields` are what the People API keeps of it besides, as it gives them: phoneNumbers, birthdays and so on.
-  // One without an `email` is named by its name.
-  const resourceOf = (c) => `people/${c.email ?? c.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`
+  // A contact's `fields` are what the People API keeps of it besides, as it gives them: phoneNumbers, birthdays and so on;
+  // `emails`, its other addresses. One is named by its `id`, else its `email`, else its name.
+  const resourceOf = (c) => `people/${c.id ?? c.email ?? c.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`
   const googlePerson = (c) => ({
     resourceName: resourceOf(c),
     etag: `etag-${resourceOf(c)}`,
     names: c.name ? [{ displayName: c.name }] : [],
-    emailAddresses: c.email ? [{ value: c.email }] : [],
+    emailAddresses: [c.email, ...(c.emails ?? [])].filter(Boolean).map((value) => ({ value })),
     ...c.fields,
     ...(c.photo && { photos: [{ url: c.photo }] }),
     ...(c.organization && { organizations: [{ name: c.organization, ...(c.title && { title: c.title }), metadata: { primary: true } }] }),
@@ -256,6 +257,15 @@ export function providers({ groups = {}, shared = [], outlookMail, accounts, con
       created.push({ account: email, provider: 'google', ...contact })
       return answer(googlePerson(contact))
     }
+    // A contact deleted, or given a picture.
+    const own = path.match(/^(people\/[^:]+):(deleteContact|updateContactPhoto)$/)
+    const which = own && book.get(email).saved.findIndex((c) => resourceOf(c) === own[1])
+    if (own && which >= 0 && ['DELETE', 'PATCH'].includes(init?.method)) {
+      if (!has(email, [GOOGLE_CONTACTS])) return scopeShort(403)
+      const [contact] = own[2] === 'deleteContact' ? book.get(email).saved.splice(which, 1) : [book.get(email).saved[which]]
+      console.log(`demo-contacts: ${email} ${own[2] === 'deleteContact' ? 'deleted' : `gave a picture (${Buffer.from(JSON.parse(init.body).photoBytes, 'base64').length} bytes) to`} ${contact.name}`)
+      return answer({})
+    }
     // A contact read whole, and changed: the fields `updatePersonFields` names, as given.
     const update = path.match(/^(people\/[^:]+)(:updateContact)?$/)
     const contact = update && book.get(email).saved.find((c) => resourceOf(c) === update[1])
@@ -265,7 +275,7 @@ export function providers({ groups = {}, shared = [], outlookMail, accounts, con
       const body = JSON.parse(init.body)
       for (const field of url.searchParams.get('updatePersonFields').split(',')) {
         if (field === 'names') contact.name = body.names?.[0]?.displayName ?? body.names?.[0]?.unstructuredName ?? ''
-        else if (field === 'emailAddresses') contact.email = body.emailAddresses?.[0]?.value ?? contact.email
+        else if (field === 'emailAddresses') [contact.email = contact.email, ...contact.emails] = (body.emailAddresses ?? []).map((e) => e.value)
         else if (field === 'organizations') contact.organization = body.organizations?.[0]?.name ?? ''
         else contact.fields = { ...contact.fields, [field]: body[field] }
       }
@@ -435,9 +445,36 @@ export function providers({ groups = {}, shared = [], outlookMail, accounts, con
       created.push({ account: email, provider: 'microsoft', ...contact })
       return answer({ id: `contact-${created.length}`, ...body }, 201)
     }
+    // An Outlook contact as Graph gives it, named once for good: `fields` are Graph's own besides, mobilePhone and so on.
+    const outlookPerson = (c) => ({ id: (c.id ??= `AAMk-${randomUUID().slice(0, 8)}`), displayName: c.name, emailAddresses: [c.email, ...(c.emails ?? [])].filter(Boolean).map((address) => ({ address, name: c.name })), companyName: c.organization || null, jobTitle: c.title || null, ...c.fields })
     if (path === 'me/contacts') {
       if (!has(email, GRAPH_READ_CONTACTS)) return answer({ error: { code: 'ErrorAccessDenied', message: 'Access is denied.' } }, 403)
-      return answer({ value: book.get(email).saved.map((c) => ({ displayName: c.name, emailAddresses: [{ address: c.email, name: c.name }], companyName: c.organization || null })) })
+      return answer({ value: book.get(email).saved.map(outlookPerson) })
+    }
+    // One contact, read, changed, deleted or given a picture.
+    const one = path.match(/^me\/contacts\/([^/]+)(\/photo\/\$value)?$/)
+    const index = one ? book.get(email).saved.findIndex((c) => outlookPerson(c).id === decodeURIComponent(one[1])) : -1
+    if (one && index >= 0) {
+      const contact = book.get(email).saved[index]
+      const method = init?.method ?? 'GET'
+      if (method !== 'GET' && !has(email, [GRAPH_WRITE_CONTACTS])) return denied403()
+      if (one[2] && method === 'GET') return answer({ error: { code: 'ErrorItemNotFound', message: 'No picture.' } }, 404)
+      if (one[2]) {
+        console.log(`demo-contacts: ${email} gave a picture (${Buffer.from(await new Response(init.body).arrayBuffer()).length} bytes) to ${contact.name}`)
+        return new Response(null, { status: 200 })
+      }
+      if (method === 'DELETE') {
+        book.get(email).saved.splice(index, 1)
+        console.log(`demo-contacts: ${email} deleted ${contact.name}`)
+        return new Response(null, { status: 204 })
+      }
+      if (method === 'PATCH') {
+        const { displayName, emailAddresses, companyName, jobTitle, givenName, surname, ...fields } = JSON.parse(init.body)
+        Object.assign(contact, { ...(displayName !== undefined && { name: displayName }), organization: companyName, title: jobTitle, fields: { ...contact.fields, ...fields } })
+        ;[contact.email, ...contact.emails] = emailAddresses.map((e) => e.address)
+        console.log(`demo-contacts: ${email} changed ${contact.name}: ${JSON.stringify({ emailAddresses: emailAddresses.map((e) => e.address), companyName, jobTitle, ...fields })}`)
+      }
+      return answer(outlookPerson(contact))
     }
     // No contact folders but the default one.
     if (path === 'me/contactFolders') return has(email, GRAPH_READ_CONTACTS) ? answer({ value: [] }) : answer({ error: { code: 'ErrorAccessDenied', message: 'Access is denied.' } }, 403)
