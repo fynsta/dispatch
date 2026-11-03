@@ -1,4 +1,4 @@
-import { flightsBesides, keepFlights, unreadAbout } from '../mail/cacheBookings.ts'
+import { flightsBesides, keepFlights, keptFlights, unreadAbout } from '../mail/cacheBookings.ts'
 import type { Besides, Said } from '../mail/cacheBookings.ts'
 import { domainOf } from '../mail/addresses.ts'
 import { related } from '../trust/domains.ts'
@@ -6,6 +6,7 @@ import { cancelledIn, flightsOf, referenceIn } from './flights.ts'
 import type { Flight, Mail } from './flights.ts'
 import { numbersIn, tripIn } from './itineraries.ts'
 
+type TaskMail = import('../api/tasks.js').TaskMail
 type Change = NonNullable<Flight['change']>
 type Was = NonNullable<Flight['was']>
 
@@ -21,6 +22,8 @@ type Was = NonNullable<Flight['was']>
  */
 
 const DAY_MS = 86_400_000
+// How many days an airline moves a flight at most and keeps its number and route, as TAP does by two.
+const MOVED_DAYS = 3
 // Maximum rounds of searching for other mail; a flight that gets a new number is searched again by that number.
 const ROUNDS = 3
 
@@ -82,6 +85,21 @@ export function inFull(accountId: string, mail: Pick<Mail, 'html' | 'text'> & { 
   const sent = new Date(mail.sent ?? Date.now()).toISOString()
   const chosen = among.filter((v) => v.sent <= sent).at(-1) ?? among[0]
   return made.map((f, i) => (chosen?.flights[i] ? { ...chosen.flights[i], event: f.event } : f))
+}
+
+/**
+ * Of a flight that the message `messageId` books, the mail of its booking that booked it first (`booked`) and the last
+ * that changed it since (`changed`, null where none did), from what the copy of mail keeps; null where it keeps nothing
+ * of that message.
+ */
+export function historyOf(accountId: string, messageId: string, flight: Flight): { booked: TaskMail; changed: TaskMail | null } | null {
+  const all = keptFlights(accountId)
+  const own = all.find((m) => m.mail.messageId === messageId)
+  if (!own) return null
+  const of = all.filter((m) => m === own || (sameBooking(own, m, all, flight) && m.booked.some((b) => sameFlight(b, flight) || sameFlight(flight, b))))
+  const [first, ...later] = of
+  const booked = first.booked.find((b) => sameFlight(b, flight) || sameFlight(flight, b)) ?? flight
+  return { booked: first.mail, changed: since(booked, later)?.mail ?? null }
 }
 
 /** A message's flights as `changesFor` compares them: what it says, who sent it and when. */
@@ -161,14 +179,16 @@ export function sameBooking(mailA: Mine, mailB: Mine, all: Mine[], flight: Fligh
 
 /**
  * Whether a flight booked by a later mail is `flight`, possibly moved: the same airline and number leaving on the same
- * day or a day either side, or another number between the same airports on the same day.
+ * day or a day either side, or up to `MOVED_DAYS` apart between the same airports; or another number between the same
+ * airports on the same day.
  */
 export function sameFlight(flight: Flight, later: Flight) {
   if (flight.airline !== later.airline) return false
   if (flight.reference && later.reference && flight.reference !== later.reference) return false
   const apart = Math.abs(Date.parse(flight.departs.slice(0, 10)) - Date.parse(later.departs.slice(0, 10)))
-  if (flight.number === later.number) return apart <= DAY_MS
-  return apart === 0 && Boolean(flight.from.code) && flight.from.code === later.from.code && Boolean(flight.to.code) && flight.to.code === later.to.code
+  const route = Boolean(flight.from.code) && flight.from.code === later.from.code && Boolean(flight.to.code) && flight.to.code === later.to.code
+  if (flight.number === later.number) return apart <= DAY_MS || (route && apart <= MOVED_DAYS * DAY_MS)
+  return apart === 0 && route
 }
 
 /** Whether the cancellation in a mail sent at `sent` is for `flight`: same number on its day, or, when no day is given, leaving after the mail was sent. */

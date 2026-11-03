@@ -1,0 +1,44 @@
+{
+  "subject": "Important: Your TAP Air Portugal flight reference DLW2XB has changed, Lena",
+  "sent": "2029-04-17T10:19:21.000Z",
+  "flights": [
+    {
+      "airline": "TP",
+      "number": "236",
+      "name": "TAP Air Portugal",
+      "from": {
+        "code": "SEA",
+        "name": "Seattle Tacoma International Airport",
+        "city": "Seattle"
+      },
+      "to": {
+        "code": "OPO",
+        "name": "Francisco de Sa Carneiro Airport",
+        "city": "Porto"
+      },
+      "departs": "2029-05-21T16:35",
+      "arrives": "2029-05-22T11:40",
+      "minutes": 665,
+      "reference": "DLW2XB"
+    },
+    {
+      "airline": "TP",
+      "number": "832",
+      "name": "TAP Air Portugal",
+      "from": {
+        "code": "OPO",
+        "name": "Francisco de Sa Carneiro Airport",
+        "city": "Porto"
+      },
+      "to": {
+        "code": "BCN",
+        "name": "Barcelona International Airport",
+        "city": "Barcelona"
+      },
+      "departs": "2029-05-22T13:10",
+      "arrives": "2029-05-22T16:55",
+      "minutes": 165,
+      "reference": "DLW2XB"
+    }
+  ]
+}

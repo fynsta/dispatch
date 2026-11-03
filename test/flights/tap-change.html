@@ -1,0 +1,627 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office">
+<head>
+<title>Air travel communication</title>
+<meta http-equiv="Content-Type" content="text/html; charset=UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta name="format-detection" content="telephone=no" />
+<meta http-equiv="X-UA-Compatible" content="IE=edge" />
+<meta name="x-apple-disable-message-reformatting" />
+<style type="text/css">
+/****** Email client bug fixes ********/
+ .ExternalClass {width:100% !important;}
+ .ExternalClass, .ExternalClass p, .ExternalClass span, .ExternalClass font, .ExternalClass td, .ExternalClass div {line-height: 100% !important;}
+ body {-webkit-text-size-adjust:none; -ms-text-size-adjust:none; Margin: 0 !important; padding: 0 !important;} 
+ img { -ms-interpolation-mode: bicubic; outline: none; text-decoration: none; border: none; display: block; }
+ p { margin: 0; padding: 0; Margin-bottom: 0; }
+ a { color: blue; }
+ h1,h2,h3,h4,h5 { color: black; line-height: 100%; }
+ @media only screen and (min-device-width: 320px) and (max-device-width: 1024px) {
+ a[href^="tel"], a[href^="sms"], a { color: inherit; cursor: default; text-decoration: none; }
+ table { mso-table-lspace:0pt !important; mso-table-rspace:0pt !important; }
+ }
+ #MessageViewBody, #MessageWebViewDiv{ width: 100% !important; }
+ a[x-apple-data-detectors] {
+ color: inherit !important;
+ text-decoration: none !important;
+ text-decoration-color: inherit !important;
+ font-size: inherit !important;
+ font-family: inherit !important;
+ font-weight: inherit !important;
+ line-height: inherit !important;
+}
+/****** End email client bug fixes ********/
+/* Set font globally */
+ body,table,td { font-family: Segoe UI,Roboto,Helvetica,Arial,sans-serif; color: #1e1e1e; }
+ p { margin-bottom: 1em;}
+ @media only screen and (min-device-width: 768px) and (max-device-width: 1024px) {
+ body,#body { min-width: 100% !important; }
+ }
+ /* Fix auto-link colours */
+ .old-itinerary-time td a { color: #999999 !important; text-decoration: line-through !important; text-decoration-color: #CE210F; }
+ .new-itinerary-time a { color: #1e1e1e !important; text-decoration: none !important; }
+ .u-itinerary-time a { color: #1e1e1e !important; text-decoration: none !important; }
+ .flight-date a { color: #1e1e1e !important; text-decoration: none !important}
+ .old-itinerary-time td p { color: #999999 !important; text-decoration: line-through !important; text-decoration-color: #CE210F; }
+ .old-itinerary-time td div img {text-decoration: none !important; }
+ td.preHeader { color: #FFFFFF !important; }
+ @media only screen and (max-width:550px), (max-device-width:550px) {
+ u + .body .full-wrap { width:100% !important; width:100vw !important; } /* Gmail App right-margin Fix */
+ .mPadding { padding-left: 1em !important; padding-right: 1em !important; }
+ td.preHeader { height: 1px !important; }
+ .mNoSidePadding { padding-left: 0 !important; padding-right: 0 !important; }
+ .mHide { display: none !important; } 
+ .mWidth100 { width: 100% !important; }
+ .vertical-spacer { height: 20px !important; }
+ .mFontSize { font-size: 15px !important; line-height: 135% !important; }
+ .delimiter td { height: 15px !important; }
+ .booking-reference { display: block !important; font-size: 16px !important; line-height: 120% !important; }
+ /* Brand bar with logo */
+ .brand-container { padding: 25px 10px 10px !important; }
+ .brand-bar-left { }
+/* .brand-bar-right { width: 100% !important; } */
+ .brand-bar-right td { text-align: right !important; vertical-align: top !important; padding: 15px 0 0 0 !important; }
+ .brand-logo { width: 170px !important; }
+ .flight-leg-icon { vertical-align: top; padding: 10px 10px}
+ .flight-leg-icon img { width: 40px !important; Margin: 0 10px !important; }
+ .cta {
+ width: 100%;
+ margin: 15px auto !important;
+ float: none !important;
+ }
+ .cta td { text-align: center; }
+ .footerText { padding: 10px 10px 20px 10px !important;}
+ }
+ @media only screen and (max-width:420px), (max-device-width:420px) {
+ .brand-bar-right { width: 100% !important; }
+ .brand-bar-right td { text-align: left !important; vertical-align: top !important; padding: 0px 15px 0 0 !important; width: auto; }
+ }
+ @media only screen and (max-width:320px), (max-device-width:320px) {
+ }
+ @media only screen and (max-width: 650px), (max-device-width:650px) {}
+</style>
+</head>
+<body class="body" id="body" style="min-width:100%; padding:0; margin:0; -webkit-text-size-adjust:none; -webkit-font-smoothing: antialiased; font-family: Segoe UI,Roboto,Helvetica,Arial,sans-serif; mso-line-height-rule: exactly;" bgcolor="#f2f2f2">
+<center>
+ <table width="100%" cellpadding="0" cellspacing="0" align="center" border="0" style="table-layout: fixed; margin: 0 auto;" bgcolor="#f2f2f2">
+ <tr>
+ <td align="center">
+ <table width="682" align="center" border="0" cellspacing="0" cellpadding="0" style="width:682px; font-family: Segoe UI,Roboto,Helvetica,Arial,sans-serif; " class="mWidth100" >
+ <tr>
+ <td colspan="3" height="20" class="preHeader" style="font-size: 1px; mso-line-height-rule: exactly; line-height: 1px; height: 20px; color: #f2f2f2;">
+ Air Travel Communication
+ </td>
+ </tr>
+ <tr>
+ <td width="20" style="width: 20px;" class="mHide"></td>
+ <td width="640" style="width: 640px; border: 1px solid #dddddd" class="mWidth100" bgcolor="#ffffff">
+ <table width="100%" border="0" cellspacing="0" cellpadding="0" style="width: 100%; font-size: 18px; color: #1e1e1e; word-break: break-word;">
+ <tr>
+ <td style="padding: 1em 20px 0em;" class="brand-container">
+ <table cellpadding="0" cellspacing="0" border="0" width="10%" align="left" class="brand-bar-left">
+ <tr>
+ <td width="10%" style="text-align: left; padding: 0 20px 0 0">
+ <img src="https://images.notification.flytap.com/logo.png" width="300" style="width: 300px;" border="0" alt="TAP Air Portugal" class="brand-logo" align="left" />
+ </td>
+ </tr>
+ </table>
+ </td>
+ </tr>
+ <tr>
+ <td class="mPadding" style="padding: 1em 20px 0em;" bgcolor="#ffffff" >
+ <h1 class="outlook-webfont-fix" style="color: #000000; text-transform: none; font-size: 36px; mso-line-height-rule: exactly; line-height: 40px; font-weight: 400; text-align: left; letter-spacing: 0px; Margin: 0; font-family: Segoe UI,Roboto,Helvetica,Arial,sans-serif;">
+ Changes to your booking
+ </h1>
+ </td>
+ </tr> 
+ <tr>
+ <td class="mPadding booking-reference" style="padding: 1em 20px 0em 1.2em; font-size: 16px" bgcolor="#ffffff" >
+ Booking reference: <strong>DLW2XB</strong>
+ </td>
+ </tr> 
+ <tr>
+ <td bgcolor="#ffffff" >
+ <table width="100%" cellspacing="0" cellpadding="0" border="0" style="table-layout: fixed; font-family: Segoe UI,Roboto,Helvetica,Arial,sans-serif;">
+ <tr>
+ <td height="20" style="height: 20px; padding: 1em 20px 0em; font-size: 16px; line-height: 20px; color: #1e1e1e; text-align: left; " class=" mFontSize mPadding" >
+ <p><strong>Dear Lena VOGT,&nbsp;</strong></p>
+<p>
+ We regret to inform that one or more of your flights has changed. Please see below the changes in your itinerary:
+</p>
+ </p>
+ </td> 
+ </tr>
+ </table>
+ </td>
+ </tr>
+ <tr>
+ <td class="mPadding" style="padding: 1em 20px;" bgcolor="#FFFFFF" >
+ <table width="100%" cellspacing="0" cellpadding="0" border="0" style="table-layout: fixed; font-family: Segoe UI,Roboto,Helvetica,Arial,sans-serif;">
+ <tr>
+ <td bgcolor="#ffffff" height="20" style="height: 20px; padding: .5em .25em ;color: #1e1e1e; vertical-align: middle; mso-line-height-rule: exactly; line-height: 30px; " >
+ <h2 class="outlook-webfont-fix" style="font-family: Segoe UI,Roboto,Helvetica,Arial,sans-serif; text-transform: uppercase; font-size: 21px; font-weight: 500; Margin: 0 !important; padding: 0; color: #000000;font-family: Segoe UI,Roboto,Helvetica,Arial,sans-serif; text-transform: uppercase; font-size: 21px; font-weight: 500;">
+ Your Previous Itinerary
+ </h2>
+ </td>
+ </tr>
+ <tr>
+ <td height="20" style="height: 20px; padding: 0px 0px 0px; font-size: 16px; line-height: 21px; color: #1e1e1e; text-align: left; " >
+ <table class="flight-leg-container" style="" cellpadding="0" cellspacing="0" border="0" width="100%">
+ <tr>
+ <td bgcolor="#ffffff" style="padding: 0px 0px;" >
+ <table cellpadding="0" cellspacing="0" width="100%">
+ <tr>
+ <td width="20" bgcolor="#7cba4e" class="flight-number-icon" style="text-align: left; vertical-align: top; padding: 10px 0 0 10px;">
+ <img src="https://images.notification.flytap.com/itinerary-plane-cancelled.png" width="20"
+ style="width: 24px;" border="0" alt="&amp;rgt;"
+ class="flight-leg-separator">
+ </td>
+ <td class="flight-number" bgcolor="#7cba4e" style="text-align: left; vertical-align: top; padding: 9px; color: #666666; font-weight: normal; text-decoration: none; font-size: 21px;">
+ TP236
+ </td>
+ </tr>
+ </table>
+ </td>
+ </tr>
+ <tr>
+ <td bgcolor="#ffffff" style="padding: 10px 0px;" class="flight-leg-column-headings">
+ <table cellpadding="0" cellspacing="0" width="100%">
+ <tr>
+ <td width="70" valign="middle" style="color: #777777; font-weight: bold; font-size: 21px; text-decoration: line-through;">
+ SEA
+ </td>
+ <td width="26" bgcolor="#ffffff" align="center">
+ <img src="https://images.notification.flytap.com/port-dot-cancelled.png" width="16" style="width: 16px;" border="0" alt="O" />
+ </td>
+ <td>
+ <table width="100%" cellpadding="0" cellspacing="0" ><tr><td style="border-bottom: 2px dotted #cccccc; font-size: 1px; mso-line-height-rule: exactly; line-height: 1px; ">&nbsp;</td></tr></table>
+ </td>
+ <td width="26" bgcolor="#ffffff" align="center">
+ <img src="https://images.notification.flytap.com/port-dot-cancelled.png" width="16" style="width: 16px;" border="0" alt="O" />
+ </td>
+ <td width="70" align="right" style="color: #777777; font-weight: bold; font-size: 21px; text-decoration: line-through;">
+ OPO
+ </td>
+ </tr>
+ </table>
+ </td>
+ </tr>
+ </table>
+ <table class="flight-row-container" width="100%" cellpadding="0" cellspacing="0" border="0">
+ <tr>
+ <td colspan="5" class="flight-details-container" style="padding: 0px 0px 30px 0px; border-bottom: 5px solid #f1f6f6;">
+ <table class="flight-departing-info" width="50%" cellpadding="0" cellspacing="0" border="0" align="left" style="mso-table-lspace:0pt; mso-table-rspace:0pt; border-collapse: collapse; text-decoration: none; ">
+ <tr>
+ <td style="padding: 0px 0 0 0; font-size: 15px; line-height: 21px; ">
+ <p class="departure-date mFontSize" style="Margin: 0 0 5px 0;">
+ Wed 23 May 2029
+ </p>
+ <p class="departure-time" style="font-weight: bold; font-size: 24px; Margin: 0 0 10px 0; ">
+ 16:35
+ </p>
+ <p style="Margin: 0; line-height: 125%;" class="port-name mFontSize">
+ Seattle Tacoma International Airport
+ <br>(I)
+ </p>
+ </td>
+ </tr>
+ </table>
+ <table class="flight-arrival-info" width="49%" cellpadding="0" cellspacing="0" border="0" align="right" style="mso-table-lspace:0pt; mso-table-rspace:0pt; border-collapse: collapse;text-decoration: none; ">
+ <tr>
+ <td style="padding: 0px; font-size: 15px; line-height: 21px; text-align: right;">
+ <p class="departure-date mFontSize" style="Margin: 0 0 5px 0;">
+ Thu 24 May 2029
+ </p>
+ <p class="departure-time" style="font-weight: bold; font-size: 24px; Margin: 0 0 10px 0;">
+ 11:30
+ </p>
+ <p style="Margin: 0; line-height: 125%; " class="port-name mFontSize">
+ Porto-Francisco Sa Carneiro Airport
+ </p>
+ </td>
+ </tr>
+ </table>
+ </td>
+ </tr>
+ </table>
+ <table class="flight-leg-container" style="" cellpadding="0" cellspacing="0" border="0" width="100%">
+ <tr>
+ <td bgcolor="#ffffff" style="padding: 0px 0px;" >
+ <table cellpadding="0" cellspacing="0" width="100%">
+ <tr>
+ <td width="20" bgcolor="#7cba4e" class="flight-number-icon" style="text-align: left; vertical-align: top; padding: 10px 0 0 10px;">
+ <img src="https://images.notification.flytap.com/itinerary-plane-cancelled.png" width="20"
+ style="width: 24px;" border="0" alt="&amp;rgt;"
+ class="flight-leg-separator">
+ </td>
+ <td class="flight-number" bgcolor="#7cba4e" style="text-align: left; vertical-align: top; padding: 9px; color: #666666; font-weight: normal; text-decoration: none; font-size: 21px;">
+ TP832
+ </td>
+ </tr>
+ </table>
+ </td>
+ </tr>
+ <tr>
+ <td bgcolor="#ffffff" style="padding: 10px 0px;" class="flight-leg-column-headings">
+ <table cellpadding="0" cellspacing="0" width="100%">
+ <tr>
+ <td width="70" valign="middle" style="color: #777777; font-weight: bold; font-size: 21px; text-decoration: line-through;">
+ OPO
+ </td>
+ <td width="26" bgcolor="#ffffff" align="center">
+ <img src="https://images.notification.flytap.com/port-dot-cancelled.png" width="16" style="width: 16px;" border="0" alt="O" />
+ </td>
+ <td>
+ <table width="100%" cellpadding="0" cellspacing="0" ><tr><td style="border-bottom: 2px dotted #cccccc; font-size: 1px; mso-line-height-rule: exactly; line-height: 1px; ">&nbsp;</td></tr></table>
+ </td>
+ <td width="26" bgcolor="#ffffff" align="center">
+ <img src="https://images.notification.flytap.com/port-dot-cancelled.png" width="16" style="width: 16px;" border="0" alt="O" />
+ </td>
+ <td width="70" align="right" style="color: #777777; font-weight: bold; font-size: 21px; text-decoration: line-through;">
+ BCN
+ </td>
+ </tr>
+ </table>
+ </td>
+ </tr>
+ </table>
+ <table class="flight-row-container" width="100%" cellpadding="0" cellspacing="0" border="0">
+ <tr>
+ <td colspan="5" class="flight-details-container" style="padding: 0px 0px 30px 0px; border-bottom: 5px solid #f1f6f6;">
+ <table class="flight-departing-info" width="50%" cellpadding="0" cellspacing="0" border="0" align="left" style="mso-table-lspace:0pt; mso-table-rspace:0pt; border-collapse: collapse; text-decoration: none; ">
+ <tr>
+ <td style="padding: 0px 0 0 0; font-size: 15px; line-height: 21px; ">
+ <p class="departure-date mFontSize" style="Margin: 0 0 5px 0;">
+ Thu 24 May 2029
+ </p>
+ <p class="departure-time" style="font-weight: bold; font-size: 24px; Margin: 0 0 10px 0; ">
+ 13:10
+ </p>
+ <p style="Margin: 0; line-height: 125%;" class="port-name mFontSize">
+ Porto-Francisco Sa Carneiro Airport
+ <br>(1)
+ </p>
+ </td>
+ </tr>
+ </table>
+ <table class="flight-arrival-info" width="49%" cellpadding="0" cellspacing="0" border="0" align="right" style="mso-table-lspace:0pt; mso-table-rspace:0pt; border-collapse: collapse;text-decoration: none; ">
+ <tr>
+ <td style="padding: 0px; font-size: 15px; line-height: 21px; text-align: right;">
+ <p class="departure-date mFontSize" style="Margin: 0 0 5px 0;">
+ Thu 24 May 2029
+ </p>
+ <p class="departure-time" style="font-weight: bold; font-size: 24px; Margin: 0 0 10px 0;">
+ 16:55
+ </p>
+ <p style="Margin: 0; line-height: 125%; " class="port-name mFontSize">
+ Barcelona-El Prat Airport
+ </p>
+ </td>
+ </tr>
+ </table>
+ </td>
+ </tr>
+ </table>
+ </td>
+ </tr>
+ <tr>
+ <td height="20" style="height: 20px; padding: 0px 0px 0px; font-size: 16px; line-height: 21px; color: #1e1e1e; text-align: right; font-style: italic; " >
+ The times shown refer to local time for each city/airport
+ </td>
+ </tr>
+ </table>
+ </td>
+ </tr>
+ <tr>
+ <td class="mPadding" style="padding: 1em 20px;" bgcolor="#FFFFFF" >
+ <table width="100%" cellspacing="0" cellpadding="0" border="0" style="table-layout: fixed; font-family: Segoe UI,Roboto,Helvetica,Arial,sans-serif;">
+ <tr>
+ <td bgcolor="#ffffff" height="20" style="height: 20px; padding: .5em .25em ;color: #1e1e1e; vertical-align: middle; mso-line-height-rule: exactly; line-height: 30px; " >
+ <h2 class="outlook-webfont-fix" style="font-family: Segoe UI,Roboto,Helvetica,Arial,sans-serif; text-transform: uppercase; font-size: 21px; font-weight: 500; Margin: 0 !important; padding: 0; color: #000000;font-family: Segoe UI,Roboto,Helvetica,Arial,sans-serif; text-transform: uppercase; font-size: 21px; font-weight: 500;">
+ NEW ITINERARY
+ </h2>
+ </td>
+ </tr>
+ <tr>
+ <td height="20" style="height: 20px; padding: 0px 0px 0px; font-size: 16px; line-height: 21px; color: #1e1e1e; text-align: left; " >
+ <table class="flight-leg-container" style="" cellpadding="0" cellspacing="0" border="0" width="100%">
+ <tr>
+ <td bgcolor="#ffffff" style="padding: 10px 0px;" >
+ <table cellpadding="0" cellspacing="0" width="100%">
+ <tr>
+ <td width="20" bgcolor="#7cba4e" class="flight-number-icon" style="text-align: left; vertical-align: top; padding: 10px 0 0 10px;">
+ <img src="https://images.notification.flytap.com/itinerary-plane-black.png" width="20"
+ style="width: 20px;" border="0" alt="&amp;rgt;"
+ class="flight-leg-separator">
+ </td>
+ <td class="flight-number" bgcolor="#7cba4e" style="text-align: left; vertical-align: top; padding: 9px; color: #222222; font-weight: normal; font-size: 21px;">
+ TP236
+ </td>
+ </tr>
+ </table>
+ </td>
+ </tr>
+ <tr>
+ <td bgcolor="#ffffff" style="padding: 10px 0px;" class="flight-leg-column-headings">
+ <table cellpadding="0" cellspacing="0" width="100%">
+ <tr>
+ <td width="70" valign="middle" class="" style="font-size: 11px; font-weight: bold;">
+ Departs<br>
+ </td>
+ <td width="" valign="middle" colspan="5" align="center" style="font-size: 12px; mso-line-height-rule: exactly; line-height: 14px; font-weight: 500; color: #777777;">
+ Duration 11h 05m
+ </td>
+ <td width="70" align="right" class="" style="font-size: 11px; font-weight: bold;">
+ Arrives
+ </td>
+ </tr>
+ <tr>
+ <td width="70" valign="middle" style="color: #000000; font-weight: bold; font-size: 21px;">
+ SEA
+ </td>
+ <td width="26" bgcolor="#ffffff" align="center">
+ <img src="https://images.notification.flytap.com/port-dot-black.png" width="16" style="width: 16px;" border="0" alt="O" />
+ </td>
+ <td>
+ <table width="100%" cellpadding="0" cellspacing="0" ><tr><td style="border-bottom: 2px dotted #cccccc; font-size: 1px; mso-line-height-rule: exactly; line-height: 1px; ">&nbsp;</td></tr></table>
+ </td>
+ <td width="30" bgcolor="#ffffff" align="center" style="font-size: 11px; font-weight: 500;">
+ <img src="https://images.notification.flytap.com/itinerary-plane-black.png" width="25" style="width: 25px;" border="0" alt="&rgt;" class="flight-leg-separator" />
+ </td>
+ <td>
+ <table width="100%" cellpadding="0" cellspacing="0" ><tr><td style="border-bottom: 2px dotted #cccccc; font-size: 1px; mso-line-height-rule: exactly; line-height: 1px; ">&nbsp;</td></tr></table>
+ </td>
+ <td width="26" bgcolor="#ffffff" align="center">
+ <img src="https://images.notification.flytap.com/port-dot-black.png" width="16" style="width: 16px;" border="0" alt="O" />
+ </td>
+ <td width="70" align="right" style="color: #000000; font-weight: bold; font-size: 21px;">
+ OPO
+ </td>
+ </tr>
+ </table>
+ </td>
+ </tr>
+ </table>
+ <table class="flight-row-container" width="100%" cellpadding="0" cellspacing="0" border="0">
+ <tr>
+ <td colspan="5" class="flight-details-container" style="padding: 0px 0px 30px 0px; border-bottom: 5px solid #f1f6f6;">
+ <table class="flight-departing-info" width="50%" cellpadding="0" cellspacing="0" border="0" align="left" style="mso-table-lspace:0pt; mso-table-rspace:0pt; border-collapse: collapse">
+ <tr>
+ <td style="padding: 0px 0 0 0; font-size: 15px; line-height: 21px; color: #1e1e1e;">
+ <p class="departure-date mFontSize" style="Margin: 0 0 5px 0;">
+ Mon 21 May 2029
+ </p>
+ <p class="departure-time" style="font-weight: bold; color: #444444; font-size: 24px; Margin: 0 0 10px 0;">
+ 16:35
+ </p>
+ <p style="Margin: 0; line-height: 125%;" class="port-name mFontSize">
+ Seattle Tacoma International Airport
+ <br>(I)
+ </p>
+ </td>
+ </tr>
+ </table>
+ <table class="flight-arrival-info" width="49%" cellpadding="0" cellspacing="0" border="0" align="right" style="mso-table-lspace:0pt; mso-table-rspace:0pt; border-collapse: collapse">
+ <tr>
+ <td style="padding: 0px; font-size: 15px; line-height: 21px; color: #1e1e1e; text-align: right;">
+ <p class="departure-date mFontSize" style="Margin: 0 0 5px 0;">
+ Tue 22 May 2029
+ </p>
+ <p class="departure-time" style="font-weight: bold; color: #444444; font-size: 24px; Margin: 0 0 10px 0;">
+ 11:40
+ </p>
+ <p style="Margin: 0; line-height: 125%; " class="port-name mFontSize">
+ Porto-Francisco Sa Carneiro Airport
+ </p>
+ </td>
+ </tr>
+ </table>
+ </td>
+ </tr>
+ </table>
+ <table class="flight-leg-container" style="" cellpadding="0" cellspacing="0" border="0" width="100%">
+ <tr>
+ <td bgcolor="#ffffff" style="padding: 10px 0px;" >
+ <table cellpadding="0" cellspacing="0" width="100%">
+ <tr>
+ <td width="20" bgcolor="#7cba4e" class="flight-number-icon" style="text-align: left; vertical-align: top; padding: 10px 0 0 10px;">
+ <img src="https://images.notification.flytap.com/itinerary-plane-black.png" width="20"
+ style="width: 20px;" border="0" alt="&amp;rgt;"
+ class="flight-leg-separator">
+ </td>
+ <td class="flight-number" bgcolor="#7cba4e" style="text-align: left; vertical-align: top; padding: 9px; color: #222222; font-weight: normal; font-size: 21px;">
+ TP832
+ </td>
+ </tr>
+ </table>
+ </td>
+ </tr>
+ <tr>
+ <td bgcolor="#ffffff" style="padding: 10px 0px;" class="flight-leg-column-headings">
+ <table cellpadding="0" cellspacing="0" width="100%">
+ <tr>
+ <td width="70" valign="middle" class="" style="font-size: 11px; font-weight: bold;">
+ Departs<br>
+ </td>
+ <td width="" valign="middle" colspan="5" align="center" style="font-size: 12px; mso-line-height-rule: exactly; line-height: 14px; font-weight: 500; color: #777777;">
+ Duration 2h 45m
+ </td>
+ <td width="70" align="right" class="" style="font-size: 11px; font-weight: bold;">
+ Arrives
+ </td>
+ </tr>
+ <tr>
+ <td width="70" valign="middle" style="color: #000000; font-weight: bold; font-size: 21px;">
+ OPO
+ </td>
+ <td width="26" bgcolor="#ffffff" align="center">
+ <img src="https://images.notification.flytap.com/port-dot-black.png" width="16" style="width: 16px;" border="0" alt="O" />
+ </td>
+ <td>
+ <table width="100%" cellpadding="0" cellspacing="0" ><tr><td style="border-bottom: 2px dotted #cccccc; font-size: 1px; mso-line-height-rule: exactly; line-height: 1px; ">&nbsp;</td></tr></table>
+ </td>
+ <td width="30" bgcolor="#ffffff" align="center" style="font-size: 11px; font-weight: 500;">
+ <img src="https://images.notification.flytap.com/itinerary-plane-black.png" width="25" style="width: 25px;" border="0" alt="&rgt;" class="flight-leg-separator" />
+ </td>
+ <td>
+ <table width="100%" cellpadding="0" cellspacing="0" ><tr><td style="border-bottom: 2px dotted #cccccc; font-size: 1px; mso-line-height-rule: exactly; line-height: 1px; ">&nbsp;</td></tr></table>
+ </td>
+ <td width="26" bgcolor="#ffffff" align="center">
+ <img src="https://images.notification.flytap.com/port-dot-black.png" width="16" style="width: 16px;" border="0" alt="O" />
+ </td>
+ <td width="70" align="right" style="color: #000000; font-weight: bold; font-size: 21px;">
+ BCN
+ </td>
+ </tr>
+ </table>
+ </td>
+ </tr>
+ </table>
+ <table class="flight-row-container" width="100%" cellpadding="0" cellspacing="0" border="0">
+ <tr>
+ <td colspan="5" class="flight-details-container" style="padding: 0px 0px 30px 0px; border-bottom: 5px solid #f1f6f6;">
+ <table class="flight-departing-info" width="50%" cellpadding="0" cellspacing="0" border="0" align="left" style="mso-table-lspace:0pt; mso-table-rspace:0pt; border-collapse: collapse">
+ <tr>
+ <td style="padding: 0px 0 0 0; font-size: 15px; line-height: 21px; color: #1e1e1e;">
+ <p class="departure-date mFontSize" style="Margin: 0 0 5px 0;">
+ Tue 22 May 2029
+ </p>
+ <p class="departure-time" style="font-weight: bold; color: #444444; font-size: 24px; Margin: 0 0 10px 0;">
+ 13:10
+ </p>
+ <p style="Margin: 0; line-height: 125%;" class="port-name mFontSize">
+ Porto-Francisco Sa Carneiro Airport
+ <br>(1)
+ </p>
+ </td>
+ </tr>
+ </table>
+ <table class="flight-arrival-info" width="49%" cellpadding="0" cellspacing="0" border="0" align="right" style="mso-table-lspace:0pt; mso-table-rspace:0pt; border-collapse: collapse">
+ <tr>
+ <td style="padding: 0px; font-size: 15px; line-height: 21px; color: #1e1e1e; text-align: right;">
+ <p class="departure-date mFontSize" style="Margin: 0 0 5px 0;">
+ Tue 22 May 2029
+ </p>
+ <p class="departure-time" style="font-weight: bold; color: #444444; font-size: 24px; Margin: 0 0 10px 0;">
+ 16:55
+ </p>
+ <p style="Margin: 0; line-height: 125%; " class="port-name mFontSize">
+ Barcelona-El Prat Airport
+ </p>
+ </td>
+ </tr>
+ </table>
+ </td>
+ </tr>
+ </table>
+ </td>
+ </tr>
+ <tr>
+ <td height="20" style="height: 20px; padding: 0px 0px 0px; font-size: 16px; line-height: 21px; color: #1e1e1e; text-align: right; font-style: italic; " >
+ The times shown refer to local time for each city/airport
+ </td>
+ </tr>
+ </table>
+ </td>
+ </tr>
+<tr>
+ <td class="mPadding" style="padding: 1em 20px 0em;" bgcolor="#FFFFFF" > 
+ <table width="100%" cellspacing="0" cellpadding="0" border="0" style="table-layout: fixed; font-family: Segoe UI,Roboto,Helvetica,Arial,sans-serif;">
+ <tr>
+ <td height="20" style="height: 20px; padding: 0px 0px 0px; font-size: 16px; line-height: 21px; color: #1e1e1e; text-align: left; " >
+ <p><p>
+ Click below to take action:
+</p>
+<p>
+ <table class="cta mWidth100" cellspacing="0" cellpadding="0" border="0" align="left">
+ <tr>
+ <td bgcolor="#72be44" style="background: #72be44; padding: 9px 30px;border-radius:4px;">
+ <a href="https://www.flytap.com/" target="_blank" rel="noopener noreferrer" style="color: #2c2c2c !important; text-decoration: none;">
+ <font color="#2c2c2c">
+ Request refund/Accept or change flight
+ </font>
+ </a>
+ </td>
+ </tr>
+ </table>
+</p></p>
+ </td>
+ </tr>
+ </table>
+ </td>
+</tr>
+<tr>
+ <td class="mPadding" style="padding: 1em 20px 0em;" bgcolor="#FFFFFF" > 
+ <table width="100%" cellspacing="0" cellpadding="0" border="0" style="table-layout: fixed; font-family: Segoe UI,Roboto,Helvetica,Arial,sans-serif;">
+ <tr>
+ <td height="20" style="height: 20px; padding: 0px 0px 0px; font-size: 16px; line-height: 21px; color: #1e1e1e; text-align: left; " >
+ <p>
+ We are sorry for the inconvenience in your travel plans.
+</p>
+<p>
+ Thank you,
+ <br>
+ The TAP Air Portugal team
+</p>
+ </td>
+ </tr>
+ </table>
+ </td>
+</tr>
+ <tr>
+ <td class="mPadding" style="padding: 1em 20px;" bgcolor="#FFFFFF" > 
+ <table width="100%" cellspacing="0" cellpadding="0" border="0" style="table-layout: fixed; font-family: Segoe UI,Roboto,Helvetica,Arial,sans-serif;">
+ <tr>
+ <td height="20" style="height: 20px; padding: 1em 0px; font-size: 15px; line-height: 21px; color: #1e1e1e; text-align: center; border-top: 1px solid #cccccc;" >
+ <div align="center">
+ &copy;2026 TAP Air Portugal, All rights reserved. <br /><br />
+ </div>
+ <div align="center">
+ <img src="https://images.notification.flytap.com/star-alliance.jpg" width="250" style="width: 250px;" border="0" alt="star_alliance" align="center">
+ </div>
+ </td> 
+ </tr>
+ </table>
+ </td>
+ </tr>
+ </table>
+ <table width="100%" style="border-spacing: 0px">
+ <tr>
+ <td style="border-bottom: solid 7px #c1d44f; width: 50%"></td>
+ <td style="border-bottom: solid 7px #7cba4e; width: 20%"></td>
+ <td style="border-bottom: solid 7px #e01f25; width: 30%"></td>
+ </tr>
+ </table>
+ </td>
+ <td width="20" style="width: 20px;" class="mHide"></td>
+ </tr>
+ </table>
+ </td>
+ </tr>
+ <tr>
+ <td align="center" style="padding: 0 0px;" class="mPadding">
+ <table width="682" align="center" border="0" cellspacing="0" cellpadding="0" style="width:682px; font-family: Segoe UI,Roboto,Helvetica,Arial,sans-serif; " class="mWidth100" >
+ <tr>
+ <td width="20" class="mHide">&nbsp;</td>
+ <td height="20" class="footerText" style="font-size: 12px; mso-line-height-rule: exactly; line-height: 14px; height: 20px; color: #333333; padding: 10px 0px 30px; text-align: center;">
+ <a href="https://www.flytap.com/" target="_blank" rel="noopener noreferrer">Legal information</a><br /><br />
+ You have received this notification because you booked a flight with TAP Air Portugal. This email was sent to l.vogt@example.com in order to provide information related to your flight. <br>
+ <br>
+ This is an automatic message. Please do not reply to this email. If you want to contact us, use our <a href="https://www.flytap.com/" target="_blank" rel="noopener noreferrer">communication channels</a>.<br>
+ <br><br> &nbsp;
+ </td>
+ <td width="20" class="mHide">&nbsp;</td>
+ </tr>
+ </table>
+ </td>
+ </tr>
+ </table>
+ <table width="100%" border="0" cellpadding="0" cellspacing="0">
+ <tr class="mHide">
+ <td height="1" style="font-size:1px; line-height:1px; min-width:576px"></td>
+ </tr>
+ </table>
+ <div style="display:none; white-space:nowrap; font:15px courier; line-height:0;"> &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; </div>
+</center>
+</body>
+</html> 

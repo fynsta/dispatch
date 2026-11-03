@@ -1,7 +1,7 @@
 import * as flightData from './data/flight-data.js'
 import { documentOf } from '../mail/format.ts'
 import { BEFORE, nextDay, sentOf } from './bookings.ts'
-import { languagesOf, wordsFor } from '../mail/languages.ts'
+import { languagesOf, patternsFor, wordsFor } from '../mail/languages.ts'
 import { monthKey, monthsFor } from '../mail/dates.ts'
 
 export type Airport = [ name: string, city: string, country: string, timeZone: string, size: number, served: number, also: string ]
@@ -189,8 +189,7 @@ export function flightsNamed({ html, text, subject, date }: Mail) {
 
 /**
  * When the trip leaves and lands, from a line giving both days and times, as Booking.com sums up its flights ("Mi., 11.
- * Nov. · 15:10 - Do., 12. Nov. · 14:50"): '2026-11-11T15:10' and '2026-11-12T14:50'. A change gives the old trip before
- * the new, so the last such line is taken. Null when there is none.
+ * Nov. · 15:10 - Do., 12. Nov. · 14:50"): '2026-11-11T15:10' and '2026-11-12T14:50'. Null when there is none.
  */
 export function tripIn({ html, text, date }: Pick<Mail, 'html' | 'text' | 'date'>) {
   const lines = linesOf(html, text)
@@ -200,7 +199,7 @@ export function tripIn({ html, text, date }: Pick<Mail, 'html' | 'text' | 'date'
     const times = timesOn(line)
     return days.length === 2 && times.length === 2 ? [{ departs: `${days[0].iso}T${times[0]}`, arrives: `${days[1].iso}T${times[1]}` }] : []
   })
-  return spans.at(-1) ?? null
+  return spans[0] ?? null
 }
 
 /** Each flight number on `lines`, with the line it is on. */
@@ -538,14 +537,15 @@ function timesIn(near: Near[], day: Day & { i: number }, languages: string[]): [
       return
     for (const time of on(line)) times.push({ i, time, k })
   })
-  // Times each followed by a date line, as TAP writes them: "16:35", "09Dec2026", "11:30", "10Dec2026". Two such pairs
-  // give the departure and arrival, whatever other times there are.
-  const stamped = times.flatMap(({ time, k }) => {
-    const beside =
-      near[k + 1] && !on(near[k + 1].line).length && datesIn(near[k + 1].line, new Date(day.iso), languages)[0]
-    return beside ? [{ time, day: beside.iso }] : []
-  })
-  if (stamped.length >= 2 && stamped[0].day === day.iso) return [stamped[0].time, stamped[1]]
+  // Times each with a date line beside them, below as TAP's tickets write them ("16:35", "09Dec2026", "11:30",
+  // "10Dec2026") or above as its notices do ("Mon 07 December 2026", "16:35"). Two such pairs give the departure and
+  // arrival, whatever other times there are.
+  const datedBy = (step: 1 | -1) =>
+    times.flatMap(({ time, k }) => {
+      const beside = near[k + step] && !on(near[k + step].line).length && datesIn(near[k + step].line, new Date(day.iso), languages)[0]
+      return beside ? [{ time, day: beside.iso }] : []
+    })
+  for (const stamped of [datedBy(1), datedBy(-1)]) if (stamped.length >= 2 && stamped[0].day === day.iso) return [stamped[0].time, stamped[1]]
   // With more than two times, which is which can't be told.
   if (times.length > 2) return []
   const [departs, arrives] = times
@@ -574,8 +574,18 @@ let last: { html: Mail['html']; text: Mail['text']; lines: readonly string[] } |
 /** A message's text with one line per cell, paragraph or line break, without empty lines. The result is shared and must not be modified. */
 export function linesOf(html: Mail['html'], text: Mail['text']) {
   if (last && last.html === html && last.text === text) return last.lines
-  last = { html, text, lines: Object.freeze(splitLines(html, text)) }
+  last = { html, text, lines: Object.freeze(withoutPreviousTrip(splitLines(html, text))) }
   return last.lines
+}
+
+/**
+ * The lines without the trip as it was, where a change gives it under a heading of its own before the trip as it is
+ * now ("Your Previous Itinerary", "New Itinerary"): it no longer applies, as struck-through text doesn't.
+ */
+function withoutPreviousTrip(lines: string[]) {
+  const was = lines.findIndex((line) => patternsFor('previousTrip').some((p) => p.test(line)))
+  const now = was < 0 ? -1 : lines.findIndex((line, i) => i > was && patternsFor('newTrip').some((p) => p.test(line)))
+  return now < 0 ? lines : [...lines.slice(0, was), ...lines.slice(now)]
 }
 
 function splitLines(html: Mail['html'], text: Mail['text']) {

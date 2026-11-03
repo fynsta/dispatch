@@ -39,13 +39,14 @@ function change(flight: Flight, next: Flight) {
   return minutes > 0 && minutes < 24 * 60 ? minutes : null
 }
 
-/** A changed time: the old one struck through and the new one below it, with its day if that differs. */
+/** A changed time: the old one struck through and the new one below it, each with its day if the day moved. */
 function Moved({ was, now }: { was?: string; now?: string }) {
   if (!now || !was) return <>{at(now ?? was)}</>
+  const dated = (time: string) => [now.slice(0, 10) !== was.slice(0, 10) && dayIn(time), at(time)].filter(Boolean).join(' ')
   return (
     <span className="flight-stub-moved">
-      {at(was) && <s>{at(was)}</s>}
-      <span className="flight-stub-new">{[now.slice(0, 10) !== was.slice(0, 10) && dayIn(now), at(now)].filter(Boolean).join(' ')}</span>
+      {at(was) && <s>{dated(was)}</s>}
+      <span className="flight-stub-new">{dated(now)}</span>
     </span>
   )
 }

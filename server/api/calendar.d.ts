@@ -39,8 +39,11 @@ export type Occurrence = {
   part?: 'checkIn' | 'checkOut'
 }
 export type EventKind = 'birthday' | keyof Booked
-/** The mail that booked an event, with the booking details by kind where it could be matched. */
-export type Booking = { mail: TaskMail } & ({ [K in keyof Booked]: { kind: K; booked: Booked[K][number] } }[keyof Booked] | { kind?: undefined; booked?: undefined })
+/**
+ * The mail that booked an event, with the booking details by kind where it could be matched; for a flight, the mail
+ * that booked it first, and the last that changed it (`changed`).
+ */
+export type Booking = { mail: TaskMail; changed?: TaskMail } & ({ [K in keyof Booked]: { kind: K; booked: Booked[K][number] } }[keyof Booked] | { kind?: undefined; booked?: undefined })
 /** An occurrence of an event in full: who organizes it and attends, and the link to join online. */
 export type CalendarEvent = Omit<Invite, 'method' | 'answer'> & {
   id: string

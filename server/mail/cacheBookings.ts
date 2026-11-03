@@ -44,10 +44,13 @@ function keep(table: Table, accountId: string, messageId: string | null | undefi
 /** Flight data of the other stored messages, oldest first: link (`mail`, a TaskMail), sender address, send time, and what each books, cancels, codes and names. */
 export const flightsBesides = (accountId: string, messageId: string) => besides('flights', accountId, messageId) as Besides[]
 
+/** Flight data of all stored messages, in the shape of flightsBesides. */
+export const keptFlights = (accountId: string) => besides('flights', accountId, null) as Besides[]
+
 /** Stay data of the other stored messages, oldest first, in the shape of flightsBesides. */
 export const staysBesides = (accountId: string, messageId: string) => besides('stays', accountId, messageId) as Besides<SaidOfStays>[]
 
-function besides(table: Table, accountId: string, messageId: string) {
+function besides(table: Table, accountId: string, messageId: string | null) {
   const db = database()
   if (!db) return []
   return (
@@ -55,7 +58,7 @@ function besides(table: Table, accountId: string, messageId: string) {
       .prepare(
         `SELECT f.*, m.subject, m.sender FROM ${table} f
        JOIN messages m ON m.rowid = (SELECT rowid FROM messages WHERE account = f.account AND message_id = f.message_id LIMIT 1)
-       WHERE f.account = ? AND f.message_id != ? ORDER BY f.sent`,
+       WHERE f.account = ? AND f.message_id IS NOT ? ORDER BY f.sent`,
       )
       .all(accountId, messageId) as Record<string, string>[]
   ).map((r) => {

@@ -206,8 +206,9 @@ export function EventDetail({ id, renamed, color, version, actions, onClose, onP
                 <dt aria-label={t('From the conversation')}>
                   <Mail size={15} />
                 </dt>
-                <dd>
+                <dd className="event-detail-mails">
                   <MailCard mail={mail} onOpen={onOpenMail} />
+                  {booking.changed && <MailCard mail={booking.changed} onOpen={onOpenMail} />}
                 </dd>
               </div>
             )}

@@ -687,6 +687,12 @@
   filter: brightness(1.08);
 }
 
+/* The mail that booked it, and the last that changed it. */
+.event-detail-mails {
+  display: grid;
+  gap: var(--s2);
+}
+
 /* Remove from calendar, where Join is for a meeting still on. */
 .event-detail .event-remove {
   display: flex;

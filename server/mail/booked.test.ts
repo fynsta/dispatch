@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 // The event asked about, the accounts, what each search finds, what each message books and the copy of mail, as the tests set them.
-const state = vi.hoisted(() => ({ event: null, accounts: [], found: {}, booked: {}, searched: [], kept: {}, links: {} }))
+const state = vi.hoisted(() => ({ event: null, accounts: [], found: {}, booked: {}, searched: [], kept: {}, links: {}, histories: {} }))
 
 vi.mock('../calendar/calendars.ts', async (actual) => ({
   ...(await actual()),
@@ -16,6 +16,7 @@ vi.mock('./mail.ts', () => ({
 vi.mock('../calendar/links.ts', () => ({ linkOf: (uid) => state.links[uid] ?? null }))
 vi.mock('./cache.ts', () => ({ withMessageId: (accountId, id) => state.kept[`${accountId} ${id}`] ?? null }))
 vi.mock('./sources.ts', async (actual) => ({ ...(await actual()), sourceOf: () => ({ message: async (folder, uid) => state.booked[uid] ?? {} }) }))
+vi.mock('../bookings/flightChanges.ts', async (actual) => ({ ...(await actual()), historyOf: (accountId, id) => state.histories[`${accountId} ${id}`] ?? null }))
 
 const { bookingOf } = await import('./booked.ts')
 
@@ -30,6 +31,7 @@ beforeEach(() => {
   state.searched = []
   state.kept = {}
   state.links = {}
+  state.histories = {}
 })
 
 describe('the mail that booked an event', () => {
@@ -82,6 +84,21 @@ describe('the mail that booked an event', () => {
     state.found.work = [message(6, 'Your tickets')]
     state.booked[6] = { tickets: [{ name: 'Seattle Hawks vs. Denver Peaks', event: { id: 'game' } }] }
     expect(await bookingOf('game')).toMatchObject({ kind: 'tickets', mail: { messageId: '<6@qatar>' } })
+  })
+
+  it('is, for a flight, the mail that booked it first, with the last that changed it, whichever of them the event links to', async () => {
+    state.event = { ...flight, mail: '<9@qatar>' }
+    state.kept['home <9@qatar>'] = { ...message(9, 'Your flight has changed'), accountId: 'home' }
+    state.booked[9] = { flights: [{ airline: 'QR', number: '96', event: { id: 'qr96' } }] }
+    const first = { messageId: '<1@qatar>', accountId: 'home', subject: 'Your trip to Doha', from: 'Qatar Airways', date: '2026-10-01T08:00:00.000Z' }
+    const latest = { messageId: '<9@qatar>', accountId: 'home', subject: 'Your flight has changed', from: 'Qatar Airways', date: '2026-10-02T08:00:00.000Z' }
+    state.histories['home <9@qatar>'] = { booked: first, changed: latest }
+    expect(await bookingOf('qr96')).toMatchObject({ mail: first, changed: latest, kind: 'flights', booked: { number: '96' } })
+    // Where nothing changed it, the one mail.
+    state.histories['home <9@qatar>'] = { booked: latest, changed: null }
+    const unchanged = await bookingOf('qr96')
+    expect(unchanged).toMatchObject({ mail: { messageId: '<9@qatar>', address: 'booking@qatarairways.com' } })
+    expect(unchanged.changed).toBeUndefined()
   })
 
   it('is the message found for the event before, without looking through mail again, while that message is still here', async () => {
