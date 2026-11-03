@@ -1,12 +1,11 @@
-import { spawn } from 'node:child_process'
-import type { SpawnOptionsWithStdioTuple, StdioPipe } from 'node:child_process'
-import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { listAccounts } from './accounts/accounts.ts'
 import { settings } from './settings.ts'
 import * as cache from './mail/cache.ts'
 import * as log from './log.ts'
-import { dataDir, helperPath } from './platform.ts'
+import { dataDir } from './platform.ts'
+import { helper } from './helper.ts'
 import { during } from './stalls.ts'
 import { linkOf } from './shortcuts.ts'
 import { keptSince } from './mail/sync.ts'
@@ -33,47 +32,25 @@ const MOST = 20_000
 const BATCH = 500
 const SKIPPED = ['drafts', 'spam', 'trash']
 
-const helper = () => process.env.DISPATCH_SPOTLIGHT_HELPER || helperPath('dispatch-spotlight')
+const spotlight = helper(
+  'dispatch-spotlight',
+  'DISPATCH_SPOTLIGHT_HELPER',
+  () => ({
+    unreachable: (error) => t('Could not reach Spotlight: {error}', { error }),
+    slow: t('Spotlight took too long to answer.'),
+    silent: t('Spotlight gave no answer.'),
+    refused: t('Spotlight refused.'),
+  }),
+  TIMEOUT,
+)
 
 /** Whether Spotlight indexing is possible here: on a Mac with the helper present (or a substitute helper configured). */
-export const available = () => (process.env.DISPATCH_SPOTLIGHT_HELPER ? process.env.DISPATCH_SPOTLIGHT_HELPER !== 'none' : process.platform === 'darwin' && existsSync(helper()))
+export const available = spotlight.available
 
 /** Whether indexing is active: enabled in Settings and available. */
 export const on = () => settings().spotlight === true && available()
 
-/** Starts the helper for `command`. A script substitute runs through Node, like reminders.ts's. */
-function launch(command: string, options: SpawnOptionsWithStdioTuple<StdioPipe, StdioPipe, StdioPipe>) {
-  const path = helper()
-  if (!path.endsWith('.ts')) return spawn(path, [command], options)
-  return spawn(process.execPath, [path, command], { ...options, env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' } })
-}
-
-/** Runs the helper for `command` with `given` as JSON on stdin; resolves to its answer or rejects with its error. */
-export function run(command: string, given?: unknown): Promise<any> {
-  return new Promise((resolve, reject) => {
-    let child: ReturnType<typeof launch>
-    try {
-      child = launch(command, { stdio: ['pipe', 'pipe', 'pipe'], timeout: TIMEOUT })
-    } catch (error) {
-      return reject(new Error(t('Could not reach Spotlight: {error}', { error: (error as Error).message })))
-    }
-    let out = ''
-    child.stdout.on('data', (chunk) => (out += chunk))
-    child.on('error', (error) => reject(new Error(t('Could not reach Spotlight: {error}', { error: error.message }))))
-    child.on('close', (status) => {
-      let answer
-      try {
-        answer = JSON.parse(out)
-      } catch {
-        return reject(new Error(status === null ? t('Spotlight took too long to answer.') : t('Spotlight gave no answer.')))
-      }
-      if (status === 0) resolve(answer)
-      else reject(new Error(answer.error ?? t('Spotlight refused.')))
-    })
-    child.stdin.on('error', () => {})
-    child.stdin.end(given === undefined ? '' : JSON.stringify(given))
-  })
-}
+export const run = spotlight.run
 
 const stateFile = () => join(dataDir(), 'spotlight.json')
 

@@ -1,8 +1,6 @@
-import { spawn } from 'node:child_process'
-import type { ChildProcessWithoutNullStreams, SpawnOptions } from 'node:child_process'
-import { existsSync } from 'node:fs'
+import type { ChildProcessWithoutNullStreams } from 'node:child_process'
 import { repeatOf } from '../calendar/ical.ts'
-import { helperPath } from '../platform.ts'
+import { helper } from '../helper.ts'
 import { t } from '../words.ts'
 
 /*
@@ -31,49 +29,29 @@ type Reminder = { remote: string; title?: string; notes?: string; due?: string; 
 /** Which task features a Reminders list supports beyond title, notes and done. */
 export const KEEPS = { time: true, important: true, steps: false, reminder: true, repeat: true, files: false }
 
+const reminders = helper(
+  'dispatch-reminders',
+  'DISPATCH_REMINDERS_HELPER',
+  () => ({
+    unreachable: (error) => t('Could not ask Reminders: {error}', { error }),
+    slow: t('Reminders took too long to answer.'),
+    silent: t('Reminders gave no answer.'),
+    refused: t('Reminders refused.'),
+  }),
+  TIMEOUT,
+)
+
 /** Whether Reminders can be used: on macOS with the helper present, or a substitute helper is configured. */
-export const available = () => Boolean(process.env.DISPATCH_REMINDERS_HELPER) || (process.platform === 'darwin' && existsSync(helper()))
+export const available = reminders.available
 
 /** Whether the account is the Reminders stand-in and Reminders is shown. */
 export const of = (account: { kind: string; tasks?: boolean } | null) => account?.kind === 'reminders' && account.tasks === true
 
-const helper = () => process.env.DISPATCH_REMINDERS_HELPER || helperPath('dispatch-reminders')
+const launch = reminders.launch
 
-/** Starts the helper for `command`. A TypeScript stand-in runs through Node because Windows can't run a script by its shebang. */
-function launch(command: string, options: SpawnOptions) {
-  const path = helper()
-  if (!path.endsWith('.ts')) return spawn(path, [command], options) as ChildProcessWithoutNullStreams
-  // Only tests and demos get here (via DISPATCH_REMINDERS_HELPER); the packaged app runs the compiled helper, so its
-  // RunAsNode fuse can stay off (scripts/harden-mac.sh).
-  return spawn(process.execPath, [path, command], { ...options, env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' } }) as ChildProcessWithoutNullStreams
-}
-
-/** Runs the helper for `command` with `given` on stdin; resolves with its answer or rejects with its error (`reminders: 'access'` when macOS refuses). */
-export function run(command: string, given?: unknown): Promise<any> {
-  return new Promise((resolve, reject) => {
-    let child: ChildProcessWithoutNullStreams
-    try {
-      child = launch(command, { stdio: ['pipe', 'pipe', 'pipe'], timeout: TIMEOUT })
-    } catch (error) {
-      return reject(new Error(t('Could not ask Reminders: {error}', { error: (error as Error).message })))
-    }
-    let out = ''
-    child.stdout.on('data', (chunk) => (out += chunk))
-    child.on('error', (error) => reject(new Error(t('Could not ask Reminders: {error}', { error: error.message }))))
-    child.on('close', (status) => {
-      let answer
-      try {
-        answer = JSON.parse(out)
-      } catch {
-        return reject(new Error(status === null ? t('Reminders took too long to answer.') : t('Reminders gave no answer.')))
-      }
-      if (status === 0) return resolve(answer)
-      reject(Object.assign(new Error(answer.error ?? t('Reminders refused.')), { reminders: answer.code ?? 'failed', status: answer.code === 'missing' ? 404 : answer.code === 'access' ? 403 : undefined }))
-    })
-    child.stdin.on('error', () => {})
-    child.stdin.end(given === undefined ? '' : JSON.stringify(given))
-  })
-}
+/** Runs the helper for `command` with `given` on stdin; a refusal is tagged `reminders` with its code (`access` when macOS refuses), and answers 404 for what is missing. */
+export const run = (command: string, given?: unknown) =>
+  reminders.run(command, given).catch((error) => Promise.reject(error.code ? Object.assign(error, { reminders: error.code, status: error.code === 'missing' ? 404 : error.code === 'access' ? 403 : undefined }) : error))
 
 /** The access macOS has granted: 'full', 'notDetermined', 'denied', 'restricted' or 'writeOnly'. Does not prompt. */
 export const status = async () => (await run('status')).access

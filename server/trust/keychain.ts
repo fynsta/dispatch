@@ -1,6 +1,4 @@
-import { spawn } from 'node:child_process'
-import { existsSync } from 'node:fs'
-import { helperPath } from '../platform.ts'
+import { helper } from '../helper.ts'
 import { t } from '../words.ts'
 
 /*
@@ -12,43 +10,24 @@ import { t } from '../words.ts'
  * DISPATCH_KEYCHAIN_HELPER replaces the helper, as tests and demos do (test/fake-keychain.ts).
  */
 
-const TIMEOUT = 120_000
-
-const helper = () => process.env.DISPATCH_KEYCHAIN_HELPER || helperPath('dispatch-keychain')
+// The long timeout covers the Keychain's access prompt, which waits for the user.
+const keychain = helper(
+  'dispatch-keychain',
+  'DISPATCH_KEYCHAIN_HELPER',
+  () => ({
+    unreachable: (error) => t('Could not ask the Keychain: {error}', { error }),
+    slow: t('The Keychain took too long to answer.'),
+    silent: t('The Keychain gave no answer.'),
+    refused: t('The Keychain refused.'),
+  }),
+  120_000,
+)
 
 /** Whether the Keychain can be used: on a Mac with the helper installed. */
-export const available = () => Boolean(process.env.DISPATCH_KEYCHAIN_HELPER) || (process.platform === 'darwin' && existsSync(helper()))
+export const available = keychain.available
 
-/** Runs the helper for `command` with `input` as JSON on stdin. Resolves with its JSON answer; rejects with its error, tagged `keychain` with the helper's code (`denied` when macOS refuses). */
-function run(command: string, input?: object): Promise<any> {
-  return new Promise((resolve, reject) => {
-    let child: import('node:child_process').ChildProcessWithoutNullStreams
-    try {
-      const path = helper()
-      // Test stand-ins are TypeScript scripts, run through Node because Windows can't run a script by its shebang.
-      const script = path.endsWith('.ts')
-      // The long timeout covers the Keychain's access prompt, which waits for the user.
-      child = spawn(script ? process.execPath : path, script ? [path, command] : [command], { stdio: ['pipe', 'pipe', 'pipe'], timeout: TIMEOUT, env: script ? { ...process.env, ELECTRON_RUN_AS_NODE: '1' } : process.env })
-    } catch (error) {
-      return reject(new Error(t('Could not ask the Keychain: {error}', { error: (error as Error).message })))
-    }
-    let out = ''
-    child.stdout.on('data', (chunk) => (out += chunk))
-    child.on('error', (error) => reject(new Error(t('Could not ask the Keychain: {error}', { error: error.message }))))
-    child.on('close', (status) => {
-      let answer
-      try {
-        answer = JSON.parse(out)
-      } catch {
-        return reject(new Error(status === null ? t('The Keychain took too long to answer.') : t('The Keychain gave no answer.')))
-      }
-      if (status === 0) return resolve(answer)
-      reject(Object.assign(new Error(answer.error ?? t('The Keychain refused.')), { keychain: answer.code ?? 'failed' }))
-    })
-    child.stdin.on('error', () => {})
-    child.stdin.end(input === undefined ? '' : JSON.stringify(input))
-  })
-}
+/** Runs the helper for `command`; its refusals are tagged `keychain` with the helper's code (`denied` when macOS refuses). */
+const run = (command: string, input?: object) => keychain.run(command, input).catch((error) => Promise.reject(error.code ? Object.assign(error, { keychain: error.code }) : error))
 
 export type Listed = { certificate: string }
 
