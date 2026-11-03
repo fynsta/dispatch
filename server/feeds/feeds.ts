@@ -204,15 +204,7 @@ const feedOf = (id: string) => (data().prepare('SELECT * FROM feeds WHERE id = ?
  * Returns the feed as `list` does.
  */
 export async function subscribe(address: string, { title, first = FIRST, folder }: { title?: string; first?: number; folder?: string | null } = {}) {
-  const urls = addressesOf(address)
-  // Report the first address's failure if none works.
-  let found
-  let failure
-  for (const url of urls) {
-    found = await findFeed(url).catch((error) => ((failure ??= error), null))
-    if (found) break
-  }
-  if (!found) throw failure
+  const [found] = await feedsAtAddress(address)
   // Followed at the requested address, or where it moved permanently; a temporary redirect is not its home.
   const { feed, fetched, address: url } = found
   const known = (data().prepare('SELECT title FROM feeds WHERE url = ?').get(url) as Pick<FeedRow, 'title'> | undefined)
@@ -407,19 +399,40 @@ function addressesOf(address: string) {
   return urls.map((url) => url.href)
 }
 
-/** The feed at `url`, else a feed the page there links to, else one at a common path. */
-async function findFeed(url: string) {
+/** The feed at `url`, else the feeds the page there links to, then those at common paths, each once. */
+async function feedsAt(url: string) {
   const page = await get(url)
   const feed = readFeed(page.body, page.url)
-  if (feed) return { feed, fetched: page, address: page.moved ?? url }
+  if (feed) return [{ feed, fetched: page, address: page.moved ?? url }]
   const named = feedLinks(page.body, page.url).map((f) => f.url)
   const usual = ['/feed', '/rss', '/feed.xml', '/rss.xml', '/atom.xml', '/index.xml'].map((path) => new URL(path, page.url).href)
-  for (const candidate of [...named, ...usual.filter((u) => !named.includes(u))]) {
-    const fetched = await get(candidate, { own: hostOf(url) }).catch(() => null)
-    const found = fetched && readFeed(fetched.body, fetched.url)
-    if (found) return { feed: found, fetched, address: fetched.moved ?? candidate }
+  const tried = await Promise.all(
+    [...named, ...usual.filter((u) => !named.includes(u))].map(async (candidate) => {
+      const fetched = await get(candidate, { own: hostOf(url) }).catch(() => null)
+      const found = fetched && readFeed(fetched.body, fetched.url)
+      return found ? { feed: found, fetched, address: fetched.moved ?? candidate } : null
+    }),
+  )
+  // A usual path often redirects to a feed the page names, or to another usual path.
+  const feeds = tried.filter((found) => found !== null).filter((found, i, all) => all.findIndex((other) => other.fetched.url === found.fetched.url) === i)
+  if (!feeds.length) throw new Error(t('There is no feed at {host}.', { host: hostOf(url) }))
+  return feeds
+}
+
+/** The feeds at the first of `address`'s URLs that has any, as `feedsAt` finds them; the first address's failure if none has. */
+async function feedsAtAddress(address: string) {
+  let failure
+  for (const url of addressesOf(address)) {
+    const found = await feedsAt(url).catch((error) => ((failure ??= error), null))
+    if (found) return found
   }
-  throw new Error(t('There is no feed at {host}.', { host: hostOf(url) }))
+  throw failure
+}
+
+/** The feeds `address` offers, as `subscribe` would look for them, each with whether it is followed already. */
+export async function discover(address: string): Promise<import('../api/feeds.js').Offered[]> {
+  const followed = new Set(list().map((feed) => feed.url))
+  return (await feedsAtAddress(address)).map(({ feed, address: url }) => ({ url, title: feed.title, following: followed.has(url) }))
 }
 
 /**

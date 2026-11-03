@@ -11,6 +11,7 @@
 // One with `linked` ({ title, text or html }) is a post about a page elsewhere, as Daring Fireball's linked ones are:
 // that page is at /<n>/<i>/linked on localhost, another site than the feed's, and the feed is Atom, which links both as
 // Daring Fireball's does.
+// A feed's `also`, the numbers of other feeds, are named on its site's pages beside its own (feed-finder.seed.json).
 // One with `page` has that HTML as its page, whole, in place of one made of what the item says (feed-items.seed.json).
 // One with `slow` sends its page that many milliseconds late, as Techmeme's large pages come (feed-slow-article.seed.json).
 // One with `enclosure` ({ url, type }) sends that episode or video, as a podcast's do; one with `media`
@@ -96,7 +97,7 @@ ${shown
 
 const page = (title, body, n) => `<!doctype html>
 <html><head><meta charset="utf-8"><title>${escape(title)}</title>
-<link rel="alternate" type="application/rss+xml" href="${base}/${n}/feed.xml"><link rel="icon" type="image/png" href="${base}/${n}/icon.png"></head>
+${[n, ...(feeds[n].also ?? [])].map((m) => `<link rel="alternate" type="application/rss+xml" href="${base}/${m}/feed.xml">`).join('')}<link rel="icon" type="image/png" href="${base}/${n}/icon.png"></head>
 <body><header><nav><a href="${base}/${n}/">Home</a></nav></header>
 ${body}
 <footer>© ${escape(feeds[n].title)}</footer></body></html>

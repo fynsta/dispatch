@@ -4,12 +4,16 @@ import type { App as AppOf, Elsewhere } from './routes.js'
 /** A followed feed. `folder` is the name of its feed folder, or null; `articles`: whether its items show the whole article from their pages. */
 export type Feed = { id: string; url: string; title: string; siteUrl: string | null; checked: string | null; error: string | null; icon: string | null; folder?: string | null; articles: boolean }
 /** The result of importing an OPML file. */
-export type Imported = { added: number; known: number; failed: { url: string; title: string; error: string }[] }
+/** A feed an address offers: its own address, its title, and whether it is followed already. */
+export type Offered = { url: string; title: string; following: boolean }
+export type Imported ={ added: number; known: number; failed: { url: string; title: string; error: string }[] }
 
 export type Routes = {
   'GET /api/feeds': { answer: Feed[] }
   // The URL of the feed, or of a page that links to it.
   'POST /api/feeds': { body: { url: string }; answer: Feed }
+  // The feeds at the URL of a feed, of a page that links to feeds, or of a site with feeds at usual paths.
+  'POST /api/feeds/find': { body: { url: string }; answer: Offered[] }
   // `folder`: a folder name (created if missing), or '' for none. `{}` is returned for a feed no longer followed.
   'PATCH /api/feeds/:id': { body: { title?: string; folder?: string; articles?: boolean }; answer: Feed | Record<string, never> }
   'DELETE /api/feeds/:id': { answer: {} }

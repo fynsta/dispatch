@@ -17,6 +17,7 @@ export function feedsRoutes(app: import('../api/feeds.js').App, { broadcast }: i
     tellBoth()
     res.json(feed)
   })
+  app.post('/api/feeds/find', async (req, res) => res.json(await feeds.discover(req.body.url)))
 
   // Changes a feed: `title` renames it, `folder` moves it (a name, or '' for none), `articles` sets whether its items show whole articles.
   app.patch('/api/feeds/:id', (req, res) => {

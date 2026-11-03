@@ -255,6 +255,35 @@ describe('feeds', () => {
     expect(feedItems()).toEqual(['All feeds', 'Today', 'Unread', 'Starred', 'news.example'])
   })
 
+  it('lists the feeds a pasted site offers, and follows the one picked', async () => {
+    const server = feedsOn()
+    server.offered['news.example'] = [
+      { url: 'https://news.example/feed', title: 'News', following: false },
+      { url: 'https://news.example/comments/feed', title: 'Comments on News', following: true },
+      { url: 'https://news.example/podcast.xml', title: 'The News Podcast', following: false },
+    ]
+    await start(server)
+    fireEvent.click(inFeeds().getByRole('button', { name: 'Subscribe to a feed' }))
+    await userEvent.paste('news.example')
+    const offered = await screen.findAllByRole('option')
+    expect(offered.map((o) => o.textContent)).toEqual([
+      'Newsnews.example/feed',
+      'Comments on NewsFollowing · news.example/comments/feed',
+      'The News Podcastnews.example/podcast.xml',
+    ])
+    await userEvent.keyboard('{ArrowDown}{ArrowDown}{Enter}')
+    await toasted('Subscribed to news.example')
+    expect(server.requests('POST feeds')[0].body).toEqual({ url: 'https://news.example/podcast.xml' })
+  })
+
+  it('follows a pasted site’s only feed without waiting for ↵', async () => {
+    const server = await start(feedsOn())
+    fireEvent.click(inFeeds().getByRole('button', { name: 'Subscribe to a feed' }))
+    await userEvent.paste('https://news.example/')
+    await toasted('Subscribed to news.example')
+    expect(server.requests('POST feeds').map((r) => r.body)).toEqual([{ url: 'https://news.example/' }])
+  })
+
   it('subscribes from the button at the head’s end, and with C, where Mail composes', async () => {
     await start(feedsOn())
     toFeeds()

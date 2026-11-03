@@ -84,6 +84,28 @@ describe('following feeds', () => {
     expect((await feeds.subscribe(`${base}/blog`)).title).toBe('Usual')
   })
 
+  it('lists every feed a site offers, those its page names first, each once, saying which are followed', async () => {
+    pages['/'] = {
+      type: 'text/html',
+      body: `<html><head><link rel="alternate" type="application/rss+xml" href="/posts.rss"><link rel="alternate" type="application/atom+xml" href="/comments.xml"></head></html>`,
+    }
+    pages['/posts.rss'] = { body: rss(2, 1, 'Posts') }
+    pages['/comments.xml'] = { body: rss(1, 1, 'Comments') }
+    pages['/rss.xml'] = { body: rss(1, 1, 'Podcast') }
+    // WordPress sends its usual paths on to the feed it names.
+    pages['/feed'] = { status: 301, headers: { location: '/posts.rss' } }
+    await feeds.subscribe(`${base}/comments.xml`)
+    expect(await feeds.discover(`${base}/`)).toEqual([
+      { url: `${base}/posts.rss`, title: 'Posts', following: false },
+      { url: `${base}/comments.xml`, title: 'Comments', following: true },
+      { url: `${base}/rss.xml`, title: 'Podcast', following: false },
+    ])
+    expect(await feeds.discover(`${base}/rss.xml`)).toEqual([{ url: `${base}/rss.xml`, title: 'Podcast', following: false }])
+    pages['/'] = { type: 'text/html', body: '<html></html>' }
+    pages['/posts.rss'] = pages['/comments.xml'] = pages['/rss.xml'] = pages['/feed'] = undefined
+    await expect(feeds.discover(`${base}/`)).rejects.toThrow('There is no feed at 127.0.0.1.')
+  })
+
   it('follows a feed: address, which is the feed’s own address with feed: before it', async () => {
     pages['/rss.xml'] = { body: rss(2) }
     expect((await feeds.subscribe(`feed:${base}/rss.xml`)).url).toBe(`${base}/rss.xml`)

@@ -1,0 +1,25 @@
+{
+  "account": { "name": "Mila Krause", "email": "mila@test.local" },
+  "signature": "Mila Krause",
+  "messages": [{ "from": "Lena Vogel <lena@test.local>", "subject": "Team offsite in May", "text": "Hi Mila,\n\nwhich week works for you?\n\nLena", "minutesAgo": 90 }],
+  "feeds": [
+    {
+      "title": "Startup Digest Nord",
+      "also": [1, 2],
+      "followed": false,
+      "items": [
+        { "title": "Pitch Night: twelve startups on stage", "author": "Redaktion", "minutesAgo": 200, "text": "Twelve teams presented at the Pitch Night in Frankfurt on Thursday.\n\nThe winner builds tools for small labs to share equipment." },
+        { "title": "Five questions for first-time founders", "author": "Redaktion", "minutesAgo": 1500, "text": "Before you start, ask yourself five questions.\n\nWho is it for, what do they do today, why now, why you, and what would make you stop?" }
+      ]
+    },
+    {
+      "title": "Startup Digest Nord: Events",
+      "followed": false,
+      "items": [{ "title": "Kick-Off of the Autumn Cohort", "author": "Redaktion", "minutesAgo": 400, "text": "The Autumn Cohort starts with its Kick-Off next Tuesday." }]
+    },
+    {
+      "title": "Startup Digest Nord: Podcast",
+      "items": [{ "title": "Episode 12: Build Days", "author": "Redaktion", "minutesAgo": 600, "text": "We talk to three teams from this summer's Build Days." }]
+    }
+  ]
+}

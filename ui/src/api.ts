@@ -25,7 +25,7 @@ export type {
 export type { Booking, CalendarEvent, CalendarInfo, EventDraft, EventFile, EventKind, FreeBusy, Invite, Occurrence, Rsvp, Span, Which } from '../../server/api/calendar.js'
 export type { Attachment, ClosedLink, Draft, KeptDraft, Outbox, Saved, Sent, Template, TemplateInfo } from '../../server/api/compose.js'
 export type { Desktop, ShortcutsMessage, Unread } from '../../server/api/desktop.js'
-export type { Feed, Imported } from '../../server/api/feeds.js'
+export type { Feed, Imported, Offered } from '../../server/api/feeds.js'
 export type { Reminder, Scheduled } from '../../server/api/later.js'
 export type { BookingChanges, BookingLink, BookingSettings, BookingState, FreeTimes, ServerState } from '../../server/api/link.js'
 export type {

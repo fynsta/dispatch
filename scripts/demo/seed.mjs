@@ -87,11 +87,12 @@ if (seed.voice) await api('voice', { on: true, engine: 'whisper', languages: see
 
 // `feeds`: feeds on, and each of these followed, as feeds.mjs serves them: { title, folder, items: [{ title, text or html,
 // author, minutesAgo, seen, starred, later }] }, those `later` fetched as new after following it; `feedFolders`, folders
-// of feeds with nothing in them yet.
+// of feeds with nothing in them yet. One `"followed": false` is only served, for the driver to follow.
 if (seed.feeds?.length || seed.feedFolders?.length) {
   await api('settings', { feeds: true })
   for (const name of seed.feedFolders ?? []) await api('feeds/folders', { name })
   for (const [n, feed] of (seed.feeds ?? []).entries()) {
+    if (feed.followed === false) continue
     const { id } = await api('feeds', { url: `${DEMO_FEEDS}/${n}/feed.xml` })
     if (feed.folder) await api(`feeds/${id}`, { folder: feed.folder }, 'PATCH')
     if (feed.items.some((i) => i.later)) await api('feeds/refresh', { id })

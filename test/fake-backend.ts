@@ -21,6 +21,7 @@ import {
   type Moved,
   type Muted,
   type Occurrence,
+  type Offered,
   type Outbox,
   type Reminder,
   type Scheduled,
@@ -163,6 +164,8 @@ export class FakeServer {
   /** The calendars shown, and their occurrences, which GET occurrences lists in the span asked for. */
   calendars: CalendarInfo[] = []
   occurrences: Occurrence[] = []
+  /** The feeds a site offers, by the address typed; any other is a feed of its own. */
+  offered: Record<string, Offered[]> = {}
   /** What importing an OPML file does; the feeds it adds are named after the file's text. */
   imported: Imported = { added: 0, known: 0, failed: [] }
   /** What GET event adds to an occurrence, by its ID: its description, organizer, guests and link to join. */
@@ -509,6 +512,10 @@ export class FakeServer {
       const feed = { id: `f${this.nextUid++}`, url: body.url, title: new URL(body.url).hostname, siteUrl: null, checked: null, error: null }
       this.feeds.push(feed)
       return feed
+    },
+    'POST feeds/find': ({ body }) => {
+      if (/nothing/.test(body.url)) throw new Refusal('There is no feed at nothing.example.')
+      return this.offered[body.url] ?? [{ url: body.url, title: body.url, following: false }]
     },
     'GET feeds': () => this.feeds.map((f) => ({ siteUrl: null, checked: null, error: null, icon: null, ...f })),
     'PATCH feeds/:id': ({ path, body }) => {
