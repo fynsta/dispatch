@@ -19,8 +19,8 @@ import { parseHTML } from 'linkedom'
 const DROPPED = /^(?:href|src|srcset|background|action|ping|on\w+|data-[\w-]*|xmlns(?::\w+)?)$/i
 // Attributes that hold words a reader sees, swapped as the text is.
 const WORDS = /^(?:alt|title|aria-label|placeholder|value|content)$/i
-// What a parser reads of a mail: codes.ts reads the first 60,000 characters of its HTML.
-const HTML = 60_000
+// What codes.ts reads of a mail's HTML; the bookings' parsers read all of it.
+const CODES_READ = 60_000
 const TEXT = 8000
 
 /** Bytes from `seed`, the same each time, so a fixture written again comes out the same. */
@@ -117,6 +117,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     const fixture = { subject: text(mail.subject ?? ''), ...expected, ...('code' in expected && { code }) }
     if (mail.text) fixture.text = text(mail.text.slice(0, TEXT))
     writeFileSync(`${out}/${name}.json`, `${JSON.stringify(fixture, null, 2)}\n`)
-    if (mail.html) writeFileSync(`${out}/${name}.html`, `${cleanHtml(mail.html.slice(0, HTML), text)}\n`)
+    const read = 'code' in expected ? mail.html?.slice(0, CODES_READ) : mail.html
+    if (read) writeFileSync(`${out}/${name}.html`, `${cleanHtml(read, text)}\n`)
   }
 }

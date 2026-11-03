@@ -31,6 +31,9 @@ export type TextFlight = { airline: string; number: string; name: string; from: 
 
 // How many lines either side of a flight number its airports, day and times may be.
 const NEAR = 14
+// How many lines above its number a flight's details may start where they all come before it, as the Lufthansa Group
+// lays them out: date, city, airport and terminal for each end.
+const ABOVE = 20
 // A flight number: an airline code and two to four digits ("LX 1902", "UA415", "CX0288"), not inside a longer word or
 // number, nor a measurement. One digit is more often something else ("CO2") than a flight.
 const FLIGHT =
@@ -136,7 +139,7 @@ export function fromText({ html, text, date }: Pick<Mail, 'html' | 'text'> & { d
         way === 'after'
           ? token.i
           : way === 'before'
-            ? Math.max(previous + 1, token.i - NEAR)
+            ? Math.max(previous + 1, token.i - ABOVE)
             : Math.max(Math.floor((previous + token.i) / 2) + 1, token.i - NEAR, 0)
       const hi =
         way === 'before'
@@ -407,7 +410,7 @@ function airportsIn(near: Near[], at: number) {
 
 // Words in airport names that don't distinguish one airport from another: "Airport", "International", "Flughafen" and the like.
 const GENERIC = new Set(
-  'airport airports aeroporto aeropuerto aeroport aeroporti flughafen luchthaven lotnisko havalimani international internacional internazionale internationale intl int intern terminal regional municipal airfield field the of de del di da la le el am an der des do dos du'.split(
+  'airport airports arpt aeroporto aeropuerto aeroport aeroporti flughafen luchthaven lotnisko havalimani international internacional internazionale internationale intl int intern terminal regional municipal airfield field the of de del di da la le el am an der des do dos du'.split(
     ' ',
   ),
 )
@@ -527,9 +530,13 @@ function timesIn(near: Near[], day: Day & { i: number }, languages: string[]): [
         datesIn(n.line, new Date(day.iso), languages).length,
     )
     if (next) return [inDayLine[0], { time: on(next.line)[0], day: datesIn(next.line, new Date(day.iso), languages)[0].iso }]
-    // Else on a line labelled as the landing, as Expedia writes it: "Ankunft: 14:15".
+    // Else on a line labelled as the landing, as Expedia writes it ("Ankunft: 14:15"), with the day when it gives one, as
+    // the Lufthansa Group does ("Arrival Date 11.12.2026 Arrival Time 12:15").
     const landing = near.find((n) => n.i > day.i && wordsFor('arrival', languages).test(n.line) && on(n.line).length === 1)
-    return [inDayLine[0], landing && on(landing.line)[0] > inDayLine[0] && { time: on(landing.line)[0] }]
+    if (!landing) return [inDayLine[0]]
+    const time = on(landing.line)[0]
+    const lands = datesIn(landing.line, new Date(day.iso), languages)[0]?.iso
+    return [inDayLine[0], lands && lands > day.iso ? { time, day: lands } : time > inDayLine[0] && { time }]
   }
   const times: { i: number; time: string; k: number }[] = []
   near.forEach(({ i, line }, k) => {

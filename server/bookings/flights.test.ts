@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { flightsIn, flightsOf, spanned } from './flights.ts'
+import { attachedFor, flightsIn, flightsOf, spanned } from './flights.ts'
 
 // Mail laid out as airlines and agencies lay theirs out, with their names and codes changed.
 const cells = (...rows) =>
@@ -495,5 +495,18 @@ describe('spanned', () => {
     expect(spanned(zurich).span).toEqual({ start: '2026-11-11T14:10:00.000Z', end: '2026-11-11T19:50:00.000Z', timeZone: 'Europe/Zurich', endTimeZone: 'Asia/Qatar' })
     const lisbon = { airline: 'TP', number: '350', from: { code: 'SFO' }, to: { name: 'Lisbon' }, departs: '2026-12-09T16:35', arrives: '2026-12-10T11:30' }
     expect(spanned(lisbon)).toBe(lisbon)
+  })
+})
+
+describe('attachedFor', () => {
+  const flights = [spanned({ airline: 'AZ', number: '604', from: { code: 'SFO' }, to: { code: 'FCO' }, departs: '2026-12-10T15:05', arrives: '2026-12-11T12:15', minutes: 730 })]
+
+  it('takes a published event leaving when one of the mail’s flights does as that flight', () => {
+    expect(attachedFor({ method: 'PUBLISH', start: '2026-12-10T23:05:00Z' }, flights)).toBe(true)
+  })
+
+  it('leaves an invitation that asks, or one at another time, as it is', () => {
+    expect(attachedFor({ method: 'REQUEST', start: '2026-12-10T23:05:00Z' }, flights)).toBe(false)
+    expect(attachedFor({ method: 'PUBLISH', start: '2026-12-10T22:00:00Z' }, flights)).toBe(false)
   })
 })

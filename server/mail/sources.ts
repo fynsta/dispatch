@@ -10,7 +10,7 @@ import { addressesOf } from '../accounts/identities.ts'
 import { actionOf } from './actions.ts'
 import { codeOf } from './codes.ts'
 import { headerIn, headOf } from './mime.ts'
-import { flightsIn, spanned } from '../bookings/flights.ts'
+import { attachedFor, flightsIn, spanned } from '../bookings/flights.ts'
 import { inFull, withChanges } from '../bookings/flightChanges.ts'
 import { hotelsIn } from '../bookings/hotels.ts'
 import { withStayChanges } from '../bookings/stayChanges.ts'
@@ -213,8 +213,8 @@ function mailSource(account: MailAccount) {
         if (copy) return copy
         throw reach.unreachable(error) ? error : mail.failedWhy(account, error as Error)
       }
-      const invite = inviteOf(account, parsed)
-      const called = meetingAsk(parsed, invite)
+      const invitation = inviteOf(account, parsed)
+      const called = meetingAsk(parsed, invitation)
       const bounce = await bounceOf(parsed).then((b) => b && { ...b, invitation: invitationOf(b, parsed.date) })
       const hints = checked(
         'who sent it',
@@ -266,6 +266,8 @@ function mailSource(account: MailAccount) {
             [],
           )
         : []
+      // A flight's own event shows as that flight.
+      const invite = invitation && !attachedFor(invitation, flights) ? invitation : null
       // Only what it books, not what it cancels: a cancellation neither books an event nor waits for Gmail to create one.
       const holds = { flights, hotels: hotels.filter((h) => !h.cancelled) }
       // Trains, tables, tickets and appointments it books, by kind; kinds with none are omitted.

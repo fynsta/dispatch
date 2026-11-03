@@ -1,0 +1,44 @@
+{
+  "subject": "Thank you for booking with us | From Seattle to Prague on 06 July 2028",
+  "sent": "2028-05-30T18:58:26.000Z",
+  "flights": [
+    {
+      "airline": "AZ",
+      "number": "608",
+      "name": "ITA Airways",
+      "from": {
+        "code": "SEA",
+        "name": "Seattle Tacoma International Airport",
+        "city": "Seattle"
+      },
+      "to": {
+        "code": "FCO",
+        "name": "Leonardo Da Vinci (Fiumicino) International Airport",
+        "city": "Rome"
+      },
+      "departs": "2028-07-06T15:05",
+      "arrives": "2028-07-07T12:15",
+      "minutes": 730,
+      "reference": "MFQLK4"
+    },
+    {
+      "airline": "AZ",
+      "number": "574",
+      "name": "ITA Airways",
+      "from": {
+        "code": "FCO",
+        "name": "Leonardo Da Vinci (Fiumicino) International Airport",
+        "city": "Rome"
+      },
+      "to": {
+        "code": "PRG",
+        "name": "Vaclav Havel Airport",
+        "city": "Prague"
+      },
+      "departs": "2028-07-07T16:30",
+      "arrives": "2028-07-07T18:05",
+      "minutes": 95,
+      "reference": "MFQLK4"
+    }
+  ]
+}

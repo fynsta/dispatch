@@ -267,6 +267,13 @@ export function spanned(flight: Flight): Flight {
   return { ...flight, span: { start: new Date(start).toISOString(), end: new Date(start + flight.minutes * 60_000).toISOString(), timeZone, endTimeZone } }
 }
 
+/**
+ * Whether an invitation is the event a booking mail attaches for one of its flights, as the Lufthansa Group's .ics files
+ * are ("Your flight from SFO to FCO"): published, not asked, and leaving when a flight does.
+ */
+export const attachedFor = (invite: { method: string; start: string }, flights: Flight[]) =>
+  invite.method === 'PUBLISH' && flights.some((f) => f.span && Date.parse(f.span.start) === Date.parse(invite.start))
+
 // --- Markup
 
 /** The FlightReservations in `html` (JSON-LD or microdata): each one's flights and whether it is cancelled. */
