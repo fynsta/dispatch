@@ -163,10 +163,10 @@ const KEPT = 60 * 60_000
 // Opening a feed refreshes it unless it was fetched within this time.
 const RECENT = 2 * 60_000
 const LONGEST = 24 * 3600_000
-// A new feed shows its newest FIRST items; older ones are stored as known but hidden.
-const FIRST = 10
-// Feeds imported from OPML show fewer, so a hundred of them do not bury the rest.
-const FIRST_IMPORTED = 3
+// A new feed's newest UNREAD items are unread; older ones show as read.
+const UNREAD = 10
+// Feeds imported from OPML leave fewer unread, so a hundred of them do not bury the rest.
+const UNREAD_IMPORTED = 3
 const ICON_AGAIN = 7 * 24 * 3600_000
 // Read items are forgotten after this long, unless starred.
 const KEEP = 30 * 24 * 3600_000
@@ -200,10 +200,10 @@ const feedOf = (id: string) => (data().prepare('SELECT * FROM feeds WHERE id = ?
 
 /**
  * Follows the feed at `address`: a feed URL, a web page that links to its feed, or a site with a feed at a usual path.
- * The newest `first` items show; older ones are stored as known but hidden. `title` overrides the feed's own title.
+ * Every item it lists shows, the newest `unread` unread and older ones read. `title` overrides the feed's own title.
  * Returns the feed as `list` does.
  */
-export async function subscribe(address: string, { title, first = FIRST, folder }: { title?: string; first?: number; folder?: string | null } = {}) {
+export async function subscribe(address: string, { title, unread = UNREAD, folder }: { title?: string; unread?: number; folder?: string | null } = {}) {
   const [found] = await feedsAtAddress(address)
   // Followed at the requested address, or where it moved permanently; a temporary redirect is not its home.
   const { feed, fetched, address: url } = found
@@ -225,7 +225,7 @@ export async function subscribe(address: string, { title, first = FIRST, folder 
       wait > EVERY ? new Date(Date.now() + wait).toISOString() : null,
       feed.ttl ?? null,
     )
-    const newest = new Set(byDate(feed.items).slice(0, first))
+    const newest = new Set(byDate(feed.items).slice(0, unread))
     save(id, feed.items, (item) => !newest.has(item))
   })
   log.info('feeds: followed', { feed: id, items: feed.items.length })
@@ -252,7 +252,7 @@ export async function importOpml(text: string): Promise<import('../api/feeds.js'
   const work = async () => {
     for (let next = waiting.shift(); next; next = waiting.shift()) {
       try {
-        await subscribe(next.url, { title: next.title, first: FIRST_IMPORTED, folder: next.folder })
+        await subscribe(next.url, { title: next.title, unread: UNREAD_IMPORTED, folder: next.folder })
         result.added++
       } catch (caught) {
         const error = (caught as Error & { known?: boolean })
@@ -436,13 +436,13 @@ export async function discover(address: string): Promise<import('../api/feeds.js
 }
 
 /**
- * Saves the listed items not yet stored; `hidden` ones are stored only as known. An already stored item takes the feed's
- * current content (a corrected post) but keeps its date, position and read state. Returns how many new items show.
+ * Saves the listed items not yet stored, those `read` as read now. An already stored item takes the feed's current
+ * content (a corrected post) but keeps its date, position and read state. Returns how many new items are unread.
  */
-function save(feedId: string, items: import('./rss.ts').Item[], hidden: (item: import('./rss.ts').Item) => boolean = () => false) {
+function save(feedId: string, items: import('./rss.ts').Item[], read: (item: import('./rss.ts').Item) => boolean = () => false) {
   const db = data()
   const insert = db.prepare(
-    `INSERT INTO items (feed, key, title, author, date, link, external, html, text, seen, forgotten) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `INSERT INTO items (feed, key, title, author, date, link, external, html, text, seen, read_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
      ON CONFLICT (feed, key) DO NOTHING`,
   )
   // The fetched article stays while the link is unchanged; when the link changes (for example a post about another
@@ -456,7 +456,8 @@ function save(feedId: string, items: import('./rss.ts').Item[], hidden: (item: i
        AND (title IS NOT :title OR author IS NOT :author OR html IS NOT :html OR link IS NOT :link OR external IS NOT :external)`,
   )
   const now = Date.now()
-  let shown = 0
+  const readAt = new Date(now).toISOString()
+  let unread = 0
   // Items sharing an ID (see `distinct` in rss.ts): the one already stored under the plain ID is the one with that link,
   // wherever it sits now; any other is keyed by its link.
   const kept = db.prepare('SELECT link FROM items WHERE feed = ? AND key = ?')
@@ -472,14 +473,14 @@ function save(feedId: string, items: import('./rss.ts').Item[], hidden: (item: i
   // Oldest first, so items with the same date get UIDs, and list in, the feed's order.
   byDate(items).reverse().forEach((listed, i) => {
     const item = { ...listed, key: keyOf(listed) }
-    const hide = hidden(listed)
+    const seen = read(listed)
     const date = item.date ?? new Date(now + i).toISOString()
     const external = item.external ?? null
-    const { changes } = insert.run(feedId, item.key, item.title, item.author, date, item.link, external, hide ? null : item.html, hide ? '' : item.text, hide ? 1 : 0, hide ? 1 : 0)
-    if (changes && !hide) shown++
+    const { changes } = insert.run(feedId, item.key, item.title, item.author, date, item.link, external, item.html, item.text, seen ? 1 : 0, seen ? readAt : null)
+    if (changes && !seen) unread++
     else if (!changes) change.run({ title: item.title, author: item.author, html: item.html, link: item.link, external, text: item.text, feed: feedId, key: item.key })
   })
-  return shown
+  return unread
 }
 
 /** Newest first; undated items keep their feed position (feeds list the newest first). */

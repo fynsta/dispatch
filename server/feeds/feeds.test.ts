@@ -58,14 +58,19 @@ function rss(to, from = 1, title = 'Example') {
 const subjects = (list) => list.map((m) => m.subject)
 
 describe('following feeds', () => {
-  it('follows a feed by its address, showing its newest items, and keeps it in the user’s own file', async () => {
+  it('follows a feed by its address, showing all its items, the newest unread, and keeps it in the user’s own file', async () => {
     pages['/feed.xml'] = { body: rss(15) }
     const feed = await feeds.subscribe(`${base}/feed.xml`)
     expect(feed).toMatchObject({ url: `${base}/feed.xml`, title: 'Example', siteUrl: `${base}/`, error: null, icon: null })
     expect(feeds.list()).toEqual([feed])
-    // Ten show; the five before are only remembered.
+    // All fifteen show; the five before the newest ten are read, with what they say.
     const { messages, next } = feeds.page('INBOX')
-    expect(subjects(messages)).toEqual(['Post 15', 'Post 14', 'Post 13', 'Post 12', 'Post 11', 'Post 10', 'Post 9', 'Post 8', 'Post 7', 'Post 6'])
+    expect(subjects(messages)).toEqual(['Post 15', 'Post 14', 'Post 13', 'Post 12', 'Post 11', 'Post 10', 'Post 9', 'Post 8', 'Post 7', 'Post 6', 'Post 5', 'Post 4', 'Post 3', 'Post 2', 'Post 1'])
+    expect(messages.map((m) => m.seen)).toEqual([...Array(10).fill(false), ...Array(5).fill(true)])
+    expect((await feeds.message(messages[14].uid, { peek: true })).text).toContain('Words of post 1')
+    // Read now, they stay as long as anything read today, however old they are.
+    feeds.forgetOld()
+    expect(feeds.page('INBOX').messages).toHaveLength(15)
     expect(next).toBeNull()
     // Each row has the page it is about, for ⇧O to open without reading it.
     expect(messages[0].link).toMatch(/\/posts\/15$/)
@@ -815,7 +820,7 @@ describe('icons', () => {
 })
 
 describe('OPML', () => {
-  it('follows the feeds an OPML file lists, by the names it gives them, showing only their newest few', async () => {
+  it('follows the feeds an OPML file lists, by the names it gives them, only their newest few unread', async () => {
     pages['/a.xml'] = { body: rss(8, 1, 'A') }
     pages['/b.xml'] = { body: rss(2, 1, 'B') }
     const known = await feeds.subscribe(`${base}/b.xml`)
@@ -827,7 +832,8 @@ describe('OPML', () => {
     expect(await feeds.importOpml(opml)).toEqual({ added: 1, known: 1, failed: [{ url: `${base}/gone.xml`, title: 'Gone', error: '127.0.0.1 answered 404 Not Found.' }] })
     const a = feeds.list().find((f) => f.url === `${base}/a.xml`)
     expect(a?.title).toBe('My A')
-    expect(subjects(feeds.page(a.id).messages)).toEqual(['Post 8', 'Post 7', 'Post 6'])
+    expect(subjects(feeds.page(`${a.id}`).messages)).toHaveLength(8)
+    expect(feeds.unread()[a.id]).toBe(3)
     expect(feeds.list().find((f) => f.id === known.id)?.title).toBe('B')
     // The folder the file puts a feed in comes with it; one followed already stays where it was.
     expect(a.folder).toBe('News')

@@ -6,7 +6,7 @@
 // A feed is at /<n>/feed.xml (n from 0, in the seed's order), its site at /<n>/ and its items' pages at /<n>/<i>.
 // Items are dated `minutesAgo` before the server started; one with `html` gives its article as HTML, else `text`.
 // One `later` is left out of its feed the first time it is fetched, so that it arrives as new, as many items can: a feed
-// followed anew shows only its newest few. A number of times in place of true leaves it out that many times
+// followed anew leaves only its newest few unread. A number of times in place of true leaves it out that many times
 // (feed-arrivals.seed.json).
 // One with `linked` ({ title, text or html }) is a post about a page elsewhere, as Daring Fireball's linked ones are:
 // that page is at /<n>/<i>/linked on localhost, another site than the feed's, and the feed is Atom, which links both as
