@@ -1,5 +1,5 @@
 import { CaseSensitive, ChevronDown, ChevronUp, CornerDownRight, Forward, Pencil, Reply, ReplyAll, Send, ShieldCheck, TextSearch, Trash2, X } from 'lucide-react'
-import { Fragment, useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as KeyEvent, type ReactNode, type RefObject } from 'react'
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as KeyEvent, type ReactNode, type RefObject } from 'react'
 import { displayName, FEEDS, type Account, type EventDraft, type Invite, type Message, type Person, type Summary, type TaskSuggestion, type VoiceState } from '../api'
 import { useAsked } from '../useCalled'
 import { ConversationAsk } from '../ai/ConversationAsk'
@@ -160,6 +160,7 @@ export function Reader({ thread, conversation, account, aliases = [], bodies, im
   const found = list.findIndex((m) => m.id === focusId)
   const focused = found >= 0 ? found : list.indexOf(newest)
   const root = useRef<HTMLDivElement>(null)
+  const scroller = () => root.current?.parentElement
   const scrollTo = useRef<string | null>(null)
   // ⌘J: AI's answer about the conversation, shown at the top.
   const [asking, setAsking] = useState(false)
@@ -314,8 +315,8 @@ export function Reader({ thread, conversation, account, aliases = [], bodies, im
 
   // Scrolls the current match into view, once per change of match.
   useEffect(() => {
-    const scroller = root.current?.parentElement
-    if (finding.open && matches[match] && scroller) reveal(matches[match], scroller)
+    const pane = scroller()
+    if (finding.open && matches[match] && pane) reveal(matches[match], pane)
   }, [match, finding.query, finding.matchCase, matches.length > 0])
 
   if (control) control.current = {
@@ -330,7 +331,7 @@ export function Reader({ thread, conversation, account, aliases = [], bodies, im
       else if (id === 'ai-tasks' && ai && onSuggested) (setAsking(false), setSuggesting(true))
       else if (id === 'translate' && translator.translates() && list[focused]) showTranslated(list[focused])
       // Space scrolls a page down, ⇧Space a page up.
-      else if (id === 'page-down' || id === 'page-up') root.current?.parentElement?.scrollBy({ top: (id === 'page-up' ? -0.85 : 0.85) * root.current.parentElement.clientHeight, behavior: 'smooth' })
+      else if (id === 'page-down' || id === 'page-up') scroller()?.scrollBy({ top: (id === 'page-up' ? -0.85 : 0.85) * scroller()!.clientHeight, behavior: 'smooth' })
       else return false
       return true
     },
@@ -369,9 +370,21 @@ export function Reader({ thread, conversation, account, aliases = [], bodies, im
     if (focusedMessage) onFocused?.(focusedMessage)
   }, [focusedMessage?.id])
 
-  // Once the whole conversation has loaded and has replies after the message it was opened from, scroll to that message.
+  // The pane scrolls the list and the conversation read before too, and would keep their place.
+  useLayoutEffect(() => {
+    const pane = scroller()
+    if (pane) pane.scrollTop = 0
+  }, [])
+
+  // Once the whole conversation has loaded, the message it opens at is scrolled to the top if the messages before it push
+  // it below the pane's upper half; only then, so that a later change to the conversation leaves the reader where it is.
+  const placed = useRef(false)
   useEffect(() => {
-    if (conversation && newest.id !== start.current) root.current?.querySelector(`[data-id="${CSS.escape(start.current)}"]`)?.scrollIntoView({ block: 'start' })
+    if (!conversation || placed.current) return
+    placed.current = true
+    const pane = scroller()
+    const message = root.current?.querySelector(`[data-id="${CSS.escape(start.current)}"]`)
+    if (pane && message && message.getBoundingClientRect().top - pane.getBoundingClientRect().top > pane.clientHeight / 2) message.scrollIntoView({ block: 'start' })
   }, [conversation])
 
   useEffect(() => {

@@ -22,7 +22,7 @@ const shop = { name: 'Shop News', address: 'news@shop.example' }
 const self = { name: 'Me', address: 'me@example.com' }
 
 /** The reader of `messages`, with images from the senders and domains in `imagesFrom` shown, as the app gives it them. */
-function open(messages: Summary[], { imagesFrom = [], ...props }: Partial<ComponentProps<typeof Reader>> & { imagesFrom?: string[] } = {}, bodies: Record<string, Partial<Message>> = {}, prepare = (_: FakeServer) => {}) {
+function open(messages: Summary[], { imagesFrom = [], scroller, ...props }: Partial<ComponentProps<typeof Reader>> & { imagesFrom?: string[]; scroller?: HTMLElement } = {}, bodies: Record<string, Partial<Message>> = {}, prepare = (_: FakeServer) => {}) {
   const server = new FakeServer({ accounts: [me], mail: messages }).install()
   for (const [id, body] of Object.entries(bodies)) server.bodies.set(id, body)
   prepare(server)
@@ -32,7 +32,7 @@ function open(messages: Summary[], { imagesFrom = [], ...props }: Partial<Compon
     const images = useImages(imagesFrom, actions.onTrust)
     return <Reader thread={thread} conversation={null} account={me} bodies={bodyStore()} images={images} {...actions} {...props} />
   }
-  render(<WithImages />)
+  render(<WithImages />, scroller && { container: document.body.appendChild(scroller) })
   return { server, thread, ...actions }
 }
 
@@ -142,6 +142,38 @@ describe('the conversation', () => {
     expect(document.querySelector('[aria-current="true"]')).toBe(opened()[0])
     act(() => void c.current!.act('next-message'))
     expect(status).toHaveTextContent(/^Message 3 of 3, From Anna Schmidt, /)
+  })
+
+  it('opens at the top of its page, not where the list it was opened from was scrolled to', () => {
+    // The list and the reader scroll in the same pane, which keeps its place as one replaces the other.
+    const scroller = document.createElement('main')
+    scroller.scrollTop = 1072
+    open([mail({ seen: true, date: day(1) }), mail({ seen: true, date: day(2) })], { scroller })
+    expect(scroller.scrollTop).toBe(0)
+  })
+
+  describe('opened at its newest message, in a pane 782 high', () => {
+    const messages = Array.from({ length: 12 }, (_, i) => mail({ seen: true, date: day(i + 1) }))
+    const newest = messages.at(-1)!
+    /** Opens the conversation with its newest message laid out `top` down the pane, as a window would lay it out; returns the messages scrolled to. */
+    function openWithNewestAt(top: number) {
+      const scroller = document.createElement('main')
+      Object.defineProperty(scroller, 'clientHeight', { value: 782 })
+      vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+        return { top: this instanceof HTMLElement && this.dataset.id === newest.id ? top : 0 } as DOMRect
+      })
+      const scrolled = vi.spyOn(Element.prototype, 'scrollIntoView')
+      open(messages, { conversation: messages, scroller })
+      return scrolled.mock.contexts
+    }
+
+    it('scrolls to it where the folded ones before it push it low', () => {
+      expect(openWithNewestAt(608)).toEqual([document.querySelector(`[data-id="${newest.id}"]`)])
+    })
+
+    it('stays at the top where it shows high enough beneath the subject', () => {
+      expect(openWithNewestAt(216)).toEqual([])
+    })
   })
 
   it('keeps the message it was opened from the one N and P are on, with an answer after it', () => {
