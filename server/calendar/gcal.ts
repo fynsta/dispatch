@@ -6,6 +6,7 @@ import { addressesOf } from '../accounts/identities.ts'
 import { GOOGLE_CALENDAR_SCOPES, GOOGLE_FREE_BUSY_SCOPE, hasScope } from '../accounts/oauth.ts'
 import { movedRule } from './recur.ts'
 import { phrase, t } from '../words.ts'
+import type { Written } from './sources.ts'
 
 /*
  * Calendars of Google accounts via the Google Calendar API, using the token the account signed in with: the calendars
@@ -223,9 +224,9 @@ const TELL = { sendUpdates: 'all', conferenceDataVersion: 1, supportsAttachments
 const instanceId = (href: string, key: string) => `${href}_${key.length === 10 ? key.replace(/-/g, '') : stamp(new Date(key))}`
 
 /** Creates an event from a draft; returns its ID, which is the resource's href. */
-export async function create(account: CalendarAccount, calendar: Calendar, draft: Draft): Promise<{ href: string }> {
+export async function create(account: CalendarAccount, calendar: Calendar, draft: Draft): Promise<Written> {
   const made = await google(account, eventsOf(calendar), TELL, { method: 'POST', body: bodyOf(draft, account) })
-  return { href: made.id }
+  return { href: made.id, resource: resourceOf(made.id, [made]) ?? undefined }
 }
 
 const wallText = (ms: number) => new Date(ms).toISOString().replace(/[-:]/g, '').slice(0, 15)

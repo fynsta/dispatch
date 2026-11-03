@@ -58,20 +58,33 @@ describe('the flights a message books', () => {
       { ...doha, event },
       { ...hongKong, span: { ...span('2026-11-11T22:55:00.000Z', '2026-11-12T06:50:00.000Z'), timeZone: 'Asia/Qatar', endTimeZone: 'Asia/Hong_Kong' } },
     ]
-    const { rerender } = render(<FlightsCard message={message(flights)} summary={mail({ accountId: 'a1' })} version={0} onShowEvent={() => {}} onAddEvent={add} />)
-    fireEvent.click(screen.getByRole('button', { name: 'Add QR 306 to calendar' }))
-    expect(add).toHaveBeenCalledWith({
-      summary: 'Flight to Hong Kong (QR 306)',
-      location: 'Doha DOH',
-      description: 'Qatar Airways QR 306\nDoha (DOH) → Hong Kong (HKG)\n\nDeparts: Thu, Nov 12, 2026 1:55 AM\nArrives: Thu, Nov 12, 2026 2:50 PM\nBooking HBRWDK\nSeat 31A',
-      start: '2026-11-11T22:55:00.000Z',
-      end: '2026-11-12T06:50:00.000Z',
-      allDay: false,
-      timeZone: 'Asia/Qatar',
-      endTimeZone: 'Asia/Hong_Kong',
-    })
-    rerender(<FlightsCard message={message([lisbon])} summary={mail({ accountId: 'a1' })} version={0} onAddEvent={add} />)
+    const { rerender } = render(<FlightsCard message={message(flights)} summary={mail({ accountId: 'a1' })} version={0} onShowEvent={() => {}} onAddEvents={add} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Add to calendar' }))
+    expect(add).toHaveBeenCalledWith([
+      {
+        summary: 'Flight to Hong Kong (QR 306)',
+        location: 'Doha DOH',
+        description: 'Qatar Airways QR 306\nDoha (DOH) → Hong Kong (HKG)\n\nDeparts: Thu, Nov 12, 2026 1:55 AM\nArrives: Thu, Nov 12, 2026 2:50 PM\nBooking HBRWDK\nSeat 31A',
+        start: '2026-11-11T22:55:00.000Z',
+        end: '2026-11-12T06:50:00.000Z',
+        allDay: false,
+        timeZone: 'Asia/Qatar',
+        endTimeZone: 'Asia/Hong_Kong',
+      },
+    ])
+    rerender(<FlightsCard message={message([lisbon])} summary={mail({ accountId: 'a1' })} version={0} onAddEvents={add} />)
     expect(screen.queryByRole('button', { name: /^Add/ })).toBeNull()
+  })
+
+  it('adds every flight without an event with one button', () => {
+    const add = vi.fn()
+    const flights = [
+      { ...doha, span: { start: '2026-11-11T14:10:00.000Z', end: '2026-11-11T19:50:00.000Z', timeZone: 'Europe/Zurich', endTimeZone: 'Asia/Qatar' } },
+      { ...hongKong, span: { start: '2026-11-11T22:55:00.000Z', end: '2026-11-12T06:50:00.000Z', timeZone: 'Asia/Qatar', endTimeZone: 'Asia/Hong_Kong' } },
+    ]
+    render(<FlightsCard message={message(flights)} summary={mail({ accountId: 'a1' })} version={0} onAddEvents={add} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Add to calendar' }))
+    expect(add.mock.calls[0][0].map((d: { summary: string }) => d.summary)).toEqual(['Flight to Doha (QR 124)', 'Flight to Hong Kong (QR 306)'])
   })
 
   it('shows what later mail changed beside what this one says, opens that mail, and adds no flight it no longer holds for', () => {
@@ -79,7 +92,7 @@ describe('the flights a message books', () => {
     const add = vi.fn()
     const moved = { messageId: '<moved@gotogate.test>', accountId: 'a1', subject: 'Your Flight Schedule Has Changed', from: 'Gotogate', date: '2026-10-15T07:39:12.000Z' }
     const span = { start: '2026-11-11T14:10:00.000Z', end: '2026-11-11T19:50:00.000Z', timeZone: 'Europe/Zurich', endTimeZone: 'Asia/Qatar' }
-    render(<FlightsCard message={message([{ ...doha, span, change: { mail: moved, number: '98', arrives: '2026-11-11T23:30' } }, hongKong])} summary={mail({ accountId: 'a1' })} version={0} onAddEvent={add} onOpenMail={open} />)
+    render(<FlightsCard message={message([{ ...doha, span, change: { mail: moved, number: '98', arrives: '2026-11-11T23:30' } }, hongKong])} summary={mail({ accountId: 'a1' })} version={0} onAddEvents={add} onOpenMail={open} />)
     const first = screen.getByLabelText('Flight QR 98, Zurich to Doha')
     // The old struck through, the new under it, and no length the old times made.
     expect(first.querySelectorAll('s')).toHaveLength(2)
@@ -111,7 +124,7 @@ describe('the flights a message books', () => {
 
   it('says a flight its own mail cancels, and offers no Add to calendar', () => {
     const span = { start: '2026-11-11T14:10:00.000Z', end: '2026-11-11T19:50:00.000Z', timeZone: 'Europe/Zurich', endTimeZone: 'Asia/Qatar' }
-    render(<FlightsCard message={message([{ ...doha, span, cancelled: true }])} summary={mail({ accountId: 'a1' })} version={0} onAddEvent={() => {}} />)
+    render(<FlightsCard message={message([{ ...doha, span, cancelled: true }])} summary={mail({ accountId: 'a1' })} version={0} onAddEvents={() => {}} />)
     expect(screen.getByLabelText('Flight QR 124, Zurich to Doha, Flight cancelled')).toHaveTextContent('QR 124Flight cancelled')
     expect(screen.queryByRole('button', { name: 'Add to calendar' })).toBeNull()
   })
@@ -119,8 +132,8 @@ describe('the flights a message books', () => {
   it('says Add to calendar in German, naming its event as Gmail does there', () => {
     setLanguage('de')
     const add = vi.fn()
-    render(<FlightsCard message={message([{ ...doha, span: { start: '2026-11-11T14:10:00.000Z', end: '2026-11-11T19:50:00.000Z', timeZone: 'Europe/Zurich', endTimeZone: 'Asia/Qatar' } }])} summary={mail({ accountId: 'a1' })} version={0} onAddEvent={add} />)
+    render(<FlightsCard message={message([{ ...doha, span: { start: '2026-11-11T14:10:00.000Z', end: '2026-11-11T19:50:00.000Z', timeZone: 'Europe/Zurich', endTimeZone: 'Asia/Qatar' } }])} summary={mail({ accountId: 'a1' })} version={0} onAddEvents={add} />)
     fireEvent.click(screen.getByRole('button', { name: 'Zum Kalender hinzufügen' }))
-    expect(add.mock.calls[0][0].summary).toBe('Flug nach Doha (QR 124)')
+    expect(add.mock.calls[0][0][0].summary).toBe('Flug nach Doha (QR 124)')
   })
 })

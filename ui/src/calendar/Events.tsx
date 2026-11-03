@@ -62,6 +62,8 @@ export type EventActions = {
   copy: (o: Pick<Occurrence, 'id'>, start: Date, end: Date) => Promise<boolean>
   /** Opens the editor prefilled with a copy of the event. */
   duplicate: (id: string) => void
+  /** Makes events from `drafts` at once, without the editor, in the calendar new events go in. */
+  makeAll: (drafts: Partial<EventDraft>[]) => void
 }
 
 const SAID = { accepted: phrase('You said yes to {event}'), tentative: phrase('You said maybe to {event}'), declined: phrase('You said no to {event}') }
@@ -195,9 +197,11 @@ export function useEventActions({ calendars, accounts, notify }: { calendars: Ca
         .catch(() => event),
     )
 
+  const noCalendar = () => notify(shown(t('No calendar can have events yet: ⌘K → Manage calendars shows an account’s.')))
+
   const actions: EventActions = {
     create: (draft, editor) => {
-      if (!writableOf(calendars).length) return notify(shown(t('No calendar can have events yet: ⌘K → Manage calendars shows an account’s.')))
+      if (!writableOf(calendars).length) return noCalendar()
       setPending(draft?.start && draft.end && !draft.allDay ? { start: draft.start, end: draft.end, made: false } : null)
       setDialog(editor || draft ? { name: 'editor', event: null, draft: draft ?? null } : { name: 'quick' })
     },
@@ -268,7 +272,7 @@ export function useEventActions({ calendars, accounts, notify }: { calendars: Ca
       opened(o.id)
         .then((event) => {
           const { calendar, ...draft } = copyOf(event)
-          if (!calendar) return (notify(shown(t('No calendar can have events yet: ⌘K → Manage calendars shows an account’s.'))), false)
+          if (!calendar) return (noCalendar(), false)
           return make(calendar, { ...draft, allDay: false, start: start.toISOString(), end: end.toISOString() }).then(() => true)
         })
         .catch((e) => (failed(t('The event was not copied'))(e), false)),
@@ -277,9 +281,22 @@ export function useEventActions({ calendars, accounts, notify }: { calendars: Ca
         .then((event) =>
           writableOf(calendars).length
             ? setDialog({ name: 'editor', event: null, draft: { ...copyOf(event), ...(event.repeat && { repeat: event.repeat }) } })
-            : notify(shown(t('No calendar can have events yet: ⌘K → Manage calendars shows an account’s.'))),
+            : noCalendar(),
         )
         .catch(failed(t('The event could not be opened'))),
+    makeAll: (drafts) => {
+      const calendar = defaultCalendar(calendars)
+      if (!calendar) return noCalendar()
+      Promise.all(drafts.map((draft) => call('POST /api/event', { calendar: calendar.id, ...draft })))
+        .then(() =>
+          notify(
+            drafts.length === 1
+              ? t('Made {event} in {calendar}', { event: named({ summary: drafts[0].summary ?? '' }), calendar: calendar.name })
+              : t('Made {n} events in {calendar}', { n: drafts.length, calendar: calendar.name }),
+          ),
+        )
+        .catch(failed(t('The events were not made')))
+    },
   }
 
   const element =

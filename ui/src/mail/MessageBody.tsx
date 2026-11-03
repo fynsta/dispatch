@@ -87,7 +87,7 @@ export function MessageBody({
   calendarVersion,
   onFindMail,
   onShowEvent,
-  onAddEvent,
+  onAddEvents,
   onPerson,
   onPersonMenu,
   onShown,
@@ -114,7 +114,7 @@ export function MessageBody({
   calendarVersion: Props['calendarVersion']
   onFindMail: Props['onFindMail']
   onShowEvent: Props['onShowEvent']
-  onAddEvent: Props['onAddEvent']
+  onAddEvents: Props['onAddEvents']
   /** The original sender of a forwarded mail was clicked (`onPerson`) or right-clicked (`onPersonMenu`). */
   onPerson?: Props['onPerson']
   onPersonMenu?: Props['onPersonMenu']
@@ -322,9 +322,9 @@ export function MessageBody({
       )}
       <MessageInvite message={message} summary={summary} isOwn={isOwn} onShow={onShowInvite} onFound={onInvite} onRemove={onRemoveInvite} onAnswered={onAnsweredInvite} version={calendarVersion} />
       {message.code && !summary.draft && <CodeCard code={message.code} />}
-      {message.flights && !summary.draft && <FlightsCard message={message} summary={summary} version={calendarVersion ?? 0} onShowEvent={onShowEvent} onAddEvent={onAddEvent} onOpenMail={onFindMail} />}
-      {message.hotels && !summary.draft && <HotelsCard message={message} summary={summary} version={calendarVersion ?? 0} onShowEvent={onShowEvent} onAddEvent={onAddEvent} onOpenMail={onFindMail} />}
-      {!summary.draft && <BookingsCard message={message} summary={summary} version={calendarVersion ?? 0} onShowEvent={onShowEvent} onAddEvent={onAddEvent} />}
+      {message.flights && !summary.draft && <FlightsCard message={message} summary={summary} version={calendarVersion ?? 0} onShowEvent={onShowEvent} onAddEvents={onAddEvents} onOpenMail={onFindMail} />}
+      {message.hotels && !summary.draft && <HotelsCard message={message} summary={summary} version={calendarVersion ?? 0} onShowEvent={onShowEvent} onAddEvents={onAddEvents} onOpenMail={onFindMail} />}
+      {!summary.draft && <BookingsCard message={message} summary={summary} version={calendarVersion ?? 0} onShowEvent={onShowEvent} onAddEvents={onAddEvents} />}
       {message.bounce && <BounceCard bounce={message.bounce} at={message.date} onFind={onFindMail} onShowEvent={onShowEvent} />}
       {message.receipt && <ReceiptCard receipt={message.receipt} onFind={onFindMail} />}
       {message.asksReceipt && !summary.draft && <ReceiptAsk summary={summary} message={message} />}

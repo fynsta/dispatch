@@ -1,6 +1,6 @@
-// A flight or a hotel stay that Gmail put in no calendar offers Add to calendar on its card: the new event's editor opens
-// filled in, named as Gmail names them, and once made the card shows it with Show in calendar.
-async ({ sleep, $, say, press, keydown, click, row, deliver, pointAt, button, shot }) => {
+// A flight or a hotel stay that Gmail put in no calendar offers Add to calendar on its card, which makes its event at
+// once, named as Gmail names them, and the card then shows it with Show in calendar.
+async ({ sleep, $, say, press, keydown, click, row, deliver, pointAt, button }) => {
   const seen = []
   const until = async (check, ms = 20000) => {
     for (let waited = 0; !check(); waited += 200) {
@@ -9,8 +9,6 @@ async ({ sleep, $, say, press, keydown, click, row, deliver, pointAt, button, sh
     }
   }
   const foot = (selector) => $(selector)?.innerText.replace(/\s+/g, ' ').trim() ?? 'none'
-  const editor = () => $('.event-editor')
-  const filled = () => [...editor().querySelectorAll('input, textarea, select')].map((f) => f.value).filter(Boolean).join(' | ')
   const back = () => press('U', () => keydown(document.body, 'u'))
   const ahead = (days) => new Date(Date.now() + days * 86_400_000)
   const long = (d) => d.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
@@ -55,22 +53,8 @@ async ({ sleep, $, say, press, keydown, click, row, deliver, pointAt, button, sh
     await pointAt(button(/^Add to calendar$/))
     await say('Add to calendar makes its event', 2000)
     await click(button(/^Add to calendar$/))
-    await until(editor)
-    seen.push(`flight editor: ${filled()}`)
-    await sleep(600)
-    await shot('flight-editor')
-    await click($('[aria-label="Start date"]'))
-    await sleep(400)
-    await shot('date-picker')
-    await click($('[aria-label="Start date"]'))
-    await click($('[aria-label="Start time"]'))
-    await sleep(400)
-    await shot('time-picker')
-    keydown($('[aria-label="Start time"]'), 'Escape')
-    await say('It leaves on Zurich’s clock and lands on Lisbon’s', 3000)
-    await click(button(/Make event/))
-    await until(() => !editor() && button(/Show in calendar/))
-    seen.push(`flight after: ${foot('.flight-stubs-foot')}`)
+    await until(() => button(/Show in calendar/))
+    seen.push(`flight after: ${foot('.flight-stubs-foot')}`, `notice: ${$('.toast, [role="status"]')?.innerText ?? 'none'}`)
     await pointAt(button(/Show in calendar/))
     await say('Now the card shows it', 1800)
     await pointAt(null)
@@ -83,14 +67,9 @@ async ({ sleep, $, say, press, keydown, click, row, deliver, pointAt, button, sh
     await pointAt(button(/^Add to calendar$/))
     await say('A hotel stay, all day from check-in to check-out', 2400)
     await click(button(/^Add to calendar$/))
-    await until(editor)
-    seen.push(`stay editor: ${filled()}`)
-    await sleep(600)
-    await shot('stay-editor')
-    await say('A stay runs from check-in through check-out', 2600)
-    await click(button(/Make event/))
-    await until(() => !editor() && button(/Show in calendar/))
+    await until(() => button(/Show in calendar/))
     seen.push(`stay after: ${foot('.booked-foot')}`)
+    await say('A stay runs from check-in through check-out', 2600)
     await click(button(/Show in calendar/))
     await until(() => $('.calendar') && /Stay at Pinecrest Inn/.test($('.calendar').innerText))
     seen.push(`calendar: open, with ${$('.calendar').innerText.match(/Stay at Pinecrest Inn[^\n]*/)[0]}`)

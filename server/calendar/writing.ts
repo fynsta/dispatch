@@ -288,6 +288,7 @@ const calendars = queue({
         return { ...d, shown: href ? occurrencesAt(id, href) : [] }
       })
     if (!stopped) await refresh(id, { queue: true })
+    keepUnlisted(id, before.map((d) => d.result?.made))
     const renamed: Record<string, string> = {}
     for (const d of before) {
       const made = madeIn(id, d.result?.made)
@@ -381,6 +382,15 @@ async function replay(id: string, action: Action): Promise<Written | void> {
     hooks.notice(t('“{event}” is changed, but its mail could not be sent: {error}', { event: action.title || t('Untitled event'), error: (error as Error).message }), true)
   }
   return action.kind === 'create' ? { ...result, made: result ?? {} } : result
+}
+
+/**
+ * Puts in the copy each event made that the fetch after it didn't list, as its server answered it, since that fetch
+ * took its stand-in away.
+ */
+function keepUnlisted(calendarId: string, made: (Written | null | undefined)[]) {
+  const unlisted = made.flatMap((m) => (m?.resource && !madeIn(calendarId, m) ? [m.resource] : []))
+  if (unlisted.length) putInCopy(calendarId, { set: unlisted })
 }
 
 /** Finds the event a source reported as made (`{ href }` or `{ uid }`) in the fetched calendar; returns { uid } or null. */

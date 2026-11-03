@@ -16,14 +16,14 @@ const event = { id: 'ev1', start: '2026-11-20T09:58:00.000Z', end: '2026-11-20T1
 
 const message = (booked: Partial<Message>) =>
   ({ subject: 'Booked', from: { name: 'Trips', address: 'noreply@trips.test' }, replyTo: [], to: [], cc: [], date: '2026-10-14T10:00:00.000Z', references: [], html: null, text: 'Booked', attachments: [], unsubscribe: false, ...booked }) as Message
-const card = (booked: Partial<Message>, props: { version?: number; onShowEvent?: (start: string, id: string) => void; onAddEvent?: (draft: object) => void } = {}) => (
-  <BookingsCard message={message(booked)} summary={mail({ accountId: 'a1', folder: 'INBOX' })} version={props.version ?? 0} onShowEvent={props.onShowEvent} onAddEvent={props.onAddEvent} />
+const card = (booked: Partial<Message>, props: { version?: number; onShowEvent?: (start: string, id: string) => void; onAddEvents?: (drafts: object[]) => void } = {}) => (
+  <BookingsCard message={message(booked)} summary={mail({ accountId: 'a1', folder: 'INBOX' })} version={props.version ?? 0} onShowEvent={props.onShowEvent} onAddEvents={props.onAddEvents} />
 )
 
 describe('the trains, tables, tickets and appointments a message books', () => {
   it('shows each train with its stations, times and platforms by their clock, where it changes, and opens the event Gmail made', () => {
     const shown = vi.fn()
-    render(card({ trains: [{ ...out, event }, on] }, { onShowEvent: shown, onAddEvent: () => {} }))
+    render(card({ trains: [{ ...out, event }, on] }, { onShowEvent: shown, onAddEvents: () => {} }))
     expect(screen.getByRole('region')).toHaveAccessibleName('2 trains')
     const first = screen.getByLabelText('Train to Mannheim Hbf')
     expect(first).toHaveTextContent('ICE 571Fri, Nov 20')
@@ -39,33 +39,35 @@ describe('the trains, tables, tickets and appointments a message books', () => {
 
   it('adds a table the calendar hasn’t, for two hours by this Mac’s clock, titled as Gmail titles one', () => {
     const add = vi.fn()
-    render(card({ restaurants: [chiaia] }, { onAddEvent: add }))
+    render(card({ restaurants: [chiaia] }, { onAddEvents: add }))
     const table = screen.getByLabelText('Reservation at Bellavista')
     expect(table).toHaveTextContent('BellavistaLindenstraße 16, 60322 Frankfurt am Main')
     expect(table).toHaveTextContent('TableSat, Nov 147:30 PM4 people')
     expect(table).toHaveTextContent('+49 69 5550142 · Booking TF9953204')
     fireEvent.click(screen.getByRole('button', { name: 'Add to calendar' }))
-    expect(add).toHaveBeenCalledWith({
-      summary: 'Reservation at Bellavista',
-      location: 'Lindenstraße 16, 60322 Frankfurt am Main',
-      description: 'Bellavista\nLindenstraße 16, 60322 Frankfurt am Main\n+49 69 5550142\n\nSat, Nov 14, 2026 7:30 PM\n4 people\nBooking TF9953204',
-      start: new Date('2026-11-14T19:30').toISOString(),
-      end: new Date('2026-11-14T21:30').toISOString(),
-      allDay: false,
-    })
+    expect(add).toHaveBeenCalledWith([
+      {
+        summary: 'Reservation at Bellavista',
+        location: 'Lindenstraße 16, 60322 Frankfurt am Main',
+        description: 'Bellavista\nLindenstraße 16, 60322 Frankfurt am Main\n+49 69 5550142\n\nSat, Nov 14, 2026 7:30 PM\n4 people\nBooking TF9953204',
+        start: new Date('2026-11-14T19:30').toISOString(),
+        end: new Date('2026-11-14T21:30').toISOString(),
+        allDay: false,
+      },
+    ])
   })
 
   it('asks before adding what Gmail may still put in the calendar itself, and adds at once after', () => {
     const add = vi.fn()
     const soon = new Date(Date.now() + 5 * 60_000).toISOString()
-    const { unmount } = render(card({ restaurants: [chiaia], gmailAdds: soon }, { onAddEvent: add }))
+    const { unmount } = render(card({ restaurants: [chiaia], gmailAdds: soon }, { onAddEvents: add }))
     fireEvent.click(screen.getByRole('button', { name: 'Add to calendar' }))
     expect(screen.getByRole('alertdialog')).toHaveTextContent('Gmail usually adds this itself')
     expect(add).not.toHaveBeenCalled()
     fireEvent.click(screen.getByRole('button', { name: /Add anyway/ }))
     expect(add).toHaveBeenCalledTimes(1)
     unmount()
-    render(card({ restaurants: [chiaia], gmailAdds: new Date(Date.now() - 1000).toISOString() }, { onAddEvent: add }))
+    render(card({ restaurants: [chiaia], gmailAdds: new Date(Date.now() - 1000).toISOString() }, { onAddEvents: add }))
     fireEvent.click(screen.getByRole('button', { name: 'Add to calendar' }))
     expect(screen.queryByRole('alertdialog')).toBeNull()
     expect(add).toHaveBeenCalledTimes(2)

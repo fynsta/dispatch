@@ -144,19 +144,20 @@ const draftOf = (flight: Flight, span: NonNullable<Flight['span']>): Partial<Eve
 
 /**
  * The flights a message books, as stub rows in one card with the layover between connecting flights, links to earlier
- * mail this one changes and later mail that changed or cancelled them, and a foot with the booking code and Show in
- * calendar (for the first flight that has an event).
+ * mail this one changes and later mail that changed or cancelled them, and a foot with the booking code, Show in
+ * calendar (for the first flight that has an event) and Add to calendar for those that have none.
  */
-export function FlightsCard({ message, summary, version, onShowEvent, onAddEvent, onOpenMail }: { message: Message; summary: Summary; version: number; onShowEvent?: (start: string, id: string) => void; onAddEvent?: (draft: Partial<EventDraft>) => void; onOpenMail?: (messageId: string) => void }) {
+export function FlightsCard({ message, summary, version, onShowEvent, onAddEvents, onOpenMail }: { message: Message; summary: Summary; version: number; onShowEvent?: (start: string, id: string) => void; onAddEvents?: (drafts: Partial<EventDraft>[]) => void; onOpenMail?: (messageId: string) => void }) {
   const flights = useBooked('flights', message, summary, version)
   if (!flights.length) return null
   const references = [...new Set(flights.map((f) => f.reference).filter(Boolean))]
   const shown = flights.find((f) => f.event)?.event
-  // First flight without a calendar event that can be added; a changed or cancelled flight is skipped since this mail's details no longer hold.
-  const missing = onAddEvent ? flights.find((f) => !f.event && f.span && !f.change && !f.cancelled) : undefined
+  // A changed or cancelled flight is never added, since this mail's details no longer hold.
+  const missing = flights.filter((f) => !f.event && f.span && !f.change && !f.cancelled)
   // The mails that changed the flights (later ones via `change`, earlier ones via `was`), each listed once.
   const mails = (of: 'change' | 'was') => [...new Map(flights.flatMap((f) => (f[of] ? [[f[of]!.mail.messageId, f[of]!.mail] as const] : []))).values()]
   const cancelledBy = (id: string) => flights.every((f) => f.change?.mail.messageId !== id || f.change.cancelled)
+  const adds = missing.length > 0 && onAddEvents
   const told = [
     ...mails('was').map((mail) => ({ mail, label: t('Changed from') })),
     ...mails('change').map((mail) => ({ mail, label: cancelledBy(mail.messageId) ? t('Cancelled since') : t('Changed since') })),
@@ -174,7 +175,7 @@ export function FlightsCard({ message, summary, version, onShowEvent, onAddEvent
         )
       })}
       {onOpenMail && told.map(({ mail, label }) => <BookedMail key={mail.messageId} label={label} mail={mail} onOpen={onOpenMail} />)}
-      {(references.length > 0 || (shown && onShowEvent) || missing) && (
+      {(references.length > 0 || (shown && onShowEvent) || adds) && (
         <div className="flight-stubs-foot">
           <span>{references.length > 0 && tx('Booking {codes}', { codes: <b key="codes">{references.join(', ')}</b> })}</span>
           <span className="flight-stubs-actions">
@@ -183,9 +184,7 @@ export function FlightsCard({ message, summary, version, onShowEvent, onAddEvent
                 {t('Show in calendar')}
               </button>
             )}
-            {missing && (
-              <AddToCalendar label={flights.length > 1 ? t('Add {flight} to calendar', { flight: `${missing.airline} ${missing.number}` }) : t('Add to calendar')} gmailAdds={message.gmailAdds} onAdd={() => onAddEvent!(draftOf(missing, missing.span!))} />
-            )}
+            {adds && <AddToCalendar gmailAdds={message.gmailAdds} onAdd={() => adds(missing.map((f) => draftOf(f, f.span!)))} />}
           </span>
         </div>
       )}

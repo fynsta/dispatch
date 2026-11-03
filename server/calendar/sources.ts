@@ -8,6 +8,7 @@ import { BIRTHDAYS } from './birthdays.ts'
 import { subscriptionCalendars, subscriptionChanges } from './subscriptions.ts'
 import { davCreate, davRemove, davRespond, davUpdate } from './davWriting.ts'
 import type { Answering } from '../api/calendar.js'
+import type { Resource } from './copy.ts'
 
 /*
  * Where calendars come from, by kind: subscriptions (.ics or webcal:// addresses fetched directly) and account calendars
@@ -84,7 +85,8 @@ export type Target = import('./caldav.ts').Target
 
 export type Mail = import('./davWriting.ts').Mail
 
-export type Written = { href?: string; uid?: string | null; etag?: string | null; mail?: Mail[]; made?: Written | null }
+/** What a server answered to a change; `resource`, the event it made as it answered it, for the copy until a fetch lists it. */
+export type Written = { href?: string; uid?: string | null; etag?: string | null; mail?: Mail[]; made?: Written | null; resource?: Resource }
 
 export type Proposal = { start: string; end: string; comment?: string }
 

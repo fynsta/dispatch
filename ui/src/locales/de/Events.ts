@@ -21,6 +21,7 @@ export default {
   '“{summary}”': '„{summary}“',
   'Made {event} in {calendar}': '{event} in {calendar} erstellt',
   'Made {event}': '{event} erstellt',
+  'Made {n} events in {calendar}': '{n} Ereignisse in {calendar} erstellt',
   '{event} is in a calendar Dispatch cannot change.': '{event} liegt in einem Kalender, den Dispatch nicht ändern kann.',
   'The event could not be opened': 'Das Ereignis konnte nicht geöffnet werden',
   'Deleted {event}, and told its guests': '{event} gelöscht und die Teilnehmer benachrichtigt',
@@ -41,6 +42,7 @@ export default {
     'Nur {organizer} kann es löschen. Eine Absage erfährt die Person; es bleibt durchgestrichen in deinem Kalender.',
   Decline: 'Absagen',
   'The event was not copied': 'Das Ereignis wurde nicht kopiert',
+  'The events were not made': 'Die Ereignisse wurden nicht erstellt',
   'its organizer': 'der Organisator',
   'The event Gmail made was not deleted': 'Das von Gmail angelegte Ereignis wurde nicht gelöscht',
 } satisfies Record<string, string>

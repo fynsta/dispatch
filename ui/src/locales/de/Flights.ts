@@ -12,7 +12,6 @@ export default {
   'Booking {codes}': 'Buchung {codes}',
   'Show in calendar': 'Im Kalender zeigen',
   'Add to calendar': 'Zum Kalender hinzufügen',
-  'Add {flight} to calendar': '{flight} zum Kalender hinzufügen',
   'Flight cancelled': 'Flug annulliert',
   'Cancelled since': 'Seitdem annulliert',
   'Changed since': 'Seitdem geändert',

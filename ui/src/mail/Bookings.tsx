@@ -4,7 +4,7 @@ import { t, tx } from '../i18n'
 import { at, BookedCard, Between, dayIn, End, said, whenIn } from './Booked'
 import { length, useBooked } from './Flights'
 
-type Props = { message: Message; summary: Summary; version: number; onShowEvent?: (start: string, id: string) => void; onAddEvent?: (draft: Partial<EventDraft>) => void }
+type Props = { message: Message; summary: Summary; version: number; onShowEvent?: (start: string, id: string) => void; onAddEvents?: (drafts: Partial<EventDraft>[]) => void }
 
 /** Duration between two times on the same clock, e.g. "3 h 16"; '' if either has no time of day. */
 function between(from: string, to?: string) {

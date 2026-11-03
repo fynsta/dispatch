@@ -46,7 +46,7 @@ type Actions = {
   /** Until when Gmail may still add it to the calendar itself (Message's gmailAdds). */
   gmailAdds?: string
   onShowEvent?: (start: string, id: string) => void
-  onAddEvent?: (draft: Partial<EventDraft>) => void
+  onAddEvents?: (drafts: Partial<EventDraft>[]) => void
 }
 
 /**
@@ -54,9 +54,9 @@ type Actions = {
  * `told` for the mail that changed it, and a foot with `details` (such as the booking number), Directions, and Show in
  * calendar (if the event exists) or Add to calendar. A cancelled booking shows the `cancelled` text and no Add to calendar.
  */
-export function BookedCard({ kind, label, title, sub, details, children, told, cancelled, address, event, draft, gmailAdds, onShowEvent, onAddEvent }: Actions & { kind: keyof Booked; label: string; title: ReactNode; sub?: ReactNode; details?: ReactNode; children: ReactNode; told?: ReactNode; cancelled?: string }) {
+export function BookedCard({ kind, label, title, sub, details, children, told, cancelled, address, event, draft, gmailAdds, onShowEvent, onAddEvents }: Actions & { kind: keyof Booked; label: string; title: ReactNode; sub?: ReactNode; details?: ReactNode; children: ReactNode; told?: ReactNode; cancelled?: string }) {
   const shown = event && onShowEvent ? event : null
-  const adds = !event && !cancelled && draft && onAddEvent
+  const adds = !event && !cancelled && draft && onAddEvents
   return (
     <div className={cancelled ? 'booked booked-cancelled' : 'booked'} aria-label={cancelled ? `${label}, ${cancelled}` : label}>
       <div className="booked-head">
@@ -83,7 +83,7 @@ export function BookedCard({ kind, label, title, sub, details, children, told, c
                 {t('Show in calendar')}
               </button>
             )}
-            {adds && <AddToCalendar gmailAdds={gmailAdds} onAdd={() => adds(draft())} />}
+            {adds && <AddToCalendar gmailAdds={gmailAdds} onAdd={() => adds([draft()])} />}
           </span>
         </div>
       )}
@@ -103,12 +103,12 @@ export const BookedMail = ({ label, mail, onOpen }: { label: string; mail: TaskM
 export const Between = ({ children }: { children?: ReactNode }) => <span className="booked-between">{children}</span>
 
 /** Add to calendar; asks for confirmation while Gmail may still add the event itself (`gmailAdds`), since it could be duplicated. */
-export function AddToCalendar({ label = t('Add to calendar'), gmailAdds, onAdd }: { label?: string; gmailAdds?: string; onAdd: () => void }) {
+export function AddToCalendar({ gmailAdds, onAdd }: { gmailAdds?: string; onAdd: () => void }) {
   const [asking, setAsking] = useState(false)
   return (
     <>
       <button type="button" className="ghost" onClick={() => (gmailAdds && Date.parse(gmailAdds) > Date.now() ? setAsking(true) : onAdd())}>
-        {label}
+        {t('Add to calendar')}
       </button>
       {asking && <Confirm title={t('Gmail usually adds this itself')} detail={t('It does within a few minutes of the mail coming. Adding it now may add it twice.')} confirm={t('Add anyway')} cancel={t('Cancel')} onConfirm={onAdd} onClose={() => setAsking(false)} />}
     </>

@@ -55,8 +55,9 @@ beforeAll(() => {
     },
     create: async (owner, calendar, draft, { uid }) => {
       await answer(['create', draft.summary])
-      stored[`/cal/home/${uid}.ics`] = ics([`UID:${uid}`, `DTSTART:${stamp(Date.parse(draft.start))}`, `DTEND:${stamp(Date.parse(draft.end))}`, `SUMMARY:${draft.summary}`])
-      return { uid, href: `/cal/home/${uid}.ics`, mail: [{ method: 'REQUEST', summary: draft.summary }] }
+      const href = `/cal/home/${uid}.ics`
+      stored[href] = ics([`UID:${uid}`, `DTSTART:${stamp(Date.parse(draft.start))}`, `DTEND:${stamp(Date.parse(draft.end))}`, `SUMMARY:${draft.summary}`])
+      return { uid, href, resource: { href, etag: null, ics: stored[href] }, mail: [{ method: 'REQUEST', summary: draft.summary }] }
     },
     update: async (owner, calendar, resource, patch) => {
       await answer(['update', resource.href, resource.etag, patch.summary])
@@ -142,6 +143,17 @@ describe('a change to an event', () => {
     await calendars.change(id, { summary: 'Dentist, at last' })
     await calendars.settled()
     expect(asked.at(-1)).toEqual(['update', `/cal/home/${uid}.ics`, expect.anything(), 'Dentist, at last'])
+  })
+
+  it('stays made, as its server answered, when the fetch after it doesn’t list it yet', async () => {
+    cursored = true
+    await calendars.refreshNow()
+    const [home] = calendars.writable()
+    const { done } = await calendars.create(home.id, { summary: 'Dentist', start: new Date(soon + 3 * HOUR).toISOString(), end: new Date(soon + 4 * HOUR).toISOString() })
+    gate.open()
+    const { uid } = await done
+    await calendars.settled()
+    expect(calendars.between(soon - HOUR, soon + 24 * HOUR).map((o) => [o.summary, o.uid])).toEqual([['Lunch', 'lunch'], ['Dentist', uid]])
   })
 
   it('is kept, and so is a new event’s stand-in, when a fetch begun before them answers with what the server had', async () => {

@@ -7,6 +7,7 @@ import { createServer } from 'node:http'
 import { randomUUID } from 'node:crypto'
 import { documentOf } from '../../../server/mail/doclinks.ts'
 import { PERMISSIONS } from '../../../server/accounts/oauth.ts'
+import { instantOf } from '../../../server/calendar/ical.ts'
 import { fakeTasks } from '../../../test/fake-tasks.ts'
 
 const GMAIL_SCOPE = 'https://mail.google.com/'
@@ -304,6 +305,8 @@ export function providers({ groups = {}, shared = [], outlookMail, accounts, con
   const deleted = new Set()
   // Invitations answered through Graph, by their IDs, as Graph's response, which the delta gives again.
   const answered = new Map()
+  // The events made through Graph, as Graph answered them, in the order made, each with its calendar.
+  const madeEvents = []
 
   // A Microsoft account's calendars through Graph, as the seed gives them. An event with `weeks` repeats weekly that many
   // times, and its occurrences come from the delta as Graph sends them: no more than their times and their series, which
@@ -327,14 +330,30 @@ export function providers({ groups = {}, shared = [], outlookMail, accounts, con
         series.set(id, { ...whole, type: 'seriesMaster', start: graphTime(at(e.day, e.at)), end: graphTime(at(e.day, e.at, e.minutes)), recurrence: { pattern: { type: 'weekly', interval: 1 }, range: { type: 'numbered', numberOfOccurrences: e.weeks } } })
         return Array.from({ length: e.weeks }, (_, n) => ({ id: `${id}-${n}`, type: 'occurrence', seriesMasterId: id, start: graphTime(at(e.day + 7 * n, e.at)), end: graphTime(at(e.day + 7 * n, e.at, e.minutes)) }))
       })
-    const views = new Map(mine.map((c) => [c.id, viewOf(c)]))
+    const madeIn = (calendar, since = 0) => madeEvents.slice(since).filter((m) => m.calendar === calendar && !deleted.has(m.event.id)).map((m) => m.event)
+    const views = new Map(mine.map((c) => [c.id, [...viewOf(c), ...madeIn(c.id)]]))
+    const deltaLink = (calendar) => `https://graph.microsoft.com/v1.0/me/calendars/delta?calendar=${encodeURIComponent(calendar)}&made=${madeEvents.length}`
     if (path === 'me/calendars') return answer({ value: mine.map((c) => ({ id: c.id, name: c.name, hexColor: c.color, canEdit: true })) })
-    // The delta link, asked again, says which of the calendar's events were deleted since, and gives those answered.
+    // The delta link, asked again, says which of the calendar's events were deleted since, and gives those answered and
+    // those made since it was given.
     if (path === 'me/calendars/delta') {
       const calendar = url.searchParams.get('calendar')
-      const gone = calendar ? [...deleted].filter((id) => id.startsWith(`${decodeURIComponent(calendar)}-`)).map((id) => ({ id, '@removed': { reason: 'deleted' } })) : []
-      const changed = calendar ? (views.get(decodeURIComponent(calendar)) ?? []).filter((e) => answered.has(e.id)) : []
-      return answer({ value: [...gone, ...changed], '@odata.deltaLink': url.href })
+      const gone = calendar ? [...deleted].filter((id) => id.startsWith(`${calendar}-`)).map((id) => ({ id, '@removed': { reason: 'deleted' } })) : []
+      const changed = calendar ? (views.get(calendar) ?? []).filter((e) => answered.has(e.id)) : []
+      const made = calendar ? madeIn(calendar, Number(url.searchParams.get('made') ?? 0)) : []
+      return answer({ value: [...gone, ...changed, ...made], '@odata.deltaLink': deltaLink(calendar) })
+    }
+    const making = path.match(/^me\/calendars\/([^/]+)\/events$/)
+    if (making && init?.method === 'POST') {
+      const calendar = decodeURIComponent(making[1])
+      const body = JSON.parse(init.body)
+      const id = `${calendar}-made${madeEvents.length}`
+      const utc = ({ dateTime, timeZone }) => graphTime(new Date(instantOf(Date.parse(`${dateTime.slice(0, 19)}Z`), timeZone)).toISOString())
+      const owner = byEmail.get(email)?.name ?? ''
+      const event = { showAs: 'busy', isReminderOn: false, ...body, id, iCalUId: `${id}@outlook`, type: 'singleInstance', start: utc(body.start), end: utc(body.end), organizer: { emailAddress: { name: owner, address: email } }, isOrganizer: true }
+      madeEvents.push({ calendar, event })
+      console.log(`demo-calendar: ${email} made ${id}: ${JSON.stringify(body)}`)
+      return answer(event, 201)
     }
     const answering = path.match(/^me\/events\/([^/]+)\/(accept|tentativelyAccept|decline)$/)
     if (answering && init?.method === 'POST') {
@@ -347,7 +366,7 @@ export function providers({ groups = {}, shared = [], outlookMail, accounts, con
       return answer({ value: schedules.map((s) => (busyOf(s) ? { scheduleId: s, scheduleItems: busyOf(s).map(item) } : { scheduleId: s, error: { message: 'Not in this organisation.', responseCode: 'UnknownUser' } })) })
     }
     const view = path.match(/^me\/calendars\/([^/]+)\/calendarView\/delta$/)
-    if (view) return answer({ value: views.get(decodeURIComponent(view[1])) ?? [], '@odata.deltaLink': `https://graph.microsoft.com/v1.0/me/calendars/delta?calendar=${view[1]}` })
+    if (view) return answer({ value: views.get(decodeURIComponent(view[1])) ?? [], '@odata.deltaLink': deltaLink(decodeURIComponent(view[1])) })
     const event = path.match(/^me\/events\/([^/]+)$/)
     if (event && init?.method === 'DELETE') {
       deleted.add(decodeURIComponent(event[1]))
