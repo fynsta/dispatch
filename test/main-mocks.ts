@@ -155,7 +155,7 @@ vi.mock('electron', () => {
       this.handlers = {}
       this.setToolTip = vi.fn()
       this.setContextMenu = vi.fn((menu) => (this.menu = menu))
-      this.setTitle = vi.fn()
+      this.setImage = vi.fn((image) => (this.image = image))
       this.popUpContextMenu = vi.fn()
       this.getBounds = () => ({ x: 1200, y: 0, width: 24, height: 24 })
       this.destroy = vi.fn(() => (fake.tray = null))

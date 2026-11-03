@@ -1260,12 +1260,17 @@ describe('on Windows and Linux', () => {
     expect(fake.tray).toBeNull()
     fake.options.onBadge('4')
     fake.options.desktop.menuBar(true)
-    expect(fake.tray.image).toEqual({ from: expect.stringMatching(/Dispatch\.png$/), size: { width: 18 } })
+    expect(fake.tray.image.from).toMatch(/TrayUnreadTemplate\.png$/)
     // The count that came before the icon did.
-    expect(fake.tray.setTitle).toHaveBeenLastCalledWith('4')
+    expect(fake.tray.setToolTip).toHaveBeenLastCalledWith('Dispatch: 4 unread')
     fake.options.onBadge('5')
-    expect(fake.tray.setTitle).toHaveBeenLastCalledWith('5')
+    expect(fake.tray.setToolTip).toHaveBeenLastCalledWith('Dispatch: 5 unread')
     expect(fake.app.dock.setBadge).toHaveBeenLastCalledWith('5')
+    // The dot goes with the unread mail.
+    fake.options.onBadge('')
+    expect(fake.tray.image.from).toMatch(/\/TrayTemplate\.png$/)
+    fake.options.onBadge('5')
+    expect(fake.tray.image.from).toMatch(/TrayUnreadTemplate\.png$/)
     // A right-click has the menu; a click has the popover.
     fake.tray.handlers['right-click']()
     expect(fake.tray.popUpContextMenu).toHaveBeenCalledTimes(1)
