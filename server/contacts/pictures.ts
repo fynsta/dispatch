@@ -16,6 +16,7 @@ import { forgetChanges, googleList, graphDelta } from './changes.ts'
 import type { ContactDetails } from './details.ts'
 import { GOOGLE_DETAILS, googleDetails, OUTLOOK_DETAILS, outlookDetails } from './contactfields.ts'
 import type { GoogleDetails } from './contactfields.ts'
+import type { AccountContacts } from '../api/people.js'
 
 // People's pictures (by address) and profiles for mail and the person panel. What one account knows shows in every
 // account's mail.
@@ -174,7 +175,7 @@ const noteRead = (account: Account, note: ReadNote) => read.set(account.id, { al
 const savedCount = (profiles: Map<string, Profile>) => new Set([...profiles].filter(([, p]) => p.saved).map(([a]) => a)).size
 
 /** The Address books sheet's rows for every Google and Microsoft account; `allowed` is false until the account permits contacts. Reads accounts not yet read. */
-export async function accountContacts(): Promise<import('../api/people.js').AccountContacts[]> {
+export async function accountContacts(): Promise<AccountContacts[]> {
   const accounts = accountList().filter((a) => a.kind === 'google' || (a.kind === 'microsoft' && !a.via))
   await Promise.all(accounts.map((a) => (a.kind === 'google' ? googlePeople(a) : outlookContacts(a))))
   return accounts.map((a) => ({ account: a.id, count: null, error: null, allowed: true, checked: null, ...read.get(a.id) }))
@@ -183,7 +184,7 @@ export async function accountContacts(): Promise<import('../api/people.js').Acco
 /** Re-reads an account's contacts now, e.g. after permission is granted. */
 export async function readContactsAgain(account: Account) {
   forget(account.id)
-  return (await accountContacts()).find((c) => c.account === account.id) as import('../api/people.js').AccountContacts
+  return (await accountContacts()).find((c) => c.account === account.id) as AccountContacts
 }
 
 /** Drops the cached contact lists so the next read asks for changes again. */

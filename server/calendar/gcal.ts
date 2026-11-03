@@ -6,6 +6,9 @@ import { addressesOf } from '../accounts/identities.ts'
 import { GOOGLE_CALENDAR_SCOPES, GOOGLE_FREE_BUSY_SCOPE, hasScope } from '../accounts/oauth.ts'
 import { movedRule } from './recur.ts'
 import { phrase, t } from '../words.ts'
+import type { CalendarAccount, Changes, RemoteCalendar, Synced, Target } from './caldav.ts'
+import type { CalendarRow, Resource } from './copy.ts'
+import type { Answering, EventDraft, Rsvp, Span, Which } from '../api/calendar.js'
 import type { Written } from './sources.ts'
 
 /*
@@ -25,21 +28,9 @@ const NO_FREE_BUSY = phrase('Dispatch may not see when guests are free yet. Sign
 /** Google Calendar API JSON, untyped. */
 export type Json = any
 
-export type CalendarAccount = import('./caldav.ts').CalendarAccount
+export type Calendar = Pick<CalendarRow, 'remote'>
 
-export type Synced = import('./caldav.ts').Synced
-
-export type Changes = import('./caldav.ts').Changes
-
-export type Target = import('./caldav.ts').Target
-
-export type RemoteCalendar = import('./caldav.ts').RemoteCalendar
-
-export type Resource = import('./copy.ts').Resource
-
-export type Calendar = Pick<import('./copy.ts').CalendarRow, 'remote'>
-
-export type Draft = Partial<import('../api/calendar.js').EventDraft>
+export type Draft = Partial<EventDraft>
 
 /** Points the API base URL at a stand-in server (tests and demos). */
 export const useApi = (url: string) => (API = url)
@@ -76,7 +67,7 @@ export async function calendars(account: CalendarAccount): Promise<RemoteCalenda
  * Busy times of each of `addresses` from `from` to `to` (ISO instants) as { [address]: [{ start, end }] }. The value is
  * null for anyone whose calendar Google won't show the account, i.e. people outside its organization who don't share theirs.
  */
-export async function busy(account: CalendarAccount, addresses: string[], from: string, to: string): Promise<Record<string, import('../api/calendar.js').Span[] | null>> {
+export async function busy(account: CalendarAccount, addresses: string[], from: string, to: string): Promise<Record<string, Span[] | null>> {
   if (!(await hasScope(account, GOOGLE_FREE_BUSY_SCOPE))) throw needsAccess('google', NO_FREE_BUSY, 'free-busy')
   const { calendars = {} } = await google(account, 'freeBusy', {}, { method: 'POST', body: { timeMin: from, timeMax: to, items: addresses.map((id) => ({ id })) } })
   return Object.fromEntries(addresses.map((a) => [a, calendars[a] && !calendars[a].errors?.length ? (calendars[a].busy ?? []).map(({ start, end }: Json) => ({ start, end })) : null]))
@@ -275,7 +266,7 @@ function movedExdate(line: string, { allDay, zone, begins, by, wallShift, days, 
  * every occurrence by the same shift as this one from `was` ({ start, end }); with 'following', this and later
  * occurrences (see `following`).
  */
-export async function update(account: CalendarAccount, calendar: Calendar, resource: Target, draft: Draft, { which = 'all' }: { which?: import('../api/calendar.js').Which } = {}): Promise<{ made: { href: string } } | undefined> {
+export async function update(account: CalendarAccount, calendar: Calendar, resource: Target, draft: Draft, { which = 'all' }: { which?: Which } = {}): Promise<{ made: { href: string } } | undefined> {
   const { href, key, was, repeats } = resource
   if (repeats && which === 'following') {
     const made = await following(account, calendar, resource, draft)
@@ -369,7 +360,7 @@ async function following(account: CalendarAccount, calendar: Calendar, { href, k
  * mails every guest, so `untold` guests are first removed from the event silently, and nobody is notified when no one
  * else is left.
  */
-export async function remove(account: CalendarAccount, calendar: Calendar, { href, key, repeats, ics }: Target, { which = 'all', untold = [] }: { which?: import('../api/calendar.js').Which; untold?: string[] } = {}): Promise<void> {
+export async function remove(account: CalendarAccount, calendar: Calendar, { href, key, repeats, ics }: Target, { which = 'all', untold = [] }: { which?: Which; untold?: string[] } = {}): Promise<void> {
   if (repeats && which === 'following') {
     // "This and following": end the event's rule before the occurrence.
     const read = calendarOf(ics)
@@ -397,7 +388,7 @@ export async function remove(account: CalendarAccount, calendar: Calendar, { hre
  * Answers an invitation as the account (accepted, tentative or declined), for this occurrence only when `which` is
  * 'one'; Google notifies the organizer if `tell`.
  */
-export async function respond(account: CalendarAccount, calendar: Calendar, { href, key, repeats }: Pick<Target, 'href' | 'key' | 'repeats'>, answer: import('../api/calendar.js').Rsvp, { tell = true, which = 'all' }: { tell?: boolean; which?: import('../api/calendar.js').Answering } = {}): Promise<void> {
+export async function respond(account: CalendarAccount, calendar: Calendar, { href, key, repeats }: Pick<Target, 'href' | 'key' | 'repeats'>, answer: Rsvp, { tell = true, which = 'all' }: { tell?: boolean; which?: Answering } = {}): Promise<void> {
   const path = `${eventsOf(calendar)}/${encodeURIComponent(repeats && which === 'one' ? instanceId(href, key) : href)}`
   const event = await google(account, path)
   // When invited at another of the account's addresses, Google may not flag the attendee as `self`.

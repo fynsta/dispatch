@@ -14,12 +14,12 @@ import { homedir } from 'node:os'
 import { basename, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { accountNamed } from './shortcuts.ts'
+import type { All as Routes } from './api/routes.js'
+import type { Occurrence } from './api/calendar.js'
+import type { Message } from './api/mail.js'
+import type { ShortcutsMessage } from './api/desktop.js'
 
-type Routes = import('./api/routes.js').All
 type Name = keyof Routes & string
-type Occurrence = import('./api/calendar.js').Occurrence
-type Message = import('./api/mail.js').Message
-type ShortcutsMessage = import('./api/desktop.js').ShortcutsMessage
 
 /** The I/O a run uses: the real terminal, or a test's stand-in. */
 export type Terminal = { out: (text: string) => void; err: (text: string) => void; stdin: () => Promise<string>; env: Record<string, string | undefined>; now?: () => Date; columns?: number }

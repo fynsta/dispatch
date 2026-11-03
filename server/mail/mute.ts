@@ -1,10 +1,12 @@
 import { randomUUID } from 'node:crypto'
-import { getAccount } from '../accounts/accounts.ts'
+import { getAccount, type Account } from '../accounts/accounts.ts'
 import { readData, writeData } from '../files.ts'
 import { onForget } from '../forget.ts'
 import * as cache from './cache.ts'
 import * as mail from './mail.ts'
 import * as outbox from './outbox.ts'
+import type { Conversation, Item } from '../api/mail.js'
+import type { Moved } from './outbox.ts'
 
 /*
  * Muted conversations in muted.json: { id, accountId, threadId, ids, subject }. `ids` are the Message-IDs of the
@@ -15,12 +17,6 @@ import * as outbox from './outbox.ts'
  * cancelling one of them also ends the mute.
  * Muting marks a conversation done, and later arrivals go straight to Done, marked read.
  */
-
-export type Account = import('../accounts/accounts.ts').Account
-
-export type Conversation = import('../api/mail.js').Conversation
-
-export type Moved = import('./outbox.ts').Moved
 
 export type Entry = { id: string; accountId: string; threadId: string | null; ids: string[]; subject: string; list?: string; queued?: string[] }
 
@@ -107,7 +103,7 @@ export function unmute(threads: Conversation[], list?: { accountId: string; id: 
 }
 
 /** Unmutes the conversations of messages the user moved back to the inbox by hand. */
-export function forget(items: import('../api/mail.js').Item[]) {
+export function forget(items: Item[]) {
   const before = muted()
   const after = before.filter((e) => !items.some((i) => i.accountId === e.accountId && i.messageId && e.ids.includes(i.messageId)))
   if (after.length !== before.length) saveMuted(after)

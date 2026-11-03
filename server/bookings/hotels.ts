@@ -1,7 +1,8 @@
-import { A_PHONE, A_REFERENCE, bookingsIn, DAY_MS, linked, plain, short, valueAfter, withCancelled } from './bookings.ts'
+import { A_PHONE, A_REFERENCE, bookingsIn, DAY_MS, linked, plain, short, valueAfter, withCancelled, type EventsFor, type Mail } from './bookings.ts'
 import { datesIn, timesOn } from './itineraries.ts'
-import { addressOf, first, itemsOf, wall } from '../mail/markup.ts'
+import { addressOf, first, itemsOf, wall, type Item } from '../mail/markup.ts'
 import { patternsFor, wordsFor } from '../mail/languages.ts'
+import type { Hotel } from '../api/mail.js'
 
 /*
  * Reads the hotel stays a message books, for display in a card like Gmail's. They come from the schema.org markup that
@@ -16,8 +17,6 @@ import { patternsFor, wordsFor } from '../mail/languages.ts'
 // Maximum nights a stay may last; a misread date could otherwise make a year-long stay.
 const NIGHTS = 90
 
-export type Hotel = import('../api/mail.js').Hotel
-export type Mail = import('./bookings.ts').Mail
 /** A stay as read from markup or text, before validation. */
 export type Found = { name?: any; checkIn?: any; checkOut?: any; address?: any; phone?: any; reference?: any }
 /** A date found in the text with the times on it. */
@@ -52,7 +51,7 @@ export const cancelledStaysIn = (mail: Mail) => staysIn(mail).cancelled
  * calendars.stayEvents). An event matches a stay when it starts on the check-in day and its title names the hotel, in
  * full or in part.
  */
-export function hotelsIn({ html, text, subject, date }: Mail, eventsFor: import('./bookings.ts').EventsFor<Hotel> = () => []) {
+export function hotelsIn({ html, text, subject, date }: Mail, eventsFor: EventsFor<Hotel> = () => []) {
   return linked(withCancelled(staysIn({ html, text, subject, date })), date, eventsFor, (stay, name, event) => matchesStay(stay, name, event))
 }
 
@@ -112,7 +111,7 @@ function clean(stay: Found): Hotel | null {
 // --- Markup
 
 /** A LodgingReservation as a stay; accepts both Google's checkinDate and schema.org's checkinTime. */
-function reservation(item: import('../mail/markup.ts').Item): Found {
+function reservation(item: Item): Found {
   const hotel = first(item.reservationFor) ?? {}
   return {
     name: typeof hotel === 'object' ? first(hotel.name) : hotel,

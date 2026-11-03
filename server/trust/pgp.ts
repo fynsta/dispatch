@@ -5,6 +5,7 @@ import { parseHeaderValue } from 'nodemailer/lib/mime-funcs'
 import * as openpgp from 'openpgp'
 import { contentOf, crlfWhereBare, decoded, entity, partsOf, signedParts, valueOf, valuesOf, withContent } from '../mail/mime.ts'
 import { t } from '../words.ts'
+import type { Security } from '../api/trust.js'
 
 /**
  * OpenPGP support. The user's own key (generated here or imported from another app) signs outgoing mail and decrypts
@@ -19,8 +20,6 @@ import { t } from '../words.ts'
 export type Signatures = Awaited<ReturnType<typeof openpgp.verify>>['signatures']
 
 export type Carried = { address: string; key: string }
-
-export type Security = import('../api/trust.js').Security
 
 const addressesIn = (key: openpgp.Key) => ([...new Set(key.users.map((u) => u.userID?.email?.toLowerCase()).filter(Boolean))] as string[])
 const nameIn = (key: openpgp.Key) => key.users.map((u) => u.userID?.name).find(Boolean) ?? null

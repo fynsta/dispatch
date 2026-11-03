@@ -1,9 +1,9 @@
-import { BrowserWindow, Menu, nativeImage, screen, Tray } from 'electron'
+import { BrowserWindow, Menu, nativeImage, screen, Tray, type MenuItemConstructorOptions, type Rectangle } from 'electron'
 import { t } from '../server/words.ts'
 import { pageLook } from './windows.ts'
+import type { ServerEvent } from '../server/events.js'
 
-type Rectangle = import('electron').Rectangle
-type Template = import('electron').MenuItemConstructorOptions[]
+type Template = MenuItemConstructorOptions[]
 
 /** The popover's size in points; its list scrolls. */
 export const POPOVER = { width: 380, height: 440 }
@@ -14,7 +14,7 @@ const CLOSING = 300
 export const unreadWords = (text: string) => (text === '•' ? t('Unread mail') : t('{n} unread', { n: text }))
 
 /** The tray's right-click menu in Dispatch's language: the unread count (when there is one), then Open, Compose and Quit. */
-export function trayTemplate({ unread, show }: { unread: string; show: (event?: import('../server/events.js').ServerEvent) => void }): Template {
+export function trayTemplate({ unread, show }: { unread: string; show: (event?: ServerEvent) => void }): Template {
   return [
     ...(unread ? [{ label: unreadWords(unread), enabled: false }, { type: 'separator' } as const] : []),
     { label: t('Open Dispatch'), click: () => show() },
@@ -49,7 +49,7 @@ export const trayIcon = (mac: boolean, unread: string) => (!mac ? 'Dispatch.png'
  * conversations (ui/src/menubar/) instead of the window. `address()` returns the page URL, to which the popover
  * adds its own query. `show` brings the window forward with an event to handle.
  */
-export function trayItem({ icon, mac, windows, show, address }: { icon: (name: string) => string; mac: boolean; windows: boolean; show: (event?: import('../server/events.js').ServerEvent) => void; address: () => string }) {
+export function trayItem({ icon, mac, windows, show, address }: { icon: (name: string) => string; mac: boolean; windows: boolean; show: (event?: ServerEvent) => void; address: () => string }) {
   let tray: Tray | null = null
   let on = false
   let badged = ''

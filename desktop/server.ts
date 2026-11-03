@@ -6,6 +6,8 @@ import { fileURLToPath } from 'node:url'
 import { described, line, rebuilt } from '../server/remote.ts'
 import { sealer } from '../server/sealing.ts'
 import { resealOld } from './reseal.ts'
+import type { Abilities } from '../server/api/desktop.js'
+import type { Senders } from '../server/events.js'
 
 /*
  * Runs the server in its own process (server/process.ts) so the main process stays free for windows and menus. Takes
@@ -34,7 +36,7 @@ function keyIn(dataDir: string) {
  * @param options startServer's options, minus `platform.secrets`
  * @param stopped called if the server stops after starting, unless `close` was called
  */
-export function startServerProcess(options: { desktop?: import('../server/api/desktop.js').Abilities } & Record<string, any>, stopped: (code: number) => void): Promise<import('../server/events.js').Senders & Record<string, any>> {
+export function startServerProcess(options: { desktop?: Abilities } & Record<string, any>, stopped: (code: number) => void): Promise<Senders & Record<string, any>> {
   const { platform, ...rest } = options
   const key = keyIn(platform.dataDir)
   // TODO(fynn): remove with desktop/reseal.ts.

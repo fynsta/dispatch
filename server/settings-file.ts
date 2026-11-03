@@ -1,11 +1,9 @@
 import { calendarChoices, saveCalendarChoices } from './calendar/choices.ts'
-import { listAccounts, updateAccount } from './accounts/accounts.ts'
+import { listAccounts, updateAccount, type Account } from './accounts/accounts.ts'
 import { localRules, saveLocalRules } from './mail/rules.ts'
 import { saveTemplates, templates } from './mail/templates.ts'
 import { settings, updateSettings } from './settings.ts'
 import { t } from './words.ts'
-
-type Account = import('./accounts/accounts.ts').Account
 
 /*
  * Settings → Advanced → Export settings / Import settings: a file to move settings to another Mac. It holds user-level

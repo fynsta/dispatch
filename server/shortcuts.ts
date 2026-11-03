@@ -1,3 +1,6 @@
+import type { Account } from './accounts/accounts.ts'
+import type { Summary } from './api/mail.js'
+
 /*
  * Data for Dispatch's Shortcuts actions (native/shortcuts/): the accounts, the unread count, and search results. The
  * actions authenticate with their own read-only key, accepted only under /api/shortcuts/ (index.ts); while the app runs
@@ -5,9 +8,6 @@
  * read. The `dispatch` command (cli.ts) resolves account names with `accountNamed`; it runs this module outside the
  * app's asar, so only types may be imported.
  */
-
-type Account = import('./accounts/accounts.ts').Account
-type Summary = import('./api/mail.js').Summary
 
 const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase()
 

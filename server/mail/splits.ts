@@ -8,9 +8,8 @@
  * the wanted queries, -1 for the inbox's own list) and `own`, the account's addresses that `me` stands for.
  */
 
-import { matches } from './query.ts'
-
-export type SavedSearch = import('../api/settings.js').SavedSearch
+import { matches, type Matched } from './query.ts'
+import type { SavedSearch } from '../api/settings.js'
 
 export type Split = { queries: string[]; homes: number[]; own: string[] }
 
@@ -39,4 +38,4 @@ export function noisyOf(searches: SavedSearch[] | undefined, accountId: string, 
 }
 
 /** The split an arriving inbox message belongs to, or undefined for the inbox's own list. */
-export const splitOf: (searches: SavedSearch[] | undefined, accountId: string, message: import('./query.ts').Matched, now?: Date, own?: string[]) => SavedSearch | undefined = (searches, accountId, message, now = new Date(), own = []): SavedSearch | undefined => splitsOf(searches, accountId).find((s) => matches(s.query, message, now, own))
+export const splitOf: (searches: SavedSearch[] | undefined, accountId: string, message: Matched, now?: Date, own?: string[]) => SavedSearch | undefined = (searches, accountId, message, now = new Date(), own = []): SavedSearch | undefined => splitsOf(searches, accountId).find((s) => matches(s.query, message, now, own))

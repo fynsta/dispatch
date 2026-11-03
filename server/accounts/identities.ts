@@ -6,6 +6,8 @@ import * as cache from '../mail/cache.ts'
 import { htmlToMarkdown, markdownToHtml } from '../mail/format.ts'
 import * as log from '../log.ts'
 import { t } from '../words.ts'
+import type { Account } from './accounts.ts'
+import type { Identity } from '../api/accounts.js'
 
 // An identity is a name and address an account sends from: { name, email, source: 'account' | 'google' | 'manual' }.
 // The account's own comes first. Google accounts add Gmail's "Send mail as" addresses; any account may add addresses typed
@@ -14,8 +16,6 @@ import { t } from '../words.ts'
 const SEND_AS_TTL = 10 * 60_000
 // A list that failed to load is retried after this, or immediately by anything sending from an address not in it.
 const SEND_AS_RETRY = 30_000
-export type Account = import('./accounts.ts').Account
-export type Identity = import('../api/accounts.js').Identity
 
 const sendAsLists: Map<string, { list: Identity[]; at: number; failed?: boolean }> = new Map() // account id → the send-as list, when read, and whether the read failed
 

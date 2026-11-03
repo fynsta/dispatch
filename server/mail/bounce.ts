@@ -1,5 +1,6 @@
-import { simpleParser } from 'mailparser'
+import { simpleParser, type ParsedMail } from 'mailparser'
 import { inviteText, readInvite } from '../calendar/invite.ts'
+import type { Bounce, Message } from '../api/mail.js'
 
 /*
  * Bounces: delivery reports (RFC 3464) a mail server sends when it couldn't deliver a message, or hasn't yet. The
@@ -11,7 +12,7 @@ import { inviteText, readInvite } from '../calendar/invite.ts'
 const REPORT = /^message\/(global-)?delivery-status$/i
 const ORIGINAL = /^(message\/(global|rfc822)|text\/(rfc822|global)-headers)$/i
 
-export type Reason = import('../api/mail.js').Bounce['recipients'][number]['reason']
+export type Reason = Bounce['recipients'][number]['reason']
 
 // Reason by status subject.detail (the x.y.z code without its class digit); Bounce.tsx words each reason.
 const WHY: Record<string, Reason> = {
@@ -61,7 +62,7 @@ export function reasonOf(status: string | undefined, diagnostic = ''): Reason {
  * { subject, date, messageId, to, uid } | null }, listing only addresses that failed or are delayed. Null for ordinary
  * mail or a report of successful delivery. `original.uid` is the calendar invitation UID if the original was attached whole.
  */
-export async function bounceOf(parsed: import('mailparser').ParsedMail) {
+export async function bounceOf(parsed: ParsedMail) {
   const part = parsed.attachments?.find((a) => REPORT.test(a.contentType))
   if (!part) return null
   const [about = {}, ...each] = groups(part.content.toString('utf8'))
@@ -72,7 +73,7 @@ export async function bounceOf(parsed: import('mailparser').ParsedMail) {
         const action = String(g.action ?? '').toLowerCase()
         return { address, action, status: g.status ?? '', reason: reasonOf(g.status, diagnostic), said: diagnostic }
       })
-      .filter((r) => r.address && ['failed', 'delayed'].includes(r.action)) as NonNullable<import('../api/mail.js').Message['bounce']>['recipients'])
+      .filter((r) => r.address && ['failed', 'delayed'].includes(r.action)) as NonNullable<Message['bounce']>['recipients'])
   if (!recipients.length) return null
   const attached = parsed.attachments.find((a) => ORIGINAL.test(a.contentType))
   const headers = attached && (await simpleParser(attached.content).catch(() => null))

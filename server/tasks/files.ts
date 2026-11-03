@@ -2,10 +2,11 @@
 import { randomUUID } from 'node:crypto'
 import * as log from '../log.ts'
 import { t } from '../words.ts'
-import { data, row } from './db.ts'
+import { data, row, type FileRow } from './db.ts'
 import { task } from './reading.ts'
 import { writerFor } from './sources.ts'
 import { current, reaching, unwait, wait, waitingIn, writeTodo } from './waiting.ts'
+import type { TaskUpload } from '../api/tasks.js'
 
 /** Largest file in bytes; a source may allow less. */
 export const LARGEST = 25_000_000
@@ -18,7 +19,7 @@ export type Opened = { name: string; type: string; content: Buffer }
  * Adds a file ({ filename, contentType, content as base64 }) to a task and returns the task. Local tasks store it in
  * the database, CalDAV as an ATTACH line, To Do as a file attachment. Google and Reminders keep no files and throw.
  */
-export async function attach(id: string, given: import('../api/tasks.js').TaskUpload) {
+export async function attach(id: string, given: TaskUpload) {
   id = current(id)
   const before = row(id)
   if (before.parent) throw new Error(t('A step can’t have files.'))
@@ -47,7 +48,7 @@ export async function attach(id: string, given: import('../api/tasks.js').TaskUp
 export async function detach(id: string, fileId: string) {
   id = current(id)
   const before = row(id)
-  const file = (data().prepare('SELECT * FROM files WHERE id = ? AND task = ?').get(fileId, id) as import('./db.ts').FileRow | undefined)
+  const file = (data().prepare('SELECT * FROM files WHERE id = ? AND task = ?').get(fileId, id) as FileRow | undefined)
   if (!file) throw new Error(t('That file is no longer there.'))
   const { list, account, source } = writerFor(before.list)
   if (source || !account) data().prepare('DELETE FROM files WHERE id = ?').run(fileId)
@@ -68,7 +69,7 @@ export const attachCopy = (id: string, file: Opened) => attach(id, { filename: f
 
 /** A task's file with its bytes, downloading it when not stored locally; null when it is gone. */
 export async function file(fileId: string): Promise<Opened | null> {
-  const found = (data().prepare('SELECT * FROM files WHERE id = ?').get(fileId) as import('./db.ts').FileRow | undefined)
+  const found = (data().prepare('SELECT * FROM files WHERE id = ?').get(fileId) as FileRow | undefined)
   if (!found) return null
   const content = found.content ? Buffer.from(found.content) : null
   if (content) return { name: found.name, type: found.type, content }

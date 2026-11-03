@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { addWoken } from './woken.ts'
 import { messageIdFor } from './addresses.ts'
-import { getAccount, listAccounts } from '../accounts/accounts.ts'
+import { getAccount, listAccounts, type Account } from '../accounts/accounts.ts'
 import { readData, writeData } from '../files.ts'
 import * as log from '../log.ts'
 import * as mail from './mail.ts'
@@ -10,6 +10,12 @@ import * as reach from '../reach.ts'
 import * as scheduler from '../scheduler.ts'
 import * as smtp from './send.ts'
 import { t } from '../words.ts'
+import type { Draft, Sent } from '../api/compose.js'
+import type { Action, Moved } from './outbox.ts'
+import type { Loop } from '../scheduler.ts'
+import type { Broadcast } from '../events.js'
+import type { Conversation, Summary } from '../api/mail.js'
+import type { Refused } from './send.ts'
 
 /*
  * Deferred jobs, stored in schedule.json and run on time while Dispatch runs, or as soon as it starts again:
@@ -38,11 +44,8 @@ import { t } from '../words.ts'
  * A failed job is retried a minute later.
  */
 
-export type Account = import('../accounts/accounts.ts').Account
-export type Draft = import('../api/compose.js').Draft
 /** A message identified by folder and UID or by Message-ID, since either may be all that is known. */
 export type Item = { uid?: number | null; messageId?: string | null }
-type Moved = import('./outbox.ts').Moved
 type Fields = { id: string; at: string; retry?: string; error?: string; sending?: string; soon?: boolean; held?: boolean; orphaned?: boolean }
 export type Snooze = Fields & { kind: 'snooze'; accountId: string; from: string; to: string; messages: { was: number; uid?: number | null; messageId: string | null }[]; ids: string[]; threadId: string | null }
 export type SnoozeHere = Fields & { kind: 'snooze-here'; accountId: string; folder: string; messages: { uid: number; messageId: string | null }[]; ids: string[]; threadId: string | null }
@@ -50,7 +53,6 @@ export type Send = Fields & { kind: 'send'; draft: Draft }
 export type Remind = Fields & { kind: 'remind'; accountId: string; messageId: string; subject: string; to: string }
 export type Job = Snooze | SnoozeHere | Send | Remind
 /** The outcome of a message held for Undo, as reported to the app that sent it. */
-type Sent = import('../api/compose.js').Sent
 type Waiting = { resolve: (answer: Sent) => void; reject: (error: unknown) => void }
 export type Failure = { message?: string; errors?: Failure[]; code?: string; cause?: Failure; responseCode?: number; originalCode?: string; timeoutType?: string }
 
@@ -66,8 +68,8 @@ function saveTaken(list: { id: string; at: string }[]) {
 }
 
 const RETRY = 60_000
-let timer: import('../scheduler.ts').Loop | null = null
-let emit: import('../events.js').Broadcast = () => {}
+let timer: Loop | null = null
+let emit: Broadcast = () => {}
 // How a held message is sent (the same as /api/send); its result is relayed to the app.
 let deliver: ((draft: Draft) => Promise<Sent>) | null = null
 // Callers waiting for the outcome of each held message: { resolve, reject } by its ID.
@@ -89,7 +91,7 @@ const matches = (items: (Item & { uid?: number | null })[]) => (m: Item) => item
  * Jobs for which `leave(job)` is true are run by another instance and wait here until handed over. `send(draft)` sends
  * a held message.
  */
-export function start(onEvent: import('../events.js').Broadcast, { leave, send: sender }: { leave?: (job: Job) => boolean; send?: (draft: Draft) => Promise<Sent> } = {}) {
+export function start(onEvent: Broadcast, { leave, send: sender }: { leave?: (job: Job) => boolean; send?: (draft: Draft) => Promise<Sent> } = {}) {
   emit = onEvent
   elsewhere = leave ?? (() => false)
   deliver = sender ?? null
@@ -140,7 +142,7 @@ export function unremind(id: string) {
  * Moves each conversation ({ items, ids, threadId }, messages oldest first) to its account's Snoozed folder until `at`
  * and returns undo moves. A conversation already in Snoozed only gets the new time.
  */
-export async function snooze(threads: import('../api/mail.js').Conversation[], at: string) {
+export async function snooze(threads: Conversation[], at: string) {
   const undo: Moved[] = []
   for (const { items, ids = [], threadId = null } of threads) {
     const account = getAccount(items[0].accountId)
@@ -186,7 +188,7 @@ function settled(accountId: string, folder: string, stand: number, uid: number |
 }
 
 /** A cancelled offline move to Snoozed is not a snooze: the messages are back where they were. */
-function cancelled(action: import('./outbox.ts').Action) {
+function cancelled(action: Action) {
   if (action.kind === 'move') forget(action.accountId, action.destination, action.messages)
 }
 
@@ -219,7 +221,7 @@ export function forget(accountId: string, folder: string, items: Item[]) {
 }
 
 /** A new reply to a snoozed conversation wakes it immediately; a reply to a message with a reminder cancels the reminder. */
-export function answered(account: Account, messages: import('../api/mail.js').Summary[]) {
+export function answered(account: Account, messages: Summary[]) {
   const theirs = messages.filter((m) => m.from?.address?.toLowerCase() !== account.email)
   const before = jobs()
   const after = before.filter((j) => j.kind !== 'remind' || j.accountId !== account.id || !theirs.some((m) => m.parents.includes(j.messageId)))
@@ -455,9 +457,9 @@ async function send(job: Send) {
   changed()
   try {
     const messageId = draft.remind ? messageIdFor(account.email) : undefined
-    let unsaved: import('./send.ts').Refused | undefined
+    let unsaved: Refused | undefined
     try {
-      unsaved = (await smtp.send(account, { ...draft, messageId })) as import('./send.ts').Refused | undefined
+      unsaved = (await smtp.send(account, { ...draft, messageId })) as Refused | undefined
     } catch (e) {
       const gone = mayHaveGone(e as Failure)
       // Sent while offline, it waits for the server rather than going back to Drafts, which also live on the server.

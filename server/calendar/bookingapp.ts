@@ -1,17 +1,18 @@
 import express from 'express'
-import { listAccounts } from '../accounts/accounts.ts'
+import { listAccounts, type Account } from '../accounts/accounts.ts'
 import * as log from '../log.ts'
 import * as smtp from '../mail/send.ts'
 import * as booking from './booking.ts'
-import { bookedPage, cancelledPage, cancelPage, closedPage, homePage, languageOf, linkPage, ZONE_SCRIPT, zoneOr } from './bookpage.ts'
+import { bookedPage, cancelledPage, cancelPage, closedPage, homePage, languageOf, linkPage, ZONE_SCRIPT, zoneOr, type Form } from './bookpage.ts'
 import * as calendars from './calendars.ts'
 import { draftOf } from './events.ts'
+import type { Broadcast } from '../events.js'
 
 const ownerOfCalendar = (id: string) =>
-  listAccounts().find((a: import('../accounts/accounts.ts').Account) => a.id === calendars.list().find((c) => c.id === id)?.source) ?? null
+  listAccounts().find((a: Account) => a.id === calendars.list().find((c) => c.id === id)?.source) ?? null
 
 /** Connects the booking server (booking.ts) to the calendars: busy times, event creation and removal, notices, owner mail. */
-export function startBooking({ broadcast }: { broadcast: import('../events.js').Broadcast }) {
+export function startBooking({ broadcast }: { broadcast: Broadcast }) {
   booking.start({
     // Default for Settings → Booking's "Busy in": visible calendars count, hidden ones don't. Settings stores only overrides.
     counting: (busy) =>
@@ -100,7 +101,7 @@ export function bookingPages(app: { set(name: string, value: unknown): void; use
     const length = about.lengths.includes(Number(req.query.length)) ? Number(req.query.length) : about.lengths[0]
     res.json({ length, lengths: about.lengths, times: booking.times(req.params.link, length) })
   })
-  type Shown = { status?: number; error?: string; unreached?: string; form?: import('./bookpage.ts').Form; start?: string } 
+  type Shown = { status?: number; error?: string; unreached?: string; form?: Form; start?: string } 
   const showLink = (req: any, res: any, { status = 200, error, unreached, form: given, start } = ({} as Shown)) => {
     const id = req.params.link
     const about = booking.about(id)

@@ -5,8 +5,7 @@ import { Avatar } from '../components/Avatar'
 import { setLanguage, t, tn, useLanguage } from '../i18n'
 import { keymapOf, keyOf, shown } from '../keys'
 import { applyAppearance } from '../mail/appearance'
-
-type Mail = import('../../../server/api/desktop.js').MenuBarMail
+import type { MenuBarMail as Mail } from '../../../server/api/desktop.js'
 
 /** Reload interval in milliseconds while the popover is open, to pick up mail that arrived or was read elsewhere. */
 const AGAIN = 20_000

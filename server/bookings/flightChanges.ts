@@ -3,10 +3,11 @@ import type { Besides, Said } from '../mail/cacheBookings.ts'
 import { domainOf } from '../mail/addresses.ts'
 import { related } from '../trust/domains.ts'
 import { cancelledIn, flightsOf, referenceIn } from './flights.ts'
-import type { Flight, Mail } from './flights.ts'
 import { numbersIn, tripIn } from './itineraries.ts'
+import type { TaskMail } from '../api/tasks.js'
+import type { Flight } from '../api/mail.js'
+import type { Mail } from './bookings.ts'
 
-type TaskMail = import('../api/tasks.js').TaskMail
 type Change = NonNullable<Flight['change']>
 type Was = NonNullable<Flight['was']>
 

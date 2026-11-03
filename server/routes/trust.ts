@@ -10,9 +10,10 @@ import * as keychain from '../trust/keychain.ts'
 import { chainFrom, describe as describeCertificate, keychainProblem, readIdentity } from '../trust/smime.ts'
 import { refusal } from '../refusal.ts'
 import { t } from '../words.ts'
+import type { App } from '../api/trust.js'
 
 /** Routes for S/MIME and PGP (an account's certificate and key, Keychain identities, others' keys) and link safety. */
-export function trustRoutes(app: import('../api/trust.js').App) {
+export function trustRoutes(app: App) {
   app.get('/api/accounts/:id/smime', (req, res) => res.json(smimeInfo(getAccount(req.params.id).id)))
   app.post('/api/accounts/:id/smime', async (req, res) => {
     const account = getAccount(req.params.id)

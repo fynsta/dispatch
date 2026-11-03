@@ -1,6 +1,6 @@
 import { randomInt } from 'node:crypto'
 import { Resolver } from 'node:dns/promises'
-import { freeTimes, isFree, settled } from './availability.ts'
+import { freeTimes, isFree, settled, type Busy } from './availability.ts'
 import { DAY } from './ical.ts'
 import { readData, writeData } from '../files.ts'
 import { fold } from '../fold.ts'
@@ -8,6 +8,9 @@ import * as log from '../log.ts'
 import { domainOf, isAddress } from '../mail/addresses.ts'
 import { refusal } from '../refusal.ts'
 import { language, t } from '../words.ts'
+import type { BookingLink, BookingLinkFields, BookingSettings } from '../api/link.js'
+import type { EventDraft } from '../api/calendar.js'
+import type { Form } from './bookpage.ts'
 
 /*
  * Booking time with the user, on the user's own Dispatch server (see AVAILABILITY.md): their personal booking link, which
@@ -30,19 +33,17 @@ import { language, t } from '../words.ts'
  *   takesMail(domain)               whether mail can reach addresses at the domain (`takesMail` below)
  */
 
-export type Busy = import('./availability.ts').Busy
-
 export type Link = { id: string; made: string; until: string; length: number; days: string[]; to: string[]; calendar: string | null; booked: null | { at: string; start: string; uid: string | null } }
 
 export type Booking = { token: string; link: string; made: string; start: string; end: string; calendar: string; uid: string | null; name: string; address: string }
 
-export type Data = { settings: (import('../api/link.js').BookingSettings & { zone: string }) | null; personal: { id: string; open: boolean } | null; address: string | null; links: Link[]; bookings: Booking[] }
+export type Data = { settings: (BookingSettings & { zone: string }) | null; personal: { id: string; open: boolean } | null; address: string | null; links: Link[]; bookings: Booking[] }
 
 export type Deps = {
 counting: (busy: Record<string,boolean>) => string[]
 busy: (from: number,to: number,calendars: string[]) => Busy[]
 refresh: (calendars: string[]) => Promise<boolean>
-create: (calendar: string,draft: Partial<import('../api/calendar.js').EventDraft>) => Promise<{ uid: string|null} >
+create: (calendar: string,draft: Partial<EventDraft>) => Promise<{ uid: string|null} >
 occurrence: (calendar: string,uid: string) => { start: string} |null
 remove: (calendar: string,uid: string,options?: { untold?: string[]} ) => Promise<void>
 notice: (text: string) => void
@@ -122,7 +123,7 @@ export const urlOf = (data: Data, id: string) => `${data.address}/book/${id}`
  * Creates a single-use link for meetings of `length` minutes on `days`, for the recipients in `to`, booking into
  * `calendar` (default: the one Settings → Booking books into).
  */
-export function makeLink({ length, days, to, calendar }: import('../api/link.js').BookingLinkFields, now = Date.now()): import('../api/link.js').BookingLink {
+export function makeLink({ length, days, to, calendar }: BookingLinkFields, now = Date.now()): BookingLink {
   const data = load(now)
   // Without a public address the link would point nowhere.
   if (!data.settings || !data.address) throw refusal(409, t('Booking isn’t set up on the server yet.'))
@@ -145,7 +146,7 @@ export function makeLink({ length, days, to, calendar }: import('../api/link.js'
 }
 
 /** The single-use links that are still open, newest first. */
-export function openLinks(now = Date.now()): import('../api/link.js').BookingLink[] {
+export function openLinks(now = Date.now()): BookingLink[] {
   const data = load(now)
   return data.links
     .filter((l) => !l.booked && Date.parse(l.until) > now)
@@ -285,13 +286,13 @@ let queue: Promise<unknown> = Promise.resolve()
  * address } or throws an error with `refused` set. The counting calendars are fetched first and the time is rechecked
  * against them and the link's rules, whatever the page offered.
  */
-export function book(id: string, form: import('./bookpage.ts').Form, now = Date.now()) {
+export function book(id: string, form: Form, now = Date.now()) {
   const run = queue.then(() => booking(id, form, now))
   queue = run.catch(() => {})
   return run
 }
 
-async function booking(id: string, form: import('./bookpage.ts').Form, now: number) {
+async function booking(id: string, form: Form, now: number) {
   const data = load(now)
   const link = find(data, id, now)
   if (!link) throw refused('closed')

@@ -1,6 +1,6 @@
 // Translates a search query (words, phrases, operators) into SQL over the cache's full-text index and columns.
 import { fold as folded, variants } from '../fold.ts'
-import { ago, clauses, day } from './query.ts'
+import { ago, clauses, day, type Token } from './query.ts'
 
 export type Condition = { sql: string; params: string[] }
 
@@ -49,7 +49,7 @@ export function whom(columns: string[], value: string, own: string[]): Condition
 }
 
 /** SQL for one query.ts token, or null when it isn't a recognized term (it is then searched as words). `own` is what `me` means. */
-export function term({ key, value, raw }: import('./query.ts').Token, now: Date, own: string[] = []): Condition | null {
+export function term({ key, value, raw }: Token, now: Date, own: string[] = []): Condition | null {
   if (!value) return null
   switch (key) {
     case null:

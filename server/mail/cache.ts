@@ -1,16 +1,18 @@
 import { execFile } from 'node:child_process'
 import { join } from 'node:path'
 import { gunzipSync, gzipSync } from 'node:zlib'
-import { listAccounts } from '../accounts/accounts.ts'
+import { listAccounts, type Account } from '../accounts/accounts.ts'
 import { actionOf } from './actions.ts'
 import { dataDir } from '../platform.ts'
 import { counted, inTransaction, setDatabase, uidsOf } from './cacheDb.ts'
-import { summary, withWoke } from './cachePages.ts'
+import { summary, withWoke, type MessageRow } from './cachePages.ts'
 import { closeSources, openSources, readSource, sweepSources, writeSource } from './cacheSources.ts'
 import { originOf } from './forwarded.ts'
 import { previewOf } from './preview.ts'
 import { share } from './cacheGmail.ts'
 import { openStore } from '../store.ts'
+import type { DatabaseSync } from 'node:sqlite'
+import type { Folder, Person } from '../api/mail.js'
 
 export { emailIdOf, emailIdsOf, gmailCopies, putEmailIds, wantingEmailIds } from './cacheGmail.ts'
 export { conversation, page, pageAfter, search, searchPage, unseen, withAddress } from './cachePages.ts'
@@ -135,13 +137,6 @@ const SCHEMA = `
   ${STAYS};
   ${TEXT_INDEX}
 `
-export type DatabaseSync = import('node:sqlite').DatabaseSync
-
-export type MessageRow = import('./cachePages.ts').MessageRow
-
-export type Person = import('../api/mail.js').Person
-
-export type Folder = import('../api/mail.js').Folder
 
 export type File = { name: string; size: number; type: string }
 
@@ -273,7 +268,7 @@ export function forSpotlight(since: string, skip: { account: string; path: strin
        ) WHERE copy = 1 ORDER BY date DESC LIMIT ?`,
     )
     // Only accounts Dispatch still has: cached mail of a removed account must not appear in Spotlight.
-    .all(since, ...skip.flatMap((f) => [f.account, f.path]), JSON.stringify(listAccounts().map((a: import('../accounts/accounts.ts').Account) => a.id)), limit)
+    .all(since, ...skip.flatMap((f) => [f.account, f.path]), JSON.stringify(listAccounts().map((a: Account) => a.id)), limit)
   return (rows as (Pick<MessageRow, 'account' | 'date' | 'subject' | 'sender' | 'recipients' | 'body' | 'snippet'> & { message_id: string })[]).map((row) => ({ accountId: row.account, messageId: row.message_id, date: row.date, subject: row.subject, from: JSON.parse(row.sender), to: JSON.parse(row.recipients), text: row.body ?? row.snippet }))
 }
 

@@ -1,11 +1,12 @@
 import { calendarChoices } from './choices.ts'
 import * as mscal from './mscal.ts'
 import { BIRTHDAY, BIRTHDAY_OF, FROM_GMAIL, seriesZone } from './events.ts'
-import { calendarOf, DAY, first, knownZone, messageOfMid, readEvent, text } from './ical.ts'
+import { calendarOf, DAY, first, knownZone, messageOfMid, readEvent, text, type Component, type Line } from './ical.ts'
 import { matchesEvent } from '../mail/query.ts'
 import { expand } from './recur.ts'
-import { alarmsOf, calendarRow, current, data, fromId, isMine, kept, list, MONTH, msOf, occurrencesIn, ownReminders, ownersOf, shape } from './copy.ts'
+import { alarmsOf, calendarRow, current, data, fromId, isMine, kept, list, MONTH, msOf, occurrencesIn, ownReminders, ownersOf, shape, type CalendarRow, type OccurrenceRow, type ResourceRow } from './copy.ts'
 import { kindOf, SUBSCRIPTION, writerOf } from './sources.ts'
+import type { CalendarEvent } from '../api/calendar.js'
 
 /*
  * Reads events from the local calendar copy (copy.ts): an event as the view shows it, its meeting link, the owner's
@@ -16,19 +17,11 @@ import { kindOf, SUBSCRIPTION, writerOf } from './sources.ts'
 const FOUND = 20
 const LOOKED = 5 * 12 * MONTH
 
-export type OccurrenceRow = import('./copy.ts').OccurrenceRow
-
-export type ResourceRow = import('./copy.ts').ResourceRow
-
-export type CalendarRow = import('./copy.ts').CalendarRow
-
-export type CalendarEvent = import('../api/calendar.js').CalendarEvent
-
 export type Named = { name: string; address: string }
 
 export type Described = { uid: string; summary: string; location: string; description: string; organizer: Named | null; attendees: Named[] }
 
-const personOf = (line: import('./ical.ts').Line) => ({
+const personOf = (line: Line) => ({
   name: line.params.CN?.replace(/^"|"$/g, '') ?? '',
   address: line.value.replace(/^mailto:/i, ''),
 })
@@ -147,7 +140,7 @@ const MEETINGS =
  * The meeting link of an event: a "Join:" line in the description (which Dispatch writes) on any host; else the first
  * link on a known meeting host in its URL, location, description or X-GOOGLE-CONFERENCE.
  */
-export function meetingLink(event: import('./ical.ts').Component) {
+export function meetingLink(event: Component) {
   const given = text(event, 'DESCRIPTION').match(/^Join: (https?:\/\/\S+)/im)?.[1]
   if (given) return given
   const links =

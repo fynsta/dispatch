@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
-import { block, calendarOf, components, contentLine, escapeText, fileId, first, fold, midOf, stamp, text } from '../calendar/ical.ts'
+import { block, calendarOf, components, contentLine, escapeText, fileId, first, fold, midOf, stamp, text, type Component } from '../calendar/ical.ts'
 import { t } from '../words.ts'
+import type { Fields } from './tasks.ts'
 
 /*
  * Writes tasks as iCalendar VTODOs for CalDAV task lists (see tasks.ts): creates new ones and changes existing ones,
@@ -20,9 +21,8 @@ const PRODID = 'PRODID:-//Dispatch//Dispatch//EN'
 // PRIORITY 1, which Apple's Reminders and Thunderbird show as high. A task that stops being important loses any PRIORITY 1 to 4.
 const IMPORTANT = 1
 
-export type Component = import('../calendar/ical.ts').Component
 /** Changes to a VTODO: task fields plus a file to add (`attach`) or a file ID to remove (`detach`). */
-export type Patch = import('./tasks.ts').Fields & { messageId?: string | null; attach?: { name: string; type: string; content: string }; detach?: string | null }
+export type Patch = Fields & { messageId?: string | null; attach?: { name: string; type: string; content: string }; detach?: string | null }
 
 const line = (raw: string) => ({ ...contentLine(raw), raw })
 const write = (calendar: Component) => block(calendar).map(fold).join('\r\n') + '\r\n'

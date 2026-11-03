@@ -1,7 +1,8 @@
-import { A_REFERENCE, bookingsIn, linked, nextDay, plain, sameName, short, startsAt, valueAfter, withCancelled } from './bookings.ts'
+import { A_REFERENCE, bookingsIn, linked, nextDay, plain, sameName, short, startsAt, valueAfter, withCancelled, type BookingEvent, type EventsFor, type Mail } from './bookings.ts'
 import { datesIn, timesOn } from './itineraries.ts'
-import { first, wall } from '../mail/markup.ts'
+import { first, wall, type Item } from '../mail/markup.ts'
 import { patternsFor, wordsFor } from '../mail/languages.ts'
+import type { Train } from '../api/mail.js'
 
 /*
  * Reads the train journeys a message books, for display in a card like Gmail's. They come from the schema.org markup
@@ -27,8 +28,6 @@ const ABOVE = 3
 // Maximum journey length in hours; a misread date could otherwise make a week-long one.
 const LONGEST_HOURS = 30
 
-export type Train =import('../api/mail.js').Train
-export type Mail = import('./bookings.ts').Mail
 /** A journey as read from markup, before validation. */
 export type Found = { train?: any; operator?: any; from?: { name?: any; platform?: any }; to?: { name?: any; platform?: any }; departs?: any; arrives?: any; coach?: any; seat?: any; reference?: any }
 /** A journey as read from text. */
@@ -61,12 +60,12 @@ export const cancelledTrainsIn = (mail: Mail): Train[] => journeysIn(mail).cance
  * Gmail adds them there titled "Train to München Hbf". `eventsFor(from, to)` returns the trains' events starting between
  * `from` and `to`, each with the station named in its title (see calendars.bookedEvents).
  */
-export function trainsIn({ html, text, subject, date }: Mail, eventsFor: import('./bookings.ts').EventsFor<Train> = () => []) {
+export function trainsIn({ html, text, subject, date }: Mail, eventsFor: EventsFor<Train> = () => []) {
   return linked(withCancelled(journeysIn({ html, text, subject, date })), date, eventsFor, matchesTrain)
 }
 
 /** Whether an event whose title names the station `name` belongs to this journey: it goes there and starts when the train leaves. */
-export const matchesTrain = (train: Train, name: string, event: import('./bookings.ts').BookingEvent) => sameName(train.to.name, name) && startsAt(train.departs, event)
+export const matchesTrain = (train: Train, name: string, event: BookingEvent) => sameName(train.to.name, name) && startsAt(train.departs, event)
 
 function fill(marked: Found, read: Found): Found {
   const merged = (primary: object | undefined, fallback: object | undefined) => ({ ...fallback, ...Object.fromEntries(Object.entries(primary ?? {}).filter(([, v]) => v)) })
@@ -109,7 +108,7 @@ function station(value: Found['from'] = {}) {
 // --- Markup
 
 /** A TrainReservation as a journey. Google's trainNumber may already include the train kind ("ICE 599"), or trainName may hold it. */
-function reservation(item: import('../mail/markup.ts').Item): Found {
+function reservation(item: Item): Found {
   const trip = first(item.reservationFor) ?? {}
   const seat = first(first(item.reservedTicket)?.ticketedSeat) ?? {}
   const number = String(first(trip.trainNumber) ?? '').trim()

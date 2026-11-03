@@ -1,6 +1,7 @@
 import { randomInt } from 'node:crypto'
 import * as cache from './cache.ts'
 import * as mail from './mail.ts'
+import type { Account } from '../accounts/accounts.ts'
 
 /*
  * On Gmail a message exists once and appears in every folder at the same time: folders are views of its labels. Inbox
@@ -13,8 +14,6 @@ import * as mail from './mail.ts'
  *   { emailId, inbox, trash, spam, draft, sent, gone, labels: [paths], flags: { seen, starred, answered, forwarded }, at: { [path]: uid } }
  * `at` records the UID of each copy per folder, so a message that is put back gets its original UIDs again.
  */
-
-export type Account = import('../accounts/accounts.ts').Account
 
 export type FlagName = 'seen' | 'starred' | 'answered' | 'forwarded'
 

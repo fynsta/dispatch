@@ -4,12 +4,13 @@ import * as reach from '../reach.ts'
 import { forGmail, criteria as toCriteria, scope } from './query.ts'
 import { t } from '../words.ts'
 import { SNOOZED, destinationFor, folderCache, folderFor, folders, graphMissing, knownFolders, noFolder, notMail, roleOf } from './folders.ts'
-import { about, clients, connection, disconnect, imap, inMailbox, logOut, opened, pack, withConnection } from './imap.ts'
+import { about, clients, connection, disconnect, imap, inMailbox, logOut, opened, pack, withConnection, type MailAccount } from './imap.ts'
 import { BODY_MOST, bodyText, htmlOf, references, summaries } from './messages.ts'
 import { isRobot } from './addresses.ts'
-export type MailAccount = import('./imap.ts').MailAccount
-
-export type ImapFlow = import('imapflow').ImapFlow
+import type { FetchMessageObject, ImapFlow, MessageAddressObject, SearchObject, StatusObject } from 'imapflow'
+import type { FileMessage } from './mailfiles.ts'
+import type { Moved } from '../api/mail.js'
+import type { Saved } from '../api/compose.js'
 
 export type Listed = Awaited<ReturnType<typeof summaries>>[number]
 
@@ -229,7 +230,7 @@ export async function conversationFolders(account: MailAccount, path: string) {
 
 /** The messages of a conversation in `folder`, found by thread ID or by the Message-IDs `ids` that its messages have or answer. */
 export function inConversation(account: MailAccount, folder: string, { threadId, ids = [] }: { threadId?: string | null; ids?: string[] }): Promise<Listed[]> | Listed[] {
-  const byId = ids.slice(0, 40).flatMap((id): import('imapflow').SearchObject[] => [{ header: { 'message-id': id } }, { header: { references: id } }, { header: { 'in-reply-to': id } }])
+  const byId = ids.slice(0, 40).flatMap((id): SearchObject[] => [{ header: { 'message-id': id } }, { header: { references: id } }, { header: { 'in-reply-to': id } }])
   if (!threadId && !byId.length) return []
   return findIn(account, folder, threadId ? { threadId } : { or: byId }).then((found) => found.messages)
 }
@@ -243,7 +244,7 @@ export async function inList(account: MailAccount, folder: string, id: string) {
  * The newest `most` messages in `folder` matching an ImapFlow search query (or only those with a UID below `below`),
  * plus how many older matches there are and the lowest UID found.
  */
-function findIn(account: MailAccount, folder: string, query: import('imapflow').SearchObject, below: number | null = null, most = PAGE) {
+function findIn(account: MailAccount, folder: string, query: SearchObject, below: number | null = null, most = PAGE) {
   return inMailbox(account, folder, async (client) => {
     const uids = ((await client.search(query, { uid: true })) || []).filter((uid) => !below || uid < below).sort((a, b) => a - b)
     const these = uids.slice(-most)
@@ -260,7 +261,7 @@ export function arrivedSince(account: MailAccount, uidvalidity: string | null | 
   return inMailbox(account, 'INBOX', async (client) => {
     // UIDNEXT from SELECT may be stale; after NOOP, STATUS returns the current value.
     await client.noop()
-    const status = (await client.status('INBOX', { uidNext: true, uidValidity: true, messages: true }) as import('imapflow').StatusObject)
+    const status = (await client.status('INBOX', { uidNext: true, uidValidity: true, messages: true }) as StatusObject)
     const now = { uidvalidity: String(status.uidValidity), uidNext: Number(status.uidNext) }
     if (now.uidvalidity !== uidvalidity || !status.messages || now.uidNext <= uid + 1) return { ...now, messages: [] }
     const fetched = await client.fetchAll(`${uid + 1}:*`, SUMMARY, { uid: true })
@@ -280,7 +281,7 @@ export function arrivedSince(account: MailAccount, uidvalidity: string | null | 
  * can't go in Inbox, Sent and the other special folders. An existing folder of that name is reused. Returns its path as
  * `folder` and, as `shown`, the folder inside it that received the most mail.
  */
-export async function importInto(account: MailAccount, path: string, messages: AsyncIterable<import('./mailfiles.ts').FileMessage>, { onProgress, name }: { onProgress?: (imported: number) => void; name?: string } = {}) {
+export async function importInto(account: MailAccount, path: string, messages: AsyncIterable<FileMessage>, { onProgress, name }: { onProgress?: (imported: number) => void; name?: string } = {}) {
   const counts = { imported: 0, skipped: 0, failed: 0 }
   const into: Map<string, number> = new Map() // folder → number of messages imported
   let archive: string | undefined
@@ -293,7 +294,7 @@ export async function importInto(account: MailAccount, path: string, messages: A
     // A folder name can't contain the delimiter, which would split it into two folders.
     const clean = (folder: string) => folder.replaceAll(delimiter, ' ').trim() || 'Folder'
     const stem = clean(String(name ?? '').replace(/\.[^.]*$/, '') || 'Imported mail')
-    const folderOf = (m: import('./mailfiles.ts').FileMessage) => {
+    const folderOf = (m: FileMessage) => {
       if (!m.folders) return path
       archive ??= own ? `${path}${delimiter}${stem}` : stem
       return [archive, ...m.folders.map(clean)].join(delimiter)
@@ -381,7 +382,7 @@ export async function setFlag(account: MailAccount, path: string, uids: number[]
  * Moves `messages` ({ uid, messageId }) to the folder with role `to.role`, or to `to.path`; messages moved from Trash or
  * Spam are deleted permanently. Returns what `restore` needs to move them back, or null when they can't come back.
  */
-export async function move(account: MailAccount, path: string, messages: { uid: number; messageId?: string | null }[], to: { role?: string; path?: string }): Promise<import('../api/mail.js').Moved | null> {
+export async function move(account: MailAccount, path: string, messages: { uid: number; messageId?: string | null }[], to: { role?: string; path?: string }): Promise<Moved | null> {
   // On Gmail, Done removes the Inbox label wherever it is done from: moving out of a label's folder would remove that
   // label instead (and out of Starred the star), leaving the mail in the inbox. So the inbox copies are the ones moved,
   // found by their Gmail IDs (or Message-IDs where the cache has none); if there are none, the mail is already done.
@@ -438,7 +439,7 @@ export async function label(account: MailAccount, conversations: { threadId?: st
   await inMailbox(account, all, async (client) => {
     const uids: number[] = []
     for (const { threadId, ids = [] } of conversations) {
-      const byId = ids.filter(Boolean).map((messageId): import('imapflow').SearchObject => {
+      const byId = ids.filter(Boolean).map((messageId): SearchObject => {
         const emailId = gmailIdOf(account, { messageId })
         return emailId ? { emailId } : { header: { 'message-id': messageId } }
       })
@@ -454,7 +455,7 @@ export async function label(account: MailAccount, conversations: { threadId?: st
 }
 
 /** Moves messages back to where `move` took them from; returns their UIDs there as { was, uid }. */
-export async function restore(account: MailAccount, { from, to, messages }: Omit<import('../api/mail.js').Moved, 'accountId'>) {
+export async function restore(account: MailAccount, { from, to, messages }: Omit<Moved, 'accountId'>) {
   // On Gmail archived mail is still in All Mail, so it goes back by regaining its label rather than by leaving All Mail.
   const role = await roleOf(account, to)
   const label = account.kind === 'google' && from === (await folderFor(account, 'all')) && (role === 'inbox' || role === null) ? (role === 'inbox' ? '\\Inbox' : to) : null
@@ -619,7 +620,7 @@ export async function saveToSent(account: MailAccount, raw: Buffer) {
 }
 
 /** Saves a draft to Drafts, replacing its earlier version `previous` ({ folder, uid, uidvalidity }); returns where it is now. */
-export async function saveDraft(account: MailAccount, raw: Buffer, previous?: { folder: string; uid: number | null; uidvalidity?: number | string } | null): Promise<Omit<import('../api/compose.js').Saved, 'accountId'>> {
+export async function saveDraft(account: MailAccount, raw: Buffer, previous?: { folder: string; uid: number | null; uidvalidity?: number | string } | null): Promise<Omit<Saved, 'accountId'>> {
   const folder = await folderFor(account, 'drafts')
   if (!folder) throw noFolder(account, 'drafts')
   let { uid, uidValidity }: { uid?: number; uidValidity?: bigint } =(await (await imap(account)).append(folder, raw, ['\\Draft', '\\Seen'])) || {}
@@ -696,7 +697,7 @@ export async function contacts(account: MailAccount) {
   const cached = contactCache.get(account.id)
   if (cached && cached.at > Date.now() - 15 * 60_000) return cached.people
   const people: Map<string, Contact> = new Map()
-  const count = (person: import('imapflow').MessageAddressObject, weight: number) => {
+  const count = (person: MessageAddressObject, weight: number) => {
     const address = person.address?.toLowerCase()
     if (!address || address === account.email || isRobot(address)) return
     const known = people.get(address) ?? { name: '', address, weight: 0 }
@@ -758,7 +759,7 @@ export function watch(account: MailAccount, onNew: (account: MailAccount, arrive
       client.on('flags', () => onChange?.(account))
       // The highest UID heard of; a connection opened after this one goes down starts from it. New mail is fetched by UID
       // above it, because by fetch time mail that left may have shifted the sequence numbers.
-      const fetchNew = async (fetch: () => Promise<import('imapflow').FetchMessageObject[]>, late: boolean = false) => {
+      const fetchNew = async (fetch: () => Promise<FetchMessageObject[]>, late: boolean = false) => {
         // ImapFlow's result also includes rows the server sent unsolicited (a flag change meanwhile): a UID and flags, no message.
         const found = (await fetch()).filter((m) => m.envelope)
         if (!found.length) return

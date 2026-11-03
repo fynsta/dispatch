@@ -2,11 +2,10 @@
 import { DAY, day } from '../calendar/ical.ts'
 import { parseRule, walls } from '../calendar/recur.ts'
 import { t } from '../words.ts'
-import { data } from './db.ts'
+import { data, type TypedRow } from './db.ts'
 import { dayKey, isDueBy } from './due.ts'
 import { all } from './reading.ts'
-
-export type Task = import('../api/tasks.js').Task
+import type { Task } from '../api/tasks.js'
 
 // --- Reminders
 
@@ -121,7 +120,7 @@ export const nextDue = (due: string | null, rule: string, now = new Date()) => n
  * `typed`, their wall times for TYPED. Null when the rule has run out.
  */
 export function nextOf(done: Task, rule: string) {
-  const typed = (data().prepare('SELECT due, remind FROM typed WHERE task = ?').get(done.id) as import('./db.ts').TypedRow | undefined)
+  const typed = (data().prepare('SELECT due, remind FROM typed WHERE task = ?').get(done.id) as TypedRow | undefined)
   const next = nextRepeat(done.due, rule, new Date(), typed?.due)
   if (!next) return null
   const { due, repeat } = next

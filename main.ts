@@ -1,4 +1,4 @@
-import { app, BrowserWindow, dialog, nativeImage, nativeTheme, safeStorage, session, shell, systemPreferences } from 'electron'
+import { app, BrowserWindow, dialog, nativeImage, nativeTheme, safeStorage, session, shell, systemPreferences, type MediaAccessPermissionRequest, type OpenDialogOptions } from 'electron'
 import { randomUUID } from 'node:crypto'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { homedir, tmpdir } from 'node:os'
@@ -17,6 +17,8 @@ import { trayItem, unreadWords } from './desktop/menubar.ts'
 import { notifier } from './desktop/notify.ts'
 import { pdf, print, printToFolder } from './desktop/print.ts'
 import { appWindows } from './desktop/windows.ts'
+import type { Abilities } from './server/api/desktop.js'
+import type { Senders, ServerEvent } from './server/events.js'
 
 // Headless mode has no window: the backend serves the UI to a browser, for development.
 const headless = process.env.DISPATCH_HEADLESS === '1'
@@ -41,11 +43,10 @@ app.setName('Dispatch')
 if (windows) app.setAppUserModelId('com.fynsta.dispatch')
 const store = !mac && !windows && passwordStore()
 if (store) app.commandLine.appendSwitch('password-store', store)
-export type Abilities = import('./server/api/desktop.js').Abilities
 let origin: string
-let server: import('./server/events.js').Senders & Record<string, any>
+let server: Senders & Record<string, any>
 // A link that launched Dispatch arrives before the server is up; it is opened once the server is ready.
-let launchedBy: import('./server/events.js').ServerEvent | null = null
+let launchedBy: ServerEvent | null = null
 const { notify, withdraw, remind, remindTask, tasksDue, alert } = notifier({ show, server: () => server, open: openFromMail })
 const menu = menuBar({ show, openWindow, zoomBy, updates: () => updates, installCommand })
 
@@ -115,7 +116,7 @@ app.on('before-quit', () => ((quitting = true), tray.quit()))
  * which waits until the page has loaded. A menu command goes to whichever window that is; anything else, such as a
  * clicked link or notification, goes to a whole window, not one showing only a conversation or the calendar.
  */
-function show(event?: import('./server/events.js').ServerEvent | null) {
+function show(event?: ServerEvent | null) {
   const whole = mainWindows().filter((w) => !focused.has(w))
   const candidates = event?.type === 'command' ? mainWindows() : whole
   const window = (foremost && candidates.includes(foremost) ? foremost : candidates[0]) ?? openWindow()
@@ -292,7 +293,7 @@ function openBehind(url: string) {
  * creating a new folder. Resolves to its path, or undefined if the user cancels.
  */
 async function chooseFolder(title: string) {
-  const options: import('electron').OpenDialogOptions = {
+  const options: OpenDialogOptions = {
     title,
     buttonLabel: t('Save'),
     defaultPath: app.getPath('downloads'),
@@ -493,7 +494,7 @@ function hearOnlyHere() {
   const ours = (url: string) => URL.canParse(url) && new URL(url).origin === new URL(origin).origin
   const granted = new Set(['media', 'clipboard-sanitized-write'])
   session.defaultSession.setPermissionRequestHandler((contents, permission, callback, details) => {
-    callback(granted.has(permission) && ours(details.requestingUrl) && (permission !== 'media' || ((details as import('electron').MediaAccessPermissionRequest).mediaTypes ?? []).every((type) => type === 'audio')))
+    callback(granted.has(permission) && ours(details.requestingUrl) && (permission !== 'media' || ((details as MediaAccessPermissionRequest).mediaTypes ?? []).every((type) => type === 'audio')))
   })
   session.defaultSession.setPermissionCheckHandler((contents, permission, requestingOrigin) => granted.has(permission) && ours(requestingOrigin))
 }

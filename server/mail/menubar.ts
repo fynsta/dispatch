@@ -1,5 +1,5 @@
-type Account = import('../accounts/accounts.ts').Account
-type Summary = import('../api/mail.js').Summary
+import type { Account } from '../accounts/accounts.ts'
+import type { Summary } from '../api/mail.js'
 
 const keyOf = (m: Summary) => `${m.accountId}/${m.threadId ?? m.messageId ?? m.uid}`
 

@@ -5,12 +5,16 @@ import * as log from '../log.ts'
 import { dataDir } from '../platform.ts'
 import { lazyStore, openStore } from '../store.ts'
 import { dueAgain, failed, fetched, rounds, workingAgain, type Kind } from '../syncing.ts'
-import { ago, clauses, day } from '../mail/query.ts'
+import { ago, clauses, day, type Token } from '../mail/query.ts'
 import { writtenIn } from '../mail/languages.ts'
-import { feedLinks, iconLinks, isAbout, readable, readArticle, opmlFolders, readFeed, readOpml, textFromHtml, toOpml } from './rss.ts'
+import { feedLinks, iconLinks, isAbout, readable, readArticle, opmlFolders, readFeed, readOpml, textFromHtml, toOpml, type Item } from './rss.ts'
 import type { Loop } from '../scheduler.ts'
 import { t } from '../words.ts'
-import { get, getImage, hostOf } from './fetch.ts'
+import { get, getImage, hostOf, type Failure } from './fetch.ts'
+import type { DatabaseSync } from 'node:sqlite'
+import type { Feed, Imported, Offered } from '../api/feeds.js'
+import type { To } from '../mail/outbox.ts'
+import type { Moved } from '../api/mail.js'
 
 /*
  * Followed feeds and their items, stored in feeds.db in the app data folder. Unlike the mail cache this is the only copy:
@@ -81,11 +85,7 @@ const SCHEMA = `
   CREATE INDEX items_by_feed ON items (feed, forgotten, date DESC, uid DESC);
   ${ITEM_TEXT}
 `
-export type Database = import('node:sqlite').DatabaseSync
-
-export type Feed = import('../api/feeds.js').Feed
-
-export type Item = import('./rss.ts').Item
+export type Database = DatabaseSync
 
 export type FeedRow = { id: string; url: string; title: string; site_url: string | null; etag: string | null; last_modified: string | null; checked: string | null; failures: number; error: string | null; added: string; icon: Uint8Array | null; icon_type: string | null; icon_checked: string | null; folder: string | null; due: string | null; ttl: number | null; gone: number; articles: number }
 
@@ -278,13 +278,13 @@ const folderNames = () => (data().prepare('SELECT name FROM folders').all() as {
  * Follows the feeds an OPML file lists, four at a time, with its titles and folders; feeds already followed are left alone.
  * Returns { added, known, failed: [{ url, title, error }] }.
  */
-export async function importOpml(text: string): Promise<import('../api/feeds.js').Imported> {
+export async function importOpml(text: string): Promise<Imported> {
   const listed = readOpml(text)
   const folderNamesInFile = opmlFolders(text)
   inTransaction(() => folderNamesInFile.forEach(keepFolder))
   const followed = new Set(list().map((f) => f.url))
   const waiting = listed.filter((f) => !followed.has(f.url))
-  const result: import('../api/feeds.js').Imported = { added: 0, known: listed.length - waiting.length, failed: [] }
+  const result: Imported = { added: 0, known: listed.length - waiting.length, failed: [] }
   const work = async () => {
     for (let next = waiting.shift(); next; next = waiting.shift()) {
       try {
@@ -466,7 +466,7 @@ async function feedsAtAddress(address: string) {
 }
 
 /** The feeds `address` offers, as `subscribe` would look for them, each with whether it is followed already. */
-export async function discover(address: string): Promise<import('../api/feeds.js').Offered[]> {
+export async function discover(address: string): Promise<Offered[]> {
   const followed = new Set(list().map((feed) => feed.url))
   return (await feedsAtAddress(address)).map(({ feed, address: url }) => ({ url, title: feed.title, following: followed.has(url) }))
 }
@@ -476,7 +476,7 @@ export async function discover(address: string): Promise<import('../api/feeds.js
  * content (a corrected post) but keeps its date, position and read state. Returns how many new items are unread
  * (`shown`) and how many stored ones changed (`edited`).
  */
-function save(feedId: string, items: import('./rss.ts').Item[], read: (item: import('./rss.ts').Item) => boolean = () => false) {
+function save(feedId: string, items: Item[], read: (item: Item) => boolean = () => false) {
   const db = data()
   const insert = db.prepare(
     `INSERT INTO items (feed, key, title, author, date, link, external, html, text, seen, read_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
@@ -568,7 +568,7 @@ async function fetchFeed(id: string): Promise<Fetched> {
     if (!feed.icon_checked || Date.parse(feed.icon_checked) + ICON_AGAIN <= Date.now()) await findIcon(id, read?.icon)
     return saved
   } catch (caught) {
-    const error = (caught as import('./fetch.ts').Failure)
+    const error = (caught as Failure)
     const gone = error.status === 410
     const message = gone ? t('{host} says the feed is gone. Fetch it by hand to try again.', { host: hostOf(feed.url) }) : error.message
     const dueAt = error.wait ? new Date(Date.now() + Math.min(error.wait, LONGEST)).toISOString() : null
@@ -716,7 +716,7 @@ export function search(path: string, text: string, now = new Date(), most = FOUN
 
 const like = (value: string) => `%${value.replace(/[\\%_]/g, (c) => `\\${c}`)}%`
 
-function term({ key, value, raw }: import('../mail/query.ts').Token, now: Date): Where | null {
+function term({ key, value, raw }: Token, now: Date): Where | null {
   if (!value) return null
   switch (key) {
     case null: {
@@ -855,7 +855,7 @@ function fetchArticle(row: ListedRow) {
         if (more) data().prepare('UPDATE items SET article = ?, text = ?, article_checked = ? WHERE uid = ?').run(article.html, article.text, now, row.uid)
         else data().prepare('UPDATE items SET article_checked = ? WHERE uid = ?').run(now, row.uid)
       } catch (caught) {
-        const error = (caught as import('./fetch.ts').Failure)
+        const error = (caught as Failure)
         log.warn('feeds: could not fetch an article', { feed: row.feed, error })
         if (!error.unreachable) data().prepare('UPDATE items SET article_checked = ? WHERE uid = ?').run(new Date().toISOString(), row.uid)
       } finally {
@@ -882,7 +882,7 @@ export function setFlag(uids: (number | string)[], flag: string, value: boolean,
  * Deletes items; the only move feeds support, since Starred and Unread are views and not folders. Returns the undo data
  * in the shape of `mail.move`; item UIDs do not change.
  */
-export function move(path: string, items: { uid: number; messageId?: string | null }[], to: import('../mail/outbox.ts').To): import('../api/mail.js').Moved {
+export function move(path: string, items: { uid: number; messageId?: string | null }[], to: To): Moved {
   if (to.role !== 'trash') throw new Error(t('Feed items can only be marked read or deleted.'))
   const update = data().prepare('UPDATE items SET forgotten = 1 WHERE uid = ?')
   inTransaction(() => items.forEach((item) => update.run(Number(item.uid))))
@@ -890,7 +890,7 @@ export function move(path: string, items: { uid: number; messageId?: string | nu
 }
 
 /** Undoes `move`. */
-export function restore({ messages }: import('../api/mail.js').Moved) {
+export function restore({ messages }: Moved) {
   const update = data().prepare('UPDATE items SET forgotten = 0 WHERE uid = ?')
   inTransaction(() => messages.forEach((m) => update.run(Number(m.was))))
   return messages.map((m) => ({ was: m.was, uid: m.was }))

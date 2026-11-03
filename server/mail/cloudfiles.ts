@@ -12,6 +12,8 @@ import * as log from '../log.ts'
 import { accessToken, GOOGLE_UPLOAD_SCOPE, hasScope } from '../accounts/oauth.ts'
 import { refusal } from '../refusal.ts'
 import { phrase, t } from '../words.ts'
+import type { Account } from '../accounts/accounts.ts'
+import type { Shared } from '../api/compose.js'
 
 const FOLDER = 'Dispatch'
 const DRIVE = 'https://www.googleapis.com/drive/v3/'
@@ -21,8 +23,6 @@ export const PIECE = 320 * 1024 * 32
 
 const NO_DRIVE = phrase('Google hasn’t allowed Dispatch to put files in this account’s Drive.')
 const NO_ONEDRIVE = phrase('Microsoft hasn’t allowed Dispatch to put files in this account’s OneDrive.')
-
-export type Account = import('../accounts/accounts.ts').Account
 
 export type File = { filename: string; contentType: string; content: Buffer<ArrayBuffer> }
 
@@ -39,7 +39,7 @@ const scopeShort = (error: Refused) =>
   (error.body?.error?.details ?? error.body?.error?.errors ?? []).some((d: { reason?: string }) => ['ACCESS_TOKEN_SCOPE_INSUFFICIENT', 'insufficientPermissions'].includes(d.reason ?? ''))
 
 /** Uploads to Drive, into the Dispatch folder (created if missing; the drive.file scope lets Dispatch find its own folder again). */
-async function toDrive(account: Account, { filename, contentType, content }: File): Promise<import('../api/compose.js').Shared> {
+async function toDrive(account: Account, { filename, contentType, content }: File): Promise<Shared> {
   if (!(await hasScope(account, GOOGLE_UPLOAD_SCOPE))) throw needsAccess('google', NO_DRIVE, 'uploads')
   const token = await accessToken(account)
   const ask = (path: string, init: RequestInit = {}) =>
@@ -60,7 +60,7 @@ async function toDrive(account: Account, { filename, contentType, content }: Fil
     if (!started.ok) await answered(started, 'Drive')
     const file = await ask((started.headers.get('location') as string), { method: 'PUT', headers: { 'content-type': contentType }, body: content })
     const share = (permission: Record<string, string>) => ask(`files/${file.id}/permissions?fields=id`, { method: 'POST', body: JSON.stringify({ role: 'reader', ...permission }) })
-    let scope: import('../api/compose.js').Shared['scope'] = 'anyone'
+    let scope: Shared['scope'] = 'anyone'
     try {
       await share({ type: 'anyone' })
     } catch (error) {
@@ -78,7 +78,7 @@ async function toDrive(account: Account, { filename, contentType, content }: Fil
 }
 
 /** Uploads to OneDrive's Dispatch folder (the path creates it if missing); a name clash gets a renamed file. */
-async function toOneDrive(account: Account, { filename, content }: File): Promise<import('../api/compose.js').Shared> {
+async function toOneDrive(account: Account, { filename, content }: File): Promise<Shared> {
   const token = await graphToken(account, UPLOAD_SCOPE, () => needsAccess('microsoft', NO_ONEDRIVE, 'uploads'))
   const ask = (path: string, body: unknown) =>
     fetch(`${GRAPH}${path}`, { method: 'POST', headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' }, body: JSON.stringify(body) }).then((r) =>

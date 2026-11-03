@@ -2,6 +2,7 @@ import { TextWriter, Uint8ArrayReader, ZipReader } from '@zip.js/zip.js'
 import { wallIn } from '../calendar/ical.ts'
 import { BEFORE } from './bookings.ts'
 import { airports } from './itineraries.ts'
+import type { Found } from './flights.ts'
 
 /*
  * Finds the flights that boarding passes attached to a message are for. These are Apple Wallet .pkpass files, ZIPs whose
@@ -34,7 +35,7 @@ async function passJson(content: Uint8Array) {
 }
 
 /** The flights a pass.json is for, in the form flights.ts reads them, for a message sent at `sent`; [] when none. */
-export function fromPass(pass: any, sent: Date | string | number): import('./flights.ts').Found[] {
+export function fromPass(pass: any, sent: Date | string | number): Found[] {
   if (!pass || typeof pass !== 'object' || !pass.boardingPass) return []
   const tagged = fromSemantics(pass.semantics ?? {})
   if (tagged) return [tagged]
@@ -86,7 +87,7 @@ function local(value: unknown, code: string) {
 export function fromBcbp(message: string, sent: Date | string | number) {
   const header = /^M([1-4])/.exec(message)
   if (!header) return []
-  const legs: import('./flights.ts').Found[] = []
+  const legs: Found[] = []
   let at = 23
   for (let leg = 0; leg < +header[1]; leg++) {
     const field = message.slice(at, at + 37)

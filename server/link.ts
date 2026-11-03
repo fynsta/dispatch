@@ -4,8 +4,8 @@ import { linkId } from './calendar/booking.ts'
 import * as calendars from './calendar/calendars.ts'
 import { calendarChoices } from './calendar/choices.ts'
 import { getSecret, hasSecret, removeSecret, setSecret } from './secrets.ts'
-import { jobs, saveJobs } from './mail/schedule.ts'
-import { listAccounts } from './accounts/accounts.ts'
+import { jobs, saveJobs, type Job } from './mail/schedule.ts'
+import { listAccounts, type Account } from './accounts/accounts.ts'
 import { localRules } from './mail/rules.ts'
 import { muted } from './mail/mute.ts'
 import { oauthClients } from './accounts/oauth.ts'
@@ -17,6 +17,8 @@ import { during } from './stalls.ts'
 import * as scheduler from './scheduler.ts'
 import { computer } from './system.ts'
 import { t } from './words.ts'
+import type { Broadcast, ServerEvent } from './events.js'
+import type { BookingHanded, ServerState } from './api/link.js'
 
 /*
  * Links this Mac to the user's own Dispatch server (standalone.ts, in Docker), which stays awake while the Mac sleeps.
@@ -42,13 +44,11 @@ const EVERY = 20_000
 // What this Mac last handed the server, as hashes ({ accounts: { [id]: hash }, oauth, muted, rules, … }), so only
 // changes are sent again.
 type Handed = { accounts?: Record<string, string>; oauth?: string; muted?: string; rules?: string; calendars?: string; booking?: string }
-type Job = import('./mail/schedule.ts').Job
-type Account = import('./accounts/accounts.ts').Account
 
 const handedOver = (): Handed => readData('link.json', {})
 const saveHandedOver = (state: Handed) => writeData('link.json', state)
 
-let emit: import('./events.js').Broadcast = () => {}
+let emit: Broadcast = () => {}
 let timer: scheduler.Loop | null = null
 let ticking: Promise<unknown> | null = null
 let again = false
@@ -184,7 +184,7 @@ export function bookingDefaults() {
 }
 
 /** What the server receives of Settings → Booking: settings with defaults and this Mac's time zone, the link and the address. */
-function bookingHanded(): import('./api/link.js').BookingHanded {
+function bookingHanded(): BookingHanded {
   if (!bookable()) return { settings: null }
   const { settings: own = {}, personal } = bookingSettings()
   const zone = Intl.DateTimeFormat().resolvedOptions().timeZone
@@ -282,7 +282,7 @@ export async function unlink({ anyway = false } = {}) {
 }
 
 /** For Settings: the server, whether it answers, and how much still waits on this Mac. */
-export function status(): import('./api/link.js').ServerState {
+export function status(): ServerState {
   if (!linked()) return { linked: false }
   const server = settings().server as { url: string; public?: string }
   return {
@@ -319,7 +319,7 @@ export function forget(accountId: string, folder: string, items: { uid?: number 
 }
 
 /** Starts handing over every 20 seconds and whenever `soon` is called; `onEvent` receives the server's news. */
-export function start(onEvent: import('./events.js').Broadcast) {
+export function start(onEvent: Broadcast) {
   emit = onEvent
   timer?.stop()
   timer = scheduler.every(EVERY, () => tick())
@@ -464,7 +464,7 @@ function stopListening() {
   events = null
 }
 
-function heard(event: import('./events.js').ServerEvent) {
+function heard(event: ServerEvent) {
   log.recovered('link-events')
   if (event.type === 'scheduled') return fetchJobs().catch(() => {})
   if (event.type === 'notice') emit(event)

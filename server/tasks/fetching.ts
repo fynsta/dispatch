@@ -4,14 +4,10 @@ import { listAccounts } from '../accounts/accounts.ts'
 import * as caldav from '../calendar/caldav.ts'
 import { calendarOf, readTodo } from '../calendar/ical.ts'
 import { applyChanges, fetched, fetchInto, keepRows, listEach } from '../syncing.ts'
-import { LISTS, LOCAL, data, dropList, forget, inTransaction, listRow, waitsFor } from './db.ts'
-import { SOURCES, accountOf, kindOf, remindersAccount } from './sources.ts'
-
-export type ListRow = import('./db.ts').ListRow
-export type TaskRow = import('./db.ts').TaskRow
-export type ResourceRow = import('./db.ts').ResourceRow
-export type FoundTask = import('./sources.ts').FoundTask
-export type Resource = import('../calendar/copy.ts').Resource
+import { LISTS, LOCAL, data, dropList, forget, inTransaction, listRow, waitsFor, type ListRow, type ResourceRow, type TaskRow } from './db.ts'
+import { SOURCES, accountOf, kindOf, remindersAccount, type Changes, type FoundFile, type FoundList, type FoundTask } from './sources.ts'
+import type { Resource } from '../calendar/copy.ts'
+import type { Synced } from '../calendar/caldav.ts'
 
 const hash = (text: string) => createHash('sha1').update(text).digest('hex').slice(0, 16)
 const listIdFor = (source: string, remote: string) => `${source}:${hash(remote)}`
@@ -19,7 +15,7 @@ const listIdFor = (source: string, remote: string) => `${source}:${hash(remote)}
 export const taskIdFor = (list: string, uid: string) => `t${hash(`${list}\n${uid}`)}`
 
 /** Upserts a row per list the account has and drops the rest; returns whether any list was added or removed. */
-function ensureRows(source: string, found: import('./sources.ts').FoundList[]) {
+function ensureRows(source: string, found: FoundList[]) {
   const { gone, came } = inTransaction((db) => keepRows(db, LISTS, source, found, (list) => listIdFor(source, list.remote)))
   gone.forEach(dropList)
   return gone.length > 0 || came
@@ -51,7 +47,7 @@ export function unstore(list: Pick<ListRow, 'id'>, href: string) {
 }
 
 /** Applies a CalDAV sync result to a list: resources, their tasks and the new sync cursor. */
-function apply(list: ListRow, { cursor, ...changes }: import('../calendar/caldav.ts').Changes) {
+function apply(list: ListRow, { cursor, ...changes }: caldav.Changes) {
   return inTransaction((db) => {
     const changed = applyChanges(changes, {
       had: (db.prepare('SELECT href FROM resources WHERE list = ?').all(list.id) as Pick<ResourceRow, 'href'>[]).map((r) => r.href),
@@ -101,7 +97,7 @@ export function store(list: Pick<ListRow, 'id'>, { href, etag, ics }: Resource) 
 }
 
 /** Replaces a task's files with the ones the source reports; `content` is base64 when present. */
-export function setFiles(task: string, found: import('./sources.ts').FoundFile[]) {
+export function setFiles(task: string, found: FoundFile[]) {
   data().prepare('DELETE FROM files WHERE task = ?').run(task)
   for (const file of found) {
     data().prepare('INSERT OR REPLACE INTO files (id, task, remote, name, type, size, content) VALUES (?, ?, ?, ?, ?, ?, ?)').run(
@@ -117,7 +113,7 @@ export function setFiles(task: string, found: import('./sources.ts').FoundFile[]
 }
 
 /** Applies a Google or Microsoft sync result to a list, replacing each task and, where given, its steps. */
-function applyTasks(list: ListRow, { cursor, all, changed, removed = [] }: import('./sources.ts').Changes) {
+function applyTasks(list: ListRow, { cursor, all, changed, removed = [] }: Changes) {
   const idOf = (remote: string) => taskIdFor(list.id, remote)
   return inTransaction((db) => {
     const drop = (id: string) => {
@@ -169,11 +165,11 @@ export async function refresh(id: string) {
   if (!list || !account || waitsFor(list.source)) return false
   const etags = () => Object.fromEntries((data().prepare('SELECT href, etag FROM resources WHERE list = ?').all(id) as Pick<ResourceRow, 'href' | 'etag'>[]).map((r) => [r.href, r.etag]))
   return fetchInto(data, LISTS, id, {
-    changes: (): Promise<import('../calendar/caldav.ts').Changes | import('./sources.ts').Changes> =>
-      kind === 'caldav' ? caldav.changes((account as import('./sources.ts').Account), ({ ...list, etags: etags() } as import('../calendar/caldav.ts').Synced)) : SOURCES[kind].changes(account, list),
+    changes: (): Promise<caldav.Changes | Changes> =>
+      kind === 'caldav' ? caldav.changes((account as caldav.CalendarAccount), ({ ...list, etags: etags() } as Synced)) : SOURCES[kind].changes(account, list),
     // A change was queued during the fetch; skip applying and fetch again after it is sent.
     held: () => waitsFor(list.source),
-    apply: (changes) => (kind === 'caldav' ? apply(list, (changes as import('../calendar/caldav.ts').Changes)) : applyTasks(list, (changes as import('./sources.ts').Changes))),
+    apply: (changes) => (kind === 'caldav' ? apply(list, (changes as caldav.Changes)) : applyTasks(list, (changes as Changes))),
     // On 404/410 the list may have been deleted remotely: rediscover, and drop it if it is gone. Otherwise record the error on the list.
     gone: async () => (await discover(list.source)) && !listRow(id),
   })

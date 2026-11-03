@@ -6,6 +6,7 @@
 import { createHash } from 'node:crypto'
 import { windowsZones } from './data/windows-zones.js'
 import { ruleOfParts, ruleParts } from './rrule.ts'
+import type { EventFile } from '../api/calendar.js'
 
 const DAYS = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA']
 export const DAY = 86_400_000
@@ -205,8 +206,6 @@ export const filesOf = (event: Component): EventFile[] =>
   event.lines
     .filter(linksFile)
     .map((l) => ({ name: l.params.FILENAME || l.params['X-FILENAME'] || nameOfLink(l.value), url: l.value, type: l.params.FMTTYPE || null }))
-
-export type EventFile = import('../api/calendar.js').EventFile
 
 export const attachLine = ({ name, url, type }: { name?: string | null; url: string; type?: string | null }) => `ATTACH;FILENAME="${(name || nameOfLink(url)).replace(/"/g, "'")}"${type ? `;FMTTYPE=${type}` : ''}:${url}`
 

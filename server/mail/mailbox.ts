@@ -3,7 +3,7 @@ import { domainOf, isAddress, organisationOf } from './addresses.ts'
 import { onForget } from '../forget.ts'
 import { localRules, saveLocalRules } from './rules.ts'
 import { settings, updateSettings } from '../settings.ts'
-import { forgetGraphFolders, gmail, graph, graphFolders } from '../accounts/apis.ts'
+import { forgetGraphFolders, gmail, graph, graphFolders, type GraphFolders } from '../accounts/apis.ts'
 import { htmlToMarkdown, htmlToText, markdownToHtml } from './format.ts'
 import { identities } from '../accounts/identities.ts'
 import * as log from '../log.ts'
@@ -11,6 +11,8 @@ import * as mail from './mail.ts'
 import * as sieve from './sieve.ts'
 import { t } from '../words.ts'
 import { foldKey } from './foldernames.ts'
+import type { Audience, AutoReply, AutoReplyState, Filter, Filters, FilterThen, FilterWhen, Keeper } from '../api/mail.js'
+import type { Account } from '../accounts/accounts.ts'
 
 /*
  * Mailbox settings stored with the account's mail on the host, so they work while Dispatch is closed and in every other app:
@@ -29,18 +31,11 @@ import { foldKey } from './foldernames.ts'
  */
 
 /** A filter as stored on the host: the user's, or the blocked-senders filter, which sends mail to `spam` and is named BLOCK_NAME where hosts name filters. */
-export type Rule = import('../api/mail.js').Filter & { when: { senders?: string[] }; then: { spam?: boolean }; name?: string }
-export type Account = import('../accounts/accounts.ts').Account
+export type Rule = Filter & { when: { senders?: string[] }; then: { spam?: boolean }; name?: string }
 
-export type AutoReply = import('../api/mail.js').AutoReply
+export type ReplyCan = Omit<NonNullable<AutoReplyState>, 'value' | 'where'> & { where: Exclude<Keeper, 'dispatch'> }
 
-export type Audience = import('../api/mail.js').Audience
-
-export type Keeper = import('../api/mail.js').Keeper
-
-export type ReplyCan = Omit<NonNullable<import('../api/mail.js').AutoReplyState>, 'value' | 'where'> & { where: Exclude<Keeper, 'dispatch'> }
-
-export type FilterCan = Omit<import('../api/mail.js').Filters, 'rules' | 'foreign'>
+export type FilterCan = Omit<Filters, 'rules' | 'foreign'>
 
 export type Listed = { rules: Rule[]; foreign: { id: string; description: string }[] }
 
@@ -48,8 +43,8 @@ export type NewRule = Omit<Rule, 'id'>
 
 export type Keeping = { list: (account: Account) => Promise<Listed>; save: (account: Account, rule: NewRule, id?: string | null) => Promise<string>; remove: (account: Account, id: string) => Promise<unknown> }
 
-const WHEN: (keyof import('../api/mail.js').FilterWhen)[] = ['from', 'to', 'subject', 'words', 'attachment']
-const THEN: (keyof import('../api/mail.js').FilterThen)[] = ['folder', 'archive', 'read', 'star', 'trash']
+const WHEN: (keyof FilterWhen)[] = ['from', 'to', 'subject', 'words', 'attachment']
+const THEN: (keyof FilterThen)[] = ['folder', 'archive', 'read', 'star', 'trash']
 const LABELS_TTL = 10 * 60_000
 const SCRIPT = 'dispatch'
 // Gmail's auto-reply answers each sender at most once in four days; the Sieve auto-reply matches that.
@@ -61,7 +56,7 @@ const REPLY_DAYS = 4
  */
 export async function capabilities(account: Account): Promise<{ autoReply: ReplyCan | null; filters: FilterCan }> {
   if (account.kind === 'google') {
-    const audiences: import('../api/mail.js').Audience[] = ['all', 'contacts']
+    const audiences: Audience[] = ['all', 'contacts']
     if (organisationOf(account.email)) audiences.push('organisation')
     return { autoReply: { where: 'google', audiences, schedule: true }, filters: { where: 'google', when: WHEN, then: THEN } }
   }
@@ -86,7 +81,7 @@ export async function capabilities(account: Account): Promise<{ autoReply: Reply
 // ——— Auto-reply ———
 
 /** The account's auto-reply from its host plus the host's capabilities ({ ...capabilities.autoReply, value }), or null. */
-export async function autoReply(account: Account): Promise<import('../api/mail.js').AutoReplyState> {
+export async function autoReply(account: Account): Promise<AutoReplyState> {
   const can = (await capabilities(account)).autoReply
   if (!can) return null
   const value = await { google: gmailVacation, microsoft: graphReplies, sieve: sieveVacation }[can.where](account)
@@ -438,7 +433,7 @@ async function graphRules(account: Account): Promise<Listed> {
 /** An Outlook rule as Graph returns it; its condition and action values have many different shapes. */
 export type GraphRule = { id: string; displayName?: string; sequence?: number; conditions?: Record<string, any>; actions?: Record<string, any>; exceptions?: Record<string, unknown>; isEnabled?: boolean }
 
-function fromGraph({ id, conditions = {}, actions = {}, exceptions, isEnabled }: GraphRule, folders: import('../accounts/apis.ts').GraphFolders) {
+function fromGraph({ id, conditions = {}, actions = {}, exceptions, isEnabled }: GraphRule, folders: GraphFolders) {
   const KNOWN: Record<string, 'from' | 'to' | 'subject' | 'words'> = { senderContains: 'from', recipientContains: 'to', subjectContains: 'subject', bodyOrSubjectContains: 'words' }
   const one = (v: unknown) => Array.isArray(v) && v.length === 1
   if (exceptions && Object.values(exceptions).some((v) => v != null && !(Array.isArray(v) && !v.length))) return null

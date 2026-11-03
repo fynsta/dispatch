@@ -2,6 +2,9 @@ import { createHash } from 'node:crypto'
 import * as cache from '../mail/cache.ts'
 import { isDay } from '../calendar/ical.ts'
 import { MESSAGE_LIMIT, ownOf } from '../mail/own.ts'
+import type { Person, Summary } from '../api/mail.js'
+import type { MessageOptions } from '../mail/sources.ts'
+import type { TaskSuggestion } from '../api/ai.js'
 
 /*
  * Summaries (⌘J while reading): a three-line summary of a conversation (topic, status, what is asked of the user), or an
@@ -12,20 +15,19 @@ import { MESSAGE_LIMIT, ownOf } from '../mail/own.ts'
 // Character limit for a whole conversation; a longer conversation keeps its newest messages.
 const CONVERSATION_LIMIT = 120_000
 
-export type Person = import('../api/mail.js').Person
 export type Me = { name?: string; email: string }
 /** A message as sent to the model. */
 export type Read = { from: Person; to?: Person[]; date: string; text: string }
 
 /** A message's own text without quoted earlier messages, from the mail cache or else fetched from the source without marking it read. */
-export async function textOf(source: { message: (path: string, uid: number, options: import('../mail/sources.ts').MessageOptions) => Promise<{ subject?: string; html?: string | null; text?: string | null }> }, { accountId, folder, uid }: { accountId: string; folder: string; uid: number }, limit = MESSAGE_LIMIT) {
+export async function textOf(source: { message: (path: string, uid: number, options: MessageOptions) => Promise<{ subject?: string; html?: string | null; text?: string | null }> }, { accountId, folder, uid }: { accountId: string; folder: string; uid: number }, limit = MESSAGE_LIMIT) {
   const kept = cache.kept(accountId, folder, Number(uid))
   if (kept?.html || kept?.body) return ownOf({ html: kept.html, text: kept.body, subject: kept.subject }, limit)
   return ownOf(await source.message(folder, uid, { peek: true }), limit)
 }
 
 /** The cache key of a conversation: a hash of its messages' Message-IDs, or folder:UID where a message has none. */
-export function keyOf(messages: Pick<import('../api/mail.js').Summary, 'messageId' | 'folder' | 'uid'>[]) {
+export function keyOf(messages: Pick<Summary, 'messageId' | 'folder' | 'uid'>[]) {
   const ids = messages.map((m) => m.messageId ?? `${m.folder}:${m.uid}`).sort()
   return createHash('sha256').update(ids.join('\n')).digest('hex').slice(0, 32)
 }
@@ -130,7 +132,7 @@ function arrayIn(text: string): any[] | null {
 }
 
 /** The validated { title, due } tasks in a model's answer; malformed entries are dropped. */
-export function tasksIn(text: unknown): import('../api/ai.js').TaskSuggestion[] {
+export function tasksIn(text: unknown): TaskSuggestion[] {
   const list = arrayIn(String(text))
   if (!list) return []
   return list

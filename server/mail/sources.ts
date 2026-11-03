@@ -1,5 +1,5 @@
 import libmime from 'libmime'
-import { answers } from '../calendar/answers.ts'
+import { answers, type Answer } from '../calendar/answers.ts'
 import { getAccount, listAccounts } from '../accounts/accounts.ts'
 import { settings } from '../settings.ts'
 import * as cache from './cache.ts'
@@ -44,6 +44,13 @@ import * as reach from '../reach.ts'
 import * as sync from './sync.ts'
 import * as log from '../log.ts'
 import { t } from '../words.ts'
+import type { MailAccount } from './imap.ts'
+import type { Conversation, Item, Message, Moved, Person, Summary } from '../api/mail.js'
+import type { Split } from './splits.ts'
+import type { Parsed } from './messages.ts'
+import type { Invite, Rsvp } from '../api/calendar.js'
+import type { To } from './outbox.ts'
+import type { AddressObject, Attachment } from 'mailparser'
 
 /** The people named in an address header: a group (`Board: anna@x, ben@x;`) expands to its members, and `undisclosed-recipients:;` to nobody. */
 const people = (field: Field) => mailboxes(field).flatMap((v) => v.group ?? [v])
@@ -74,18 +81,10 @@ function checked<T, N>(what: string, check: () => T, none: N): T | N {
  * setFlag(path, uids, 'seen' | 'starred', value), move(path, items, to), restore(move), unread() }.
  */
 
-type MailAccount = import('./imap.ts').MailAccount
-type Conversation = import('../api/mail.js').Conversation
-type Split = import('./splits.ts').Split
-type Parsed = import('./messages.ts').Parsed
 type Bounce = Awaited<ReturnType<typeof bounceOf>>
-type Rsvp = import('../api/calendar.js').Rsvp
-type Answer = import('../calendar/answers.ts').Answer
 type ConversationOf = { threadId?: string | null; ids?: string[] }
-type Moved = import('../api/mail.js').Moved
 type Moving = { uid: number; messageId?: string | null }
-type To = import('./outbox.ts').To
-type Field = import('mailparser').AddressObject | import('mailparser').AddressObject[] | undefined
+type Field = AddressObject | AddressObject[] | undefined
 
 export type MessageOptions ={ peek?: boolean; whole?: boolean; writtenTo?: () => Set<string> }
 
@@ -139,7 +138,7 @@ export const BOOKED = ['flights', 'hotels', ...(Object.keys(READERS) as (keyof t
  * is a function mapping a conversation to the folders to search instead. Where the server can't say, only the items count.
  */
 export async function restOf(threads: Conversation[], only = (t: Conversation) => t.items.map((i) => i.folder)) {
-  const found: import('../api/mail.js').Item[] = []
+  const found: Item[] = []
   for (const thread of threads) {
     const known = new Set(thread.items.map((i) => `${i.accountId}\n${i.folder}\n${i.uid}`))
     for (const folder of new Set(only(thread))) {
@@ -194,7 +193,7 @@ function mailSource(account: MailAccount) {
       return mail.page(account, path, at, oldest, size)
     },
     search: (path: string, q: string, deep?: boolean, at?: string | null, most?: number) => find(account, path, q, deep, at, most),    // `writtenTo()` returns the people the user has written to, which helps judge mail that may not be from whom it claims.
-    async message(path: string, uid: number | string, { peek, writtenTo = () => new Set<string>() }: MessageOptions = {}): Promise<import('../api/mail.js').Message> {
+    async message(path: string, uid: number | string, { peek, writtenTo = () => new Set<string>() }: MessageOptions = {}): Promise<Message> {
       let parsed: Parsed
       try {
         // A placeholder for a message moved offline has no server UID yet. While the server is down, a message whose raw
@@ -303,7 +302,7 @@ function mailSource(account: MailAccount) {
         })
       const language = checked('its language', () => writtenIn(ownOf(parsed)), undefined)
       const list = listOf((parsed.headerLines ?? []).map((l) => l.line).join('\n'))
-      const from: import('../api/mail.js').Person = people(parsed.from)[0] ?? {}
+      const from: Person = people(parsed.from)[0] ?? {}
       // Who actually sent it on behalf of the From address, e.g. a shared mailbox member (Sender header).
       const onBehalf = people(parsed.headers.get('sender') as Field)[0]
       const by =
@@ -403,7 +402,7 @@ const feedSource = {
     return feeds.page(path, at, oldest)
   },
   search: async (path: string, q: string, deep?: boolean, at?: string | null, most?: number) => ({ messages: feeds.search(path, q, undefined, most), deeper: undefined }),
-  message: async (path: string, uid: number | string, { peek, whole }: MessageOptions = {}): Promise<import('../api/mail.js').Message> => feeds.message(uid, { peek, whole }),
+  message: async (path: string, uid: number | string, { peek, whole }: MessageOptions = {}): Promise<Message> => feeds.message(uid, { peek, whole }),
   // Each feed item is its own conversation.
   conversation: async () => [],
   inFolder: async () => [],
@@ -489,7 +488,7 @@ function kept(account: MailAccount, path: string, at: string | number | null | u
  * find words in older mail. Paged from `at`, the previous page's cursor (`cache:` plus the last message shown, or the
  * server's, see `mail.searchPage`); at most `most` per page if given.
  */
-async function find(account: MailAccount, path: string, q: string, deep?: boolean, at?: string | null, most?: number): Promise<{ messages: import('../api/mail.js').Summary[]; next: string | null; left: number; deeper?: boolean }> {
+async function find(account: MailAccount, path: string, q: string, deep?: boolean, at?: string | null, most?: number): Promise<{ messages: Summary[]; next: string | null; left: number; deeper?: boolean }> {
   // `me` (from:me) means any of the account's addresses.
   const own = tokens(q).some((t) => t.key && t.value.toLowerCase() === 'me')
     ? (await identities(account)).map((i) => i.email)
@@ -537,7 +536,7 @@ const isAnswer = (a: unknown): a is Rsvp => ANSWERED.includes(a as string)
  * does when a meeting moved) unless they answered here since and the calendar hasn't caught up; else the answer given
  * here, else the invitation's own. Its `uid` is the one the account's calendars use.
  */
-export function inviteOf(account: MailAccount, parsed: Pick<Parsed, 'attachments' | 'from'>): import('../api/calendar.js').Invite | null {
+export function inviteOf(account: MailAccount, parsed: Pick<Parsed, 'attachments' | 'from'>): Invite | null {
   const ics = inviteText(parsed.attachments)
   const read = ics && readInvite(ics)
   if (!read) return null
@@ -568,7 +567,7 @@ const OUTLOOK_MEETING = /https:\/\/outlook\.(office365|office|live)\.com\/owa\/\
  * subject or Thread-Topic) and its organizer, the sender. Null for other mail. It is looked up separately from the
  * message because the calendar may learn of the meeting only after the mail arrives.
  */
-export function meetingAsk(parsed: Pick<Parsed, 'text' | 'from' | 'subject' | 'headers' | 'messageId'>, invite: import('../api/calendar.js').Invite | null) {
+export function meetingAsk(parsed: Pick<Parsed, 'text' | 'from' | 'subject' | 'headers' | 'messageId'>, invite: Invite | null) {
   if (invite) return invite.cancelled ? { uid: invite.uid, start: invite.start } : null
   if (!OUTLOOK_MEETING.test(parsed.text ?? '')) return null
   const from = mailboxes(parsed.from)[0]
@@ -590,7 +589,7 @@ export function meetingAsk(parsed: Pick<Parsed, 'text' | 'from' | 'subject' | 'h
  * message even if the meeting is gone, see meetingmail.ts), and the calendar is asked only for the occurrence; where
  * Exchange can't say, a Microsoft message with an ID is not matched by guesswork.
  */
-export async function meetingIn(account: MailAccount, { uid, start, subject, topic, organizer, name, messageId }: import('../api/mail.js').Message['meeting'] = {}): Promise<import('../api/calendar.js').Invite | null> {
+export async function meetingIn(account: MailAccount, { uid, start, subject, topic, organizer, name, messageId }: Message['meeting'] = {}): Promise<Invite | null> {
   if (uid) return fromCalendar(calendars.cancelledIn(account.id, { uid, start }), topic)
   const meeting = account.kind === 'microsoft' && messageId ? await meetingOf(account, messageId) : null
   if (!meeting) return account.kind === 'microsoft' && messageId ? null : fromCalendar(calendars.cancelledIn(account.id, { titles: [subject, topic].filter((t) => t !== undefined), organizer }), topic)
@@ -645,7 +644,7 @@ export async function firstFound<T>(accounts: MailAccount[], query: string, read
  * The inbox mail that cancels event `id`: among the newest from its organizer naming it, in the account whose calendar
  * holds it. Only works while the calendar still holds the cancelled event.
  */
-export async function callingOff(id: string): Promise<import('../api/mail.js').Item | null> {
+export async function callingOff(id: string): Promise<Item | null> {
   const event = calendars.event(id)
   const organizer = event?.cancelled && event.organizer?.address
   const account = organizer && listAccounts().find((a: MailAccount) => a.id === calendars.accountIdOf(event.calendar))
@@ -753,7 +752,7 @@ export function filesOf(parsed: Pick<Parsed, 'attachments'>, invite: unknown, bo
 }
 
 /** A name for an attachment that has none: an attached message uses its subject (as an .eml file); others use their part position. */
-export function attachmentName(a: Pick<import('mailparser').Attachment, 'filename' | 'contentType' | 'content'>, index: number) {
+export function attachmentName(a: Pick<Attachment, 'filename' | 'contentType' | 'content'>, index: number) {
   if (a.filename) return a.filename
   if (/^message\/rfc822$/i.test(a.contentType) && a.content) {
     const subject = headerIn(headOf(a.content.toString('utf8')), 'subject')

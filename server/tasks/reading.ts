@@ -1,20 +1,17 @@
 // Reads task lists and tasks in the shape the UI receives.
 import { listAccounts } from '../accounts/accounts.ts'
-import { LOCAL, data } from './db.ts'
+import { LOCAL, data, type FileRow, type ListRow, type TaskRow } from './db.ts'
 import { REMINDERS, SOURCES, kindOf } from './sources.ts'
 import { current, waitsUnreached } from './waiting.ts'
+import type { Task, TaskFile, TaskList } from '../api/tasks.js'
 
 // Tasks done longer ago than this are kept but not listed.
 const DONE_SHOWN = 30 * 86_400_000
 // Features of a list with no source limits (local and CalDAV lists).
 const ALL = { time: true, important: true, steps: true, reminder: true, repeat: true, files: true }
 
-export type TaskList = import('../api/tasks.js').TaskList
-export type TaskFile = import('../api/tasks.js').TaskFile
-export type ListRow = import('./db.ts').ListRow
-export type FileRow = import('./db.ts').FileRow
 /** A task row joined with its source-mail link (`links`) and manual position, where they exist. */
-export type TaskRead = import('./db.ts').TaskRow & { message_id: string | null; account: string | null; subject: string | null; sender: string | null; date: string | null; address: string | null; position: number | null }
+export type TaskRead = TaskRow & { message_id: string | null; account: string | null; subject: string | null; sender: string | null; date: string | null; address: string | null; position: number | null }
 
 /**
  * All task lists, ordered by account, then Reminders, then local lists (the first local list first); by name within
@@ -50,7 +47,7 @@ export function lists(): TaskList[] {
 /** The default list for new tasks: the first local list. */
 export const firstList = () => lists().find((l) => l.source === LOCAL)?.id ?? null
 
-const shape = (row: TaskRead, files: TaskFile[] = []): import('../api/tasks.js').Task => ({
+const shape = (row: TaskRead, files: TaskFile[] = []): Task => ({
   id: row.id,
   list: row.list,
   title: row.title,

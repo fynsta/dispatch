@@ -3,10 +3,12 @@ import * as log from '../log.ts'
 import * as voice from '../voice/voice.ts'
 import * as whisper from '../voice/whisper.ts'
 import { t } from '../words.ts'
-import { failsWith, linesOf } from './shared.ts'
+import { failsWith, linesOf, type Context } from './shared.ts'
+import type { App, Routes } from '../api/voice.js'
+import type { Handler } from '../api/routes.js'
 
 /** Routes for dictation: settings, engines and models, and listening sessions. */
-export function voiceRoutes(app: import('../api/voice.js').App, { desktop }: import('./shared.ts').Context) {
+export function voiceRoutes(app: App, { desktop }: Context) {
   // Dictation (⌘D): Settings → Writing → Dictation, its prerequisites and the sessions that transcribe the page's audio
   // (voice.ts). GET first refreshes Apple's recognition status where the helper exists.
   app.get('/api/voice', async (req, res) => {
@@ -80,7 +82,7 @@ export function voiceRoutes(app: import('../api/voice.js').App, { desktop }: imp
   })
 
   // Express's body parser is typed for Express's own request type, so cast it to the route's handler type.
-  const audioBody = express.raw({ type: () => true, limit: '4mb' }) as unknown as import('../api/routes.js').Handler<'/api/voice/:id/audio', import('../api/voice.js').Routes['POST /api/voice/:id/audio']>
+  const audioBody = express.raw({ type: () => true, limit: '4mb' }) as unknown as Handler<'/api/voice/:id/audio', Routes['POST /api/voice/:id/audio']>
   app.post('/api/voice/:id/audio', audioBody, (req, res) => {
     const session = voice.sessionOf(req.params.id)
     if (!session) return res.status(404).json({ error: t('Dictation has stopped.') })

@@ -1,13 +1,15 @@
-import { ImapFlow } from 'imapflow'
+import { ImapFlow, type ImapFlowOptions, type MailboxObject } from 'imapflow'
 import { accessToken } from '../accounts/oauth.ts'
 import * as log from '../log.ts'
 import { getSecret } from '../secrets.ts'
 import * as reach from '../reach.ts'
+import type { Account } from '../accounts/accounts.ts'
+import type { Server } from '../api/accounts.js'
 
 // IMAP connections per account: one shared by requests, plus dedicated ones (like those sync.ts keeps).
 
 /** An account as stored in accounts.json, with its servers and login username. */
-export type MailAccount = import('../accounts/accounts.ts').Account & { username?: string; imap?: import('../api/accounts.js').Server; smtp?: import('../api/accounts.js').Server }
+export type MailAccount = Account & { username?: string; imap?: Server; smtp?: Server }
 
 /** Plain-text IMAP is allowed only to the local machine (a mail bridge or test server). */
 export const isLocal = (host: string) => ['localhost', '127.0.0.1', '::1'].includes(host)
@@ -22,7 +24,7 @@ async function credentials(account: MailAccount) {
 }
 
 /** A dedicated connection separate from the shared one (sync.ts uses these). */
-export const connection = (account: MailAccount, options?: Partial<import('imapflow').ImapFlowOptions>) => connect(account, undefined, options)
+export const connection = (account: MailAccount, options?: Partial<ImapFlowOptions>) => connect(account, undefined, options)
 
 // A host that reports too many connections (Gmail allows 15 across all apps) keeps counting connections that dropped
 // unnoticed (sleep, network change) until it times them out. Reconnecting per folder during a sync would only get the
@@ -30,8 +32,8 @@ export const connection = (account: MailAccount, options?: Partial<import('imapf
 const CROWDED_FOR = 3 * 60_000
 const crowded: Map<string, { until: number; error: unknown }> = new Map() // account id → { until, error }
 
-async function connect(account: MailAccount, auth?: import('imapflow').ImapFlowOptions['auth'], options?: Partial<import('imapflow').ImapFlowOptions>) {
-  const { host, port } = (account.imap as import('../api/accounts.js').Server)
+async function connect(account: MailAccount, auth?: ImapFlowOptions['auth'], options?: Partial<ImapFlowOptions>) {
+  const { host, port } = (account.imap as Server)
   const blocked = crowded.get(account.id)
   if (blocked && Date.now() < blocked.until) throw blocked.error
   crowded.delete(account.id)
@@ -100,7 +102,7 @@ export async function disconnect(id: string) {
 }
 
 /** The mailbox currently selected on `client`. */
-export const opened = (client: ImapFlow) => (client.mailbox as import('imapflow').MailboxObject)
+export const opened = (client: ImapFlow) => (client.mailbox as MailboxObject)
 
 /** Logs a connection out, as one already gone needs nothing more. */
 export const logOut = (client: ImapFlow | null | undefined) => client?.logout().catch(() => {})

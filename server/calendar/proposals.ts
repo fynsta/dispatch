@@ -4,6 +4,7 @@ import { dayIn, freeTimes } from './availability.ts'
 import { between, event, inCalendar } from './calendars.ts'
 import { msOf } from './copy.ts'
 import { DAY } from './ical.ts'
+import type { Invite } from '../api/calendar.js'
 
 /*
  * Counter-proposals. For a guest's proposed time for a meeting the user organizes (an iMIP COUNTER): who proposed it,
@@ -34,8 +35,6 @@ export function timesFor({ start, end, uid }: { start: string; end: string; uid?
 
 /** The answers.json key for a proposal. Its value is { moved: the previous time } or 'kept'. */
 export const keyOf = (accountId: string, proposal: Pick<Invite, 'uid' | 'start' | 'proposer'>) => `${accountId} ${proposal.uid} ${proposal.proposer?.address} ${proposal.start}`
-
-export type Invite = import('../api/calendar.js').Invite
 
 /**
  * What the reader shows for a COUNTER `invite` mailed from `from`: the `proposer`, the meeting in the account's calendars

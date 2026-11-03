@@ -2,8 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { accountName, apiLines, type Account } from '../api'
 import { Back, Choice } from '../components/Controls'
 import { phrase, t, tn } from '../i18n'
-
-type Line = import('../../../server/api/files.js').ExportLine
+import type { ExportLine as Line } from '../../../server/api/files.js'
 
 /** The parts an export can include, each ticked separately. */
 const INCLUDED = [

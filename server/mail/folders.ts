@@ -6,13 +6,11 @@ import { cleaned, deletesForGood, EXCHANGE_NAMES, GMAIL_OWN, OUTLOOK_ROLES, refu
 import * as log from '../log.ts'
 import * as reach from '../reach.ts'
 import { phrase, t } from '../words.ts'
-import { about, clients, imap, inMailbox } from './imap.ts'
+import { about, clients, imap, inMailbox, type MailAccount } from './imap.ts'
+import type { ImapFlow, ListResponse, NamespaceObject } from 'imapflow'
+import type { Folder, FolderSize } from '../api/mail.js'
 
-export type MailAccount = import('./imap.ts').MailAccount
-
-export type ImapFlow = import('imapflow').ImapFlow
-
-export type AccountFolder = import('../api/mail.js').Folder & { shared?: { role?: string | null } }
+export type AccountFolder = Folder & { shared?: { role?: string | null } }
 
 export type Tree = { list: AccountFolder[]; delimiter: string }
 
@@ -56,7 +54,7 @@ const lastListed = (account: MailAccount): AccountFolder[] | null => folderCache
  * namespace there is no owner (`owner` null).
  */
 export function sharedOf(client: ImapFlow | undefined, path: string): { owner: string | null; inbox: boolean } | null {
-  const within = (namespaces: import('imapflow').NamespaceObject[] | false | undefined) => (namespaces || []).find((n) => n.prefix && path.startsWith(n.prefix))
+  const within = (namespaces: NamespaceObject[] | false | undefined) => (namespaces || []).find((n) => n.prefix && path.startsWith(n.prefix))
   const other = within(client?.namespaces?.other)
   if (other) {
     const [owner, ...rest] = path.slice(other.prefix.length).split(other.delimiter || '/')
@@ -88,7 +86,7 @@ export const holdFolders = (waiting: (accountId: string) => boolean) => (folders
 export async function folders(account: MailAccount): Promise<AccountFolder[]> {
   // Folder changes waiting in the outbox are shown applied until the server has them.
   if (foldersWait(account.id) && lastListed(account)) return keptFolders(account)
-  let list: import('imapflow').ListResponse[]
+  let list: ListResponse[]
   let client: ImapFlow
   try {
     client = await imap(account)
@@ -350,7 +348,7 @@ export const subtree = ({ list, delimiter }: Tree, path: string) =>
  * Counts the folder and those inside it, and the messages they hold (offline: as many as the cache has). Only for a
  * user's own folder, or any folder with `own` false (e.g. Trash before Clear Trash).
  */
-export async function folderSize(account: MailAccount, path: string, { own = true } = {}): Promise<import('../api/mail.js').FolderSize> {
+export async function folderSize(account: MailAccount, path: string, { own = true } = {}): Promise<FolderSize> {
   const tree = await folderTree(account)
   if (own) ownFolder(account, tree, path)
   const inside = subtree(tree, path)

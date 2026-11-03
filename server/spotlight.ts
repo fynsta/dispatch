@@ -1,6 +1,6 @@
 import { readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { listAccounts } from './accounts/accounts.ts'
+import { listAccounts, type Account } from './accounts/accounts.ts'
 import { settings } from './settings.ts'
 import * as cache from './mail/cache.ts'
 import * as log from './log.ts'
@@ -23,7 +23,6 @@ import { t } from './words.ts'
  * 'none' for no helper.
  */
 
-type Account = import('./accounts/accounts.ts').Account
 type Item = { id: string; domain: string; subject: string; from: { name: string; address: string }; to: string[]; date: string; text: string }
 
 const TIMEOUT = 60_000

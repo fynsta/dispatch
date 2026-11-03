@@ -8,18 +8,20 @@
 import { randomUUID } from 'node:crypto'
 import { addressesOf } from '../accounts/identities.ts'
 import * as log from '../log.ts'
-import { hookable, queue, REFUSED, SAID, standIn, standsIn, waitingTable } from '../queue.ts'
+import { hookable, queue, REFUSED, SAID, standIn, standsIn, waitingTable, type Ran } from '../queue.ts'
 import { phrase, t } from '../words.ts'
 import { calendarRow, current, data, fetchWhole, fromId, idOf, keepReminders, keptBy, list, ownReminders, putInCopy, rename, UNFOLDED } from './copy.ts'
-import { meOf } from './davWriting.ts'
+import { meOf, type Mail } from './davWriting.ts'
 import { answerIn, changeEvent, endingBefore, newEvent, splitEvent, untilFor, withoutOccurrence } from './events.ts'
 import { calendarOf, day, text } from './ical.ts'
 import * as mscal from './mscal.ts'
 import { event } from './reading.ts'
 import { kindOf, ownerOf, SUBSCRIPTION, writerOf } from './sources.ts'
 import type { Answering, CalendarEvent, Rsvp, Which } from '../api/calendar.js'
-import type { CalendarRow, OccurrenceRow, WaitingRow } from './copy.ts'
-import type { Account, Draft, Mail, Proposal, Target, Written } from './sources.ts'
+import type { CalendarRow, OccurrenceRow, WaitingRow, Resource, ResourceRow } from './copy.ts'
+import type { Account, Draft, Proposal, Written } from './sources.ts'
+import type { Broadcast } from '../events.js'
+import type { Target } from './caldav.ts'
 
 export type { Mail }
 
@@ -30,7 +32,7 @@ export type { Mail }
 export type Action = { title?: string; resource?: Target; made?: string | null; ours?: number[]; kept?: number[] } & ({ kind: 'create'; href: string; uid: string; draft: Draft } | { kind: 'update'; resource: Target; patch: Draft; which: Which } | { kind: 'remove'; resource: Target; which: Which; untold: string[] } | { kind: 'respond'; resource: Target; answer: Rsvp; tell: boolean; which?: Answering; proposal?: Proposal })
 export type Done = { uid: string | null; mail: Mail[] }
 
-const written = hookable<{ changed: import('../events.js').Broadcast; notice: (text: string, alert?: boolean) => void; mailGuests: (account: Account, mail: Mail[]) => Promise<void> }>({ changed: () => {}, notice: () => {}, mailGuests: async () => {} })
+const written = hookable<{ changed: Broadcast; notice: (text: string, alert?: boolean) => void; mailGuests: (account: Account, mail: Mail[]) => Promise<void> }>({ changed: () => {}, notice: () => {}, mailGuests: async () => {} })
 const hooks = written.hooks
 
 /**
@@ -63,7 +65,7 @@ function writerFor(calendarId: string, { answering = false } = {}) {
 function resourceFor(id: string): Target {
   id = current(id)
   const name = fromId(id)
-  const row = name && (data().prepare('SELECT ics, etag FROM resources WHERE calendar = ? AND href = ?').get(name.calendar, name.href) as Pick<import('./copy.ts').ResourceRow, 'ics' | 'etag'> | undefined)
+  const row = name && (data().prepare('SELECT ics, etag FROM resources WHERE calendar = ? AND href = ?').get(name.calendar, name.href) as Pick<ResourceRow, 'ics' | 'etag'> | undefined)
   const occurrence = row && event(id)
   if (!name || !row || !occurrence) throw new Error(t('That event is no longer in the calendar.'))
   return { ...name, was: { start: occurrence.start, end: occurrence.end ?? occurrence.start }, repeats: occurrence.repeats, ics: row.ics, etag: row.etag }
@@ -232,7 +234,7 @@ export async function respond(id: string, answer: Rsvp, { tell = true, proposal 
         const answered = answerIn(r.ics, r, mine, answer, { tell, which })
         return { href: r.href, ics: answered && which === 'one' && r === resource ? mscal.markedApart(answered) : answered }
       })
-      .filter((r): r is import('./copy.ts').Resource => Boolean(r.ics)),
+      .filter((r): r is Resource => Boolean(r.ics)),
   }))
   const title = event(id)?.summary ?? ''
   const done = wait(calendar, { kind: 'respond', resource, answer, tell, which, ...(proposal && { proposal }), title })
@@ -278,7 +280,7 @@ const calendars = queue({
     const made = action.kind === 'create' ? action.href : action.made
     if (made) for (const w of waiting.of(calendar).filter((w) => w.action.resource?.href === made)) unwait(w.seq, error)
   },
-  async end(id: string, { done, refused, stopped }: import('../queue.ts').Ran<Entry>) {
+  async end(id: string, { done, refused, stopped }: Ran<Entry>) {
     if (!done.length && !refused.length) return
     // Capture the stand-ins' occurrences before the fetch, to map each to the event it became.
     const before = done

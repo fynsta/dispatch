@@ -13,10 +13,12 @@ import * as schedule from '../mail/schedule.ts'
 import * as sync from '../mail/sync.ts'
 import * as templates from '../mail/templates.ts'
 import { t } from '../words.ts'
-import { isTime, newestCopy, saveDraft } from './shared.ts'
+import { isTime, newestCopy, saveDraft, type Context } from './shared.ts'
+import type { App, Saved } from '../api/compose.js'
+import type { AddressObject, EmailAddress } from 'mailparser'
 
 /** Routes for writing: drafts, kept drafts, templates, sending and the outbox, and the names and access of linked files. */
-export function composeRoutes(app: import('../api/compose.js').App, { broadcast, held, sendNow }: import('./shared.ts').Context) {
+export function composeRoutes(app: App, { broadcast, held, sendNow }: Context) {
   // The name of the shared document a link pasted into the composer points to, looked up through the message's account first, then the others.
   app.get('/api/links/name', async (req, res) => {
     const first = String(req.query.account ?? '')
@@ -46,8 +48,8 @@ export function composeRoutes(app: import('../api/compose.js').App, { broadcast,
     // The UID belongs to the copy of the folder at that time; in a recreated folder it is another message's.
     const uidvalidity = cache.folder(account, folder)?.uidvalidity
     // Formats an address as typed: Carla <carla@example.com>, quoting the name only when needed ("Weber, Jonas").
-    const person = ({ name, address }: import('mailparser').EmailAddress) => (!name ? address : `${/[,;:<>@"()[\]\\]/.test(name) ? `"${name.replace(/(["\\])/g, '\\$1')}"` : name} <${address}>`)
-    const list = (field: import('mailparser').AddressObject | import('mailparser').AddressObject[] | undefined) => [field ?? []].flat().flatMap((addresses) => addresses.value).flatMap((entry) => entry.group ?? [entry]).filter((entry) => entry.address).map(person).join(', ')
+    const person = ({ name, address }: EmailAddress) => (!name ? address : `${/[,;:<>@"()[\]\\]/.test(name) ? `"${name.replace(/(["\\])/g, '\\$1')}"` : name} <${address}>`)
+    const list = (field: AddressObject | AddressObject[] | undefined) => [field ?? []].flat().flatMap((addresses) => addresses.value).flatMap((entry) => entry.group ?? [entry]).filter((entry) => entry.address).map(person).join(', ')
     const from = parsed.from?.value[0]?.address?.toLowerCase()
     // A draft written in Gmail or another program is read from its HTML (format.ts).
     const elsewhere = draftOfHtml(parsed.html)
@@ -129,7 +131,7 @@ export function composeRoutes(app: import('../api/compose.js').App, { broadcast,
   // Called when the composer closes; the copy is deleted after any in-flight save has produced the newest one.
   app.post('/api/drafts/discard', (req, res) => {
     const { kept: id, ...saved } = req.body
-    newestCopy(id, saved.accountId ? (saved as import('../api/compose.js').Saved) : null)
+    newestCopy(id, saved.accountId ? (saved as Saved) : null)
       .then((copy) => copy && outbox.discard(getAccount(copy.accountId), copy))
       .catch((error) => log.warn('drafts: could not discard a draft', { error }))
     res.json({})

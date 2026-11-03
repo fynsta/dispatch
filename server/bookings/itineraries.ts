@@ -1,6 +1,6 @@
 import * as flightData from './data/flight-data.js'
 import { documentOf } from '../mail/format.ts'
-import { BEFORE, nextDay, sentOf } from './bookings.ts'
+import { BEFORE, nextDay, sentOf, type Mail } from './bookings.ts'
 import { languagesOf, patternsFor, wordsFor } from '../mail/languages.ts'
 import { monthKey, monthsFor } from '../mail/dates.ts'
 
@@ -9,7 +9,6 @@ export type Airport = [ name: string, city: string, country: string, timeZone: s
 export const airports = flightData.airports as unknown as Record<string, Airport>
 export const airlines = (flightData.airlines as Record<string, string>)
 
-export type Mail = import('./bookings.ts').Mail
 export type Token = { i: number; key: string; airline: string; number: string }
 export type Near = { i: number; line: string }
 export type Day = { iso: string; index: number }

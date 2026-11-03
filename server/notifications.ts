@@ -6,10 +6,8 @@
 
 import { splitOf } from './mail/splits.ts'
 import { toneFile } from './tones.ts'
-
-export type Settings = import('./api/settings.js').Settings
-type SavedSearch = import('./api/settings.js').SavedSearch
-type Matched = import('./mail/query.ts').Matched
+import type { SavedSearch, Settings } from './api/settings.js'
+import type { Matched } from './mail/query.ts'
 
 export const isVip = ({ notifications = {} }: Settings, address?: string) => Boolean(address && (notifications.vips ?? []).includes(address.toLowerCase()))
 

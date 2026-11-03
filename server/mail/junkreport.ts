@@ -2,6 +2,7 @@ import { graph, graphMessages } from '../accounts/apis.ts'
 import { MAIL_WRITE_SCOPE } from '../accounts/graph.ts'
 import * as log from '../log.ts'
 import { folderFor } from './folders.ts'
+import type { Account } from '../accounts/accounts.ts'
 
 /*
  * Reports mail moved into or out of a Microsoft account's Junk as junk or not junk, matching Outlook's Report button,
@@ -13,8 +14,6 @@ import { folderFor } from './folders.ts'
 
 const REFUSED_FOR = 3600_000
 const refused: Map<string, number> = new Map() // account id → when Microsoft last refused the scope
-
-export type Account = import('../accounts/accounts.ts').Account
 
 /**
  * Reports a server-side move from `from` to `to` by Message-ID: into Junk is junk, out of Junk (except to Trash) is not

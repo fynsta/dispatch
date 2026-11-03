@@ -1,9 +1,9 @@
 import { join } from 'node:path'
 import { calendarChoices, saveCalendarChoices } from './choices.ts'
-import { listAccounts } from '../accounts/accounts.ts'
+import { listAccounts, type Account } from '../accounts/accounts.ts'
 import { addressesOf } from '../accounts/identities.ts'
 import { NO_ALARM } from './events.ts'
-import { calendarOf, DAY, duration, first, text } from './ical.ts'
+import { calendarOf, DAY, duration, first, text, type Component } from './ical.ts'
 import { dataDir } from '../platform.ts'
 import { standIns } from '../queue.ts'
 import { lazyStore, openStore } from '../store.ts'
@@ -11,6 +11,8 @@ import { applyChanges, fetched, type Changes, type Kind } from '../syncing.ts'
 import { expand } from './recur.ts'
 import { BIRTHDAYS } from './birthdays.ts'
 import { SUBSCRIPTION } from './sources.ts'
+import type { DatabaseSync } from 'node:sqlite'
+import type { CalendarInfo, Occurrence } from '../api/calendar.js'
 
 /*
  * Local copy of the calendars' events in cache/calendars.db. Like the mail copy it can be rebuilt from the servers, so a
@@ -72,10 +74,6 @@ export type BookedRow = { uid: string; account: string; message_id: string; kind
 
 export type WaitingRow = { seq: number; calendar: string; action: string }
 export type Window = { from: number; to: number }
-export type DatabaseSync = import('node:sqlite').DatabaseSync
-export type CalendarInfo = import('../api/calendar.js').CalendarInfo
-export type Occurrence = import('../api/calendar.js').Occurrence
-export type Component = import('./ical.ts').Component
 
 export const MONTH = 30 * DAY
 // Occurrences are stored from BEHIND ago to AHEAD from now, and recomputed once a month.
@@ -150,7 +148,7 @@ export function kept(now = Date.now()): Window {
 
 /** The addresses whose RSVPs count in a calendar: the account's own and its send-as addresses. */
 export const ownersOf = (source: string | undefined) => {
-  const account = listAccounts().find((a: import('../accounts/accounts.ts').Account) => a.id === source)
+  const account = listAccounts().find((a: Account) => a.id === source)
   return new Set(account ? addressesOf(account) : [])
 }
 const owners: Map<string | undefined, Set<string>> = new Map()

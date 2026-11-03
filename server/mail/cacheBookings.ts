@@ -3,10 +3,8 @@
 // of them (flightChanges.ts, stayChanges.ts). cache.ts owns the database; a message no longer cached contributes nothing.
 import { gunzipSync } from 'node:zlib'
 import { database } from './cacheDb.ts'
-
-type Flight = import('../api/mail.js').Flight
-type Hotel = import('../api/mail.js').Hotel
-type TaskMail = import('../api/tasks.js').TaskMail
+import type { Flight, Hotel } from '../api/mail.js'
+import type { TaskMail } from '../api/tasks.js'
 
 /** Flight data in a message: flights booked, flights cancelled (number, plus departure day if given), booking codes, and flights mentioned by number only. */
 export type Said = { booked: Flight[]; cancelled: { airline: string; number: string; departs: string | null }[]; codes: string[]; named: string[] }

@@ -1,5 +1,6 @@
 import { graph } from '../accounts/apis.ts'
 import * as log from '../log.ts'
+import type { MailAccount } from './imap.ts'
 
 /*
  * Meeting details Exchange holds for a meeting message. Outlook sends invitations and cancellations between its own
@@ -27,7 +28,7 @@ const timeOf = (time: { dateTime?: string } | undefined, allDay: boolean) => {
  * ('meetingRequest', 'meetingCancelled', …) or 'none' for a message that isn't about a meeting. Null when Graph can't
  * answer, e.g. the account's admin hasn't allowed Mail.ReadBasic.
  */
-export async function meetingOf(account: import('./imap.ts').MailAccount, messageId: string): Promise<Meeting | null> {
+export async function meetingOf(account: MailAccount, messageId: string): Promise<Meeting | null> {
   const key = `${account.id} ${messageId}`
   const known = kept.get(key)
   if (known && known.until > Date.now()) return known.meeting

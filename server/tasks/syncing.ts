@@ -2,17 +2,16 @@
 // (fetching.ts), on schedule or on demand.
 import * as log from '../log.ts'
 import { dueAgain, occasionally, rounds } from '../syncing.ts'
-import { LOCAL, data } from './db.ts'
+import { LOCAL, data, type ListRow } from './db.ts'
 import { discover, refresh } from './fetching.ts'
 import * as reminders from './reminders.ts'
 import { REMINDERS, remindersAccount, setRemindersShown } from './sources.ts'
 import { flush, onWrite, sourcesWaiting, told } from './waiting.ts'
+import type { Loop } from '../scheduler.ts'
 
 // Lists are fetched every five minutes; the interval doubles after each failure, up to a day.
 const EVERY = 5 * 60_000
 const LONGEST = 24 * 3600_000
-
-export type ListRow = import('./db.ts').ListRow
 
 /** Sends queued changes, rediscovers lists, and fetches them now, for one account (`source`) or all; returns whether anything changed. */
 export async function refreshNow(source?: string) {
@@ -24,7 +23,7 @@ export async function refreshNow(source?: string) {
   return changed
 }
 
-let timer: import('../scheduler.ts').Loop | null = null
+let timer: Loop | null = null
 let unwatch: (() => void) | null = null
 
 /** Shows or hides Reminders' lists. Shown, they are fetched with the others and whenever Reminders changes; hidden, they are dropped here and stay in Reminders. */

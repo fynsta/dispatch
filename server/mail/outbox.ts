@@ -1,9 +1,9 @@
 import { randomInt, randomUUID } from 'node:crypto'
-import { getAccount, listAccounts } from '../accounts/accounts.ts'
+import { getAccount, listAccounts, type Account } from '../accounts/accounts.ts'
 import * as cache from './cache.ts'
 import { readData, writeData } from '../files.ts'
 import { onForget } from '../forget.ts'
-import { holdFolders } from './folders.ts'
+import { holdFolders, type AccountFolder, type Tree } from './folders.ts'
 import { logOut } from './imap.ts'
 import * as gmailCopy from './gmail-copy.ts'
 import * as junkReport from './junkreport.ts'
@@ -14,6 +14,10 @@ import * as reach from '../reach.ts'
 import { queue } from '../queue.ts'
 import * as scheduler from '../scheduler.ts'
 import { phrase, t, tn } from '../words.ts'
+import type { Roles, State, Taken } from './gmail-copy.ts'
+import type { Folder, Moved as ApiMoved } from '../api/mail.js'
+import type { ServerEvent } from '../events.js'
+import type { ImapFlow } from 'imapflow'
 
 /*
  * User actions on mail (copy-first, see docs/COPY-FIRST.md): the cache changes immediately, every window is told, and
@@ -34,25 +38,16 @@ import { phrase, t, tn } from '../words.ts'
  * out of a Microsoft account's Junk is reported to Microsoft once done (junkreport.ts).
  */
 
-export type Account = import('../accounts/accounts.ts').Account
-
-export type Taken = import('./gmail-copy.ts').Taken
-
-export type State = import('./gmail-copy.ts').State
-
-export type Roles = import('./gmail-copy.ts').Roles
-
 export type Flag = '\\Seen' | '\\Flagged' | '\\Answered' | '$Forwarded' | '$MDNSent'
 
 export type To = { role?: string; path?: string }
 
 export type Thread = { threadId?: string | null; ids?: string[] }
 
-export type Moved = import('../api/mail.js').Moved & { queued?: string }
+export type Moved = ApiMoved & { queued?: string }
 
 export type Back = { was: number | null; uid: number | null }
 
-export type Folder = import('../api/mail.js').Folder
 /** Fields every action stores; `wake` marks a snoozed conversation waking, which can't be cancelled. */
 export type Kept = { id: string; at: string; accountId: string; offline?: boolean; uidvalidity?: string | null; gmail?: Taken; subjects?: string[]; wake?: boolean }
 /** Flags set or cleared; a UID is null once its placeholder never got a server UID (see settle). */
@@ -84,7 +79,7 @@ export type MakeAction = Kept & { kind: 'make'; path: string }
 
 export type RenameAction = Kept & { kind: 'rename'; from: string; to: string; moved: { from: string; to: string }[] }
 
-export type DeleteAction = Kept & { kind: 'delete'; paths: string[]; folders: import('../api/mail.js').Folder[] }
+export type DeleteAction = Kept & { kind: 'delete'; paths: string[]; folders: Folder[] }
 export type Action = FlagAction | MoveAction | RestoreAction | DiscardAction | EmptyAction | ColorAction | LabelAction | MakeAction | RenameAction | DeleteAction
 /** An action as passed in for storing: without its timestamp, and with an optional ID (generated if absent). */
 export type Unkept<A extends Action = Action> = A extends Action ? Omit<A, 'id' | 'at'> & { id?: string } : never
@@ -99,7 +94,7 @@ const FLAG_NAMES: Record<Flag, [ string, string ]> = {
 }
 const ROLE_NAMES: Record<string, string> = { archive: phrase('Archive {which}'), trash: phrase('Delete {which}'), spam: phrase('Mark as spam {which}'), inbox: phrase('Move to Inbox {which}') }
 
-export type OutboxEvent = import('../events.js').ServerEvent | { type: 'folders'; accountId: string; moved: { from: string; to: string | null }[] } | { type: 'refused'; accountId: string; folders: string[]; relist?: boolean }
+export type OutboxEvent = ServerEvent | { type: 'folders'; accountId: string; moved: { from: string; to: string | null }[] } | { type: 'refused'; accountId: string; folders: string[]; relist?: boolean }
 let emit: (event: OutboxEvent) => void = (): void => {}
 let stop = () => {}
 export type Settled = (accountId: string, folder: string, stand: number, uid: number | null) => void
@@ -316,7 +311,7 @@ export async function snoozeFolder(account: Account): Promise<string> {
 export const makeFolder = (account: Account, name: string, parent: string | null = null) => make(account, (tree) => mail.newFolder(account, tree, name, parent))
 
 /** Adds the folder `folderIn` gives to the copy's folder list and queues creating it on the server; returns its path. */
-async function make(account: Account, folderIn: (tree: import('./folders.ts').Tree) => import('./folders.ts').AccountFolder) {
+async function make(account: Account, folderIn: (tree: Tree) => AccountFolder) {
   const tree = await mail.folderTree(account)
   const made = folderIn(tree)
   mail.keepFolders(account, [...tree.list, made])
@@ -670,7 +665,7 @@ const uidFolder = (action: Action) =>
  * for a folder the server can't give a value for.
  */
 function validities(account: Account) {
-  let client: Promise<import('imapflow').ImapFlow> | null = null
+  let client: Promise<ImapFlow> | null = null
   return {
     async of(path: string) {
       try {

@@ -1,7 +1,10 @@
 import { getSecret } from '../secrets.ts'
 import { getDomain } from 'tldts'
-import { absolute, escape, hostOf, hrefOf, request as davRequest, responses, sameSite, syncCollection, syncedOrByEtags, textOf, xml } from '../dav.ts'
+import { absolute, escape, hostOf, hrefOf, request as davRequest, responses, sameSite, syncCollection, syncedOrByEtags, textOf, xml, type RequestOptions } from '../dav.ts'
 import { t } from '../words.ts'
+import type { Account } from '../accounts/accounts.ts'
+import type { Server } from '../api/accounts.js'
+import type { CalendarRow, OccurrenceKey, Resource } from './copy.ts'
 
 /*
  * Calendars of password accounts on a CalDAV server (RFC 4791), e.g. iCloud, Fastmail, Nextcloud. The server is found
@@ -21,17 +24,15 @@ const KNOWN = [
 ]
 
 /** An account as stored in accounts.json; `calendar.url` is the CalDAV calendar home. */
-export type CalendarAccount = Omit<import('../accounts/accounts.ts').Account, 'calendar'> & { username?: string; imap?: import('../api/accounts.js').Server; calendar?: { url: string } | null }
+export type CalendarAccount = Omit<Account, 'calendar'> & { username?: string; imap?: Server; calendar?: { url: string } | null }
 
 export type RemoteCalendar = { remote: string; name: string; color: string | null; writable: boolean }
 
-export type Synced = import('./copy.ts').CalendarRow & { etags?: Record<string, string | null>; stored?: (href: string) => string | undefined }
+export type Synced = CalendarRow & { etags?: Record<string, string | null>; stored?: (href: string) => string | undefined }
 
 export type Changes = { cursor: string | null; all?: Resource[]; changed?: Resource[]; removed?: string[] }
 
-export type Resource = import('./copy.ts').Resource
-
-export type Target = import('./copy.ts').OccurrenceKey & { was: { start: string; end: string }; repeats: boolean; ics: string; etag: string | null }
+export type Target = OccurrenceKey & { was: { start: string; end: string }; repeats: boolean; ics: string; etag: string | null }
 
 /** Whether an account's calendars come from here: a password account that has a calendar server. */
 export const of = (account: CalendarAccount | null | undefined) => account?.kind === 'password' && Boolean(account.calendar?.url)
@@ -40,7 +41,7 @@ export const of = (account: CalendarAccount | null | undefined) => account?.kind
  * A request to the server signed in as the account (see dav.ts). The password is sent only to the site of the account's
  * calendar URL or, while discovering it, to the site named by `site`.
  */
-const request = (account: CalendarAccount, url: string, { site, ...options } = ({} as import('../dav.ts').RequestOptions & { site?: string })) =>
+const request = (account: CalendarAccount, url: string, { site, ...options } = ({} as RequestOptions & { site?: string })) =>
   davRequest({ user: account.username || account.email, password: getSecret(account.id), what: 'calendars', whose: 'the account’s', thing: 'The event', site: site ?? account.calendar?.url }, url, options)
 
 /**

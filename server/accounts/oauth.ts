@@ -2,12 +2,13 @@ import { createHash, randomBytes } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { readData, writeData } from '../files.ts'
-import { getAccount, listAccounts, saveAccountWithSecret } from './accounts.ts'
+import { getAccount, listAccounts, saveAccountWithSecret, type Account } from './accounts.ts'
 import { getSecret, setSecret } from '../secrets.ts'
 import { googleServers, isPersonalMicrosoft, microsoftServers } from './discover.ts'
 import { CALENDAR_SCOPE, CONTACTS_SCOPE, CONTACTS_WRITE_SCOPE, FILES_SCOPE, GRAPH_SEND_SCOPE, MAIL_WRITE_SCOPE, MAILBOX_SCOPES, GROUP_MEMBERS_SCOPES, notConsented, PEOPLE_SCOPE, PHOTO_SCOPE, PROFILE_SCOPE, SHARED_CALENDAR_SCOPE, SHARED_READ_SCOPE, SHARED_SEND_SCOPE, TASKS_SCOPE, UPLOAD_SCOPE } from './graph.ts'
 import * as log from '../log.ts'
 import { t } from '../words.ts'
+import type { Permission as ApiPermission, SignIn as ApiSignIn } from '../api/accounts.js'
 
 // Changing Gmail's settings (auto-reply, filters, signatures) needs its own scope; reading them needs only the mail scope.
 // Signing in requests it together with mail so a new account can change them at once.
@@ -28,11 +29,10 @@ export const GOOGLE_UPLOAD_SCOPE = 'https://www.googleapis.com/auth/drive.file'
 
 const GMAIL_SCOPE = 'https://mail.google.com/'
 
-export type Account = import('./accounts.ts').Account
 export type Provider = 'google' | 'microsoft'
 export type Permission = { id: string; what: string; scopes: string[]; atSignIn?: boolean; admin?: boolean; work?: boolean }
 /** A sign-in in progress: the login hint, the PKCE verifier to redeem its code, what it asked for, and its outcome. */
-export type SignIn = { provider: Provider; loginHint?: string; verifier: string; redirectUri: string; again: boolean; asked: string[]; fallback: boolean; status: Exclude<import('../api/accounts.js').SignIn['status'], 'unknown'>; error?: string; accountId?: string }
+export type SignIn = { provider: Provider; loginHint?: string; verifier: string; redirectUri: string; again: boolean; asked: string[]; fallback: boolean; status: Exclude<ApiSignIn['status'], 'unknown'>; error?: string; accountId?: string }
 /** A provider's token endpoint response. */
 export type Tokens = { access_token: string; refresh_token?: string; id_token: string; expires_in: number; scope?: string; error?: string; error_description?: string }
 
@@ -284,7 +284,7 @@ export async function mayUse(account: Pick<Account, 'id' | 'kind' | 'via'>, scop
  * The account's PERMISSIONS as [{ id, what, scopes, granted, admin }] with what the provider currently grants. Empty for a
  * password account; a personal Microsoft account omits admin-only and organisation-only permissions.
  */
-export async function permissions(account: Account): Promise<import('../api/accounts.js').Permission[]> {
+export async function permissions(account: Account): Promise<ApiPermission[]> {
   const personal = account.kind === 'microsoft' && isPersonalMicrosoft(account.email)
   const all = (account.kind === 'password' ? [] : PERMISSIONS[account.kind]).filter((permission) => !(personal && (permission.admin || permission.work)))
   // Google lists every granted scope with the single token, which the checks share.

@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { closeSync, fsyncSync, mkdirSync, openSync, readFileSync, renameSync, statSync, unlinkSync, writeSync } from 'node:fs'
+import { closeSync, fsyncSync, mkdirSync, openSync, readFileSync, renameSync, statSync, unlinkSync, writeSync, type BigIntStats } from 'node:fs'
 import { join } from 'node:path'
 import * as log from './log.ts'
 import { dataDir } from './platform.ts'
@@ -14,7 +14,7 @@ const file = (name: string) => join(dataDir(), name)
 
 const parsed: Map<string, { stamp: string; value: any }> = new Map()
 
-const stampOf = (stats: import('node:fs').BigIntStats) => `${stats.ino}:${stats.size}:${stats.mtimeNs}`
+const stampOf = (stats: BigIntStats) => `${stats.ino}:${stats.size}:${stats.mtimeNs}`
 
 function frozen<T>(value: T): T {
   if (value && typeof value === 'object' && !Object.isFrozen(value)) {

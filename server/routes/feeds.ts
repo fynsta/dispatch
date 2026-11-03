@@ -1,9 +1,11 @@
 import * as feeds from '../feeds/feeds.ts'
 import { FEEDS } from '../mail/sources.ts'
-import { inert, misfit } from './shared.ts'
+import { inert, misfit, type Context } from './shared.ts'
+import type { App } from '../api/feeds.js'
+import type { Res } from '../api/routes.js'
 
 /** Routes for feeds: following, folders, OPML, icons and fetching. */
-export function feedsRoutes(app: import('../api/feeds.js').App, { broadcast }: import('./shared.ts').Context) {
+export function feedsRoutes(app: App, { broadcast }: Context) {
   // What the windows read again: the sidebar's feeds and folders, or the lists and counts of items. A feed in another folder or a folder's new name changes both, the counts by folder.
   const tellFolders = () => broadcast({ type: 'folders', accountId: FEEDS })
   const tellItems = () => broadcast({ type: 'mail', accountId: FEEDS })
@@ -72,7 +74,7 @@ export function feedsRoutes(app: import('../api/feeds.js').App, { broadcast }: i
   })
 
   /** Sends a feed site's icon, a type that feeds.ts has validated, hardened (`inert`) so it can't be read as anything else. */
-  const sendIcon = (res: import('../api/routes.js').Res<unknown>, icon: { type: string | null; data: Buffer } | null | undefined) => {
+  const sendIcon = (res: Res<unknown>, icon: { type: string | null; data: Buffer } | null | undefined) => {
     if (!icon) return res.status(404).end()
     inert(res).set('cache-control', 'private, max-age=86400').type(icon.type).send(icon.data)
   }

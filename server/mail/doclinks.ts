@@ -9,10 +9,10 @@ import { FILES_SCOPE } from '../accounts/graph.ts'
 import * as log from '../log.ts'
 import { domainOf } from './addresses.ts'
 import { accessToken, GOOGLE_DRIVE_SCOPE, hasScope } from '../accounts/oauth.ts'
+import type { Account } from '../accounts/accounts.ts'
 
 const TIMEOUT = 10_000
 const KEPT = 10 * 60_000
-export type Account = import('../accounts/accounts.ts').Account
 
 export type Document = { provider: 'google'; id: string } | { provider: 'microsoft'; id?: undefined }
 

@@ -11,12 +11,10 @@
  */
 
 import { fold as folded, has as hasText, variants } from '../fold.ts'
+import type { SearchObject } from 'imapflow'
+import type { Person } from '../api/mail.js'
 
 export type Token = { negated: boolean; key: string | null; value: string; raw: string }
-
-export type SearchObject = import('imapflow').SearchObject
-
-export type Person = import('../api/mail.js').Person
 
 export type Matched = { from?: Person | null; to?: Person[]; cc?: Person[]; bcc?: Person[]; subject?: string | null; snippet?: string | null; date: string; seen?: boolean; starred?: boolean; bulk?: boolean; attachment?: boolean | number; labels?: string[]; files?: { name: string }[] | null; messageId?: string | null }
 

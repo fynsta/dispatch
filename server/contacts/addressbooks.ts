@@ -12,6 +12,8 @@ import { recordId } from './duplicates.ts'
 import type { ContactRecord } from './duplicates.ts'
 import * as log from '../log.ts'
 import { t } from '../words.ts'
+import type { AddressBook } from '../api/people.js'
+import type { Profile, Unaddressed } from './pictures.ts'
 
 /*
  * Address books beyond the accounts' own contacts: CardDAV books (iCloud, Fastmail, Nextcloud…), whose people count as
@@ -20,10 +22,8 @@ import { t } from '../words.ts'
  * Passwords are stored like accounts' passwords.
  */
 
-export type AddressBook = import('../api/people.js').AddressBook
 /** A book as address-books.json stores it; `site` is the host a CardDAV book was discovered from. */
 export type Book = AddressBook & { site?: string | null }
-export type Profile = import('./pictures.ts').Profile
 export type BookContents = Awaited<ReturnType<typeof carddav.contacts>>
 export type Found = NonNullable<Awaited<ReturnType<typeof ldap.lookup>>>
 
@@ -190,7 +190,7 @@ export async function saved() {
 }
 
 /** People in CardDAV books who have no address (for their birthdays). */
-export async function unaddressed(): Promise<import('./pictures.ts').Unaddressed[]> {
+export async function unaddressed(): Promise<Unaddressed[]> {
   const books = cardBooks()
   return (await Promise.all(books.map(contactsOf))).flatMap(({ contacts }, i) => contacts.filter((c) => !c.addresses.length).map((c) => ({ name: c.name, details: c.details, place: { book: books[i].id } })))
 }

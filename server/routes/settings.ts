@@ -12,9 +12,11 @@ import * as sync from '../mail/sync.ts'
 import { exportSettings, importSettings, PORTABLE } from '../settings-file.ts'
 import * as voice from '../voice/voice.ts'
 import { t } from '../words.ts'
+import type { App, Settings } from '../api/settings.js'
+import type { Context } from './shared.ts'
 
 /** Routes for reading and changing settings, and for exporting and importing them as a file. */
-export function settingsRoutes(app: import('../api/settings.js').App, { broadcast, calendarOn, desktop, fetchCalendars, fetchFeeds, fetchReputation, fetchTasks, speak, unreadCounts }: import('./shared.ts').Context) {
+export function settingsRoutes(app: App, { broadcast, calendarOn, desktop, fetchCalendars, fetchFeeds, fetchReputation, fetchTasks, speak, unreadCounts }: Context) {
   // `feeds` is feedsOn(), which also covers it never having been set.
   // `calendar`, `tasks` and `people` are on unless turned off.
   // `ai` is Settings → AI from ai.ts, without the key.
@@ -23,7 +25,7 @@ export function settingsRoutes(app: import('../api/settings.js').App, { broadcas
   app.get('/api/settings', async (req, res) => res.json(await shownSettings()))
 
   /** Applies the side effects of the settings in `changes`, once saved. */
-  function settingsChanged(changes: Partial<import('../api/settings.js').Settings>) {
+  function settingsChanged(changes: Partial<Settings>) {
     if (changes.appearance) desktop?.theme?.(changes.appearance.theme)
     if ('keys' in changes) desktop?.keys?.(changes.keys)
     if ('menuBar' in changes) desktop?.menuBar?.(changes.menuBar === true)

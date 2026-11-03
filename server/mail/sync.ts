@@ -1,4 +1,4 @@
-import { listAccounts } from '../accounts/accounts.ts'
+import { listAccounts, type Account } from '../accounts/accounts.ts'
 import { settings } from '../settings.ts'
 import * as cache from './cache.ts'
 import { logOut } from './imap.ts'
@@ -8,6 +8,9 @@ import * as outbox from './outbox.ts'
 import * as scheduler from '../scheduler.ts'
 import { during } from '../stalls.ts'
 import { t } from '../words.ts'
+import type { FetchMessageObject as Fetched, FetchQueryObject as Query, MailboxObject, SearchObject, StatusObject, ImapFlow } from 'imapflow'
+import type { FolderState as State } from './cache.ts'
+import type { Loop } from '../scheduler.ts'
 
 /*
  * Keeps the local mail cache (cache.ts) in sync with the servers, one folder at a time per account, over a dedicated
@@ -41,12 +44,7 @@ const GMAIL = ['inbox', 'all', 'sent', 'drafts', 'spam', 'trash', 'snoozed']
 // The order folders sync in the first time, most visible first.
 const FIRST_ROLES = ['inbox', 'sent', 'archive', 'all', 'drafts', 'snoozed']
 
-type Account = import('../accounts/accounts.ts').Account
-type ImapFlow = import('./mail.ts').ImapFlow
-type Fetched = import('imapflow').FetchMessageObject
-type Query = import('imapflow').FetchQueryObject
-type Box = import('imapflow').MailboxObject & { qresync?: boolean }
-type State = import('./cache.ts').FolderState
+type Box = MailboxObject & { qresync?: boolean }
 type Watch = ReturnType<typeof outbox.watch>
 type Status = { uidvalidity: string; uidNext: number; messages: number; modseq: string | null }
 type Syncer = {
@@ -82,7 +80,7 @@ export const timing = { pause: 2000, idle: 60_000 } // milliseconds; tests short
 
 const syncers: Map<string, Syncer> = new Map() // account id → its connection, queue and per-folder state
 let onChange: ((accountId: string) => void) | null = null
-let timer: import('../scheduler.ts').Loop | null = null
+let timer: Loop | null = null
 
 /** Starts syncing every account now and every five minutes; `changed(accountId)` is called when a sync changed the cache. */
 export function start(changed: (accountId: string) => void) {
@@ -355,7 +353,7 @@ async function unchanged(account: Account, syncer: Syncer, client: ImapFlow, pat
   // For the folder this connection has open, STATUS may reflect only what the connection has heard, not the current state.
   if (openPath(client) === path) return false
   const now = await client.status(path, { messages: true, uidNext: true, uidValidity: true, highestModseq: Boolean(seen.status.modseq) })
-  return same(statusOf(now as import('imapflow').StatusObject), seen.status)
+  return same(statusOf(now as StatusObject), seen.status)
 }
 
 async function sync(account: Account, syncer: Syncer, path: string) {
@@ -483,7 +481,7 @@ async function compared(account: Account, client: ImapFlow, path: string, state:
  * The UIDs UID SEARCH returns. ImapFlow returns false for a failed search; that stops the folder's sync instead of being
  * read as "no such messages", which would delete them from the cache.
  */
-async function searched(client: ImapFlow, query: import('imapflow').SearchObject) {
+async function searched(client: ImapFlow, query: SearchObject) {
   const uids = await client.search(query, { uid: true })
   if (!Array.isArray(uids)) throw new Error(t('The server would not search the folder.'))
   return uids

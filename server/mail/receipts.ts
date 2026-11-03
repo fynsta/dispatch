@@ -1,4 +1,4 @@
-import { simpleParser } from 'mailparser'
+import { simpleParser, type AddressObject, type ParsedMail } from 'mailparser'
 import MimeNode from 'nodemailer/lib/mime-node'
 import { readData, writeData } from '../files.ts'
 import { settings } from '../settings.ts'
@@ -12,9 +12,6 @@ import { groups, valueOf } from './bounce.ts'
  * (RFC 3503) so no mail app asks again; it is also stored locally for servers without keywords:
  * { [Message-ID]: 'sent' | 'refused' }.
  */
-
-export type ParsedMail = import('mailparser').ParsedMail
-export type AddressObject = import('mailparser').AddressObject
 
 export const receiptsAnswered = (): { [messageId: string]: 'sent' | 'refused' } => readData('receipts.json', {})
 export const saveReceipt = (messageId: string, how: 'sent' | 'refused') => writeData('receipts.json', { ...receiptsAnswered(), [messageId]: how })

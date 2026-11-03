@@ -1,20 +1,17 @@
-import { listAccounts } from '../accounts/accounts.ts'
+import { listAccounts, type Account } from '../accounts/accounts.ts'
 import * as calendars from '../calendar/calendars.ts'
 import { linkOf } from '../calendar/links.ts'
 import { historyOf } from '../bookings/flightChanges.ts'
 import * as cache from './cache.ts'
 import { firstFound, sourceOf } from './sources.ts'
+import type { Booked, Flight, Summary } from '../api/mail.js'
+import type { Booking, CalendarEvent } from '../api/calendar.js'
+import type { TaskMail } from '../api/tasks.js'
 
 const DAY_MS = 86_400_000
 
-export type Booked = import('../api/mail.js').Booked
-type Account = import('../accounts/accounts.ts').Account
-type Booking = import('../api/calendar.js').Booking
-type Flight = import('../api/mail.js').Flight
-type Summary = import('../api/mail.js').Summary
-
 /** A list summary as a TaskMail link to the message. */
-const mailOf = (m: Summary, accountId: string): import('../api/tasks.js').TaskMail => ({ messageId: m.messageId as string, accountId, subject: m.subject || null, from: m.from?.name || m.from?.address || null, address: m.from?.address ?? null, date: m.date })
+const mailOf = (m: Summary, accountId: string): TaskMail => ({ messageId: m.messageId as string, accountId, subject: m.subject || null, from: m.from?.name || m.from?.address || null, address: m.from?.address ?? null, date: m.date })
 
 /**
  * The kind of booking an event represents (judged from the title patterns Gmail uses) and the search words to find its
@@ -22,7 +19,7 @@ const mailOf = (m: Summary, accountId: string): import('../api/tasks.js').TaskMa
  * the title. A ticket's event is titled by the game or concert alone, so only events Gmail created count as tickets.
  * Null if the event books nothing.
  */
-function bookedBy(event: import('../api/calendar.js').CalendarEvent): { kind: keyof Booked; words: string[] } | null {
+function bookedBy(event: CalendarEvent): { kind: keyof Booked; words: string[] } | null {
   const flight = calendars.flightOf(event.summary)
   if (flight) return { kind: 'flights', words: [`"${flight.join(' ')}"`, ...new Set([1, 3, 4].map((n) => flight[0] + flight[1].padStart(n, '0')))] }
   const named: (kind: keyof Booked, name: string | null | undefined) => { kind: keyof Booked; words: string[] } | null = (kind, name): { kind: keyof Booked; words: string[] } | null => (name ? { kind, words: [`"${name.replace(/"/g, '')}"`] } : null)

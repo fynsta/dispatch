@@ -1,4 +1,4 @@
-import { getAccount, listAccounts, saveAccount } from './accounts.ts'
+import { getAccount, listAccounts, saveAccount, type Account } from './accounts.ts'
 import { settings, updateSettings } from '../settings.ts'
 import { needsAccess } from './apis.ts'
 import { SHARED_READ_SCOPE, SHARED_SEND_SCOPE } from './graph.ts'
@@ -15,8 +15,6 @@ import { phrase, t } from '../words.ts'
  * calls use `users/<address>/…` (apis.ts), and sending goes out from it (send.ts). Its notifications start off, because
  * a team inbox holds mail for everyone.
  */
-
-export type Account = import('./accounts.ts').Account
 
 /** Adds the shared mailbox `email` through the Microsoft account `parentId` once it opens; adding the same one again replaces it. */
 export async function addShared(parentId: string, email: string, name = '') {

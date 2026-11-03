@@ -1,4 +1,5 @@
 import { DAY, instantOf, wallIn, wallMs } from './ical.ts'
+import type { BookingSettings } from '../api/link.js'
 
 /*
  * The free times a booking link offers (see AVAILABILITY.md and booking.ts), computed from the booking settings and the
@@ -15,7 +16,7 @@ import { DAY, instantOf, wallIn, wallMs } from './ical.ts'
  *   zone     IANA zone of `hours`
  */
 
-export const DEFAULTS: Pick<import('../api/link.js').BookingSettings, 'hours' | 'daysOff' | 'notice' | 'ahead' | 'perDay' | 'lengths' | 'gap'> = {
+export const DEFAULTS: Pick<BookingSettings, 'hours' | 'daysOff' | 'notice' | 'ahead' | 'perDay' | 'lengths' | 'gap'> = {
   hours: { 0: [], 1: [['09:00', '17:00']], 2: [['09:00', '17:00']], 3: [['09:00', '17:00']], 4: [['09:00', '17:00']], 5: [['09:00', '17:00']], 6: [] },
   daysOff: [],
   notice: 240,
@@ -27,7 +28,7 @@ export const DEFAULTS: Pick<import('../api/link.js').BookingSettings, 'hours' | 
 
 const MINUTE = 60_000
 
-export type Settings = Partial<import('../api/link.js').BookingSettings> & { zone?: string }
+export type Settings = Partial<BookingSettings> & { zone?: string }
 
 export type Busy = { start: string; end?: string; allDay?: boolean }
 

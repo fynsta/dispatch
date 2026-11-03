@@ -3,6 +3,7 @@ import { readData, writeData } from '../files.ts'
 import { forgetKept } from '../forget.ts'
 import { removeSecret, seal, setSealed } from '../secrets.ts'
 import { t } from '../words.ts'
+import type { Account as ApiAccount, Server } from '../api/accounts.js'
 
 // An account: { id, kind: 'google' | 'microsoft' | 'password', name, email, username, imap: { host, port }, smtp: { host, port } }.
 // Once its calendars are shown, `calendar: { url }` holds where they come from (caldav.ts, gcal.ts); once a Google or
@@ -12,8 +13,7 @@ import { t } from '../words.ts'
 // derived from its ID). The password or OAuth refresh token is stored separately (secrets.ts).
 /** An account as accounts.json holds it: what the window sees, plus a password account's servers and sign-in. */
 // The window is sent it without the servers and with only the calendar address (`shown` in routes/shared.ts).
-export type Account = Omit<import('../api/accounts.js').Account, 'calendar'> & { calendar?: { url: string } | null; username?: string; imap?: Server; smtp?: Server; sieve?: Server; contacts?: unknown }
-type Server = import('../api/accounts.js').Server
+export type Account = Omit<ApiAccount, 'calendar'> & { calendar?: { url: string } | null; username?: string; imap?: Server; smtp?: Server; sieve?: Server; contacts?: unknown }
 
 export const listAccounts = (): Account[] => readData('accounts.json', [])
 
@@ -47,7 +47,7 @@ export function saveAccountWithSecret(account: Parameters<typeof saveAccount>[0]
 }
 
 /** Changes what the user sets for an account in Dispatch: label, color, and the name recipients see. */
-export function updateAccount(id: string, { label, color, name }: Partial<Pick<import('../api/accounts.js').Account, 'label' | 'name' | 'color'>>) {
+export function updateAccount(id: string, { label, color, name }: Partial<Pick<ApiAccount, 'label' | 'name' | 'color'>>) {
   const account = getAccount(id)
   const changes = {
     ...(typeof label === 'string' && { label: label.trim() }),

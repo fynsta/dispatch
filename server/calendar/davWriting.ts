@@ -2,19 +2,18 @@
 import * as caldav from './caldav.ts'
 import { addressesOf, identities } from '../accounts/identities.ts'
 import { answerIn, changeEvent, endingBefore, guestsOf, newEvent, organizes, splitEvent, withoutOccurrence } from './events.ts'
-import { calendarOf, readEvent, text } from './ical.ts'
+import { calendarOf, readEvent, text, type Component } from './ical.ts'
 import { replyTo, requestFor } from './invite.ts'
 import { t } from '../words.ts'
+import type { CalendarAccount, Target } from './caldav.ts'
+import type { CalendarRow } from './copy.ts'
+import type { Answering, EventDraft, Rsvp, Which } from '../api/calendar.js'
+import type { Person } from '../api/mail.js'
+import type { Account } from '../accounts/accounts.ts'
 
-export type CalendarAccount = import('./caldav.ts').CalendarAccount
+export type Calendar = Pick<CalendarRow, 'remote'>
 
-export type Target = import('./caldav.ts').Target
-
-export type Calendar = Pick<import('./copy.ts').CalendarRow, 'remote'>
-
-export type Draft = Partial<import('../api/calendar.js').EventDraft>
-
-export type Person = import('../api/mail.js').Person
+export type Draft = Partial<EventDraft>
 
 export type Mail = { method: string; ics: string; to: Person[]; summary: string; from?: string }
 
@@ -34,7 +33,7 @@ export async function davCreate(account: CalendarAccount, calendar: Calendar, dr
   return { uid: made.uid, href, mail: await invitations(account, calendar, made.ics, made.uid, { guests: guestsOf(made.ics, made.uid, account.email) }) }
 }
 
-export async function davUpdate(account: CalendarAccount, calendar: Calendar, resource: Target, patch: Draft, { which }: { which: import('../api/calendar.js').Which }) {
+export async function davUpdate(account: CalendarAccount, calendar: Calendar, resource: Target, patch: Draft, { which }: { which: Which }) {
   // "This and following" ends the event before the occurrence and creates a new event that takes over; its guests are invited to the new one.
   const split = which === 'following' && splitEvent(resource.ics, resource, patch, { organizer: meOf(account) })
   if (split) {
@@ -64,7 +63,7 @@ export async function davUpdate(account: CalendarAccount, calendar: Calendar, re
   return { etag, mail: [...(await invitations(account, calendar, ics, resource.uid, { guests: notified })), ...(await invitations(account, calendar, resource.ics, resource.uid, { guests: gone, method: 'CANCEL' }))] }
 }
 
-export async function davRemove(account: CalendarAccount, calendar: Calendar, resource: Target, { which, untold = [] }: { which: import('../api/calendar.js').Which; untold?: string[] }) {
+export async function davRemove(account: CalendarAccount, calendar: Calendar, resource: Target, { which, untold = [] }: { which: Which; untold?: string[] }) {
   // "This and following" shortens the event to end before the occurrence; guests get that as an update, not a cancellation.
   const ended = which === 'following' && endingBefore(resource.ics, resource)
   if (ended) {
@@ -82,20 +81,20 @@ export async function davRemove(account: CalendarAccount, calendar: Calendar, re
   return { etag, mail: await invitations(account, calendar, resource.ics, resource.uid, { guests, method: 'CANCEL', key: ics ? resource.key : null }) }
 }
 
-export async function davRespond(account: CalendarAccount, calendar: Calendar, resource: Target, answer: import('../api/calendar.js').Rsvp, { tell = true, which = 'all' }: { tell?: boolean; which?: import('../api/calendar.js').Answering } = {}) {
+export async function davRespond(account: CalendarAccount, calendar: Calendar, resource: Target, answer: Rsvp, { tell = true, which = 'all' }: { tell?: boolean; which?: Answering } = {}) {
   const mine = new Set(addressesOf(account))
   const alone = which === 'one' && resource.repeats
   const ics = answerIn(resource.ics, resource, mine, answer, { tell, which })
   if (!ics) throw new Error(t('You are not invited to that event.'))
   const { etag } = await caldav.put(account, absoluteHref(calendar, resource.href), ics, { etag: resource.etag, create: false })
   const answered = (calendarOf(ics) as NonNullable<ReturnType<typeof calendarOf>>)
-  const read = readEvent((answered.events.find((e) => text(e, 'UID') === resource.uid) as import('./ical.ts').Component), answered.zones)
+  const read = readEvent((answered.events.find((e) => text(e, 'UID') === resource.uid) as Component), answered.zones)
   const organizer = read?.organizer
   if (!read || !tell || !organizer?.address || (await caldav.schedules(account, calendar.remote))) return { mail: [], etag }
   // The reply comes from the address that was invited, which may be one of the account's aliases.
   const invited = read.attendees.find((a) => mine.has(a.address ?? ''))
   const alias = invited && invited.address !== account.email.toLowerCase() && invited
-  const aliasName = alias && (await identities(account as unknown as import('../accounts/accounts.ts').Account).catch(() => [])).find((i) => i.email === alias.address)?.name
+  const aliasName = alias && (await identities(account as unknown as Account).catch(() => [])).find((i) => i.email === alias.address)?.name
   const me = alias ? { name: aliasName || alias.name || account.name || '', address: alias.address } : meOf(account)
   return { etag, mail: [{ method: 'REPLY', ics: replyTo(ics, me, answer, new Date(), alone ? resource.key : null), to: [organizer], summary: text(answered.events[0], 'SUMMARY'), ...(alias && { from: me.address }) }] }
 }

@@ -1,4 +1,5 @@
 import { htmlToText } from '../mail/format.ts'
+import type { WriteRequest } from '../api/ai.js'
 
 /*
  * Write with AI (⌘J in the composer): writes a new message or reply from an instruction, rewrites the draft or its
@@ -14,7 +15,7 @@ const QUOTE_LIMIT = 60_000
  * Prompt for `draft` (instruction, text, selected, quote, replying, to, cc, subject, tidy, names) from `me`. `quote` is the
  * HTML quoted by a reply, or by a forward when `replying` is false; `original` is the same as plain text.
  */
-export function writing({ instruction = '', text = '', selected = '', quote = '', original: plain = '', replying = false, to = '', cc = '', subject = '', tidy = false, names = [] }: Partial<import('../api/ai.js').WriteRequest>, me: { name?: string; email: string }, style = '') {
+export function writing({ instruction = '', text = '', selected = '', quote = '', original: plain = '', replying = false, to = '', cc = '', subject = '', tidy = false, names = [] }: Partial<WriteRequest>, me: { name?: string; email: string }, style = '') {
   const request = instruction.trim()
   // A plain-text original is quoted in the draft with a leading > per line; the UI sends it separately as `original`.
   const mail = quote ? htmlToText(quote).trim() : String(plain).replace(/^[ \t]*>[ \t]?/gm, '').trim()

@@ -2,7 +2,7 @@ import express from 'express'
 import { startArrivals } from './arrivals.ts'
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto'
 import { once } from 'node:events'
-import { getAccount, listAccounts, removeAccount, saveAccount } from './accounts/accounts.ts'
+import { getAccount, listAccounts, removeAccount, saveAccount, type Account } from './accounts/accounts.ts'
 import { settings } from './settings.ts'
 import * as cache from './mail/cache.ts'
 import * as addressBooks from './contacts/addressbooks.ts'
@@ -20,7 +20,7 @@ import * as kept from './mail/kept.ts'
 import { imip } from './calendar/invite.ts'
 import * as link from './link.ts'
 import * as log from './log.ts'
-import { setPlatform } from './platform.ts'
+import { setPlatform, type Platform } from './platform.ts'
 import * as mail from './mail/mail.ts'
 import * as mailbox from './mail/mailbox.ts'
 import { messageIdFor } from './mail/addresses.ts'
@@ -28,7 +28,7 @@ import * as mute from './mail/mute.ts'
 import { notice } from './accounts/notice.ts'
 import { snoozeUntil } from './notifications.ts'
 import * as outbox from './mail/outbox.ts'
-import { finishSignIn, PERMISSIONS, permissions, signInStatus } from './accounts/oauth.ts'
+import { finishSignIn, PERMISSIONS, permissions, signInStatus, type SignIn } from './accounts/oauth.ts'
 import { contactGroups, forgetGroupAddresses, mailChanged } from './contacts/groups.ts'
 import { sharedOf } from './accounts/shared.ts'
 import * as pictures from './contacts/pictures.ts'
@@ -68,26 +68,26 @@ import { voiceRoutes } from './routes/voice.ts'
 import { byFolder, couldNotDiscard, newestCopy, saveDraft, servers, writtenChanged } from './routes/shared.ts'
 import { refusal } from './refusal.ts'
 import type { Context } from './routes/shared.ts'
+import type { MailAccount } from './mail/imap.ts'
+import type { CalendarAccount } from './calendar/caldav.ts'
+import type { Item as MailItem, MoveTo } from './api/mail.js'
+import type { SavedSearch } from './api/settings.js'
+import type { Draft, Sent } from './api/compose.js'
+import type { Broadcast, Item, ServerEvent, Tell, WindowEvent } from './events.js'
+import type { NextFunction as Next, Request as Req, Response as Res } from 'express'
+import type { Abilities } from './api/desktop.js'
+import type { App } from './api/session.js'
+import type { Mail } from './calendar/writing.ts'
+import type { AddressInfo } from 'node:net'
 
-type Account = import('./accounts/accounts.ts').Account
-type MailAccount = import('./mail/imap.ts').MailAccount
 /** The result of sending: recipients the server refused, or the error saving to Sent; undefined when all went through. */
 type Unsaved = Exclude<Awaited<ReturnType<typeof smtp.send>>, void> | undefined
-type CalendarAccount =import('./calendar/caldav.ts').CalendarAccount
-type MailItem = import('./api/mail.js').Item
-type SavedSearch = import('./api/settings.js').SavedSearch
-type Draft = import('./api/compose.js').Draft
-type ServerEvent = import('./events.js').ServerEvent
 type Arrivals = Parameters<typeof startArrivals>[0]
 type Reminders = Parameters<typeof startReminding>[0]
 
-type Req = import('express').Request
-type Res = import('express').Response
-type Next = import('express').NextFunction
-
 /** The options of startServer, documented above it. */
 type Options = {
-  platform?: import('./platform.ts').Platform
+  platform?: Platform
   host?: string
   anyHost?: boolean
   booking?: boolean
@@ -103,7 +103,7 @@ type Options = {
   onTaskReminder?: Reminders['onTaskReminder']
   onTasksDue?: Reminders['onTasksDue']
   onAlert?: (text: string) => unknown
-  desktop?: import('./api/desktop.js').Abilities
+  desktop?: Abilities
   keepLog?: boolean
   keepCache?: boolean
 }
@@ -198,12 +198,12 @@ export async function startServer({
   const listeners: Set<Listener> = new Set()
   const windowListeners: Map<string, Listener> = new Map()
   const mains: Map<string, Listener> = new Map()
-  const write = (res: Listener, event: ServerEvent | import('./events.js').WindowEvent) => res.write(`data: ${JSON.stringify(event)}\n\n`)
-  const toWindow: (id: string, event: import('./events.js').WindowEvent) => void = (id, event): void => {
+  const write = (res: Listener, event: ServerEvent | WindowEvent) => res.write(`data: ${JSON.stringify(event)}\n\n`)
+  const toWindow: (id: string, event: WindowEvent) => void = (id, event): void => {
     const res = windowListeners.get(id)
     if (res) write(res, event)
   }
-  const broadcast: import('./events.js').Broadcast = (event) => listeners.forEach((res) => write(res, event))
+  const broadcast: Broadcast = (event) => listeners.forEach((res) => write(res, event))
   const sayAll = (text: string, alert?: boolean) => {
     broadcast({ type: 'notice', text, ...(alert && { alert }) })
     if (alert) onAlert?.(text)
@@ -212,7 +212,7 @@ export async function startServer({
   // not-yet-open window listens. Without main windows (a browser), every page hears it.
   const held: ServerEvent[] = []
   const heldFor: Map<string, ServerEvent[]> = new Map()
-  const tell: import('./events.js').Tell = (event, to = mains.keys().next().value) => {
+  const tell: Tell = (event, to = mains.keys().next().value) => {
     if (to === undefined) return void (listeners.size ? broadcast(event) : held.push(event))
     const main = mains.get(to)
     if (main) return write(main, event)
@@ -434,7 +434,7 @@ export async function startServer({
       if (next) return res.redirect(next)
       // Signing in again may allow what the last sign-in didn't (e.g. reading contacts for pictures), so drop cached state.
       // `finishSignIn` rejects unknown states, so the sign-in exists and has its account here.
-      const signIn = signInStatus(String(req.query.state)) as import('./accounts/oauth.ts').SignIn & { accountId: string }
+      const signIn = signInStatus(String(req.query.state)) as SignIn & { accountId: string }
       pictures.forget(signIn.accountId)
       identities.forget(signIn.accountId)
       tried.delete(signIn.accountId)
@@ -501,7 +501,7 @@ export async function startServer({
     res.status(401).json({ error: t('Not authorised.') })
   })
   /** The window's session cookie and its event stream. */
-  function sessionRoutes(app: import('./api/session.js').App) {
+  function sessionRoutes(app: App) {
     app.post('/api/session', (req, res) => {
       if (!isToken(req.get('x-dispatch-token'))) return res.status(401).json({ error: t('Not authorised.') })
       res.cookie(cookieName(), token, { httpOnly: true, sameSite: 'strict', secure: req.secure, path: '/api' }).json({})
@@ -561,7 +561,7 @@ export async function startServer({
   }
 
   // Moves messages to the folder with a role ('archive', 'trash', 'spam', 'inbox') or to { path }; returns the undo information.
-  async function move(items: MailItem[], given: import('./api/mail.js').MoveTo) {
+  async function move(items: MailItem[], given: MoveTo) {
     const to = typeof given === 'string' ? { role: given } : given
     const moves = await byFolder(items, async (source, folder, items) => {
       const moved = await source.move(folder, items, to)
@@ -575,7 +575,7 @@ export async function startServer({
   }
 
   /** Sends the iMIP mail a calendar change needs (see calendars.js): invitations, cancellations or replies, from the calendar's account. */
-  async function mailGuests(account: CalendarAccount, mail: import('./calendar/writing.ts').Mail[] = []) {
+  async function mailGuests(account: CalendarAccount, mail: Mail[] = []) {
     if (!account) return
     for (const { method, ics, to, summary, from } of mail) {
       const unsaved = (await smtp.send(account as unknown as MailAccount, imip({ method, ics, to, summary, name: account.name || account.email, from }))) as Unsaved
@@ -586,7 +586,7 @@ export async function startServer({
   }
 
   // Reads the page to print or save as PDF from a request body (made by print.ts in the UI).
-  const page: import('./routes/shared.ts').Context['page'] = (body) => [String(body.html ?? ''), (Array.isArray(body.allowed) ? body.allowed : []).map(String)]
+  const page: Context['page'] = (body) => [String(body.html ?? ''), (Array.isArray(body.allowed) ? body.allowed : []).map(String)]
 
   // What the route files (routes/) share from this closure.
   const ctx: Context = { broadcast, calendarOn, desktop, fetchCalendars, fetchFeeds, fetchReputation, fetchTasks, forgetAccount, handed, held, host, listening: () => listeningPort, move, openExternal, page, remindersShown, sendNow, showCalendars, showTasks, speak, synced, tasksOn, tell, tried, unreadCounts, lastUnread, watchAll, withSplitMail, withTaskMail, withdrawRead }
@@ -625,7 +625,7 @@ export async function startServer({
 
   const listener = app.listen(port ?? 0, host)
   await once(listener, 'listening')
-  listeningPort = (listener.address() as import('node:net').AddressInfo).port
+  listeningPort = (listener.address() as AddressInfo).port
   /** A task notification's action: 'done' marks it done, anything else moves its due day and reminder one day on. */
   async function taskAction(id: string, action: string) {
     const task = tasks.task(id)
@@ -644,7 +644,7 @@ export async function startServer({
   }
 
   /** Sends a message now, like /api/send; if its server is unreachable, queues it for later. */
-  async function sendNow({ accountId, saved, remind, kept: keptAs, ...draft }: Draft): Promise<import('./api/compose.js').Sent> {
+  async function sendNow({ accountId, saved, remind, kept: keptAs, ...draft }: Draft): Promise<Sent> {
     const account = getAccount(accountId)
     // Once sent or queued, delete the draft it was saved as (even if its copy is missing from Sent) and the local copy.
     const discard = async () => {
@@ -688,7 +688,7 @@ export async function startServer({
   }
 
   /** A mail notification button's action on its message: 'done' archives, 'delete' trashes, 'snooze' snoozes until later today or tomorrow morning (`snoozeUntil`). */
-  async function mailAction(item: import('./events.js').Item & { threadId?: string | null }, action: string) {
+  async function mailAction(item: Item & { threadId?: string | null }, action: string) {
     if (action === 'snooze') {
       const { threadId = null, ...message } = item
       await schedule.snooze([{ items: [message], ids: message.messageId ? [message.messageId] : [], threadId }], snoozeUntil().toISOString())

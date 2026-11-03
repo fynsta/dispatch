@@ -1,6 +1,7 @@
 import { getSecret, hasSecret, removeSecret, setSecret } from '../secrets.ts'
 import { computer } from '../system.ts'
 import { phrase, t } from '../words.ts'
+import type { SpeechProvider } from '../api/voice.js'
 
 /*
  * Speech providers using the user's own key, like AI (ai.ts): audio goes from here to the chosen provider, phrase by
@@ -10,7 +11,7 @@ import { phrase, t } from '../words.ts'
  * VOICE.md has the design.
  */
 
-export const PROVIDERS: Record<import('../api/voice.js').SpeechProvider, { name: string; url?: string; model: string }> = {
+export const PROVIDERS: Record<SpeechProvider, { name: string; url?: string; model: string }> = {
   groq: { name: 'Groq', url: 'https://api.groq.com/openai/v1', model: 'whisper-large-v3-turbo' },
   mistral: { name: 'Mistral', url: 'https://api.mistral.ai/v1', model: 'voxtral-mini-latest' },
   openai: { name: 'OpenAI', url: 'https://api.openai.com/v1', model: 'gpt-transcribe' },
@@ -18,7 +19,7 @@ export const PROVIDERS: Record<import('../api/voice.js').SpeechProvider, { name:
 }
 
 /** The provider config for a name from a request or settings; undefined for names not in PROVIDERS (such as "constructor"). */
-export const known =(provider?: string | null) => (provider && Object.hasOwn(PROVIDERS, provider) ? PROVIDERS[(provider as import('../api/voice.js').SpeechProvider)] : undefined)
+export const known =(provider?: string | null) => (provider && Object.hasOwn(PROVIDERS, provider) ? PROVIDERS[(provider as SpeechProvider)] : undefined)
 
 const secretId = (provider?: string | null) => `speech:${provider}`
 

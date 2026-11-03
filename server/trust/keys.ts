@@ -7,6 +7,7 @@ import { fetchPublic } from '../public-only.ts'
 import { readPublicKey, readPublicKeys, unusable as unusableKey } from './pgp.ts'
 import { addressesOf, unusable } from './smime.ts'
 import { t } from '../words.ts'
+import type { Attachment } from 'mailparser'
 
 /**
  * Other people's certificates and PGP keys, used to encrypt mail to them.
@@ -64,7 +65,7 @@ const KEY_FILE = /\.(asc|gpg|pgp)$/i
 const KEY_FILE_MAX = 256 * 1024
 
 /** Stores a PGP key attached to mail from `address` (.asc/.gpg/.pgp) when the key is for that address. */
-export async function learnKeyFiles(address: string | undefined, attachments: import('mailparser').Attachment[] | undefined) {
+export async function learnKeyFiles(address: string | undefined, attachments: Attachment[] | undefined) {
   if (!address) return
   for (const file of attachments ?? []) {
     if (!(KEY_FILE.test(file.filename ?? '') || /^application\/pgp-keys/i.test(file.contentType ?? '')) || !file.content?.length || file.content.length > KEY_FILE_MAX) continue

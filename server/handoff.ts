@@ -1,5 +1,6 @@
 import { graphMessages } from './accounts/apis.ts'
 import * as log from './log.ts'
+import type { MailAccount } from './mail/imap.ts'
 
 /*
  * Handoff (macOS): offers the open conversation to the user's other devices (main.ts). Another Mac with Dispatch opens it
@@ -10,8 +11,6 @@ import * as log from './log.ts'
 
 const kept: Map<string, string | null> = new Map() // `${account id} ${Message-ID}` → Outlook's link, or null
 const LARGEST = 500
-
-type MailAccount = import('./mail/imap.ts').MailAccount
 
 /** The webmail page for the message; null when the account's host has none. */
 export async function webpageOf(account: MailAccount, messageId: string | null | undefined): Promise<string | null> {

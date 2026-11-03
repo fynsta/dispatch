@@ -15,17 +15,15 @@ import * as smtp from '../mail/send.ts'
 import { callingOff, inviteOf, meetingIn, meetingOfMail } from '../mail/sources.ts'
 import * as tasks from '../tasks/tasks.ts'
 import { t } from '../words.ts'
-import { isTime, misfit, shown, writtenTo } from './shared.ts'
+import { isTime, misfit, shown, writtenTo, type Context } from './shared.ts'
 import { bookingOf } from '../mail/booked.ts'
-
-type MailAccount = import('../mail/imap.ts').MailAccount
-type ParsedMail = import('mailparser').ParsedMail
-type Person = import('../api/mail.js').Person
-type Invite = import('../api/calendar.js').Invite
-type Rsvp = import('../api/calendar.js').Rsvp
+import type { MailAccount } from '../mail/imap.ts'
+import type { ParsedMail } from 'mailparser'
+import type { Person } from '../api/mail.js'
+import type { App, Invite, Rsvp } from '../api/calendar.js'
 
 /** Routes for calendars and events: showing, creating and changing them, and answering invitations. */
-export function calendarRoutes(app: import('../api/calendar.js').App, { broadcast, calendarOn, move, openExternal, showCalendars }: import('./shared.ts').Context) {
+export function calendarRoutes(app: App, { broadcast, calendarOn, move, openExternal, showCalendars }: Context) {
   // Answers (accepted, tentative, declined) an invitation in a message by mailing the organizer, whose calendar reads the
   // reply; or, for an Outlook mail inviting to a meeting without an iCalendar attachment, answers in the calendar
   // Exchange put it in.

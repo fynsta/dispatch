@@ -1,5 +1,6 @@
-import { block, calendarOf, cn, components, escapeText, first, fold, readEvent, stamp, text, time, wallIn } from './ical.ts'
+import { block, calendarOf, cn, components, escapeText, first, fold, readEvent, stamp, text, time, wallIn, type Component, type Line } from './ical.ts'
 import { t } from '../words.ts'
+import type { Person } from '../api/mail.js'
 
 /*
  * Calendar invitations in mail (iMIP, RFC 6047): an iCalendar part whose METHOD is REQUEST (invitation), CANCEL,
@@ -7,12 +8,6 @@ import { t } from '../words.ts'
  * PUBLISH (an event to note). Parses what the reader shows and answers with a REPLY carrying the guest's PARTSTAT,
  * which the organizer's calendar applies.
  */
-
-export type Component = import('./ical.ts').Component
-
-export type Line = import('./ical.ts').Line
-
-export type Person = import('../api/mail.js').Person
 
 const ANSWERS: Record<string, string> = { accepted: 'ACCEPTED', tentative: 'TENTATIVE', declined: 'DECLINED' }
 

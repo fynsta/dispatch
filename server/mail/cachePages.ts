@@ -4,6 +4,8 @@ import { fold as folded } from '../fold.ts'
 import { counted, database } from './cacheDb.ts'
 import { like, matching } from './cacheQuery.ts'
 import { woken } from './woken.ts'
+import type { Summary } from '../api/mail.js'
+import type { Split } from './splits.ts'
 
 /** A row of the `messages` table (see SCHEMA in cache.ts). */
 export type MessageRow = {
@@ -15,10 +17,6 @@ labels: string|null; html: Uint8Array|null; zone: string|null; action: string|nu
 reply_to: string|null; source: string|null; source_bytes: number|null; email_id: string|null; origin: string|null
 meeting: number|null; list: string|null
 }
-
-export type Summary = import('../api/mail.js').Summary
-
-export type Split = import('./splits.ts').Split
 
 export type Condition = { sql: string; params: (string | number)[] }
 

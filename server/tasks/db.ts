@@ -6,6 +6,8 @@ import { lazyStore, openStore } from '../store.ts'
 import { waitingTable } from '../queue.ts'
 import type { Kind } from '../syncing.ts'
 import { t } from '../words.ts'
+import type { DatabaseSync } from 'node:sqlite'
+import type { Action } from './waiting.ts'
 
 const VERSION = 3
 const SCHEMA = `
@@ -82,7 +84,7 @@ const MIGRATIONS: Record<number, string | ((db: Database) => void)> = {
 export const LOCAL = 'local'
 export const LISTS: Kind = { area: 'tasks', table: 'lists', one: 'list', many: 'task lists' }
 
-export type Database = import('node:sqlite').DatabaseSync
+export type Database = DatabaseSync
 export type ListRow = { id: string; source: string; remote: string | null; name: string; color: string | null; writable: number; cursor: string | null; checked: string | null; failures: number; error: string | null; hidden: number }
 export type ResourceRow = { list: string; href: string; etag: string | null; ics: string | null }
 export type TaskRow = { id: string; list: string; href: string | null; uid: string | null; remote: string | null; parent: string | null; title: string; notes: string; due: string | null; important: number; done: string | null; created: string; remind: string | null; repeat: string | null; assigned: number }
@@ -133,7 +135,7 @@ export function forget(accountId: string) {
 onForget(forget)
 
 /** Changes queued for each account's server (see WAITING and waiting.ts), by account. */
-export const waiting = waitingTable<import('./waiting.ts').Action, WaitingRow>(data, 'source')
+export const waiting = waitingTable<Action, WaitingRow>(data, 'source')
 
 /** Whether changes to the account's lists are queued for its server. */
 export const waitsFor = waiting.has

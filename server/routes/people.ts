@@ -13,9 +13,11 @@ import { differentPeople, duplicates, mergeContacts, stopSyncing, undoMerge } fr
 import { syncLinks } from '../contacts/links.ts'
 import { t } from '../words.ts'
 import { perAccount } from '../accounts/peraccount.ts'
+import type { App } from '../api/people.js'
+import type { Context } from './shared.ts'
 
 /** Routes for people: contacts, pictures, the person panel, groups, blocking, address books and directories. */
-export function peopleRoutes(app: import('../api/people.js').App, { broadcast }: import('./shared.ts').Context) {
+export function peopleRoutes(app: App, { broadcast }: Context) {
   // Recipient suggestions, most-written-to first. Accounts whose inbox is fully in the copy suggest from all their mail
   // there; the others from their newest 500 messages, fetched over IMAP.
   app.get('/api/contacts', async (req, res) => {

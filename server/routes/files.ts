@@ -11,12 +11,11 @@ import * as reach from '../reach.ts'
 import { saveFiles } from '../mail/save-files.ts'
 import { listedFiles } from '../mail/sources.ts'
 import { language, t } from '../words.ts'
-import { attachmentAt, inert, linesOf, misfit, needsApp } from './shared.ts'
-
-type MessageAt = import('../api/files.js').MessageAt
+import { attachmentAt, inert, linesOf, misfit, needsApp, type Context } from './shared.ts'
+import type { App, MessageAt } from '../api/files.js'
 
 /** Routes for mail as files: a message's source, .eml, mbox, importing, attachments, printing and PDFs. */
-export function filesRoutes(app: import('../api/files.js').App, { broadcast, desktop, handed, page }: import('./shared.ts').Context) {
+export function filesRoutes(app: App, { broadcast, desktop, handed, page }: Context) {
   // The files a message lists, with their content, for a forward to carry.
   app.get('/api/attachments', async (req, res) => {
     const { account, folder, uid } = req.query

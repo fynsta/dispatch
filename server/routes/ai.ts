@@ -28,14 +28,15 @@ import { translatorOf } from '../translation/translators.ts'
 import { writtenIn } from '../mail/languages.ts'
 import { writing } from '../ai/write.ts'
 import { t } from '../words.ts'
-import { failsWith, linesOf } from './shared.ts'
-
-export type MailAccount = import('../mail/imap.ts').MailAccount
-export type Summary = import('../api/mail.js').Summary
-export type Person = import('../api/mail.js').Person
+import { failsWith, linesOf, type Context } from './shared.ts'
+import type { MailAccount } from '../mail/imap.ts'
+import type { Person, Summary } from '../api/mail.js'
+import type { App, StreamPart, WriteRequest } from '../api/ai.js'
+import type { Res } from '../api/routes.js'
+import type { SavedSearch } from '../api/settings.js'
 
 /** Routes for AI: settings, writing, summaries, translating, task suggestions, and asking the mail. */
-export function aiRoutes(app: import('../api/ai.js').App, { calendarOn, desktop, tried, withTaskMail }: import('./shared.ts').Context) {
+export function aiRoutes(app: App, { calendarOn, desktop, tried, withTaskMail }: Context) {
   // Settings → AI: provider, key, model and what may be sent (ai.ts).
   app.put('/api/ai', (req, res) => res.json(ai.change(req.body)))
 
@@ -46,7 +47,7 @@ export function aiRoutes(app: import('../api/ai.js').App, { calendarOn, desktop,
    * Streams the response as JSON lines: { text } as the model writes, anything else `work` passes to `say` (such as the
    * messages an answer is based on), and { error } if it fails midway. Closing the request (Esc) aborts the work.
    */
-  async function streamed(res: import('../api/routes.js').Res<unknown, import('../api/ai.js').StreamPart>, feature: string, work: (signal: AbortSignal, say: (part: import('../api/ai.js').StreamPart) => void) => Promise<unknown>) {
+  async function streamed(res: Res<unknown, StreamPart>, feature: string, work: (signal: AbortSignal, say: (part: StreamPart) => void) => Promise<unknown>) {
     const stop = new AbortController()
     res.on('close', () => stop.abort())
     res.type('application/x-ndjson')
@@ -64,14 +65,14 @@ export function aiRoutes(app: import('../api/ai.js').App, { calendarOn, desktop,
   }
 
   /** Responds that AI can't be used right now with the error's status and message; 409 means Settings → AI must change first. */
-  const refuse = (res: import('../api/routes.js').Res<unknown, any>, error: unknown) => {
+  const refuse = (res: Res<unknown, any>, error: unknown) => {
     const { status, message } = (error as Error & { status?: number })
     return res.status(status ?? 400).json({ error: message })
   }
 
   // Write with AI (⌘J in the composer): the model rewrites the draft or the selected part of it (write.ts).
   app.post('/api/ai/write', async (req, res) => {
-    const draft: Partial<import('../api/ai.js').WriteRequest> = req.body ?? {}
+    const draft: Partial<WriteRequest> = req.body ?? {}
     let account
     try {
       account = getAccount(String(draft.accountId))
@@ -329,7 +330,7 @@ export function aiRoutes(app: import('../api/ai.js').App, { calendarOn, desktop,
             .filter((calendar) => !calendar.hidden && !ai.state().left.includes(calendar.source))
             .map((calendar) => calendar.name)
         : [],
-      searches: (settings().searches ?? []).map((search: import('../api/settings.js').SavedSearch) => ({ name: search.name, query: search.query })),
+      searches: (settings().searches ?? []).map((search: SavedSearch) => ({ name: search.name, query: search.query })),
     })
   }
 

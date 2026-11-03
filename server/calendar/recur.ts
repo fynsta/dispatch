@@ -1,4 +1,4 @@
-import { DAY, day, duration, first, text, time, wallTime } from './ical.ts'
+import { DAY, day, duration, first, text, time, wallTime, type Component, type Wall } from './ical.ts'
 import { ruleOfParts, ruleParts } from './rrule.ts'
 
 /*
@@ -18,8 +18,6 @@ const UNSUPPORTED = ['BYWEEKNO', 'BYYEARDAY', 'BYHOUR', 'BYMINUTE', 'BYSECOND']
 // Upper bound on the periods (days, weeks, months or years) evaluated for one rule.
 const PERIODS = 100_000
 
-export type Component = import('./ical.ts').Component
-export type Wall = import('./ical.ts').Wall
 export type Rule = ReturnType<typeof parseRule>
 export type Timed = { key: string; start: string; end: string; allDay: boolean; startMs: number; endMs: number }
 

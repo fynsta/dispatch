@@ -1,4 +1,4 @@
-import { listAccounts } from '../accounts/accounts.ts'
+import { listAccounts, type Account } from '../accounts/accounts.ts'
 import { settings } from '../settings.ts'
 import * as identities from '../accounts/identities.ts'
 import { perAccount } from '../accounts/peraccount.ts'
@@ -8,8 +8,7 @@ import * as cache from './cache.ts'
 import * as mail from './mail.ts'
 import { feedsOn } from './sources.ts'
 import { inboxOf, noisyOf, splitsOf } from './splits.ts'
-
-type Account = import('../accounts/accounts.ts').Account
+import type { Unread } from '../api/desktop.js'
 
 /** Shared mailboxes excluded from notifications; they are also excluded from the Dock and menu bar counts. */
 export const quietAccounts = (): Account[] => listAccounts().filter((a: Account) => a.via && settings().notifications?.left?.includes(a.id))
@@ -28,7 +27,7 @@ const sharedUnseen = (account: Account) =>
  * answer, and feeds separately. `withSplitMail(searches)` adds task mail to the saved searches, `onBadge` receives the
  * Dock badge text, and `withdrawRead()` removes notifications of mail read since.
  */
-export async function unreadCounts({ withSplitMail, onBadge, withdrawRead }: { withSplitMail: (searches?: any[]) => Promise<any[]>; onBadge?: (text: string) => void; withdrawRead: () => void }): Promise<import('../api/desktop.js').Unread> {
+export async function unreadCounts({ withSplitMail, onBadge, withdrawRead }: { withSplitMail: (searches?: any[]) => Promise<any[]>; onBadge?: (text: string) => void; withdrawRead: () => void }): Promise<Unread> {
   const searches = await withSplitMail(settings().searches)
   // An account that fails counts as zero.
   const counts: { accountId: string; unread?: number; loud?: number; splits?: Record<string, number> }[] = await perAccount('unread', listAccounts(), async (account: Account) => {

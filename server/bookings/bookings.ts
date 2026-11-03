@@ -2,6 +2,8 @@ import { fold } from '../fold.ts'
 import { datesIn, linesOf, timesOn } from './itineraries.ts'
 import { languagesOf, wordsFor } from '../mail/languages.ts'
 import { first, itemsOf, type Item } from '../mail/markup.ts'
+import type { BookedEvent } from '../api/mail.js'
+import type { Occurrence } from '../api/calendar.js'
 
 /*
  * Shared helpers for reading bookings from mail, whatever they book: a stay (hotels.ts), a train (trains.ts), a table,
@@ -23,9 +25,8 @@ export const GMAIL_ADDS = 10 * 60_000
  * the sender's name.
  */
 export type Mail = { html?: string | false | null; text?: string | null; subject?: string | null; date?: Date | string | null; sender?: string | null }
-export type BookedEvent = import('../api/mail.js').BookedEvent
 /** A calendar event found for a booking (calendars.ts), with whether Gmail created it. */
-export type BookingEvent = import('../api/calendar.js').Occurrence & { fromGmail: boolean }
+export type BookingEvent = Occurrence & { fromGmail: boolean }
 export type EventsFor<B> = (from: number, to: number, booked: B[]) => { name: string; event: BookingEvent }[]
 
 /** When a mail was sent, or now when it doesn't say. */

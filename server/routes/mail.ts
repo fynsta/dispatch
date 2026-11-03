@@ -18,13 +18,13 @@ import { unsubscribe } from '../mail/unsubscribe.ts'
 import { t } from '../words.ts'
 import { perAccount } from '../accounts/peraccount.ts'
 import { refusal } from '../refusal.ts'
-import { byFolder, misfit, withRest, writtenTo } from './shared.ts'
+import { byFolder, misfit, withRest, writtenTo, type Context } from './shared.ts'
+import type { App, Booked, Summary, View } from '../api/mail.js'
 
 export type Source = ReturnType<typeof sourceOf>
-export type Summary = import('../api/mail.js').Summary
 
 /** Routes for mail: folders, the mailbox's own settings, lists, reading, and message actions (flags, moves, labels, mute). */
-export function mailRoutes(app: import('../api/mail.js').App, { broadcast, move, page, withSplitMail, withTaskMail, withdrawRead }: import('./shared.ts').Context) {
+export function mailRoutes(app: App, { broadcast, move, page, withSplitMail, withTaskMail, withdrawRead }: Context) {
   // The folders of every source: each account's, with its color (set in Gmail, or pending there, or in Dispatch), and the
   // feeds' once one is followed (sources.ts).
   app.get('/api/folders', async (req, res) => {
@@ -173,7 +173,7 @@ export function mailRoutes(app: import('../api/mail.js').App, { broadcast, move,
    * Without an account: every account's inbox, or with `role` each account's folder with that role (e.g. Sent), skipping
    * accounts without one.
    */
-  async function viewOf({ account, folder, role, split, q }: import('../api/mail.js').View) {
+  async function viewOf({ account, folder, role, split, q }: View) {
     // An inbox (one account's or all) lists what its splits leave, or with `split` that split's mail (splits.ts).
     const inbox = !folder && (!role || role === 'inbox') && !q && account !== FEEDS
     const searches = inbox ? await withSplitMail(settings().searches) : []
@@ -208,7 +208,7 @@ export function mailRoutes(app: import('../api/mail.js').App, { broadcast, move,
   app.get('/api/bookings', async (req, res) => {
     const { account, folder, uid } = req.query
     const message = await sourceOf(account).message(folder, uid, { peek: true, writtenTo })
-    res.json((Object.fromEntries(BOOKED.map((kind) => [kind, message[kind] ?? []])) as import('../api/mail.js').Booked))
+    res.json((Object.fromEntries(BOOKED.map((kind) => [kind, message[kind] ?? []])) as Booked))
   })
 
   // Answers a message's read-receipt request: with `send`, the receipt goes to the requested address from the user's

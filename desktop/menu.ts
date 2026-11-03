@@ -1,10 +1,12 @@
-import { app, Menu } from 'electron'
+import { app, Menu, type BrowserWindow, type MenuItemConstructorOptions } from 'electron'
 import { commanded, keymap } from '../server/keys.ts'
 import { language, t } from '../server/words.ts'
+import type { ServerEvent } from '../server/events.js'
+import type { Abilities } from '../server/api/desktop.js'
 
 const mac = process.platform === 'darwin'
 
-export type Item = import('electron').MenuItemConstructorOptions
+export type Item = MenuItemConstructorOptions
 
 /**
  * Converts a shortcut key ("⇧M", "⌥⌘U") to an Electron accelerator ("Shift+M", "Alt+Cmd+U"); a sequence such as
@@ -34,7 +36,7 @@ export function accelerator(key: string | undefined) {
  * `updates()` returns the self-update ability where there is one, and `installCommand` links the `dispatch` command
  * into the user's PATH where possible.
  */
-export function menuBar({ show, openWindow, zoomBy, updates, installCommand }: { installCommand?: () => unknown; show: (event: import('../server/events.js').ServerEvent) => void; openWindow: (options: { link?: string }) => import('electron').BrowserWindow; zoomBy: (by: number) => void; updates: () => import('../server/api/desktop.js').Abilities['updates'] }) {
+export function menuBar({ show, openWindow, zoomBy, updates, installCommand }: { installCommand?: () => unknown; show: (event: ServerEvent) => void; openWindow: (options: { link?: string }) => BrowserWindow; zoomBy: (by: number) => void; updates: () => Abilities['updates'] }) {
   let keys = keymap({}, mac)
 
   function set() {
@@ -183,7 +185,7 @@ export function menuBar({ show, openWindow, zoomBy, updates, installCommand }: {
      * its items, and a letter typed into a field reaches the menu after the page, so typing "hi" flashed View and Message.
      * Off the Mac the menu only takes its own keys anyway, and Alt alone shows it.
      */
-    takeKeysFrom(window: import('electron').BrowserWindow) {
+    takeKeysFrom(window: BrowserWindow) {
       if (mac) window.webContents.on('before-input-event', (event, input) => window.webContents.setIgnoreMenuShortcuts(!input.meta && !input.control))
     },
   }

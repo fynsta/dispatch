@@ -6,9 +6,9 @@ import { soundOf } from './notifications.ts'
 import * as log from './log.ts'
 import * as scheduler from './scheduler.ts'
 import * as tasks from './tasks/tasks.ts'
+import type { Occurrence } from './api/calendar.js'
+import type { Task } from './api/tasks.js'
 
-type Occurrence = import('./api/calendar.js').Occurrence
-type Task = import('./api/tasks.js').Task
 type Sound = ReturnType<typeof soundOf>
 
 /**

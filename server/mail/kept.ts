@@ -6,6 +6,7 @@ import { dataDir } from '../platform.ts'
 import * as reach from '../reach.ts'
 import * as scheduler from '../scheduler.ts'
 import { t } from '../words.ts'
+import type { Draft, Saved } from '../api/compose.js'
 
 /*
  * Local draft store: each draft is written shortly after every change to `kept/<id>.json` as
@@ -17,8 +18,6 @@ import { t } from '../words.ts'
  * as last written. A draft closed while Drafts couldn't take it, or left open at quit, is saved to Drafts from here:
  * immediately, every 30 seconds, and as soon as its account is reachable again. Until then ⌘K offers to reopen it.
  */
-
-export type Draft = import('../api/compose.js').Draft
 
 export type Kept = { id: string; draft: Draft; open: boolean; at: string; version: string; error?: string; quit?: boolean }
 
@@ -75,7 +74,7 @@ export function forget(id: string) {
   if (valid(id)) rmSync(file(id), { force: true })
 }
 
-export type Save = (draft: Draft) => Promise<import('../api/compose.js').Saved>
+export type Save = (draft: Draft) => Promise<Saved>
 
 let store: Save | null = null
 let onSaved: (kept: Kept) => void = (): void => {}

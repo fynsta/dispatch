@@ -4,9 +4,9 @@ import { once } from 'node:events'
 import { extname, join } from 'node:path'
 import { fileName, mboxEntry, takeoutLabels, withTakeoutLabels } from './mailfiles.ts'
 import { numbered, safeName } from './save-files.ts'
+import type { MailAccount } from './imap.ts'
+import type { Folder } from '../api/mail.js'
 
-type MailAccount = import('./imap.ts').MailAccount
-type Folder = import('../api/mail.js').Folder
 type Source = { uid: number; source?: Buffer | false; internalDate?: Date | string | false; flags?: Set<string>; labels?: Set<string> }
 
 /** Output format: a directory of .eml files per folder, or one .mbox file per folder. */

@@ -5,7 +5,7 @@ import MailComposer from 'nodemailer/lib/mail-composer'
 import MimeNode from 'nodemailer/lib/mime-node'
 import SMTPConnection from 'nodemailer/lib/smtp-connection'
 import { getSecret } from '../secrets.ts'
-import { pgpIdentity, smimeIdentity } from '../trust/own-keys.ts'
+import { pgpIdentity, smimeIdentity, type PgpIdentity, type SmimeIdentity } from '../trust/own-keys.ts'
 import { graphToken, needsAccess, sendGmail } from '../accounts/apis.ts'
 import { messageIdFor } from './addresses.ts'
 import { htmlToText, isFormatted, messageHtml, plainOf } from './format.ts'
@@ -19,17 +19,18 @@ import { coverNote, protect } from '../trust/protect.ts'
 import { sendRefused } from '../accounts/shared.ts'
 import * as smime from '../trust/smime.ts'
 import { phrase, t } from '../words.ts'
+import type { MailAccount } from './imap.ts'
+import type { Draft } from '../api/compose.js'
+import type { Server } from '../api/accounts.js'
 
-export type MailAccount = import('./imap.ts').MailAccount
-
-export type Outgoing = Partial<import('../api/compose.js').Draft> & { replyTo?: string; messageId?: string; icalEvent?: { method: string; content: string } }
+export type Outgoing = Partial<Draft> & { replyTo?: string; messageId?: string; icalEvent?: { method: string; content: string } }
 
 export type Refused = Error & { refused?: string[] }
 
 const addresses = (text: string | undefined) => addressparser(text ?? '', { flatten: true }).map((entry) => entry.address).filter(Boolean)
 
 function reaching(account: MailAccount) {
-  const { host, port } = (account.smtp as import('../api/accounts.js').Server)
+  const { host, port } = (account.smtp as Server)
   return {
     host,
     port,
@@ -194,7 +195,7 @@ async function encryptingTo(account: MailAccount, recipients: string[]) {
   return { method, keys: [method === 'smime' ? own.smime!.certificates[0] : own.pgp!.publicKey, ...keys], found }
 }
 
-type Signer = { method: 'smime'; identity: import('../trust/own-keys.ts').SmimeIdentity } | { method: 'pgp'; identity: import('../trust/own-keys.ts').PgpIdentity }
+type Signer = { method: 'smime'; identity: SmimeIdentity } | { method: 'pgp'; identity: PgpIdentity }
 
 /**
  * The signing key for mail from `address`: the account's certificate, else its PGP key, either of which must be for that

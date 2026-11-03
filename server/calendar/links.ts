@@ -1,11 +1,6 @@
 import { appointmentOf, flightOf, stayOf, tableOf, trainOf } from './calendars.ts'
-import { data, fromId } from './copy.ts'
-
-export type BookedRow = import('./copy.ts').BookedRow
-
-type Occurrence = import('../api/calendar.js').Occurrence
-
-type EventKind = import('../api/calendar.js').EventKind
+import { data, fromId, type BookedRow } from './copy.ts'
+import type { EventKind, Occurrence } from '../api/calendar.js'
 
 /*
  * Records which message booked which event, once a mail's card has matched its event. This lets an event find its

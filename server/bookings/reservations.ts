@@ -1,6 +1,7 @@
-import { A_PHONE, A_REFERENCE, bookingsIn, linked, sameName, short, startsAt, valueAfter, whenIn } from './bookings.ts'
-import { addressOf, first, wall } from '../mail/markup.ts'
+import { A_PHONE, A_REFERENCE, bookingsIn, linked, sameName, short, startsAt, valueAfter, whenIn, type BookingEvent, type EventsFor, type Mail } from './bookings.ts'
+import { addressOf, first, wall, type Item } from '../mail/markup.ts'
 import { patternsFor, wordsFor } from '../mail/languages.ts'
+import type { Appointment, Restaurant, Ticket } from '../api/mail.js'
 
 /*
  * Reads restaurant tables, tickets to games and concerts, and appointments that a message books, for display in a card
@@ -18,11 +19,6 @@ import { patternsFor, wordsFor } from '../mail/languages.ts'
 const TOP = 30
 const LARGEST_PARTY = 40
 
-export type Mail = import('./bookings.ts').Mail
-export type Item = import('../mail/markup.ts').Item
-export type Restaurant = import('../api/mail.js').Restaurant
-export type Ticket = import('../api/mail.js').Ticket
-export type Appointment = import('../api/mail.js').Appointment
 /** A booking as read from markup or text, before validation. */
 export type Found = { name?: any; start?: any; end?: any; party?: any; venue?: any; address?: any; section?: any; row?: any; seats?: any; phone?: any; reference?: any }
 /** A validated table, ticket or appointment. */
@@ -72,12 +68,11 @@ export const appointmentsOf = (mail: Mail) =>
  * ("Reservation at Bellavista", "Appointment with Swapfiets"), or the whole title for a game or concert, which Gmail titles
  * by its own name (see calendars.bookedEvents). An event matches a booking when it starts at the same time and has the same name.
  */
-export type EventsFor<B> =import('./bookings.ts').EventsFor<B>
 export const restaurantsIn = (mail: Mail, eventsFor: EventsFor<Restaurant> = () => []) => linked(restaurantsOf(mail), mail.date, eventsFor, matches)
 export const ticketsIn = (mail: Mail, eventsFor: EventsFor<Ticket> = () => []) => linked(ticketsOf(mail), mail.date, eventsFor, matches)
 export const appointmentsIn = (mail: Mail, eventsFor: EventsFor<Appointment> = () => []) => linked(appointmentsOf(mail), mail.date, eventsFor, matches)
 
-export const matches = (booked: { name: string; start: string }, name: string, event: import('./bookings.ts').BookingEvent) => sameName(booked.name, name) && startsAt(booked.start, event)
+export const matches = (booked: { name: string; start: string }, name: string, event: BookingEvent) => sameName(booked.name, name) && startsAt(booked.start, event)
 
 /**
  * The bookings of one kind in a message: from its markup items of `type` (each read by `marked`), else from its text

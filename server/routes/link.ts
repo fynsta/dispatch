@@ -15,10 +15,11 @@ import * as schedule from '../mail/schedule.ts'
 import { invitationOf } from '../mail/sources.ts'
 import * as sync from '../mail/sync.ts'
 import { t } from '../words.ts'
-import { failsWith, misfit, servers } from './shared.ts'
+import { failsWith, misfit, servers, type Context } from './shared.ts'
+import type { App } from '../api/link.js'
 
 /** Routes for the user's own Dispatch server: linking from the Mac, what the server receives, and booking. */
-export function linkRoutes(app: import('../api/link.js').App, { broadcast, calendarOn, forgetAccount, host, synced, watchAll }: import('./shared.ts').Context) {
+export function linkRoutes(app: App, { broadcast, calendarOn, forgetAccount, host, synced, watchAll }: Context) {
   // The linked Dispatch server, for Settings: link with its address and token, or unlink, which brings its jobs back
   // here; with `anyway`, unlinks even if the server doesn't answer (link.ts).
   app.get('/api/server', (req, res) => res.json(link.status()))

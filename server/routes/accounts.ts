@@ -8,12 +8,12 @@ import { PERMISSIONS, permissions, signInStatus, startSignIn } from '../accounts
 import { addShared, onAccountsChanged } from '../accounts/shared.ts'
 import * as smtp from '../mail/send.ts'
 import * as sync from '../mail/sync.ts'
-import { misfit, servers, shown } from './shared.ts'
-
-export type MailAccount = import('../mail/imap.ts').MailAccount
+import { misfit, servers, shown, type Context } from './shared.ts'
+import type { MailAccount } from '../mail/imap.ts'
+import type { App, NewAccount } from '../api/accounts.js'
 
 /** Routes for accounts: adding, changing and removing them, server discovery, and signing in to Google and Microsoft. */
-export function accountsRoutes(app: import('../api/accounts.js').App, { broadcast, forgetAccount, listening, openExternal, synced, watchAll }: import('./shared.ts').Context) {
+export function accountsRoutes(app: App, { broadcast, forgetAccount, listening, openExternal, synced, watchAll }: Context) {
   const accountsChanged = () => broadcast({ type: 'accounts' })
 
   // The UI re-requests the accounts after every change; this is when a newly added account starts being watched.
@@ -37,7 +37,7 @@ export function accountsRoutes(app: import('../api/accounts.js').App, { broadcas
     if (typeof req.body.email !== 'string') throw misfit()
     // Adding an address again updates the same account; an ID from the request would create a different one.
     const { password, id: _, ...fields } = req.body
-    const account = { ...fields, kind: 'password' as const, email: fields.email.trim().toLowerCase() } as MailAccount & import('../api/accounts.js').NewAccount
+    const account = { ...fields, kind: 'password' as const, email: fields.email.trim().toLowerCase() } as MailAccount & NewAccount
     // Turns a sign-in refusal into a readable error, flagging whether the server settings should be checked.
     const check = (which: 'imap' | 'smtp', verify: (account: MailAccount, password: string) => Promise<unknown>) => verify(account, password).catch((error) => {
       log.warn('accounts: could not sign in', { ...servers(account), which, error })

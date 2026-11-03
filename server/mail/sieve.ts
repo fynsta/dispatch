@@ -1,10 +1,12 @@
-import { connect as tcp } from 'node:net'
+import { connect as tcp, type Socket } from 'node:net'
 import { connect as tls } from 'node:tls'
 import { getSecret } from '../secrets.ts'
 import * as log from '../log.ts'
 import { isLocal } from './mail.ts'
 import { isDown, unreachable } from '../reach.ts'
 import { t } from '../words.ts'
+import type { MailAccount } from './imap.ts'
+import type { Server } from '../api/accounts.js'
 
 /*
  * ManageSieve (RFC 5804): how hosts that filter with Sieve (e.g. Dovecot) accept filter and auto-reply scripts. It runs
@@ -16,13 +18,12 @@ const TIMEOUT = 10_000
 const RETRY = 3600_000 // how long a host without ManageSieve is assumed to have none
 const FRESH = 10 * 60_000 // how long a host's reported capabilities are cached
 
-export type SieveAccount = import('./imap.ts').MailAccount & { sieve?: import('../api/accounts.js').Server }
-export type Socket = import('node:net').Socket
+export type SieveAccount = MailAccount & { sieve?: Server }
 
 const probes: Map<string, { extensions: string[] | null; at: number }> = new Map() // account id → { extensions: string[] | null, at }
 
 /** Where the account's host accepts Sieve scripts: { host, port } (the IMAP host on 4190). */
-const serverOf = (account: SieveAccount) => account.sieve ?? { host: (account.imap as import('../api/accounts.js').Server).host, port: PORT }
+const serverOf = (account: SieveAccount) => account.sieve ?? { host: (account.imap as Server).host, port: PORT }
 
 /**
  * Probes whether the account's host accepts Sieve scripts (password accounts only; Google and Microsoft have their own

@@ -6,10 +6,12 @@ import * as outbox from '../mail/outbox.ts'
 import * as schedule from '../mail/schedule.ts'
 import { sourceOf } from '../mail/sources.ts'
 import { t } from '../words.ts'
-import { couldNotDiscard, isTime, misfit, newestCopy, withRest } from './shared.ts'
+import { couldNotDiscard, isTime, misfit, newestCopy, withRest, type Context } from './shared.ts'
+import type { App } from '../api/later.js'
+import type { Restored } from '../api/mail.js'
 
 /** Routes for deferred actions: snoozing, sending later, reminders, and undoing moves. */
-export function laterRoutes(app: import('../api/later.js').App, { move }: import('./shared.ts').Context) {
+export function laterRoutes(app: App, { move }: Context) {
   // This Mac's jobs plus those of the linked Dispatch server.
   const allJobs = () => [...link.remoteJobs(), ...jobs()]
   app.get('/api/scheduled', (req, res) => res.json(schedule.list(allJobs())))
@@ -45,7 +47,7 @@ export function laterRoutes(app: import('../api/later.js').App, { move }: import
   // Undoes moves; returns each message's folder and its new UID there.
   app.post('/api/restore', async (req, res) => {
     if (!Array.isArray(req.body.moves)) throw misfit()
-    const restored: import('../api/mail.js').Restored[] = []
+    const restored: Restored[] = []
     for (const move of req.body.moves) {
       // A snooze local to Dispatch moved nothing on the server; cancelling it just returns the messages in place.
       if (move.here) {

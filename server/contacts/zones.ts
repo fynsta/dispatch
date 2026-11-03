@@ -2,6 +2,7 @@ import { listAccounts } from '../accounts/accounts.ts'
 import { organizersZones } from '../calendar/zones.ts'
 import * as cache from '../mail/cache.ts'
 import { learnt, type Told } from './learnt-zones.ts'
+import type { Whereabouts } from '../api/people.js'
 
 /*
  * Guesses each person's time zone for the event editor's guests and the person panel, from: the zone Exchange gives for
@@ -9,8 +10,6 @@ import { learnt, type Told } from './learnt-zones.ts'
  * UTC offsets their mail was sent at (mail cache). A zone the user picks for someone is stored in Settings and
  * overrides all of these in the window.
  */
-
-type Whereabouts = import('../api/people.js').Whereabouts
 
 // Mail this recent overrides the other sources when it consistently shows another zone: they moved or travel.
 const RECENT = 30 * 86_400_000

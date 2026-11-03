@@ -2,16 +2,13 @@ import { readData, writeData } from '../files.ts'
 import { onForget } from '../forget.ts'
 import { seal, unseal } from '../secrets.ts'
 import { t } from '../words.ts'
+import type { Certificate, PgpKey } from '../api/accounts.js'
 
 // Each account's own S/MIME certificate and PGP key (at most one of each), used to sign its mail and to decrypt mail sent to it.
 
 // smime.json maps account id to the certificate read from a .p12 file (see smime.ts): `certificates` (base64 DER, the
 // account's own first), addresses, name, issuer, expires, `sign` (whether new mail is signed) and `key`, the private key
 // sealed like passwords. A certificate whose key stays in the macOS Keychain has `keychain: true` and no key.
-export type Certificate = import('../api/accounts.js').Certificate
-
-export type PgpKey = import('../api/accounts.js').PgpKey
-
 export type SavedCertificate = Certificate & { certificates: string[]; key?: string }
 
 export type SmimeIdentity = Omit<SavedCertificate, 'certificates' | 'key'> & { certificates: Buffer[]; key: Buffer | null }

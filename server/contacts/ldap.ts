@@ -1,8 +1,9 @@
-import { Client } from 'ldapts'
+import { Client, type Entry } from 'ldapts'
 import { getSecret, hasSecret } from '../secrets.ts'
 import { hostOf } from '../dav.ts'
 import { refusal } from '../refusal.ts'
 import { t } from '../words.ts'
+import type { AddressBook } from '../api/people.js'
 
 /*
  * Company LDAP directories (RFC 4511; OpenLDAP and Active Directory), searched for recipients and People and queried for
@@ -16,9 +17,6 @@ const LIMIT = 25
 // Person attributes, using OpenLDAP inetOrgPerson and Active Directory names.
 const ATTRIBUTES = ['cn', 'displayName', 'givenName', 'sn', 'mail', 'mailAlternateAddress', 'proxyAddresses', 'title', 'o', 'company', 'department', 'ou']
 const PHOTOS = ['jpegPhoto', 'thumbnailPhoto']
-
-export type AddressBook = import('../api/people.js').AddressBook
-export type Entry = import('ldapts').Entry
 
 /** Escapes a filter value (RFC 4515). */
 export const escapeFilter = (value: unknown) => String(value).replace(/[\\*()\0]/g, (c) => `\\${c.charCodeAt(0).toString(16).padStart(2, '0')}`)

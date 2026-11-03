@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto'
-import { calendarChoices, saveCalendarChoices } from './choices.ts'
+import { calendarChoices, saveCalendarChoices, type CalendarChoices, type Subscription } from './choices.ts'
 import { listAccounts } from '../accounts/accounts.ts'
 import * as mscal from './mscal.ts'
 import { FROM_GMAIL } from './events.ts'
@@ -9,9 +9,9 @@ import * as log from '../log.ts'
 import { standsIn } from '../queue.ts'
 import { dueAgain, fetchInto, keepRows, listEach, occasionally, rounds } from '../syncing.ts'
 import { t } from '../words.ts'
-import { addressOf, fromFile, get, hostOf, subscriptionCalendars } from './subscriptions.ts'
-import { apply, CALENDARS, calendarRow, data, forgetOwners, idOf, inTransaction, kept, list, msOf, occurrencesIn, ownReminders, ownersOf, shape, UNFOLDED } from './copy.ts'
-import { kindOf, kindOfAccount, ownerOf, sourceOf, SUBSCRIPTION, writerOf } from './sources.ts'
+import { addressOf, fromFile, get, hostOf, subscriptionCalendars, type Fetched } from './subscriptions.ts'
+import { apply, CALENDARS, calendarRow, data, forgetOwners, idOf, inTransaction, kept, list, msOf, occurrencesIn, ownReminders, ownersOf, shape, UNFOLDED, type CalendarRow, type OccurrenceRow, type ResourceRow } from './copy.ts'
+import { kindOf, kindOfAccount, ownerOf, sourceOf, SUBSCRIPTION, writerOf, type Account, type RemoteCalendar } from './sources.ts'
 import { fetchesWith, held, retry, waitsIn } from './writing.ts'
 import { event } from './reading.ts'
 import { onChange as onReach } from '../reach.ts'
@@ -20,6 +20,7 @@ import { languagesOf, patternsFor } from '../mail/languages.ts'
 import { sameName } from '../bookings/bookings.ts'
 import { matchesStay } from '../bookings/hotels.ts'
 import * as birthdays from './birthdays.ts'
+import type { CalendarInfo, Occurrence, Routes } from '../api/calendar.js'
 
 export { close, data, idOf, keptBy, list, open } from './copy.ts'
 export { addSource, kindOf } from './sources.ts'
@@ -36,26 +37,10 @@ export { answerOf, event, meetingLink, search } from './reading.ts'
 const EVERY = { subscription: 3600_000, account: 5 * 60_000 }
 const LONGEST = 24 * 3600_000
 
-export type CalendarRow = import('./copy.ts').CalendarRow
-
-export type OccurrenceRow = import('./copy.ts').OccurrenceRow
-
-export type ResourceRow = import('./copy.ts').ResourceRow
-
-export type CalendarChoices = import('./choices.ts').CalendarChoices
-
-export type Subscription = import('./choices.ts').Subscription
-
-export type Account = import('./sources.ts').Account
-
-export type RemoteCalendar = import('./sources.ts').RemoteCalendar
-
-export type Occurrence = import('../api/calendar.js').Occurrence
-
 // --- The calendars
 
 /** Renames, recolors or hides a calendar, locally in Dispatch only: an empty `name` restores the server's name, a null `color` the server's color. */
-export function update(id: string, { name, color, hidden }: import('../api/calendar.js').Routes['PATCH /api/calendars/:id']['body']) {
+export function update(id: string, { name, color, hidden }: Routes['PATCH /api/calendars/:id']['body']) {
   if (!data().prepare('SELECT 1 FROM calendars WHERE id = ?').get(id))
     throw new Error(t('That calendar no longer exists.'))
   const choices = calendarChoices()
@@ -74,7 +59,7 @@ export function update(id: string, { name, color, hidden }: import('../api/calen
 }
 
 /** The listed calendar with this ID; callers have just verified or added it, so it must exist. */
-const shownCalendar = (id: string) => list().find((c) => c.id === id) as import('../api/calendar.js').CalendarInfo
+const shownCalendar = (id: string) => list().find((c) => c.id === id) as CalendarInfo
 
 /** Subscribes to the calendar at `address` (https, http or webcal), fetching it immediately to check that it is a calendar. */
 export async function subscribe(address: string, { name } = ({} as { name?: string })) {
@@ -87,7 +72,7 @@ export async function subscribe(address: string, { name } = ({} as { name?: stri
       followed ? t('You already follow {name}.', { name: followed }) : t('You already follow that calendar.'),
     )
   // Without an ETag the server returns the whole calendar.
-  const fetched = (await get(url) as import('./subscriptions.ts').Fetched)
+  const fetched = (await get(url) as Fetched)
   const read = calendarOf(fetched.body)
   if (!read) throw new Error(t('There is no calendar at {host}.', { host: hostOf(url) }))
   const subscription = { id: randomUUID(), url, added: new Date().toISOString() }

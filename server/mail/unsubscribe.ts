@@ -4,6 +4,8 @@ import { pointsInside, publicLookup } from '../public-only.ts'
 import { headerIn, unfold } from './mime.ts'
 import * as smtp from './send.ts'
 import { t } from '../words.ts'
+import type { MailAccount } from './imap.ts'
+import type { Unsubscribed } from '../api/mail.js'
 
 /** The unsubscribe methods in a message's List-Unsubscribe headers: https URL, mailto, and RFC 8058 one-click support. */
 export function offers(headers: string) {
@@ -18,7 +20,7 @@ export function offers(headers: string) {
 }
 
 /** Unsubscribes using the best method offered: one-click POST, else mailto, else returns the page URL to open. */
-export async function unsubscribe(account: import('./imap.ts').MailAccount, headers: string): Promise<import('../api/mail.js').Unsubscribed> {
+export async function unsubscribe(account: MailAccount, headers: string): Promise<Unsubscribed> {
   const { url, mailto, oneClick } = offers(headers)
   // A failed one-click falls back to mailto, then to opening the same link as a page, unless the link pointed into the
   // local network: then it is never followed.

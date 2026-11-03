@@ -1,10 +1,11 @@
 import { randomUUID } from 'node:crypto'
 import { movedRule } from './recur.ts'
-import { attachLine, block, calendarOf, cn, components, contentLine, DAY, day, escapeText, first, fold, instantOf, knownZone, linksFile, midOf, stamp, text, time, wallIn, wallMs, wallTime, zoneBlock } from './ical.ts'
+import { attachLine, block, calendarOf, cn, components, contentLine, DAY, day, escapeText, first, fold, instantOf, knownZone, linksFile, midOf, stamp, text, time, wallIn, wallMs, wallTime, zoneBlock, type Component, type Line, type Wall } from './ical.ts'
 import { occurrencesOf } from './recur.ts'
 import { ruleOfParts, ruleParts } from './rrule.ts'
 import { isAddress } from '../mail/addresses.ts'
 import { t } from '../words.ts'
+import type { EventDraft } from '../api/calendar.js'
 
 /*
  * Writes events as iCalendar, for calendars stored that way (CalDAV, see caldav.ts): creating an event, changing it,
@@ -21,11 +22,7 @@ import { t } from '../words.ts'
 
 export type Organizer = { name: string; address: string }
 
-export type Patch = Partial<import('../api/calendar.js').EventDraft>
-
-export type Component = import('./ical.ts').Component
-
-export type Line = import('./ical.ts').Line
+export type Patch = Partial<EventDraft>
 
 const PRODID = 'PRODID:-//Dispatch//Dispatch//EN'
 // Properties that belong to the series and are not copied onto a changed occurrence.
@@ -281,7 +278,7 @@ function shifted(l: Line, zones: Component[], by: number, { wall = by, zone } = 
 }
 
 /** The day (midnight, ms) a time line's value falls on, as written: in its zone, in UTC, or as a date. */
-const dayOf = (l: Line, zones: Component[], value = l.value) => Math.floor((wallTime(l, zones, value) as import('./ical.ts').Wall).wall / DAY) * DAY
+const dayOf = (l: Line, zones: Component[], value = l.value) => Math.floor((wallTime(l, zones, value) as Wall).wall / DAY) * DAY
 
 /** An instant as a wall time (ms) in the zone of time line `l`: its TZID, UTC, or else the local zone. */
 function wallOf(instant: number, l: Line) {
@@ -438,7 +435,7 @@ export function untilFor<R extends string | null | undefined>(rule: R, { allDay,
   let value = until.slice(0, 8)
   if (!allDay && until.endsWith('Z')) value = until
   else if (!allDay) {
-    const read = (wallTime({ name: 'UNTIL', params: zone && knownZone(zone) ? { TZID: zone } : {}, value: until.length === 8 ? `${until}T235959` : until }) as import('./ical.ts').Wall)
+    const read = (wallTime({ name: 'UNTIL', params: zone && knownZone(zone) ? { TZID: zone } : {}, value: until.length === 8 ? `${until}T235959` : until }) as Wall)
     value = stamp(new Date(read.instant(read.wall)))
   }
   return (ruleOfParts({ ...ruleParts(rule), UNTIL: value }) as R)

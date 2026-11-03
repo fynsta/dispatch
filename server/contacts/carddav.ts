@@ -2,9 +2,10 @@ import { randomUUID } from 'node:crypto'
 import { getDomain } from 'tldts'
 import { getAccount } from '../accounts/accounts.ts'
 import { getSecret } from '../secrets.ts'
-import { absolute, escape, hostOf, hrefOf, nameOf, request as davRequest, responses, sameSite, syncCollection, syncedOrByEtags, textOf, writable, xml } from '../dav.ts'
-import { readCards, readGroups, withMember, writeCard, writeGroup } from './vcard.ts'
+import { absolute, escape, hostOf, hrefOf, nameOf, request as davRequest, responses, sameSite, syncCollection, syncedOrByEtags, textOf, writable, xml, type RequestOptions } from '../dav.ts'
+import { readCards, readGroups, withMember, writeCard, writeGroup, type Card } from './vcard.ts'
 import { t } from '../words.ts'
+import type { AddressBook } from '../api/people.js'
 
 /*
  * CardDAV client (RFC 6352) for iCloud, Fastmail, Nextcloud, mailbox.org, Posteo and others. Discovers the server from the
@@ -24,8 +25,7 @@ const KNOWN = [
 ]
 const CARDDAV = 'urn:ietf:params:xml:ns:carddav'
 
-export type AddressBook = import('../api/people.js').AddressBook
-export type CardDavContact = import('./vcard.ts').Card & Kept
+export type CardDavContact = Card & Kept
 export type CardDavGroup = { uid: string | null; name: string; members: ({ address: string } | { uid: string })[] } & Kept
 /** A card's address book, href, ETag and vCard text. */
 export type Kept = { book: string; href: string; etag: string | null; card: string }
@@ -42,7 +42,7 @@ function signIn(book: AddressBook) {
 }
 
 // The password is sent only to the book's own site, or during discovery to the given `site` (see dav.ts).
-const request: (book: AddressBook, url: string, options?: { site?: string } & import('../dav.ts').RequestOptions) => ReturnType<typeof davRequest> = (book, url, { site, ...options } = {}): ReturnType<typeof davRequest> => davRequest({ ...signIn(book), site: site ?? book.url }, url, options)
+const request: (book: AddressBook, url: string, options?: { site?: string } & RequestOptions) => ReturnType<typeof davRequest> = (book, url, { site, ...options } = {}): ReturnType<typeof davRequest> => davRequest({ ...signIn(book), site: site ?? book.url }, url, options)
 
 /**
  * The URLs to try for a CardDAV server: `given`, else where the host of `email` (or the mail server `host`) keeps

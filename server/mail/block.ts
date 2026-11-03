@@ -1,11 +1,12 @@
-import { getAccount, listAccounts } from '../accounts/accounts.ts'
+import { getAccount, listAccounts, type Account } from '../accounts/accounts.ts'
 import { onForget } from '../forget.ts'
 import { settings, updateSettings } from '../settings.ts'
-import { callOff, doer, say, told, wait } from '../contacts/writing.ts'
+import { callOff, doer, say, told, wait, type Action as Waiting } from '../contacts/writing.ts'
 import * as log from '../log.ts'
-import { deleteFilter, setBlocked } from './mailbox.ts'
+import { deleteFilter, setBlocked, type Made } from './mailbox.ts'
 import { unreachable } from '../reach.ts'
 import { t } from '../words.ts'
+import type { Settings } from '../api/settings.js'
 
 // Blocking a sender: the address goes into settings.blocked, and every account gets filters that move blocked senders'
 // mail to Spam (Trash on Gmail), marked read. They live wherever the account keeps filters (Gmail, Outlook, Sieve, or
@@ -18,10 +19,9 @@ import { t } from '../words.ts'
 
 // Copy-first (see COPY-FIRST.md): settings.blocked changes immediately; the filters follow through the
 // contacts/writing.ts queue, one line per account, and end up matching whoever is blocked at that time.
-export type Blocked = NonNullable<import('../api/settings.js').Settings['blocked']>
+export type Blocked = NonNullable<Settings['blocked']>
 export type Old = Blocked[string][number]
-export type Made = import('./mailbox.ts').Made
-export type Action = import('../contacts/writing.ts').Action & { kind: 'blocked'; accountId: string; old: Old[] }
+export type Action = Waiting & { kind: 'blocked'; accountId: string; old: Old[] }
 
 const line = (accountId: string) => `blocked ${accountId}`
 const normal = (address: unknown) => String(address ?? '').trim().toLowerCase()
@@ -63,7 +63,7 @@ export function unblock(address: string) {
  * Queues an update of each account's blocked-sender filters to match who is blocked. `old` holds legacy filters of a
  * just-unblocked address to delete. Only one change is queued per account; it reads the blocked list when it runs.
  */
-function update(old: Old[] = [], accounts: import('../accounts/accounts.ts').Account[] = listAccounts()) {
+function update(old: Old[] = [], accounts: Account[] = listAccounts()) {
   for (const account of accounts) {
     const off = (callOff((a) => a.kind === 'blocked' && a.accountId === account.id) as Action[])
     const gone = [...off.flatMap((a) => a.old ?? []), ...old.filter((e) => e.accountId === account.id)]
@@ -74,7 +74,7 @@ function update(old: Old[] = [], accounts: import('../accounts/accounts.ts').Acc
 /** At startup, updates accounts whose filters may be out of date: those with legacy filters and those added after someone was blocked. */
 export function check() {
   const someone = Object.keys(blocked()).length > 0
-  update([], listAccounts().filter((a: import('../accounts/accounts.ts').Account) => oldIn(blocked(), a.id).length || (someone && !settings().blockFilters?.[a.id])))
+  update([], listAccounts().filter((a: Account) => oldIn(blocked(), a.id).length || (someone && !settings().blockFilters?.[a.id])))
 }
 
 doer('blocked', {
@@ -86,7 +86,7 @@ doer('blocked', {
     }
   },
   async run(action: Action) {
-    let account: import('../accounts/accounts.ts').Account
+    let account: Account
     try {
       account = getAccount(action.accountId)
     } catch (error) {

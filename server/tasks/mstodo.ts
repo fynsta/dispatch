@@ -4,6 +4,8 @@ import { TASKS_SCOPE } from '../accounts/graph.ts'
 import { repeatOf } from '../calendar/ical.ts'
 import { ruleParts } from '../calendar/rrule.ts'
 import { phrase } from '../words.ts'
+import type { Account, Changes, FoundFile, FoundList, FoundTask, SourceFields, SourceTask } from './sources.ts'
+import type { ListRow } from './db.ts'
 
 /*
  * Microsoft To Do tasks through Graph, using a separate token for TASKS_SCOPE (like calendars, see mscal.ts). The
@@ -23,12 +25,6 @@ const GRAPH = 'https://graph.microsoft.com/v1.0'
 const NO_ACCESS = phrase('Dispatch may not see this account’s tasks yet. Sign in again to allow it; at work or school, your organisation’s admin may have to approve it first.')
 const APP = 'Dispatch'
 const EXPAND = { $expand: 'checklistItems,linkedResources' }
-
-export type Account = import('./sources.ts').Account
-export type ListRow = import('./db.ts').ListRow
-export type SourceFields = import('./sources.ts').SourceFields
-export type SourceTask = import('./sources.ts').SourceTask
-export type FoundTask = import('./sources.ts').FoundTask
 
 /** Which task features a To Do list supports beyond title, notes and done. */
 export const KEEPS = { time: false, important: true, steps: true, reminder: true, repeat: true, files: true }
@@ -53,7 +49,7 @@ const graph = (account: Account, url: string, call: Call = {}): Promise<any> =>
 /** Collects the items of every page of a listing (`params` on the first), plus the delta link the last page gives. */
 const every = (account: Account, url: string, params?: Record<string, string>) => graphPages((next) => graph(account, next), params ? `${url}?${new URLSearchParams(params)}` : url)
 
-export async function lists(account: Account): Promise<import('./sources.ts').FoundList[]> {
+export async function lists(account: Account): Promise<FoundList[]> {
   const { items } = await every(account, 'me/todo/lists')
   return items.filter((l) => l.wellknownListName !== 'flaggedEmails').map((l) => ({ remote: l.id, name: l.displayName || 'Tasks', color: null, writable: l.isOwner !== false }))
 }
@@ -100,7 +96,7 @@ const tasksOf = (list: ListRow) => `me/todo/lists/${encodeURIComponent((list.rem
  * Fetches what changed in a list since its cursor (a delta link). Returns every task, with a fresh delta link, on the
  * first fetch or when Graph no longer recognises the link; otherwise each task the delta lists, fetched with its checklist.
  */
-export async function changes(account: Account, list: ListRow): Promise<import('./sources.ts').Changes> {
+export async function changes(account: Account, list: ListRow): Promise<Changes> {
   if (list.cursor) {
     try {
       const { items, deltaLink } = await every(account, list.cursor)
@@ -133,7 +129,7 @@ async function withFiles(account: Account, list: ListRow, task: ReturnType<typeo
 
 const filesOf = (list: ListRow, remote: string) => `${tasksOf(list)}/${encodeURIComponent(remote)}/attachments`
 
-export async function files(account: Account, list: ListRow, task: SourceTask): Promise<import('./sources.ts').FoundFile[]> {
+export async function files(account: Account, list: ListRow, task: SourceTask): Promise<FoundFile[]> {
   const { value = [] } = await graph(account, filesOf(list, task.remote))
   return value.map((f: any) => ({ remote: f.id, name: f.name || 'file', type: f.contentType || 'application/octet-stream', size: f.size ?? 0 }))
 }

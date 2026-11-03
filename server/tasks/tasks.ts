@@ -5,14 +5,15 @@ import * as log from '../log.ts'
 import { newTodo } from './todos.ts'
 import { computer } from '../system.ts'
 import { t } from '../words.ts'
-import { LOCAL, data, deleteRow, dropList, inTransaction, listRow, row } from './db.ts'
+import { LOCAL, data, deleteRow, dropList, inTransaction, listRow, row, type FileRow, type ListRow, type PositionRow, type ResourceRow, type TaskRow } from './db.ts'
 import { refresh, taskIdFor } from './fetching.ts'
-import { attach, attachCopy, file } from './files.ts'
+import { attach, attachCopy, file, type Opened } from './files.ts'
 import { lists, task } from './reading.ts'
-import { kindOf, writerFor } from './sources.ts'
+import { kindOf, writerFor, type Source } from './sources.ts'
 import { current, deleteLater, making, putLater, reaching, remoteOf, soon, unwaitTask, wait, writeTodo } from './waiting.ts'
 import { dayKey } from './due.ts'
 import { nextOf } from './when.ts'
+import type { GoneTask, ListFields, Task, TaskFields, TaskMail, TaskUpload } from '../api/tasks.js'
 export { close, data, forget, open } from './db.ts'
 export { refresh } from './fetching.ts'
 export { LARGEST, attach, detach, file } from './files.ts'
@@ -43,10 +44,6 @@ export { due, dueToday, morningDue, nextDue, nextRepeat, remindAt } from './when
  * of; `mail` is the conversation it was made from, { messageId, accountId, subject, from, address, date }, or null.
  */
 
-type Task = import('../api/tasks.js').Task
-type TaskFields = import('../api/tasks.js').TaskFields
-type ListFields = import('../api/tasks.js').ListFields
-type TaskRow = import('./db.ts').TaskRow
 /** Validated task fields from a request (see fieldsOf). */
 export type Fields = Omit<TaskFields, 'list'>
 
@@ -108,7 +105,7 @@ export function order(ids: string[]) {
     for (const { id } of (data().prepare('SELECT id FROM tasks WHERE id NOT IN (SELECT task FROM positions) ORDER BY created, rowid').all() as Pick<TaskRow, 'id'>[])) {
       data().prepare('INSERT INTO positions (task, position) VALUES (?, ?)').run(id, ++last)
     }
-    const places = (ids.map((id) => (data().prepare('SELECT position FROM positions WHERE task = ?').get(String(id)) as Pick<import('./db.ts').PositionRow, 'position'> | undefined)?.position) as number[])
+    const places = (ids.map((id) => (data().prepare('SELECT position FROM positions WHERE task = ?').get(String(id)) as Pick<PositionRow, 'position'> | undefined)?.position) as number[])
     if (places.some((p) => p === undefined)) throw new Error(t('That task is no longer there.'))
     places.sort((a, b) => a - b).forEach((place, i) => data().prepare('UPDATE positions SET position = ? WHERE task = ?').run(place, String(ids[i])))
   })
@@ -154,7 +151,7 @@ function fieldsOf(given: TaskFields) {
 }
 
 /** Creates a task from `given` (see fieldsOf), optionally linked to the `mail` it came from; returns it. A step goes in its parent's list. */
-export async function create(listId: string, given: TaskFields, { mail }: { mail?: Partial<import('../api/tasks.js').TaskMail> } = {}): Promise<Task | { id: string }> {
+export async function create(listId: string, given: TaskFields, { mail }: { mail?: Partial<TaskMail> } = {}): Promise<Task | { id: string }> {
   const fields = ({ done: false, important: false, notes: '', due: null, remind: null, repeat: null, parent: null, ...fieldsOf(given) } as Required<Fields>)
   if (!fields.title) throw new Error(t('Give the task a name.'))
   const parent = fields.parent ? row(fields.parent) : null
@@ -201,7 +198,7 @@ function insertRow(id: string, list: string, parent: string | null, fields: Requ
 }
 
 /** Stores the conversation a task came from, with the details the task displays. */
-function link(id: string, { messageId, accountId, subject, from, address, date }: Partial<import('../api/tasks.js').TaskMail>) {
+function link(id: string, { messageId, accountId, subject, from, address, date }: Partial<TaskMail>) {
   data()
     .prepare('INSERT OR REPLACE INTO links (task, message_id, account, subject, sender, date, address) VALUES (?, ?, ?, ?, ?, ?, ?)')
     .run(id, String(messageId), accountId ?? null, subject ?? null, from ?? null, date ?? null, address ?? null)
@@ -215,7 +212,7 @@ export async function change(id: string, given: TaskFields) {
   const fields = fieldsOf(given)
   // Ticking off a repeating task creates the next one here, except in To Do (which does it itself) and once the rule has
   // run out (UNTIL or COUNT). The completed task then stops repeating.
-  const repeats = fields.done === true && !before.done && before.repeat && !before.parent && kindOf((listRow(before.list) as import('./db.ts').ListRow)) !== 'microsoft'
+  const repeats = fields.done === true && !before.done && before.repeat && !before.parent && kindOf((listRow(before.list) as ListRow)) !== 'microsoft'
   const following = repeats && nextOf((task(id) as Task), before.repeat as string)
   if (following) fields.repeat = null
   const changed = await changeFields(id, before, fields)
@@ -272,7 +269,7 @@ async function changeFields(id: string, before: TaskRow, fields: Fields) {
 }
 
 /** Fields as the source will keep them, for the local copy: a due time is cut to its day when the source keeps no times (Google). */
-const asKept = <F extends Fields>(source: import('./sources.ts').Source, fields: F): F => (!source.KEEPS.time && fields.due && fields.due.length > 10 ? { ...fields, due: dayKey(new Date(fields.due)) } : fields)
+const asKept = <F extends Fields>(source: Source, fields: F): F => (!source.KEEPS.time && fields.due && fields.due.length > 10 ? { ...fields, due: dayKey(new Date(fields.due)) } : fields)
 
 /** Writes the given fields to the local task row. */
 function setRow(id: string, before: Pick<TaskRow, 'done'>, fields: Fields) {
@@ -298,13 +295,13 @@ async function move(before: TaskRow, to: string) {
   // Recreating it elsewhere would delete it where it was assigned.
   if (before.assigned) throw new Error(t('A task assigned to you in Docs or Chat stays in its list.'))
   const { list: target, source: into } = writerFor(to)
-  const files = (data().prepare('SELECT id FROM files WHERE task = ?').all(before.id) as Pick<import('./db.ts').FileRow, 'id'>[])
+  const files = (data().prepare('SELECT id FROM files WHERE task = ?').all(before.id) as Pick<FileRow, 'id'>[])
   if (files.length && into && !into.KEEPS.files) throw new Error(t('{list} keeps no files, and this task has some.', { list: target.name }))
   const steps = (data().prepare('SELECT * FROM tasks WHERE parent = ?').all(before.id) as TaskRow[])
   const mailOf = (id: string) => task(id)?.mail ?? undefined
   const fieldsFrom = (item: TaskRow) => ({ title: item.title, notes: item.notes, due: item.due, remind: item.remind ?? null, important: Boolean(item.important), done: Boolean(item.done) })
   const made = await create(to, { ...fieldsFrom(before), repeat: before.repeat ?? null }, { mail: mailOf(before.id) })
-  for (const { id } of files) await attachCopy(made.id, (await file(id) as import('./files.ts').Opened))
+  for (const { id } of files) await attachCopy(made.id, (await file(id) as Opened))
   placeAt(made.id, task(before.id)?.position)
   for (const step of steps) placeAt((await create(to, { ...fieldsFrom(step), parent: made.id }, { mail: mailOf(step.id) })).id, task(step.id)?.position)
   await removeRows([...steps, before])
@@ -322,10 +319,10 @@ export async function remove(id: string) {
   if (before.assigned) throw new Error(t('A task assigned to you in Docs or Chat is deleted where it was assigned. Tick it off instead.'))
   const steps = (data().prepare('SELECT * FROM tasks WHERE parent = ?').all(id) as TaskRow[])
   // Files are returned too, for `restore`; a file that can't be fetched is lost.
-  const gone: import('../api/tasks.js').GoneTask[] = []
+  const gone: GoneTask[] = []
   for (const item of [before, ...steps]) {
-    const files: import('../api/tasks.js').TaskUpload[] = []
-    for (const { id: fileId } of (data().prepare('SELECT id FROM files WHERE task = ?').all(item.id) as Pick<import('./db.ts').FileRow, 'id'>[])) {
+    const files: TaskUpload[] = []
+    for (const { id: fileId } of (data().prepare('SELECT id FROM files WHERE task = ?').all(item.id) as Pick<FileRow, 'id'>[])) {
       const opened = await file(fileId).catch(() => null)
       if (opened) files.push({ filename: opened.name, contentType: opened.type, content: opened.content.toString('base64') })
     }
@@ -361,7 +358,7 @@ async function removeRows(rows: TaskRow[]) {
       continue
     }
     const href = (item.href as string)
-    const resource = (data().prepare('SELECT etag FROM resources WHERE list = ? AND href = ?').get(list.id, href) as Pick<import('./db.ts').ResourceRow, 'etag'> | undefined)
+    const resource = (data().prepare('SELECT etag FROM resources WHERE list = ? AND href = ?').get(list.id, href) as Pick<ResourceRow, 'etag'> | undefined)
     deleteLater(list, href, resource?.etag ?? null, item.title)
     soon(list.source)
   }
@@ -374,7 +371,7 @@ function placeAt(id: string, position: number | null | undefined) {
 }
 
 /** Recreates what `remove` deleted, the task and then its steps; returns the task. */
-export async function restore(gone: import('../api/tasks.js').GoneTask[]) {
+export async function restore(gone: GoneTask[]) {
   const [first, ...steps] = gone
   const fieldsFrom = (item: Task) => ({ title: item.title, notes: item.notes, due: item.due, remind: item.remind ?? null, repeat: item.repeat ?? null, important: item.important, done: Boolean(item.done) })
   const made = await create(first.list, { ...fieldsFrom(first), parent: first.parent && task(first.parent) ? first.parent : null }, { mail: first.mail ?? undefined })

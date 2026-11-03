@@ -2,6 +2,7 @@
 import { fetchPublic } from '../public-only.ts'
 import { refusal } from '../refusal.ts'
 import { t } from '../words.ts'
+import type { Response as UndiciResponse } from 'undici'
 
 const TIMEOUT = 20_000
 const LARGEST = 5 * 1024 * 1024
@@ -10,7 +11,7 @@ const AGENT = 'Dispatch (feed reader; +https://dispatch.fynnstarke.com)'
 const ACCEPT = 'application/rss+xml, application/atom+xml, application/feed+json, application/xml;q=0.9, text/xml;q=0.9, text/html;q=0.5, */*;q=0.1'
 
 /** A response from Node's fetch or from undici's, which `fetchPublic` uses. */
-export type Answer = Response | import('undici').Response
+export type Answer = Response | UndiciResponse
 
 /**
  * What `get` returns: the body decoded as text, `url` the final address, `moved` that address when every redirect was

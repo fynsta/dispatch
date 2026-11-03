@@ -2,6 +2,8 @@ import { askGoogle, gmail, googlePages, needsAccess } from '../accounts/apis.ts'
 import type { Call } from '../accounts/apis.ts'
 import { GOOGLE_TASKS_SCOPE, hasScope } from '../accounts/oauth.ts'
 import { phrase } from '../words.ts'
+import type { Account, Changes, FoundList, FoundTask, SourceFields, SourceTask } from './sources.ts'
+import type { ListRow } from './db.ts'
 
 /*
  * Google accounts' tasks through the Google Tasks API, using the account's sign-in token once it grants
@@ -23,11 +25,6 @@ const NO_ACCESS = phrase('Dispatch may not see this account’s tasks yet. Sign 
 // Changes are requested from slightly before the last fetch, so none made during it are missed.
 const OVERLAP = 2 * 60_000
 
-export type Account = import('./sources.ts').Account
-export type ListRow = import('./db.ts').ListRow
-export type SourceFields = import('./sources.ts').SourceFields
-export type SourceTask = import('./sources.ts').SourceTask
-
 /** Which task features a Google list supports beyond title, notes and done. */
 export const KEEPS = { time: false, important: false, steps: true, reminder: false, repeat: false, files: false }
 
@@ -45,7 +42,7 @@ const google = (account: Account, path: string, params: Record<string, unknown> 
 /** Collects the items of every page of a listing. */
 const every = async (account: Account, path: string, params: Record<string, unknown>) => (await googlePages((pageToken) => google(account, path, { ...params, pageToken }))).items
 
-export async function lists(account: Account): Promise<import('./sources.ts').FoundList[]> {
+export async function lists(account: Account): Promise<FoundList[]> {
   return (await every(account, 'users/@me/lists', { maxResults: 100 })).map((l) => ({ remote: l.id, name: l.title || 'Tasks', color: null, writable: true }))
 }
 
@@ -65,7 +62,7 @@ async function messageIdOf(account: Account, link: string) {
 }
 
 /** Converts a Google task to a FoundTask. */
-async function taskOf(account: Account, task: any): Promise<import('./sources.ts').FoundTask> {
+async function taskOf(account: Account, task: any): Promise<FoundTask> {
   const mail = (task.links ?? []).find((l: { type: string }) => l.type === 'email')
   return {
     remote: task.id,
@@ -86,7 +83,7 @@ async function taskOf(account: Account, task: any): Promise<import('./sources.ts
  * Fetches what changed in a list since its cursor (the last fetch time minus OVERLAP). The first fetch returns every
  * task, including completed and cleared ones; later fetches return changed tasks and the IDs of deleted ones.
  */
-export async function changes(account: Account, list: ListRow): Promise<import('./sources.ts').Changes> {
+export async function changes(account: Account, list: ListRow): Promise<Changes> {
   const now = Date.now()
   const path = `lists/${encodeURIComponent(list.remote as string)}/tasks`
   // Tasks assigned in Docs or Chat are omitted unless showAssigned is set.

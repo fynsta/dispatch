@@ -1,16 +1,13 @@
 // Queue of task changes waiting for an account's server: stored in order and sent in the background (see queue.ts).
 import * as caldav from '../calendar/caldav.ts'
 import * as log from '../log.ts'
-import { hookable, queue, REFUSED, SAID, standIns } from '../queue.ts'
+import { hookable, queue, REFUSED, SAID, standIns, type Ran } from '../queue.ts'
 import { phrase, t } from '../words.ts'
-import { data, deleteRow, inTransaction, listRow, waiting, waitsFor } from './db.ts'
+import { data, deleteRow, inTransaction, listRow, waiting, waitsFor, type FileRow, type ListRow, type ResourceRow, type TaskRow, type WaitingRow } from './db.ts'
 import { refresh, setFiles, store, taskIdFor, unstore } from './fetching.ts'
-import { REMINDERS, SOURCES, accountOf, kindOf } from './sources.ts'
-import { changeTodo } from './todos.ts'
+import { REMINDERS, SOURCES, accountOf, kindOf, type Account, type Source, type SourceFields, type TaskAccount } from './sources.ts'
+import { changeTodo, type Patch } from './todos.ts'
 
-export type ListRow = import('./db.ts').ListRow
-export type WaitingRow = import('./db.ts').WaitingRow
-export type SourceFields = import('./sources.ts').SourceFields
 /** A queued change (see WAITING in db.ts) with its task's `title`. The optional fields let callers read them from any action. */
 export type Action = ({ kind: 'put'; href: string; ics: string; etag: string|null; create: boolean} |
 { kind: 'delete'; href: string; etag: string|null} |
@@ -59,10 +56,10 @@ export function making(source: string, id: string) {
 }
 
 /** A task's ID at its source; null when it isn't there yet or is gone. */
-export const remoteOf = (id: string) => (data().prepare('SELECT remote FROM tasks WHERE id = ?').get(id) as Pick<import('./db.ts').TaskRow, 'remote'> | undefined)?.remote ?? null
+export const remoteOf = (id: string) => (data().prepare('SELECT remote FROM tasks WHERE id = ?').get(id) as Pick<TaskRow, 'remote'> | undefined)?.remote ?? null
 
 /** The account's display name for notices. */
-export const ownerOf = (source: string) => (source === REMINDERS ? t('Reminders') : ((accountOf(source) as import('./sources.ts').Account | null)?.email ?? t('An account')))
+export const ownerOf = (source: string) => (source === REMINDERS ? t('Reminders') : ((accountOf(source) as Account | null)?.email ?? t('An account')))
 
 /** Queues a change for the list's account server, after those already queued. */
 export function wait(list: Pick<ListRow, 'id' | 'source'>, action: Action) {
@@ -106,9 +103,9 @@ export function deleteLater(list: ListRow, href: string, etag: string | null, ti
 }
 
 /** Applies `patch` (see todos.ts) to a CalDAV task's resource locally and queues the upload; the server rejects it if the resource changed elsewhere (ETag). */
-export function writeTodo(list: ListRow, before: import('./db.ts').TaskRow, patch: import('./todos.ts').Patch) {
+export function writeTodo(list: ListRow, before: TaskRow, patch: Patch) {
   const href = (before.href as string)
-  const resource = (data().prepare('SELECT etag, ics FROM resources WHERE list = ? AND href = ?').get(list.id, href) as Pick<import('./db.ts').ResourceRow, 'etag' | 'ics'> | undefined)
+  const resource = (data().prepare('SELECT etag, ics FROM resources WHERE list = ? AND href = ?').get(list.id, href) as Pick<ResourceRow, 'etag' | 'ics'> | undefined)
   if (!resource?.ics) throw new Error(t('That task is no longer there.'))
   putLater(list, href, changeTodo(resource.ics, (before.uid as string), patch), { etag: resource.etag, title: before.title })
   soon(list.source)
@@ -120,7 +117,7 @@ export function writeTodo(list: ListRow, before: import('./db.ts').TaskRow, patc
  * full after a refusal, so the copy matches the server.
  */
 export type Entry = { id: number; list: string; action: Action }
-export type Run = { account: import('./sources.ts').TaskAccount | null; renamed: Record<string, string> }
+export type Run = { account: TaskAccount | null; renamed: Record<string, string> }
 const lines = queue({
   name: 'tasks',
   next(source: string) {
@@ -141,7 +138,7 @@ const lines = queue({
     if (action.kind === 'create') (unwaitTask(action.task), deleteRow(action.task))
     if (action.kind === 'attach') data().prepare('DELETE FROM files WHERE id = ?').run(action.file)
   },
-  async end(source: string, { refused, stopped, run }: import('../queue.ts').Ran<Entry> & { run: Run | undefined }) {
+  async end(source: string, { refused, stopped, run }: Ran<Entry> & { run: Run | undefined }) {
     if (stopped || !run) return
     // After a refusal, refetch lists in full: the local copy may differ from what the server now holds.
     if (refused.length) data().prepare('UPDATE lists SET cursor = NULL, checked = NULL WHERE source = ?').run(source)
@@ -168,10 +165,10 @@ export const forgetDown = () => lines.reset()
 export const settled = lines.settled
 
 /** Sends a queued change to its server; returns the new remote ID for a create. */
-export async function replay(list: ListRow, account: import('./sources.ts').TaskAccount, action: Action): Promise<string | undefined> {
+export async function replay(list: ListRow, account: TaskAccount, action: Action): Promise<string | undefined> {
   const url = action.href && new URL(action.href, (list.remote as string)).href
   // Only CalDAV puts and deletes resources at a URL.
-  const dav = (account as import('./sources.ts').Account)
+  const dav = (account as Account)
   if (action.kind === 'put') {
     const { etag } = await caldav.put(dav, (url as string), action.ics, action.create ? {} : { etag: action.etag, create: false })
     // Later queued puts for this resource must use the new ETag.
@@ -200,13 +197,13 @@ export async function replay(list: ListRow, account: import('./sources.ts').Task
     const remote = remoteOf(action.task)
     if (!remote) throw new Error(t('it is no longer there'))
     // Only sources that keep files queue attach and detach.
-    const keeper = (source as Required<import('./sources.ts').Source>)
+    const keeper = (source as Required<Source>)
     if (action.kind === 'detach') {
       // A file whose attach was refused never reached the server.
       if (!action.remote) return
       await keeper.detach(account, list, { remote }, action.remote)
     } else {
-      const file = (data().prepare('SELECT name, type, size, content FROM files WHERE id = ?').get(action.file) as Pick<import('./db.ts').FileRow, 'name' | 'type' | 'size' | 'content'> | undefined)
+      const file = (data().prepare('SELECT name, type, size, content FROM files WHERE id = ?').get(action.file) as Pick<FileRow, 'name' | 'type' | 'size' | 'content'> | undefined)
       if (!file) return
       const added = await keeper.attach(account, list, { remote }, { name: file.name, type: file.type, size: file.size, content: Buffer.from((file.content as Uint8Array)).toString('base64') })
       // A detach queued while the attach was in flight must use the file's new remote ID.

@@ -1,13 +1,14 @@
-import { spawn } from 'node:child_process'
+import { spawn, type ChildProcess } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { createWriteStream, existsSync, mkdirSync, renameSync, rmSync, statSync } from 'node:fs'
-import { createServer } from 'node:net'
+import { createServer, type AddressInfo } from 'node:net'
 import { cpus } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import * as log from '../log.ts'
 import { dataDir } from '../platform.ts'
 import { t } from '../words.ts'
+import type { VoiceState } from '../api/voice.js'
 
 /*
  * Whisper on this computer through whisper.cpp's server: the engine on Windows and Linux, and on the Mac for German and
@@ -58,7 +59,7 @@ export function has(name: string) {
 
 /** Each model with whether it is present, keyed by MODELS' names (the cast is needed because Object.fromEntries loses the key type). */
 export const models = () =>
-  (Object.fromEntries(Object.entries(MODELS).map(([name, model]) => [name, { size: model.size, here: has(name) }])) as import('../api/voice.js').VoiceState['models'])
+  (Object.fromEntries(Object.entries(MODELS).map(([name, model]) => [name, { size: model.size, here: has(name) }])) as VoiceState['models'])
 
 /** Deletes a model (and stops the server using it). */
 export function remove(name: string) {
@@ -109,13 +110,13 @@ export async function download(name: string, onProgress?: (done: number, total: 
   log.info('whisper: model downloaded', { model: name, bytes: done })
 }
 
-let server: { model: string; child: import('node:child_process').ChildProcess; ready: Promise<string> } | null = null
+let server: { model: string; child: ChildProcess; ready: Promise<string> } | null = null
 let idle: NodeJS.Timeout | undefined
 
 const freePort = () =>
   new Promise((resolve, reject) => {
     const probe = createServer().listen(0, '127.0.0.1', () => {
-      const { port } = (probe.address() as import('node:net').AddressInfo)
+      const { port } = (probe.address() as AddressInfo)
       probe.close(() => resolve(port))
     })
     probe.on('error', reject)

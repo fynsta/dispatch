@@ -2,8 +2,7 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { account, FakeServer } from '../../../test/fake-backend'
 import { MenuBar } from './MenuBar'
-
-type Mail = import('../../../server/api/desktop.js').MenuBarMail
+import type { MenuBarMail as Mail } from '../../../server/api/desktop.js'
 
 const row = (uid: number, from: string, subject: string, fields: Partial<Mail> = {}): Mail => ({ id: `a1:${uid}`, accountId: 'a1', folder: 'INBOX', uid, messageId: `<${uid}@test>`, parents: [], threadId: null, from, subject, preview: `About ${subject}`, date: '2026-10-20T10:00:00.000Z', ...fields })
 

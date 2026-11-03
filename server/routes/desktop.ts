@@ -10,10 +10,11 @@ import { t } from '../words.ts'
 import { perAccount } from '../accounts/peraccount.ts'
 import { bugReport } from '../report.ts'
 import { refusal } from '../refusal.ts'
-import { attachmentAt, needsApp } from './shared.ts'
+import { attachmentAt, needsApp, type Context } from './shared.ts'
+import type { App } from '../api/desktop.js'
 
 /** Routes for the desktop app around the server: windows, system integration (Handoff, Spotlight, login item) and the Shortcuts actions. */
-export function desktopRoutes(app: import('../api/desktop.js').App, { broadcast, desktop, lastUnread, tell, unreadCounts, withTaskMail }: import('./shared.ts').Context) {
+export function desktopRoutes(app: App, { broadcast, desktop, lastUnread, tell, unreadCounts, withTaskMail }: Context) {
   // Draft windows by ID while open: the window reads its draft here and hands what it sends to the main window, which
   // sends it through its own composer, including the undo delay.
   const windows = new Map()

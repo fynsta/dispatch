@@ -11,21 +11,23 @@ import { attachmentName, restOf, sourceOf } from '../mail/sources.ts'
 import * as sync from '../mail/sync.ts'
 import { refusal } from '../refusal.ts'
 import { t } from '../words.ts'
-
-export type Draft = import('../api/compose.js').Draft
-export type Saved = import('../api/compose.js').Saved
-export type MailAccount = import('../mail/imap.ts').MailAccount
-type MailItem = import('../api/mail.js').Item
-type SavedSearch = import('../api/settings.js').SavedSearch
+import type { Draft, Saved, Sent } from '../api/compose.js'
+import type { MailAccount } from '../mail/imap.ts'
+import type { Conversation, Item as MailItem, Moved, MoveTo } from '../api/mail.js'
+import type { SavedSearch } from '../api/settings.js'
+import type { Broadcast, ServerEvent, Tell } from '../events.js'
+import type { Abilities, Unread } from '../api/desktop.js'
+import type { Named } from '../notified.ts'
+import type { Res } from '../api/routes.js'
 
 /** What index.ts passes to each area's routes; what reaches the windows is checked against events.d.ts and server/api/. */
 export type Context = {
-  broadcast: import('../events.js').Broadcast
-  tell: import('../events.js').Tell
-  unreadCounts: () => Promise<import('../api/desktop.js').Unread>
+  broadcast: Broadcast
+  tell: Tell
+  unreadCounts: () => Promise<Unread>
   /** The previous count (the server recounts whenever something changes it); counts only if there is none yet. */
-  lastUnread: () => Promise<import('../api/desktop.js').Unread>
-  desktop: import('../api/desktop.js').Abilities | undefined
+  lastUnread: () => Promise<Unread>
+  desktop: Abilities | undefined
   handed: Map<string, { accountId: string; folder: string; uid: number }[]>
   page: (body: { html?: unknown; allowed?: unknown }) => [html: string, allowed: string[]]
   forgetAccount: (id: string) => Promise<unknown>
@@ -36,12 +38,12 @@ export type Context = {
   fetchFeeds: () => unknown
   fetchReputation: () => unknown
   fetchTasks: () => unknown
-  held: import('../events.js').ServerEvent[]
+  held: ServerEvent[]
   host: string
   listening: () => number | undefined
-  move: (items: MailItem[], to: import('../api/mail.js').MoveTo) => Promise<import('../api/mail.js').Moved[]>
+  move: (items: MailItem[], to: MoveTo) => Promise<Moved[]>
   openExternal?: (url: string) => unknown
-  sendNow: (draft: Draft) => Promise<import('../api/compose.js').Sent>
+  sendNow: (draft: Draft) => Promise<Sent>
   showCalendars: (account: MailAccount, url?: string, options?: { quietly?: boolean }) => Promise<MailAccount>
   showTasks: (account: MailAccount, options?: { quietly?: boolean }) => Promise<MailAccount>
   speak: (chosen: string | undefined) => unknown
@@ -50,11 +52,11 @@ export type Context = {
   watchAll: () => void
   withSplitMail: (searches?: SavedSearch[]) => Promise<SavedSearch[]>
   withTaskMail: (query: string) => Promise<string>
-  withdrawRead: (items?: import('../notified.ts').Named[]) => void
+  withdrawRead: (items?: Named[]) => void
 }
 
 /** Returns a writer that streams one JSON line per call, typed by the route's definition in server/api/; it writes nothing once the response has ended (e.g. the window went). */
-export const linesOf = <L>(res: import('../api/routes.js').Res<unknown, L>): (line: L) => void => (line) => void (!res.writableEnded && res.write(`${JSON.stringify(line)}\n`))
+export const linesOf = <L>(res: Res<unknown, L>): (line: L) => void => (line) => void (!res.writableEnded && res.write(`${JSON.stringify(line)}\n`))
 
 /**
  * Hardens a response carrying someone else's bytes (a sender's file, a site's icon) served from Dispatch's own origin:
@@ -89,8 +91,6 @@ export async function failsWith<T>(status: number, work: () => Promise<T>) {
     throw refusal(status, (error as Error).message)
   }
 }
-
-type Abilities = import('../api/desktop.js').Abilities
 
 /** The desktop app, when it has `ability`; otherwise refuses with a 404 saying `message` (e.g. in the server of its own). */
 export function needsApp<K extends keyof Abilities>(desktop: Abilities | undefined, ability: K, message: string) {
@@ -179,7 +179,7 @@ export const shown = ({ id, kind, via, sendRefused, sendsOnBehalf, name, email, 
 export const servers = (account: Pick<MailAccount, 'kind' | 'imap' | 'smtp'> & { id?: string }) => ({ account: account.id, kind: account.kind, imap: `${account.imap?.host}:${account.imap?.port}`, smtp: `${account.smtp?.host}:${account.smtp?.port}` })
 
 /** Adds to each conversation ({ items, ids, threadId }) the messages the list hadn't loaded, looked up in the folder of its first item. */
-export const withRest = (threads: import('../api/mail.js').Conversation[]) => Promise.all(threads.map(async (thread) => ({ ...thread, items: [...thread.items, ...(await restOf([thread], () => [thread.items[0].folder]))] })))
+export const withRest = (threads: Conversation[]) => Promise.all(threads.map(async (thread) => ({ ...thread, items: [...thread.items, ...(await restOf([thread], () => [thread.items[0].folder]))] })))
 
 /** Runs `work` once per source and folder for the given `items` and returns each run's result. */
 export async function byFolder<I extends { accountId: string; folder: string }, R>(items: I[], work: (source: ReturnType<typeof sourceOf>, folder: string, items: I[]) => Promise<R>) {

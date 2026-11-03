@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { components, escapeText, fold, quotedPrintable, unescape } from '../calendar/ical.ts'
+import { components, escapeText, fold, quotedPrintable, unescape, type Component, type Line } from '../calendar/ical.ts'
 import { isAddress } from '../mail/addresses.ts'
 import { birthdayParts, cleanDetails, PHONE_KINDS, PLACE_KINDS } from './details.ts'
 import type { ContactDetails, Phone, Place } from './details.ts'
@@ -22,8 +22,6 @@ export function readCards(text: string) {
     .filter((card) => card.addresses.length || (card.name && card.details.birthday))
 }
 
-export type Line = import('../calendar/ical.ts').Line
-export type Component = import('../calendar/ical.ts').Component
 export type Photo = { type: string; data: Buffer } | { url: string }
 /** A contact's picture as queued writes store it: bytes in base64. */
 export type Picture = { type: string; data: string }

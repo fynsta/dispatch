@@ -10,6 +10,8 @@ import { refusal } from '../refusal.ts'
 import * as speech from './speech.ts'
 import * as whisper from './whisper.ts'
 import { t } from '../words.ts'
+import type { Heard, ListenRequest, ModelStatus, VoiceChanges, VoiceEngine, VoiceLanguage, VoiceState } from '../api/voice.js'
+import type { Readable, Writable } from 'node:stream'
 
 /*
  * Dictation: turns microphone audio from the page (16 kHz mono PCM) into text with one of three engines behind one
@@ -24,15 +26,13 @@ import { t } from '../words.ts'
  * to disk; the log records the engine, language and duration, never what was said. VOICE.md has the design.
  */
 
-export type VoiceLanguage = import('../api/voice.js').VoiceLanguage
-export type VoiceState = import('../api/voice.js').VoiceState
 /** Dictation settings as stored. */
 export type VoiceConfig = Partial<Pick<VoiceState, 'on' | 'languages' | 'engine' | 'model' | 'provider' | 'providerModel' | 'tidy' | 'commands'>> & { url?: string; usage?: Record<string, number> }
 /** One JSON line from the helper: what it heard (like `Heard`), its status, or download progress. */
-export type HelperLine = import('../api/voice.js').Heard & { authorized?: string; locales?: Record<string, import('../api/voice.js').ModelStatus>; engine?: 'analyzer' | 'recognizer'; progress?: number }
+export type HelperLine = Heard & { authorized?: string; locales?: Record<string, ModelStatus>; engine?: 'analyzer' | 'recognizer'; progress?: number }
 /** The helper's report on Apple's recognition: whether it may be used, each language's model status, and which recognizer. */
-export type AppleStatus = { authorized: string; locales?: Record<string, import('../api/voice.js').ModelStatus>; engine: 'analyzer' | 'recognizer' }
-export type Say = (line: import('../api/voice.js').Heard) => void
+export type AppleStatus = { authorized: string; locales?: Record<string, ModelStatus>; engine: 'analyzer' | 'recognizer' }
+export type Say = (line: Heard) => void
 
 // Null-prototype object: the language comes from a request, and "constructor" must not match.
 const LOCALES: Record<string, string> = Object.assign(Object.create(null), { en: 'en-US', de: 'de-DE' })
@@ -58,7 +58,7 @@ function run(args: string[], onLine: (line: HelperLine) => void = () => {}, { in
   signal?.addEventListener('abort', () => child.kill())
   let buffer = ''
   let last: HelperLine | null = null
-  const { stdout, stderr } = (child as { stdout: import('node:stream').Readable, stderr: import('node:stream').Readable })
+  const { stdout, stderr } = (child as { stdout: Readable, stderr: Readable })
   stdout.on('data', (chunk) => {
     buffer += chunk
     const lines = buffer.split('\n')
@@ -118,7 +118,7 @@ function needs(voice = config()) {
 }
 
 /** Dictation state for Settings → Writing and the composer. The key is never included, only its last four characters. */
-export function state(): import('../api/voice.js').VoiceState {
+export function state(): VoiceState {
   const c = config()
   const key = c.provider ? speech.keyOf(c.provider) : null
   return {
@@ -146,7 +146,7 @@ export function state(): import('../api/voice.js').VoiceState {
 }
 
 /** Applies changes to Settings → Writing → Dictation. `key` is stored for the chosen provider, or removed when empty. */
-export function change({ key, ...changes }: import('../api/voice.js').VoiceChanges) {
+export function change({ key, ...changes }: VoiceChanges) {
   const next = { ...config() }
   for (const field of (['on', 'commands'] as const)) if (typeof changes[field] === 'boolean') next[field] = changes[field]
   if (changes.engine === 'apple' || changes.engine === 'whisper' || changes.engine === 'provider') next.engine = changes.engine
@@ -172,7 +172,7 @@ export function change({ key, ...changes }: import('../api/voice.js').VoiceChang
 export const providerModels = () => speech.models(providerOf(config()))
 
 /** Downloads Whisper's model, or Apple's for a language, reporting `onProgress(fraction)`. */
-export async function download({ model, language }: { model?: 'turbo' | 'small'; language?: import('../api/voice.js').VoiceLanguage }, onProgress: (fraction: number) => void, signal?: AbortSignal) {
+export async function download({ model, language }: { model?: 'turbo' | 'small'; language?: VoiceLanguage }, onProgress: (fraction: number) => void, signal?: AbortSignal) {
   if (model) return whisper.download(model, (done, total) => onProgress(done / total), signal)
   if (!helper() || !language || !LOCALES[language]) throw new Error(t('There is nothing to download for that.'))
   const last = await run(['install', '--locale', LOCALES[language]], (line) => line.progress !== undefined && onProgress(line.progress), { signal }).done
@@ -195,13 +195,13 @@ export async function authorize() {
 export type Engine = { write: (pcm: Uint8Array) => unknown; end: () => Promise<unknown>; abort: () => void; closed?: Promise<unknown> }
 export type Opening = { language: VoiceLanguage; prompt: string; say: Say; c: VoiceConfig; counted: (audio: Buffer) => void }
 
-const ENGINES: Record<import('../api/voice.js').VoiceEngine, (opening: Opening) => Engine> = {
+const ENGINES: Record<VoiceEngine, (opening: Opening) => Engine> = {
   apple({ language, prompt, say }) {
     const args = ['listen', '--locale', LOCALES[language]]
     if (prompt) args.push('--words', prompt)
     const stop = new AbortController()
     const { child, done } = run(args, (line) => say(line), { input: true, signal: stop.signal })
-    const stdin = (child.stdin as import('node:stream').Writable)
+    const stdin = (child.stdin as Writable)
     stdin.on('error', () => {})
     return {
       write: (pcm) => stdin.writable && stdin.write(pcm),
@@ -284,7 +284,7 @@ function phrased({ say, hear, partials }: { say: Say; hear: (audio: Buffer, sign
   }
 }
 
-export type Stopped = NonNullable<import('../api/voice.js').Heard['stopped']>
+export type Stopped = NonNullable<Heard['stopped']>
 export type Session = { ended: Promise<Stopped>; write: (pcm: Uint8Array) => unknown; end: (reason?: Stopped) => Promise<void>; abort: () => void }
 
 const sessions: Map<string, Session> = new Map()
@@ -295,7 +295,7 @@ const sessions: Map<string, Session> = new Map()
  * `write(pcm)` to feed audio, `end()` to stop (what was said is still transcribed) or `abort()`; `ended` resolves with
  * the reason. Throws a readable error, with `needs` set, when something must happen first.
  */
-export function listen({ language, names = [] }: import('../api/voice.js').ListenRequest, say: Say) {
+export function listen({ language, names = [] }: ListenRequest, say: Say) {
   const c = config()
   if (c.on === false) throw refusal(409, t('Dictation is off. Settings → Writing turns it on.'))
   const missing = needs(c)
@@ -303,7 +303,7 @@ export function listen({ language, names = [] }: import('../api/voice.js').Liste
     const why = { choice: t('Pick how Dispatch hears you first.'), download: t('The speech model isn’t downloaded yet.'), helper: t('Whisper doesn’t come with this copy of Dispatch.'), provider: speech.readiness(providerOf(c)) }[missing]
     throw refusal(409, why as string, { needs: missing })
   }
-  const engine = (engineOf(c) as import('../api/voice.js').VoiceEngine)
+  const engine = (engineOf(c) as VoiceEngine)
   const spoken = language && LOCALES[language] ? language : languagesOf(c)[0]
   // Apple's recognition can hear a language only once its model is installed on this Mac; that is requested like the microphone permission.
   const model = engine === 'apple' ? apple?.locales?.[LOCALES[spoken]] : undefined

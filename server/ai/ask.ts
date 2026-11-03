@@ -1,11 +1,11 @@
 import { tidied } from './said.ts'
 import { own } from '../mail/own.ts'
 import { languagesOf } from '../mail/languages.ts'
+import type { Person, Summary } from '../api/mail.js'
+import type { Occurrence } from '../api/calendar.js'
 
-export type Summary = import('../api/mail.js').Summary
-export type Person = import('../api/mail.js').Person
 /** An event as the model sees it: an occurrence, optionally with the full event's fields. */
-export type EventRead = Pick<import('../api/calendar.js').Occurrence, 'id' | 'summary' | 'start' | 'allDay' | 'location'> & { end?: string | null; status?: string; description?: string; organizer?: Person | null; attendees?: Person[]; cancelled?: boolean }
+export type EventRead = Pick<Occurrence, 'id' | 'summary' | 'start' | 'allDay' | 'location'> & { end?: string | null; status?: string; description?: string; organizer?: Person | null; attendees?: Person[]; cancelled?: boolean }
 export type Hit = { summary: Summary; query: string }
 export type Source = { summary: Summary; text?: string; event?: undefined } | { event: EventRead; summary?: undefined; text?: undefined }
 export type Me = { name?: string; email: string }

@@ -4,8 +4,7 @@ import { calendarFiles } from '../calendar/export.ts'
 import { cardsOf } from '../contacts/addressbooks.ts'
 import { exportMail, type Format, type Reading } from './export.ts'
 import { numbered, safeName } from './save-files.ts'
-
-type MailAccount = import('./imap.ts').MailAccount
+import type { MailAccount } from './imap.ts'
 
 /** Creates a new folder "Dispatch export <day>" in `into`, numbered if it exists, so exports never mix or overwrite. */
 async function freshFolder(into: string, day: string) {

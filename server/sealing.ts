@@ -3,6 +3,7 @@
 import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { t } from './words.ts'
+import type { Secrets } from './platform.ts'
 
 /** The 32-byte base64 key from DISPATCH_KEY_FILE (e.g. a Docker secret) or DISPATCH_KEY. It lives apart from the data, so a copy of the data alone doesn't open the accounts. */
 export function keyOf(env = process.env) {
@@ -17,7 +18,7 @@ export function keyOf(env = process.env) {
 const VERSION = 1
 
 /** The platform's `secrets` (platform.ts), sealing with `key`. */
-export const sealer = (key: Buffer): import('./platform.ts').Secrets => ({
+export const sealer = (key: Buffer): Secrets => ({
   encryptString(text) {
     const iv = randomBytes(12)
     const cipher = createCipheriv('aes-256-gcm', key, iv)

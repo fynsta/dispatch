@@ -1,4 +1,4 @@
-import { listAccounts } from './accounts/accounts.ts'
+import { listAccounts, type Account } from './accounts/accounts.ts'
 import { settings } from './settings.ts'
 import * as identities from './accounts/identities.ts'
 import * as cache from './mail/cache.ts'
@@ -13,10 +13,10 @@ import * as schedule from './mail/schedule.ts'
 import { writtenTo } from './routes/shared.ts'
 import * as sync from './mail/sync.ts'
 import * as unread from './mail/unread.ts'
-
-type Account = import('./accounts/accounts.ts').Account
-type Listed = import('./mail/mail.ts').Listed
-type SavedSearch = import('./api/settings.js').SavedSearch
+import type { Listed } from './mail/mail.ts'
+import type { SavedSearch } from './api/settings.js'
+import type { Broadcast } from './events.d.ts'
+import type { Named } from './notified.ts'
 
 /** Mail that arrived while the inbox was not watched counts as news only if it is younger than this (ten minutes). */
 const LATE_NEWS = 10 * 60_000
@@ -36,7 +36,7 @@ export function startArrivals({
   calendarNews,
   showWhatIsAllowed,
 }: {
-  broadcast: import('./events.d.ts').Broadcast
+  broadcast: Broadcast
   onNewMail?: (account: Account, messages: (Listed & { preview: string; vip: boolean })[], about: { sound: boolean; tone?: string }) => void
   onRead?: (accountId: string, uid: number) => void
   onBadge?: (text: string) => void
@@ -51,7 +51,7 @@ export function startArrivals({
 
   // Withdraws the notification of a message once it is read or has left the inbox: the given `items`, plus those the
   // copy shows as read, or no longer holds after two minutes (read or moved by another app).
-  function withdrawRead(items: import('./notified.ts').Named[] = []) {
+  function withdrawRead(items: Named[] = []) {
     if (!onRead) return
     const done = (notification: { accountId: string; uid: number; at: number }) => cache.isOpen() && (cache.seen(notification.accountId, 'INBOX', notification.uid) ?? Date.now() - notification.at > 120_000)
     for (const notification of notifiedMail.withdraw({ items, done })) onRead(notification.accountId, notification.uid)

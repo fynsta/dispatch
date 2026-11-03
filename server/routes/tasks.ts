@@ -6,15 +6,16 @@ import * as mail from '../mail/mail.ts'
 import * as tasks from '../tasks/tasks.ts'
 import * as appleReminders from '../tasks/reminders.ts'
 import { t } from '../words.ts'
-import { inert, shown } from './shared.ts'
+import { inert, shown, type Context } from './shared.ts'
+import type { App, Task } from '../api/tasks.js'
 
 /** Routes for tasks: lists, tasks, their files and reminders. */
-export function tasksRoutes(app: import('../api/tasks.js').App, { broadcast, openExternal, remindersShown, showTasks, tasksOn }: import('./shared.ts').Context) {
+export function tasksRoutes(app: App, { broadcast, openExternal, remindersShown, showTasks, tasksOn }: Context) {
   // Lists and tasks (tasks.ts): listing, creating, changing, deleting and fetching. A task made from mail carries `mail`,
   // { messageId, accountId, subject, from, address, date }; if only the task's server knew the mail, or the task predates
   // keeping the sender's address, the details are filled in from the local mail copy.
-  const withMail = (given: Partial<import('../api/tasks.js').Task> | null) => {
-    const task = given as import('../api/tasks.js').Task
+  const withMail = (given: Partial<Task> | null) => {
+    const task = given as Task
     if (!task?.mail || (task.mail.subject && task.mail.address)) return task
     for (const account of listAccounts()) {
       const found = cache.withMessageId(account.id, task.mail.messageId)

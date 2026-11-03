@@ -2,6 +2,11 @@ import { BrowserWindow, Notification, powerMonitor } from 'electron'
 import { listAccounts } from '../server/accounts/accounts.ts'
 import { language, t } from '../server/words.ts'
 import { iconMaker } from './icons.ts'
+import type { Summary } from '../server/api/mail.js'
+import type { Occurrence } from '../server/api/calendar.js'
+import type { Task } from '../server/api/tasks.js'
+import type { Item, ServerEvent } from '../server/events.js'
+import type { Account } from '../server/api/accounts.js'
 
 const mac = process.platform === 'darwin'
 
@@ -25,16 +30,16 @@ const AWAY = 120
 
 type Sound = { sound?: boolean; tone?: string }
 /** A newly arrived message as the server reports it, with a text preview and whether the sender is a VIP. */
-type Arrived = import('../server/api/mail.js').Summary & { preview?: string; vip?: boolean; split?: string }
+type Arrived = Summary & { preview?: string; vip?: boolean; split?: string }
 /** An event about to start, with its calendar's color and the link to join it online, if any. */
-type Reminded = import('../server/api/calendar.js').Occurrence & { meeting?: string | null; color?: string | null }
-type RemindedTask = import('../server/api/tasks.js').Task & { color?: string | null }
+type Reminded = Occurrence & { meeting?: string | null; color?: string | null }
+type RemindedTask = Task & { color?: string | null }
 
 /**
  * Notifications for new mail, events, tasks and alerts. `show` brings Dispatch forward with something to open,
  * `server()` returns the running server, and `open` opens a meeting link the way a link in mail opens.
  */
-export function notifier({ show, server, open }: { show: (event?: import('../server/events.js').ServerEvent | null) => void; server: () => Record<string, any>; open: (url: string) => void }) {
+export function notifier({ show, server, open }: { show: (event?: ServerEvent | null) => void; server: () => Record<string, any>; open: (url: string) => void }) {
   // Strong references: a notification that is garbage collected loses its button handlers.
   const notifications: Set<Notification> = new Set()
   // The notification shown for each message, keyed by account and UID, withdrawn once the message is read.
@@ -54,7 +59,7 @@ export function notifier({ show, server, open }: { show: (event?: import('../ser
    * delay in which Z undoes it. Notifications of one conversation stack. A notification goes once the message is read or
    * leaves the inbox (`withdraw`). `sound: false` makes it silent; `tone` picks the sound (Settings → Notifications).
    */
-  async function notify(account: import('../server/api/accounts.js').Account, messages: Arrived[], { sound = true, tone }: Sound = {}) {
+  async function notify(account: Account, messages: Arrived[], { sound = true, tone }: Sound = {}) {
     if (BrowserWindow.getFocusedWindow() || !Notification.isSupported()) return
     const to = listAccounts().length > 1 ? account.label || account.email : null
     const senders = [...new Set((messages.map((m) => m.from.name || m.from.address).filter(Boolean) as string[]))]
@@ -117,7 +122,7 @@ export function notifier({ show, server, open }: { show: (event?: import('../ser
   }
 
   /** Runs Done, Snooze or Delete from a notification without the window; the window then shows the inbox without the message. */
-  async function mailAction(item: import('../server/events.js').Item & { threadId: string | null }, { action, failed }: MailAction, subject: string) {
+  async function mailAction(item: Item & { threadId: string | null }, { action, failed }: MailAction, subject: string) {
     try {
       await server().mailAction(item, action)
     } catch (e) {

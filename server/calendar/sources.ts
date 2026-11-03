@@ -1,4 +1,4 @@
-import { calendarChoices } from './choices.ts'
+import { calendarChoices, type Subscription } from './choices.ts'
 import { listAccounts } from '../accounts/accounts.ts'
 import * as caldav from './caldav.ts'
 import * as gcal from './gcal.ts'
@@ -6,9 +6,10 @@ import * as mscal from './mscal.ts'
 import * as birthdays from './birthdays.ts'
 import { BIRTHDAYS } from './birthdays.ts'
 import { subscriptionCalendars, subscriptionChanges } from './subscriptions.ts'
-import { davCreate, davRemove, davRespond, davUpdate } from './davWriting.ts'
-import type { Answering } from '../api/calendar.js'
-import type { Resource } from './copy.ts'
+import { davCreate, davRemove, davRespond, davUpdate, type Mail } from './davWriting.ts'
+import type { Answering, EventDraft, Rsvp, Which } from '../api/calendar.js'
+import type { CalendarAccount, Synced, Target } from './caldav.ts'
+import type { CalendarRow, Resource } from './copy.ts'
 
 /*
  * Where calendars come from, by kind: subscriptions (.ics or webcal:// addresses fetched directly) and account calendars
@@ -21,17 +22,11 @@ import type { Resource } from './copy.ts'
  */
 
 // Types follow caldav.ts. A subscription has no color of its own but its file may give its calendar's name and color.
-export type Account = import('./caldav.ts').CalendarAccount
+export type Account = CalendarAccount
 
-export type Subscription = import('./choices.ts').Subscription
+export type RemoteCalendar = Omit<caldav.RemoteCalendar, 'color'> & { color?: string | null }
 
-export type CalendarRow = import('./copy.ts').CalendarRow
-
-export type Synced = import('./caldav.ts').Synced
-
-export type RemoteCalendar = Omit<import('./caldav.ts').RemoteCalendar, 'color'> & { color?: string | null }
-
-export type Changes = import('./caldav.ts').Changes & { name?: string | null; color?: string | null }
+export type Changes = caldav.Changes & { name?: string | null; color?: string | null }
 
 export type Source = { of?(account: Account | Subscription | null | undefined): boolean; calendars(owner: Account | Subscription): RemoteCalendar[] | Promise<RemoteCalendar[]>; changes(owner: Account | Subscription, calendar: Synced): Promise<Changes> } & Partial<Writer>
 
@@ -77,13 +72,7 @@ export const kindOf = (source: string | undefined) =>
  * following" change the new event `made` that takes over the series.
  */
 
-export type Which = import('../api/calendar.js').Which
-
-export type Draft = Partial<import('../api/calendar.js').EventDraft>
-
-export type Target = import('./caldav.ts').Target
-
-export type Mail = import('./davWriting.ts').Mail
+export type Draft = Partial<EventDraft>
 
 /** What a server answered to a change; `resource`, the event it made as it answered it, for the copy until a fetch lists it. */
 export type Written = { href?: string; uid?: string | null; etag?: string | null; mail?: Mail[]; made?: Written | null; resource?: Resource }
@@ -94,7 +83,7 @@ export type Writer = {
 create(account: Account,calendar: CalendarRow,draft: Draft,options: { uid?: string} ): Promise<Written|void>
 update(account: Account,calendar: CalendarRow,resource: Target,patch: Draft,options: { which: Which} ): Promise<Written|void>
 remove(account: Account,calendar: CalendarRow,resource: Target,options: { which: Which; untold?: string[]} ): Promise<Written|void>
-respond(account: Account,calendar: CalendarRow,resource: Target,answer: import('../api/calendar.js').Rsvp,options: { tell?: boolean; proposal?: Proposal; which?: Answering} ): Promise<Written|void>
+respond(account: Account,calendar: CalendarRow,resource: Target,answer: Rsvp,options: { tell?: boolean; proposal?: Proposal; which?: Answering} ): Promise<Written|void>
 busy?(account: Account,addresses: string[],from: string,to: string): Promise<Record<string,{ start: string; end: string} []|null>>
 }
 

@@ -2,6 +2,9 @@ import { readData, writeData } from '../files.ts'
 import { has as hasText } from '../fold.ts'
 import * as log from '../log.ts'
 import * as mail from './mail.ts'
+import type { Account } from '../accounts/accounts.ts'
+import type { Rule } from './mailbox.ts'
+import type { Person, Summary } from '../api/mail.js'
 
 /*
  * Client-side filters, for hosts without server-side rules (see mailbox.ts). They run on mail as it arrives in the
@@ -9,10 +12,7 @@ import * as mail from './mail.ts'
  * far they have run, so mail the user later moves back into the inbox isn't filtered again.
  */
 
-export type Account = import('../accounts/accounts.ts').Account
-export type Rule = import('./mailbox.ts').Rule
-export type Person = import('../api/mail.js').Person
-export type Message = import('../api/mail.js').Summary & { cc?: Person[]; attachment?: boolean }
+export type Message = Summary & { cc?: Person[]; attachment?: boolean }
 export type Marks = { [accountId: string]: { uidvalidity: string; uid: number } }
 
 // Filters per account id (Rule is defined in mailbox.ts), and per account the inbox position they have run up to

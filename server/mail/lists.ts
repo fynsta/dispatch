@@ -4,6 +4,7 @@
  */
 
 import { headerIn } from './mime.ts'
+import type { MailingList } from '../api/mail.js'
 
 const valueIn = (headers: string, name: string) => headerIn(headers, name) ?? ''
 
@@ -16,7 +17,7 @@ export function listIdOf(headers: string) {
 }
 
 /** The list a message came through (id, name, posting address if it takes mail), or null. */
-export function listOf(headers: string): import('../api/mail.js').MailingList | null {
+export function listOf(headers: string): MailingList | null {
   const id = listIdOf(headers)
   if (!id) return null
   const name = valueIn(headers, 'list-id').replace(/<[^<>]*>\s*$/, '').trim().replace(/^"(.*)"$/, '$1') || id

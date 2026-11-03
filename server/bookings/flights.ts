@@ -1,9 +1,10 @@
 import { instantOf as instantIn, wallIn as clockIn } from '../calendar/ical.ts'
-import { AFTER, BEFORE, calledOff, callsOff, DAY_MS, eventOf, sentOf, short, valueAfter } from './bookings.ts'
+import { AFTER, BEFORE, calledOff, callsOff, DAY_MS, eventOf, sentOf, short, valueAfter, type BookingEvent, type Mail } from './bookings.ts'
 import { airlines, airports, flightsNamed, fromText, linesOf, numbersIn } from './itineraries.ts'
-import { first, itemsOf, wall } from '../mail/markup.ts'
+import { first, itemsOf, wall, type Item } from '../mail/markup.ts'
 import { fromPass } from './passes.ts'
 import { languagesOf, patternsFor, wordsFor } from '../mail/languages.ts'
+import type { Flight } from '../api/mail.js'
 
 /*
  * Reads the flights a message books, for display in a card like Gmail's. Sources are the schema.org markup airlines and
@@ -22,9 +23,6 @@ const AIRPORT = /^[A-Z]{3}$/
 const DAY = /^\d{4}-\d{2}-\d{2}/
 const LONGEST = 80
 
-export type Flight = import('../api/mail.js').Flight
-export type Mail = import('./bookings.ts').Mail
-export type BookingEvent = import('./bookings.ts').BookingEvent
 /** A flight as read from markup, a pass or the text, before validation; values are as the sender wrote them. */
 export type Found = { airline?: any; number?: any; name?: any; from?: { code?: any; name?: any }; to?: { code?: any; name?: any }; departs?: any; arrives?: any; reference?: any; seat?: any }
 
@@ -329,7 +327,7 @@ const reservationsIn = (html: string): Reservation[] =>
   }))
 
 /** A FlightReservation's flights: the one it is for, or each when it covers several. */
-function reservation(item: import('../mail/markup.ts').Item): Found[] {
+function reservation(item: Item): Found[] {
   const reference = first(item.reservationNumber) || first(item.reservationId)
   const seat = first(item.airplaneSeat)
   return [item.reservationFor]

@@ -1,7 +1,8 @@
 // Subscriptions: calendars fetched from an address as .ics files, and what changed in them.
-import { calendarOf, text } from './ical.ts'
+import { calendarOf, text, type Component } from './ical.ts'
 import { t } from '../words.ts'
 import { notReached } from '../reach.ts'
+import type { Subscription } from './choices.ts'
 
 const TIMEOUT = 20_000
 const LARGEST = 10 * 1024 * 1024
@@ -9,11 +10,11 @@ const AGENT = 'Dispatch (calendar; +https://dispatch.fynnstarke.com)'
 
 export type Fetched = { body: string; etag: string | null }
 
-export function subscriptionCalendars(subscription: import('./choices.ts').Subscription) {
+export function subscriptionCalendars(subscription: Subscription) {
   return [{ remote: subscription.url, name: hostOf(subscription.url), writable: false }]
 }
 
-export async function subscriptionChanges(subscription: import('./choices.ts').Subscription, calendar: { cursor: string | null }) {
+export async function subscriptionChanges(subscription: Subscription, calendar: { cursor: string | null }) {
   const fetched = await get(subscription.url, { etag: calendar.cursor })
   if (fetched.unchanged === true) return { cursor: calendar.cursor }
   const read = calendarOf(fetched.body)
@@ -22,7 +23,7 @@ export async function subscriptionChanges(subscription: import('./choices.ts').S
 }
 
 /** A subscription's calendar is a single resource; the file may carry its own name and color. */
-export function fromFile(fetched: Fetched, { calendar }: { calendar: import('./ical.ts').Component }) {
+export function fromFile(fetched: Fetched, { calendar }: { calendar: Component }) {
   const color = text(calendar, 'X-APPLE-CALENDAR-COLOR').match(/^#[0-9a-f]{6}/i)?.[0] ?? null
   return { name: text(calendar, 'X-WR-CALNAME') || null, color, all: [{ href: '', etag: fetched.etag, ics: fetched.body }] }
 }

@@ -11,9 +11,10 @@ import { isDown } from '../reach.ts'
 import { queue, standIn, standIns, standsIn } from '../queue.ts'
 import * as scheduler from '../scheduler.ts'
 import { phrase } from '../words.ts'
+import type { Broadcast } from '../events.js'
 
 // Window notifications and notices, supplied by the server's index (see onWrite).
-let hooks: { changed: import('../events.js').Broadcast; notice: Function } = { changed: () => {}, notice: () => {} }
+let hooks: { changed: Broadcast; notice: Function } = { changed: () => {}, notice: () => {} }
 
 /** Sets how windows are told of changes (`changed`, a { type: 'people' } event) and shown notices (`notice(text, alert)`). */
 export const onWrite = (given: Partial<typeof hooks>) => (hooks = { ...hooks, ...given })

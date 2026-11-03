@@ -1,5 +1,6 @@
 import { STAMP } from '../accounts/notice.ts'
 import { escapeHtml as escape } from '../mail/markdown.ts'
+import type { about, cancelling } from './booking.ts'
 
 /*
  * The public booking pages served by a Dispatch server (see booking.ts and AVAILABILITY.md). Rendered fully server-side
@@ -297,7 +298,7 @@ function monthGrid(lang: string, month: string, free: Set<string>, picked: strin
 }
 
 export type Form = { name?: string; address?: string; guests?: string[]; note?: string; start?: string; length?: string; tz?: string }
-export type About = NonNullable<ReturnType<typeof import('./booking.ts').about>>
+export type About = NonNullable<ReturnType<typeof about>>
 
 /**
  * The page of an open link: lengths, a month with the days that have free times, the picked day's times and, once a time
@@ -410,7 +411,7 @@ export function homePage({ lang }: { lang: string }) {
 }
 
 /** Confirmation page for cancelling. Opening the link must not cancel anything, because mail scanners open every link. */
-export function cancelPage({ lang, token, booking }: { lang: string; token?: string; booking: ReturnType<typeof import('./booking.ts').cancelling> }) {
+export function cancelPage({ lang, token, booking }: { lang: string; token?: string; booking: ReturnType<typeof cancelling> }) {
   const t = words(lang)
   if (!booking || booking.gone)
     return shell(lang, t('This meeting can’t be cancelled here any more.'), head(t('This meeting can’t be cancelled here any more.'), t('It was cancelled or moved already, or is over.')), { kind: 'small' })
@@ -425,7 +426,7 @@ export function cancelPage({ lang, token, booking }: { lang: string; token?: str
   )
 }
 
-export function cancelledPage({ lang, booking }: { lang: string; booking: NonNullable<ReturnType<typeof import('./booking.ts').cancelling>> }) {
+export function cancelledPage({ lang, booking }: { lang: string; booking: NonNullable<ReturnType<typeof cancelling>> }) {
   const t = words(lang)
   const told = booking.name ? t('{name} has been told.', { name: booking.name }) : t('The guests have been told.')
   return shell(

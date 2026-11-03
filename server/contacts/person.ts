@@ -14,6 +14,7 @@ import { whereabouts } from './zones.ts'
 import type { Account } from '../accounts/accounts.ts'
 import type { Correspondent } from '../api/people.js'
 import type { Profile } from './pictures.ts'
+import type { Summary } from '../api/mail.js'
 
 // What the person panel shows (see PERSON.md): who someone is, from the contacts pictures.ts reads, and what you have to
 // do with each other, from the local mail cache of every account, without asking a server.
@@ -294,7 +295,7 @@ function meetingsWith(addresses: Iterable<string>, now = new Date()) {
 }
 
 /** A message summary without the fields only the panel reads. */
-const strip = ({ files, zone, ...summary }: import('../api/mail.js').Summary & { files?: unknown; zone?: unknown }): import('../api/mail.js').Summary => summary
+const strip = ({ files, zone, ...summary }: Summary & { files?: unknown; zone?: unknown }): Summary => summary
 
 /** The domain of someone's address when it says where they work, which a consumer mail domain doesn't. */
 function workDomain(address: string) {

@@ -2,8 +2,7 @@ import { resolveMx } from 'node:dns/promises'
 import { XMLParser } from 'fast-xml-parser'
 import { computer } from '../system.ts'
 import { phrase, t } from '../words.ts'
-
-export type Discovery = import('../api/accounts.js').Discovery
+import type { Discovery, HostService, NewAccount, Server } from '../api/accounts.js'
 
 const GOOGLE: Discovery = { kind: 'google', imap: { host: 'imap.gmail.com', port: 993 }, smtp: { host: 'smtp.gmail.com', port: 465 } }
 const MICROSOFT_WORK: Discovery = { kind: 'microsoft', imap: { host: 'outlook.office365.com', port: 993 }, smtp: { host: 'smtp.office365.com', port: 587 } }
@@ -40,7 +39,7 @@ export async function discover(email: string): Promise<Discovery> {
   }
 }
 
-async function providerServers(domain: string): Promise<{ imap: import('../api/accounts.js').Server; smtp: import('../api/accounts.js').Server } | null> {
+async function providerServers(domain: string): Promise<{ imap: Server; smtp: Server } | null> {
   const response = await fetch(`https://autoconfig.thunderbird.net/v1.1/${domain}`).catch(() => null)
   if (!response?.ok) return null
   const provider = new XMLParser({ ignoreAttributes: false }).parse(await response.text())?.clientConfig?.emailProvider
@@ -56,7 +55,7 @@ async function providerServers(domain: string): Promise<{ imap: import('../api/a
 
 // Hosts known by their IMAP server: their identity (for the icon) and what mail apps must sign in with when it isn't the
 // website password; `appPassword` where that is a password generated for the app.
-const KNOWN_HOSTS: { hosts: string[]; service: import('../api/accounts.js').HostService; appPassword?: boolean; note: string; url?: string }[] = [
+const KNOWN_HOSTS: { hosts: string[]; service: HostService; appPassword?: boolean; note: string; url?: string }[] = [
   { hosts: ['imap.mail.me.com'], service: { id: 'icloud', name: 'iCloud' }, appPassword: true, note: phrase('iCloud takes an app-specific password here, not your Apple Account’s, which Apple lets no other mail app use, Outlook’s included: make one in your Apple Account, under Sign-In and Security → App-Specific Passwords.'), url: 'https://account.apple.com/' },
   { hosts: ['imap.mail.yahoo.com'], service: { id: 'yahoo', name: 'Yahoo' }, appPassword: true, note: phrase('Yahoo takes an app password here, not your usual one: make one in your Yahoo account’s security settings.'), url: 'https://login.yahoo.com/account/security' },
   { hosts: ['imap.aol.com'], service: { id: 'aol', name: 'AOL' }, appPassword: true, note: phrase('AOL takes an app password here, not your usual one: make one in your AOL account’s security settings.'), url: 'https://login.aol.com/account/security' },
@@ -81,7 +80,7 @@ export function passwordNote(host: string | undefined) {
  * translated one: a refused password, a missing or unresponsive server, or no TLS on that port. `servers` is set on the
  * result when the server settings are what to check.
  */
-export function loginError(error: { code?: string; message?: string; authenticationFailed?: boolean }, account: Pick<import('../api/accounts.js').NewAccount, 'email' | 'username' | 'imap' | 'smtp'>, which: 'imap' | 'smtp') {
+export function loginError(error: { code?: string; message?: string; authenticationFailed?: boolean }, account: Pick<NewAccount, 'email' | 'username' | 'imap' | 'smtp'>, which: 'imap' | 'smtp') {
   const { host, port } = account[which]
   const name = which === 'imap' ? 'IMAP' : 'SMTP'
   const errorText = `${error.code ?? ''} ${error.message ?? ''}`

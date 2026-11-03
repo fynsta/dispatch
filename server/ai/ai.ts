@@ -6,6 +6,7 @@ import * as log from '../log.ts'
 import { computer } from '../system.ts'
 import { refusal } from '../refusal.ts'
 import { phrase, t } from '../words.ts'
+import type { AiChanges, AiProvider, AiState } from '../api/ai.js'
 
 /*
  * Talks to a language model with the user's own key: Anthropic, OpenAI, Google, or any server that speaks OpenAI's API
@@ -16,8 +17,6 @@ import { phrase, t } from '../words.ts'
  * ("Opus"), which stands for the newest model the provider lists (`resolve`). AI.md has the design.
  */
 
-export type AiProvider = import('../api/ai.js').AiProvider
-export type AiState = import('../api/ai.js').AiState
 export type Tokens = { input: number; output: number }
 export type ModelUse = Tokens & { cost: number | null }
 export type MonthUse = Tokens & { models?: Record<string, ModelUse> }
@@ -118,7 +117,7 @@ function usageOf(used: Partial<MonthUse> = {}): AiState['usage'] {
  * Applies changes from Settings → AI. A non-empty `key` is saved for the current provider, an empty one removes it.
  * Switching provider selects that provider's saved key and default models.
  */
-export function change({ key, ...changes }: import('../api/ai.js').AiChanges) {
+export function change({ key, ...changes }: AiChanges) {
   const before = config()
   const next = { ...before }
   if (typeof changes.on === 'boolean') next.on = changes.on

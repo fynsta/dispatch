@@ -2,6 +2,9 @@ import { AsyncLocalStorage } from 'node:async_hooks'
 import { performance } from 'node:perf_hooks'
 import * as log from './log.ts'
 import * as scheduler from './scheduler.ts'
+import type { ServerResponse } from 'node:http'
+import type { DatabaseSync } from 'node:sqlite'
+import type { Loop } from './scheduler.ts'
 
 /*
  * Detects what blocks Dispatch. The server runs in the app's main process, so work that keeps it busy for seconds
@@ -44,7 +47,7 @@ export function during<T>(label: string, fn: () => T): T {
 }
 
 /** Express middleware: marks each request by method and route (e.g. `GET /api/meeting`) until it is answered. The window's event stream stays open for the window's lifetime and isn't counted. */
-export function requests(req: { method: string; path: string; baseUrl: string; route?: { path: string } }, res: import('node:http').ServerResponse, next: () => void) {
+export function requests(req: { method: string; path: string; baseUrl: string; route?: { path: string } }, res: ServerResponse, next: () => void) {
   if (req.path === '/api/events') return next()
   // Uses the route pattern, not the path, which may contain a folder or address; it is known only after routing.
   const { entry, end } = mark(() => `${req.method} ${req.route ? req.baseUrl + req.route.path : req.path.split('/').slice(0, 3).join('/')}`)
@@ -53,7 +56,7 @@ export function requests(req: { method: string; path: string; baseUrl: string; r
 }
 
 /** Wraps `db` so each statement call is timed and logged with its SQL when it takes `limits.call` or longer. */
-export function watch(db: import('node:sqlite').DatabaseSync) {
+export function watch(db: DatabaseSync) {
   const prepare = db.prepare.bind(db)
   const exec = db.exec.bind(db)
   db.prepare = (sql) => {
@@ -82,7 +85,7 @@ function timed<T>(sql: string, call: () => T): T {
   }
 }
 
-let timer: import('./scheduler.ts').Loop | null = null
+let timer: Loop | null = null
 
 /** Checks every `limits.every` ms whether the main process was blocked for `limits.held` ms or longer. */
 export function start() {

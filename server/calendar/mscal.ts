@@ -12,6 +12,9 @@ import { movedRule, parseRule } from './recur.ts'
 import { ruleParts } from './rrule.ts'
 import { phrase } from '../words.ts'
 import { learnZone } from '../contacts/learnt-zones.ts'
+import type { CalendarAccount, Changes, RemoteCalendar, Synced, Target } from './caldav.ts'
+import type { CalendarRow, Resource } from './copy.ts'
+import type { Answering, EventDraft, EventFile, Rsvp, Span, Which } from '../api/calendar.js'
 import type { Written } from './sources.ts'
 
 /*
@@ -39,23 +42,16 @@ const NO_SHARED = phrase('Dispatch may not read shared mailboxes’ calendars ye
 /** Microsoft Graph API JSON, untyped. */
 export type Json = any
 
-export type CalendarAccount = import('./caldav.ts').CalendarAccount
 
-export type Synced = import('./caldav.ts').Synced
 
-export type Changes = import('./caldav.ts').Changes
 
-export type Target = import('./caldav.ts').Target
 
-export type RemoteCalendar = import('./caldav.ts').RemoteCalendar
 
-export type Resource = import('./copy.ts').Resource
 
-export type Calendar = Pick<import('./copy.ts').CalendarRow, 'remote'>
+export type Calendar = Pick<CalendarRow, 'remote'>
 
-export type Draft = Partial<import('../api/calendar.js').EventDraft>
+export type Draft = Partial<EventDraft>
 
-export type EventFile = import('../api/calendar.js').EventFile
 
 export type LinkedFile = EventFile & { id: string }
 
@@ -107,9 +103,9 @@ const SCHEDULES = 20
  * anyone whose calendar Exchange won't show, such as people outside the organization. A personal account sees no one's.
  * Each person's working-hours zone is remembered as a hint of where they are (zones.ts).
  */
-export async function busy(account: CalendarAccount, addresses: string[], from: string, to: string): Promise<Record<string, import('../api/calendar.js').Span[] | null>> {
+export async function busy(account: CalendarAccount, addresses: string[], from: string, to: string): Promise<Record<string, Span[] | null>> {
   if (isPersonalMicrosoft(account.email)) return Object.fromEntries(addresses.map((a) => [a, null]))
-  const found: Record<string, import('../api/calendar.js').Span[] | null> = {}
+  const found: Record<string, Span[] | null> = {}
   for (let i = 0; i < addresses.length; i += SCHEDULES) {
     const { value = [] } = await graph(account, 'me/calendar/getSchedule', {
       method: 'POST',
@@ -542,7 +538,7 @@ async function meetingNotes(account: CalendarAccount, id: string, notes: string,
  * Changes an occurrence (its own resource here). With `which` 'all', changes its series and moves it by the same shift
  * as this occurrence from `was` ({ start, end }); with 'following', this and later occurrences (see `following`).
  */
-export async function update(account: CalendarAccount, calendar: Calendar, resource: Target, draft: Draft, { which = 'all' }: { which?: import('../api/calendar.js').Which } = {}): Promise<{ made: { href: string } } | undefined> {
+export async function update(account: CalendarAccount, calendar: Calendar, resource: Target, draft: Draft, { which = 'all' }: { which?: Which } = {}): Promise<{ made: { href: string } } | undefined> {
   const { href, was, repeats } = resource
   if (repeats && which === 'following') {
     const made = await following(account, calendar, resource, draft)
@@ -620,7 +616,7 @@ async function following(account: CalendarAccount, calendar: Calendar, resource:
 }
 
 /** Deletes an occurrence or its series, or with `which` 'following' this and later occurrences; Graph notifies the guests. */
-export async function remove(account: CalendarAccount, calendar: Calendar, resource: Target, { which = 'all' }: { which?: import('../api/calendar.js').Which } = {}): Promise<void> {
+export async function remove(account: CalendarAccount, calendar: Calendar, resource: Target, { which = 'all' }: { which?: Which } = {}): Promise<void> {
   if (resource.repeats && which === 'following') {
     const series = seriesOf(resource)
     const { recurrence } = await graph(account, `me/events/${encodeURIComponent(series)}`)
@@ -640,7 +636,7 @@ export async function remove(account: CalendarAccount, calendar: Calendar, resou
  * `proposal` of another time ({ start, end, comment }) is stored by Exchange with the meeting for the organizer, for
  * this occurrence only; it goes along with a Maybe or a No, as in Outlook.
  */
-export async function respond(account: CalendarAccount, calendar: Calendar, resource: Target, answer: import('../api/calendar.js').Rsvp, { tell = true, proposal = null, which = 'all' }: { tell?: boolean; proposal?: { start: string; end: string; comment?: string } | null; which?: import('../api/calendar.js').Answering } = {}): Promise<void> {
+export async function respond(account: CalendarAccount, calendar: Calendar, resource: Target, answer: Rsvp, { tell = true, proposal = null, which = 'all' }: { tell?: boolean; proposal?: { start: string; end: string; comment?: string } | null; which?: Answering } = {}): Promise<void> {
   if (proposal) {
     const event = `me/events/${encodeURIComponent(resource.href)}`
     const proposedNewTime = { start: timeOf(proposal.start, false), end: timeOf(proposal.end, false) }

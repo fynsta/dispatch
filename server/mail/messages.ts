@@ -1,7 +1,7 @@
 // Reading messages from the server: list summaries, text, HTML, inline images, raw source, and the full parsed message for the reader.
 import { Splitter } from '@zone-eu/mailsplit'
 import { isRobot } from './addresses.ts'
-import { simpleParser } from 'mailparser'
+import { simpleParser, type Attachment as ParsedAttachment, type ParsedMail } from 'mailparser'
 import { pgpIdentities, smimeIdentities } from '../trust/own-keys.ts'
 import { woken } from './woken.ts'
 import * as cache from './cache.ts'
@@ -14,23 +14,20 @@ import { previewOf } from './preview.ts'
 import * as reach from '../reach.ts'
 import * as smime from '../trust/smime.ts'
 import { t } from '../words.ts'
-import { connection, inMailbox, logOut, pack } from './imap.ts'
+import { connection, inMailbox, logOut, pack, type MailAccount } from './imap.ts'
+import type { FetchMessageObject, ImapFlow, MessageStructureObject } from 'imapflow'
+import type { Security } from '../api/trust.js'
+import type { Folder } from '../api/mail.js'
 
-export type MailAccount = import('./imap.ts').MailAccount
+export type Fetched = FetchMessageObject
 
-export type ImapFlow = import('imapflow').ImapFlow
-
-export type Fetched = import('imapflow').FetchMessageObject
-
-export type Part = import('imapflow').MessageStructureObject
-
-export type ParsedMail = import('mailparser').ParsedMail
+export type Part = MessageStructureObject
 
 /** An attachment as `parse` returns it; `alternative` marks a version of the body rather than a file. */
-export type Attachment = import('mailparser').Attachment & { alternative?: boolean }
+export type Attachment = ParsedAttachment & { alternative?: boolean }
 
 /** A message as `message` parses it: `security` is the S/MIME or PGP result, `offline` means it came from the cache (without `flags`). */
-export type Parsed = Omit<ParsedMail, 'attachments'> & { attachments: Attachment[]; security: import('../api/trust.js').Security | null; flags?: Set<string>; offline?: boolean }
+export type Parsed = Omit<ParsedMail, 'attachments'> & { attachments: Attachment[]; security: Security | null; flags?: Set<string>; offline?: boolean }
 
 export type ImagePart = { cid: string; part: string; type: string; encoding: string; size: number }
 
@@ -133,7 +130,7 @@ export function flagsOf(m: { flags?: Iterable<string>; labels?: Iterable<string>
 
 /** Whether `folder` is the account's Drafts folder, per the last folder listing. */
 export const isDrafts = (accountId: string, folder: string) =>
-  (cache.folderList(accountId) ?? []).some((f: import('../api/mail.js').Folder) => f.path === folder && f.role === 'drafts')
+  (cache.folderList(accountId) ?? []).some((f: Folder) => f.path === folder && f.role === 'drafts')
 
 /** A Gmail message's user-created labels as folder paths, excluding system labels like \\Inbox and \\Important. */
 export const ownLabels = (labels: Iterable<string>) => [...labels].filter((l) => !l.startsWith('\\')).sort()
@@ -281,7 +278,7 @@ export async function piecesOf({ source, bodyStructure }: { source: Buffer; body
   const parsed = await simpleParser(source, { ...PARSING, keepCidLinks: true }).catch(() => null)
   const part = htmlPart(bodyStructure)
   const html = part && (part.size ?? 0) <= HTML_MOST ? parsed?.html || '' : ''
-  const byCid = new Map<string, import('mailparser').Attachment>((parsed?.attachments ?? []).filter((a) => a.cid).map((a) => [(a.cid as string).replace(/^<|>$/g, '').trim().toLowerCase(), a]))
+  const byCid = new Map<string, ParsedAttachment>((parsed?.attachments ?? []).filter((a) => a.cid).map((a) => [(a.cid as string).replace(/^<|>$/g, '').trim().toLowerCase(), a]))
   const images = imageParts(bodyStructure, html).flatMap((p) => {
     const found = byCid.get(p.cid)
     return found ? [{ cid: p.cid, type: p.type, data: found.content }] : []
@@ -412,7 +409,7 @@ async function orKept<T>(account: MailAccount, path: string, uid: number | strin
 }
 
 /** The message, after storing the sender's public key from an attached .asc file, if any. */
-export async function withKeys<P extends Pick<import('mailparser').ParsedMail, 'from' | 'attachments'>>(parsed: P) {
+export async function withKeys<P extends Pick<ParsedMail, 'from' | 'attachments'>>(parsed: P) {
   await learnKeyFiles(parsed.from?.value?.[0]?.address?.toLowerCase(), parsed.attachments)
   return parsed
 }

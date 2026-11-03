@@ -2,6 +2,8 @@ import type { ChildProcessWithoutNullStreams } from 'node:child_process'
 import { repeatOf } from '../calendar/ical.ts'
 import { helper } from '../helper.ts'
 import { t } from '../words.ts'
+import type { Changes, FoundList, RemindersAccount, SourceFields, SourceTask, TaskAccount } from './sources.ts'
+import type { ListRow } from './db.ts'
 
 /*
  * Apple's Reminders on macOS through EventKit. native/reminders.swift is built into the app as dispatch-reminders, and
@@ -19,11 +21,6 @@ import { t } from '../words.ts'
 const TIMEOUT = 30_000
 const DONE_SHOWN = 30 * 86_400_000
 
-export type RemindersAccount = import('./sources.ts').RemindersAccount
-export type ListRow = import('./db.ts').ListRow
-export type SourceFields = import('./sources.ts').SourceFields
-export type SourceTask = import('./sources.ts').SourceTask
-type TaskAccount = import('./sources.ts').TaskAccount
 type Reminder = { remote: string; title?: string; notes?: string; due?: string; important?: boolean; done?: string; created?: string; remind?: string; repeat?: string; url?: string }
 
 /** Which task features a Reminders list supports beyond title, notes and done. */
@@ -58,7 +55,7 @@ export const status = async () => (await run('status')).access
 /** Prompts for access on first use; returns the resulting status. */
 export const ask = async () => (await run('access')).access
 
-export async function lists(): Promise<import('./sources.ts').FoundList[]> {
+export async function lists(): Promise<FoundList[]> {
   return (await run('lists')).map((l: any) => ({ remote: l.remote, name: l.name || 'Reminders', color: l.color ?? null, writable: l.writable !== false }))
 }
 
@@ -75,7 +72,7 @@ export function messageIdOf(url: string | null | undefined) {
 }
 
 /** Every reminder in the list that is not done, plus those done in the last month. */
-export async function changes(_account: TaskAccount, list: ListRow): Promise<import('./sources.ts').Changes> {
+export async function changes(_account: TaskAccount, list: ListRow): Promise<Changes> {
   const found: Reminder[] = await run('reminders', { list: list.remote, since: new Date(Date.now() - DONE_SHOWN).toISOString() })
   return {
     cursor: null,
