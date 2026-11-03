@@ -68,11 +68,12 @@ function changesOf(flight: Flight) {
 function Stub({ flight }: { flight: Flight }) {
   const day = dayOf(flight.departs)
   const change = flight.change
+  const cancelled = flight.cancelled || change?.cancelled
   const moved = changesOf(flight)
-  const whose = [change?.cancelled ? t('Flight cancelled') : flight.name, flight.seat && t('Seat {seat}', { seat: flight.seat })].filter(Boolean).join(' · ')
+  const whose = [cancelled ? t('Flight cancelled') : flight.name, flight.seat && t('Seat {seat}', { seat: flight.seat })].filter(Boolean).join(' · ')
   const label = t('Flight {number}, {from} to {to}', { number: `${flight.airline} ${moved.number[1]}`, from: city(flight.from), to: city(flight.to) })
   return (
-    <div className={change?.cancelled ? 'flight-stub flight-stub-cancelled' : 'flight-stub'} aria-label={change?.cancelled ? `${label}, ${t('Flight cancelled')}` : label}>
+    <div className={cancelled ? 'flight-stub flight-stub-cancelled' : 'flight-stub'} aria-label={cancelled ? `${label}, ${t('Flight cancelled')}` : label}>
       <span className="flight-stub-day">
         <span className="flight-stub-weekday">{day.toLocaleDateString(locale(), { weekday: 'short' })}</span>
         <span className="flight-stub-date">{day.getDate()}</span>
@@ -151,8 +152,8 @@ export function FlightsCard({ message, summary, version, onShowEvent, onAddEvent
   if (!flights.length) return null
   const references = [...new Set(flights.map((f) => f.reference).filter(Boolean))]
   const shown = flights.find((f) => f.event)?.event
-  // First flight without a calendar event that can be added; a changed flight is skipped since this mail's details no longer hold.
-  const missing = onAddEvent ? flights.find((f) => !f.event && f.span && !f.change) : undefined
+  // First flight without a calendar event that can be added; a changed or cancelled flight is skipped since this mail's details no longer hold.
+  const missing = onAddEvent ? flights.find((f) => !f.event && f.span && !f.change && !f.cancelled) : undefined
   // The mails that changed the flights (later ones via `change`, earlier ones via `was`), each listed once.
   const mails = (of: 'change' | 'was') => [...new Map(flights.flatMap((f) => (f[of] ? [[f[of]!.mail.messageId, f[of]!.mail] as const] : []))).values()]
   const cancelledBy = (id: string) => flights.every((f) => f.change?.mail.messageId !== id || f.change.cancelled)

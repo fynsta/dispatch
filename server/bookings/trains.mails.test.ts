@@ -2,12 +2,13 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { flightsOf } from './flights.ts'
 import { hotelsOf } from './hotels.ts'
-import { trainsOf } from './trains.ts'
+import { cancelledTrainsIn, trainsOf } from './trains.ts'
 
 /*
- * Train mail as Deutsche Bahn, ÖBB, SBB, Trenitalia and Trainline lay it out, with the journeys trainsOf reads from it
- * (test/trains/<name>.json): their tables, labels and markup as they send them, with made-up people, numbers and trips.
- * A cancellation books none. Nor do the flights' and hotels' mail, and train mail books no flight or stay.
+ * Train mail as Deutsche Bahn, ÖBB, SBB, Trenitalia, Trainline and Trip.com lay it out, with the journeys trainsOf reads
+ * from it (test/trains/<name>.json), and those it cancels as cancelledTrainsIn does (`cancelled`, none where it leaves
+ * it out): their tables, labels and markup as they send them, with made-up people, numbers and trips. A cancellation
+ * books none. Nor do the flights' and hotels' mail, and train mail books no flight or stay.
  */
 
 const read = (folder) => {
@@ -22,8 +23,9 @@ const read = (folder) => {
 const trains = read('trains')
 
 describe('trainsOf, on train mail', () => {
-  it.each(trains.map((m) => [m.name, m]))('%s', (_, { html, subject, sent, trains }) => {
+  it.each(trains.map((m) => [m.name, m]))('%s', (_, { html, subject, sent, trains, cancelled = [] }) => {
     expect(trainsOf({ html, subject, date: sent })).toEqual(trains)
+    expect(cancelledTrainsIn({ html, subject, date: sent })).toEqual(cancelled)
   })
 
   it.each([...read('flights'), ...read('hotels')].map((m) => [m.name, m]))('%s books no train', (_, { html, subject, sent }) => {

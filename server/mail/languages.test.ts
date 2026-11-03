@@ -14,6 +14,11 @@ describe('the mail’s languages', () => {
     expect(languagesOf({ text: '20 novembre 2026' })).toContain('fr')
   })
 
+  it('reads the HTML where the text part holds only a line break', () => {
+    const html = '<p>Bonjour Madame, nous vous remercions pour votre message. Nous vous souhaitons une excellente journée et espérons vous revoir très prochainement.</p>'
+    expect(languagesOf({ html, text: '\n' })).toContain('fr')
+  })
+
   it('recognizes prose without requiring any feature’s keywords', () => {
     const text =
       'Bonjour Madame, nous vous remercions pour votre message. Nous vous souhaitons une excellente journée et espérons vous revoir très prochainement.'

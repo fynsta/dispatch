@@ -1,4 +1,4 @@
-import { A_PHONE, A_REFERENCE, bookingsIn, DAY_MS, linked, plain, short, valueAfter } from './bookings.ts'
+import { A_PHONE, A_REFERENCE, bookingsIn, DAY_MS, linked, plain, short, valueAfter, withCancelled } from './bookings.ts'
 import { datesIn, timesOn } from './itineraries.ts'
 import { addressOf, first, itemsOf, wall } from '../mail/markup.ts'
 import { patternsFor, wordsFor } from '../mail/languages.ts'
@@ -53,9 +53,7 @@ export const cancelledStaysIn = (mail: Mail) => staysIn(mail).cancelled
  * full or in part.
  */
 export function hotelsIn({ html, text, subject, date }: Mail, eventsFor: import('./bookings.ts').EventsFor<Hotel> = () => []) {
-  const { booked, cancelled } = staysIn({ html, text, subject, date })
-  const stays: Hotel[] = [...booked, ...cancelled.map((stay) => ({ ...stay, cancelled: true as const }))]
-  return linked(stays, date, eventsFor, (stay, name, event) => matchesStay(stay, name, event))
+  return linked(withCancelled(staysIn({ html, text, subject, date })), date, eventsFor, (stay, name, event) => matchesStay(stay, name, event))
 }
 
 /**

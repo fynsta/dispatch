@@ -104,10 +104,12 @@ function named(day: string, month: string, year: string | undefined, languages: 
 }
 
 /** The flights in a mail's `html` (or its `text` when there is no html), for a mail sent at `date`; [] when none. */
-export function fromText({ html, text, date }: Pick<Mail, 'html' | 'text'> & { date: Date }): TextFlight[] {
+export function fromText({ html, text, date, sender }: Pick<Mail, 'html' | 'text' | 'sender'> & { date: Date }): TextFlight[] {
   const lines = linesOf(html, text)
   const languages = languagesOf({ html, text: lines.join('\n') })
-  const all = numbersOn(lines)
+  const airline = airlineSending(sender)
+  const numbered = (part: readonly string[]) => numbersOn(part, languages, airline)
+  const all = numbered(lines)
   // Two flights on one line ("QR124, QR 306") share the nearby details, which don't say which belongs to which, so both are dropped.
   const at = all.filter((a, k) => !all.some((b, j) => j !== k && b.i === a.i && b.key !== a.key))
   const firsts = [...new Map(at.map((a) => [a.key, a])).values()].map((token) => (at.find((a) => a.key === token.key) as Token))
@@ -120,7 +122,7 @@ export function fromText({ html, text, date }: Pick<Mail, 'html' | 'text'> & { d
   const ways = ['block', 'around', 'after', 'before', 'beneath', 'astride'].map((way) =>
     firsts.flatMap((token) => {
       if (way === 'block') {
-        const block = blockOf(html, text, token)
+        const block = blockOf(html, text, token, numbered)
         return (block && segment(lines, token, ...block, date, languages)) ?? []
       }
       const others = at.filter((a) => a.key !== token.key)
@@ -181,12 +183,12 @@ export const numbersIn = (mail: Mail) => flightsNamed(mail).map((f) => `${f.airl
  * The flights a mail's html or text and subject mention by number, each with the day on its line when there is one, as
  * in a cancellation: "Your flight LH692 on 26.07.2021 from Stavanger to Reykjavik is cancelled."
  */
-export function flightsNamed({ html, text, subject, date }: Mail) {
+export function flightsNamed({ html, text, subject, date, sender }: Mail) {
   const lines = [subject ?? '', ...linesOf(html, text)]
   const languages = languagesOf({ html, text: lines.join('\n') })
   const sent = sentOf(date)
   const named = new Map<string, { airline: string; number: string; day: string | null }>()
-  for (const n of numbersOn(lines)) {
+  for (const n of numbersOn(lines, languages, airlineSending(sender))) {
     const day = lines[n.i].length <= LONGEST_LINE ? (datesIn(lines[n.i], sent, languages)[0]?.iso ?? null) : null
     if (!named.get(n.key)?.day) named.set(n.key, { airline: n.airline, number: n.number, day })
   }
@@ -208,24 +210,40 @@ export function tripIn({ html, text, date }: Pick<Mail, 'html' | 'text' | 'date'
   return spans[0] ?? null
 }
 
-/** Each flight number on `lines`, with the line it is on. */
-function numbersOn(lines: readonly string[]) {
+/**
+ * Each flight number on `lines`, with the line it is on. Where the mail comes from an airline (`airline`, its code), a
+ * number it labels without that code is its own: "Flight Nr. 238".
+ */
+function numbersOn(lines: readonly string[], languages: string[], airline: string | null) {
   const found: Token[] = []
+  const add = (i: number, code: string, digits: string) => {
+    if (!found.some((f) => f.i === i && f.key === `${code}${+digits}`)) found.push({ i, key: `${code}${+digits}`, airline: code, number: String(+digits) })
+  }
+  const labelled = airline ? patternsFor('flightNumber', languages) : []
   lines.forEach((line, i) => {
     for (const m of line.matchAll(FLIGHT)) {
       // "EN 2021" is more likely a year than a flight.
-      const year = m[0].includes(' ') && /^(?:199\d|20[0-3]\d)$/.test(m[2])
-      if (airlines[m[1]] !== undefined && !year && !AIRCRAFT.test(`${m[1]}${m[2]}`))
-        found.push({ i, key: `${m[1]}${+m[2]}`, airline: m[1], number: String(+m[2]) })
+      const year = m[0].includes(' ') && YEAR.test(m[2])
+      if (airlines[m[1]] !== undefined && !year && !AIRCRAFT.test(`${m[1]}${m[2]}`)) add(i, m[1], m[2])
     }
     // A number after the airline's name, as Expedia writes it: "ITA Airways 571 10:40 Uhr".
-    for (const m of line.matchAll(byAirlineName())) {
-      const code = (byName as Map<string, string>).get(m[1]) as string
-      if (!/^(?:199\d|20[0-3]\d)$/.test(m[2]) && !found.some((f) => f.i === i && f.key === `${code}${+m[2]}`))
-        found.push({ i, key: `${code}${+m[2]}`, airline: code, number: String(+m[2]) })
+    for (const m of line.matchAll(byAirlineName())) if (!YEAR.test(m[2])) add(i, (byName as Map<string, string>).get(m[1]) as string, m[2])
+    for (const pattern of labelled) {
+      const digits = line.match(pattern)?.[1]
+      if (digits) add(i, airline as string, digits)
     }
   })
   return found
+}
+
+const YEAR = /^(?:199\d|20[0-3]\d)$/
+
+/** The airline whose name the sender's begins with ("TAP Air Portugal Flight Info"); null when none does. */
+export function airlineSending(sender: string | null | undefined): string | null {
+  const name = sender?.trim()
+  if (!name) return null
+  byAirlineName()
+  return [...(byName as Map<string, string>)].find(([airline]) => name === airline || name.startsWith(`${airline} `))?.[1] ?? null
 }
 
 // Airline codes by name, and a regex finding a name followed by a flight number; both built on first use. A name shared
@@ -602,14 +620,14 @@ const BLOCK = 40
 
 /**
  * The lines from and to which the flight `token` names has a block of its own: the largest element around its number
- * that names no other flight, as an itinerary gives each flight a table or row. Null in mail without HTML, or when the
- * block is the mail itself.
+ * that names no other flight, as an itinerary gives each flight a table or row, by the flight numbers `numbered` finds.
+ * Null in mail without HTML, or when the block is the mail itself.
  */
-function blockOf(html: Mail['html'], text: Mail['text'], token: Token): [ number, number ] | null {
+function blockOf(html: Mail['html'], text: Mail['text'], token: Token, numbered: (lines: readonly string[]) => Token[]): [ number, number ] | null {
   const { body, lines } = read(html, text)
-  const own = (node: Node) => numbersOn(linesIn(node)).every((n) => n.key === token.key)
+  const own = (node: Node) => numbered(linesIn(node)).every((n) => n.key === token.key)
   const naming = (node: Node): Node | undefined =>
-    numbersOn(linesIn(node)).some((n) => n.key === token.key)
+    numbered(linesIn(node)).some((n) => n.key === token.key)
       ? (node.nodeType === 3 ? node : [...node.childNodes].map(naming).find(Boolean) ?? node)
       : undefined
   const found = body && naming(body)

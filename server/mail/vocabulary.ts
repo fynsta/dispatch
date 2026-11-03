@@ -48,6 +48,8 @@ export const VOCABULARY: Record<string, Record<string, RegExp>> = {
     appointmentWith: /^Appointment with (.+)$/iu,
     trainDeparts: /(?<!\p{L})(?:dep\.?|departs?|departure|departing)(?!\p{L})/iu,
     trainArrives: /(?<!\p{L})(?:arr\.?|arrives?|arrival|arriving)(?!\p{L})/iu,
+    // A train by its label, whatever kind it is: "Train number: G907".
+    trainNumber: /(?<!\p{L})train (?:number|no\.?)\s*:?\s*([A-Z]{1,4} ?\d{1,5})(?![\p{L}\p{N}])/iu,
     platform: /(?<!\p{L})(?:platform|track|plat\.)\s*:?\s*(\d{1,2}[a-z]?)(?![\p{L}\p{N}])/iu,
     coach: /(?<!\p{L})(?:coach|car|carriage)\s*:?\s*(\d{1,3})(?!\p{N})/iu,
     seat: /(?<!\p{L})seats?\s*:?\s*(\d{1,3}[A-Z]?)(?![\p{L}\p{N}])/iu,
@@ -59,7 +61,9 @@ export const VOCABULARY: Record<string, Record<string, RegExp>> = {
     venue: /^(?:venue|stadium|arena)\b\s*:?\s*/iu,
     bookedAppointment:
       /\bappointment (?:with|at) (.+?)(?: (?:is|has been) (?:confirmed|booked|scheduled)| on .+| is .+| for .+)?[.!]?$/iu,
-    cancelled: /\b(?:cancel(?:l?ed|lation)|called off)\b/iu,
+    cancelled: /\b(?:cancel(?:l?ed|lation)|cancel confirmation|called off)\b/iu,
+    // A flight number without the airline's code, as an airline writes its own: "Flight Nr. 238".
+    flightNumber: /(?<!\p{L})flight (?:nr|no|number)\.?\s*:?\s*(\d{1,4})(?![\p{L}\p{N}])/iu,
   },
   de: {
     onBehalf: /(?<!\p{L})im auftrag von(?!\p{L})/iu,
@@ -112,6 +116,7 @@ export const VOCABULARY: Record<string, Record<string, RegExp>> = {
     bookedAppointment:
       /\bTermin (?:bei|mit|im|in der) (.+?)(?: (?:ist|wurde) (?:bestätigt|gebucht|vereinbart)| am .+| für .+)?[.!]?$/iu,
     cancelled: /storniert|stornierung|abgesagt|annulliert/iu,
+    flightNumber: /(?<!\p{L})(?:flug ?nr\.?|flugnummer)\s*:?\s*(\d{1,4})(?![\p{L}\p{N}])/iu,
   },
   fr: {
     partner: /\s+en (?:partenariat|collaboration) avec(?!\p{L}).*$/iu,

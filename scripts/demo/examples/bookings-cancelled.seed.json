@@ -1,0 +1,18 @@
+{
+  "account": { "name": "Mila Krause", "email": "mila@test.local" },
+  "signature": "Mila Krause",
+  "messages": [
+    {
+      "from": "TAP Air Portugal Flight Info <no-reply@info.flytap.test>",
+      "subject": "Flight Cancel confirmation email",
+      "html": "<table><tr><td>Código de reserva</td></tr><tr><td>RYGFZ4</td></tr><tr><td><h1>Hello Mila Krause</h1></td></tr><tr><td><b>You’ve cancelled your reservation</b><br>Please check the cancelled flights.</td></tr></table><table><tr><td><b>Tuesday, 8 December 2026</b></td></tr><tr><td><b>00:35</b><br>SFO</td><td><b>11:40</b><br>LIS</td><td>Flight Nr. 238</td></tr></table><p>Flight Nr. 238 - SFO to LIS</p><table><tr><td><b>Tuesday, 8 December 2026</b></td></tr><tr><td><b>13:10</b><br>LIS</td><td><b>15:55</b><br>MXP</td><td>Flight Nr. 826</td></tr></table><p>Flight Nr. 826 - LIS to MXP</p><p>This reservation was cancelled for all Passengers. After this cancellation you won’t be able to access your reservation details again.</p><p>We do understand that you chose to cancel your trip. We look forward to welcoming you soon on board a TAP flight!</p>",
+      "minutesAgo": 5
+    },
+    {
+      "from": "Trip.com <en_train_NoReply@trip.com>",
+      "subject": "Booked tickets canceled",
+      "html": "<table><tr><td>Booking No. 2325296351127615</td></tr><tr><td><h1>Booked tickets canceled</h1></td></tr><tr><td>Dear Mila Krause,</td></tr><tr><td>Your booking has been canceled. If you have already paid, your refund is expected to be returned to your original account of payment within 10 business days. You can make another train booking if required.</td></tr><tr><td><h3>Booking Info</h3></td></tr><tr><td>Booking number: 2325296351127615</td></tr><tr><td>PIN: 0606 (Do not disclose)</td></tr><tr><td><h3>Outbound</h3></td></tr><tr><td>Tue, Nov 17</td></tr><tr><td>3h 11m</td></tr><tr><td><b>13:46</b></td></tr><tr><td>Hangzhoudong(Hangzhou East)</td></tr><tr><td>Train number: G907</td></tr><tr><td><b>16:57</b></td></tr><tr><td>Hong Kong West Kowloon</td></tr></table>",
+      "minutesAgo": 2
+    }
+  ]
+}

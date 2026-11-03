@@ -90,6 +90,8 @@ export type Flight = {
   seat?: string
   /** Its event in the user's calendars, as Gmail adds flights. */
   event?: BookedEvent
+  /** Set when this message cancels it. */
+  cancelled?: true
   /**
    * What later mail says differently: cancelled, or a new number and times; with the mail that says so.
    */
@@ -136,6 +138,8 @@ export type Train = {
   seat?: string
   reference?: string
   event?: BookedEvent
+  /** Set when this message cancels it. */
+  cancelled?: true
 }
 /** A restaurant table a message books for `party` people at `start` by the restaurant's clock: '2026-11-14T19:30'. */
 export type Restaurant = {

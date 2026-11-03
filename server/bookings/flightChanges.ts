@@ -28,31 +28,32 @@ const MOVED_DAYS = 3
 const ROUNDS = 3
 
 /** What a message says of flights, as cacheBookings.ts stores it; `booked` are the flights it books, as flightsIn reads them. */
-export function saidOf({ html, text, subject, date }: Mail, booked: Flight[] = flightsOf({ html, text, subject, date })): Said {
+export function saidOf(mail: Mail, booked: Flight[] = flightsOf(mail)): Said {
   return {
     booked: booked.map(bare),
-    cancelled: cancelledIn({ html, text, subject, date }),
-    codes: [...new Set([...booked.map((f) => f.reference), referenceIn({ html, text })].filter((c): c is string => Boolean(c)))],
-    named: numbersIn({ html, text, subject }),
+    cancelled: cancelledIn(mail),
+    codes: [...new Set([...booked.map((f) => f.reference), referenceIn(mail)].filter((c): c is string => Boolean(c)))],
+    named: numbersIn(mail),
   }
 }
 
 /** A flight as the message states it, without the fields derived for its card. */
-const bare = ({ event, span, change, was, ...flight }: Flight): Flight => flight
+const bare = ({ event, span, change, was, cancelled, ...flight }: Flight): Flight => flight
 
 /**
  * Stores what the message `mail` ({ messageId, sent, address, html, text, subject }) says about `flights`, and returns
  * them with `change` and `was` set where other mail about the same booking says something different.
  */
 export function withChanges(accountId: string, mail: Mail & { messageId?: string | null; sent?: Date | string | null; address?: string }, flights: Flight[]): Flight[] {
-  const said = saidOf({ ...mail, date: mail.sent }, flights)
+  const booked = flights.filter((f) => !f.cancelled)
+  const said = saidOf({ ...mail, date: mail.sent }, booked)
   keepFlights(accountId, mail.messageId, mail.sent, said)
-  if (!flights.length || !mail.messageId) return flights
+  if (!booked.length || !mail.messageId) return flights
   const asked = new Set<string>()
   for (let round = 0; round < ROUNDS; round++) {
     const others = flightsBesides(accountId, mail.messageId)
-    const same = others.flatMap((m) => m.booked).filter((f) => flights.some((g) => sameFlight(g, f)))
-    const numbers = [...new Set([...flights, ...same].map((f) => `${f.airline}${f.number}`))].filter((n) => !asked.has(n))
+    const same = others.flatMap((m) => m.booked).filter((f) => booked.some((g) => sameFlight(g, f)))
+    const numbers = [...new Set([...booked, ...same].map((f) => `${f.airline}${f.number}`))].filter((n) => !asked.has(n))
     if (!numbers.length) break
     numbers.forEach((n) => asked.add(n))
     readMailAbout(accountId, numbers)
@@ -113,6 +114,7 @@ type Mine = Omit<Besides, 'mail'>
  */
 export function changesFor(flights: Flight[], mail: Mine, others: Besides[]): Flight[] {
   return flights.map((flight) => {
+    if (flight.cancelled) return flight
     const ofBooking = others.filter((o) => sameBooking(mail, o, others, flight))
     const change = since(flight, ofBooking.filter((o) => o.sent > mail.sent))
     const was = before(flight, ofBooking.filter((o) => o.sent < mail.sent))

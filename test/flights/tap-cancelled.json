@@ -1,0 +1,43 @@
+{
+  "subject": "Flight Cancel confirmation email",
+  "sent": "2029-04-17T18:40:22.000Z",
+  "sender": "TAP Air Portugal Flight Info",
+  "flights": [],
+  "cancelled": [
+    {
+      "airline": "TP",
+      "number": "757",
+      "name": "TAP Air Portugal",
+      "from": {
+        "code": "AKL",
+        "name": "Auckland International Airport",
+        "city": "Auckland"
+      },
+      "to": {
+        "code": "MAD",
+        "name": "Madrid Barajas International Airport",
+        "city": "Madrid"
+      },
+      "departs": "2029-05-22T00:35",
+      "arrives": "2029-05-22T11:40"
+    },
+    {
+      "airline": "TP",
+      "number": "945",
+      "name": "TAP Air Portugal",
+      "from": {
+        "code": "MAD",
+        "name": "Madrid Barajas International Airport",
+        "city": "Madrid"
+      },
+      "to": {
+        "code": "FCO",
+        "name": "Leonardo Da Vinci (Fiumicino) International Airport",
+        "city": "Rome"
+      },
+      "departs": "2029-05-22T13:10",
+      "arrives": "2029-05-22T15:55",
+      "minutes": 165
+    }
+  ]
+}

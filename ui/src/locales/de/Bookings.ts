@@ -1,6 +1,7 @@
 export default {
   'Train': 'Zug',
   '{n} trains': '{n} Züge',
+  'Booking cancelled': 'Buchung storniert',
   'Platform {platform}': 'Gleis {platform}',
   'Coach {coach}': 'Wagen {coach}',
   'Seat {seat}': 'Sitz {seat}',

@@ -67,6 +67,7 @@ function Leg({ train, ...props }: { train: Train; gmailAdds?: string } & Omit<Pr
       label={t('Train to {station}', { station: train.to.name })}
       title={train.train ?? t('Train')}
       sub={line(dayIn(train.departs), train.operator)}
+      cancelled={train.cancelled && t('Booking cancelled')}
       details={line(train.coach && t('Coach {coach}', { coach: train.coach }), train.seat && t('Seat {seat}', { seat: train.seat }), booking(train.reference))}
       event={train.event}
       draft={() =>

@@ -18,8 +18,11 @@ export const AFTER = 400 * DAY_MS
 // How long after a booking's mail arrives Gmail may take to add it to the calendar (it does so shortly after).
 export const GMAIL_ADDS = 10 * 60_000
 
-/** A message as bookings are read from it: HTML (false when none, as mailparser gives it), text, subject and send date. */
-export type Mail = { html?: string | false | null; text?: string | null; subject?: string | null; date?: Date | string | null }
+/**
+ * A message as bookings are read from it: HTML (false when none, as mailparser gives it), text, subject, send date, and
+ * the sender's name.
+ */
+export type Mail = { html?: string | false | null; text?: string | null; subject?: string | null; date?: Date | string | null; sender?: string | null }
 export type BookedEvent = import('../api/mail.js').BookedEvent
 /** A calendar event found for a booking (calendars.ts), with whether Gmail created it. */
 export type BookingEvent = import('../api/calendar.js').Occurrence & { fromGmail: boolean }
@@ -64,6 +67,9 @@ export function bookingsIn<F, B>(mail: Mail, reader: Reader<F, B>): { booked: B[
   const of = (marked: Item[]) => checked(marked.map(reader.marked).map((m) => (fill ? fill(m, told) : m)), false)
   return { booked: of(items.filter((item) => !calledOff(item))), cancelled: of(items.filter(calledOff)) }
 }
+
+/** What a mail books, then what it cancels marked `cancelled`, as its cards show them. */
+export const withCancelled = <B>({ booked, cancelled }: { booked: B[]; cancelled: B[] }) => [...booked, ...cancelled.map((b) => ({ ...b, cancelled: true as const }))]
 
 // Patterns for a phone number and a booking reference.
 export const A_PHONE = /^\+?[\d\s().\-/]{6,24}$/

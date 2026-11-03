@@ -62,7 +62,7 @@ export function languagesOf({ text = '', subject = '', html = '' }: MailText = {
     const tag = m[1].toLowerCase()
     if (VOCABULARY[tag]) found.add(tag)
   }
-  const visible = text
+  const visible = String(text ?? '').trim()
     ? String(text).slice(0, 32_000)
     : String(html || '')
         .slice(0, 32_000)

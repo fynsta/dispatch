@@ -109,6 +109,13 @@ describe('the flights a message books', () => {
     expect(screen.getByRole('region')).toHaveTextContent('Cancelled since')
   })
 
+  it('says a flight its own mail cancels, and offers no Add to calendar', () => {
+    const span = { start: '2026-11-11T14:10:00.000Z', end: '2026-11-11T19:50:00.000Z', timeZone: 'Europe/Zurich', endTimeZone: 'Asia/Qatar' }
+    render(<FlightsCard message={message([{ ...doha, span, cancelled: true }])} summary={mail({ accountId: 'a1' })} version={0} onAddEvent={() => {}} />)
+    expect(screen.getByLabelText('Flight QR 124, Zurich to Doha, Flight cancelled')).toHaveTextContent('QR 124Flight cancelled')
+    expect(screen.queryByRole('button', { name: 'Add to calendar' })).toBeNull()
+  })
+
   it('says Add to calendar in German, naming its event as Gmail does there', () => {
     setLanguage('de')
     const add = vi.fn()

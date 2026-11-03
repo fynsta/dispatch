@@ -91,11 +91,11 @@ function unread(table: Table, accountId: string, phrases: string[], most: number
   const db = database()
   if (!db || !phrases.length) return []
   const match = phrases.map((p) => `"${p.replace(/"/g, '')}"`).join(' OR ')
-  type Unread = { message_id: string; date: string; subject: string | null; body: string | null; html: Uint8Array | null }
+  type Unread = { message_id: string; date: string; subject: string | null; sender: string; body: string | null; html: Uint8Array | null }
   return (
     db
       .prepare(
-        `SELECT m.message_id, m.date, m.subject, m.body, m.html FROM text JOIN messages m ON m.rowid = text.rowid
+        `SELECT m.message_id, m.date, m.subject, m.sender, m.body, m.html FROM text JOIN messages m ON m.rowid = text.rowid
        WHERE text MATCH ? AND m.account = ? AND m.message_id IS NOT NULL AND (m.body IS NOT NULL OR length(m.html) > 0)
        AND m.message_id NOT IN (SELECT message_id FROM ${table} WHERE account = ?)
        GROUP BY m.message_id ORDER BY m.date DESC LIMIT ?`,
@@ -103,7 +103,7 @@ function unread(table: Table, accountId: string, phrases: string[], most: number
       .all(match, accountId, accountId, most) as Unread[]
   ).map((r) => {
     const html = r.html?.length ? gunzipSync(r.html).toString('utf8') : /^\s*</.test(r.body ?? '') ? r.body : null
-    return { messageId: r.message_id, date: r.date, subject: r.subject, html, text: html ? '' : r.body }
+    return { messageId: r.message_id, date: r.date, subject: r.subject, sender: JSON.parse(r.sender).name ?? null, html, text: html ? '' : r.body }
   })
 }
 

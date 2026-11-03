@@ -1,7 +1,7 @@
-import { A_REFERENCE, bookingsIn, linked, nextDay, plain, sameName, short, startsAt, valueAfter } from './bookings.ts'
+import { A_REFERENCE, bookingsIn, linked, nextDay, plain, sameName, short, startsAt, valueAfter, withCancelled } from './bookings.ts'
 import { datesIn, timesOn } from './itineraries.ts'
 import { first, wall } from '../mail/markup.ts'
-import { wordsFor } from '../mail/languages.ts'
+import { patternsFor, wordsFor } from '../mail/languages.ts'
 
 /*
  * Reads the train journeys a message books, for display in a card like Gmail's. They come from the schema.org markup
@@ -36,8 +36,8 @@ export type Leg = { train: string | null; from: { name: string; platform?: strin
 /** A date found in a line: where it starts in the line and how long its text is. */
 export type DayOn = { iso: string; index: number; length: number }
 
-/** The journeys the mail books (from its html, text and subject); [] when none. */
-export const trainsOf = (mail: Mail): Train[] =>
+/** The journeys the mail books (`booked`) and cancels (`cancelled`), from its html, text and subject (see bookingsIn). */
+export const journeysIn = (mail: Mail) =>
   bookingsIn<Found, Train>(mail, {
     type: 'TrainReservation',
     marked: reservation,
@@ -48,15 +48,21 @@ export const trainsOf = (mail: Mail): Train[] =>
       const textLeg = read.find((r) => r.departs === wall(marked.departs ?? '') && sameName(r.from?.name, marked.from?.name))
       return textLeg ? fill(marked, textLeg) : marked
     },
-  }).booked
+  })
+
+/** The journeys the mail books; [] when none. */
+export const trainsOf = (mail: Mail): Train[] => journeysIn(mail).booked
+
+/** The journeys the mail cancels; [] when none. */
+export const cancelledTrainsIn = (mail: Mail): Train[] => journeysIn(mail).cancelled
 
 /**
- * The journeys a message books, each with its calendar event (`event`) when one exists, since Gmail adds them there titled
- * "Train to München Hbf". `eventsFor(from, to)` returns the trains' events starting between `from` and `to`, each with
- * the station named in its title (see calendars.bookedEvents).
+ * The journeys a message books and cancels (`cancelled`), each with its calendar event (`event`) when one exists, since
+ * Gmail adds them there titled "Train to München Hbf". `eventsFor(from, to)` returns the trains' events starting between
+ * `from` and `to`, each with the station named in its title (see calendars.bookedEvents).
  */
 export function trainsIn({ html, text, subject, date }: Mail, eventsFor: import('./bookings.ts').EventsFor<Train> = () => []) {
-  return linked(trainsOf({ html, text, subject, date }), date, eventsFor, matchesTrain)
+  return linked(withCancelled(journeysIn({ html, text, subject, date })), date, eventsFor, matchesTrain)
 }
 
 /** Whether an event whose title names the station `name` belongs to this journey: it goes there and starts when the train leaves. */
@@ -129,10 +135,11 @@ function reservation(item: import('../mail/markup.ts').Item): Found {
 function fromText(lines: readonly string[], sent: Date, languages: string[]): Leg[] {
   const departs = wordsFor('trainDeparts', languages)
   const arrives = wordsFor('trainArrives', languages)
-  const stops = lines.flatMap((_, i) => {
+  const marked = lines.flatMap((_, i) => {
     const stop = stopOn(lines, i, departs, sent, languages) ?? stopOn(lines, i, arrives, sent, languages)
     return stop ? [{ ...stop, leaves: Boolean(stopOn(lines, i, departs, sent, languages)) }] : []
   })
+  const stops = marked.length ? marked : unmarkedStops(lines, languages)
   const reference = valueAfter(lines, wordsFor('reference', languages), A_REFERENCE)
   const legs: (Leg & { end: number })[] = []
   stops.forEach((from, k) => {
@@ -140,7 +147,7 @@ function fromText(lines: readonly string[], sent: Date, languages: string[]): Le
     if (!from.leaves || !to || to.leaves) return
     const before = legs.at(-1)?.end ?? -1
     // The train named between the two stops, else just above the departure, as Trenitalia writes it ("Train: Frecciarossa 9521").
-    const train = trainIn(lines.slice(from.i, to.i + 1)) ?? trainIn(lines.slice(Math.max(before + 1, from.i - ABOVE), from.i))
+    const train = trainIn(lines.slice(from.i, to.i + 1), languages) ?? trainIn(lines.slice(Math.max(before + 1, from.i - ABOVE), from.i), languages)
     const near = lines.slice(Math.max(before + 1, from.i - ABOVE), to.i + 3).join('\n')
     const whole = lines.join('\n')
     // In a ticket with a single journey, a seat or coach anywhere in the text belongs to it.
@@ -206,13 +213,35 @@ function rest(line: string, taken: (string | undefined)[], day?: DayOn | null) {
   return (text.match(/\p{L}/gu)?.length ?? 0) >= 3 && text.length <= 60 && !/\d{1,2}[:.]\d{2}/.test(text) ? text : ''
 }
 
-/** The train named in the lines ("ICE 599"), or null. */
-function trainIn(lines: readonly string[]) {
+/**
+ * Stops written without a word marking them, as Trip.com writes them: the time alone on its line and the station on the
+ * next, a departure and an arrival with the train labelled between them ("Train number: G907").
+ */
+function unmarkedStops(lines: readonly string[], languages: string[]) {
+  const alone = new RegExp(`^${TIME}$`, 'iu')
+  const stops = lines.flatMap((line, i) => {
+    const station = alone.test(line.trim()) && rest(lines[i + 1] ?? '', [])
+    return station ? [{ i, station, time: timesOn(line)[0], day: undefined, platform: undefined }] : []
+  })
+  return stops.flatMap((from, k) => {
+    const to = stops[k + 1]
+    return k % 2 === 0 && to && labelledTrainIn(lines.slice(from.i, to.i), languages) ? [{ ...from, leaves: true }, { ...to, leaves: false }] : []
+  })
+}
+
+/** The train named in the lines ("ICE 599"), or labelled there by its number; null when none. */
+function trainIn(lines: readonly string[], languages: string[]) {
   for (const line of lines) {
     const match = line.match(TRAIN)
     if (match) return `${match[1]} ${match[2]}`
   }
-  return null
+  return labelledTrainIn(lines, languages)
+}
+
+/** The train the lines label by its number, whatever kind it is: "Train number: G907"; null when none. */
+function labelledTrainIn(lines: readonly string[], languages: string[]) {
+  const labels = patternsFor('trainNumber', languages)
+  return lines.flatMap((line) => labels.map((label) => line.match(label)?.[1])).find(Boolean) ?? null
 }
 
 // Day-first dates: "13.11.26" (Deutsche Bahn's tables) and slashed "13/11/2026" (European style).

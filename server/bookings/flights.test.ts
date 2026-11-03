@@ -481,6 +481,19 @@ describe('flightsIn', () => {
     expect(handed).toHaveLength(1)
   })
 
+  it('gives the flights a mail cancels, cancelled, numbered as the airline sending it writes them', () => {
+    const html = cells('Tuesday, 8 December 2026', '00:35', 'SFO', '11:40', 'LIS', 'Flight Nr. 350', 'Flight Nr. 350 - SFO to LIS')
+    const mail = { html, subject: 'Flight Cancel confirmation email', sender: 'TAP Air Portugal Flight Info', date: '2026-11-03T18:40:22Z' }
+    expect(flightsIn(mail, eventsFor)).toMatchObject([{ airline: 'TP', number: '350', departs: '2026-12-08T00:35', cancelled: true }])
+    // From anyone but the airline, a number without its code is no flight.
+    expect(flightsIn({ ...mail, sender: 'Lena Marquardt' }, eventsFor)).toEqual([])
+  })
+
+  it('gives a flight it takes from its event cancelled where the mail cancels it', () => {
+    const html = cells('We are sorry to tell you that your flight TP350 from San Francisco to Lisbon has been cancelled, and that we will refund the ticket.')
+    expect(flightsIn({ html, subject: 'Your flight has been cancelled', date: '2026-10-26T21:00:00Z' }, eventsFor)).toMatchObject([{ number: '350', cancelled: true, event: { id: 'id-TP350' } }])
+  })
+
   it('takes no flight from an event on another day than the mail’s, nor one the mail doesn’t name', () => {
     const html = bookingJson.replace('2026-11-11T15:10', '2026-11-13T15:10')
     expect(flightsIn({ html, date: sent }, eventsFor)).toMatchObject([{ number: '124', departs: '2026-11-13T15:10' }])

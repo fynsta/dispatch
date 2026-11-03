@@ -31,39 +31,46 @@ export type Found = { airline?: any; number?: any; name?: any; from?: { code?: a
 /** An event a mail carries, as invite.readInvite reads it. */
 export type Attached = { method: string; summary: string; description: string; start: string; end: string | null; allDay: boolean }
 
+type Read = Pick<Mail, 'html' | 'text' | 'subject' | 'date' | 'sender'> & { passes?: any[]; events?: Attached[] }
+
 /**
- * The flights the mail books, including those on attached Wallet passes (their pass.json in `passes`); [] when none.
- * Markup and passes take priority as the sender states them outright; the text fills in what they leave out (see
- * itineraries.ts). A flight's own event among those the mail carries (`events`) gives its times.
+ * The flights the mail books, including those on attached Wallet passes (their pass.json in `passes`), and those it
+ * cancels (`cancelled`). Markup and passes take priority as the sender states them outright; the text fills in what
+ * they leave out (see itineraries.ts), and a flight's own event among those the mail carries (`events`) gives its
+ * times. Cancellation comes from the markup, or when there is none from the subject (see callsOff).
  */
-export function flightsOf({ html, text, subject, date, passes = [], events = [] }: Pick<Mail, 'html' | 'text' | 'subject' | 'date'> & { passes?: any[]; events?: Attached[] }): Flight[] {
-  return readIn({ html, text, subject, date, passes }).map((flight) => timedBy(flight, events))
+export function flightsRead({ html, text, subject, date, sender, passes = [], events = [] }: Read): { booked: Flight[]; cancelled: Flight[] } {
+  const markup = html && /FlightReservation/i.test(html) ? reservationsIn(html) : []
+  const fromPasses = passes.flatMap((pass) => fromPass(pass, date ?? Date.now()))
+  const read = fromText({ html, text, date: sentOf(date), sender })
+  // What the markup states outright wins over what the text seems to say about the same flight.
+  const markedKeys = new Set([...markup.flatMap((r) => r.flights), ...fromPasses].map(numberOf))
+  const unmarked = read.filter((r) => !markedKeys.has(numberOf(r)))
+  const finished = (found: Found[]) => withReference(dedupe(found.map(clean).filter((f) => f !== null)), { html, text }).map((flight) => timedBy(flight, events))
+  const filled = (marked: Found[]) => marked.map((m) => filledFrom(m, read))
+  const cancelledMarkup = markup.filter((r) => r.cancelled).flatMap((r) => r.flights)
+  if (cancels({ html, text, subject }, markup)) return { booked: [], cancelled: finished([...filled(cancelledMarkup), ...unmarked]) }
+  const bookedMarkup = markup.filter((r) => !r.cancelled).flatMap((r) => r.flights)
+  return { booked: finished([...filled([...bookedMarkup, ...fromPasses]), ...unmarked]), cancelled: finished(filled(cancelledMarkup)) }
 }
 
-function readIn({ html, text, subject, date, passes }: Pick<Mail, 'html' | 'text' | 'subject' | 'date'> & { passes: any[] }): Flight[] {
-  const markup = html && /FlightReservation/i.test(html) ? reservationsIn(html) : []
-  if (cancels({ html, text, subject }, markup)) return []
-  const marked = [
-    ...markup.filter((r) => !r.cancelled).flatMap((r) => r.flights),
-    ...passes.flatMap((pass) => fromPass(pass, date ?? Date.now())),
-  ]
-  const read = fromText({ html, text, date: sentOf(date) })
-  // Markup may omit the time (SWISS's boarding passes do) and a pass's barcode gives only the day; the text may have it.
-  const filled = marked.map((m) => {
-    const textFlight =
-      String(m.departs ?? '').length < 16 &&
-      read.find(
-        (r) =>
-          String(r.airline).toUpperCase() === String(m.airline).toUpperCase() &&
-          Number(r.number) === Number(m.number) &&
-          r.departs.startsWith(m.departs ?? ''),
-      )
-    return textFlight ? merge(m, textFlight) : m
-  })
-  // What the markup states outright wins over what the text seems to say about the same flight.
-  const markedKeys = new Set(filled.map((m) => `${String(m.airline).toUpperCase()}${Number(m.number)}`))
-  const flights = dedupe([...filled, ...read.filter((r) => !markedKeys.has(`${r.airline}${Number(r.number)}`))].map(clean).filter((f) => f !== null))
-  const reference = flights.some((f) => !f.reference) && referenceIn({ html, text })
+/** The flights the mail books; [] when none (see flightsRead). */
+export const flightsOf = (mail: Read) => flightsRead(mail).booked
+
+/** The flights the mail cancels; [] when none (see flightsRead). */
+export const cancelledFlightsIn = (mail: Read) => flightsRead(mail).cancelled
+
+const numberOf = (f: Found) => `${String(f.airline).toUpperCase()}${Number(f.number)}`
+
+/** A flight from markup or a pass with the time the text gives it, where they give only its day (SWISS's boarding passes do, and a pass's barcode). */
+function filledFrom(marked: Found, read: Found[]) {
+  const textFlight = String(marked.departs ?? '').length < 16 && read.find((r) => numberOf(r) === numberOf(marked) && String(r.departs).startsWith(marked.departs ?? ''))
+  return textFlight ? merge(marked, textFlight) : marked
+}
+
+/** The flights, each with the mail's booking code where it gives none of its own. */
+function withReference(flights: Flight[], mail: Pick<Mail, 'html' | 'text'>) {
+  const reference = flights.some((f) => !f.reference) && referenceIn(mail)
   return reference ? flights.map((f) => (f.reference ? f : { ...f, reference })) : flights
 }
 
@@ -88,9 +95,8 @@ const cancels = ({ html, text, subject }: Pick<Mail, 'html' | 'text' | 'subject'
  * The flights the mail cancels as { airline, number, departs }, with `departs` the day or time when the mail gives it,
  * else null; [] when it cancels none.
  */
-export function cancelledIn({ html, text, subject, date }: Mail): { airline: string; number: string; departs: string | null }[] {
+export function cancelledIn({ html, text, subject, date, sender }: Mail): { airline: string; number: string; departs: string | null }[] {
   const markup = html && /FlightReservation/i.test(html) ? reservationsIn(html) : []
-  const key = (f: { airline?: unknown; number?: unknown }) => `${String(f.airline).toUpperCase()}${Number(f.number)}`
   if (markup.length)
     return markup
       .filter((r) => r.cancelled)
@@ -98,27 +104,29 @@ export function cancelledIn({ html, text, subject, date }: Mail): { airline: str
       .map((f) => ({ airline: String(f.airline ?? '').toUpperCase(), number: String(Number(f.number)), departs: DAY.test(f.departs ?? '') ? wall(f.departs) : null }))
       .filter((f) => CODE.test(f.airline) && NUMBER.test(f.number))
   if (!cancels({ html, text, subject }, markup)) return []
-  const read = new Map(fromText({ html, text, date: sentOf(date) }).map((f) => [key(f), f.departs]))
-  return flightsNamed({ html, text, subject, date }).map((f) => ({ airline: f.airline, number: f.number, departs: read.get(key(f)) ?? f.day }))
+  const read = new Map(fromText({ html, text, date: sentOf(date), sender }).map((f) => [numberOf(f), f.departs]))
+  return flightsNamed({ html, text, subject, date, sender }).map((f) => ({ airline: f.airline, number: f.number, departs: read.get(numberOf(f)) ?? f.day }))
 }
 
 export type FlightEvent = { number: string; event: BookingEvent }
 
 export type FlightEventsFor = (numbers: string[], from: number, to: number) => FlightEvent[]
 /**
- * The flights a message books, each with its calendar event (`event`) when one exists, since Gmail adds them there.
- * `eventsFor(numbers, from, to)` returns the events of flights by number starting between `from` and `to` (see
- * calendars.flightEvents). A flight the mail names only by number, which Gmail understood, is taken from its event, which
- * gives little more than where it leaves from and when; `inFull` fills those in where it can (see flightChanges.inFull).
+ * The flights a message books and cancels (`cancelled`), each with its calendar event (`event`) when one exists, since
+ * Gmail adds them there. `eventsFor(numbers, from, to)` returns the events of flights by number starting between `from`
+ * and `to` (see calendars.flightEvents). A flight the mail names only by number, which Gmail understood, is taken from
+ * its event, which gives little more than where it leaves from and when; `inFull` fills those in where it can (see
+ * flightChanges.inFull).
  */
 export function flightsIn(
-  { html, text, subject, date, passes, events: attached }: Pick<Mail, 'html' | 'text' | 'subject' | 'date'> & { passes?: any[]; events?: Attached[] },
+  { html, text, subject, date, sender, passes, events: attached }: Read,
   eventsFor: FlightEventsFor = () => [],
   inFull: (made: Flight[]) => Flight[] = (made) => made,
 ): Flight[] {
   const sent = sentOf(date).getTime()
-  const read = flightsOf({ html, text, date, passes, events: attached })
-  const numbers = [...new Set([...read.map((f) => `${f.airline}${f.number}`), ...numbersIn({ html, text, subject })])]
+  const { booked, cancelled } = flightsRead({ html, text, subject, date, sender, passes, events: attached })
+  const read: Flight[] = [...booked, ...cancelled.map(calledOffFlight)]
+  const numbers = [...new Set([...read.map((f) => `${f.airline}${f.number}`), ...numbersIn({ html, text, subject, sender })])]
   const events = numbers.length ? eventsFor(numbers, sent - BEFORE, sent + AFTER) : []
   const used: Set<FlightEvent> = new Set()
   const linked = read.map((flight) => {
@@ -139,8 +147,12 @@ export function flightsIn(
     .filter((e) => !used.has(e) && !readNumbers.has(e.number))
     .flatMap((e) => flightOfEvent(e) ?? [])
     .filter((f) => !seenKeys.has(keyOf(f)) && seenKeys.add(keyOf(f)))
-  return [...linked, ...(fromEvents.length ? inFull(fromEvents) : [])]
+  if (!fromEvents.length) return linked
+  const called = new Set(cancelledIn({ html, text, subject, date, sender }).map(numberOf))
+  return [...linked, ...inFull(fromEvents).map((f) => (called.has(numberOf(f)) ? calledOffFlight(f) : f))]
 }
+
+const calledOffFlight = (flight: Flight): Flight => ({ ...flight, cancelled: true })
 
 /** Whether the flight leaves on the day its event starts, by the clock at its airport when that is known. */
 function sameDay(flight: Flight, event: BookingEvent) {

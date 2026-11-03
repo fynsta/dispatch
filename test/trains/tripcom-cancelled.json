@@ -1,0 +1,15 @@
+{
+  "subject": "Booked tickets canceled",
+  "sent": "2027-02-24T18:59:42.000Z",
+  "trains": [],
+  "cancelled": [
+    {
+      "line":"G478",
+      "from": { "name": "Nanjingnan(Nanjing South)", "city": "Nanjing", "country": "CN", "timeZone": "Asia/Shanghai" },
+      "to": { "name": "Hangzhoudong(Hangzhou East)", "city": "Hangzhou", "country": "CN", "timeZone": "Asia/Shanghai" },
+      "departs": "2027-03-09T09:18",
+      "arrives": "2027-03-09T10:41",
+      "reference": "5392074618150263"
+    }
+  ]
+}
