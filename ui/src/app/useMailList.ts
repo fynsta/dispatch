@@ -37,6 +37,8 @@ export function useMailList() {
   // The selected conversation is the one holding this message, so it stays selected as the conversation grows.
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [reading, setReading] = useState(false)
+  // The message a conversation opens at when one was picked, rather than its first unread or newest.
+  const [startAt, setStartAt] = useState<{ thread: string; message: string }>()
   const [conversation, setConversation] = useState<{ threadId: string; messages: Summary[] } | null>(null)
   // Bumped to refetch the open conversation, e.g. after a draft in it was sent.
   const [conversationAsked, setConversationAsked] = useState(0)
@@ -271,8 +273,9 @@ export function useMailList() {
     if (!pending || pending.where !== where) return
     // Match by Message-ID in any account when the account is unknown (e.g. a task's mail from a server-side list).
     const matches = (m: Summary) => m.id === pending.id || Boolean(pending.messageId && (!pending.accountId || m.accountId === pending.accountId) && m.messageId === pending.messageId)
-    const message = threads.flatMap((t) => t.messages).find(matches)
-    if (!message) {
+    const thread = threads.find((t) => t.messages.some(matches))
+    const message = thread?.messages.find(matches)
+    if (!thread || !message) {
       const { date, otherwise } = pending
       if (!date || loading || loadedFor.current !== where) return
       if (hasMore && !messages.some((m) => (oldestOnTop ? m.date > date : m.date < date))) return void load('more')
@@ -280,6 +283,7 @@ export function useMailList() {
       return otherwise?.()
     }
     pendingOpen.current = null
+    setStartAt({ thread: thread.id, message: message.id })
     setSelectedId(message.id)
     setReading(true)
   }, [threads, loading])
@@ -401,6 +405,8 @@ export function useMailList() {
     setSelectedId,
     reading,
     setReading,
+    startAt,
+    setStartAt,
     setConversation,
     setConversationAsked,
     checked,

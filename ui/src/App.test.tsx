@@ -796,6 +796,14 @@ describe('news from the server', () => {
     await opened('Lunch on Friday?')
   })
 
+  it('opens a conversation at the message a notification told of, not at its newest', async () => {
+    const server = await start()
+    const first = server.mail.find((m) => m.messageId === '<lunch-1@test>')!
+    clicked(first)
+    await opened('Lunch on Friday?')
+    await waitFor(() => expect(document.querySelector<HTMLElement>('[data-focused]')?.dataset.id).toBe(first.id))
+  })
+
   it('opens a notification’s message filed into a split that tells of new mail', async () => {
     const server = await start(splitInbox())
     await waitFor(() => expect(subjects()).toEqual(['Lunch on Friday?', 'Autumn sale']))

@@ -145,6 +145,8 @@ function Main() {
     setSelectedId,
     reading,
     setReading,
+    startAt,
+    setStartAt,
     checked,
     setChecked,
     all,
@@ -175,8 +177,6 @@ function Main() {
     selected: current,
     many: (t) => Math.max(sizes[sizeKey(t)] ?? 0, t.messages.length) > 1,
   })
-  // The message a conversation opens at, when a message listed under its row was clicked.
-  const [startAt, setStartAt] = useState<{ thread: string; message: string }>()
 
   // The calendar and Tasks replace the list, and each other.
   const calendar = useCalendar({ leave: () => (setReading(false), tasks.close()) })
