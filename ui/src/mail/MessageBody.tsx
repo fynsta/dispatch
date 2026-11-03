@@ -744,6 +744,8 @@ export function MailFrame({
     onReady?.()
   }
 
+  // Chromium answers the mail's prefers-color-scheme from the frame's own color-scheme, not its document's; left to
+  // inherit the app's, mail shown as sent in the dark scheme would still take its dark styles.
   return (
     <iframe
       ref={frame}
@@ -751,7 +753,7 @@ export function MailFrame({
       title={t('Message')}
       sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox"
       srcDoc={srcDoc}
-      style={{ height }}
+      style={{ height, colorScheme: dark ? 'dark' : 'light' }}
       onLoad={fit}
     />
   )

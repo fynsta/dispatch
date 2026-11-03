@@ -915,6 +915,17 @@ describe('HTML mail', () => {
     expect(frame().getAttribute('srcdoc')).toContain('<table bgcolor="#12171b">')
   })
 
+  // jsdom evaluates no media queries, so this checks the frame's color-scheme, which Chromium answers them from.
+  it('shows mail as sent without its own dark styles in the dark scheme', async () => {
+    prefersDark(true)
+    const { message, bodies } = html('<style>@media (prefers-color-scheme: dark) { .page { background: #262626 !important } }</style><p class="page">Booking reference</p>')
+    open([message], {}, bodies)
+    await waitFor(() => expect(frame()).toBeInTheDocument())
+    expect(frame().style.colorScheme).toBe('dark')
+    fireEvent.click(screen.getByRole('button', { name: 'Original colors' }))
+    expect(frame().style.colorScheme).toBe('light')
+  })
+
   it('follows the system from light to dark', async () => {
     const scheme = prefersDark(false)
     const { message, bodies } = html('<p style="background: white">Sale</p>')
