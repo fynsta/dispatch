@@ -8,6 +8,8 @@
 // One `later` is left out of its feed the first time it is fetched, so that it arrives as new, as many items can: a feed
 // followed anew leaves only its newest few unread. A number of times in place of true leaves it out that many times
 // (feed-arrivals.seed.json).
+// One with `corrected` ({ html or text }) says that in its feed from the feed's second fetch on, as a post put right
+// after it went out, and its page says what the feed said last (feed-corrections.seed.json).
 // One with `linked` ({ title, text or html }) is a post about a page elsewhere, as Daring Fireball's linked ones are:
 // that page is at /<n>/<i>/linked on localhost, another site than the feed's, and the feed is Atom, which links both as
 // Daring Fireball's does.
@@ -37,6 +39,13 @@ const requested = []
 const base = `http://127.0.0.1:${port}`
 const paragraphs = (text = '') => text.split(/\n{2,}/).map((p) => `<p>${escape(p)}</p>`).join('\n')
 const articleOf = (item) => item.html ?? paragraphs(item.text)
+// What each item's feed said of it last, which its page says too.
+const last = new Map()
+function said(n, item) {
+  const now = item.corrected && fetched.get(n) ? { ...item, html: undefined, text: undefined, ...item.corrected } : item
+  last.set(item, now)
+  return now
+}
 const dateOf = (item) => new Date(started - (item.minutesAgo ?? 0) * 60_000)
 
 function rss(feed, n) {
@@ -54,7 +63,7 @@ ${feed.items
     <guid isPermaLink="false">${base}/${n}/${feed.items.indexOf(item)}</guid>
     <pubDate>${dateOf(item).toUTCString()}</pubDate>
     ${item.author ? `<author>${escape(item.author)}</author>` : ''}
-    ${item.media ? '' : `<description>${escape(item.summary ?? articleOf(item))}</description>`}
+    ${item.media ? '' : `<description>${escape(item.summary ?? articleOf(said(n, item)))}</description>`}
     ${item.enclosure ? `<enclosure url="${escape(new URL(item.enclosure.url, base).href)}" type="${escape(item.enclosure.type)}" length="1"/>` : ''}
     ${
       item.media
@@ -87,7 +96,7 @@ ${shown
     <id>${own}</id>
     <published>${dateOf(item).toISOString()}</published>
     ${item.author ? `<author><name>${escape(item.author)}</name></author>` : ''}
-    <content type="html">${escape(item.summary ?? articleOf(item))}</content>
+    <content type="html">${escape(item.summary ?? articleOf(said(n, item)))}</content>
   </entry>`
   })
   .join('\n')}
@@ -165,6 +174,6 @@ createServer((req, res) => {
   if (rest === '') return send('text/html', page(feed.title, `<main><h1>${escape(feed.title)}</h1></main>`, n))
   const item = feed.items[Number(rest)]
   if (!item) return res.writeHead(404).end()
-  const answer = () => send('text/html', item.page ?? page(item.title, `<main><article><h1>${escape(item.title)}</h1>\n${articleOf(item)}</article></main>`, n))
+  const answer = () => send('text/html', item.page ?? page(item.title, `<main><article><h1>${escape(item.title)}</h1>\n${articleOf(last.get(item) ?? item)}</article></main>`, n))
   item.slow ? setTimeout(answer, item.slow) : answer()
 }).listen(Number(port), '127.0.0.1', () => console.log(`Feeds on ${port}: ${feeds.length}`))

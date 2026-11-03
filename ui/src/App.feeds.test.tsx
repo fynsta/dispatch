@@ -631,6 +631,26 @@ describe('feeds', () => {
     await waitFor(() => expect(shown()).toContain('What the feed sends'))
   }, 15_000)
 
+  it('shows the correction of an item open while its feed puts it right, on Refresh', async () => {
+    const server = withFeed()
+    server.bodies.set(server.mail.at(-2)!.messageId!, { html: '<p>As first posted</p>', link: 'https://blog.example/new' })
+    await start(server)
+    openFeed('A Blog')
+    await waitFor(() => expect(subjects()).toEqual(['New post', 'Old post']))
+    const shown = () => reading()?.querySelector('iframe')?.getAttribute('srcdoc') ?? ''
+    press('Enter')
+    await waitFor(() => expect(shown()).toContain('As first posted'))
+
+    server.on('POST feeds/refresh', () => {
+      server.mail = server.mail.map((m) => (m.subject === 'New post' ? { ...m, version: 1 } : m))
+      server.bodies.set(server.mail.at(-2)!.messageId!, { html: '<p>As corrected</p>', link: 'https://blog.example/new' })
+      return { new: 0 }
+    })
+    press('k', { metaKey: true })
+    await userEvent.type(screen.getByPlaceholderText('Type a command or folder…'), 'refresh{Enter}')
+    await waitFor(() => expect(shown()).toContain('As corrected'))
+  })
+
   it('marks all a feed, a folder or the feeds’ own views show read, from their menus or ⌘K, and Z takes it back', async () => {
     const server = withFeed()
     server.feeds.push({ id: 'f2', url: 'https://plain.example/rss', title: 'Plain', folder: 'Reading' })

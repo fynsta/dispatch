@@ -811,6 +811,8 @@ export class FakeServer {
     },
     'POST conversation': ({ body }) => {
       const { accountId, folder, threadId, ids } = body as { accountId: string; folder: string; threadId: string | null; ids: string[] }
+      // Each feed item is its own conversation, which the server leaves to the list (sources.ts).
+      if (accountId === FEEDS) return []
       return this.mail
         .filter((m) => m.accountId === accountId && [folder, 'Sent', 'Archive', 'Drafts'].includes(m.folder))
         .filter((m) => (threadId ? m.threadId === threadId : ids.includes(m.messageId ?? '') || m.parents.some((p) => ids.includes(p))))

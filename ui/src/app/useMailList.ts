@@ -118,7 +118,12 @@ export function useMailList() {
   const read = useRef<Thread | null>(null)
   read.current = openThread
   // Null until the conversation has been fetched for the open thread; otherwise the previous one would show in its place.
-  const openConversation = openThread && conversation?.threadId === openThread.id ? conversation.messages : null
+  // What the server didn't answer comes from the list as it is now, so a refreshed list (a feed item corrected) shows.
+  const openConversation = useMemo(() => {
+    if (!openThread || conversation?.threadId !== openThread.id) return null
+    const missing = openThread.messages.filter((m) => !conversation.messages.some((c) => c.id === m.id || (m.messageId && c.messageId === m.messageId)))
+    return [...conversation.messages, ...missing].sort(oldestFirst)
+  }, [openThread, conversation])
   const current = openThread ?? threads[index]
   // The selection is pinned to its conversation, so mail arriving above doesn't move it. If the conversation left the
   // list (e.g. another device moved it), the selection passes to the one now in its place, and keys are ignored for a
@@ -287,10 +292,7 @@ export function useMailList() {
     'POST /api/conversation',
     thread ? [{ accountId: thread.accountId, folder: thread.folder, threadId: thread.latest.threadId, ids: idsOf(thread.messages) }] : null,
     [openThread?.id, conversationAsked],
-    (list) => {
-      const missing = thread!.messages.filter((m) => !list.some((c) => c.id === m.id || (m.messageId && c.messageId === m.messageId)))
-      setConversation({ threadId: thread!.id, messages: [...list, ...missing].sort(oldestFirst) })
-    },
+    (list) => setConversation({ threadId: thread!.id, messages: list }),
   )
 
   useEffect(() => {

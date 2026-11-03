@@ -105,6 +105,29 @@ describe('reading feeds', () => {
     expect(readFeed(json, 'https://jay.example/feed.json').items[0]).toMatchObject({ link: 'https://jay.example/1', external: 'https://else.example/a' })
   })
 
+  it('leaves out a link to the post itself that ends it, as Daring Fireball’s ★ does, but keeps one the text links', () => {
+    const df = (ending: string, about = 'https://www.theverge.com/review') => `<feed xmlns="http://www.w3.org/2005/Atom"><title>DF</title><link rel="alternate" href="https://daringfireball.net/"/>
+      <entry><title>Linked</title><link rel="alternate" href="${about}"/>
+      <link rel="related" href="https://daringfireball.net/linked/review"/><id>a</id><content type="html" xml:base="https://daringfireball.net/linked/"><![CDATA[
+<p>Jay Peters, The Verge:</p>
+
+<blockquote><p>Words.</p></blockquote>
+${ending}]]></content></entry></feed>`
+    const star = `<div>
+<a  title="Permanent link to ‘Linked’"  href="https://daringfireball.net/linked/review">&nbsp;★&nbsp;</a>
+</div>
+`
+    const [starred] = readFeed(df(star), 'https://daringfireball.net/feeds/main').items
+    expect(starred.html?.trim()).toBe('<p>Jay Peters, The Verge:</p>\n\n<blockquote><p>Words.</p></blockquote>')
+    expect(starred.text).not.toContain('★')
+    // A post about the site's own podcast is the episode's page, and its ★ still the post's.
+    const [podcast] = readFeed(df(star, 'https://daringfireball.net/thetalkshow/2026/10/25/ep-456'), 'https://daringfireball.net/feeds/main').items
+    expect(podcast.link).toBe('https://daringfireball.net/thetalkshow/2026/10/25/ep-456')
+    expect(podcast.text).not.toContain('★')
+    const [mentioned] = readFeed(df('<p>As <a href="review">I wrote</a> before.</p>'), 'https://daringfireball.net/feeds/main').items
+    expect(mentioned.html).toContain('<a href="https://daringfireball.net/linked/review">I wrote</a>')
+  })
+
   it('keeps a post as its page when it also relates a picture on its own site, as the VS Code blog does', () => {
     const atom = `<feed xmlns="http://www.w3.org/2005/Atom"><title>Code</title><link rel="alternate" href="https://code.visualstudio.com/"/>
       <entry><title>Eagerness</title><link href="https://code.visualstudio.com/blogs/2026/10/27/eagerness"/>

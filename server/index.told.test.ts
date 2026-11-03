@@ -54,7 +54,7 @@ const QUIET = {
   'POST /api/tasks/reminders/privacy': 'opens System Settings',
   'POST /api/maps': 'opens a map',
   'POST /api/accounts/:id/tasks': 'tells `tasks` once the account’s lists are found (showTasks in index.js)',
-  'POST /api/feeds/refresh': 'tells `mail` when the fetch brought new items, as each round of fetches does',
+  'POST /api/feeds/refresh': 'tells `mail` when the fetch brought new items or corrected some, as each round of fetches does',
   'POST /api/discover': 'only reads',
   'POST /api/feeds/find': 'only reads',
   'POST /api/accounts/:id/shared': 'tells `accounts` once the shared mailbox is added (onAccountsChanged in shared.ts)',

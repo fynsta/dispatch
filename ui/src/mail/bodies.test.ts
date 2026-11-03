@@ -44,6 +44,21 @@ describe('a body', () => {
     expect((await bodies.get(item)).html).toBe('<p>The article</p>')
     expect(server.requests('GET message').map((c) => c.params.get('whole'))).toEqual([null, '1'])
   })
+  it('of a feed item is fetched again once its feed has corrected it, and is kept until then', async () => {
+    const item = { ...mail(), feed: 'f1' }
+    const server = new FakeServer({ accounts: [me], mail: [item] }).install()
+    let said = '<p>As first posted</p>'
+    server.on('GET message', () => ({ subject: '', html: said, text: '', attachments: [] }))
+    const bodies = bodyStore()
+    expect((await bodies.get(item)).html).toBe('<p>As first posted</p>')
+    said = '<p>As corrected</p>'
+    expect((await bodies.get({ ...item })).html).toBe('<p>As first posted</p>')
+    const corrected = { ...item, version: 1 }
+    expect(bodies.ready(corrected)).toBeUndefined()
+    expect((await bodies.get(corrected)).html).toBe('<p>As corrected</p>')
+    expect((await bodies.get(corrected)).html).toBe('<p>As corrected</p>')
+    expect(server.requests('GET message')).toHaveLength(2)
+  })
   it('recomputes safety evidence for mail after a feed update', async () => {
     const message = mail()
     const server = new FakeServer({ accounts: [me], mail: [message] }).install()

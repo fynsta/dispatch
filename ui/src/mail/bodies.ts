@@ -26,12 +26,13 @@ export type Bodies = {
 // The booking kinds a message can contain, each of which may have a calendar event.
 const BOOKED = { flights: true, hotels: true, trains: true, restaurants: true, tickets: true, appointments: true } satisfies Record<keyof Booked, true>
 
-// A body never changes under its UID, so a cached one stays valid except for S/MIME handling and a feed's whole-article
-// setting. Beyond this many characters in total, the least recently used are dropped.
+// A mail body never changes under its UID, so a cached one stays valid except for S/MIME handling; a feed item's changes
+// when its feed corrects it or switches to whole articles. Beyond this many characters in total, the least recently used are dropped.
 const LIMIT = 20_000_000
 
-// A cached or in-flight body, with the feed it belongs to (for feed items) and its full article while that is still arriving.
-type Entry = { loading: Promise<Message>; message?: Message; size: number; feed?: string; whole?: Promise<Message> }
+// A cached or in-flight body, with the feed it belongs to and the item's version (for feed items), and its full article
+// while that is still arriving.
+type Entry = { loading: Promise<Message>; message?: Message; size: number; feed?: string; version?: number; whole?: Promise<Message> }
 
 export function bodyStore(limit = LIMIT): Bodies {
   // Keyed by message ID, least recently used first.
@@ -40,15 +41,27 @@ export function bodyStore(limit = LIMIT): Bodies {
   let waiting: Summary[] = []
   let busy = false
 
-  function get(m: Summary) {
+  function forget(id: string, entry: Entry) {
+    kept.delete(id)
+    used -= entry.size
+  }
+
+  /** The cached entry for `m`, unless its feed has corrected it since. */
+  function keptFor(m: Summary) {
     const entry = kept.get(m.id)
+    if (entry && entry.version !== m.version) return void forget(m.id, entry)
+    return entry
+  }
+
+  function get(m: Summary) {
+    const entry = keptFor(m)
     if (entry) {
       kept.delete(m.id)
       kept.set(m.id, entry)
       return entry.loading
     }
     const loading = call('GET /api/message', { account: m.accountId, folder: m.folder, uid: String(m.uid), peek: '1' })
-    const fresh: Entry = { loading, size: 0, feed: m.feed }
+    const fresh: Entry = { loading, size: 0, feed: m.feed, version: m.version }
     kept.set(m.id, fresh)
     loading.then(
       (message) => {
@@ -62,12 +75,12 @@ export function bodyStore(limit = LIMIT): Bodies {
             (article) => {
               if (kept.get(m.id) !== fresh) return article
               const size = (article.html?.length ?? 0) + article.text.length
-              kept.set(m.id, { loading: Promise.resolve(article), message: article, size, feed: m.feed })
+              kept.set(m.id, { loading: Promise.resolve(article), message: article, size, feed: m.feed, version: m.version })
               used += size - fresh.size
               return article
             },
             (error) => {
-              if (kept.get(m.id) === fresh) (kept.delete(m.id), (used -= fresh.size))
+              if (kept.get(m.id) === fresh) forget(m.id, fresh)
               throw error
             },
           )
@@ -77,9 +90,7 @@ export function bodyStore(limit = LIMIT): Bodies {
         used += fresh.size
         for (const [id, e] of kept) {
           if (used <= limit) break
-          if (e === fresh || !e.message) continue
-          kept.delete(id)
-          used -= e.size
+          if (e !== fresh && e.message) forget(id, e)
         }
       },
       // A failed fetch is dropped and retried on the next request.
@@ -101,41 +112,21 @@ export function bodyStore(limit = LIMIT): Bodies {
       })
   }
 
+  function forgetWhere(stale: (entry: Entry) => boolean) {
+    for (const [id, entry] of kept) if (stale(entry)) forget(id, entry)
+  }
+
   return {
-    ready: (m) => kept.get(m.id)?.message,
+    ready: (m) => keptFor(m)?.message,
     get,
-    whole: (m) => kept.get(m.id)?.whole ?? get(m),
+    whole: (m) => keptFor(m)?.whole ?? get(m),
     ahead(ms) {
-      waiting = ms.filter((m, i) => !kept.has(m.id) && ms.findIndex((n) => n.id === m.id) === i)
+      waiting = ms.filter((m, i) => !keptFor(m) && ms.findIndex((n) => n.id === m.id) === i)
       next()
     },
-    forgetSecured() {
-      for (const [id, e] of kept) {
-        if (!e.message?.security) continue
-        kept.delete(id)
-        used -= e.size
-      }
-    },
-    forgetFeed(feed) {
-      for (const [id, e] of kept) {
-        if (e.feed !== feed) continue
-        kept.delete(id)
-        used -= e.size
-      }
-    },
-    forgetSafety() {
-      for (const [id, entry] of kept) {
-        if (entry.feed) continue
-        kept.delete(id)
-        used -= entry.size
-      }
-    },
-    forgetBooked() {
-      for (const [id, entry] of kept) {
-        if (!(Object.keys(BOOKED) as (keyof Booked)[]).some((kind) => entry.message?.[kind]?.length)) continue
-        kept.delete(id)
-        used -= entry.size
-      }
-    },
+    forgetSecured: () => forgetWhere((entry) => Boolean(entry.message?.security)),
+    forgetFeed: (feed) => forgetWhere((entry) => entry.feed === feed),
+    forgetSafety: () => forgetWhere((entry) => !entry.feed),
+    forgetBooked: () => forgetWhere((entry) => (Object.keys(BOOKED) as (keyof Booked)[]).some((kind) => entry.message?.[kind]?.length)),
   }
 }

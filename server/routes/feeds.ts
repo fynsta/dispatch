@@ -85,9 +85,8 @@ export function feedsRoutes(app: import('../api/feeds.js').App, { broadcast }: i
   app.post('/api/feeds/refresh', async (req, res) => {
     if (req.body.id != null && typeof req.body.id !== 'string') throw misfit()
     const ids = req.body.id ? [req.body.id] : feeds.list().map((feed) => feed.id)
-    let shown = 0
-    for (const id of ids) shown += await feeds.refresh(id)
-    if (shown) tellItems()
+    const { shown, edited } = await feeds.refreshEach(ids)
+    if (shown || edited) tellItems()
     res.json({ new: shown })
   })
 }

@@ -61,6 +61,8 @@ export type Summary = {
   link?: string | null
   /** For a feed item that is a post about a page elsewhere: that page (`link` is the post's). */
   external?: string | null
+  /** For a feed item: how many times its feed corrected it, so a copy kept from before is fetched again. */
+  version?: number
   /** The page on its sender's site that it points to (like Gmail's buttons), once its HTML is in the local copy. */
   action?: { name: string; url: string } | null
 }

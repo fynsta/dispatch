@@ -1,0 +1,33 @@
+{
+  "account": { "name": "Mila Krause", "email": "mila@test.local" },
+  "signature": "Mila Krause",
+  "messages": [{ "from": "Lena Vogel <lena@test.local>", "subject": "Team offsite in May", "text": "Hi Mila,\n\nwhich week works for you?\n\nLena", "minutesAgo": 90 }],
+  "feeds": [
+    {
+      "title": "Daring Fireball",
+      "items": [
+        {
+          "title": "Newspapers Sue a Browser Maker Over Scraping",
+          "author": "John Gruber",
+          "minutesAgo": 40,
+          "linked": { "title": "Newspapers sue a browser maker", "text": "A group of newspapers filed suit on Monday." },
+          "html": "<p>Jay Peters, The Verge:</p>\n\n<blockquote>\n<p>A group of newspapers have filed lawsuits against a browser maker over scraping their sites to train AI, [as reported by Reuters]<a href=\"/web/reuters\">nyt brave-2</a>.</p>\n\n<p>The complaint says the company sold access to its index of the web to AI companies.</p>\n</blockquote>\n\n<div>\n<a title=\"Permanent link to ‘Newspapers Sue a Browser Maker Over Scraping’\" href=\"/0/0\">&nbsp;★&nbsp;</a>\n</div>",
+          "corrected": {
+            "html": "<p>Jay Peters, The Verge:</p>\n\n<blockquote>\n<p>A group of newspapers have filed lawsuits against a browser maker over scraping their sites to train AI, <a href=\"/web/reuters\">as reported by Reuters</a>.</p>\n\n<p>The complaint says the company sold access to its index of the web to AI companies.</p>\n</blockquote>\n\n<p>The company’s ways of making money have long been shifty.</p>\n\n<div>\n<a title=\"Permanent link to ‘Newspapers Sue a Browser Maker Over Scraping’\" href=\"/0/0\">&nbsp;★&nbsp;</a>\n</div>"
+          }
+        }
+      ]
+    },
+    {
+      "title": "Simon Willison’s Weblog",
+      "items": [
+        {
+          "title": "A small local model can read model weights, too",
+          "author": "Simon Willison",
+          "minutesAgo": 20,
+          "html": "<p>Yesterday’s paper found that frontier models can read the raw weights of a small neural network and say what it was trained to do. I tried one of its examples with a model running on my laptop.</p>\n\n<p>The paper trained four tiny networks to play simplified grid versions of classic games, then gave the weights to a model with this question:</p>\n\n<pre>The weights below belong to one policy network that was trained with reinforcement learning to play a game on this grid. Which game was it trained on? Work from the weights. You have no tools: no code execution, no calculator, nothing to run.</pre>\n\n<p>My laptop’s model answered correctly on the second try, which I find delightful.</p>"
+        }
+      ]
+    }
+  ]
+}

@@ -148,18 +148,18 @@ describe('following feeds', () => {
   it('brings what is new when fetched again, and asks only whether it changed', async () => {
     pages['/feed.xml'] = { body: rss(3), etag: '"v1"' }
     const { id } = await feeds.subscribe(`${base}/feed.xml`)
-    expect(await feeds.refresh(id)).toBe(0)
+    expect((await feeds.refresh(id)).shown).toBe(0)
     expect(asked.at(-1)).toEqual({ path: '/feed.xml', etag: '"v1"' })
 
     pages['/feed.xml'] = { body: rss(5), etag: '"v2"' }
-    expect(await feeds.refresh(id)).toBe(2)
+    expect((await feeds.refresh(id)).shown).toBe(2)
     expect(subjects(feeds.page(id).messages)).toEqual(['Post 5', 'Post 4', 'Post 3', 'Post 2', 'Post 1'])
     // An item the feed lists again is the one kept, whatever was done with it.
     const [five] = feeds.page(id).messages
     feeds.move(id, [five], { role: 'trash' })
-    expect(await feeds.refresh(id)).toBe(0)
+    expect((await feeds.refresh(id)).shown).toBe(0)
     pages['/feed.xml'] = { body: rss(5), etag: '"v3"' }
-    expect(await feeds.refresh(id)).toBe(0)
+    expect((await feeds.refresh(id)).shown).toBe(0)
     expect(subjects(feeds.page(id).messages)).toEqual(['Post 4', 'Post 3', 'Post 2', 'Post 1'])
   })
 
@@ -195,17 +195,17 @@ describe('following feeds', () => {
       pages['/b.xml'] = { body: rss(4, 1, 'B') }
       asked = []
       // Just followed, they were fetched a moment ago.
-      expect(await feeds.soon(a.id)).toBe(0)
+      expect((await feeds.soon(a.id)).shown).toBe(0)
       expect(asked).toEqual([])
       const later = Date.now() + 3 * 60_000
-      expect(await feeds.soon(a.id, later)).toBe(1)
+      expect((await feeds.soon(a.id, later)).shown).toBe(1)
       expect(asked.map((x) => x.path)).toEqual(['/a.xml'])
       expect(told).toBe(1)
       // All feeds fetches the others; the one just fetched waits.
       const db = new DatabaseSync(join(dir, 'feeds.db'))
       db.prepare('UPDATE feeds SET checked = ? WHERE url = ?').run(new Date(Date.now() - 3 * 60_000).toISOString(), `${base}/b.xml`)
       db.close()
-      expect(await feeds.soon('INBOX')).toBe(2)
+      expect((await feeds.soon('INBOX')).shown).toBe(2)
       expect(asked.map((x) => x.path)).toEqual(['/a.xml', '/b.xml'])
       expect(told).toBe(2)
     } finally {
@@ -218,7 +218,7 @@ describe('following feeds', () => {
     const { id } = await feeds.subscribe(`${base}/feed.xml`)
     pages['/feed.xml'] = { body: rss(2) }
     asked = []
-    expect(await Promise.all([feeds.refresh(id), feeds.refresh(id)])).toEqual([1, 1])
+    expect((await Promise.all([feeds.refresh(id), feeds.refresh(id)])).map((fetched) => fetched.shown)).toEqual([1, 1])
     expect(asked).toHaveLength(1)
   })
 
@@ -226,13 +226,13 @@ describe('following feeds', () => {
     pages['/feed.xml'] = { body: rss(1) }
     const { id } = await feeds.subscribe(`${base}/feed.xml`)
     pages['/feed.xml'] = { status: 503, body: 'down' }
-    expect(await feeds.refresh(id)).toBe(0)
+    expect((await feeds.refresh(id)).shown).toBe(0)
     expect(feeds.list()[0].error).toBe('127.0.0.1 answered 503 Service Unavailable.')
     pages['/feed.xml'] = { body: '<html>moved</html>', type: 'text/html' }
     await feeds.refresh(id)
     expect(feeds.list()[0].error).toBe('127.0.0.1 no longer sends a feed.')
     pages['/feed.xml'] = { body: rss(2) }
-    expect(await feeds.refresh(id)).toBe(1)
+    expect((await feeds.refresh(id)).shown).toBe(1)
     expect(feeds.list()[0].error).toBeNull()
   })
 
@@ -340,7 +340,7 @@ describe('fetching as the sites ask', () => {
     await feeds.soon(feed.id, minutes(30))
     expect(paths()).toEqual([])
     pages['/feed.xml'] = { body: rss(3) }
-    expect(await feeds.soon(feed.id, minutes(61))).toBe(1)
+    expect((await feeds.soon(feed.id, minutes(61))).shown).toBe(1)
     expect(paths()).toEqual(['/feed.xml'])
   })
 
@@ -373,7 +373,7 @@ describe('fetching as the sites ask', () => {
 
     pages['/for-now.xml'] = { status: 302, body: '', headers: { location: `${base}/elsewhere.xml` } }
     pages['/elsewhere.xml'] = { body: rss(3, 1, 'Moving') }
-    expect(await feeds.refresh(feed.id)).toBe(1)
+    expect((await feeds.refresh(feed.id)).shown).toBe(1)
     expect(feeds.list().find((f) => f.id === feed.id).url).toBe(`${base}/for-now.xml`)
 
     pages['/for-now.xml'] = { status: 308, body: '', headers: { location: `${base}/elsewhere.xml` } }
@@ -418,7 +418,7 @@ describe('fetching as the sites ask', () => {
     await feeds.soon(feed.id, minutes(7 * 24 * 60))
     expect(paths()).toEqual([])
     pages['/feed.xml'] = { body: rss(3) }
-    expect(await feeds.refresh(feed.id)).toBe(1)
+    expect((await feeds.refresh(feed.id)).shown).toBe(1)
     expect(feeds.list()[0].error).toBeNull()
   })
 })
@@ -453,6 +453,7 @@ describe('feed items as messages', () => {
       feed: feed.id,
       link: `${base}/posts/3`,
       external: null,
+      version: 0,
     })
   })
 
@@ -484,6 +485,18 @@ describe('feed items as messages', () => {
     expect(subjects(feeds.search('INBOX', 'anyone'))).toEqual(['Post 3'])
     await feeds.message(three.uid)
     expect(asked.filter((a) => a.path === '/posts/3')).toHaveLength(1)
+  })
+
+  it('reads the page of a post its feed corrects again, as the page is corrected too', async () => {
+    const words = 'Feeds keep the web open to anyone who wants to follow it. '.repeat(20)
+    const article = (said: string) => ({ type: 'text/html', body: `<html><body><article><p>Words of post 3. ${said} ${words}</p><p>${words}</p></article></body></html>` })
+    pages['/posts/3'] = article('As first posted.')
+    const [three] = feeds.page('INBOX').messages
+    expect((await feeds.message(three.uid)).html).toContain('As first posted.')
+    pages['/posts/3'] = article('As corrected.')
+    pages['/feed.xml'] = { body: rss(3).replace('Words of post 3', 'Words of post 3, put right') }
+    await feeds.refresh(feed.id)
+    expect((await feeds.message(three.uid)).html).toContain('As corrected.')
   })
 
   it('shows what the feed sent at once while a slow page is fetched, and the article once asked for it whole', async () => {
@@ -544,11 +557,24 @@ describe('feed items as messages', () => {
     const [three] = feeds.page('INBOX').messages
     await feeds.message(three.uid)
     pages['/feed.xml'] = { body: rss(3).replace('Post 3</title>', 'Post 3, corrected</title>').replace('Words of post 3', 'Words of post 3, put right') }
-    expect(await feeds.refresh(feed.id)).toBe(0)
+    expect(await feeds.refresh(feed.id)).toEqual({ shown: 0, edited: 1 })
     const [now] = feeds.page('INBOX').messages
     expect(now).toMatchObject({ uid: three.uid, subject: 'Post 3, corrected', snippet: 'Words of post 3, put right', seen: true, date: three.date })
     expect((await feeds.message(three.uid)).html).toBe('<p>Words of post 3, put right</p>')
     expect(subjects(feeds.search('INBOX', 'corrected'))).toEqual(['Post 3, corrected'])
+  })
+
+  it('counts the versions of an item its feed corrects, so the window knows that what it kept of it is old', async () => {
+    const version = () => feeds.page('INBOX').messages[0].version
+    expect(version()).toBe(0)
+    expect(await feeds.refresh(feed.id)).toEqual({ shown: 0, edited: 0 })
+    expect(version()).toBe(0)
+    pages['/feed.xml'] = { body: rss(3).replace('Words of post 3', 'Words of post 3, put right') }
+    await feeds.refresh(feed.id)
+    expect(version()).toBe(1)
+    pages['/feed.xml'] = { body: rss(3).replace('Words of post 3', 'Words of post 3, put right again') }
+    await feeds.refresh(feed.id)
+    expect(version()).toBe(2)
   })
 
   it('shows what a linked post says, with the page it links to, rather than that page, as Daring Fireball’s are', async () => {

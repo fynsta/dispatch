@@ -165,7 +165,8 @@ function readAtom(feed: Parsed, url: string): Feed {
       // A post about a page elsewhere (Daring Fireball's linked posts) has that page as its alternate link and itself
       // as a related link on its own site: the item is the post, which links to the page. An alternate link on the
       // site is already the post, and a related link there (the VS Code blog's social image) is not another post.
-      const own = onSite(alternate, siteUrl ?? url) ? null : absolute(e.link?.find((l: Parsed) => l['@rel'] === 'related' && onSite(l['@href'], siteUrl ?? url))?.['@href'], siteUrl ?? url)
+      const related = absolute(e.link?.find((l: Parsed) => l['@rel'] === 'related' && onSite(l['@href'], siteUrl ?? url))?.['@href'], siteUrl ?? url)
+      const own = onSite(alternate, siteUrl ?? url) ? null : related
       const link = own && own !== alternate ? own : alternate
       const content = e.content ? 'content' : 'summary'
       const entryBase = absolute(e['@xml:base'], feedBase ?? url) ?? feedBase
@@ -179,6 +180,8 @@ function readAtom(feed: Parsed, url: string): Feed {
         // Atom 0.3 calls published and updated issued and modified.
         date: when(['published', 'updated', 'issued', 'created', 'modified'].map((name) => textOf(e[name])).find(Boolean)),
         link,
+        // A linked post about a page on its own site (Daring Fireball's about its podcast) is that page, its permalink related.
+        permalink: related,
         html: atomHtml(e.content) || atomHtml(e.summary) || media(e, link),
         base: base ?? link ?? siteUrl ?? url,
         enclosures,
@@ -224,15 +227,22 @@ function readJsonFeed(text: string, url: string): Feed | null {
 /**
  * Builds an Item. The key is the ID, else the link, else a hash of title and text, so it is stable across reads.
  * `external` is the page elsewhere a post is about, next to the post's own page in `link`. Relative URLs in the content
- * are made absolute against `base`, and players for the `enclosures` (episodes, videos) are appended.
+ * are made absolute against `base`, and players for the `enclosures` (episodes, videos) are appended. A link to the post
+ * that ends the content is left out, to `link` or to `permalink`, where the feed gives the post's own page apart.
  */
-function entry({ id, title, author, date, link, external: given, html: content, base, enclosures = [] }: { id?: string | null; title: string; author?: string | null; date: string | null; link: string | null; external?: string | null; html?: string; base?: string; enclosures?: { url: string | null; type?: string }[] }): Item {
-  const html = linked(absoluteIn(content ?? '', base)) + enclosures.map((e) => player(e, content ?? '')).join('')
+function entry({ id, title, author, date, link, permalink, external: given, html: content, base, enclosures = [] }: { id?: string | null; title: string; author?: string | null; date: string | null; link: string | null; permalink?: string | null; external?: string | null; html?: string; base?: string; enclosures?: { url: string | null; type?: string }[] }): Item {
+  const html = withoutPermalink(linked(absoluteIn(content ?? '', base)), [link, permalink]) + enclosures.map((e) => player(e, content ?? '')).join('')
   const text = textFromHtml(html)
   const key = id || createHash('sha256').update(`${title}\n${text}`).digest('hex').slice(0, 32)
   const external = given ?? headline(html, title, link)
   // Keys use the link as it came, from before links were stripped of tracking parameters.
   return { key, title: title || text.slice(0, 80) || '(no title)', author: author || null, date, link: untracked(link) ?? null, ...(external && { external: untracked(external) }), html: html || null, text }
+}
+
+/** The content without a last paragraph that is only a link to one of the post's own `pages` (Daring Fireball's ★), which the reader links to above it. */
+function withoutPermalink(html: string, pages: (string | null | undefined)[]) {
+  const ending = /<(p|div)\b[^>]*>\s*<a\b[^>]*?\shref\s*=\s*(?:"([^"]*)"|'([^']*)')[^>]*>[^<]*<\/a>\s*<\/\1>\s*$/i.exec(html)
+  return ending && pages.includes((ending[2] ?? ending[3]).replace(/&amp;/g, '&')) ? html.slice(0, ending.index).trimEnd() : html
 }
 
 /**

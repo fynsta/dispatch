@@ -73,6 +73,8 @@ const SCHEMA = `
     forgotten INTEGER NOT NULL DEFAULT 0,
     -- The whole article from the page it links to, fetched as it is first opened, and when that was tried.
     article TEXT, article_checked TEXT,
+    -- How many times the feed corrected it, which tells the window that what it kept of the item is old.
+    version INTEGER NOT NULL DEFAULT 0,
     UNIQUE (feed, key)
   );
   CREATE INDEX items_by_date ON items (forgotten, date DESC, uid DESC);
@@ -87,7 +89,7 @@ export type Item = import('./rss.ts').Item
 
 export type FeedRow = { id: string; url: string; title: string; site_url: string | null; etag: string | null; last_modified: string | null; checked: string | null; failures: number; error: string | null; added: string; icon: Uint8Array | null; icon_type: string | null; icon_checked: string | null; folder: string | null; due: string | null; ttl: number | null; gone: number; articles: number }
 
-export type ItemRow = { uid: number; feed: string; key: string; title: string; author: string | null; date: string; link: string | null; html: string | null; text: string; external: string | null; seen: number; starred: number; read_at: string | null; forgotten: number; article: string | null; article_checked: string | null }
+export type ItemRow = { uid: number; feed: string; key: string; title: string; author: string | null; date: string; link: string | null; html: string | null; text: string; external: string | null; seen: number; starred: number; read_at: string | null; forgotten: number; article: string | null; article_checked: string | null; version: number }
 
 export type ListedRow = ItemRow & { feed_title: string; feed_url: string; feed_articles: number }
 
@@ -154,6 +156,8 @@ const MIGRATIONS: (string | ((db: Database) => void))[] = [
   // 13: re-read feeds whose stored HTML has a link wrongly inserted into an image srcset after a > in a media query.
   `UPDATE feeds SET etag = NULL, last_modified = NULL WHERE id IN
     (SELECT feed FROM items WHERE html LIKE '%srcset="<a href=%' OR html LIKE '%srcset=''<a href=%');`,
+  // 14: how many times a feed corrected an item.
+  'ALTER TABLE items ADD COLUMN version INTEGER NOT NULL DEFAULT 0;',
 ]
 
 // A feed is fetched this often; after each failure the wait doubles, up to LONGEST. A site can ask for longer: the
@@ -437,7 +441,8 @@ export async function discover(address: string): Promise<import('../api/feeds.js
 
 /**
  * Saves the listed items not yet stored, those `read` as read now. An already stored item takes the feed's current
- * content (a corrected post) but keeps its date, position and read state. Returns how many new items are unread.
+ * content (a corrected post) but keeps its date, position and read state. Returns how many new items are unread
+ * (`shown`) and how many stored ones changed (`edited`).
  */
 function save(feedId: string, items: import('./rss.ts').Item[], read: (item: import('./rss.ts').Item) => boolean = () => false) {
   const db = data()
@@ -445,19 +450,19 @@ function save(feedId: string, items: import('./rss.ts').Item[], read: (item: imp
     `INSERT INTO items (feed, key, title, author, date, link, external, html, text, seen, read_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
      ON CONFLICT (feed, key) DO NOTHING`,
   )
-  // The fetched article stays while the link is unchanged; when the link changes (for example a post about another
-  // page, stored before `external` existed), the article is cleared to be fetched again from the new link.
+  // The fetched article stays while the link and what the feed says are unchanged; a corrected post's page is likely
+  // corrected too, and a new link is another page, so either clears the article to be fetched again.
   const change = db.prepare(
-    `UPDATE items SET title = :title, author = :author, html = :html, link = :link, external = :external,
-       article = CASE WHEN link IS :link THEN article END,
-       article_checked = CASE WHEN link IS :link THEN article_checked END,
-       text = CASE WHEN link IS :link AND article IS NOT NULL THEN text ELSE :text END
+    `UPDATE items SET title = :title, author = :author, html = :html, link = :link, external = :external, version = version + 1,
+       article = CASE WHEN link IS :link AND html IS :html THEN article END,
+       article_checked = CASE WHEN link IS :link AND html IS :html THEN article_checked END,
+       text = CASE WHEN link IS :link AND html IS :html AND article IS NOT NULL THEN text ELSE :text END
      WHERE feed = :feed AND key = :key AND forgotten = 0
        AND (title IS NOT :title OR author IS NOT :author OR html IS NOT :html OR link IS NOT :link OR external IS NOT :external)`,
   )
   const now = Date.now()
   const readAt = new Date(now).toISOString()
-  let unread = 0
+  const saved = { ...NOTHING }
   // Items sharing an ID (see `distinct` in rss.ts): the one already stored under the plain ID is the one with that link,
   // wherever it sits now; any other is keyed by its link.
   const kept = db.prepare('SELECT link FROM items WHERE feed = ? AND key = ?')
@@ -477,32 +482,48 @@ function save(feedId: string, items: import('./rss.ts').Item[], read: (item: imp
     const date = item.date ?? new Date(now + i).toISOString()
     const external = item.external ?? null
     const { changes } = insert.run(feedId, item.key, item.title, item.author, date, item.link, external, item.html, item.text, seen ? 1 : 0, seen ? readAt : null)
-    if (changes && !seen) unread++
-    else if (!changes) change.run({ title: item.title, author: item.author, html: item.html, link: item.link, external, text: item.text, feed: feedId, key: item.key })
+    if (changes && !seen) saved.shown++
+    else if (!changes) saved.edited += Number(change.run({ title: item.title, author: item.author, html: item.html, link: item.link, external, text: item.text, feed: feedId, key: item.key }).changes)
   })
-  return unread
+  return saved
 }
+
+/** What fetching feeds changed in their lists: how many new items show, and how many stored ones their feeds corrected. */
+export type Fetched = { shown: number; edited: number }
+
+const NOTHING: Fetched = { shown: 0, edited: 0 }
+
+const both = (a: Fetched, b: Fetched): Fetched => ({ shown: a.shown + b.shown, edited: a.edited + b.edited })
+
+const anything = ({ shown, edited }: Fetched) => shown + edited > 0
 
 /** Newest first; undated items keep their feed position (feeds list the newest first). */
 const byDate = (items: Item[]) => items.map((item, i) => ({ item, i })).sort((a, b) => (b.item.date && a.item.date ? b.item.date.localeCompare(a.item.date) : 0) || a.i - b.i).map((entry) => entry.item)
 
 // Fetches in progress by feed ID, so a feed requested again meanwhile shares that fetch.
-const refreshing: Map<string, Promise<number>> = new Map()
+const refreshing: Map<string, Promise<Fetched>> = new Map()
 
-/** Fetches a feed again and saves its new items; returns how many new items show. */
+/** Fetches a feed again and saves what is new or corrected in it. */
 export function refresh(id: string) {
   if (!refreshing.has(id)) refreshing.set(id, fetchFeed(id).finally(() => refreshing.delete(id)))
-  return (refreshing.get(id) as Promise<number>)
+  return (refreshing.get(id) as Promise<Fetched>)
 }
 
-async function fetchFeed(id: string) {
+/** Refreshes these feeds one at a time; resolves to what they changed together. */
+export async function refreshEach(ids: string[]) {
+  let fetched = NOTHING
+  for (const id of ids) fetched = both(fetched, await refresh(id))
+  return fetched
+}
+
+async function fetchFeed(id: string): Promise<Fetched> {
   const feed = feedOf(id)
-  if (!feed) return 0
+  if (!feed) return NOTHING
   try {
     const got = await get(feed.url, { etag: feed.etag, lastModified: feed.last_modified })
     const read = got.unchanged ? null : readFeed(got.body, got.url)
     if (!got.unchanged && !read) throw new Error(t('{host} no longer sends a feed.', { host: hostOf(feed.url) }))
-    const shown = read ? inTransaction(() => save(id, read.items)) : 0
+    const saved = read ? inTransaction(() => save(id, read.items)) : NOTHING
     const ttl = read ? (read.ttl ?? null) : feed.ttl
     const wait = Math.min(Math.max(got.keep, ttl ?? 0), KEPT)
     const dueAt = wait > EVERY ? new Date(Date.now() + wait).toISOString() : null
@@ -513,16 +534,16 @@ async function fetchFeed(id: string) {
       log.info('feeds: moved', { feed: id })
     }
     workingAgain(FEEDS, id)
-    if (shown) log.info('feeds: new items', { feed: id, count: shown })
+    if (anything(saved)) log.info('feeds: items', { feed: id, new: saved.shown, edited: saved.edited })
     if (!feed.icon_checked || Date.parse(feed.icon_checked) + ICON_AGAIN <= Date.now()) await findIcon(id, read?.icon)
-    return shown
+    return saved
   } catch (caught) {
     const error = (caught as import('./fetch.ts').Failure)
     const gone = error.status === 410
     const message = gone ? t('{host} says the feed is gone. Fetch it by hand to try again.', { host: hostOf(feed.url) }) : error.message
     const dueAt = error.wait ? new Date(Date.now() + Math.min(error.wait, LONGEST)).toISOString() : null
     failed(data(), FEEDS, id, { message, error, set: { gone: gone ? 1 : 0, due: dueAt } })
-    return 0
+    return NOTHING
   }
 }
 
@@ -532,16 +553,14 @@ const waiting = (feed: Pick<FeedRow, 'gone' | 'due'>, now = Date.now()) => Boole
 let timer: Loop | null = null
 let notify: () => void = (): void => {}
 
-/** Fetches each feed when it is due, one at a time, and calls `onNew` when any brought new items. */
-export function start(onNew: () => void) {
+/** Fetches each feed when it is due, one at a time, and calls `onChange` when any brought new items or corrected some. */
+export function start(onChange: () => void) {
   if (timer?.running) return
-  notify = onNew
+  notify = onChange
   timer = rounds('feeds', async () => {
     forgetOld()
-    let shown = 0
-    for (const feed of (data().prepare('SELECT id, checked, failures, due, gone FROM feeds').all() as Pick<FeedRow, 'id' | 'checked' | 'failures' | 'due' | 'gone'>[]))
-      if (!waiting(feed) && dueAgain(feed, EVERY, LONGEST)) shown += await refresh(feed.id)
-    if (shown) onNew()
+    const due = (data().prepare('SELECT id, checked, failures, due, gone FROM feeds').all() as Pick<FeedRow, 'id' | 'checked' | 'failures' | 'due' | 'gone'>[]).filter((feed) => !waiting(feed) && dueAgain(feed, EVERY, LONGEST))
+    if (anything(await refreshEach(due.map((feed) => feed.id)))) onChange()
   }, { firstAfter: 5_000 })
 }
 
@@ -553,18 +572,19 @@ export function stop() {
 
 /**
  * Refreshes the feeds a folder shows when it is opened (one feed or several, four at a time), skipping feeds fetched
- * within RECENT or whose sites asked to be left alone. New items are reported through the `start` callback; the folder
- * shows the stored items meanwhile. Resolves to how many new items show.
+ * within RECENT or whose sites asked to be left alone. New and corrected items are reported through the `start` callback;
+ * the folder shows the stored items meanwhile.
  */
 export async function soon(path: string, now = Date.now()) {
   const toFetch = (data().prepare('SELECT id, checked, folder, due, gone FROM feeds').all() as Pick<FeedRow, 'id' | 'checked' | 'folder' | 'due' | 'gone'>[]).filter((f) => (ALL.includes(path) || f.id === path || (f.folder && FOLDER + f.folder === path)) && !(f.checked && Date.parse(f.checked) + RECENT > now) && !waiting(f, now))
-  let shown = 0
   const work = async () => {
-    for (let next = toFetch.shift(); next; next = toFetch.shift()) shown += await refresh(next.id)
+    let fetched = NOTHING
+    for (let next = toFetch.shift(); next; next = toFetch.shift()) fetched = both(fetched, await refresh(next.id))
+    return fetched
   }
-  await Promise.all(Array.from({ length: 4 }, work))
-  if (shown) notify()
-  return shown
+  const fetched = (await Promise.all(Array.from({ length: 4 }, work))).reduce(both)
+  if (anything(fetched)) notify()
+  return fetched
 }
 
 /** Forgets items read longer ago than KEEP, keeping only their key so the feed does not bring them back. */
@@ -728,6 +748,7 @@ function summary(row: ListedRow, path: string) {
     feed: row.feed,
     link: row.link,
     external: row.external,
+    version: row.version,
   }
 }
 
