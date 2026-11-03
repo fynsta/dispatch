@@ -2,10 +2,11 @@
 // read on below its title, rather than that page in its place. The seed's feed is served on this Mac by feeds.mjs.
 async ({ sleep, say, click, pointAt }) => {
   const seen = []
-  const feedRow = (name) => [...document.querySelectorAll('.sidebar-feeds .item')].find((b) => b.querySelector('.name')?.textContent === name)
+  const feedRow = (name) => [...document.querySelectorAll('nav[aria-label="Feeds"] .item')].find((b) => b.querySelector('.name')?.textContent === name)
   const row = (subject) => [...document.querySelectorAll('.list .list-row')].find((r) => r.querySelector('.subject')?.textContent.startsWith(subject))
   const frame = () => document.querySelector('.reader iframe')?.contentDocument?.body
 
+  await click([...document.querySelectorAll('.section-rail button')].find((b) => /^Feeds/.test(b.getAttribute('aria-label') ?? '')))
   for (let i = 0; i < 40 && !feedRow('Daring Fireball'); i++) await sleep(250)
   await say('Daring Fireball', 1000)
   await click(feedRow('Daring Fireball'))

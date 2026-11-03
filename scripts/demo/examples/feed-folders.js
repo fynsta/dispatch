@@ -5,9 +5,9 @@ async ({ sleep, $, say, press, keyHere, typeIn, click, pointAt }) => {
   const seen = []
   const input = () => $('.palette-input input')
   const items = () => [...document.querySelectorAll('.palette-item')].map((i) => i.textContent.trim())
-  const feedRow = (name) => [...document.querySelectorAll('.sidebar-feeds .item')].find((b) => b.querySelector('.name')?.textContent === name)
+  const feedRow = (name) => [...document.querySelectorAll('nav[aria-label="Feeds"] .item')].find((b) => b.querySelector('.name')?.textContent === name)
   const tree = () =>
-    [...document.querySelectorAll('.sidebar-feeds .item')]
+    [...document.querySelectorAll('nav[aria-label="Feeds"] .sidebar-list .item')]
       .map((b) => `${'  '.repeat(Number(b.style.getPropertyValue('--depth') || 0))}${b.querySelector('.name').textContent}${b.querySelector('.count') ? ` ${b.querySelector('.count').textContent}` : ''}`)
       .join(' | ')
   const toast = () => $('[role=status]')?.textContent?.trim() ?? ''
@@ -22,12 +22,13 @@ async ({ sleep, $, say, press, keyHere, typeIn, click, pointAt }) => {
     await click([...document.querySelectorAll('.context-menu button')].find((b) => b.textContent === choice))
   }
 
+  await click([...document.querySelectorAll('.section-rail button')].find((b) => /^Feeds/.test(b.getAttribute('aria-label') ?? '')))
   for (let i = 0; i < 40 && !feedRow('Six Colors'); i++) await sleep(250)
   seen.push(`feeds: ${tree()}`)
   await say('Feeds, in folders, as NetNewsWire keeps them', 1800)
 
   await say('A right-click on Feeds makes a folder')
-  await menu($('.sidebar-feeds .account-head'), 'New folder…', 'Feeds')
+  await menu($('nav[aria-label="Feeds"] .feed-tree'),'New folder…', 'Feeds')
   await typeIn(input(), 'Reading', 80)
   await sleep(500)
   await enter()

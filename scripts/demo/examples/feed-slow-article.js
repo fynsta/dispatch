@@ -2,9 +2,9 @@
 // takes its place once the page has come. The seed's page answers seven seconds late (feeds.mjs `slow`).
 async ({ sleep, $, say, click }) => {
   const seen = []
-  const feedRow = (name) => [...document.querySelectorAll('.sidebar-feeds .item')].find((b) => b.querySelector('.name')?.textContent === name)
+  const feedRow = (name) => [...document.querySelectorAll('nav[aria-label="Feeds"] .item')].find((b) => b.querySelector('.name')?.textContent === name)
   const text = () => $('iframe.mail')?.contentDocument?.body?.textContent.trim().replace(/\s+/g, ' ') ?? ''
-  await click([...document.querySelectorAll('.section-rail-item')].find((b) => b.querySelector('.section-rail-label')?.textContent === 'Feeds'))
+  await click([...document.querySelectorAll('.section-rail button')].find((b) => /^Feeds/.test(b.getAttribute('aria-label') ?? '')))
   for (let i = 0; i < 40 && !feedRow('Slow News'); i++) await sleep(250)
   await click(feedRow('Slow News'))
   for (let i = 0; i < 40 && !$('.list .list-row'); i++) await sleep(250)

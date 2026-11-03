@@ -3,7 +3,7 @@
 // returns what it saw at each step, to check the video showed what it says.
 async ({ sleep, $, say, press, keydown, click }) => {
   const seen = []
-  const feedRow = (name) => [...document.querySelectorAll('.sidebar-feeds .item')].find((b) => b.querySelector('.name')?.textContent === name)
+  const feedRow = (name) => [...document.querySelectorAll('nav[aria-label="Feeds"] .item')].find((b) => b.querySelector('.name')?.textContent === name)
   const state = () =>
     `${$('.beside')?.className}; person button ${$('.top [aria-label="Show person"], .top [aria-label="Hide person"]')?.getAttribute('aria-label') ?? 'none'}; panel ${$('aside.person') ? 'shown' : 'none'}`
 
@@ -12,6 +12,7 @@ async ({ sleep, $, say, press, keydown, click }) => {
   await sleep(1200)
   seen.push(`message: ${state()}`)
   await say('A message shows its sender beside it', 2000)
+  await click([...document.querySelectorAll('.section-rail button')].find((b) => /^Feeds/.test(b.getAttribute('aria-label') ?? '')))
   for (let i = 0; i < 40 && !feedRow('Six Colors'); i++) await sleep(250)
   await click(feedRow('Six Colors'))
   await sleep(1000)

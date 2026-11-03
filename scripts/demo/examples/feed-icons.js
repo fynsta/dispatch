@@ -2,9 +2,10 @@
 // by feeds.mjs, each with an icon.
 async ({ sleep, say, click }) => {
   const seen = []
-  const feedRow = (name) => [...document.querySelectorAll('.sidebar-feeds .item')].find((b) => b.querySelector('.name')?.textContent === name)
+  const feedRow = (name) => [...document.querySelectorAll('nav[aria-label="Feeds"] .item')].find((b) => b.querySelector('.name')?.textContent === name)
   const faces = () => [...document.querySelectorAll('.list .list-row')].map((r) => `${r.querySelector('.subject')?.textContent}: ${r.querySelector('.avatar img[src*="/api/feeds/"]') ? 'icon' : 'letters'}`)
 
+  await click([...document.querySelectorAll('.section-rail button')].find((b) => /^Feeds/.test(b.getAttribute('aria-label') ?? '')))
   for (let i = 0; i < 40 && !feedRow('Daring Fireball'); i++) await sleep(250)
   // The icons are looked for as a feed is followed; give them a moment to be saved.
   await sleep(1500)

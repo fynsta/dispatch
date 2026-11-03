@@ -2,7 +2,7 @@
 // beside its number and ending in ↩; a click on a number goes to its note, and ↩ back. Then the menu of the item's title, a link to its page.
 async ({ sleep, $, say, click, pointAt }) => {
   const seen = []
-  const feedRow = (name) => [...document.querySelectorAll('.sidebar-feeds .item')].find((b) => b.querySelector('.name')?.textContent === name)
+  const feedRow = (name) => [...document.querySelectorAll('nav[aria-label="Feeds"] .item')].find((b) => b.querySelector('.name')?.textContent === name)
   const doc = () => $('iframe.mail')?.contentDocument
   const scroller = () => {
     let el = $('iframe.mail')
@@ -11,6 +11,7 @@ async ({ sleep, $, say, click, pointAt }) => {
   }
   const flashed = () => [...doc().querySelectorAll('.dispatch-arrived')].map((e) => e.id || e.className).join(', ')
 
+  await click([...document.querySelectorAll('.section-rail button')].find((b) => /^Feeds/.test(b.getAttribute('aria-label') ?? '')))
   for (let i = 0; i < 40 && !feedRow('Silver Bulletin'); i++) await sleep(250)
   await click(feedRow('Silver Bulletin'))
   for (let i = 0; i < 40 && !$('.list .list-row'); i++) await sleep(250)

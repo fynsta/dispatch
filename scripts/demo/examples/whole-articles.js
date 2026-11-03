@@ -2,7 +2,7 @@
 // what it sends, and back. The seed's feed is served on this Mac by feeds.mjs, its item's page holding the whole review.
 async ({ sleep, say, click, pointAt }) => {
   const seen = []
-  const feedRow = (name) => [...document.querySelectorAll('.sidebar-feeds .item')].find((b) => b.querySelector('.name')?.textContent === name)
+  const feedRow = (name) => [...document.querySelectorAll('nav[aria-label="Feeds"] .item')].find((b) => b.querySelector('.name')?.textContent === name)
   const row = (subject) => [...document.querySelectorAll('.list .list-row')].find((r) => r.querySelector('.subject')?.textContent.startsWith(subject))
   const words = () => document.querySelector('.reader iframe')?.contentDocument?.body.innerText.trim() ?? ''
   const open = async (subject) => {
@@ -26,6 +26,7 @@ async ({ sleep, say, click, pointAt }) => {
     await sleep(1200)
   }
 
+  await click([...document.querySelectorAll('.section-rail button')].find((b) => /^Feeds/.test(b.getAttribute('aria-label') ?? '')))
   for (let i = 0; i < 40 && !feedRow('Six Colors'); i++) await sleep(250)
   await click(feedRow('Six Colors'))
   await say('The feed sends a line; the whole review shows', 1200)

@@ -5,10 +5,11 @@
 // come from its own servers.
 async ({ sleep, $, say, click, pointAt }) => {
   const seen = []
-  const feedRow = (name) => [...document.querySelectorAll('.sidebar-feeds .item')].find((b) => b.querySelector('.name')?.textContent === name)
+  const feedRow = (name) => [...document.querySelectorAll('nav[aria-label="Feeds"] .item')].find((b) => b.querySelector('.name')?.textContent === name)
   const doc = () => $('iframe.mail')?.contentDocument
   /** Opens the one item of the feed called `name`, once its frame has `ready`. */
   async function open(name, ready) {
+    await click([...document.querySelectorAll('.section-rail button')].find((b) => /^Feeds/.test(b.getAttribute('aria-label') ?? '')))
     for (let i = 0; i < 40 && !feedRow(name); i++) await sleep(250)
     await click(feedRow(name))
     for (let i = 0; i < 40 && !$('.list .list-row'); i++) await sleep(250)

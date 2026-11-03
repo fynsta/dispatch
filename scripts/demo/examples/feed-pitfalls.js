@@ -3,7 +3,7 @@
 // The seed's feeds are served on this Mac by feeds.mjs.
 async ({ sleep, say, click }) => {
   const seen = []
-  const feedRow = (name) => [...document.querySelectorAll('.sidebar-feeds .item')].find((b) => b.querySelector('.name')?.textContent === name)
+  const feedRow = (name) => [...document.querySelectorAll('nav[aria-label="Feeds"] .item')].find((b) => b.querySelector('.name')?.textContent === name)
   const row = (subject) => [...document.querySelectorAll('.list .list-row')].find((r) => r.querySelector('.subject')?.textContent.startsWith(subject))
   const frame = () => document.querySelector('.reader iframe')?.contentDocument
   const open = async (feed, subject, ready) => {
@@ -14,6 +14,7 @@ async ({ sleep, say, click }) => {
     await sleep(600)
   }
 
+  await click([...document.querySelectorAll('.section-rail button')].find((b) => /^Feeds/.test(b.getAttribute('aria-label') ?? '')))
   for (let i = 0; i < 40 && !feedRow('Kottke'); i++) await sleep(250)
   await say('A podcast’s episode', 1000)
   await open('The Talk Show', 'Ep. 412', (doc) => doc?.querySelector('audio'))

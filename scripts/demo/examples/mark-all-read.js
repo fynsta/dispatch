@@ -2,9 +2,9 @@
 // rest, or from ⌘K for what shows; Z marks them unread again. The seed's feeds are served on this Mac by feeds.mjs.
 async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, rightClick }) => {
   const seen = []
-  const feedRow = (name) => [...document.querySelectorAll('.sidebar-feeds .item')].find((b) => b.querySelector('.name')?.textContent === name)
+  const feedRow = (name) => [...document.querySelectorAll('nav[aria-label="Feeds"] .item')].find((b) => b.querySelector('.name')?.textContent === name)
   const tree = () =>
-    [...document.querySelectorAll('.sidebar-feeds .item')]
+    [...document.querySelectorAll('nav[aria-label="Feeds"] .sidebar-list .item')]
       .map((b) => `${b.querySelector('.name').textContent}${b.querySelector('.count') ? ` ${b.querySelector('.count').textContent}` : ''}`)
       .join(' | ')
   const toast = () => $('[role=status]')?.textContent?.trim() ?? ''
@@ -17,6 +17,7 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, rightClick }) =>
     await click([...document.querySelectorAll('.context-menu button')].find((b) => b.textContent === choice))
   }
 
+  await click([...document.querySelectorAll('.section-rail button')].find((b) => /^Feeds/.test(b.getAttribute('aria-label') ?? '')))
   for (let i = 0; i < 40 && !feedRow('Six Colors'); i++) await sleep(250)
   seen.push(`feeds: ${tree()}`)
   await say('Today lists what the feeds brought today')

@@ -3,12 +3,13 @@
 // its own, and a right-click on a feed manages it.
 async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, pointAt }) => {
   const seen = []
-  const feedRow = (name) => [...document.querySelectorAll('.sidebar-feeds .item')].find((b) => b.querySelector('.name')?.textContent === name)
+  const feedRow = (name) => [...document.querySelectorAll('nav[aria-label="Feeds"] .item')].find((b) => b.querySelector('.name')?.textContent === name)
   const position = () => $('.position')?.textContent ?? 'none'
   const heading = () => $('.reader h1')?.textContent?.trim() ?? 'none'
   const subjects = () => [...document.querySelectorAll('.list-row .subject')].map((s) => s.textContent)
   const j = () => press('J', () => keydown(document.body, 'j'))
 
+  await click([...document.querySelectorAll('.section-rail button')].find((b) => /^Feeds/.test(b.getAttribute('aria-label') ?? '')))
   for (let i = 0; i < 40 && !feedRow('Unread'); i++) await sleep(250)
   seen.push(`Unread in the sidebar: ${feedRow('Unread')?.querySelector('.count')?.textContent}`)
   await say('68 unread posts in a feed', 1600)
@@ -57,7 +58,7 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, pointAt }) => {
   await say('To read a feed in the order it was written', 2000)
 
   await say('Settings → Feeds is a section of its own')
-  await click($('.sidebar-feeds .account-head button[aria-label="Feed settings"]'))
+  await click([...document.querySelectorAll('nav[aria-label="Feeds"] .sidebar-foot .item')].find((b) => b.querySelector('.name')?.textContent === 'Feed settings'))
   await sleep(1200)
   seen.push(`settings: ${[...document.querySelectorAll('.settings-body .stacked > span, .settings-body .switch')].map((e) => e.textContent.trim()).join(' / ')}`)
   await pointAt([...document.querySelectorAll('.settings-body .stacked')].find((e) => e.textContent.startsWith('Clicking an item')))

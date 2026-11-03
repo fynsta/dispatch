@@ -571,13 +571,14 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, pointAt, setValu
 
   await chapter('Feeds', async () => {
     await press('Esc', () => key('Escape'))
-    const feeds = $('.sidebar-feeds')
+    await click([...document.querySelectorAll('.section-rail button')].find((b) => /^Feeds/.test(b.getAttribute('aria-label') ?? '')))
+    const feeds = $('nav[aria-label="Feeds"]')
     if (!feeds) throw new Error('no feeds in the sidebar')
     feeds.scrollIntoView({ block: 'center', behavior: 'instant' })
     await sleep(500)
     await spot(feeds, 'Feeds, read like mail', 'Follow RSS, Atom and JSON feeds in folders, read them with the same keys, star what you keep, and import or export OPML.', 4800)
     await unspot()
-    const item = feeds.querySelector('.item:not(.head)') ?? feeds.querySelector('.item')
+    const item = feeds.querySelector('.sidebar-list .item')
     if (item) (await click(item), await sleep(1200))
     seen.push(`feed items: ${texts('.list-row .subject').join('; ')}`)
     await goInbox()
