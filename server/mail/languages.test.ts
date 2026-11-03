@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { languagesOf, wordsFor } from './languages.ts'
+import { languagesOf, wordsFor, writtenIn } from './languages.ts'
 
 describe('the mail’s languages', () => {
   it('combines declarations, nested languages and the text’s evidence', () => {
@@ -24,6 +24,14 @@ describe('the mail’s languages', () => {
     expect(languagesOf({ html: '<p lang="xx">482913</p>' })).toEqual([])
     expect(languagesOf({ text: '482913' })).toEqual([])
     expect(languagesOf({ html: '<p data-lang="fr">482913</p>' })).toEqual([])
+  })
+
+  it('tells the one language a message is written in, when there is enough of it', () => {
+    expect(writtenIn('Bonjour Fynn, merci pour ton message. Est-ce qu’on peut se voir jeudi après-midi pour parler du projet ? Bonne journée, Claire')).toBe('fr')
+    expect(writtenIn('Hi Fynn, thanks for the update. Can we move the meeting to Thursday afternoon? I have a conflict on Wednesday. Best, Anna')).toBe('en')
+    expect(writtenIn('こんにちは、フィンさん。明日の会議の件ですが、午後三時からでよろしいでしょうか。')).toBe('ja')
+    expect(writtenIn('Merci, à jeudi !')).toBeUndefined()
+    expect(writtenIn('https://example.com/a-very-long-link-that-says-nothing-at-all-about-what-language-anyone-writes-in anna@example.com')).toBeUndefined()
   })
 
   it('keeps vocabulary scoped to evidence, with standard labels shared', () => {

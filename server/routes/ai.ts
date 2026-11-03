@@ -23,6 +23,9 @@ import * as mail from '../mail/mail.ts'
 import { sourceOf } from '../mail/sources.ts'
 import { keyOf, suggestingTasks, summarizing, tasksIn, textOf } from '../ai/summary.ts'
 import { TRANSLATE_LIMIT, translating } from '../ai/translate.ts'
+import * as appleTranslation from '../translation/apple.ts'
+import { translatorOf } from '../translation/translators.ts'
+import { writtenIn } from '../mail/languages.ts'
 import { writing } from '../ai/write.ts'
 import { t } from '../words.ts'
 import { failsWith, linesOf } from './shared.ts'
@@ -32,7 +35,7 @@ export type Summary = import('../api/mail.js').Summary
 export type Person = import('../api/mail.js').Person
 
 /** Routes for AI: settings, writing, summaries, translating, task suggestions, and asking the mail. */
-export function aiRoutes(app: import('../api/ai.js').App, { calendarOn, tried, withTaskMail }: import('./shared.ts').Context) {
+export function aiRoutes(app: import('../api/ai.js').App, { calendarOn, desktop, tried, withTaskMail }: import('./shared.ts').Context) {
   // Settings → AI: provider, key, model and what may be sent (ai.ts).
   app.put('/api/ai', (req, res) => res.json(ai.change(req.body)))
 
@@ -51,7 +54,11 @@ export function aiRoutes(app: import('../api/ai.js').App, { calendarOn, tried, w
     try {
       await work(stop.signal, say)
     } catch (error) {
-      if (!stop.signal.aborted) (log.warn(`ai: could not ${feature}`, { error }), say({ error: (error as Error).message }))
+      if (!stop.signal.aborted) {
+        const { message, download } = error as Error & { download?: string }
+        log.warn(`ai: could not ${feature}`, { error })
+        say({ error: message, ...(download && { download }) })
+      }
     }
     res.end()
   }
@@ -133,25 +140,35 @@ export function aiRoutes(app: import('../api/ai.js').App, { calendarOn, tried, w
     })
   })
 
-  // Translates a message into the language the user reads (⌘K → Translate this message): its own text without the quoted
-  // part (translate.ts).
-  app.post('/api/ai/translate', async (req, res) => {
-    const { item, subject = '', language = 'en' } = req.body ?? {}
+  // Translates a message into the language the user reads (⌘K → Translate this message, or the reader's offer): its own
+  // text without the quoted part, with Apple's translation (translation/apple.ts) or AI (translate.ts), as Settings →
+  // General picks.
+  app.post('/api/translate', async (req, res) => {
+    const { item, subject = '', language = 'en', from } = req.body ?? {}
     if (!item) return res.status(400).json({ error: t('There is no message to translate.') })
-    try {
-      ai.allow(String(item.accountId))
-    } catch (error) {
-      return refuse(res, error)
-    }
+    const apple = translatorOf(settings().translator, { apple: await appleTranslation.languages(), ai: ai.state().ready }) === 'apple'
+    if (!apple)
+      try {
+        ai.allow(String(item.accountId))
+      } catch (error) {
+        return refuse(res, error)
+      }
     await streamed(res, 'translate', async (signal, say) => {
       const text = await textOf(sourceOf(item.accountId), item, TRANSLATE_LIMIT)
       if (!text.trim()) return say({ error: t('This message has no text to translate.') })
-      for await (const part of ai.ask(
-        { ...translating({ text, subject, language }), feature: 'translate', quick: true },
-        signal,
-      ))
-        say({ text: part })
+      if (apple) return say({ text: await appleTranslation.translate(text, language, from ?? writtenIn(text)) })
+      for await (const part of ai.ask({ ...translating({ text, subject, language }), feature: 'translate', quick: true }, signal)) say({ text: part })
     })
+  })
+
+  app.post('/api/translate/download', async (req, res) => {
+    const { from, to } = req.body ?? {}
+    if (!from || !to) return res.status(400).json({ error: t('Say which languages to download.') })
+    try {
+      res.json({ installed: await appleTranslation.download(from, to, (await desktop?.frontWindow?.()) ?? null) })
+    } catch (error) {
+      res.status(500).json({ error: (error as Error).message })
+    }
   })
 
   // Suggests tasks from a conversation (⌘J → Suggest tasks) as [{ title, due }], for the user to accept or not (summary.ts).

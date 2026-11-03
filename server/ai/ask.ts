@@ -1,5 +1,5 @@
 import { tidied } from './said.ts'
-import { own } from './summary.ts'
+import { own } from '../mail/own.ts'
 import { languagesOf } from '../mail/languages.ts'
 
 export type Summary = import('../api/mail.js').Summary

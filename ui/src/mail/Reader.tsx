@@ -4,6 +4,9 @@ import { displayName, FEEDS, type Account, type EventDraft, type Invite, type Me
 import { useAsked } from '../useCalled'
 import { ConversationAsk } from '../ai/ConversationAsk'
 import { SuggestedTasks } from '../ai/SuggestedTasks'
+import type { Translatable, Translating } from '../ai/Translation'
+
+const UNTRANSLATABLE: Translatable = { by: 'ai', translates: () => false }
 import { Avatar } from '../components/Avatar'
 import { useAppearance } from './appearance'
 import { answeredBy, asTree, lanesOf } from './branches'
@@ -62,8 +65,11 @@ export type Props = {
   onLabel?: (path: string) => void
   /** Whether ⌘J asks AI about the conversation (Settings → AI is on and ready). */
   ai?: boolean
-  /** Whether ⌘K → Translate this message is available (AI ready); also for feed items. */
-  translate?: boolean
+  /** What translates mail, for ⌘K → Translate this message and the offer, also for feed items; nothing can when left out. */
+  translator?: Translatable
+  /** The languages whose mail isn't offered translated; `onUntranslated` adds one. */
+  untranslated?: string[]
+  onUntranslated: (language: string) => void
   /** Dictation settings, for ⌘D in the bar that asks about the conversation. */
   voice?: VoiceState
   control?: RefObject<ReaderControl | null>
@@ -122,7 +128,7 @@ export type Props = {
   onSuggested?: { make: (s: TaskSuggestion) => Promise<void>; edit: (s: TaskSuggestion) => void }
 }
 
-export function Reader({ thread, conversation, account, aliases = [], bodies, images, dismissed = [], trustedSenders = [], onDismiss, muted, labels = [], onLabel, ai = false, translate = false, voice, control, onLoaded, onReply, onDraft, onDiscard, sending, onQuickLook, onSaveAll, onFocused, onPerson, onPersonMenu, onUnsubscribe, onOpenLink, onOpenAs, opensBehind, onFindMail, onShowEvent, onAddEvent, onShowInvite, onInvite, onRemoveInvite, onAnsweredInvite, calendarVersion, safetyVersion, strip, onSuggested, startAt }: Props) {
+export function Reader({ thread, conversation, account, aliases = [], bodies, images, dismissed = [], trustedSenders = [], onDismiss, muted, labels = [], onLabel, ai = false, translator = UNTRANSLATABLE, untranslated = [], onUntranslated, voice, control, onLoaded, onReply, onDraft, onDiscard, sending, onQuickLook, onSaveAll, onFocused, onPerson, onPersonMenu, onUnsubscribe, onOpenLink, onOpenAs, opensBehind, onFindMail, onShowEvent, onAddEvent, onShowInvite, onInvite, onRemoveInvite, onAnsweredInvite, calendarVersion, safetyVersion, strip, onSuggested, startAt }: Props) {
   // The right-click menu of a feed item's title link.
   const [menu, setMenu] = useState<{ x: number; y: number; items: Command[] } | null>(null)
   const key = useKey()
@@ -158,6 +164,19 @@ export function Reader({ thread, conversation, account, aliases = [], bodies, im
   const [suggesting, setSuggesting] = useState(false)
   // Messages shown translated instead of in their own text, until Show original.
   const [translated, setTranslated] = useState(new Set<string>())
+  const showTranslated = (m: Summary) => {
+    setTranslated((ids) => new Set(ids).add(m.id))
+    setToggled((was) => new Map(was).set(m.id, true))
+    scrollTo.current = m.id
+  }
+  const translatingOf = (m: Summary): Translating => ({
+    shown: translated.has(m.id),
+    onOriginal: () => setTranslated((ids) => new Set([...ids].filter((id) => id !== m.id))),
+    onTranslate: () => showTranslated(m),
+    ...translator,
+    untranslated,
+    onUntranslated,
+  })
   // IDs of messages that came through a list; they offer Unsubscribe beside the sender once loaded.
   const [listed, setListed] = useState(new Set<string>())
   // Names of the mailing lists messages came through, by message ID, shown after the sender.
@@ -307,12 +326,7 @@ export function Reader({ thread, conversation, account, aliases = [], bodies, im
       else if (id === 'close-find' && finding.open) closeFind()
       else if (id === 'ai' && ai) setAsking((open) => !open)
       else if (id === 'ai-tasks' && ai && onSuggested) (setAsking(false), setSuggesting(true))
-      else if (id === 'translate' && translate && list[focused]) {
-        const m = list[focused]
-        setTranslated((ids) => new Set(ids).add(m.id))
-        setToggled((was) => new Map(was).set(m.id, true))
-        scrollTo.current = m.id
-      }
+      else if (id === 'translate' && translator.translates() && list[focused]) showTranslated(list[focused])
       // Space scrolls a page down, ⇧Space a page up.
       else if (id === 'page-down' || id === 'page-up') root.current?.parentElement?.scrollBy({ top: (id === 'page-up' ? -0.85 : 0.85) * root.current.parentElement.clientHeight, behavior: 'smooth' })
       else return false
@@ -554,8 +568,7 @@ export function Reader({ thread, conversation, account, aliases = [], bodies, im
                       dismissed={dismissed}
                       trustedSenders={trustedSenders}
                       onDismiss={onDismiss}
-                      translated={translated.has(m.id)}
-                      onOriginal={() => setTranslated((ids) => new Set([...ids].filter((id) => id !== m.id)))}
+                      translating={translatingOf(m)}
                       onShown={() => finding.open && setChanged((n) => n + 1)}
                       isOwn={own} onLoaded={loaded} onQuickLook={onQuickLook} onSaveAll={onSaveAll} onOpenLink={onOpenLink} onOpenAs={onOpenAs} opensBehind={opensBehind} onShowInvite={onShowInvite} onInvite={onInvite} onRemoveInvite={onRemoveInvite} onAnsweredInvite={onAnsweredInvite} calendarVersion={calendarVersion} onFindMail={onFindMail} onShowEvent={onShowEvent} onAddEvent={onAddEvent} onPerson={onPerson} onPersonMenu={onPersonMenu} />
                     {m.draft && !going && onDraft && (

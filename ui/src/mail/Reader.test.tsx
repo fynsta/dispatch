@@ -27,7 +27,7 @@ function open(messages: Summary[], { imagesFrom = [], ...props }: Partial<Compon
   for (const [id, body] of Object.entries(bodies)) server.bodies.set(id, body)
   prepare(server)
   const [thread] = threadsOf(messages.filter((m) => m.folder === 'INBOX'))
-  const actions = { onLoaded: vi.fn(), onTrust: vi.fn(), onReply: vi.fn() }
+  const actions = { onLoaded: vi.fn(), onTrust: vi.fn(), onReply: vi.fn(), onUntranslated: vi.fn() }
   function WithImages() {
     const images = useImages(imagesFrom, actions.onTrust)
     return <Reader thread={thread} conversation={null} account={me} bodies={bodyStore()} images={images} {...actions} {...props} />
@@ -1206,5 +1206,56 @@ describe('keys in HTML mail', () => {
     const text = frame().contentDocument!.getElementById('text')!
     text.dispatchEvent(new (frame().contentWindow as unknown as typeof globalThis).KeyboardEvent('keydown', { key: 'J', code: 'KeyJ', modifierCapsLock: true, bubbles: true }))
     expect(heard.map((e) => keyOf(e))).toEqual(['J'])
+  })
+})
+
+describe('a message in another language', () => {
+  const french = mail({ from: anna, seen: true, messageId: '<fr@test>' })
+  const said = 'Bonjour, merci pour ton message.'
+  const bodies = (language: string) => ({ '<fr@test>': { text: said, language } })
+  const translator = { by: 'apple' as const, translates: () => true }
+
+  it('offers to translate it, and translates it from its language', async () => {
+    const { server } = open([french], { translator }, bodies('fr'), (s) => s.on('POST translate', () => new Response(`${JSON.stringify({ text: 'Hello, thanks for your message.' })}\n`)))
+    fireEvent.click(await screen.findByRole('button', { name: 'Translate' }))
+    expect(await screen.findByText('Hello, thanks for your message.')).toBeInTheDocument()
+    expect(screen.getByText('Translated from French')).toBeInTheDocument()
+    expect(server.requests('POST translate')[0].body).toMatchObject({ language: 'en', from: 'fr' })
+  })
+
+  it.each([
+    ['translates it once its language is downloaded', true],
+    ['offers the download again when Apple’s prompt is cancelled', false],
+  ])('%s', async (_, agrees) => {
+    // A message of its own, as the one translated above is shown from what was kept.
+    const another = mail({ from: anna, seen: true, messageId: `<fr-${agrees}@test>` })
+    let downloaded = false
+    const answer = () => (downloaded ? { text: 'Hello, thanks for your message.' } : { error: 'This language isn’t downloaded for translating yet.', download: 'fr' })
+    const { server } = open([another], { translator }, { [`<fr-${agrees}@test>`]: { text: said, language: 'fr' } }, (s) => {
+      s.on('POST translate', () => new Response(`${JSON.stringify(answer())}\n`))
+      s.on('POST translate/download', () => ((downloaded = agrees), { installed: agrees }))
+    })
+    fireEvent.click(await screen.findByRole('button', { name: 'Translate' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Download French' }))
+    await waitFor(() => expect(server.requests('POST translate/download')[0]?.body).toEqual({ from: 'fr', to: 'en' }))
+    if (agrees) expect(await screen.findByText('Hello, thanks for your message.')).toBeInTheDocument()
+    else expect(await screen.findByRole('button', { name: 'Download French' })).toBeInTheDocument()
+    expect(server.requests('POST translate')).toHaveLength(agrees ? 2 : 1)
+  })
+
+  it('stops offering it for a language the reader turns off', async () => {
+    const { onUntranslated } = open([french], { translator }, bodies('fr'))
+    fireEvent.click(await screen.findByRole('button', { name: 'Never for French' }))
+    expect(onUntranslated).toHaveBeenCalledWith('fr')
+  })
+
+  it.each([
+    ['the language read', { translator }, 'en-GB'],
+    ['a language turned off', { translator, untranslated: ['fr'] }, 'fr'],
+    ['a language nothing here translates', { translator: { by: 'apple' as const, translates: (from?: string) => from !== 'fr' } }, 'fr'],
+  ])('offers nothing for %s', async (_, props, language) => {
+    open([french], props, bodies(language))
+    await screen.findByText(said)
+    expect(screen.queryByText(/Written in/)).toBeNull()
   })
 })

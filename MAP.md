@@ -46,8 +46,9 @@ Server and UI have a folder per area, under `server/` and `ui/src/`:
   that booked an event, which the event shows as `MailCard` (`ui/src/components/`), as a task shows its mail; which
   message booked which event is kept once found, in `calendar/links.ts`, with a stay's times to check in and out, which
   the views draw as well (`withStayTimes` in `ui/src/calendar/calendar.ts`).
-  `languages.ts` detects the mail's languages and selects the fallback patterns in `vocabulary.ts`; `dates.ts` supplies
-  locale month names. `quoting.ts` shares quote boundaries between the reader, drafts and AI; `forwarded.ts` finds the mail a forward passes on and its header, which the reader shows as a card (`ui/src/mail/forwards.tsx`); `mime.ts` reads raw headers and parts, for import,
+  `languages.ts` detects the mail's languages, and the one a message is written in for the reader to offer it translated,
+  and selects the fallback patterns in `vocabulary.ts`; `dates.ts` supplies locale month names. `quoting.ts` shares quote
+  boundaries between the reader, drafts and AI, and `own.ts` gives what a message says itself, without its quote; `forwarded.ts` finds the mail a forward passes on and its header, which the reader shows as a card (`ui/src/mail/forwards.tsx`); `mime.ts` reads raw headers and parts, for import,
   lists and signing alike; `addresses.ts` what an
   address is and what it says (its domain, no-reply, free mail), for the server and every field in the window that takes
   one; `foldernames.ts` what folders are called (by role, Exchange's own) and may be called, for both sides.
@@ -130,7 +131,9 @@ The rest of the top of `server/`, by what it is for:
 - `cli.ts`: the `dispatch` command for terminals and scripts, one script that asks the server the routes the window and
   Shortcuts use, run by Node or by the app (`Dispatch --cli`); `desktop/cli.ts` puts it on the user's PATH from Help, and
   `desktop/connections.ts` writes where the server is, to cli.json and shortcuts.json.
-- On the Mac: `handoff.ts` (Handoff), `spotlight.ts` (mail in Spotlight), `shortcuts.ts` (what Shortcuts actions
+- On the Mac: `helper.ts` runs the Swift helpers in `native/` that reach the Mac's own services (Reminders, the
+  Keychain, Spotlight, translating); `translation/` is Apple's translation (`apple.ts`) and which translator is used
+  (`translators.ts`, shared with the window); `handoff.ts` (Handoff), `spotlight.ts` (mail in Spotlight), `shortcuts.ts` (what Shortcuts actions
   read), `reminding.ts` (events' reminders), `notifications.ts` and `notified.ts` (which mail notifies, and taking
   those notifications back), `tones.ts` (their sounds, made by `scripts/tones.mjs` into `ui/public/sounds`), `updates.ts` (updating on Windows and Linux), `report.ts` (Report a Bug).
 - What every area uses: `words.ts` (the server's own text, with `system.ts` for "this Mac"), `colors.ts` (the colors

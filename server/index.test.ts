@@ -21,6 +21,7 @@ import * as booking from './calendar/booking.ts'
 import * as calendars from './calendar/calendars.ts'
 import * as tasks from './tasks/tasks.ts'
 import { remindersFile } from '../test/fake-reminders.ts'
+import { translateFile } from '../test/fake-translate.ts'
 import { mapsLink } from './calendar/maps.ts'
 import * as feeds from './feeds/feeds.ts'
 import * as keptHere from './mail/kept.ts'
@@ -1690,8 +1691,9 @@ describe('counts, people and settings', () => {
   })
 
   it('reads and merges settings', async () => {
-    // The calendar, Tasks and People are on until turned off; AI is off until turned on; dictation is on, and needs an engine picked.
-    const on = { feeds: false, calendar: true, tasks: true, people: true, ai: { on: false, provider: null, model: null, quick: null, url: null, style: '', left: [], key: null, ready: false, resolved: { model: null, quick: null }, usage: { input: 0, output: 0, cost: 0, priced: true, models: [] } }, voice: expect.objectContaining({ on: true, engine: null, needs: 'choice', languages: ['en', 'de'] }) }
+    // The calendar, Tasks and People are on until turned off; AI is off until turned on; dictation is on, and needs an engine
+    // picked; Apple's translation isn't here.
+    const on = { appleTranslates: [], feeds: false, calendar: true, tasks: true, people: true, ai: { on: false, provider: null, model: null, quick: null, url: null, style: '', left: [], key: null, ready: false, resolved: { model: null, quick: null }, usage: { input: 0, output: 0, cost: 0, priced: true, models: [] } }, voice: expect.objectContaining({ on: true, engine: null, needs: 'choice', languages: ['en', 'de'] }) }
     expect((await api('settings')).body).toEqual(on)
     expect((await api('settings', { imagesFrom: ['a@example.com'] })).body).toEqual({ imagesFrom: ['a@example.com'], ...on })
     expect((await api('settings', { snippets: [{ name: 'hi', text: 'Hello' }] })).body).toEqual({ imagesFrom: ['a@example.com'], snippets: [{ name: 'hi', text: 'Hello' }], ...on })
@@ -3096,7 +3098,7 @@ describe('AI', () => {
       await mailFrom('Anna <anna@example.com>', 'Passt dir 13 Uhr?\r\n\r\nOn Mon, Me wrote:\r\n> Lunch on Friday?'),
     )
     const item = { accountId: me.id, folder: 'INBOX', uid: 7 }
-    expect(textIn(await streamOf('ai/translate', { item, subject: 'Mittag', language: 'en' }))).toBe(
+    expect(textIn(await streamOf('translate', { item, subject: 'Mittag', language: 'en' }))).toBe(
       'Does 1pm work for you?',
     )
     expect(mail.message).toHaveBeenCalledWith(expect.objectContaining({ id: me.id }), 'INBOX', 7, { peek: true })
@@ -3107,10 +3109,33 @@ describe('AI', () => {
     expect(request.body.messages[1].content).not.toContain('Lunch on Friday?')
 
     mail.message.mockResolvedValue(await mailFrom('Anna <anna@example.com>', ''))
-    expect(await streamOf('ai/translate', { item, language: 'en' })).toEqual([
+    expect(await streamOf('translate', { item, language: 'en' })).toEqual([
       { error: 'This message has no text to translate.' },
     ])
-    expect(await streamOf('ai/translate', { language: 'en' })).toMatchObject({ status: 400 })
+    expect(await streamOf('translate', { language: 'en' })).toMatchObject({ status: 400 })
+  })
+
+  it('translates with Apple’s translation where it is, from the message’s language, unless Settings → General picks AI', async () => {
+    const me = account('me@example.com', { name: 'Me' })
+    const file = translateFile(join(mkdtempSync(join(tmpdir(), 'dispatch-translate-')), 'translate.json'), { missing: ['ja'], replies: [{ when: 'Passt dir', text: 'Does 1pm suit you?' }] })
+    vi.stubEnv('DISPATCH_TRANSLATE_HELPER', join(import.meta.dirname, '..', 'test', 'fake-translate.ts'))
+    vi.stubEnv('DISPATCH_FAKE_TRANSLATE', file)
+    mail.message.mockResolvedValue(await mailFrom('Anna <anna@example.com>', 'Passt dir 13 Uhr?\r\n\r\nOn Mon, Me wrote:\r\n> Lunch on Friday?'))
+    const item = { accountId: me.id, folder: 'INBOX', uid: 7 }
+    expect((await api('settings')).body.appleTranslates).toEqual(['de', 'en', 'fr', 'ja'])
+    expect(textIn(await streamOf('translate', { item, language: 'en', from: 'de' }))).toBe('Does 1pm suit you?')
+    expect(await streamOf('translate', { item, language: 'en', from: 'ja' })).toEqual([{ error: 'This language isn’t downloaded for translating yet.', download: 'ja' }])
+    expect(await streamOf('translate', { item, language: 'en', from: 'el' })).toEqual([{ error: 'Apple’s translation can’t translate this message.' }])
+
+    // Apple's prompt asks to download it: cancelled, it stays missing; agreed to, it translates.
+    writeFileSync(file, JSON.stringify({ ...JSON.parse(readFileSync(file, 'utf8')), cancels: true }))
+    expect((await api('translate/download', { from: 'ja', to: 'en' })).body).toEqual({ installed: false })
+    writeFileSync(file, JSON.stringify({ ...JSON.parse(readFileSync(file, 'utf8')), cancels: false }))
+    expect((await api('translate/download', { from: 'ja', to: 'en' })).body).toEqual({ installed: true })
+    expect(textIn(await streamOf('translate', { item, language: 'en', from: 'ja' }))).toBe('Does 1pm suit you?')
+
+    await api('settings', { translator: 'ai' })
+    expect(await streamOf('translate', { item, language: 'en', from: 'de' })).toMatchObject({ status: 409 })
   })
 
   it('answers a question from the mail its searches find, naming each message it read', async () => {

@@ -1,0 +1,31 @@
+{
+  "account": {
+    "name": "Mila Krause",
+    "email": "mila@test.local"
+  },
+  "signature": "Mila Krause",
+  "translate": {
+    "missing": ["de"],
+    "replies": [
+      {
+        "when": "Mietvertrag",
+        "text": "Dear Mr. Krause,\n\nYour rental agreement for the apartment at Lindenweg 7 runs until March 31, 2027. If you would like to extend it, please let us know by December 31.\n\nIn addition, we would like to renew the windows in the stairwell in the week of November 17. Please make sure that the caretaker can then get into your basement compartment.\n\nYours sincerely\nHausverwaltung Main"
+      }
+    ]
+  },
+  "messages": [
+    {
+      "from": "Lena Vogel <lena@test.local>",
+      "subject": "Team offsite in May",
+      "text": "Hi Mila,\n\nwhich week works for you for the offsite?\n\nLena",
+      "seen": true,
+      "minutesAgo": 3000
+    },
+    {
+      "from": "Hausverwaltung Main <info@hv-main.test.local>",
+      "subject": "Ihr Mietvertrag: Verlängerung",
+      "text": "Sehr geehrter Herr Krause,\n\nIhr Mietvertrag für die Wohnung Lindenweg 7 läuft bis zum 31. März 2027. Wenn Sie ihn verlängern möchten, geben Sie uns bitte bis zum 31. Dezember Bescheid.\n\nAußerdem möchten wir in der Woche ab dem 17. November die Fenster im Treppenhaus erneuern. Bitte sorgen Sie dafür, dass der Hausmeister dann in Ihr Kellerabteil kann.\n\nMit freundlichen Grüßen\nHausverwaltung Main",
+      "minutesAgo": 40
+    }
+  ]
+}

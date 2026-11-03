@@ -141,6 +141,11 @@ export default {
   'Address books': 'Adressbücher',
   Blocked: 'Blockiert',
   Unblock: 'Freigeben',
+  'Not offered to translate': 'Nicht zum Übersetzen angeboten',
+  'Translate with': 'Übersetzen mit',
+  Apple: 'Apple',
+  'Set up AI in Settings → AI to translate with it.': 'Richte KI unter Einstellungen → KI ein, um damit zu übersetzen.',
+  'Offer again': 'Wieder anbieten',
   'Their mail goes to Spam; on Gmail, to Trash.': 'Ihre E-Mails landen im Spam, bei Gmail im Papierkorb.',
   'No keyring is running, so anyone who can read your files can use your passwords and keys. Install GNOME Keyring or KWallet, then restart Dispatch.':
     'Es läuft kein Schlüsselbund, deshalb kann jeder, der deine Dateien lesen kann, deine Passwörter und Schlüssel nutzen. Installiere GNOME Keyring oder KWallet und starte Dispatch neu.',

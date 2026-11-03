@@ -82,6 +82,9 @@ npx vite build --logLevel error
 # Apple's Reminders as the stand-in keeps them (reminders.mjs), never the user's own.
 node scripts/demo/reminders.mjs "$seed" "$work/reminders.json"
 export DISPATCH_REMINDERS_HELPER=$PWD/test/fake-reminders.ts DISPATCH_FAKE_REMINDERS=$work/reminders.json
+# Apple's translation as the stand-in answers it (translate.mjs), never this Mac's.
+node scripts/demo/translate.mjs "$seed" "$work/translate.json"
+export DISPATCH_TRANSLATE_HELPER=$PWD/test/fake-translate.ts DISPATCH_FAKE_TRANSLATE=$work/translate.json
 
 if [[ -n $seed ]] && grep -q '"server": *true' "$seed"; then
   echo "Starting a Dispatch server on $serverport…"

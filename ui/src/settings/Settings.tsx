@@ -7,7 +7,7 @@ import { ExportMail } from './ExportMail'
 import { PgpSettings } from './PgpKey'
 import { Choice, Hint, PictureChoice, Switch } from '../components/Controls'
 import { Dialog } from '../components/Dialog'
-import { LANGUAGES, phrase, t, tn, tx } from '../i18n'
+import { LANGUAGES, languageName, phrase, t, tn, tx } from '../i18n'
 import { composingKey, shown, titled, useKey } from '../keys'
 import { rank } from '../meaning'
 import { ConversationLayout, Listing, OpenMail } from './Schematics'
@@ -62,6 +62,8 @@ const SECTIONS = GROUPS.flatMap((g) => g.sections)
  */
 const INDEX: { label: string; section: Section; also?: string }[] = [
   { label: phrase('Language'), section: 'general', also: 'english german deutsch' },
+  { label: phrase('Translate with'), section: 'general', also: 'translate translation apple ai on device' },
+  { label: phrase('Not offered to translate'), section: 'general', also: 'translate translation languages read' },
   { label: phrase('Mail links'), section: 'general', also: 'default mail app mailto' },
   { label: phrase('Open Dispatch when you log in'), section: 'general', also: 'login startup autostart' },
   { label: phrase('Update Dispatch automatically'), section: 'general', also: 'version check for updates' },
@@ -338,6 +340,25 @@ export function GeneralSettings({
         value={settings.language ?? 'system'}
         options={[['system', t('System')] as ['system', string], ...LANGUAGES]}
         onChange={(language) => onSave({ language })}
+      />
+
+      {Boolean(settings.appleTranslates?.length) && (
+        <>
+          <Choice
+            label={t('Translate with')}
+            value={settings.translator ?? 'apple'}
+            options={[['apple', t('Apple')], ['ai', t('AI')]]}
+            onChange={(translator) => onSave({ translator })}
+          />
+          {settings.translator === 'ai' && !settings.ai?.ready && <Hint>{t('Set up AI in Settings → AI to translate with it.')}</Hint>}
+        </>
+      )}
+
+      <SetAside
+        label={t('Not offered to translate')}
+        items={(settings.untranslated ?? []).map((tag) => [tag, languageName(tag)])}
+        undo={t('Offer again')}
+        onUndo={(tag) => onSave({ untranslated: settings.untranslated?.filter((one) => one !== tag) })}
       />
 
       {mailApp && (
@@ -747,21 +768,30 @@ export function ViewSettings({ settings, onSave, onFeeds }: { settings: Settings
 /** Lists blocked addresses with an Unblock button; renders nothing when none are blocked. */
 export function Blocked({ settings, onUnblock }: { settings: Settings; onUnblock: (address: string) => void }) {
   const blocked = Object.keys(settings.blocked ?? {}).sort()
-  if (!blocked.length) return null
+  return (
+    <SetAside label={t('Blocked')} items={blocked.map((address) => [address, address])} undo={t('Unblock')} onUndo={onUnblock}>
+      <Hint>{t('Their mail goes to Spam; on Gmail, to Trash.')}</Hint>
+    </SetAside>
+  )
+}
+
+/** What the user has set aside, such as blocked senders, as `[key, name]` rows, each with a button that takes it back; nothing when there is none. */
+function SetAside({ label, items, undo, onUndo, children }: { label: string; items: [string, string][]; undo: string; onUndo: (key: string) => void; children?: ReactNode }) {
+  if (!items.length) return null
   return (
     <div className="stacked">
-      <span>{t('Blocked')}</span>
-      <ul className="blocked">
-        {blocked.map((address) => (
-          <li key={address}>
-            <span>{address}</span>
-            <button className="ghost" onClick={() => onUnblock(address)}>
-              {t('Unblock')}
+      <span>{label}</span>
+      <ul className="set-aside">
+        {items.map(([key, name]) => (
+          <li key={key}>
+            <span>{name}</span>
+            <button className="ghost" onClick={() => onUndo(key)}>
+              {undo}
             </button>
           </li>
         ))}
       </ul>
-      <Hint>{t('Their mail goes to Spam; on Gmail, to Trash.')}</Hint>
+      {children}
     </div>
   )
 }

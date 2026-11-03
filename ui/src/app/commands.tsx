@@ -3,6 +3,7 @@ import { accountName, FEEDS, mboxUrl, type ListOrder, type Summary } from '../ap
 import { withWords } from '../commandWords'
 import { named, type Command } from '../components/Palette'
 import { TOURS } from '../components/Tour'
+import { translatableOf } from '../ai/Translation'
 import { t, tn } from '../i18n'
 import { copyCode } from '../mail/Code'
 import { folderName, hasRole, roleName } from '../mail/folders'
@@ -236,14 +237,11 @@ function feedAndAiCommands(scope: AppScope): Command[] {
     // With AI off, only "Turn on AI" is listed (below).
     ...(settings.ai?.ready
       ? openThread && !isFeed(openThread)
-        ? [
-            { id: 'ai', label: t('Summarize this conversation'), group: t('Actions'), keys: k('ai'), run: () => reader.current?.act('ai') },
-            { id: 'translate', label: t('Translate this message'), group: t('Actions'), run: () => reader.current?.act('translate') },
-          ]
-        : [
-            ...(openThread ? [{ id: 'translate', label: t('Translate this item'), group: t('Actions'), run: () => reader.current?.act('translate') }] : []),
-            { id: 'ai', label: t('Ask your mail'), group: t('Actions'), keys: k('ai'), run: () => setOverlay({ name: 'ask' }) },
-          ]
+        ? [{ id: 'ai', label: t('Summarize this conversation'), group: t('Actions'), keys: k('ai'), run: () => reader.current?.act('ai') }]
+        : [{ id: 'ai', label: t('Ask your mail'), group: t('Actions'), keys: k('ai'), run: () => setOverlay({ name: 'ask' }) }]
+      : []),
+    ...(openThread && translatableOf(settings).translates()
+      ? [{ id: 'translate', label: isFeed(openThread) ? t('Translate this item') : t('Translate this message'), group: t('Actions'), run: () => reader.current?.act('translate') }]
       : []),
     settings.ai?.on
       ? { id: 'ai-settings', label: t('AI settings'), group: t('Settings'), run: () => openSettings('ai') }

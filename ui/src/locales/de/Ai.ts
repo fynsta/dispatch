@@ -90,6 +90,16 @@ export default {
   // A message translated.
   'Translating into {language}…': 'Übersetzt auf {language} …',
   'Translated into {language}': 'Auf {language} übersetzt',
+  'Translating from {language}…': 'Übersetzung aus {language} …',
+  'Translated from {language}': 'Übersetzt aus {language}',
   'Show original': 'Original anzeigen',
+  'Download {language}': '{language} laden',
+  'Downloading {language}…': '{language} wird geladen …',
+  'Try again': 'Erneut versuchen',
+  // A message in another language, offered translated.
+  'Written in {language}': 'Auf {language} geschrieben',
+  Translate: 'Übersetzen',
+  'Never for {language}': 'Nie für {language}',
+  'Don’t offer to translate {language} again': '{language} nicht mehr zum Übersetzen anbieten',
   'Tidying up what you dictated': 'Räumt auf, was du diktiert hast',
 } satisfies Record<string, string>

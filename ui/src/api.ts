@@ -187,7 +187,7 @@ async function eachLine<L>(response: Response, signal: AbortSignal, onLine: (lin
  */
 export async function apiStream<K extends Streams>(route: K, body: Body<K>, signal: AbortSignal, onText: (text: string, part: Lines<K>) => void): Promise<void> {
   await eachLine<StreamPart>(await request(route, address(route), { json: body, signal }), signal, (part) => {
-    if (part.error) throw new Error(part.error)
+    if (part.error) throw Object.assign(new Error(part.error), { part })
     onText(part.text ?? '', part as Lines<K>)
   })
 }

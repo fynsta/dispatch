@@ -220,13 +220,13 @@
   text-decoration: underline;
 }
 
-.blocked {
+.set-aside {
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.blocked li {
+.set-aside li {
   display: flex;
   align-items: center;
   justify-content: space-between;

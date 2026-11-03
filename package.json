@@ -20,7 +20,7 @@
     "package:share": "scripts/share-mac.sh",
     "package:share:linux": "scripts/share-ci.sh linux",
     "package:share:windows": "scripts/share-ci.sh windows",
-    "helper": "mkdir -p dist/helper && swiftc -O -target \"$(uname -m)-apple-macos12\" native/reminders.swift -o dist/helper/dispatch-reminders && swiftc -O -target \"$(uname -m)-apple-macos12\" native/keychain.swift -o dist/helper/dispatch-keychain && swiftc -O -D TESTING -target \"$(uname -m)-apple-macos12\" native/keychain.swift -o dist/helper/dispatch-keychain-test && swiftc -O -target \"$(uname -m)-apple-macos13\" native/spotlight.swift -o dist/helper/dispatch-spotlight",
+    "helper": "mkdir -p dist/helper && swiftc -O -target \"$(uname -m)-apple-macos12\" native/reminders.swift -o dist/helper/dispatch-reminders && swiftc -O -target \"$(uname -m)-apple-macos12\" native/keychain.swift -o dist/helper/dispatch-keychain && swiftc -O -D TESTING -target \"$(uname -m)-apple-macos12\" native/keychain.swift -o dist/helper/dispatch-keychain-test && swiftc -O -target \"$(uname -m)-apple-macos13\" native/spotlight.swift -o dist/helper/dispatch-spotlight && swiftc -O -parse-as-library -target \"$(uname -m)-apple-macos12\" -Xlinker -weak_framework -Xlinker Translation native/translate.swift -o dist/helper/dispatch-translate",
     "package:windows": "vite build && electron-builder --win --publish never",
     "package:linux": "vite build && electron-builder --linux --publish never",
     "test": "node scripts/test.mjs",

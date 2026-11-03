@@ -24,3 +24,8 @@
 .strip .link:hover {
   text-decoration: underline;
 }
+
+/* A translation that couldn't be made says why in the strip that would say it was. */
+.strip.translation-note.failed > span {
+  color: var(--danger);
+}

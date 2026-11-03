@@ -68,7 +68,7 @@ async ({ sleep, $, say, press, keydown, click, network }) => {
   await until('Settings', section)
   await click(section())
   await sleep(1200)
-  seen.push(`blocked: ${[...document.querySelectorAll('.blocked li')].map((l) => l.textContent).join(', ')}`)
+  seen.push(`blocked: ${[...document.querySelectorAll('.set-aside li')].map((l) => l.textContent).join(', ')}`)
   await sleep(1500)
   await say('')
   seen.push(`toasts: ${[...toasts].join(' | ')}`)

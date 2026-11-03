@@ -33,6 +33,8 @@ export type Abilities = {
   // 'granted', 'denied', 'restricted' or 'not-determined'.
   microphone?: () => Promise<string>
   microphoneSettings?: (what: 'microphone' | 'recognition') => unknown
+  // Where Dispatch's front window is on the screen, in points from the top left of the main display; null with none open.
+  frontWindow?: () => Answer<{ x: number; y: number; width: number; height: number } | null>
   // The message the front window is reading, for Handoff, or null for none.
   reading?: (activity: { messageId: string; account: string; webpage: string | null } | null) => unknown
 }

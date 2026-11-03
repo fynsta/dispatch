@@ -14,6 +14,7 @@ import { PersonFoot, PersonInPeople } from '../people/PersonInPeople'
 import { msOf } from '../calendar/calendar'
 import { ZonesProvider } from '../calendar/zones'
 import { Reader } from '../mail/Reader'
+import { translatableOf } from '../ai/Translation'
 import { Rail } from '../components/Rail'
 import { Sash } from '../components/Sash'
 import { HeadSlot, SectionHead, SectionHeads } from '../components/SectionHead'
@@ -339,7 +340,7 @@ function besidePane(scope: AppLayoutScope) {
 /** The main pane: the open conversation, the calendar, Tasks or People, or else the list. */
 function mainPane(scope: AppLayoutScope) {
   const { calendar, tasks, people } = scope
-  const { settings, desktop, identities, bodies, k } = scope.data
+  const { settings, saveSettings, desktop, identities, bodies, k } = scope.data
   const { openSettings } = scope.screen
   const { openThread, openConversation } = scope.list
   const { reply, shownConversation, outgoingOf, editDraft } = scope.composer
@@ -400,7 +401,9 @@ function mainPane(scope: AppLayoutScope) {
               labels={shownLabels(openThread.accountId, labelsOn(openConversation ?? openThread.messages))}
               onLabel={(path) => showLabel(openThread.accountId, path)}
               ai={settings.ai?.ready === true && !isFeed(openThread)}
-              translate={settings.ai?.ready === true}
+              translator={translatableOf(settings)}
+              untranslated={settings.untranslated}
+              onUntranslated={(language) => saveSettings({ untranslated: [...new Set([...(settings.untranslated ?? []), language])] })}
               voice={settings.voice}
               control={reader}
               // Bodies are fetched without marking the message read; it is marked read when shown, later or never per Settings → General.

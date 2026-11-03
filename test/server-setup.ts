@@ -10,6 +10,8 @@ process.env.DISPATCH_SPEECH_HELPER ??= 'none'
 process.env.DISPATCH_WHISPER ??= 'none'
 // Nor does mail go into this Mac's Spotlight, unless a test gives a stand-in (test/fake-spotlight.ts).
 process.env.DISPATCH_SPOTLIGHT_HELPER ??= 'none'
+// Nor is mail translated by this Mac's Apple translation, unless a test gives a stand-in (test/fake-translate.ts).
+process.env.DISPATCH_TRANSLATE_HELPER ??= 'none'
 // Booking takes the test servers' example.com, which takes no mail out there (booking.ts `takesMail`).
 process.env.DISPATCH_MAIL_DNS ??= 'none'
 

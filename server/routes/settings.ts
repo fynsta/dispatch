@@ -7,6 +7,7 @@ import * as identities from '../accounts/identities.ts'
 import * as log from '../log.ts'
 import { FEEDS, feedsOn } from '../mail/sources.ts'
 import * as spotlight from '../spotlight.ts'
+import * as appleTranslation from '../translation/apple.ts'
 import * as sync from '../mail/sync.ts'
 import { exportSettings, importSettings, PORTABLE } from '../settings-file.ts'
 import * as voice from '../voice/voice.ts'
@@ -17,8 +18,9 @@ export function settingsRoutes(app: import('../api/settings.js').App, { broadcas
   // `feeds` is feedsOn(), which also covers it never having been set.
   // `calendar`, `tasks` and `people` are on unless turned off.
   // `ai` is Settings → AI from ai.ts, without the key.
-  const shownSettings = () => ({ ...settings(), feeds: feedsOn(), calendar: settings().calendar !== false, tasks: settings().tasks !== false, people: settings().people !== false, ai: ai.state(), voice: voice.state() })
-  app.get('/api/settings', (req, res) => res.json(shownSettings()))
+  // `appleTranslates` is the languages Apple's translation has on this Mac.
+  const shownSettings = async () => ({ ...settings(), feeds: feedsOn(), calendar: settings().calendar !== false, tasks: settings().tasks !== false, people: settings().people !== false, ai: ai.state(), voice: voice.state(), appleTranslates: await appleTranslation.languages() })
+  app.get('/api/settings', async (req, res) => res.json(await shownSettings()))
 
   /** Applies the side effects of the settings in `changes`, once saved. */
   function settingsChanged(changes: Partial<import('../api/settings.js').Settings>) {
@@ -52,17 +54,17 @@ export function settingsRoutes(app: import('../api/settings.js').App, { broadcas
     const followed = opml ? await feeds.importOpml(opml) : null
     if (followed?.added) broadcast({ type: 'mail', accountId: FEEDS })
     log.info('settings: imported a settings file', { settings: result.settings, templates: result.templates, missing: result.missing.length, feeds: followed?.added ?? 0 })
-    res.json({ ...result, feeds: followed?.added ?? 0, shown: shownSettings() })
+    res.json({ ...result, feeds: followed?.added ?? 0, shown: await shownSettings() })
   })
 
   // Changed signatures are also pushed to Gmail; one Gmail refuses stays in Dispatch and the UI is told why.
-  app.post('/api/settings', (req, res) => {
+  app.post('/api/settings', async (req, res) => {
     const before = settings().signatures
     // Settings → AI is changed through /api/ai, which keeps the key separate.
-    const { ai: _, ...changes } = req.body
+    const { ai: _, appleTranslates: __, ...changes } = req.body
     updateSettings(changes)
     settingsChanged(req.body)
-    res.json(shownSettings())
+    res.json(await shownSettings())
     if (!req.body.signatures) return
     for (const account of listAccounts().filter((candidate) => candidate.kind === 'google')) {
       identities.pushSignatures(account, before, req.body.signatures).then((result) => {

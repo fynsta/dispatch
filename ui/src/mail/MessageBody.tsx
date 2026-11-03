@@ -1,7 +1,7 @@
 import { ArrowUpRight, BadgeCheck, Download, Ellipsis, Eye, FileLock, Globe, ImageOff, Lock, Moon, Paperclip, ShieldAlert, ShieldCheck, Sun } from 'lucide-react'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { attachmentUrl, feedPageIconUrl, type Message, type Person, type Security, type Summary } from '../api'
-import { Translation } from '../ai/Translation'
+import { TranslateOffer, Translation, type Translating } from '../ai/Translation'
 import { useAppearance, useDarkScheme } from './appearance'
 import type { Bodies } from './bodies'
 import { Ask } from '../components/Confirm'
@@ -72,8 +72,7 @@ export function MessageBody({
   dismissed,
   trustedSenders,
   onDismiss,
-  translated,
-  onOriginal,
+  translating,
   isOwn,
   onLoaded,
   onQuickLook,
@@ -100,9 +99,7 @@ export function MessageBody({
   dismissed: string[]
   trustedSenders: string[]
   onDismiss: Props['onDismiss']
-  /** Whether the message is shown translated; `onOriginal` switches back to the original. */
-  translated: boolean
-  onOriginal: () => void
+  translating: Translating
   isOwn: (p: Person) => boolean
   onLoaded: Props['onLoaded']
   onQuickLook: Props['onQuickLook']
@@ -362,8 +359,9 @@ export function MessageBody({
           </Strip>
         )
       )}
-      {translated ? (
-        <Translation summary={summary} onOriginal={onOriginal}>
+      {!translating.shown && !summary.draft && !isOwn(message.from) && <TranslateOffer language={message.language} translating={translating} />}
+      {translating.shown ? (
+        <Translation summary={summary} from={message.language} by={translating.by} onOriginal={translating.onOriginal}>
           {linkify}
         </Translation>
       ) : html ? (
@@ -392,7 +390,7 @@ export function MessageBody({
           <ForwardedText text={(!whole && trimmed) || message.text} subject={message.subject} own={isOwn} onPerson={onPerson} onPersonMenu={onPersonMenu} />
         </div>
       )}
-      {trimmed && !translated && (
+      {trimmed && !translating.shown && (
         <button className="trimmed" title={whole ? t('Hide quoted text') : t('Show quoted text')} aria-label={whole ? t('Hide quoted text') : t('Show quoted text')} aria-expanded={whole} onClick={() => setWhole(!whole)}>
           <Ellipsis size={16} />
         </button>

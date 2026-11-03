@@ -159,6 +159,9 @@ To show your change:
    each `{ title, folder, items: [{ title, text or html, author, minutesAgo, seen, starred }] }`; `feedFolders` adds empty folders).
    `reminders` is what Apple's Reminders hold, `{ access, lists: [{ name, color, reminders: [{ title, day, at, repeat, important, done }] }] }`:
    every demo answers Reminders from a stand-in (`test/fake-reminders.ts`), never the user's own (`reminders.ts`).
+   `translate` is what Apple's translation answers, `{ languages, missing, replies: [{ when, text }], cancels }`, from a
+   stand-in too (`test/fake-translate.ts`), never this Mac's; Download takes a language off `missing` as Apple's prompt
+   would, unless `cancels` (`translate.seed.json`, `translate-download.seed.json`).
    `voice` dictates through a stand-in for Whisper that hears each `speak()` as the next of its `phrases`
    (`dictation.seed.json`); film it with `SPEED=1`, as the audio keeps real time.
    `shared` makes folders other users share with the account, each `{ owner, folder, rights, messages }` (`shared-folders.seed.json`).

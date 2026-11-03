@@ -34,7 +34,8 @@ export type AiCatalog = { models: string[]; names: Record<string, string>; famil
 /** A source of an Ask answer: a message or a calendar event, with the search that found it. */
 export type Found = { summary: Summary; query: string } | { event: Occurrence; query: string }
 /** One streamed line from the AI routes: model text, or other parts such as Ask's sources. */
-export type StreamPart = { text?: string; error?: string; kept?: boolean; queries?: string[]; followed?: string[]; sources?: Found[] }
+/** `download`, with an error: the language to download for Apple's translation first. */
+export type StreamPart = { text?: string; error?: string; download?: string; kept?: boolean; queries?: string[]; followed?: string[]; sources?: Found[] }
 /** A task the AI suggests from a conversation: its title and due day or instant (null for none). */
 export type TaskSuggestion = { title: string; due: string | null }
 
@@ -65,8 +66,8 @@ export type WriteRequest = {
 }
 /** Summarize a conversation, or with `question` answer a question about it, given the earlier exchange in `before`. */
 export type SummaryRequest = Conversation & { question?: string; before?: { question: string; answer: string }[] }
-/** A message to translate into `language` (a tag such as 'de'). */
-export type TranslateRequest = { item: Summary; subject?: string; language?: string }
+/** A message to translate into `language` (a tag such as 'de'), from `from` where its language is known. */
+export type TranslateRequest = { item: Summary; subject?: string; language?: string; from?: string }
 export type AskRequest = { question: string }
 
 export type Routes = {
@@ -75,7 +76,10 @@ export type Routes = {
   // The routes that stream the model's output answer with JSON lines, read by apiStream.
   'POST /api/ai/write': { body: WriteRequest; answer: Elsewhere; lines: StreamPart }
   'POST /api/ai/summary': { body: SummaryRequest; answer: Elsewhere; lines: StreamPart }
-  'POST /api/ai/translate': { body: TranslateRequest; answer: Elsewhere; lines: StreamPart }
+  // With Apple's translation or AI, as Settings → General picks.
+  'POST /api/translate': { body: TranslateRequest; answer: Elsewhere; lines: StreamPart }
+  // Asks to download what Apple's translation needs, with Apple's prompt over Dispatch; `installed` is false when cancelled.
+  'POST /api/translate/download': { body: { from: string; to: string }; answer: { installed: boolean } }
   'POST /api/ai/tasks': { body: Conversation; answer: { suggestions: TaskSuggestion[] } }
   'POST /api/ai/ask': { body: AskRequest; answer: Elsewhere; lines: StreamPart }
   // Search in plain words: the resulting query, and whether the model (`ai`) or the local word reader (`words`) made it.

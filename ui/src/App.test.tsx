@@ -1349,7 +1349,7 @@ describe('AI', () => {
   it('translates the message read in place of its text, until Show original', async () => {
     const server = ready(inbox())
     await start(server)
-    server.on('POST ai/translate', () => lines({ text: 'Does 1pm ' }, { text: 'work for you?' }))
+    server.on('POST translate', () => lines({ text: 'Does 1pm ' }, { text: 'work for you?' }))
     fireEvent.click(rows().find((r) => r.textContent?.includes('Lunch on Friday?'))!)
     await waitFor(() => expect(reading()).not.toBeNull())
     expect(await screen.findByText('Text of Re: Lunch on Friday?')).toBeInTheDocument()
@@ -1357,7 +1357,7 @@ describe('AI', () => {
     runCommand('Translate this message')
     expect(await screen.findByText('Does 1pm work for you?')).toBeInTheDocument()
     expect(screen.getByRole('note')).toHaveTextContent('Translated into English')
-    const asked = server.requests('POST ai/translate')[0].body as { item: { messageId: string }; language: string }
+    const asked = server.requests('POST translate')[0].body as { item: { messageId: string }; language: string }
     expect(asked).toMatchObject({ item: { messageId: '<lunch-3@test>' }, language: 'en' })
     expect(screen.queryByText('Text of Re: Lunch on Friday?')).toBeNull()
 
@@ -1367,7 +1367,25 @@ describe('AI', () => {
     // Shown again, it is the translation made, without asking again.
     runCommand('Translate this message')
     expect(await screen.findByText('Does 1pm work for you?')).toBeInTheDocument()
-    expect(server.requests('POST ai/translate')).toHaveLength(1)
+    expect(server.requests('POST translate')).toHaveLength(1)
+  })
+
+  it.each([
+    ['translates without AI where Apple’s translation is', undefined, true],
+    ['translates with nothing when Settings picks AI and it isn’t set up', 'ai' as const, false],
+  ])('%s', async (_, translator, offered) => {
+    const server = inbox()
+    Object.assign(server.settings, { appleTranslates: ['de', 'en'], translator })
+    await start(server)
+    server.on('POST translate', () => lines({ text: 'Does 1pm work for you?' }))
+    fireEvent.click(rows().find((r) => r.textContent?.includes('Lunch on Friday?'))!)
+    expect(await screen.findByText('Text of Re: Lunch on Friday?')).toBeInTheDocument()
+    press('k', { metaKey: true })
+    typeInPalette('Type a command or folder…', 'Translate')
+    expect(paletteItems().includes('Translate this message')).toBe(offered)
+    if (!offered) return
+    fireEvent.keyDown(screen.getByPlaceholderText('Type a command or folder…'), { key: 'Enter' })
+    expect(await screen.findByText('Does 1pm work for you?')).toBeInTheDocument()
   })
 
   it('turns ? and words in search into a search in Dispatch’s words', async () => {

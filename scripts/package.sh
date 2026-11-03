@@ -6,7 +6,8 @@ cd "${0:A:h}/.."
 npm run build
 # Apple's Reminders come through EventKit, by native/reminders.swift, which goes into the app's Resources; Info.plist
 # says why Dispatch asks for them, which macOS shows when it asks. native/keychain.swift, the helper for S/MIME keys in
-# the Keychain, and native/spotlight.swift, which puts mail in Spotlight, are built with it.
+# the Keychain, native/spotlight.swift, which puts mail in Spotlight, and native/translate.swift, Apple's translation,
+# are built with it.
 npm run helper
 # Dispatch's actions in Shortcuts, an App Intents extension, which goes into the app's Contents/Extensions.
 scripts/build-shortcuts.sh
@@ -37,7 +38,7 @@ npx electron-packager . Dispatch \
   --app-bundle-id=com.fynsta.dispatch --icon=assets/Dispatch.icns \
   --protocol=mailto --protocol-name='Mail link' \
   --protocol=dispatch --protocol-name='Dispatch link' \
-  --extra-resource=dist/helper/dispatch-reminders --extra-resource=dist/helper/dispatch-keychain --extra-resource=dist/helper/dispatch-spotlight --extra-resource=native/speech/build/dispatch-speech "${whisper[@]}" "${sounds[@]}" "${share[@]}" \
+  --extra-resource=dist/helper/dispatch-reminders --extra-resource=dist/helper/dispatch-keychain --extra-resource=dist/helper/dispatch-spotlight --extra-resource=dist/helper/dispatch-translate--extra-resource=native/speech/build/dispatch-speech "${whisper[@]}" "${sounds[@]}" "${share[@]}" \
   --extend-info=assets/Info.plist \
   --ignore='^/(?!(main\.ts|desktop|package\.json|server|dist|node_modules)($|/))' --ignore='^/dist/(?!ui($|/))' \
   --ignore='^/node_modules/\.' --ignore='^/(server|desktop)/.*\.(test|d)\.ts$'

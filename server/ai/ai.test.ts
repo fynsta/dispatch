@@ -18,7 +18,8 @@ import {
   refining,
   weeks,
 } from './ask.ts'
-import { keyOf, own, ownHtml, summarizing, tasksIn, transcript } from './summary.ts'
+import { keyOf, summarizing, tasksIn, transcript } from './summary.ts'
+import { own, ownHtml } from '../mail/own.ts'
 import { languageName, translating } from './translate.ts'
 import { writing } from './write.ts'
 

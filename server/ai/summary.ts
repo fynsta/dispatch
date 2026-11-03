@@ -1,8 +1,7 @@
 import { createHash } from 'node:crypto'
 import * as cache from '../mail/cache.ts'
-import { documentOf, htmlToText } from '../mail/format.ts'
 import { isDay } from '../calendar/ical.ts'
-import { forwardSubject, quotedStart, trimQuoteDocument } from '../mail/quoting.ts'
+import { MESSAGE_LIMIT, ownOf } from '../mail/own.ts'
 
 /*
  * Summaries (⌘J while reading): a three-line summary of a conversation (topic, status, what is asked of the user), or an
@@ -10,8 +9,7 @@ import { forwardSubject, quotedStart, trimQuoteDocument } from '../mail/quoting.
  * summary is cached in the mail cache (cache.ts), keyed by the conversation's Message-IDs, until a new message arrives.
  */
 
-// Character limits for one message's text and for a whole conversation; a longer conversation keeps its newest messages.
-const MESSAGE_LIMIT = 8_000
+// Character limit for a whole conversation; a longer conversation keeps its newest messages.
 const CONVERSATION_LIMIT = 120_000
 
 export type Person = import('../api/mail.js').Person
@@ -22,34 +20,8 @@ export type Read = { from: Person; to?: Person[]; date: string; text: string }
 /** A message's own text without quoted earlier messages, from the mail cache or else fetched from the source without marking it read. */
 export async function textOf(source: { message: (path: string, uid: number, options: import('../mail/sources.ts').MessageOptions) => Promise<{ subject?: string; html?: string | null; text?: string | null }> }, { accountId, folder, uid }: { accountId: string; folder: string; uid: number }, limit = MESSAGE_LIMIT) {
   const kept = cache.kept(accountId, folder, Number(uid))
-  if (kept?.html) return ownHtml(kept.html, kept.subject, limit)
-  if (kept?.body) return own(kept.body, limit)
-  const message = await source.message(folder, uid, { peek: true })
-  if (message.html) return ownHtml(message.html, message.subject, limit)
-  return own(message.text?.trim() ? message.text : htmlToText(message.html ?? ''), limit)
-}
-
-/** Like `own` for HTML: removes the quote while the markup still shows its structure, then converts to text. */
-export function ownHtml(html: string, subject = '', limit = MESSAGE_LIMIT) {
-  const document = documentOf(html)
-  trimQuoteDocument(document, subject)
-  const text = htmlToText(document.body.innerHTML)
-  return forwardSubject(subject) ? bounded(text.trim(), limit) : own(text, limit)
-}
-
-const bounded = (text: string, limit: number) => (text.length > limit ? `${text.slice(0, limit)} […]` : text)
-
-/** The text a message adds: no quoted earlier messages and no lines starting with `>`, cut to `limit` characters. */
-export function own(text: string, limit = MESSAGE_LIMIT) {
-  // A forwarded message is the content being sent, so only what is written above it can be a quote.
-  const at = quotedStart(text)
-  const kept = (at > 0 ? text.slice(0, at) : text)
-    .split('\n')
-    .filter((line) => !line.startsWith('>'))
-    .join('\n')
-    .replace(/\n{3,}/g, '\n\n')
-    .trim()
-  return bounded(kept, limit)
+  if (kept?.html || kept?.body) return ownOf({ html: kept.html, text: kept.body, subject: kept.subject }, limit)
+  return ownOf(await source.message(folder, uid, { peek: true }), limit)
 }
 
 /** The cache key of a conversation: a hash of its messages' Message-IDs, or folder:UID where a message has none. */

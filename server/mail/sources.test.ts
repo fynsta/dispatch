@@ -50,6 +50,17 @@ describe('a message sent on behalf of another address', () => {
   })
 })
 
+describe('a message in another language', () => {
+  it('says which, from what it says itself rather than what it quotes', async () => {
+    const quoted = 'Hi Claire, thanks for the update. Can we move the meeting to Thursday afternoon? I have a conflict on Wednesday. Best, Fynn'
+    host.add('INBOX', { body: `Bonjour Fynn, merci pour ton message. Jeudi après-midi me convient très bien, on se voit au bureau. Bonne journée, Claire\n\nOn Mon, Fynn wrote:\n> ${quoted}` })
+    host.add('INBOX', { body: 'Merci !' })
+    const [french, short] = await Promise.all([1, 2].map((uid) => sourceOf(account.id).message('INBOX', uid, { peek: true })))
+    expect(french.language).toBe('fr')
+    expect(short.language).toBeUndefined()
+  })
+})
+
 describe('a booking Gmail may still put in the calendar', () => {
   it('says so for a few minutes after a Google account’s mail comes, and fetches its calendars more often until then', () => {
     const hurry = vi.spyOn(calendars, 'hurry').mockImplementation(() => {})

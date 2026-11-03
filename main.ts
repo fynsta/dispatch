@@ -439,6 +439,7 @@ app.whenReady().then(async () => {
             const url = what === 'recognition' && mac ? RECOGNITION_SETTINGS : MICROPHONE_SETTINGS[process.platform]
             if (url) shell.openExternal(url)
           },
+          frontWindow: () => (BrowserWindow.getFocusedWindow() ?? mainWindows()[0])?.getBounds() ?? null,
         },
     keepLog: true,
     keepCache: true,

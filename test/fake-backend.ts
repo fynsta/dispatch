@@ -659,6 +659,7 @@ export class FakeServer {
       return { lists: this.taskLists }
     },
     'POST tasks/reminders/privacy': () => ({}),
+    'POST translate/download': () => ({ installed: true }),
     'POST tasks': ({ body }) => {
       const { list, mail: from, ...fields } = body
       const parent = this.tasks.find((t) => t.id === fields.parent)

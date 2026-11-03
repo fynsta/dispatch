@@ -61,9 +61,9 @@ async ({ sleep, $, say, press, keydown, keyHere, click }) => {
   await sleep(1200)
   seen.push(`sidebar back on: ${sidebar().join(', ')}`)
   await say('Unblock takes the filters away')
-  await click([...document.querySelectorAll('.blocked button')][0])
+  await click([...document.querySelectorAll('.set-aside button')][0])
   await sleep(2000)
-  seen.push(`after unblock: ${toast()}; blocked list: ${$('.blocked') ? 'still there' : 'gone'}`)
+  seen.push(`after unblock: ${toast()}; blocked list: ${$('.set-aside') ? 'still there' : 'gone'}`)
   await sleep(800)
   await say('')
   return seen

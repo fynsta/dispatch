@@ -6,6 +6,7 @@ import { dataDir } from '../platform.ts'
 import { lazyStore, openStore } from '../store.ts'
 import { dueAgain, failed, fetched, rounds, workingAgain, type Kind } from '../syncing.ts'
 import { ago, clauses, day } from '../mail/query.ts'
+import { writtenIn } from '../mail/languages.ts'
 import { feedLinks, iconLinks, isAbout, readable, readArticle, opmlFolders, readFeed, readOpml, textFromHtml, toOpml } from './rss.ts'
 import type { Loop } from '../scheduler.ts'
 import { t } from '../words.ts'
@@ -733,6 +734,8 @@ export async function message(uid: number | string, { peek = false, whole = fals
     row = find() ?? row
   }
   if (!peek && !row.seen) data().prepare('UPDATE items SET seen = 1, read_at = ? WHERE uid = ?').run(new Date().toISOString(), row.uid)
+  const html = (articles && row.article) || row.html
+  const language = writtenIn(html ? textFromHtml(html) : (row.text ?? ''))
   return {
     subject: row.title,
     from: { name: row.author ? `${row.author} (${row.feed_title})` : row.feed_title, address: row.feed_url },
@@ -742,8 +745,9 @@ export async function message(uid: number | string, { peek = false, whole = fals
     date: row.date,
     messageId: `<${row.uid}@${ID}.dispatch.invalid>`,
     references: [],
-    html: (articles && row.article) || row.html,
+    html,
     text: row.text,
+    ...(language && { language }),
     unsubscribe: false,
     attachments: [],
     link: row.link,

@@ -28,6 +28,8 @@ import { bounceOf, isOriginal, isReport } from './bounce.ts'
 import { isReceiptPart, receiptAsked, receiptOf } from './receipts.ts'
 import { publicAddress } from '../link.ts'
 import { listOf } from './lists.ts'
+import { writtenIn } from './languages.ts'
+import { ownOf } from './own.ts'
 import { fileName } from './mailfiles.ts'
 import * as mail from './mail.ts'
 import * as outbox from './outbox.ts'
@@ -297,6 +299,7 @@ function mailSource(account: MailAccount) {
           own: ownAddresses(),
           careful: !trusted,
         })
+      const language = checked('its language', () => writtenIn(ownOf(parsed)), undefined)
       const list = listOf((parsed.headerLines ?? []).map((l) => l.line).join('\n'))
       const from: import('../api/mail.js').Person = people(parsed.from)[0] ?? {}
       // Who actually sent it on behalf of the From address, e.g. a shared mailbox member (Sender header).
@@ -319,6 +322,7 @@ function mailSource(account: MailAccount) {
         // mailparser has already converted cid: images to data: URIs.
         html: parsed.html || null,
         text: parsed.text ?? '',
+        ...(language && { language }),
         // mailparser gathers the List-* headers under 'list'.
         unsubscribe: Boolean((parsed.headers.get('list') as { unsubscribe?: unknown } | undefined)?.unsubscribe),
         // The mailing list it came through, with its posting address; see lists.ts.

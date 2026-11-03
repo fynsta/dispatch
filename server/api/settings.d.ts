@@ -3,6 +3,7 @@ import type { AiState } from './ai.js'
 import type { ListOrder } from './mail.js'
 import type { App as AppOf, Elsewhere } from './routes.js'
 import type { VoiceState } from './voice.js'
+import type { Translator } from '../translation/translators.ts'
 
 export type Snippet = { name: string; text: string }
 /** What clicking a feed item does: read it in Dispatch, or open its page. */
@@ -42,6 +43,10 @@ export type Settings = {
   snippets?: Snippet[]
   /** The language Dispatch shows (Settings → General); the system's unless set. */
   language?: 'system' | 'en' | 'de'
+  /** Tags of the languages the user reads besides their own, whose mail the reader doesn't offer to translate. */
+  untranslated?: string[]
+  /** What translates mail (Settings → General): Apple's translation on this Mac, or AI; Apple's where it is unless set. */
+  translator?: Translator
   /**
    * Whether the sidebar is hidden, which accounts' folders are collapsed, the order accounts and folders were dragged
    * into, and whether its Add account line (shown when All accounts is off) was dismissed.
@@ -118,6 +123,8 @@ export type Settings = {
   ai?: AiState
   /** Settings → Writing → Dictation as the server shows it; changed through PUT /api/voice, not with the rest. */
   voice?: VoiceState
+  /** The languages Apple's translation has on this Mac, as the server shows them; none elsewhere. */
+  appleTranslates?: string[]
   /** Named saved searches, shown in the sidebar under Searches and in ⌘K, in the order saved. */
   searches?: SavedSearch[]
   /** Recently typed searches, newest first, suggested below the search field. */

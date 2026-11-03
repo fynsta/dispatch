@@ -86,6 +86,19 @@ export function languagesOf({ text = '', subject = '', html = '' }: MailText = {
   return [...found]
 }
 
+/**
+ * The language tag (`fr`, `zh`) of the prose `text` is written in, among the languages franc-min tells apart; undefined
+ * when there is too little of it to tell.
+ */
+export function writtenIn(text: string): string | undefined {
+  const prose = text.replace(/https?:\/\/\S+|\S+@\S+\.\S+/g, ' ').slice(0, 3000)
+  // A character of Chinese, Japanese or Korean says as much as a word does elsewhere.
+  const dense = prose.match(/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/gu)?.length ?? 0
+  if ((prose.match(/\p{L}/gu)?.length ?? 0) < 80 && dense < 20) return undefined
+  const code = franc(prose, { minLength: 20 })
+  return code === 'und' ? undefined : Intl.getCanonicalLocales(code)[0]
+}
+
 /** The patterns for a feature, limited to the message's languages, plus language-independent labels. */
 export function patternsFor(feature: string, languages: string[] = Object.keys(VOCABULARY)): RegExp[] {
   return [
