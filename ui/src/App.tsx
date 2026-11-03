@@ -540,13 +540,16 @@ function Main() {
     if (inFeeds) refreshFolders().catch(() => {})
   }
 
-  const sidebar = focusedWindow ? { ...settings.sidebar, hidden: true } : (settings.sidebar ?? {})
+  // A window opened at one place starts with the sidebar as the main window has it, and hides or shows it on its own.
+  const [hiddenHere, setHiddenHere] = useState<boolean>()
+  const sidebar = { ...settings.sidebar, hidden: lone || !arrived || (hiddenHere ?? settings.sidebar?.hidden) }
   function saveSidebar(changes: NonNullable<Settings['sidebar']>) {
     const next = { ...settings.sidebar, ...changes }
     setSettings((s) => ({ ...s, sidebar: next }))
     call('POST /api/settings', { sidebar: next }).catch((e) => notify(e.message))
   }
-  const toggleSidebar = () => focusedWindow || saveSidebar({ hidden: !sidebar.hidden })
+  const hideSidebar = (hidden: boolean) => (focusedWindow ? setHiddenHere(hidden) : saveSidebar({ hidden }))
+  const toggleSidebar = () => hideSidebar(!sidebar.hidden)
   const collapse = (id: string) => {
     const collapsed = sidebar.collapsed ?? []
     saveSidebar({ collapsed: collapsed.includes(id) ? collapsed.filter((c) => c !== id) : [...collapsed, id] })
@@ -739,7 +742,7 @@ function Main() {
     openConversationLength, openMail, pane, panelMax, peopleOn, picked, readOnOpen, reader, refresh,
     removeInvite, answeredInvite, room, safetyVersion, sash, section, sections, saveSidebar, sendAndDone, setBccRequest, setDragged, setExposed,
     setTouring, show, showOriginal, sidebar, sizeOf, spamLabel, squeezed, startAt, subtitle, title, together,
-    toggleSidebar, touring, tourLive, images,
+    hideSidebar, toggleSidebar, touring, tourLive, images,
   }
   const commands: Command[] = appCommands(scope)
   commandsRef.current = commands

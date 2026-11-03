@@ -254,10 +254,10 @@ function feedAndAiCommands(scope: AppScope): Command[] {
 function viewCommands(scope: AppScope): Command[] {
   const { people } = scope
   const { k } = scope.data
-  const { sidebar, toggleSidebar } = scope
+  const { sidebar, toggleSidebar, lone } = scope
   const { personThread, personVisible, shownPerson } = people
   return [
-    { id: 'sidebar', label: sidebar.hidden ? t('Show sidebar') : t('Hide sidebar'), group: t('Actions'), keys: k('sidebar'), run: toggleSidebar },
+    ...(lone ? [] : [{ id: 'sidebar', label: sidebar.hidden ? t('Show sidebar') : t('Hide sidebar'), group: t('Actions'), keys: k('sidebar'), run: toggleSidebar }]),
     ...(personThread ? [{ id: 'person-panel', label: personVisible ? t('Hide person panel') : t('Show person panel'), group: t('Actions'), keys: k('person-panel'), run: people.togglePerson }] : []),
     ...(shownPerson ? people.personCommands(shownPerson) : []),
   ]

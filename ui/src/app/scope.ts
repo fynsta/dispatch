@@ -117,7 +117,9 @@ export type AppScope = {
   subtitle: string
   title: string
   together: boolean
-  toggleSidebar: () => void | true
+  /** Hides or shows the sidebar: in a window opened at one place, there alone. */
+  hideSidebar: (hidden: boolean) => void
+  toggleSidebar: () => void
   touring: TourName | null
   tourLive: Live
   images: Images

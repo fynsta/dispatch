@@ -108,7 +108,7 @@ function railPane(scope: AppLayoutScope) {
 
 /** The sidebar and its resize sash. */
 function sidebarPane(scope: AppLayoutScope) {
-  const { sidebar, saveSidebar, sash, setDragged } = scope
+  const { sidebar, hideSidebar, sash, setDragged } = scope
   return (
     <>
       {!sidebar.hidden && (
@@ -119,7 +119,7 @@ function sidebarPane(scope: AppLayoutScope) {
           sizes="before"
           {...sash('sidebar')}
           snap={[{ below: SIDEBAR_HIDE, to: 0 }]}
-          onDone={(size) => (size === 0 ? (setDragged({}), saveSidebar({ hidden: true })) : sash('sidebar').onDone(size))}
+          onDone={(size) => (size === 0 ? (setDragged({}), hideSidebar(true)) : sash('sidebar').onDone(size))}
         />
         </>
       )}
@@ -131,11 +131,11 @@ function sidebarPane(scope: AppLayoutScope) {
 function headerBar(scope: AppLayoutScope) {
   const { k } = scope.data
   const { openThread } = scope.list
-  const { sidebar, toggleSidebar, title, subtitle, section, lone } = scope
+  const { sidebar, toggleSidebar, title, subtitle, section, lone, arrived } = scope
   const listed = section === 'mail' || section === 'feeds'
   return (
         <header ref={fitting} className="top">
-          {sidebar.hidden && !focusedWindow && <Action icon={<PanelLeftOpen size={18} />} label={t('Show sidebar')} keys={k('sidebar')} onClick={toggleSidebar} />}
+          {sidebar.hidden && arrived && !lone && <Action icon={<PanelLeftOpen size={18} />} label={t('Show sidebar')} keys={k('sidebar')} onClick={toggleSidebar} />}
           <HeadSlot place="title" />
           {listed && !lone && <SectionHead title={title} subtitle={subtitle} />}
           {!listed ? <HeadSlot place="actions" /> : openThread ? threadActions(scope, openThread) : listActions(scope)}

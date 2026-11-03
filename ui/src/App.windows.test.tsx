@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { account, day, emit, FakeServer, mail } from '../../test/fake-backend'
 import { App } from './App'
@@ -56,11 +56,34 @@ describe('a window opened at one thing', () => {
     await waitFor(() => expect(close).toHaveBeenCalled())
   })
 
-  it('shows Tasks alone, named so', async () => {
+  it('shows Tasks alone, named so, with its sidebar', async () => {
     await start()
     emit({ type: 'link', url: 'dispatch://tasks' })
     await waitFor(() => expect(document.querySelector('.tasks-view')).not.toBeNull())
-    expect(document.querySelector('.sidebar')).toBeNull()
+    expect(document.querySelector('.section-rail')).toBeNull()
+    expect(screen.getByRole('navigation', { name: 'Tasks' })).toBeInTheDocument()
     expect(document.title).toBe('Tasks')
+  })
+
+  it('shows the feeds with their sidebar, to switch to Unread, and hides it in this window alone', async () => {
+    const server = inbox()
+    const blog = { name: 'A Blog', address: 'https://blog.example/feed.xml' }
+    server.feeds = [{ id: 'f1', url: blog.address, title: 'A Blog' }]
+    server.mail.push(
+      mail({ accountId: 'feeds', folder: 'f1', subject: 'New post', from: blog, to: [], feed: 'f1', date: day(15) }),
+      mail({ accountId: 'feeds', folder: 'f1', subject: 'Old post', from: blog, to: [], feed: 'f1', seen: true, date: day(9) }),
+    )
+    await start(server)
+    emit({ type: 'link', url: 'dispatch://feeds' })
+    const subjects = () => [...document.querySelectorAll('.list-row .subject')].map((s) => s.textContent)
+    await waitFor(() => expect(subjects()).toEqual(['New post', 'Old post']))
+    const feeds = screen.getByRole('navigation', { name: 'Feeds' })
+    fireEvent.click(within(feeds).getByText('Unread'))
+    await waitFor(() => expect(subjects()).toEqual(['New post']))
+    fireEvent.click(within(feeds).getByRole('button', { name: /^Hide sidebar/ }))
+    expect(screen.queryByRole('navigation', { name: 'Feeds' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: /^Show sidebar/ }))
+    expect(screen.getByRole('navigation', { name: 'Feeds' })).toBeInTheDocument()
+    expect(server.requests('POST settings').filter((r) => 'sidebar' in (r.body as object))).toEqual([])
   })
 })
