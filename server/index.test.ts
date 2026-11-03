@@ -2504,7 +2504,7 @@ describe('the Mac app', () => {
       menuBar: vi.fn(),
       print: vi.fn(async () => {}),
       pdf: vi.fn(async () => Buffer.from('%PDF-1.4 page')),
-      windows: { open: vi.fn(), close: vi.fn(), main: vi.fn(), view: vi.fn() },
+      windows: { open: vi.fn(), close: vi.fn(), main: vi.fn(), front: vi.fn(), view: vi.fn() },
       open: vi.fn(),
       chooseFolder: vi.fn(),
       reading: vi.fn(),
@@ -2669,14 +2669,18 @@ describe('the Mac app', () => {
       const unread = (uid, date, fields = {}) => ({ ...summary('me@example.com', uid, date), messageId: `<m${uid}@example.com>`, from: { name: 'Anna', address: 'anna@example.com' }, subject: `Message ${uid}`, snippet: 'Hello', seen: false, ...fields })
       mail.search.mockResolvedValue([unread(1, '2026-10-20T10:00:00.000Z'), unread(2, '2026-10-22T10:00:00.000Z'), unread(3, '2026-10-21T10:00:00.000Z', { seen: true })])
       const { body } = await call('menubar?limit=5')
-      expect(mail.search).toHaveBeenCalledWith(expect.objectContaining({ email: 'me@example.com' }), 'INBOX', 'is:unread', [], undefined)
+      // A search without in: also looks in All Mail, Done and Sent, where unread mail is not what the count counts.
+      expect(mail.search).toHaveBeenCalledWith(expect.objectContaining({ email: 'me@example.com' }), 'INBOX', 'is:unread in:inbox', [], undefined)
       expect(body.unread).toBe(3)
       expect(body.mail.map((m) => [m.uid, m.from, m.subject, m.preview])).toEqual([[2, 'Anna', 'Message 2', 'Hello'], [1, 'Anna', 'Message 1', 'Hello']])
       const main = await stream()
       await call('menubar', { action: 'open', mail: body.mail[0] })
-      expect(desktop.windows.main).toHaveBeenCalled()
+      // A window that is open behind other apps comes forward too, not only one that was closed.
+      expect(desktop.windows.front).toHaveBeenCalled()
       expect(await main.next()).toEqual({ type: 'open', id: body.mail[0].id, accountId: body.mail[0].accountId, messageId: '<m2@example.com>' })
+      desktop.windows.main.mockClear()
       await call('menubar', { action: 'reply', mail: body.mail[0], text: 'On my way' })
+      expect(desktop.windows.main).toHaveBeenCalled()
       expect(await main.next()).toEqual({ type: 'reply', item: { accountId: body.mail[0].accountId, folder: 'INBOX', uid: 2, messageId: '<m2@example.com>' }, text: 'On my way' })
       main.close()
     })

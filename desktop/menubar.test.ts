@@ -1,7 +1,14 @@
 import { describe, expect, it, vi } from 'vitest'
 
 vi.mock('electron', () => ({ BrowserWindow: class {}, Menu: {}, nativeImage: {}, nativeTheme: {}, screen: {}, Tray: class {} }))
-const { popoverAt, POPOVER, trayTemplate, unreadWords } = await import('./menubar.ts')
+const { popoverAt, POPOVER, trayIcon, trayTemplate, unreadWords } = await import('./menubar.ts')
+
+describe('the tray icon', () => {
+  it('is the stamp on a Mac, with a dot while mail is unread, and the app icon elsewhere', () => {
+    expect([trayIcon(true, ''), trayIcon(true, '3'), trayIcon(true, '•')]).toEqual(['TrayTemplate.png', 'TrayUnreadTemplate.png', 'TrayUnreadTemplate.png'])
+    expect(trayIcon(false, '3')).toBe('Dispatch.png')
+  })
+})
 
 describe('the tray menu', () => {
   const show = vi.fn()

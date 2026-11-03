@@ -124,6 +124,12 @@ function show(event?: import('./server/events.js').ServerEvent | null) {
   if (event) server.tell(event, mains.get(window))
 }
 
+/** Shows the main window in front of other apps' windows: on a Mac a window's focus alone may leave another app active. */
+function bringForward() {
+  if (mac) app.focus({ steal: true })
+  show()
+}
+
 // Window zoom (⌘+ and ⌘− in View) as a Chromium zoom level, changed by half a level per step (about 10% larger each ⌘+).
 // Stored in a file here because Chromium keys its own zoom by the server's address, whose port changes every launch.
 const zoomFile = () => join(app.getPath('userData'), 'zoom.json')
@@ -432,7 +438,7 @@ app.whenReady().then(async () => {
           open: (url, { behind }) => (behind ? openBehind(url) : shell.openExternal(url)),
           // The default browser's name: Chrome comes forward even when asked not to, which Settings → Feeds mentions.
           browser: () => app.getApplicationInfoForProtocol('https://').then(({ name }) => name, () => null),
-          windows: { open: openDraft, close: closeDraft, main: () => visibleMain() || show(), view: (id, link) => openWindow({ id, link, told: true }).focus() },
+          windows: { open: openDraft, close: closeDraft, main: () => visibleMain() || show(), front: bringForward, view: (id, link) => openWindow({ id, link, told: true }).focus() },
           microphone,
           reading: mac ? reading : undefined,
           microphoneSettings: (what) => {

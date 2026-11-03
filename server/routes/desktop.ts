@@ -61,16 +61,20 @@ export function desktopRoutes(app: import('../api/desktop.js').App, { broadcast,
     const accounts = listAccounts().filter((account) => !quiet.has(account.id))
     const [counts, results] = await Promise.all([
       lastUnread(),
-      perAccount('search', accounts, async (account) => ({ account, messages: (await sourceOf(account.id).search('INBOX', 'is:unread', false)).messages })),
+      perAccount('search', accounts, async (account) => ({ account, messages: (await sourceOf(account.id).search('INBOX', 'is:unread in:inbox', false)).messages })),
     ])
     res.json({ unread: counts.total, mail: latestUnread(results.filter((result) => result.messages), limit, listAccounts().length > 1) })
   })
-  // Opens the message in the window, or handles a reply like a notification's: the window writes and sends it, with the undo delay.
+  // Opens the message in the window, brought forward, or handles a reply like a notification's: the window writes and sends it, with the undo delay.
   app.post('/api/menubar', (req, res) => {
     const { action, mail: item, text } = req.body
-    desktop?.windows?.main?.()
-    if (action === 'reply') tell({ type: 'reply', item: { accountId: item.accountId, folder: item.folder, uid: item.uid, messageId: item.messageId }, text: String(text ?? '') })
-    else tell({ type: 'open', id: item.id, accountId: item.accountId, messageId: item.messageId })
+    if (action === 'reply') {
+      desktop?.windows?.main?.()
+      tell({ type: 'reply', item: { accountId: item.accountId, folder: item.folder, uid: item.uid, messageId: item.messageId }, text: String(text ?? '') })
+    } else {
+      desktop?.windows?.front?.()
+      tell({ type: 'open', id: item.id, accountId: item.accountId, messageId: item.messageId })
+    }
     res.json({})
   })
 

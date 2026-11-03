@@ -30,7 +30,7 @@ fi
 # for older systems.
 # --protocol lists Dispatch as an app that opens mailto: links (CFBundleURLTypes); it becomes the default only from ⌘K.
 # dispatch: links are Dispatch's own, for Shortcuts, Raycast and scripts.
-# The app holds main.ts and its desktop/ modules, the server and its modules, and of dist/ only the UI: the helpers go in as Resources, and the rest
+# The app holds main.ts and its desktop/ modules, the server and its modules, the menu bar's icons from assets/, and of dist/ only the UI: the helpers go in as Resources, and the rest
 # are builds and zips. What else is in the checkout (demos/ with its videos, the docs, tests, and the caches in
 # node_modules/, as Vite's and Vitest's) stays out, as electron-packager would take it all.
 npx electron-packager . Dispatch \
@@ -38,9 +38,10 @@ npx electron-packager . Dispatch \
   --app-bundle-id=com.fynsta.dispatch --icon=assets/Dispatch.icns \
   --protocol=mailto --protocol-name='Mail link' \
   --protocol=dispatch --protocol-name='Dispatch link' \
-  --extra-resource=dist/helper/dispatch-reminders --extra-resource=dist/helper/dispatch-keychain --extra-resource=dist/helper/dispatch-spotlight --extra-resource=dist/helper/dispatch-translate--extra-resource=native/speech/build/dispatch-speech "${whisper[@]}" "${sounds[@]}" "${share[@]}" \
+  --extra-resource=dist/helper/dispatch-reminders --extra-resource=dist/helper/dispatch-keychain --extra-resource=dist/helper/dispatch-spotlight --extra-resource=dist/helper/dispatch-translate --extra-resource=native/speech/build/dispatch-speech "${whisper[@]}" "${sounds[@]}" "${share[@]}" \
   --extend-info=assets/Info.plist \
-  --ignore='^/(?!(main\.ts|desktop|package\.json|server|dist|node_modules)($|/))' --ignore='^/dist/(?!ui($|/))' \
+  --ignore='^/(?!(main\.ts|desktop|package\.json|server|dist|node_modules|assets)($|/))' --ignore='^/dist/(?!ui($|/))' \
+  --ignore='^/assets/(?!Tray[^/]*Template[^/]*\.png$)' \
   --ignore='^/node_modules/\.' --ignore='^/(server|desktop)/.*\.(test|d)\.ts$'
 app="dist/app/Dispatch-darwin-$(uname -m)/Dispatch.app"
 mkdir -p "$app/Contents/Extensions"

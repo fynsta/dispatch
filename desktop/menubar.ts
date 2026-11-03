@@ -39,8 +39,13 @@ export function popoverAt(icon: Rectangle, work: Rectangle, size = POPOVER) {
 }
 
 /**
- * Dispatch's icon in the Mac menu bar, or in the tray elsewhere (where it is always present), with the unread count
- * beside it on a Mac. When Settings → General turns the menu bar on, a click opens a popover with the newest unread
+ * The tray icon's file in assets/: on a Mac the logo's stamp as a template image, which the menu bar tints, with a dot
+ * while mail is unread (`unread` is the badge text); elsewhere the app icon.
+ */
+export const trayIcon = (mac: boolean, unread: string) => (!mac ? 'Dispatch.png' : unread ? 'TrayUnreadTemplate.png' : 'TrayTemplate.png')
+
+/**
+ * Dispatch's icon in the Mac menu bar, or in the tray elsewhere (where it is always present). When Settings → General turns the menu bar on, a click opens a popover with the newest unread
  * conversations (ui/src/menubar/) instead of the window. `address()` returns the page URL, to which the popover
  * adds its own query. `show` brings the window forward with an event to handle.
  */
@@ -57,9 +62,15 @@ export function trayItem({ icon, mac, windows, show, address }: { icon: (name: s
     tray?.setContextMenu(Menu.buildFromTemplate(trayTemplate({ unread: badged, show })))
   }
 
+  // The Mac's template images come in the menu bar's size, with @2x beside them.
+  function image() {
+    const made = nativeImage.createFromPath(icon(trayIcon(mac, badged)))
+    return mac ? made : made.resize({ width: windows ? 16 : 22 })
+  }
+
   function create() {
     try {
-      tray = new Tray(nativeImage.createFromPath(icon('Dispatch.png')).resize({ width: mac ? 18 : windows ? 16 : 22 }))
+      tray = new Tray(image())
     } catch {
       // On a Linux desktop without a tray, closing the last window quits.
       tray = null
@@ -115,12 +126,13 @@ export function trayItem({ icon, mac, windows, show, address }: { icon: (name: s
     window?.destroy()
   }
 
-  /** Shows the unread count ("3", "•" or ""): beside the icon on a Mac, in the tooltip and menu elsewhere. */
+  /** Shows the unread count ("3", "•" or ""): as a dot on the icon on a Mac, and in the tooltip, and the menu elsewhere. */
   function badge(text: string) {
+    const changed = Boolean(text) !== Boolean(badged)
     badged = text
     if (!tray) return
-    if (mac) tray.setTitle(text)
-    else tray.setToolTip(text ? `Dispatch: ${unreadWords(text)}` : 'Dispatch')
+    if (mac && changed) tray.setImage(image())
+    tray.setToolTip(text ? `Dispatch: ${unreadWords(text)}` : 'Dispatch')
     menu()
   }
 

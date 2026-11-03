@@ -142,6 +142,7 @@ type Options = {
  * - `chooseFolder()`: asks for a folder; resolves to its path, or nothing if cancelled.
  * - `windows.open(id)` / `windows.close(id)`: a draft in its own window, which reads it from /api/windows/:id.
  * - `windows.main()`: opens the main window if none is open.
+ * - `windows.front()`: brings the main window in front of other apps' windows, opening one if none is open.
  * - `windows.view(id, link)`: opens another main window `id` that the server sends to the dispatch: link; that window
  *   shows only the link, sized to fit.
  *

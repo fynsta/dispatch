@@ -29,7 +29,7 @@ export type Abilities = {
   chooseFolder?: (title: string) => string | undefined | Promise<string | undefined>
   open?: (url: string, options: { behind: boolean }) => unknown
   browser?: () => Promise<string | null>
-  windows?: { open(id: string): unknown; close(id: string): unknown; main?(): unknown; view?(id: string, link: string): unknown }
+  windows?: { open(id: string): unknown; close(id: string): unknown; main?(): unknown; front?(): unknown; view?(id: string, link: string): unknown }
   // 'granted', 'denied', 'restricted' or 'not-determined'.
   microphone?: () => Promise<string>
   microphoneSettings?: (what: 'microphone' | 'recognition') => unknown

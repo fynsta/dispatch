@@ -131,6 +131,7 @@
       "!server/**/*.d.ts",
       "dist/ui/**",
       "assets/Dispatch.png",
+      "assets/Tray*Template*.png",
       "package.json",
       "LICENSE",
       "NOTICE"
