@@ -31,9 +31,6 @@ export type TextFlight = { airline: string; number: string; name: string; from: 
 
 // How many lines either side of a flight number its airports, day and times may be.
 const NEAR = 14
-// How many lines above its number a flight's details may start where they all come before it, as the Lufthansa Group
-// lays them out: date, city, airport and terminal for each end.
-const ABOVE = 20
 // A flight number: an airline code and two to four digits ("LX 1902", "UA415", "CX0288"), not inside a longer word or
 // number, nor a measurement. One digit is more often something else ("CO2") than a flight.
 const FLIGHT =
@@ -115,11 +112,17 @@ export function fromText({ html, text, date }: Pick<Mail, 'html' | 'text'> & { d
   const at = all.filter((a, k) => !all.some((b, j) => j !== k && b.i === a.i && b.key !== a.key))
   const firsts = [...new Map(at.map((a) => [a.key, a])).values()].map((token) => (at.find((a) => a.key === token.key) as Token))
   // Airlines place a flight's details around its number, either after or before it, consistently through a mail. In the
-  // "around" way, a line belongs to the flight whose number is nearest. In the "astride" way, the departure airport is
-  // above the number and the arrival airport below, up to the next flight, with the day above (as Opodo lays it out);
-  // "beneath" has them below the arrival (as ITA does).
-  const ways = ['around', 'after', 'before', 'beneath', 'astride'].map((way) =>
+  // "block" way, each flight's details are in a table or row of its own, however long (as the Lufthansa Group lays them
+  // out); it comes first, so that it wins over a way reading as many. In the "around" way, a line belongs to the flight
+  // whose number is nearest. In the "astride" way, the departure airport is above the number and the arrival airport
+  // below, up to the next flight, with the day above (as Opodo lays it out); "beneath" has them below the arrival (as ITA
+  // does).
+  const ways = ['block', 'around', 'after', 'before', 'beneath', 'astride'].map((way) =>
     firsts.flatMap((token) => {
+      if (way === 'block') {
+        const block = blockOf(html, text, token)
+        return (block && segment(lines, token, ...block, date, languages)) ?? []
+      }
       const others = at.filter((a) => a.key !== token.key)
       const previous = Math.max(-Infinity, ...others.filter((o) => o.i < token.i).map((o) => o.i))
       const next = Math.min(Infinity, ...others.filter((o) => o.i > token.i).map((o) => o.i))
@@ -139,7 +142,7 @@ export function fromText({ html, text, date }: Pick<Mail, 'html' | 'text'> & { d
         way === 'after'
           ? token.i
           : way === 'before'
-            ? Math.max(previous + 1, token.i - ABOVE)
+            ? Math.max(previous + 1, token.i - NEAR)
             : Math.max(Math.floor((previous + token.i) / 2) + 1, token.i - NEAR, 0)
       const hi =
         way === 'before'
@@ -150,7 +153,7 @@ export function fromText({ html, text, date }: Pick<Mail, 'html' | 'text'> & { d
       return segment(lines, token, Math.max(lo, 0), Math.min(hi, lines.length - 1), date, languages) ?? []
     }),
   )
-  ways[4] = onTheirDays(ways[4])
+  ways[5] = onTheirDays(ways[5])
   // The right way reads every flight from the same places relative to its number, since an itinerary lays each flight
   // out alike; a way that takes one flight's day from before its number and the next one's from after has picked up
   // another flight's. Among the ways that read all flights alike, take the one reading the most flights, then the most
@@ -575,14 +578,49 @@ const clock = (m: RegExpMatchArray) => {
 /** The times a line names as 24-hour 'HH:MM', so '4:00 PM' becomes '16:00'. */
 export const timesOn = (line: string) => [...line.matchAll(TIME)].map((m) => clock(m))
 
-// Cache of the last message's lines, since each kind of booking reads the same message in turn.
-let last: { html: Mail['html']; text: Mail['text']; lines: readonly string[] } | null = null
+// Cache of the last message's lines and the body they were read from, since each kind of booking reads the same message in turn.
+let last: { html: Mail['html']; text: Mail['text']; lines: readonly string[]; body: Element | null } | null = null
+
+function read(html: Mail['html'], text: Mail['text']) {
+  if (last && last.html === html && last.text === text) return last
+  const body = html ? laidOut(html) : null
+  const lines = body
+    ? linesIn(body)
+    : String(text ?? '')
+        .split(/\r?\n/)
+        .map((l) => l.trim())
+        .filter(Boolean)
+  last = { html, text, lines: Object.freeze(withoutPreviousTrip(lines)), body }
+  return last
+}
 
 /** A message's text with one line per cell, paragraph or line break, without empty lines. The result is shared and must not be modified. */
-export function linesOf(html: Mail['html'], text: Mail['text']) {
-  if (last && last.html === html && last.text === text) return last.lines
-  last = { html, text, lines: Object.freeze(withoutPreviousTrip(splitLines(html, text))) }
-  return last.lines
+export const linesOf = (html: Mail['html'], text: Mail['text']) => read(html, text).lines
+
+// Lines in a flight's block at most: a block as long as a whole mail is no flight's own.
+const BLOCK = 40
+
+/**
+ * The lines from and to which the flight `token` names has a block of its own: the largest element around its number
+ * that names no other flight, as an itinerary gives each flight a table or row. Null in mail without HTML, or when the
+ * block is the mail itself.
+ */
+function blockOf(html: Mail['html'], text: Mail['text'], token: Token): [ number, number ] | null {
+  const { body, lines } = read(html, text)
+  const own = (node: Node) => numbersOn(linesIn(node)).every((n) => n.key === token.key)
+  const naming = (node: Node): Node | undefined =>
+    numbersOn(linesIn(node)).some((n) => n.key === token.key)
+      ? (node.nodeType === 3 ? node : [...node.childNodes].map(naming).find(Boolean) ?? node)
+      : undefined
+  const found = body && naming(body)
+  let block = found && (found.nodeType === 3 ? found.parentElement : (found as Element))
+  if (!block || !own(block)) return null
+  while (block.parentElement && block.parentElement !== body && own(block.parentElement)) block = block.parentElement
+  const said = linesIn(block)
+  if (said.length > BLOCK) return null
+  for (let from = Math.max(token.i - said.length + 1, 0); from <= token.i; from++)
+    if (said.every((line, k) => lines[from + k] === line)) return [from, from + said.length - 1]
+  return null
 }
 
 /**
@@ -595,12 +633,8 @@ function withoutPreviousTrip(lines: string[]) {
   return now < 0 ? lines : [...lines.slice(0, was), ...lines.slice(now)]
 }
 
-function splitLines(html: Mail['html'], text: Mail['text']) {
-  if (!html)
-    return String(text ?? '')
-      .split(/\r?\n/)
-      .map((l) => l.trim())
-      .filter(Boolean)
+/** The body of `html` as it reads: without what isn't read, and with a line break after each cell, paragraph and break. */
+function laidOut(html: string) {
   const document = documentOf(html)
   for (const element of document.querySelectorAll('style, script, head, title')) element.remove()
   // Struck-through text no longer applies; a changed itinerary shows the old time beside the new.
@@ -619,7 +653,12 @@ function splitLines(html: Mail['html'], text: Mail['text']) {
   spaced(document.body)
   for (const element of document.querySelectorAll('br, p, div, tr, li, h1, h2, h3, h4, h5, h6, table, td, th'))
     element.after(document.createTextNode('\n'))
-  return document.body.textContent
+  return document.body
+}
+
+/** The lines of a laid-out node, without empty ones. */
+function linesIn(node: Node) {
+  return (node.textContent ?? '')
     .replace(/[   ]/g, ' ')
     .replace(/[​-‍⁠﻿͏­]/g, '')
     .split('\n')

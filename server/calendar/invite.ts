@@ -144,12 +144,17 @@ export function imip({ method, ics, to, summary, name, from, said = '' }: { meth
 /** A message part as mailparser returns it; header values are untyped. */
 export type Part = { contentType: string; filename?: string; content: Buffer; headers?: Map<string, any> }
 
+const isCalendar = (a: Part) => /^text\/calendar$/i.test(a.contentType) || /^application\/ics$/i.test(a.contentType) || /\.ics$/i.test(a.filename ?? '')
+
 /** The invitation's iCalendar text from a parsed message's parts: the calendar part, else an attached .ics. */
 export function inviteText(attachments: Part[]) {
-  const calendar = (a: Part) => /^text\/calendar$/i.test(a.contentType) || /^application\/ics$/i.test(a.contentType) || /\.ics$/i.test(a.filename ?? '')
-  const part = attachments.find((a) => calendar(a) && !a.filename) ?? attachments.find(calendar)
+  const part = attachments.find((a) => isCalendar(a) && !a.filename) ?? attachments.find(isCalendar)
   return part ? decoded(part) : null
 }
+
+/** Every event a message's calendar parts and attached .ics files carry, as `readInvite` reads them. */
+export const eventsIn = (attachments: Part[]) =>
+  attachments.filter(isCalendar).flatMap((a) => readInvite(decoded(a)) ?? [])
 
 /** Decodes a calendar part with the Content-Type charset; else UTF-8, falling back to Windows-1252 for invalid UTF-8. */
 function decoded(part: Part) {

@@ -28,12 +28,19 @@ export type BookingEvent = import('./bookings.ts').BookingEvent
 /** A flight as read from markup, a pass or the text, before validation; values are as the sender wrote them. */
 export type Found = { airline?: any; number?: any; name?: any; from?: { code?: any; name?: any }; to?: { code?: any; name?: any }; departs?: any; arrives?: any; reference?: any; seat?: any }
 
+/** An event a mail carries, as invite.readInvite reads it. */
+export type Attached = { method: string; summary: string; description: string; start: string; end: string | null; allDay: boolean }
+
 /**
  * The flights the mail books, including those on attached Wallet passes (their pass.json in `passes`); [] when none.
  * Markup and passes take priority as the sender states them outright; the text fills in what they leave out (see
- * itineraries.ts).
+ * itineraries.ts). A flight's own event among those the mail carries (`events`) gives its times.
  */
-export function flightsOf({ html, text, subject, date, passes = [] }: Pick<Mail, 'html' | 'text' | 'subject' | 'date'> & { passes?: any[] }): Flight[] {
+export function flightsOf({ html, text, subject, date, passes = [], events = [] }: Pick<Mail, 'html' | 'text' | 'subject' | 'date'> & { passes?: any[]; events?: Attached[] }): Flight[] {
+  return readIn({ html, text, subject, date, passes }).map((flight) => timedBy(flight, events))
+}
+
+function readIn({ html, text, subject, date, passes }: Pick<Mail, 'html' | 'text' | 'subject' | 'date'> & { passes: any[] }): Flight[] {
   const markup = html && /FlightReservation/i.test(html) ? reservationsIn(html) : []
   if (cancels({ html, text, subject }, markup)) return []
   const marked = [
@@ -105,12 +112,12 @@ export type FlightEventsFor = (numbers: string[], from: number, to: number) => F
  * gives little more than where it leaves from and when; `inFull` fills those in where it can (see flightChanges.inFull).
  */
 export function flightsIn(
-  { html, text, subject, date, passes }: Pick<Mail, 'html' | 'text' | 'subject' | 'date'> & { passes?: any[] },
+  { html, text, subject, date, passes, events: attached }: Pick<Mail, 'html' | 'text' | 'subject' | 'date'> & { passes?: any[]; events?: Attached[] },
   eventsFor: FlightEventsFor = () => [],
   inFull: (made: Flight[]) => Flight[] = (made) => made,
 ): Flight[] {
   const sent = sentOf(date).getTime()
-  const read = flightsOf({ html, text, date, passes })
+  const read = flightsOf({ html, text, date, passes, events: attached })
   const numbers = [...new Set([...read.map((f) => `${f.airline}${f.number}`), ...numbersIn({ html, text, subject })])]
   const events = numbers.length ? eventsFor(numbers, sent - BEFORE, sent + AFTER) : []
   const used: Set<FlightEvent> = new Set()
@@ -268,11 +275,37 @@ export function spanned(flight: Flight): Flight {
 }
 
 /**
- * Whether an invitation is the event a booking mail attaches for one of its flights, as the Lufthansa Group's .ics files
- * are ("Your flight from SFO to FCO"): published, not asked, and leaving when a flight does.
+ * Whether `event`, which the mail carries, is `flight`'s own, as the Lufthansa Group attaches one for each flight ("Your
+ * flight from SFO to FCO"): published rather than asked, naming both its airports, and leaving within a day of it.
  */
-export const attachedFor = (invite: { method: string; start: string }, flights: Flight[]) =>
-  invite.method === 'PUBLISH' && flights.some((f) => f.span && Date.parse(f.span.start) === Date.parse(invite.start))
+function isEventOf(flight: Flight, event: Attached) {
+  const zone = flight.from.code && airports[flight.from.code]?.[3]
+  const said = `${event.summary} ${event.description}`
+  const names = (code?: string) => Boolean(code) && new RegExp(`(?<![A-Z])${code}(?![A-Z])`).test(said)
+  return (
+    event.method === 'PUBLISH' &&
+    !event.allDay &&
+    Boolean(zone) &&
+    names(flight.from.code) &&
+    names(flight.to.code) &&
+    Math.abs(Date.parse(wallIn(event.start, zone as string).slice(0, 10)) - Date.parse(flight.departs.slice(0, 10))) <= DAY_MS
+  )
+}
+
+/** The flight at the times its own event gives, which are exact where the text may be misread. */
+function timedBy(flight: Flight, events: Attached[]): Flight {
+  const event = events.find((e) => isEventOf(flight, e))
+  const toZone = flight.to.code && airports[flight.to.code]?.[3]
+  if (!event?.end || !toZone) return flight
+  const departs = wallIn(event.start, airports[flight.from.code as string][3])
+  const arrives = wallIn(event.end, toZone)
+  const minutes = duration(departs, flight.from.code, arrives, flight.to.code)
+  const { minutes: _, ...rest } = flight
+  return { ...rest, departs, arrives, ...(minutes && { minutes }) }
+}
+
+/** Whether an invitation is a flight's own event, which the flight's card shows. */
+export const attachedFor = (invite: Attached, flights: Flight[]) => flights.some((f) => isEventOf(f, invite))
 
 // --- Markup
 

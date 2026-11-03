@@ -18,7 +18,7 @@ import { GMAIL_ADDS } from '../bookings/bookings.ts'
 import { appointmentsIn, restaurantsIn, ticketsIn } from '../bookings/reservations.ts'
 import { trainsIn } from '../bookings/trains.ts'
 import { passesOf } from '../bookings/passes.ts'
-import { occurrenceUid, readInvite, inviteText } from '../calendar/invite.ts'
+import { eventsIn, occurrenceUid, readInvite, inviteText } from '../calendar/invite.ts'
 import { proposalOf } from '../calendar/proposals.ts'
 import { organizerZone } from '../calendar/zones.ts'
 import { calendarOf } from '../calendar/ical.ts'
@@ -250,7 +250,7 @@ function mailSource(account: MailAccount) {
             () => {
               const said = { html: parsed.html, text: parsed.text, subject: parsed.subject }
               const mine = { ...said, messageId: parsed.messageId, sent: parsed.date }
-              const read = flightsIn({ ...said, date: parsed.date, passes }, calendars.flightEvents, (made) => inFull(account.id, mine, made)).map(spanned)
+              const read = flightsIn({ ...said, date: parsed.date, passes, events: eventsIn(parsed.attachments) }, calendars.flightEvents, (made) => inFull(account.id, mine, made)).map(spanned)
               return withChanges(account.id, { ...mine, address: sender }, read)
             },
             [],

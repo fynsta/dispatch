@@ -498,15 +498,32 @@ describe('spanned', () => {
   })
 })
 
-describe('attachedFor', () => {
-  const flights = [spanned({ airline: 'AZ', number: '604', from: { code: 'SFO' }, to: { code: 'FCO' }, departs: '2026-12-10T15:05', arrives: '2026-12-11T12:15', minutes: 730 })]
+// The event the Lufthansa Group attaches for each flight, as an .ics file.
+const attached = (summary, start, end, method = 'PUBLISH') => ({ method, summary, description: 'Flight number: AZ 604', start, end, allDay: false })
+const sanFrancisco = attached('Your flight from SFO to FCO', '2026-12-10T23:05:00Z', '2026-12-11T11:15:00Z')
 
-  it('takes a published event leaving when one of the mail’s flights does as that flight', () => {
-    expect(attachedFor({ method: 'PUBLISH', start: '2026-12-10T23:05:00Z' }, flights)).toBe(true)
+describe('flightsOf, with the events the mail carries', () => {
+  it('takes a flight’s times from its own event, by its airports’ clocks', () => {
+    const html = cells('AZ 604', 'SFO', 'FCO', '10.12.2026')
+    expect(flightsOf({ html, date: sent, events: [sanFrancisco] })).toMatchObject([{ number: '604', departs: '2026-12-10T15:05', arrives: '2026-12-11T12:15', minutes: 730 }])
   })
 
-  it('leaves an invitation that asks, or one at another time, as it is', () => {
-    expect(attachedFor({ method: 'REQUEST', start: '2026-12-10T23:05:00Z' }, flights)).toBe(false)
-    expect(attachedFor({ method: 'PUBLISH', start: '2026-12-10T22:00:00Z' }, flights)).toBe(false)
+  it('keeps the times the text gives where no event is the flight’s', () => {
+    const html = cells('AZ 604', 'SFO', 'FCO', '10.12.2026 15:05')
+    const elsewhere = attached('Your flight from FCO to GVA', '2026-12-11T15:30:00Z', '2026-12-11T17:05:00Z')
+    expect(flightsOf({ html, date: sent, events: [elsewhere] })).toMatchObject([{ departs: '2026-12-10T15:05' }])
+  })
+})
+
+describe('attachedFor', () => {
+  const flights = flightsOf({ html: cells('AZ 604', 'SFO', 'FCO', '10.12.2026'), date: sent, events: [sanFrancisco] })
+
+  it('takes a published event naming a flight’s airports on its day as that flight', () => {
+    expect(attachedFor(sanFrancisco, flights)).toBe(true)
+  })
+
+  it('leaves an invitation that asks, or one for another route, as it is', () => {
+    expect(attachedFor({ ...sanFrancisco, method: 'REQUEST' }, flights)).toBe(false)
+    expect(attachedFor({ ...sanFrancisco, summary: 'Your flight from SFO to GVA', description: '' }, flights)).toBe(false)
   })
 })
