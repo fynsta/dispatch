@@ -11,7 +11,7 @@ import { actionOf } from './actions.ts'
 import { codeOf } from './codes.ts'
 import { headerIn, headOf } from './mime.ts'
 import { flightsIn, spanned } from '../bookings/flights.ts'
-import { withChanges } from '../bookings/flightChanges.ts'
+import { inFull, withChanges } from '../bookings/flightChanges.ts'
 import { hotelsIn } from '../bookings/hotels.ts'
 import { withStayChanges } from '../bookings/stayChanges.ts'
 import { GMAIL_ADDS } from '../bookings/bookings.ts'
@@ -34,6 +34,7 @@ import * as outbox from './outbox.ts'
 import { roleSearch } from './foldernames.ts'
 import { deceptiveLinks, hintsOf, validatedMark } from '../trust/phishing.ts'
 import { listedLinks } from '../trust/reputation.ts'
+import { standingWarnings } from '../trust/warnings.ts'
 import { isLocked } from '../trust/protect.ts'
 import { identities } from '../accounts/identities.ts'
 import { serversOnly, tokens } from './query.ts'
@@ -237,20 +238,18 @@ function mailSource(account: MailAccount) {
       const deceptive = checked('its links', () => deceptiveLinks(parsed), [])
       const unsafeLinks = checked('its links', () => listedLinks(parsed), [])
       const mark = checked('its brand mark', () => validatedMark(parsed, account), null)
-      const action =
-        !hints.length &&
-        !deceptive.length &&
-        !unsafeLinks.length &&
-        actionOf(parsed.html || null, people(parsed.from)[0]?.address)
-      const trusted = !hints.length && !deceptive.length && !unsafeLinks.length
+      const standing = standingWarnings({ messageId: parsed.messageId, sender: sender ?? '', hints, whenTrusted, deceptive }, settings())
+      const trusted = !standing.hints.length && !standing.deceptive.length && !unsafeLinks.length
+      const action = trusted && actionOf(parsed.html || null, people(parsed.from)[0]?.address)
       const passes = trusted ? await passesOf(parsed.attachments) : []
       const flights = trusted
         ? checked(
             'its flights',
             () => {
               const said = { html: parsed.html, text: parsed.text, subject: parsed.subject }
-              const read = flightsIn({ ...said, date: parsed.date, passes }, calendars.flightEvents).map(spanned)
-              return withChanges(account.id, { ...said, messageId: parsed.messageId, sent: parsed.date, address: sender }, read)
+              const mine = { ...said, messageId: parsed.messageId, sent: parsed.date }
+              const read = flightsIn({ ...said, date: parsed.date, passes }, calendars.flightEvents, (made) => inFull(account.id, mine, made)).map(spanned)
+              return withChanges(account.id, { ...mine, address: sender }, read)
             },
             [],
           )
@@ -296,7 +295,7 @@ function mailSource(account: MailAccount) {
         receiptAsked(parsed, {
           flags: parsed.flags,
           own: ownAddresses(),
-          careful: hints.length > 0 || deceptive.length > 0 || unsafeLinks.length > 0,
+          careful: !trusted,
         })
       const list = listOf((parsed.headerLines ?? []).map((l) => l.line).join('\n'))
       const from: import('../api/mail.js').Person = people(parsed.from)[0] ?? {}

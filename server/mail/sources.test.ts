@@ -92,6 +92,21 @@ describe('a message that brings a one-time code', () => {
     expect(message.code).toBeUndefined()
   })
 
+  it('reads no flight from mail it warns about, until the user dismisses the warning or trusts its sender', async () => {
+    const flight = { from: '"booking.com" <trips@acme.de>', subject: 'Your flight', body: 'Booking reference: X7K2PQ\nLX 1902\nZRH\nFCO\n20 November 2026' }
+    host.add('INBOX', { ...flight, messageId: '<one@acme.de>' })
+    host.add('INBOX', { ...flight, messageId: '<two@acme.de>' })
+    const open = (uid) => sourceOf(account.id).message('INBOX', uid, { peek: true })
+    const warned = await open(1)
+    expect(warned.hints).toEqual([expect.stringContaining('booking.com')])
+    expect(warned.flights).toBeUndefined()
+    updateSettings({ dismissedWarnings: ['<one@acme.de>'] })
+    expect((await open(1)).flights).toMatchObject([{ number: '1902' }])
+    expect((await open(2)).flights).toBeUndefined()
+    updateSettings({ trustedSenders: ['trips@acme.de'] })
+    expect((await open(2)).flights).toMatchObject([{ number: '1902' }])
+  })
+
   it('says its code, from its HTML where it has no text', async () => {
     host.add('INBOX', { from: 'Acme <accounts@acme.de>', subject: 'Your sign-in code', contentType: 'text/html; charset=utf-8', body: '<h2>Sign in</h2><p>Use this code to finish signing in.</p><p style="font-size:32px">724403</p><p>© 2026 Acme</p>' })
     host.add('INBOX', { from: 'Lena Vogel <lena@acme.de>', subject: 'Offsite', body: 'Room 4021 at 1400.' })

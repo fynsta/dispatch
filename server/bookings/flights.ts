@@ -101,10 +101,14 @@ export type FlightEventsFor = (numbers: string[], from: number, to: number) => F
 /**
  * The flights a message books, each with its calendar event (`event`) when one exists, since Gmail adds them there.
  * `eventsFor(numbers, from, to)` returns the events of flights by number starting between `from` and `to` (see
- * calendars.flightEvents). A flight the mail names only by number, which Gmail understood, is taken from its event,
- * since no other mail could have put an event there with that number.
+ * calendars.flightEvents). A flight the mail names only by number, which Gmail understood, is taken from its event, which
+ * gives little more than where it leaves from and when; `inFull` fills those in where it can (see flightChanges.inFull).
  */
-export function flightsIn({ html, text, subject, date, passes }: Pick<Mail, 'html' | 'text' | 'subject' | 'date'> & { passes?: any[] }, eventsFor: FlightEventsFor = () => []): Flight[] {
+export function flightsIn(
+  { html, text, subject, date, passes }: Pick<Mail, 'html' | 'text' | 'subject' | 'date'> & { passes?: any[] },
+  eventsFor: FlightEventsFor = () => [],
+  inFull: (made: Flight[]) => Flight[] = (made) => made,
+): Flight[] {
   const sent = sentOf(date).getTime()
   const read = flightsOf({ html, text, date, passes })
   const numbers = [...new Set([...read.map((f) => `${f.airline}${f.number}`), ...numbersIn({ html, text, subject })])]
@@ -128,7 +132,7 @@ export function flightsIn({ html, text, subject, date, passes }: Pick<Mail, 'htm
     .filter((e) => !used.has(e) && !readNumbers.has(e.number))
     .flatMap((e) => flightOfEvent(e) ?? [])
     .filter((f) => !seenKeys.has(keyOf(f)) && seenKeys.add(keyOf(f)))
-  return [...linked, ...fromEvents]
+  return [...linked, ...(fromEvents.length ? inFull(fromEvents) : [])]
 }
 
 /** Whether the flight leaves on the day its event starts, by the clock at its airport when that is known. */

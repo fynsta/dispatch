@@ -25,6 +25,7 @@ import type { Props } from './Reader'
 import { hostOf, senderDomain, linkCommands, type Images } from './reading'
 import { size } from '../compose/largest'
 import { Strip } from '../components/Strip'
+import { standingWarnings } from '../../../server/trust/warnings.ts'
 
 function PageIcon({ uid, fallback = false }: { uid: number; fallback?: boolean }) {
   const [failed, setFailed] = useState(false)
@@ -151,8 +152,12 @@ export function MessageBody({
   const from = message?.from.address?.toLowerCase() ?? ''
   const senderTrusted = Boolean(from) && trustedSenders.includes(from)
   const dismissedHere = Boolean(message?.messageId && dismissed.includes(message.messageId))
-  const hints = !message || dismissedHere ? [] : senderTrusted ? (message.whenTrusted ?? []) : (message.hints ?? [])
-  const deceptive = !message || dismissedHere || senderTrusted ? [] : (message.deceptive ?? [])
+  const { hints, deceptive } = message
+    ? standingWarnings(
+        { messageId: message.messageId, sender: from, hints: message.hints ?? [], whenTrusted: message.whenTrusted ?? [], deceptive: message.deceptive ?? [] },
+        { dismissedWarnings: dismissed, trustedSenders },
+      )
+    : { hints: [], deceptive: [] }
   // Identity trust and per-message dismissals never erase current URL reputation evidence.
   const unsafeLinks = (message?.unsafeLinks ?? []).filter((link) => link.expires > Date.now())
   const shownUnsafeLinks = dismissedHere ? [] : unsafeLinks

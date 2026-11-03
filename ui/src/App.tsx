@@ -124,6 +124,11 @@ function Main() {
   const [exposed, setExposed] = useState(false)
   const [bccRequest, setBccRequest] = useState(0)
   const [safetyVersion, setSafetyVersion] = useState(0)
+  /** Fetches mail again, for its warnings and what they hold back (its bookings, its page) to be worked out anew. */
+  const recheckSafety = () => {
+    bodies.forgetSafety()
+    setSafetyVersion((n) => n + 1)
+  }
   // The conversation under the pointer, likely the next one clicked.
   const hovered = useRef<Thread | null>(null)
   // The first key of a pending sequence (such as G) while the second is awaited.
@@ -305,7 +310,7 @@ function Main() {
 
   useServerEvents({
     writeTo, openLink, replyFromNotification, runCommand, sendLater, openWindow, send,
-    setSafetyVersion, openMail, calendar, tasks, inboxFor, people, booking,
+    recheckSafety, openMail, calendar, tasks, inboxFor, people, booking,
   })
 
   // A conversation's own window closes once it has shown the conversation and the conversation is gone (done, deleted
@@ -617,7 +622,7 @@ function Main() {
   const nav = appNavigation({
     together, setReading, show, settings, setSettings, notify, calendar, tasks, view, inContacts, inFeeds,
     accounts, folders, setOverlay, setLeavingSearch, setSearchText, search, openFrom, setAsking, searchFor,
-    openThread, besideList, keepOpen, setSearch, setView, saveSettings,
+    openThread, besideList, keepOpen, setSearch, setView, saveSettings, recheckSafety,
   })
   const { showLabel, dismissWarning, goTo, openSearch, openEvent, closeSearch, short, cycleInbox } = nav
 

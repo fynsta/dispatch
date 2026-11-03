@@ -24,7 +24,7 @@ export type ServerEvent = Event<Draft>
 export function useServerEvents(scope: UseServerEventsScope) {
   const {
     writeTo, openLink, replyFromNotification, runCommand, sendLater, openWindow, send,
-    setSafetyVersion, openMail, calendar, tasks, inboxFor, people, booking,
+    recheckSafety, openMail, calendar, tasks, inboxFor, people, booking,
   } = scope
   const { load, reading, setConversationAsked, setReading, pendingOpen } = useList()
   const { viewRole, search, setSearch, setSearchText, setView } = useView()
@@ -78,8 +78,7 @@ export function useServerEvents(scope: UseServerEventsScope) {
       else if (event.update.status === 'current') notify(t('Dispatch is up to date.'))
       else if (event.update.status === 'error') notify(t('Could not look for a new version: {error}', { error: event.update.error ?? '' }), false, 6000)
     } else if (event.type === 'link-safety') {
-      bodies.forgetSafety()
-      setSafetyVersion((n) => n + 1)
+      recheckSafety()
     } else if (event.type === 'mail') {
       mailChanged()
     } else if (event.type === 'open') {
@@ -152,7 +151,7 @@ export type UseServerEventsScope = {
   sendLater: ReturnType<typeof useCompose>['sendLater']
   openWindow: ReturnType<typeof useCompose>['openWindow']
   send: ReturnType<typeof useCompose>['send']
-  setSafetyVersion: React.Dispatch<React.SetStateAction<number>>
+  recheckSafety: () => void
   openMail: (messageId: string, accountId?: string, split?: string) => void
   calendar: ReturnType<typeof useCalendar>
   tasks: ReturnType<typeof useTasks>

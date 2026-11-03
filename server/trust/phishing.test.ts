@@ -206,6 +206,12 @@ describe('the sender’s name', () => {
     expect(await hints([], { from })).toEqual([])
   })
 
+  it('takes a name “in partnership with” another for a claim to be the first alone', () => {
+    expect(claimedSender('Gotogate in partnership with Booking.com', 'flightsonbooking.gotogate.support')).toBe(null)
+    expect(claimedSender('Gotogate in Partnerschaft mit Booking.com', 'flightsonbooking.gotogate.support')).toBe(null)
+    expect(claimedSender('PayPal in partnership with Booking.com', 'random.ru')).toBe('PayPal')
+  })
+
   it('says nothing about the names of people the user writes to', async () => {
     expect(await hints([], { from: '"ceo@company.com" <boss.private@gmail.com>' }, { known: new Set(['boss.private@gmail.com']) })).toEqual([])
   })

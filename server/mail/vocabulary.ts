@@ -4,7 +4,10 @@
  */
 export const VOCABULARY: Record<string, Record<string, RegExp>> = {
   en: {
-    code: /\b(?:verification|verify|security|login|log-in|sign-in|signin|sign in|confirmation|access|one[- ]time|single-use|authentication|auth|2fa|two-factor|2-step|mfa|activation|recovery|reset|your)\s+code\b|\byour\s[^\n.]{0,30}?\bcode\b|\b(?:use|enter)\s+(?:this|the following|the)\s+(?:[\w-]+\s+){0,2}code\b|\b(?:the\s+)?code\s+(?:below|is)\b|\b(?:passcode|pass code|one-time password|one-time pin)\b/iu,
+    // A sender's name saying someone else sends it, or naming its partner after itself (removed with what follows).
+    onBehalf: /(?<!\p{L})on behalf of(?!\p{L})/iu,
+    partner: /\s+in partnership with(?!\p{L}).*$/iu,
+    code:/\b(?:verification|verify|security|login|log-in|sign-in|signin|sign in|confirmation|access|one[- ]time|single-use|authentication|auth|2fa|two-factor|2-step|mfa|activation|recovery|reset|your)\s+code\b|\byour\s[^\n.]{0,30}?\bcode\b|\b(?:use|enter)\s+(?:this|the following|the)\s+(?:[\w-]+\s+){0,2}code\b|\b(?:the\s+)?code\s+(?:below|is)\b|\b(?:passcode|pass code|one-time password|one-time pin)\b/iu,
     notCode: /\b(?:order|invoice|phone|customer|zip)\s*:?\s*$/iu,
     otherCode:
       /\b(?:postal|post|zip|company|registration|authori[sz]ation|booking|discount|promo|coupon|voucher|gift|referral|tax|qr)(?:\s+|-)?(?:code|pin)\b/iu,
@@ -56,7 +59,9 @@ export const VOCABULARY: Record<string, Record<string, RegExp>> = {
     cancelled: /\b(?:cancel(?:l?ed|lation)|called off)\b/iu,
   },
   de: {
-    code: /(?:bestätigungs|sicherheits|verifizierungs|verifikations|anmelde|einmal|login|zugangs|aktivierungs|prüf|authentifizierungs|bestätigung|freigabe)-?code\b|\b(?:ihr|dein|deinen|ihren|den|der)\s+code\b|\bcode\s*(?:lautet|ist)\b|\beinmal-?passwort\b/iu,
+    onBehalf: /(?<!\p{L})im auftrag von(?!\p{L})/iu,
+    partner: /\s+in (?:partnerschaft|zusammenarbeit|kooperation) mit(?!\p{L}).*$/iu,
+    code:/(?:bestätigungs|sicherheits|verifizierungs|verifikations|anmelde|einmal|login|zugangs|aktivierungs|prüf|authentifizierungs|bestätigung|freigabe)-?code\b|\b(?:ihr|dein|deinen|ihren|den|der)\s+code\b|\bcode\s*(?:lautet|ist)\b|\beinmal-?passwort\b/iu,
     notCode: /\b(?:rechnung|bestellung|telefon|kundennummer|plz)\s*:?\s*$/iu,
     otherCode: /(?:rabatt|gutschein|buchungs|aktions|empfehlungs|post|steuer|qr)-?code\b/iu,
     attachment:
@@ -104,7 +109,8 @@ export const VOCABULARY: Record<string, Record<string, RegExp>> = {
     cancelled: /storniert|stornierung|abgesagt|annulliert/iu,
   },
   fr: {
-    code: /\bcode (?:de |d[’'])?(?:vérification|validation|sécurité|connexion|confirmation|authentification|accès|activation|récupération)|\bcode à usage unique\b/iu,
+    partner: /\s+en (?:partenariat|collaboration) avec(?!\p{L}).*$/iu,
+    code:/\bcode (?:de |d[’'])?(?:vérification|validation|sécurité|connexion|confirmation|authentification|accès|activation|récupération)|\bcode à usage unique\b/iu,
     notCode: /\b(?:commande|facture|téléphone|client)\s*:?\s*$/iu,
     attachment: /\b(?:pièces? jointes?|ci[- ]joint(?:e|es|s)?|en annexe)\b/iu,
     checkIn: /^arrivée(?!\p{L})\s*:?\s*/iu,
@@ -130,7 +136,8 @@ export const VOCABULARY: Record<string, Record<string, RegExp>> = {
     flightTo: /^Vol pour (.+?) \(/iu,
   },
   es: {
-    code: /\bcódigo (?:de (?:verificación|seguridad|acceso|confirmación|autenticación)|de un solo uso)/iu,
+    partner: /\s+en (?:colaboración|asociación) con(?!\p{L}).*$/iu,
+    code:/\bcódigo (?:de (?:verificación|seguridad|acceso|confirmación|autenticación)|de un solo uso)/iu,
     notCode: /\b(?:pedido|factura|teléfono|cliente)\s*:?\s*$/iu,
     attachment: /\b(?:adjunt(?:o|a|os|as|ar|ado|ada)|archivo adjunto|en anexo)\b/iu,
     checkIn: /^(?:llegada|entrada)\b\s*:?\s*/iu,
@@ -155,7 +162,8 @@ export const VOCABULARY: Record<string, Record<string, RegExp>> = {
     flightTo: /^Vuelo a (.+?) \(/iu,
   },
   it: {
-    code: /\bcodice (?:di (?:verifica|sicurezza|accesso|conferma|autenticazione)|monouso)/iu,
+    partner: /\s+in (?:collaborazione|partnership) con(?!\p{L}).*$/iu,
+    code:/\bcodice (?:di (?:verifica|sicurezza|accesso|conferma|autenticazione)|monouso)/iu,
     notCode: /\b(?:ordine|fattura|telefono|cliente)\s*:?\s*$/iu,
     attachment: /\b(?:allegat[oaie]|in allegato|acclus[oaie])\b/iu,
     checkIn: /^arrivo\b\s*:?\s*/iu,
@@ -186,7 +194,8 @@ export const VOCABULARY: Record<string, Record<string, RegExp>> = {
     cancelled: /annullat[oa]|cancellat[oa]/iu,
   },
   pt: {
-    code: /\bcódigo (?:de (?:verificação|segurança|acesso|confirmação|autenticação)|de uso único)/iu,
+    partner: /\s+em (?:parceria|colaboração) com(?!\p{L}).*$/iu,
+    code:/\bcódigo (?:de (?:verificação|segurança|acesso|confirmação|autenticação)|de uso único)/iu,
     notCode: /\b(?:pedido|fatura|telefone|cliente)\s*:?\s*$/iu,
     attachment: /\b(?:anex[oa]s?|em anexo|arquivo anexo)\b/iu,
     checkIn: /^(?:entrada|chegada)\b\s*:?\s*/iu,
@@ -211,7 +220,8 @@ export const VOCABULARY: Record<string, Record<string, RegExp>> = {
     flightTo: /^Voo para (.+?) \(/iu,
   },
   nl: {
-    code: /\b(?:verificatie|bevestigings|beveiligings|inlog|toegangs)code\b|\beenmalig wachtwoord\b/iu,
+    partner: /\s+in (?:samenwerking|partnerschap) met(?!\p{L}).*$/iu,
+    code:/\b(?:verificatie|bevestigings|beveiligings|inlog|toegangs)code\b|\beenmalig wachtwoord\b/iu,
     notCode: /\b(?:bestelling|factuur|telefoon|klant)\s*:?\s*$/iu,
     attachment: /\b(?:bijlage[n]?|bijgevoegd[e]?)\b/iu,
     checkIn: /^(?:aankomst|inchecken)\b\s*:?\s*/iu,
@@ -344,6 +354,7 @@ export const VOCABULARY: Record<string, Record<string, RegExp>> = {
 
 // Standard abbreviations and labels used unchanged across many languages.
 export const SHARED: Record<string, RegExp> = {
+  onBehalf: /(?<!\p{L})via(?!\p{L})/iu,
   code: /\b(?:otp|totp|pin|tan|mtan)\b|\bcode\s*[:：]/iu,
   // A code listed after a number belongs to that number, e.g. a meeting's passcode after its ID ("Meeting ID: 665 6355 2181 Passcode: 102488").
   notCode: /\b(?:no\.?|nr\.?|tel\.?|fax|ticket)\s*:?\s*$|\d[\s)–-]+(?:pass-?code|code)\s*:?\s*$/iu,

@@ -17,7 +17,7 @@ export function appNavigation(scope: AppNavigationScope) {
   const {
     together, setReading, show, settings, setSettings, notify, calendar, tasks, view, inContacts, inFeeds,
     accounts, folders, setOverlay, setLeavingSearch, setSearchText, search, openFrom, setAsking, searchFor,
-    openThread, besideList, keepOpen, setSearch, setView, saveSettings
+    openThread, besideList, keepOpen, setSearch, setView, saveSettings, recheckSafety
   } = scope
   /** Shows a label's list, as when it is picked in the sidebar. */
   function showLabel(accountId: string, path: string) {
@@ -32,7 +32,7 @@ export function appNavigation(scope: AppNavigationScope) {
         ? { trustedSenders: [...new Set([...(settings.trustedSenders ?? []), how.sender])] }
         : { dismissedWarnings: [...new Set([...(settings.dismissedWarnings ?? []), how.messageId])] }
     setSettings((s) => ({ ...s, ...changes }))
-    call('POST /api/settings', changes).catch((e) => notify(e.message))
+    call('POST /api/settings', changes).then(recheckSafety, (e) => notify(e.message))
   }
 
   /** A section picked in the rail: when it is the one under the calendar or Tasks, returns to its view; otherwise like G plus its key. */
@@ -171,4 +171,5 @@ export type AppNavigationScope = {
   setSearch: React.Dispatch<React.SetStateAction<string>>
   setView: React.Dispatch<React.SetStateAction<View>>
   saveSettings: (changes: Partial<Settings>) => void
+  recheckSafety: () => void
 }

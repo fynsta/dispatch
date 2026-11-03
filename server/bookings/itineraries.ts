@@ -187,6 +187,22 @@ export function flightsNamed({ html, text, subject, date }: Mail) {
   return [...named.values()]
 }
 
+/**
+ * When the trip leaves and lands, from a line giving both days and times, as Booking.com sums up its flights ("Mi., 11.
+ * Nov. · 15:10 - Do., 12. Nov. · 14:50"): '2026-11-11T15:10' and '2026-11-12T14:50'. A change gives the old trip before
+ * the new, so the last such line is taken. Null when there is none.
+ */
+export function tripIn({ html, text, date }: Pick<Mail, 'html' | 'text' | 'date'>) {
+  const lines = linesOf(html, text)
+  const languages = languagesOf({ html, text: lines.join('\n') })
+  const spans = lines.flatMap((line) => {
+    const days = line.length <= LONGEST_LINE ? datesIn(line, sentOf(date), languages) : []
+    const times = timesOn(line)
+    return days.length === 2 && times.length === 2 ? [{ departs: `${days[0].iso}T${times[0]}`, arrives: `${days[1].iso}T${times[1]}` }] : []
+  })
+  return spans.at(-1) ?? null
+}
+
 /** Each flight number on `lines`, with the line it is on. */
 function numbersOn(lines: readonly string[]) {
   const found: Token[] = []

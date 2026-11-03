@@ -470,6 +470,17 @@ describe('flightsIn', () => {
     ])
   })
 
+  it('hands the flights it takes from events, and only those, to be filled in', () => {
+    const html = cells('Ihr neuer Flug', 'Qatar Airways · QR124')
+    const handed = []
+    const inFull = (made) => (handed.push(...made), made.map((f) => ({ ...f, arrives: '2026-11-11T23:30' })))
+    expect(flightsIn({ html, date: sent }, eventsFor, inFull)).toMatchObject([{ number: '124', arrives: '2026-11-11T23:30', event: { id: 'id-QR124' } }])
+    expect(handed).toMatchObject([{ number: '124' }])
+    // A flight the mail reads itself is not handed over.
+    flightsIn({ html: bookingJson, date: sent }, eventsFor, inFull)
+    expect(handed).toHaveLength(1)
+  })
+
   it('takes no flight from an event on another day than the mail’s, nor one the mail doesn’t name', () => {
     const html = bookingJson.replace('2026-11-11T15:10', '2026-11-13T15:10')
     expect(flightsIn({ html, date: sent }, eventsFor)).toMatchObject([{ number: '124', departs: '2026-11-13T15:10' }])

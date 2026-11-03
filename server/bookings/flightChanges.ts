@@ -4,7 +4,7 @@ import { domainOf } from '../mail/addresses.ts'
 import { related } from '../trust/domains.ts'
 import { cancelledIn, flightsOf, referenceIn } from './flights.ts'
 import type { Flight, Mail } from './flights.ts'
-import { numbersIn } from './itineraries.ts'
+import { numbersIn, tripIn } from './itineraries.ts'
 
 type Change = NonNullable<Flight['change']>
 type Was = NonNullable<Flight['was']>
@@ -52,9 +52,36 @@ export function withChanges(accountId: string, mail: Mail & { messageId?: string
     const numbers = [...new Set([...flights, ...same].map((f) => `${f.airline}${f.number}`))].filter((n) => !asked.has(n))
     if (!numbers.length) break
     numbers.forEach((n) => asked.add(n))
-    for (const other of unreadAbout(accountId, numbers)) keepFlights(accountId, other.messageId, other.date, saidOf(other))
+    readMailAbout(accountId, numbers)
   }
   return changesFor(flights, { ...said, address: mail.address ?? '', sent: new Date(mail.sent ?? Date.now()).toISOString() }, flightsBesides(accountId, mail.messageId))
+}
+
+/** Stores what the cached mail naming one of the flight `numbers` ("QR124") says, for the mail not read yet. */
+function readMailAbout(accountId: string, numbers: string[]) {
+  for (const other of unreadAbout(accountId, numbers)) keepFlights(accountId, other.messageId, other.date, saidOf(other))
+}
+
+/**
+ * The flights `made` from Gmail's events for the message `mail`, in full as other mail books them, keeping their
+ * events; a flight no other mail books stays as made. Of the versions other mail gives, it takes the one whose trip
+ * leaves and lands when `mail` says it does (as Booking.com's mail gives only the whole trip's times), else the one
+ * that held when `mail` was sent, else the first after.
+ */
+export function inFull(accountId: string, mail: Pick<Mail, 'html' | 'text'> & { messageId?: string | null; sent?: Date | string | null }, made: Flight[]): Flight[] {
+  if (!mail.messageId) return made
+  readMailAbout(accountId, made.map((f) => `${f.airline}${f.number}`))
+  const versions = flightsBesides(accountId, mail.messageId)
+    .map((other) => ({ sent: other.sent, flights: made.map((f) => other.booked.find((b) => sameFlight(f, b))) }))
+    .filter((v) => v.flights.some(Boolean))
+  const trip = tripIn({ ...mail, date: mail.sent })
+  const takesTrip = (v: (typeof versions)[number]) =>
+    v.flights.every(Boolean) && v.flights[0]!.departs === trip?.departs && v.flights.at(-1)!.arrives === trip?.arrives
+  const fitting = versions.filter(takesTrip)
+  const among = fitting.length ? fitting : versions
+  const sent = new Date(mail.sent ?? Date.now()).toISOString()
+  const chosen = among.filter((v) => v.sent <= sent).at(-1) ?? among[0]
+  return made.map((f, i) => (chosen?.flights[i] ? { ...chosen.flights[i], event: f.event } : f))
 }
 
 /** A message's flights as `changesFor` compares them: what it says, who sent it and when. */

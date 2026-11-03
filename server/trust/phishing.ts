@@ -6,6 +6,7 @@ import { getDomain, parse } from 'tldts'
 import type { Account } from '../accounts/accounts.ts'
 import { domainOf } from '../mail/addresses.ts'
 import { linksIn } from '../mail/format.ts'
+import { patternsFor } from '../mail/languages.ts'
 import { headerIn, headOf } from '../mail/mime.ts'
 import { givesPassword, isLocked } from './protect.ts'
 import { popularDomains, topCount } from './data/domain-data.js'
@@ -332,10 +333,11 @@ export function validatedMark(parsed: ParsedMail, account?: Receiver) {
 /**
  * Whom a sender's display name claims to be when the address is elsewhere: an address or domain in the name
  * ("ceo@company.com") or just a brand ("PayPal Support"). A name saying it came through someone ("Anna via the list")
- * claims nothing.
+ * claims nothing, and one naming a partner ("Gotogate in partnership with Booking.com") claims to be the first alone.
  */
-export function claimedSender(name: string, domain: string) {
-  if (!name || /\b(?:via|on behalf of|im auftrag von)\b/i.test(name)) return null
+export function claimedSender(fullName: string, domain: string) {
+  if (!fullName || patternsFor('onBehalf').some((p) => p.test(fullName))) return null
+  const name = patternsFor('partner').reduce((left, p) => left.replace(p, ''), fullName)
   // The lookbehind makes each match start only at the beginning of a run of address characters, keeping cost linear in the name's length.
   for (const [address] of name.matchAll(ADDRESS_IN_NAME)) {
     if (!related(domainOf(address), domain)) return address.toLowerCase()
