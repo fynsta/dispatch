@@ -43,11 +43,16 @@ export const hueFor = (text: string): number => {
   return ((hash ^ (hash >>> 12)) >>> 0) % 360
 }
 
-/** Up to two initials from a name's words, or from the local part of an address (jane.doe@ gives JD). */
+const withoutAside = (name: string): string => name.replace(/\s*[([{].*?[)\]}]/g, '').trim() || name
+
+/**
+ * Up to two initials from a name's words, or from the local part of an address (jane.doe@ gives JD). An aside in
+ * brackets, as in "Wildfire (Google Docs)", and marks around a word count for none.
+ */
 export const initialsOf = (name: string): string =>
-  (name.includes('@') ? name.split('@')[0].split(/[._-]+/) : name.split(/\s+/))
+  (name.includes('@') ? name.split('@')[0].split(/[._-]+/) : withoutAside(name).split(/\s+/))
+    .map((word) => word.match(/[\p{L}\p{N}]/u)?.[0])
     .filter(Boolean)
     .slice(0, 2)
-    .map((word) => word[0])
     .join('')
     .toUpperCase()

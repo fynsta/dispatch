@@ -28,4 +28,11 @@ describe('initials', () => {
     expect(initialsOf('jane.doe@example.com')).toBe('JD')
     expect(initialsOf('info@example.com')).toBe('I')
   })
+
+  it('leave out an aside in brackets and the marks around a word', () => {
+    expect(initialsOf('Wildfire (Google Docs)')).toBe('W')
+    expect(initialsOf('Anna Schmidt [Work]')).toBe('AS')
+    expect(initialsOf('"Jane" Doe')).toBe('JD')
+    expect(initialsOf('(Team)')).toBe('T')
+  })
 })
