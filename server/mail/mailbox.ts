@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { domainOf, isAddress } from './addresses.ts'
+import { domainOf, isAddress, organisationOf } from './addresses.ts'
 import { onForget } from '../forget.ts'
 import { localRules, saveLocalRules } from './rules.ts'
 import { settings, updateSettings } from '../settings.ts'
@@ -54,8 +54,6 @@ const LABELS_TTL = 10 * 60_000
 const SCRIPT = 'dispatch'
 // Gmail's auto-reply answers each sender at most once in four days; the Sieve auto-reply matches that.
 const REPLY_DAYS = 4
-// Personal Google accounts have no organisation to restrict an auto-reply to.
-const PERSONAL_GOOGLE = ['gmail.com', 'googlemail.com']
 
 /**
  * What the account's host supports for auto-replies and filters, and where they live: 'google', 'microsoft', 'sieve',
@@ -64,7 +62,7 @@ const PERSONAL_GOOGLE = ['gmail.com', 'googlemail.com']
 export async function capabilities(account: Account): Promise<{ autoReply: ReplyCan | null; filters: FilterCan }> {
   if (account.kind === 'google') {
     const audiences: import('../api/mail.js').Audience[] = ['all', 'contacts']
-    if (!PERSONAL_GOOGLE.includes(domainOf(account.email))) audiences.push('organisation')
+    if (organisationOf(account.email)) audiences.push('organisation')
     return { autoReply: { where: 'google', audiences, schedule: true }, filters: { where: 'google', when: WHEN, then: THEN } }
   }
   // A shared mailbox's settings and rules belong to the mailbox and only an admin may change them in Microsoft, so Dispatch runs the filters itself.

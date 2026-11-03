@@ -40,6 +40,13 @@ describe('markForwards', () => {
     expect(markForwards(html, 'RE: Budget', nobody)).toBeNull()
   })
 
+  it('reads new Outlook’s, a bare header at the top with a Cc, when nothing was written above it', () => {
+    const html = `<div style="direction: ltr; font-family: Aptos; font-size: 10pt; color: black;"><b>Von:\n</b>Anna Becker | Club &lt;anna@example.org&gt;<br>\n<b>Datum: </b>Montag, 2. November 2026 um 17:39<br>\n<b>An: </b>Lea Schubert &lt;lea@example.org&gt;<br>\n<b>Cc: </b>Bo Ott &lt;bo@example.org&gt;<br>\n<b>Betreff: </b>Einladung</div>\n<div style="direction: ltr; font-family: Aptos;"><span><br>\n</span>Liebe alle,</div>\n<div id="mail-editor-reference-message-container"><div id="mail-editor-reference-message-body"><div class="elementToProof">wir laden euch ein.</div></div></div>`
+    const shown = card(markForwards(html, 'WG: Einladung', nobody))
+    expect(shown).toMatchObject({ note: '', from: 'Anna Becker | Club', to: 'to Lea Schubert', body: 'Liebe alle, wir laden euch ein.' })
+    expect(markForwards(html, 'AW: Einladung', nobody)).toBeNull()
+  })
+
   it('puts a forward in a forward in a card of its own', () => {
     const inner = `<div class="gmail_quote"><div class="gmail_attr">---------- Forwarded message ---------<br>From: Billing &lt;billing@example.com&gt;<br>Date: Fri, 24 Oct 2026 at 08:00<br>Subject: Invoice<br>To: Greta &lt;greta@example.org&gt;<br></div><br><div>Invoice attached.</div></div>`
     const html = `<div class="gmail_quote"><div class="gmail_attr">---------- Forwarded message ---------<br>From: Greta &lt;greta@example.org&gt;<br>Date: Mon, 27 Oct 2026 at 11:30<br>Subject: Fwd: Invoice<br>To: Jonas &lt;jonas@example.org&gt;<br></div><br><div>Yours, not mine.</div>${inner}</div>`

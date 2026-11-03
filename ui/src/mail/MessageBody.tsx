@@ -242,7 +242,8 @@ export function MessageBody({
     )
   const sender = message.from.address?.toLowerCase() ?? ''
   const trusted = images.shows(summary, message)
-  const domain = senderDomain(sender)
+  const asked = images.asks(summary, message)
+  const domain = senderDomain(asked)
   // A post about an external page links there with a full-width card (the page is what the post is about); the post's
   // title links to the post.
   const page = message.external ?? message.link
@@ -336,8 +337,8 @@ export function MessageBody({
               <button className="link" onClick={() => images.show(summary.id)}>
                 {t('Show')}
               </button>
-              {sender && (
-                <button className="link" title={t('Always show images from {sender}', { sender })} onClick={() => images.allow(sender)}>
+              {asked && (
+                <button className="link" title={t('Always show images from {sender}', { sender: asked })} onClick={() => images.allow(asked)}>
                   {t('Allow sender')}
                 </button>
               )}
@@ -349,7 +350,7 @@ export function MessageBody({
             </>
           }
         >
-          <span>{t('Images are off to prevent tracking.')}</span>
+          <span>{asked && asked !== sender ? t('Images in the forwarded mail are off to prevent tracking.') : t('Images are off to prevent tracking.')}</span>
           {trackers.length > 0 && <Trackers trackers={trackers} />}
         </Strip>
       ) : (

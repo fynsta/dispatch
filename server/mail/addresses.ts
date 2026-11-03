@@ -29,5 +29,17 @@ const FREE_MAIL = new Set(
 
 export const isFreeMail = (domain: string): boolean => FREE_MAIL.has(domain.toLowerCase())
 
+/**
+ * The organisation an address (or a domain) is at: its domain without subdomains, eu.firma.de and mail.firma.co.uk as
+ * firma.de and firma.co.uk; '' at a consumer mail provider, which says nothing about where someone works.
+ */
+export function organisationOf(address: string): string {
+  const domain = domainOf(address)
+  if (!domain || isFreeMail(domain)) return ''
+  const labels = domain.split('.')
+  const country = labels.length > 2 && labels.at(-1)!.length === 2 && labels.at(-2)!.length <= 3
+  return labels.slice(country ? -3 : -2).join('.')
+}
+
 /** A Message-ID at the domain of `email`, with `local` or a new random local part. */
 export const messageIdFor = (email: string, local: string = crypto.randomUUID()): string => `<${local}@${domainOf(email)}>`

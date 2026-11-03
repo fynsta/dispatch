@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { addressIn, domainOf, isAddress, isFreeMail, isRobot, messageIdFor, takesNoReplies } from './addresses.ts'
+import { addressIn, domainOf, isAddress, isFreeMail, isRobot, messageIdFor, organisationOf, takesNoReplies } from './addresses.ts'
 
 describe('what an address is', () => {
   it('takes an address with or without a dot in its domain', () => {
@@ -40,6 +40,13 @@ describe('what an address says', () => {
   it('knows the providers anyone has an address at', () => {
     expect(['gmail.com', 'GMX.de', 'proton.me', 'bluewin.ch'].every(isFreeMail)).toBe(true)
     expect(isFreeMail('northwind.test')).toBe(false)
+  })
+
+  it('takes a subdomain as its organisation, keeps a country’s own second level, and knows none at a provider', () => {
+    expect(organisationOf('bo@eu.firma.de')).toBe('firma.de')
+    expect(organisationOf('firma.de')).toBe('firma.de')
+    expect(organisationOf('mail.firma.co.uk')).toBe('firma.co.uk')
+    expect(organisationOf('anna@gmail.com')).toBe('')
   })
 
   it('makes a Message-ID at the address’s domain', () => {

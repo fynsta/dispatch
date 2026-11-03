@@ -5,7 +5,7 @@
  * the organisation disallows public links (`scope`).
  */
 import { graphToken, needsAccess } from '../accounts/apis.ts'
-import { domainOf } from './addresses.ts'
+import { domainOf, organisationOf } from './addresses.ts'
 import { isPersonalMicrosoft } from '../accounts/discover.ts'
 import { UPLOAD_SCOPE } from '../accounts/graph.ts'
 import * as log from '../log.ts'
@@ -21,8 +21,6 @@ export const PIECE = 320 * 1024 * 32
 
 const NO_DRIVE = phrase('Google hasn’t allowed Dispatch to put files in this account’s Drive.')
 const NO_ONEDRIVE = phrase('Microsoft hasn’t allowed Dispatch to put files in this account’s OneDrive.')
-// Consumer Gmail domains, which have no organisation to restrict a link to.
-const FREE = new Set(['gmail.com', 'googlemail.com'])
 
 export type Account = import('../accounts/accounts.ts').Account
 
@@ -68,7 +66,7 @@ async function toDrive(account: Account, { filename, contentType, content }: Fil
     } catch (error) {
       // A Workspace that disallows "anyone" links: fall back to sharing with the organisation's domain.
       const domain = domainOf(account.email)
-      if ((error as Refused).status !== 403 || FREE.has(domain)) throw error
+      if ((error as Refused).status !== 403 || !organisationOf(domain)) throw error
       await share({ type: 'domain', domain })
       scope = 'organization'
     }

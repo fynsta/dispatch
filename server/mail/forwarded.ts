@@ -64,6 +64,10 @@ export function headerIn(lines: string[]): (ForwardHeader & { end: number }) | n
   return { from: personIn(from.value), date: date?.value ?? '', subject: subject?.value ?? '', to: to ? peopleIn(to.value) : [], end: fields.at(-1)!.line }
 }
 
+/** Whether a line may begin the header of a forward that only its subject marks, as Outlook writes: a rule, an "Original message" line, or a From field. */
+const beginsUnmarked = (line: string) =>
+  /^_{10,}$/.test(line) || (/^-{3,}/.test(line) && wordsFor('original', LANGUAGES).test(line)) || (FIELD.test(line) && wordsFor('from', LANGUAGES).test(line))
+
 /**
  * Splits plain text at the forward: `note` (what the forwarder wrote), `header`, and `text` (the forwarded mail); null if
  * there is none. Outlook writes no "Forwarded message" line, so when the subject marks a forward its header suffices.
@@ -77,9 +81,7 @@ export function forwardInText(
   const forward = forwardSubject(subject)
   for (let at = 0; at < lines.length; at++) {
     const line = lines[at].trim()
-    const begins =
-      forwardedStart(line, LANGUAGES) >= 0 ||
-      (forward && (/^_{10,}$/.test(line) || (/^-{3,}/.test(line) && wordsFor('original', LANGUAGES).test(line)) || (FIELD.test(line) && wordsFor('from', LANGUAGES).test(line))))
+    const begins = forwardedStart(line, LANGUAGES) >= 0 || (forward && beginsUnmarked(line))
     const found = begins && headerIn(lines.slice(at))
     if (!found) continue
     const { end, ...header } = found
@@ -110,21 +112,24 @@ export function originOf(text: string, subject = ''): Person | null {
   return from?.name || from?.address ? from : null
 }
 
-/** An element's rendered text split into lines, each with its last node, so a header can be cut off after a given line. */
-function linesOf(root: Element): { text: string; last: Node | null }[] {
-  const lines: { text: string; last: Node | null }[] = []
-  let line: { text: string; last: Node | null } = { text: '', last: null }
+type Line = { text: string; first: Node | null; last: Node | null }
+
+/** An element's rendered text split into lines, each with its first and last node, so a header can be cut out at its lines. */
+function linesOf(root: Element): Line[] {
+  const lines: Line[] = []
+  let line: Line = { text: '', first: null, last: null }
   // A line ends at a block edge if it has text, and at a <br> even when empty, since blank lines end a header.
   const end = (always = false) => {
     if (!always && !line.text.trim()) return
     lines.push(line)
-    line = { text: '', last: null }
+    line = { text: '', first: null, last: null }
   }
   const walk = (node: Node) => {
     for (const child of node.childNodes) {
       const tag = (child as Element).localName
       if (child.nodeType === 3) {
         line.text += (child.nodeValue as string).replace(/\s+/g, ' ')
+        if (line.text.trim()) line.first ??= child
         line.last = child
       } else if (child.nodeType !== 1 || /^(?:script|style|head|title)$/.test(tag)) continue
       else if (tag === 'br') {
@@ -155,13 +160,35 @@ function forwardRange(root: Element, subject: string): Range | null {
     else (range.setStartBefore(node), range.setEnd(root, root.childNodes.length))
     return range
   }
-  const quote = forwardSubject(subject) && quoteIn(root)
-  if (!quote) return null
+  if (!forwardSubject(subject)) return null
+  const quote = quoteIn(root)
+  if (!quote) return unmarkedRange(root, range)
   if (!quote.matches(TO_THE_END) && !outlookHeader(quote)) return (range.selectNode(quote), range)
   const before = quote.previousElementSibling
   range.setStartBefore(before?.matches('hr, #appendonsend') ? before : quote)
   range.setEnd(root, root.childNodes.length)
   return range
+}
+
+/** From the line that begins a header no container or rule marks (new Outlook's, at the top of a forward) to the end. */
+function unmarkedRange(root: Element, range: Range): Range | null {
+  const lines = linesOf(root)
+  const texts = lines.map((line) => line.text)
+  const at = lines.findIndex((line, i) => line.first && beginsUnmarked(line.text.trim()) && headerIn(texts.slice(i)))
+  if (at < 0) return null
+  range.setStartBefore(outermost(lines[at].first!, root))
+  range.setEnd(root, root.childNodes.length)
+  return range
+}
+
+/** The outermost element below `root` that `node` begins, so a range starting there cuts none in two. */
+function outermost(node: Node, root: Element): Node {
+  const textBefore = (n: Node) => {
+    for (let sibling = n.previousSibling; sibling; sibling = sibling.previousSibling) if (sibling.textContent?.trim()) return true
+    return false
+  }
+  while (node.parentNode && node.parentNode !== root && !textBefore(node)) node = node.parentNode
+  return node
 }
 
 /** Removes the blank lines and empty elements that a cut-off header leaves at the top of what follows. */

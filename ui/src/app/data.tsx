@@ -59,6 +59,8 @@ export type Data = Counts & {
   folderLabelOf: (accountId: string, path: string) => string
   /** Whether the person is one of the user's accounts. */
   isOwn: (p: Person) => boolean
+  /** Every address the user has: the accounts' and those they send as, lowercased. */
+  ownAddresses: string[]
   /** Message bodies, prefetched ahead of the reader and cached. */
   bodies: Bodies
   settings: Settings
@@ -149,6 +151,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
     return folder ? folderName(folder) : path
   }
   const isOwn = (p: Person) => Boolean(accounts?.some((a) => a.email === p.address?.toLowerCase()))
+  const ownAddresses = [...new Set([...(accounts ?? []).map((a) => a.email), ...Object.values(identities).flat().map((i) => i.email)].map((a) => a.toLowerCase()))]
 
   const saveSettings = (changes: Partial<Settings>) => {
     setSettings((s) => ({ ...s, ...changes }))
@@ -265,7 +268,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
   }, [accountIds, sharingIds, refreshIdentities])
 
   const data: Data = {
-    accounts, setAccounts, refreshAccounts, folders, foldersLoaded, refreshFolders, nameOf, roleOf, folderLabelOf, isOwn,
+    accounts, setAccounts, refreshAccounts, folders, foldersLoaded, refreshFolders, nameOf, roleOf, folderLabelOf, isOwn, ownAddresses,
     bodies, settings, settingsLoaded, setSettings, saveSettings, keymap, k, desktop, setDesktop, identities, refreshIdentities,
     unread, feedUnread, draftCounts, draftReplies, splitUnread, sharedUnread, refreshUnread, countUnread, setDraftCounts, setDraftReplies,
     scheduled, keptDrafts, reminders, refreshScheduled, outbox, refreshOutbox, muted, refreshMuted, toast, setToast, notify,

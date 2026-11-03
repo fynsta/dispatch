@@ -43,6 +43,7 @@ export default {
   'Always trust {sender}': '{sender} immer vertrauen',
   'Keep warning': 'Warnung behalten',
   'Images are off to prevent tracking.': 'Bilder sind aus, um Tracking zu verhindern.',
+  'Images in the forwarded mail are off to prevent tracking.': 'Bilder in der weitergeleiteten Mail sind aus, um Tracking zu verhindern.',
   '{n} tracker blocked': '{n} Tracker blockiert',
   '{n} trackers blocked': '{n} Tracker blockiert',
   'Never loaded, even with images shown: {names}': 'Nie geladen, auch wenn Bilder angezeigt werden: {names}',

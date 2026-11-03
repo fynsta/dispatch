@@ -1,4 +1,4 @@
-import { addressIn, domainOf, isFreeMail } from '../../../server/mail/addresses.ts'
+import { addressIn, domainOf, organisationOf } from '../../../server/mail/addresses.ts'
 import type { Contact, Draft } from '../api'
 import { recipients } from './drafts'
 
@@ -43,13 +43,6 @@ const DOMAIN_TYPOS: Record<string, string> = {
 }
 
 const localOf = (address: string) => address.slice(0, address.lastIndexOf('@'))
-
-/** The organisation's base domain, so eu.firma.de and firma.de match: the last two labels, or three for firma.co.uk. */
-export function organisationOf(domain: string) {
-  const labels = domain.split('.')
-  const country = labels.length > 2 && labels.at(-1)!.length === 2 && labels.at(-2)!.length <= 3
-  return labels.slice(country ? -3 : -2).join('.')
-}
 
 /** Whether `a` and `b` differ by one insertion, deletion, substitution or adjacent swap. */
 export function oneEditApart(a: string, b: string) {
@@ -99,9 +92,9 @@ export function nudgeFor(
   }
 
   if (!waived.has('external') && answering) {
-    const company = own.length ? organisationOf(domainOf(own[0])) : ''
-    const inside = (a: string) => organisationOf(domainOf(a)) === company
-    if (company && !isFreeMail(company) && answering.people.every(inside)) {
+    const company = own.length ? organisationOf(own[0]) : ''
+    const inside = (a: string) => organisationOf(a) === company
+    if (company && answering.people.every(inside)) {
       const outsiders = all.filter((a) => !inside(a) && !known.has(a))
       if (outsiders.length) return { about: 'external', addresses: outsiders }
     }

@@ -134,7 +134,7 @@ function Main() {
   // The first key of a pending sequence (such as G) while the second is awaited.
   const sequence = useRef<string | null>(null)
   const reader = useRef<ReaderControl | null>(null)
-  const images = useImages(settings.imagesFrom ?? [], trust)
+  const images = useImages(settings.imagesFrom ?? [], data.ownAddresses, trust)
   const commandsRef = useRef<Command[]>([])
 
   // The mail list, the conversation selected in it, and the one being read.

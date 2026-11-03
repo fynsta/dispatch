@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { corrected, fixed, MANY_RECIPIENTS, nudgeFor, oneEditApart, organisationOf, typoOf, without, type Answering } from './nudges'
+import { corrected, fixed, MANY_RECIPIENTS, nudgeFor, oneEditApart, typoOf, without, type Answering } from './nudges'
 
 const own = ['fynn@firma.de']
 const none = new Set<string>()
@@ -90,12 +90,7 @@ describe('without and corrected', () => {
   })
 })
 
-describe('organisationOf', () => {
-  it('takes a subdomain as its organisation, and keeps a country’s own second level', () => {
-    expect(organisationOf('eu.firma.de')).toBe('firma.de')
-    expect(organisationOf('firma.de')).toBe('firma.de')
-    expect(organisationOf('mail.firma.co.uk')).toBe('firma.co.uk')
-  })
+describe('the organisation', () => {
   it('counts a colleague at a subdomain as inside the thread’s organisation', () => {
     const draft = { to: 'anna@firma.de', cc: 'bo@eu.firma.de', bcc: '', inReplyTo: '<a@x>', answering: answering() }
     expect(nudgeFor(draft, { own, contacts, waived: none })).toBeUndefined()

@@ -21,15 +21,15 @@ const ben = { name: 'Ben Okafor', address: 'ben@example.com' }
 const shop = { name: 'Shop News', address: 'news@shop.example' }
 const self = { name: 'Me', address: 'me@example.com' }
 
-/** The reader of `messages`, with images from the senders and domains in `imagesFrom` shown, as the app gives it them. */
-function open(messages: Summary[], { imagesFrom = [], scroller, ...props }: Partial<ComponentProps<typeof Reader>> & { imagesFrom?: string[]; scroller?: HTMLElement } = {}, bodies: Record<string, Partial<Message>> = {}, prepare = (_: FakeServer) => {}) {
+/** The reader of `messages`, with images from the senders and domains in `imagesFrom` and the user's `own` organisation shown, as the app gives it them. */
+function open(messages: Summary[], { imagesFrom = [], own = [], scroller, ...props }: Partial<ComponentProps<typeof Reader>> & { imagesFrom?: string[]; own?: string[]; scroller?: HTMLElement } = {}, bodies: Record<string, Partial<Message>> = {}, prepare = (_: FakeServer) => {}) {
   const server = new FakeServer({ accounts: [me], mail: messages }).install()
   for (const [id, body] of Object.entries(bodies)) server.bodies.set(id, body)
   prepare(server)
   const [thread] = threadsOf(messages.filter((m) => m.folder === 'INBOX'))
   const actions = { onLoaded: vi.fn(), onTrust: vi.fn(), onReply: vi.fn(), onUntranslated: vi.fn() }
   function WithImages() {
-    const images = useImages(imagesFrom, actions.onTrust)
+    const images = useImages(imagesFrom, own, actions.onTrust)
     return <Reader thread={thread} conversation={null} account={me} bodies={bodyStore()} images={images} {...actions} {...props} />
   }
   render(<WithImages />, scroller && { container: document.body.appendChild(scroller) })
@@ -889,6 +889,26 @@ describe('HTML mail', () => {
     const { onTrust } = open([message], {}, bodies)
     fireEvent.click(await screen.findByRole('button', { name: 'Allow domain' }))
     expect(onTrust).toHaveBeenCalledWith('@shop.example')
+  })
+
+  it('shows images from the user’s own organisation, at any of its subdomains, but not from others at their mail provider', async () => {
+    const colleague = mail({ from: { name: 'Jan', address: 'jan@eu.firma.de' }, messageId: '<html@test>' })
+    const body = { '<html@test>': { html: '<html><body><img src="https://images.example.com/a.png"></body></html>' } }
+    open([colleague], { own: ['me@firma.de', 'me@gmail.com'] }, body)
+    await waitFor(() => expect(frame()).toBeInTheDocument())
+    expect(screen.queryByText(/Images are off/)).toBeNull()
+    cleanup()
+    open([mail({ from: { name: 'Lea', address: 'lea@gmail.com' }, messageId: '<html@test>' })], { own: ['me@firma.de', 'me@gmail.com'] }, body)
+    expect(await screen.findByText('Images are off to prevent tracking.')).toBeInTheDocument()
+  })
+
+  it('asks about the forwarded mail’s sender, whom its images would tell, when a colleague forwards it', async () => {
+    const forward = mail({ from: { name: 'Jan', address: 'jan@firma.de' }, origin: { name: 'Lukas', address: 'lukas@club.example' }, subject: 'WG: Einladung', messageId: '<html@test>' })
+    const { onTrust } = open([forward], { own: ['me@firma.de'] }, { '<html@test>': { html: '<html><body><img src="https://images.example.com/a.png"></body></html>' } })
+    expect(await screen.findByText('Images in the forwarded mail are off to prevent tracking.')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Allow sender' })).toHaveAttribute('title', 'Always show images from lukas@club.example')
+    fireEvent.click(screen.getByRole('button', { name: 'Allow domain' }))
+    expect(onTrust).toHaveBeenCalledWith('@club.example')
   })
 
   it('keeps the colours mail was sent with in the light scheme', async () => {

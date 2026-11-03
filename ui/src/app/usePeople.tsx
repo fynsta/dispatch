@@ -98,7 +98,7 @@ export function usePeople({
   }
   /** Reloads the list, keeping the pages below the newest. */
   const reload = () => latestLoad.current('merge')
-  const { accounts, settings, setSettings, saveSettings, notify, identities, desktop, bodies } = useData()
+  const { accounts, settings, setSettings, saveSettings, notify, ownAddresses, desktop, bodies } = useData()
   const { setOverlay, remember } = useScreen()
   /** The account IDs as one string, which changes when accounts are added or removed; null until loaded. */
   const accountIds = accounts?.map((a) => a.id).join(' ') ?? null
@@ -175,8 +175,7 @@ export function usePeople({
   }
 
   const personSettings = settings.person ?? {}
-  const ownAddresses = new Set([...(accounts ?? []).map((a) => a.email), ...Object.values(identities).flat().map((i) => i.email)])
-  const isMe = (p: Person) => ownAddresses.has(p.address?.toLowerCase() ?? '')
+  const isMe = (p: Person) => ownAddresses.includes(p.address?.toLowerCase() ?? '')
   // In the mail list the panel shows the selected conversation's people, when the list leaves room for it. Feed items have nobody to show.
   const personThread = openThread ? (openThread.accountId === FEEDS ? null : openThread) : listThread
   const readList = openThread && openThread.accountId !== FEEDS ? (openConversation ?? openThread.messages) : (listThread?.messages ?? [])
@@ -331,7 +330,7 @@ export function usePeople({
       { id: 'person-mail', ...says(t('All mail'), named('All mail with {name}', { name })), group, keys: `with:${address}`, run: () => searchWith(withAll({ address, addresses: people[address]?.addresses })) },
       { id: 'person-files', ...says(t('Files'), named('Files with {name}', { name })), group, run: () => searchWith(`with:${address} has:attachment`) },
       { id: 'person-copy', ...says(t('Copy address'), named('Copy {address}', { address })), group, run: () => copyAddress(address) },
-      ...(!imagesAllowed(address, settings.imagesFrom ?? [])
+      ...(!imagesAllowed(address, settings.imagesFrom ?? [], ownAddresses)
         ? [{ id: 'person-images', ...says(t('Always show images'), named('Always show images from {name}', { name: first })), group, run: () => trust(address) }]
         : []),
       vips.includes(address)

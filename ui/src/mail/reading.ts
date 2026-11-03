@@ -1,6 +1,6 @@
 // Helpers shared by the reader and the message body: link commands, host names and image permissions.
 import { useState } from 'react'
-import { domainOf } from '../../../server/mail/addresses.ts'
+import { domainOf, organisationOf } from '../../../server/mail/addresses.ts'
 import { FEEDS, type Message, type Summary } from '../api'
 import type { Command } from '../components/Palette'
 import { t } from '../i18n'
@@ -23,19 +23,26 @@ export function linkCommands(url: string, onOpenLink?: (url: string) => void, on
 
 /**
  * Decides whose remote images show (reader, printing, reply quotes): messages the user clicked Show on (for this
- * session), senders or domains always allowed (`imagesFrom`, which `allow` adds to), and feed items.
+ * session), senders or domains always allowed (`imagesFrom`, which `allow` adds to), the user's own organisation, and
+ * feed items.
  */
 export type Images = {
   shows: (summary: Summary, message: Message) => boolean
+  /** Whose images to ask about: the first of the forwarded mail's sender and the message's that isn't allowed; '' if none. */
+  asks: (summary: Summary, message: Message) => string
   show: (id: string) => void
   allow: (address: string) => void
 }
 
-export function useImages(imagesFrom: string[], allow: (address: string) => void): Images {
+export function useImages(imagesFrom: string[], own: string[], allow: (address: string) => void): Images {
   const [shown, setShown] = useState(new Set<string>())
+  // A forward's images are mostly the forwarded mail's, whose sender is the one a tracker would tell.
+  const whose = (summary: Summary, message: Message) => [summary.origin?.address, message.from.address].flatMap((a) => (a ? [a.toLowerCase()] : []))
+  const asks = (summary: Summary, message: Message) => whose(summary, message).find((address) => !imagesAllowed(address, imagesFrom, own)) ?? ''
   return {
     // Feed items always show images: the user follows the site, and pictures are much of what it posts.
-    shows: (summary, message) => shown.has(summary.id) || summary.accountId === FEEDS || imagesAllowed(message.from.address?.toLowerCase() ?? '', imagesFrom),
+    shows: (summary, message) => shown.has(summary.id) || summary.accountId === FEEDS || (!!message.from.address && !asks(summary, message)),
+    asks,
     show: (id) => setShown((all) => new Set(all).add(id)),
     allow,
   }
@@ -44,9 +51,16 @@ export function useImages(imagesFrom: string[], allow: (address: string) => void
 /** The part of a sender's address after the @; empty for a feed's address (which has none). */
 export const senderDomain = (address: string) => (address.includes('@') ? domainOf(address) : '')
 
-/** Whether images from `address` always show: the address itself or its domain (stored as `@domain`) is allowed. */
-export const imagesAllowed = (address: string, imagesFrom: string[]) =>
-  !!address && (imagesFrom.includes(address) || (!!senderDomain(address) && imagesFrom.includes(`@${senderDomain(address)}`)))
+/**
+ * Whether images from `address` always show: the address itself or its domain (stored as `@domain`) is allowed, or it
+ * is one of the user's `own` addresses or at their organisation.
+ */
+export const imagesAllowed = (address: string, imagesFrom: string[], own: string[]) =>
+  !!address &&
+  (imagesFrom.includes(address) ||
+    own.includes(address) ||
+    (!!senderDomain(address) && imagesFrom.includes(`@${senderDomain(address)}`)) ||
+    (!!organisationOf(address) && own.some((mine) => organisationOf(mine) === organisationOf(address))))
 
 /** A URL's host name without a leading www.; the input itself if it isn't a valid URL. */
 export function hostOf(url: string) {
