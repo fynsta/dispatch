@@ -544,7 +544,7 @@ describe('feeds', () => {
     await waitFor(() => expect(feedItems()).toEqual(['All feeds', 'Today', 'Unread1', 'Starred', 'Reading', 'A Blog1', 'Plain']))
 
     fireEvent.contextMenu(row('A Blog'))
-    expect(screen.getAllByRole('menuitem').map((b) => b.textContent)).toEqual(['Mark all read', 'Rename…', 'Move to folder…', 'Fetch now', 'Show only what the feed sends', 'Copy the feed’s address', 'Unsubscribe…'])
+    expect(screen.getAllByRole('menuitem').map((b) => b.textContent)).toEqual(['Mark all read', 'Rename…', 'Move to folder…', 'Fetch now', 'Show only what the feed sends', 'Change address…', 'Copy the feed’s address', 'Unsubscribe…'])
     fireEvent.click(screen.getByRole('menuitem', { name: 'Move to folder…' }))
     expect(paletteItems()).toEqual(['Reading'])
     fireEvent.click(palette().getByText('Reading'))
@@ -699,7 +699,7 @@ describe('feeds', () => {
     expect(subjects()).toEqual(['Today’s post'])
   })
 
-  it('renames a feed and unsubscribes from it, after asking, from its menu in the sidebar', async () => {
+  it('renames a feed, changes its address and unsubscribes from it, after asking, from its menu in the sidebar', async () => {
     const server = withFeed()
     await start(server)
     await waitFor(() => expect(feedItems()).toEqual(['All feeds', 'Today', 'Unread1', 'Starred', 'A Blog1']))
@@ -711,6 +711,14 @@ describe('feeds', () => {
     await toasted('Renamed A Blog to The Blog')
     expect(server.requests('PATCH feeds/f1')[0].body).toEqual({ title: 'The Blog' })
     await waitFor(() => expect(feedItems()).toEqual(['All feeds', 'Today', 'Unread1', 'Starred', 'The Blog1']))
+
+    fireEvent.contextMenu(row('The Blog'))
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Change address…' }))
+    expect(screen.getByPlaceholderText<HTMLInputElement>('New address for The Blog…').value).toBe(blog.address)
+    typeInPalette('New address for The Blog…', 'https://blog.example/best.xml')
+    fireEvent.keyDown(screen.getByPlaceholderText('New address for The Blog…'), { key: 'Enter' })
+    await toasted('Changed the address of The Blog')
+    expect(server.requests('PATCH feeds/f1')[1].body).toEqual({ url: 'https://blog.example/best.xml' })
 
     fireEvent.contextMenu(row('The Blog'))
     fireEvent.click(screen.getByRole('menuitem', { name: 'Unsubscribe…' }))
@@ -726,7 +734,7 @@ describe('feeds', () => {
     await start(server)
     await waitFor(() => expect(feedItems()).toEqual(['All feeds', 'Today', 'Unread1', 'Starred', 'Reading', 'Plain', 'A Blog1']))
     const row = (name: string) => feedRows().find((item) => item.querySelector('.name')?.textContent === name)!
-    const folder = row('Reading').closest('.feed-folder')!
+    const folder = row('Reading').closest('.nav-folder')!
 
     fireEvent.dragStart(row('A Blog').parentElement!)
     fireEvent.dragOver(row('Plain'))
@@ -739,7 +747,7 @@ describe('feeds', () => {
     // Onto its own folder it goes nowhere; below the line, out of it.
     fireEvent.dragStart(row('A Blog').parentElement!)
     fireEvent.dragOver(row('Reading'))
-    expect(row('Reading').closest('.feed-folder')).not.toHaveClass('drop-into')
+    expect(row('Reading').closest('.nav-folder')).not.toHaveClass('drop-into')
     fireEvent.drop(document.querySelector('.feed-tree')!)
     await waitFor(() => expect(server.requests('PATCH feeds/f1')[1]?.body).toEqual({ folder: '' }))
     await toasted('Took A Blog out of Reading')

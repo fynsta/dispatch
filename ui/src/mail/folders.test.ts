@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import type { Folder } from '../api'
-import { folderName, inOrder, mayIn, moved, sidebarFolders } from './folders'
+import { folderName, inOrder, mayIn, moved, sidebarFolders, unfoldedFolders } from './folders'
 import { setLanguage } from '../i18n'
 
 const folder = (path: string, role: string | null = null, parent: string | null = null): Folder => ({ path, name: path.split(/[/.]/).at(-1)!, role, parent })
@@ -60,6 +60,22 @@ describe('sidebarFolders', () => {
       'Sent',
       'Receipts',
     ])
+  })
+})
+
+describe('unfoldedFolders', () => {
+  it('leaves out what is inside a folded folder, however deep, and says which folders hold others', () => {
+    const list = [
+      folder('INBOX', 'inbox'),
+      folder('Projects'),
+      folder('Projects/Pitch Night', null, 'Projects'),
+      folder('Projects/Pitch Night/Venue', null, 'Projects/Pitch Night'),
+      folder('Receipts'),
+    ]
+    const shown = (folded: string[]) => unfoldedFolders(sidebarFolders(list), (path) => folded.includes(path)).map(({ folder, holds }) => `${folderName(folder)}${holds ? ' ›' : ''}`)
+    expect(shown([])).toEqual(['Inbox', 'Projects ›', 'Pitch Night ›', 'Venue', 'Receipts'])
+    expect(shown(['Projects/Pitch Night'])).toEqual(['Inbox', 'Projects ›', 'Pitch Night ›', 'Receipts'])
+    expect(shown(['Projects'])).toEqual(['Inbox', 'Projects ›', 'Receipts'])
   })
 })
 

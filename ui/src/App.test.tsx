@@ -1556,7 +1556,7 @@ describe('sidebar', () => {
     await waitFor(() => expect(subjects()).toEqual(['Work news', 'An older one']))
   })
 
-  it('indents folders under the folder they are in', async () => {
+  it('indents folders under the folder they are in, which folds them away and remembers it', async () => {
     const server = inbox()
     server.folders.a1 = [
       ...FOLDERS,
@@ -1564,12 +1564,17 @@ describe('sidebar', () => {
       { path: 'Clients/Acme', name: 'Acme', role: null, parent: 'Clients' },
     ]
     await start(server)
-    const own = folderItems('me@example.com').slice(-3)
-    expect(own.map((item) => [item.textContent, item.style.getPropertyValue('--depth') || '0'])).toEqual([
+    const own = () => folderItems('me@example.com').slice(-3)
+    expect(own().map((item) => [item.textContent, item.style.getPropertyValue('--depth') || '0'])).toEqual([
       ['Acme', '0'],
       ['Projects', '0'],
       ['Pitch Night', '1'],
     ])
+    fireEvent.click(within(sidebar()!).getByRole('button', { name: 'Fold Projects' }))
+    expect(folderItems('me@example.com').map((item) => item.textContent)).not.toContain('Pitch Night')
+    expect(server.requests('POST settings').at(-1)!.body).toEqual({ sidebar: { collapsed: ['a1:Projects'] } })
+    fireEvent.click(within(sidebar()!).getByRole('button', { name: 'Unfold Projects' }))
+    expect(own().map((item) => item.textContent)).toEqual(['Acme', 'Projects', 'Pitch Night'])
   })
 
   it('ends a search when a folder is picked', async () => {

@@ -464,13 +464,14 @@ describe('folder colors', () => {
 })
 
 describe('folders renamed or deleted', () => {
-  it('keep their colors, place in the sidebar and filters, and lose them once deleted', async () => {
+  it('keep their colors, place in the sidebar, folding and filters, and lose them once deleted', async () => {
     const a = account('password', 'me@example.com')
     const other = account('password', 'you@example.com')
     await mailbox.setFolderColor(a, 'Work/Projects', '#4a86e8')
     await mailbox.setFolderColor(a, 'Receipts', '#16a766')
     await mailbox.setFolderColor(other, 'Work/Projects', '#fad165')
-    updateSettings({ sidebar: { hidden: false, folders: { [a.id]: ['Receipts', 'Work', 'Work/Projects'] } } })
+    const folded = [other.id, `${a.id}:Work`, `${a.id}:Receipts`, `${other.id}:Work`, 'feeds:folder:Work']
+    updateSettings({ sidebar: { hidden: false, collapsed: folded, folders: { [a.id]: ['Receipts', 'Work', 'Work/Projects'] } } })
     const { rules } = await mailbox.saveFilter(a, { when: { from: 'boss' }, then: { folder: 'Work/Projects' } })
     mocks.mail.folders.mockResolvedValueOnce([{ path: 'Job/Projects', role: null }])
     await mailbox.foldersChanged(a, [
@@ -479,11 +480,16 @@ describe('folders renamed or deleted', () => {
     ])
     expect(await mailbox.folderColors(a)).toEqual({ 'Job/Projects': '#4a86e8', Receipts: '#16a766' })
     expect(await mailbox.folderColors(other)).toEqual({ 'Work/Projects': '#fad165' })
-    expect(settings().sidebar).toEqual({ hidden: false, folders: { [a.id]: ['Receipts', 'Job', 'Job/Projects'] } })
+    expect(settings().sidebar).toEqual({
+      hidden: false,
+      collapsed: [other.id, `${a.id}:Job`, `${a.id}:Receipts`, `${other.id}:Work`, 'feeds:folder:Work'],
+      folders: { [a.id]: ['Receipts', 'Job', 'Job/Projects'] },
+    })
     expect(localRules()[a.id]).toEqual([{ id: rules[0].id, when: { from: 'boss' }, then: { folder: 'Job/Projects' } }])
     await mailbox.foldersChanged(a, [{ from: 'Receipts', to: null }])
     expect(await mailbox.folderColors(a)).toEqual({ 'Job/Projects': '#4a86e8' })
     expect(settings().sidebar.folders[a.id]).toEqual(['Job', 'Job/Projects'])
+    expect(settings().sidebar.collapsed).toEqual([other.id, `${a.id}:Job`, `${other.id}:Work`, 'feeds:folder:Work'])
   })
 
   it('leave Gmail’s label colors to Gmail, which keeps them with the label', async () => {

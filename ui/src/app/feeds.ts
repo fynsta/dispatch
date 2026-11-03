@@ -3,6 +3,7 @@ import type { Bodies } from '../mail/bodies'
 import { t, tn } from '../i18n'
 import { named, type Command } from '../components/Palette'
 import { feedName } from '../mail/FeedsSidebar'
+import { foldKey } from '../mail/folders'
 import type { View } from '../mail/Sidebar'
 import type { Shared } from './shared'
 
@@ -69,6 +70,7 @@ export function feedActions({
       item.articles === false
         ? { id: 'menu:articles', label: t('Show whole articles'), group: '', run: () => setArticles(item, true) }
         : { id: 'menu:articles', label: t('Show only what the feed sends'), group: '', run: () => setArticles(item, false) },
+      { id: 'menu:address', label: t('Change address…'), group: '', run: () => changeFeedAddress(item) },
       ...(item.url ? [{ id: 'menu:copy', label: t('Copy the feed’s address'), group: '', run: () => copyFeedAddress(item.url!) }] : []),
       { id: 'menu:delete', label: t('Unsubscribe…'), group: '', run: () => confirmUnfollow([item.path]) },
     ]
@@ -156,7 +158,8 @@ export function feedActions({
         const renamed = (await call('POST /api/feeds/folders/rename', { from, name })).name
         const oldPath = `folder:${from}`
         const collapsed = sidebar.collapsed ?? []
-        if (collapsed.includes(`${FEEDS}:${oldPath}`)) saveSidebar({ collapsed: collapsed.map((c) => (c === `${FEEDS}:${oldPath}` ? `${FEEDS}:folder:${renamed}` : c)) })
+        const folded = foldKey(FEEDS, oldPath)
+        if (collapsed.includes(folded)) saveSidebar({ collapsed: collapsed.map((c) => (c === folded ? foldKey(FEEDS, `folder:${renamed}`) : c)) })
         await refreshFolders()
         refreshUnread()
         if (view.account === FEEDS && view.folder === oldPath) setView({ account: FEEDS, folder: `folder:${renamed}` })
@@ -179,26 +182,38 @@ export function feedActions({
     }
   }
 
-  function renameFeed(feed: Folder) {
+  /** Asks in the palette for a feed's new name or address, starting from `text`; ↵ hands what is typed to `change`. */
+  function askForFeed(text: string, placeholder: string, label: (typed: string) => Pick<Command, 'label' | 'shown'>, change: (typed: string) => Promise<void>) {
     setOverlay({
       name: 'palette',
       commands: [],
-      text: feed.name,
-      placeholder: t('New name for {feed}…', { feed: feed.name }),
-      typed: (name) => ({
-        id: 'name',
-        ...named('Rename {feed} to {name}', { feed: feed.name, name }),
+      text,
+      placeholder,
+      typed: (typed) => ({
+        id: 'typed',
+        ...label(typed),
         group: t('Feed'),
-        run: async () => {
-          try {
-            await call('PATCH /api/feeds/:id', { id: feed.path }, { title: name })
-            await refreshFolders()
-            notify(t('Renamed {feed} to {name}', { feed: feed.name, name }))
-          } catch (e) {
-            notify((e as Error).message)
-          }
-        },
+        run: () => change(typed).catch((e) => notify((e as Error).message)),
       }),
+    })
+  }
+
+  function renameFeed(feed: Folder) {
+    askForFeed(feed.name, t('New name for {feed}…', { feed: feed.name }), (name) => named('Rename {feed} to {name}', { feed: feed.name, name }), async (name) => {
+      await call('PATCH /api/feeds/:id', { id: feed.path }, { title: name })
+      await refreshFolders()
+      notify(t('Renamed {feed} to {name}', { feed: feed.name, name }))
+    })
+  }
+
+  /** Follows a feed at another address, such as another view of the same site, keeping its name, folder and items. */
+  function changeFeedAddress(feed: Folder) {
+    askForFeed(feed.url ?? '', t('New address for {feed}…', { feed: feed.name }), (url) => named('Change the address of {feed} to {url}', { feed: feed.name, url }), async (url) => {
+      await call('PATCH /api/feeds/:id', { id: feed.path }, { url })
+      await refreshFolders()
+      refreshUnread()
+      if (inFeeds) load()
+      notify(t('Changed the address of {feed}', { feed: feed.name }))
     })
   }
 

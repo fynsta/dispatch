@@ -55,7 +55,23 @@ export function NavItem({ icon: Icon, label, count = 0, current, depth, color, a
   )
 }
 
-export const ColorDot = ({ color }: { color: string }) => <span className="sidebar-dot" style={{ background: color }} aria-hidden />
+/**
+ * A folder's row (`row`, a NavItem) that folds the rows in it: its icon turns into the chevron while the pointer is on
+ * it. Rows nested in the folder go in `children`, shown while it is open; a flat list hides them itself.
+ */
+export function NavFolder({ name, open, onToggle, depth, row, className, children, ...rest }: { name: string; open: boolean; onToggle: () => void; depth?: number; row: ReactNode; children?: ReactNode } & HTMLAttributes<HTMLDivElement>) {
+  return (
+    <div className={['nav-folder', className].filter(Boolean).join(' ')} style={depth ? ({ '--depth': depth } as CSSProperties) : undefined} {...rest}>
+      <button className="fold" aria-expanded={open} aria-label={open ? t('Fold {folder}', { folder: name }) : t('Unfold {folder}', { folder: name })} onClick={onToggle}>
+        <ChevronRight size={12} className="chevron" />
+      </button>
+      {row}
+      {open && children}
+    </div>
+  )
+}
+
+export const ColorDot =({ color }: { color: string }) => <span className="sidebar-dot" style={{ background: color }} aria-hidden />
 
 /** A color swatch that shows a tick while on (calendars); `round` makes it a ring (task lists). */
 export const CheckDot = ({ color, on, round }: { color: string; on: boolean; round?: boolean }) => (

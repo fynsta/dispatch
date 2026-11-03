@@ -249,6 +249,27 @@ describe('following feeds', () => {
     expect(feeds.page('INBOX').messages.every((m) => m.feed === b.id)).toBe(true)
   })
 
+  it('follows a feed at another address, keeping its name, folder and items, and refuses one followed already', async () => {
+    pages['/front.xml'] = { body: rss(3, 1, 'Front') }
+    pages['/curated.xml'] = { body: rss(5, 3, 'Curated'), etag: '"c1"' }
+    pages['/other.xml'] = { body: rss(1, 1, 'Other') }
+    const { id } = await feeds.subscribe(`${base}/front.xml`, { folder: 'Reading' })
+    feeds.rename(id, 'Mine')
+    feeds.setFlag([feeds.page(id).messages.find((m) => m.subject === 'Post 3').uid], 'seen', true)
+    await feeds.changeAddress(id, `${base}/curated.xml`)
+    expect(feeds.list()).toEqual([expect.objectContaining({ id, url: `${base}/curated.xml`, title: 'Mine', folder: 'Reading', error: null })])
+    // Post 3, in both, stays as it was; the two new to it show unread.
+    const { messages } = feeds.page(id)
+    expect(messages.map((m) => [m.subject, m.seen])).toEqual([['Post 5', false], ['Post 4', false], ['Post 3', true], ['Post 2', false], ['Post 1', false]])
+    asked = []
+    await feeds.refresh(id)
+    expect(asked).toEqual([{ path: '/curated.xml', etag: '"c1"' }])
+
+    await feeds.subscribe(`${base}/other.xml`)
+    await expect(feeds.changeAddress(id, `${base}/other.xml`)).rejects.toThrow('You already follow Other.')
+    expect(feeds.list().find((f) => f.id === id).url).toBe(`${base}/curated.xml`)
+  })
+
   it('puts feeds in folders, which show, count and fetch the feeds in them, and stay with the last feed taken out', async () => {
     pages['/a.xml'] = { body: rss(2, 1, 'A') }
     pages['/b.xml'] = { body: rss(3, 1, 'B') }

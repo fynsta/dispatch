@@ -6,6 +6,9 @@
 
 const phrase = (text: string) => text
 
+/** A folder's key in the sidebar's `collapsed` settings while it is folded; the server carries it along when the folder is renamed. */
+export const foldKey = (accountId: string, path: string): string => `${accountId}:${path}`
+
 /** Whether Delete in the folder with this role removes mail permanently instead of moving it to Trash (Trash and Spam). */
 export const deletesForGood = (role: string | null | undefined): boolean => role === 'trash' || role === 'spam'
 

@@ -1,10 +1,10 @@
-import { Bookmark, Check, CircleAlert, Clock, CloudOff, FileText, Folder as FolderIcon, Hash, Inbox, Layers, Mails, MessagesSquare, Plus, RefreshCw, Send, Settings2, ShieldAlert, Star, Tag, Trash2, X, type LucideIcon } from 'lucide-react'
+import { Bookmark, Check, CircleAlert, Clock, CloudOff, FileText, Folder as FolderIcon, FolderOpen, Hash, Inbox, Layers, Mails, MessagesSquare, Plus, RefreshCw, Send, Settings2, ShieldAlert, Star, Tag, Trash2, X, type LucideIcon } from 'lucide-react'
 import { Fragment, useRef, useState, type CSSProperties, type DragEvent, type MouseEvent, type ReactElement } from 'react'
 import { hueOf } from '../../../server/colors.ts'
 import { accountName, shownColor, type Account, type Folder } from '../api'
 import { ContextMenu } from '../components/ContextMenu'
-import { NavGroup, NavItem, SideNav } from '../components/SideNav'
-import { folderName, GMAIL_OWN, hasRole, mayIn, moved, roleName, sidebarFolders } from './folders'
+import { NavFolder, NavGroup, NavItem, SideNav } from '../components/SideNav'
+import { folderName, foldKey, GMAIL_OWN, hasRole, mayIn, moved, roleName, sidebarFolders, unfoldedFolders } from './folders'
 import { t } from '../i18n'
 import type { Command } from '../components/Palette'
 import { shown, useKey } from '../keys'
@@ -71,12 +71,13 @@ type Props = {
   view: View
   /** Whether All accounts shows above the accounts: with several accounts, unless Settings → Appearance hides it. */
   together: boolean
-  /** IDs of accounts whose folders are collapsed. */
+  /** What is folded: accounts by ID, and folders by `foldKey`. */
   collapsed: string[]
   /** User-defined folder order (folder paths) per account ID. */
   folderOrder: Record<string, string[]>
   onView: (view: View) => void
-  onCollapse: (accountId: string) => void
+  /** Folds or unfolds an account or a folder, by its key in `collapsed`. */
+  onCollapse: (key: string) => void
   onOrderAccounts: (ids: string[]) => void
   onOrderFolders: (accountId: string, paths: string[]) => void
   onSettings: (accountId: string) => void
@@ -328,15 +329,17 @@ export function Sidebar({
                 </>
               }
             >
-              {listed(a).map(({ folder: f, depth, parent }, i, all) => {
+              {unfoldedFolders(listed(a), (path) => collapsed.includes(foldKey(a.id, path))).map(({ folder: f, depth, parent, holds }, i, all) => {
                   const dragged = { account: a.id, folder: f.path, parent }
                   if (f.role === 'inbox') return inbox({ account: a.id }, unread[a.id], undefined, dragged)
                   // Gmail's own folders are labels: shown with a tag in the label's color under their own heading.
                   const gmailLabel = a.kind === 'google' && !f.role && !GMAIL_OWN.test(f.path) && !f.shared
-                  const row = item(
+                  const open = !collapsed.includes(foldKey(a.id, f.path))
+                  const plain = (f.role && ICONS[f.role]) || (holds && open ? FolderOpen : FolderIcon)
+                  const folderRow = item(
                     { account: a.id, folder: f.path },
                     folderName(f),
-                    gmailLabel ? <Tag size={15} className="label-icon" style={f.color ? ({ '--label': shownColor(f.color) } as CSSProperties) : undefined} /> : f.shared?.inbox ? Inbox : (f.role && ICONS[f.role]) || FolderIcon,
+                    gmailLabel ? <Tag size={15} className="label-icon" style={f.color ? ({ '--label': shownColor(f.color) } as CSSProperties) : undefined} /> : f.shared?.inbox ? Inbox : plain,
                     f.role === 'drafts' ? (drafts[a.id] ?? 0) : f.shared ? (sharedUnread[a.id]?.[f.path] ?? 0) : 0,
                     depth,
                     f.shared ? sharedTitle(f) : f.role ? undefined : f.path,
@@ -345,6 +348,7 @@ export function Sidebar({
                     shownColor(f.color),
                     !f.role,
                   )
+                  const row = holds ? <NavFolder key={f.path} name={folderName(f)} open={open} depth={depth} onToggle={() => onCollapse(foldKey(a.id, f.path))} row={folderRow} /> : folderRow
                   const first = gmailLabel && !all.slice(0, i).some(({ folder }) => !folder.role && !folder.shared && !GMAIL_OWN.test(folder.path))
                   if (first) return [<div key="labels" className="sidebar-heading">{t('Labels')}</div>, row]
                   // Folders shared with the user go under their own heading.

@@ -48,7 +48,7 @@ export type Settings = {
   /** What translates mail (Settings → General): Apple's translation on this Mac, or AI; Apple's where it is unless set. */
   translator?: Translator
   /**
-   * Whether the sidebar is hidden, which accounts' folders are collapsed, the order accounts and folders were dragged
+   * Whether the sidebar is hidden, which accounts and folders are collapsed (folders by `foldKey`), the order accounts and folders were dragged
    * into, and whether its Add account line (shown when All accounts is off) was dismissed.
    */
   sidebar?: { hidden?: boolean; collapsed?: string[]; accounts?: string[]; folders?: Record<string, string[]> }

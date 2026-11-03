@@ -10,6 +10,7 @@ import * as log from '../log.ts'
 import * as mail from './mail.ts'
 import * as sieve from './sieve.ts'
 import { t } from '../words.ts'
+import { foldKey } from './foldernames.ts'
 
 /*
  * Mailbox settings stored with the account's mail on the host, so they work while Dispatch is closed and in every other app:
@@ -718,7 +719,7 @@ function pathAfter(moved: Moved) {
 
 /**
  * Updates what Dispatch keeps by folder path after folders were renamed or deleted (`moved` is [{ from, to }], `to` null
- * for a deletion): the colors it stores and the sidebar order. Gmail and Outlook identify labels and folders by ID, which
+ * for a deletion): the colors it stores, the sidebar order and which folders are folded. Gmail and Outlook identify labels and folders by ID, which
  * survives a rename, so a Gmail label keeps its color.
  */
 export function pathsChanged(account: Account, moved: Moved) {
@@ -728,9 +729,15 @@ export function pathsChanged(account: Account, moved: Moved) {
   const { folderColors = {}, sidebar = {} } = settings()
   const colors = Object.entries(folderColors[account.id] ?? {}).flatMap(([path, color]) => (after(path) ? [[after(path), color]] : []))
   const order = sidebar.folders?.[account.id]?.map(after).filter(Boolean)
+  const ours = foldKey(account.id, '')
+  const collapsed = sidebar.collapsed?.flatMap((key: string) => {
+    if (!key.startsWith(ours)) return [key]
+    const to = after(key.slice(ours.length))
+    return to ? [foldKey(account.id, to)] : []
+  })
   updateSettings({
     ...(account.kind !== 'google' && folderColors[account.id] && { folderColors: { ...folderColors, [account.id]: Object.fromEntries(colors) } }),
-    ...(order && { sidebar: { ...sidebar, folders: { ...sidebar.folders, [account.id]: order } } }),
+    ...((order || collapsed) && { sidebar: { ...sidebar, ...(order && { folders: { ...sidebar.folders, [account.id]: order } }), ...(collapsed && { collapsed }) } }),
   })
 }
 

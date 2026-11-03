@@ -14,8 +14,8 @@ export type Routes = {
   'POST /api/feeds': { body: { url: string }; answer: Feed }
   // The feeds at the URL of a feed, of a page that links to feeds, or of a site with feeds at usual paths.
   'POST /api/feeds/find': { body: { url: string }; answer: Offered[] }
-  // `folder`: a folder name (created if missing), or '' for none. `{}` is returned for a feed no longer followed.
-  'PATCH /api/feeds/:id': { body: { title?: string; folder?: string; articles?: boolean }; answer: Feed | Record<string, never> }
+  // `url`: the feed's new address, or a page that links to it. `folder`: a folder name (created if missing), or '' for none. `{}` is returned for a feed no longer followed.
+  'PATCH /api/feeds/:id': { body: { url?: string; title?: string; folder?: string; articles?: boolean }; answer: Feed | Record<string, never> }
   'DELETE /api/feeds/:id': { answer: {} }
   'POST /api/feeds/folders': { body: { name: string }; answer: { name: string } }
   // `name` is the resulting name, which may be another folder's, in which case the two merge.

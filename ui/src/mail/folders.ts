@@ -7,7 +7,7 @@ export const roleName = (role: string) => t(ROLE_NAMES[role] ?? role)
 // Sidebar order of the role folders.
 const ROLE_ORDER = ['inbox', 'starred', 'snoozed', 'important', 'drafts', 'sent', 'archive', 'all', 'spam', 'trash']
 
-export { deletesForGood, GMAIL_OWN, ROLE_NAMES } from '../../../server/mail/foldernames.ts'
+export { deletesForGood, foldKey, GMAIL_OWN, ROLE_NAMES } from '../../../server/mail/foldernames.ts'
 
 /** Whether the account has `role`: a folder with that role, or a search standing in for it (Gmail's Done). */
 export const hasRole = (account: Account | undefined, list: Folder[] | undefined, role: string) =>
@@ -88,4 +88,11 @@ export function sidebarFolders(list: Folder[], order?: string[]): { folder: Fold
   }
   // Shared folders come last, each owner's under their inbox when that is shared too.
   return [...treeOf(list.filter((f) => !hasRole(f) && !f.shared), roles), ...treeOf(list.filter((f) => f.shared), [])]
+}
+
+/** The rows of `sidebarFolders` that show while the folders `folded` names are folded, each with whether it holds others. */
+export function unfoldedFolders(rows: ReturnType<typeof sidebarFolders>, folded: (path: string) => boolean) {
+  const parentOf = new Map(rows.map((r) => [r.folder.path, r.parent]))
+  const hidden = (parent: string | null): boolean => parent !== null && (folded(parent) || hidden(parentOf.get(parent) ?? null))
+  return rows.filter((r) => !hidden(r.parent)).map((r) => ({ ...r, holds: rows.some((other) => other.parent === r.folder.path) }))
 }

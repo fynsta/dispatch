@@ -19,12 +19,13 @@ export function feedsRoutes(app: import('../api/feeds.js').App, { broadcast }: i
   })
   app.post('/api/feeds/find', async (req, res) => res.json(await feeds.discover(req.body.url)))
 
-  // Changes a feed: `title` renames it, `folder` moves it (a name, or '' for none), `articles` sets whether its items show whole articles.
-  app.patch('/api/feeds/:id', (req, res) => {
+  // Changes a feed: `url` follows it at another address, `title` renames it, `folder` moves it (a name, or '' for none), `articles` sets whether its items show whole articles.
+  app.patch('/api/feeds/:id', async (req, res) => {
+    if (req.body.url !== undefined) await feeds.changeAddress(req.params.id, req.body.url)
     if (req.body.title !== undefined) feeds.rename(req.params.id, req.body.title)
     if (req.body.folder !== undefined) feeds.moveToFolder(req.params.id, req.body.folder)
     if ('articles' in req.body) feeds.setArticles(req.params.id, Boolean(req.body.articles))
-    if (req.body.folder !== undefined) tellBoth()
+    if (req.body.folder !== undefined || req.body.url !== undefined) tellBoth()
     else tellFolders()
     res.json(feeds.list().find((feed) => feed.id === req.params.id) ?? {})
   })

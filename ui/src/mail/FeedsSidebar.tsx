@@ -1,12 +1,13 @@
-import { ChevronRight, CircleAlert, CircleDot, Folder as FolderIcon, Plus, Rss, Settings2, Star, Sun, type LucideIcon } from 'lucide-react'
+import { CircleAlert, CircleDot, Folder as FolderIcon, FolderOpen, Plus, Rss, Settings2, Star, Sun, type LucideIcon } from 'lucide-react'
 import { useRef, useState, type DragEvent, type MouseEvent, type ReactElement } from 'react'
 import { FEEDS, type Folder } from '../api'
 import { ContextMenu } from '../components/ContextMenu'
 import type { Command } from '../components/Palette'
-import { NavItem, SideNav } from '../components/SideNav'
+import { NavFolder, NavItem, SideNav } from '../components/SideNav'
 import { phrase, t } from '../i18n'
 import { useKey } from '../keys'
 import { FeedIcon } from '../components/FeedIcon'
+import { foldKey } from './folders'
 import type { View } from './Sidebar'
 
 const FEED_ICONS: Record<string, LucideIcon> = { inbox: Rss, today: Sun, unread: CircleDot, starred: Star }
@@ -136,15 +137,19 @@ export function FeedsSidebar({
           {all
             .filter((f) => f.role === 'folder')
             .map((g) => {
-              const shut = collapsed.includes(`${FEEDS}:${g.path}`)
+              const open = !collapsed.includes(foldKey(FEEDS, g.path))
               return (
-                <div key={g.path} className={over === g.path ? 'feed-folder drop-into' : 'feed-folder'} {...into(g.path)}>
-                  <button className="fold" aria-expanded={!shut} aria-label={shut ? t('Unfold {folder}', { folder: g.name }) : t('Fold {folder}', { folder: g.name })} onClick={() => onCollapse(`${FEEDS}:${g.path}`)}>
-                    <ChevronRight size={12} className="chevron" />
-                  </button>
-                  {item(g.path, g.name, FolderIcon, unread[g.path])}
-                  {!shut && all.filter((f) => !f.role && f.parent === g.path).map((f) => feed(f, 1))}
-                </div>
+                <NavFolder
+                  key={g.path}
+                  className={over === g.path ? 'drop-into' : undefined}
+                  {...into(g.path)}
+                  name={g.name}
+                  open={open}
+                  onToggle={() => onCollapse(foldKey(FEEDS, g.path))}
+                  row={item(g.path, g.name, open ? FolderOpen : FolderIcon, unread[g.path])}
+                >
+                  {all.filter((f) => !f.role && f.parent === g.path).map((f) => feed(f, 1))}
+                </NavFolder>
               )
             })}
           {all.filter((f) => !f.role && !f.parent).map((f) => feed(f, 0))}

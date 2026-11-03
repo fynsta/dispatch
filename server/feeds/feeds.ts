@@ -208,33 +208,65 @@ const feedOf = (id: string) => (data().prepare('SELECT * FROM feeds WHERE id = ?
  * Returns the feed as `list` does.
  */
 export async function subscribe(address: string, { title, unread = UNREAD, folder }: { title?: string; unread?: number; folder?: string | null } = {}) {
-  const [found] = await feedsAtAddress(address)
-  // Followed at the requested address, or where it moved permanently; a temporary redirect is not its home.
-  const { feed, fetched, address: url } = found
-  const known = (data().prepare('SELECT title FROM feeds WHERE url = ?').get(url) as Pick<FeedRow, 'title'> | undefined)
-  if (known) throw Object.assign(new Error(t('You already follow {name}.', { name: known.title })), { known: true })
+  const { feed, page, url } = await unfollowedFeedAt(address)
   const id = randomUUID()
-  const wait = Math.min(Math.max(fetched.keep, feed.ttl ?? 0), KEPT)
   inTransaction(() => {
     data().prepare('INSERT INTO feeds (id, url, title, site_url, etag, last_modified, checked, added, folder, due, ttl) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').run(
       id,
       url,
       title || feed.title,
       feed.siteUrl,
-      fetched.etag,
-      fetched.lastModified,
+      page.etag,
+      page.lastModified,
       new Date().toISOString(),
       new Date().toISOString(),
       keepFolder(folder),
-      wait > EVERY ? new Date(Date.now() + wait).toISOString() : null,
+      dueAfter(page.keep, feed.ttl),
       feed.ttl ?? null,
     )
-    const newest = new Set(byDate(feed.items).slice(0, unread))
-    save(id, feed.items, (item) => !newest.has(item))
+    saveFirst(id, feed.items, unread)
   })
   log.info('feeds: followed', { feed: id, items: feed.items.length })
   await findIcon(id, feed.icon)
   return (list().find((f) => f.id === id) as Feed)
+}
+
+/**
+ * Follows a feed at another `address`, as `subscribe` finds it, keeping its name, folder and items; the items new to it
+ * show as a new feed's do.
+ */
+export async function changeAddress(id: string, address: string) {
+  if (!feedOf(id)) return
+  const { feed, page, url } = await unfollowedFeedAt(address, id)
+  inTransaction(() => {
+    fetched(data(), FEEDS, id, { set: { url, site_url: feed.siteUrl, etag: page.etag ?? null, last_modified: page.lastModified ?? null, gone: 0, due: dueAfter(page.keep, feed.ttl), ttl: feed.ttl ?? null } })
+    saveFirst(id, feed.items, UNREAD)
+  })
+  log.info('feeds: address changed', { feed: id })
+  await findIcon(id, feed.icon)
+}
+
+/**
+ * The first feed `address` leads to, at the requested address or where it moved permanently (a temporary redirect is
+ * not its home); refused when a feed other than `except` is followed there already.
+ */
+async function unfollowedFeedAt(address: string, except: string | null = null) {
+  const [{ feed, fetched: page, address: url }] = await feedsAtAddress(address)
+  const known = (data().prepare('SELECT title FROM feeds WHERE url = ? AND id IS NOT ?').get(url, except) as Pick<FeedRow, 'title'> | undefined)
+  if (known) throw Object.assign(new Error(t('You already follow {name}.', { name: known.title })), { known: true })
+  return { feed, page, url }
+}
+
+/** Saves a feed's first items: the newest `unread` unread, older ones read. */
+function saveFirst(id: string, items: Item[], unread: number) {
+  const newest = new Set(byDate(items).slice(0, unread))
+  save(id, items, (item) => !newest.has(item))
+}
+
+/** When a feed just fetched is due again, as its site asks by `keep` (its cache lifetime) and its feed's `ttl`; null for the usual round. */
+function dueAfter(keep: number, ttl: number | null | undefined) {
+  const wait = Math.min(Math.max(keep, ttl ?? 0), KEPT)
+  return wait > EVERY ? new Date(Date.now() + wait).toISOString() : null
 }
 
 /** The followed feeds as OPML, with each folder (empty ones too) as an outline around its feeds. */
@@ -525,9 +557,7 @@ async function fetchFeed(id: string): Promise<Fetched> {
     if (!got.unchanged && !read) throw new Error(t('{host} no longer sends a feed.', { host: hostOf(feed.url) }))
     const saved = read ? inTransaction(() => save(id, read.items)) : NOTHING
     const ttl = read ? (read.ttl ?? null) : feed.ttl
-    const wait = Math.min(Math.max(got.keep, ttl ?? 0), KEPT)
-    const dueAt = wait > EVERY ? new Date(Date.now() + wait).toISOString() : null
-    fetched(data(), FEEDS, id, { set: { etag: got.etag ?? null, last_modified: got.lastModified ?? null, gone: 0, due: dueAt, ttl }, orKept: { site_url: read?.siteUrl ?? null } })
+    fetched(data(), FEEDS, id, { set: { etag: got.etag ?? null, last_modified: got.lastModified ?? null, gone: 0, due: dueAfter(got.keep, ttl), ttl }, orKept: { site_url: read?.siteUrl ?? null } })
     // A permanently moved feed is followed at its new address, unless that address is already followed.
     if (got.moved && !data().prepare('SELECT 1 FROM feeds WHERE url = ?').get(got.moved)) {
       data().prepare('UPDATE feeds SET url = ? WHERE id = ?').run(got.moved, id)

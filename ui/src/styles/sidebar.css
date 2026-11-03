@@ -41,10 +41,16 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 0 var(--s2);
+  padding: 0 var(--s2) 0 var(--indent);
   border-radius: var(--radius-sm);
   color: var(--muted);
   text-align: left;
+}
+
+/* Where a row's icon starts: a folder's rows indented under the folder they are in. */
+.sidebar .item,
+.nav-folder {
+  --indent: calc(var(--rows-start, var(--s2)) + var(--depth, 0) * 14px);
 }
 
 /* Over a Gmail account's labels, lined up with the folders' names. */
@@ -63,13 +69,13 @@
   fill: color-mix(in srgb, var(--label) 35%, transparent);
 }
 
-/* Folders line up under their account's name, the user's own indented under the folder they are in. */
-.sidebar-account .item {
-  padding-left: calc(29px + var(--depth, 0) * 14px);
+/* Folders line up under their account's name. */
+.sidebar-account {
+  --rows-start: 29px;
 }
 
-.sidebar-flat .item {
-  padding-left: var(--s2);
+.sidebar-flat {
+  --rows-start: var(--s2);
 }
 
 .sidebar .item svg {
@@ -105,15 +111,15 @@
   margin-top: var(--s4);
 }
 
-/* A folder of feeds, with the chevron that folds it in the space before its icon. */
-.feed-folder {
+/* A folder whose icon turns into the chevron that folds it while the pointer is on the folder. */
+.nav-folder {
   position: relative;
 }
 
-.feed-folder > .fold {
+.nav-folder > .fold {
   position: absolute;
   top: 7px;
-  left: 9px;
+  left: calc(var(--indent) - 0.5px);
   z-index: 1;
   width: 16px;
   height: 16px;
@@ -121,22 +127,36 @@
   place-items: center;
   border-radius: var(--radius-sm);
   color: var(--muted);
+  opacity: 0;
 }
 
-.feed-folder > .fold:hover {
+.nav-folder > .fold:hover {
   color: var(--fg);
 }
 
-.feed-folder > .fold .chevron {
+.nav-folder:has(> .fold + .item:hover, > .fold:hover, > .fold:focus-visible) > .fold {
+  opacity: 1;
+}
+
+.nav-folder:has(> .fold + .item:hover, > .fold:hover, > .fold:focus-visible) > .fold + .item > :first-child {
+  opacity: 0;
+}
+
+.nav-folder:has(> .fold:hover) > .fold + .item {
+  background: var(--sidebar-hover);
+  color: var(--fg);
+}
+
+.nav-folder > .fold .chevron {
   transition: transform var(--fast);
 }
 
-.feed-folder > .fold[aria-expanded='true'] .chevron {
+.nav-folder > .fold[aria-expanded='true'] .chevron {
   transform: rotate(90deg);
 }
 
 /* A feed dragged: onto a folder, which lights up, or out of its folder, below the line, which does. */
-.feed-folder.drop-into > .item {
+.nav-folder.drop-into > .fold + .item {
   background: var(--accent-ring);
   box-shadow: inset 0 0 0 1.5px var(--accent);
 }
