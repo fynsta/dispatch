@@ -339,7 +339,7 @@ function besidePane(scope: AppLayoutScope) {
 
 /** The main pane: the open conversation, the calendar, Tasks or People, or else the list. */
 function mainPane(scope: AppLayoutScope) {
-  const { calendar, tasks, people } = scope
+  const { calendar, tasks, people, feedIcons } = scope
   const { settings, saveSettings, desktop, identities, bodies, k } = scope.data
   const { openSettings } = scope.screen
   const { openThread, openConversation } = scope.list
@@ -426,6 +426,7 @@ function mainPane(scope: AppLayoutScope) {
               onAnsweredInvite={answeredInvite}
               calendarVersion={calendar.calendarVersion}
               onUnsubscribe={() => unsubscribe([openThread])}
+              feedIcons={feedIcons}
               onOpenLink={openPage}
               onOpenAs={desktop.open && mac ? openPage : undefined}
               opensBehind={settings.feedsBehind === true}

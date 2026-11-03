@@ -10,8 +10,7 @@ import { titled, useKey } from '../keys'
 import { useSelectedInView } from '../listKeys'
 import { mac } from '../platform'
 import { useAppearance } from './appearance'
-import { FeedIcon } from '../settings/Feeds'
-import { Avatar } from '../components/Avatar'
+import { SenderAvatar } from '../components/Avatar'
 import { Empty, type EmptyKind } from '../components/EmptyArt'
 
 type Props = {
@@ -165,7 +164,7 @@ export function MessageList({ threads, index, checked, selecting, isOwn, account
                 <span className="dot" />
                 <span className="box">{checked(thread) && <Check size={11} strokeWidth={3} />}</span>
               </button>
-              {roomy && (feedIcon?.(thread) ? <span className="avatar small feed-avatar"><FeedIcon id={thread.latest.feed!} icon={feedIcon(thread)} size={20} /></span> : <Avatar person={face(thread, isOwn)} small />)}
+              {roomy && <SenderAvatar person={face(thread, isOwn)} feed={thread.latest.feed} icon={feedIcon?.(thread)} small />}
               <span className="sender">
                 {answered?.(thread) && (
                   <Reply className="answered" size={12} aria-label={t('Answered')}>

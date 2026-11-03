@@ -7,7 +7,7 @@ import { SuggestedTasks } from '../ai/SuggestedTasks'
 import type { Translatable, Translating } from '../ai/Translation'
 
 const UNTRANSLATABLE: Translatable = { by: 'ai', translates: () => false }
-import { Avatar } from '../components/Avatar'
+import { SenderAvatar } from '../components/Avatar'
 import { useAppearance } from './appearance'
 import { answeredBy, asTree, lanesOf } from './branches'
 import type { Bodies } from './bodies'
@@ -94,6 +94,8 @@ export type Props = {
   onPersonMenu?: (person: Person, at: { x: number; y: number }) => void
   /** Unsubscribe was clicked beside a sender whose message came through a list. */
   onUnsubscribe?: () => void
+  /** Each feed's icon version (null without an icon), so its items show the site's icon as their sender. */
+  feedIcons?: ReadonlyMap<string, string | null | undefined>
   /** Opens a feed item's page (like ⇧O); without it the link opens like any other. */
   onOpenLink?: (url: string) => void
   /**
@@ -128,7 +130,7 @@ export type Props = {
   onSuggested?: { make: (s: TaskSuggestion) => Promise<void>; edit: (s: TaskSuggestion) => void }
 }
 
-export function Reader({ thread, conversation, account, aliases = [], bodies, images, dismissed = [], trustedSenders = [], onDismiss, muted, labels = [], onLabel, ai = false, translator = UNTRANSLATABLE, untranslated = [], onUntranslated, voice, control, onLoaded, onReply, onDraft, onDiscard, sending, onQuickLook, onSaveAll, onFocused, onPerson, onPersonMenu, onUnsubscribe, onOpenLink, onOpenAs, opensBehind, onFindMail, onShowEvent, onAddEvent, onShowInvite, onInvite, onRemoveInvite, onAnsweredInvite, calendarVersion, safetyVersion, strip, onSuggested, startAt }: Props) {
+export function Reader({ thread, conversation, account, aliases = [], bodies, images, dismissed = [], trustedSenders = [], onDismiss, muted, labels = [], onLabel, ai = false, translator = UNTRANSLATABLE, untranslated = [], onUntranslated, voice, control, onLoaded, onReply, onDraft, onDiscard, sending, onQuickLook, onSaveAll, onFocused, onPerson, onPersonMenu, onUnsubscribe, feedIcons, onOpenLink, onOpenAs, opensBehind, onFindMail, onShowEvent, onAddEvent, onShowInvite, onInvite, onRemoveInvite, onAnsweredInvite, calendarVersion, safetyVersion, strip, onSuggested, startAt }: Props) {
   // The right-click menu of a feed item's title link.
   const [menu, setMenu] = useState<{ x: number; y: number; items: Command[] } | null>(null)
   const key = useKey()
@@ -385,6 +387,7 @@ export function Reader({ thread, conversation, account, aliases = [], bodies, im
     return Boolean(address) && (address === account?.email.toLowerCase() || aliases.some((a) => a.toLowerCase() === address))
   }
   const answered = (picked && !focusedMessage?.draft && focusedMessage) || byTime.findLast((m) => !m.draft && !own(m.from)) || newest
+  const sender = (m: Summary, small?: boolean) => <SenderAvatar person={m.from} feed={m.feed} icon={m.feed && feedIcons?.get(m.feed)} small={small} />
   // Screen-reader label for a message: sender and date.
   const heard = (m: Summary) => t('From {name}, {date}', { name: own(m.from) ? t('Me') : displayName(m.from), date: stamp(new Date(m.date)) })
 
@@ -499,10 +502,10 @@ export function Reader({ thread, conversation, account, aliases = [], bodies, im
                     >
                       {onPerson && !own(m.from) ? (
                         <button className="avatar-button" title={titled(t('About {name}', { name: displayName(m.from) }), key('person-panel'))} onClick={(e) => (e.stopPropagation(), onPerson(m.from))}>
-                          <Avatar person={m.from} />
+                          {sender(m)}
                         </button>
                       ) : (
-                        <Avatar person={m.from} />
+                        sender(m)
                       )}
                       <div className="reader-who">
                         <div>
@@ -589,7 +592,7 @@ export function Reader({ thread, conversation, account, aliases = [], bodies, im
                   </section>
                 ) : (
                   <button className="reader-message folded" aria-expanded={false} onClick={() => toggle(m)} {...marks}>
-                    <Avatar person={m.from} small />
+                    {sender(m, true)}
                     <strong>{own(m.from) ? t('Me') : displayName(m.from)}</strong>
                     <span className="snippet">{m.draft ? tag : m.snippet}</span>
                     <time className="muted small">{shortDate(m.date)}</time>

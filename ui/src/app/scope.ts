@@ -68,6 +68,7 @@ export type AppScope = {
   elsewhere: boolean
   exposed: boolean
   feedOfView: Folder | undefined
+  feedIcons: Map<string, string | null | undefined>
   filesOver: 'compose' | 'import' | null
   fresh: { label: string; key: string; icon: JSX.Element; run: () => void }
   inContacts: boolean

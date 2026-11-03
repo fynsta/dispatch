@@ -734,7 +734,7 @@ function Main() {
     data, screen, looking, list, composer, triage, files, saved, nav, windows, outboxOps, settingsOps, calendar, tasks,
     people, booking, feedOps, folderOps,
     accounts, accountsOf, answering, arrived, asking, bccRequest, besideList, collapse, cramped, dictating,
-    dismissWarning, dropping, elsewhere, exposed, feedOfView, filesOver, fresh, inContacts, inFeeds, isFeed, kb,
+    dismissWarning, dropping, elsewhere, exposed, feedOfView, feedIcons, filesOver, fresh, inContacts, inFeeds, isFeed, kb,
     labelling, listCommands, listHeight, listWidth, listed, lone, mailOnly, marksRead, measureRoom, measured,
     openConversationLength, openMail, pane, panelMax, peopleOn, picked, readOnOpen, reader, refresh,
     removeInvite, answeredInvite, room, safetyVersion, sash, section, sections, saveSidebar, sendAndDone, setBccRequest, setDragged, setExposed,

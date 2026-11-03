@@ -1,16 +1,9 @@
-import { Download, Plus, Rss, Upload } from 'lucide-react'
+import { Download, Plus, Upload } from 'lucide-react'
 import { useRef, useState, type ChangeEvent } from 'react'
-import { call, feedIconUrl, opmlUrl, type FeedClick, type Imported, type ListOrder } from '../api'
+import { call, opmlUrl, type FeedClick, type Imported, type ListOrder } from '../api'
 import { t, tn } from '../i18n'
 import { shown } from '../keys'
 import { Choice, Hint, Switch } from '../components/Controls'
-
-/** The feed's site icon, or the generic feed icon when it has none or fails to load. */
-export function FeedIcon({ id, icon, size = 15 }: { id: string; icon?: string | null; size?: number }) {
-  const [failed, setFailed] = useState(false)
-  if (!icon || failed) return <Rss size={size} />
-  return <img className="feed-icon" src={feedIconUrl(id, icon)} width={size} height={size} alt="" onError={() => setFailed(true)} />
-}
 
 /**
  * Settings → Feeds (once Sections turns feeds on): item order, what a click on an item does, where item pages open,

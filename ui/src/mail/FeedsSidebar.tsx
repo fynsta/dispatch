@@ -6,7 +6,7 @@ import type { Command } from '../components/Palette'
 import { NavItem, SideNav } from '../components/SideNav'
 import { phrase, t } from '../i18n'
 import { useKey } from '../keys'
-import { FeedIcon } from '../settings/Feeds'
+import { FeedIcon } from '../components/FeedIcon'
 import type { View } from './Sidebar'
 
 const FEED_ICONS: Record<string, LucideIcon> = { inbox: Rss, today: Sun, unread: CircleDot, starred: Star }

@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import type { ComponentProps } from 'react'
 import { afterEach, describe, expect, it, vi, beforeEach } from 'vitest'
 import { account, day, FakeServer, mail, Refusal } from '../../../test/fake-backend'
@@ -487,6 +487,18 @@ describe('a message', () => {
     fireEvent.contextMenu(screen.getByRole('link', { name: 'Senate splits' }))
     fireEvent.click(screen.getByRole('menuitem', { name: 'Copy link' }))
     expect(writeText).toHaveBeenCalledWith('https://www.natesilver.net/p/splits')
+  })
+
+  it('shows a feed item’s site icon as its sender, and the site’s initial where its feed has no icon', async () => {
+    const site = { name: 'LessWrong', address: 'https://www.lesswrong.com' }
+    open([mail({ subject: 'Rationality', from: site, feed: 'lw', link: 'https://www.lesswrong.com/posts/1' })], { feedIcons: new Map([['lw', '2026-11-03T14:00:00.000Z']]) })
+    await screen.findByRole('link', { name: 'Rationality' })
+    expect(opened()[0].querySelector('.feed-avatar img')?.getAttribute('src')).toContain('/api/feeds/lw/icon')
+    cleanup()
+    open([mail({ subject: 'Rationality', from: site, feed: 'lw', link: 'https://www.lesswrong.com/posts/1' })], { feedIcons: new Map([['lw', null]]) })
+    await screen.findByRole('link', { name: 'Rationality' })
+    expect(opened()[0].querySelector('.feed-avatar')).toBeNull()
+    expect(opened()[0].querySelector('.avatar')?.textContent).toBe('L')
   })
 
   it('offers Open in front in place of Open behind Dispatch where pages open behind it', async () => {

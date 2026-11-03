@@ -1,6 +1,7 @@
 import { useState, type CSSProperties } from 'react'
 import { hueFor, initialsOf } from '../../../server/colors.ts'
 import { displayName, pictureUrl, type Person } from '../api'
+import { FeedIcon } from './FeedIcon'
 
 // Address -> time the server had no picture for it. Most people have none, and every list would ask again.
 const noPicture = new Map<string, number>()
@@ -20,6 +21,16 @@ export function Avatar({ person, small, large }: { person: Person; small?: boole
     <span className={`avatar${small ? ' small' : ''}${large ? ' large' : ''}`} style={{ '--hue': hue } as CSSProperties}>
       {initials}
       {picture && <img src={picture} alt="" className={loaded === picture ? 'loaded' : undefined} onLoad={() => setLoaded(picture)} onError={() => address && noPicture.set(address, Date.now())} />}
+    </span>
+  )
+}
+
+/** Who a message is from: a feed item's site icon where its feed has one, else the sender's avatar. */
+export function SenderAvatar({ person, feed, icon, small }: { person: Person; feed?: string; icon?: string | null; small?: boolean }) {
+  if (!feed || !icon) return <Avatar person={person} small={small} />
+  return (
+    <span className={`avatar feed-avatar${small ? ' small' : ''}`}>
+      <FeedIcon id={feed} icon={icon} size={small ? 20 : 24} />
     </span>
   )
 }

@@ -24,9 +24,14 @@
 /* A site's icon shows at once, at its own size, where a person's picture waits to have loaded over their letters. */
 .avatar.feed-avatar img {
   position: static;
+  width: 24px;
+  height: 24px;
+  opacity: 1;
+}
+
+.avatar.small.feed-avatar img {
   width: 20px;
   height: 20px;
-  opacity: 1;
 }
 
 .avatar.small {
