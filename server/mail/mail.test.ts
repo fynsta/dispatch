@@ -1373,13 +1373,13 @@ describe('Outlook’s folders', () => {
 
   it('snoozes into Outlook’s Scheduled folder, where Outlook snoozes too, rather than a Snoozed folder of its own', async () => {
     const account = outlookAccount()
-    host.addFolder({ path: 'Geplant' })
+    host.addFolder({ path: 'Erneut erinnern aktiviert' })
     host.addFolder({ path: 'Snoozed' })
-    graphFolders['me/mailFolders'].push({ id: 's', displayName: 'Geplant' }, { id: 'z', displayName: 'Snoozed' })
+    graphFolders['me/mailFolders'].push({ id: 's', displayName: 'Erneut erinnern aktiviert' }, { id: 'z', displayName: 'Snoozed' })
     const folders = await mail.folders(account)
-    expect(folders.filter((f) => f.role === 'snoozed').map((f) => f.path)).toEqual(['Geplant'])
+    expect(folders.filter((f) => f.role === 'snoozed').map((f) => f.path)).toEqual(['Erneut erinnern aktiviert'])
     expect(folders.find((f) => f.path === 'Snoozed').role).toBeNull()
-    expect(await mail.snoozeFolder(account)).toBe('Geplant')
+    expect(await mail.snoozeFolder(account)).toBe('Erneut erinnern aktiviert')
   })
 
   it('says why the server won’t delete a folder with folders it doesn’t show', async () => {
@@ -1418,7 +1418,8 @@ describe('Exchange’s own folders', () => {
       folder('Gesendete Elemente', null, 'sent'),
       folder('Gelöschte Elemente', null, 'trash'),
       folder('Archiv'),
-      folder('Unterhaltungsverlauf'),
+      folder('Verlauf der Unterhaltung'),
+      folder('Erneut erinnern aktiviert'),
       folder('Synchronisierungsprobleme'),
       folder('Konflikte', 'Synchronisierungsprobleme'),
       folder('Konflikte'),
@@ -1429,7 +1430,8 @@ describe('Exchange’s own folders', () => {
       ['Gesendete Elemente', 'sentitems', 'sent'],
       ['Gelöschte Elemente', 'deleteditems', 'trash'],
       ['Archiv', 'archive', 'archive'],
-      ['Unterhaltungsverlauf', 'conversationhistory', 'history'],
+      ['Verlauf der Unterhaltung', 'conversationhistory', 'history'],
+      ['Erneut erinnern aktiviert', 'scheduled', 'snoozed'],
       ['Synchronisierungsprobleme', 'syncissues', null],
       ['Konflikte', 'conflicts', null],
       // The user's own, which only share a name.
