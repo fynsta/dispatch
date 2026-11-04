@@ -20,7 +20,7 @@ import { titled, useKey } from '../keys'
 import { trimQuote, trimTextQuote } from './quotes'
 import { ForwardedText, markForwards, personOf } from './forwards'
 import { linkify, linkText } from './links'
-import { imagesOff, trackersBy, useFramePictures } from './images'
+import { imagesOff, siteOfPage, trackersBy, useFramePictures } from './images'
 import type { Props } from './Reader'
 import { hostOf, senderDomain, linkCommands, type Images } from './reading'
 import { size } from '../compose/largest'
@@ -128,7 +128,7 @@ export function MessageBody({
   // In the dark scheme, HTML mail is shown with dark colors, or as sent (original) when the user chose that or Settings do.
   const [original, setOriginal] = useState(useAppearance().darkMail === false)
   // The trackers (never loaded), the HTML without them, and the images shown one at a time; see images.ts.
-  const { trackers, html, shown: shownOne, showOne } = useFramePictures(message?.html)
+  const { trackers, html, shown: shownOne, showOne } = useFramePictures(message?.html, summary.feed ? siteOfPage(message?.link) : undefined)
   // The quoted earlier messages at the end, hidden behind ••• until requested; see quotes.ts.
   const [whole, setWhole] = useState(false)
   const trimmed = useMemo(() => message && (html ? trimQuote(html, message.subject) : trimTextQuote(message.text, message.subject)), [message, html])

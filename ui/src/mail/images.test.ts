@@ -20,10 +20,22 @@ describe('trackersIn', () => {
     ['a pixel', '<img src="https://mail.shop.example/x/abc.gif" width="1" height="1">'],
     ['a pixel sized by its style', '<img src="https://mail.shop.example/x/abc.gif" style="width:1px;height:1px">'],
     ['a pixel of one side', '<img src="https://mail.shop.example/x/abc.gif" width="0">'],
-    ['an image hidden', '<img src="https://mail.shop.example/x/abc.gif" style="display: none">'],
+    ['an image hidden, asked for with a query', '<img src="https://mail.shop.example/x/abc.gif?r=12" style="display: none">'],
+    ['an image hidden, named for whom it was sent', '<img src="https://mail.shop.example/x/9f8e7d6c5b4a39281706f5e4.gif" hidden>'],
     ['an open path', '<img src="https://mail.shop.example/track/open?id=1">'],
   ])('finds %s anyone serves, by its site', (_, tag) => {
     expect(by(tag)).toEqual(['shop.example'])
+  })
+
+  it('leaves a hidden image whose address is the same for everyone', () => {
+    expect(trackersIn('<img src="https://www.mollywhite.net/assets/images/placeholder_social.png" style="display: none;"/>')).toEqual([])
+  })
+
+  it("leaves hidden images from a feed's own site, but not its pixels", () => {
+    const hidden = '<img src="https://cdn.blog.example/social.png?v=3" style="display: none">'
+    const pixel = '<img src="https://cdn.blog.example/hit.gif?p=1" width="1" height="1">'
+    expect(trackersIn(hidden + pixel, 'blog.example').map((tracker) => tracker.url)).toEqual(['https://cdn.blog.example/hit.gif?p=1'])
+    expect(by(hidden)).toEqual(['blog.example'])
   })
 
   it.each([

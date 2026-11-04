@@ -65,14 +65,14 @@ function imageOf(tag: string) {
   return template.content.querySelector('img')
 }
 
-/** The trackers in HTML mail, each URL once. */
-export function trackersIn(html: string): Tracker[] {
+/** The trackers in HTML mail, each URL once; `ownSite` is the site of the feed the HTML came from. */
+export function trackersIn(html: string, ownSite?: string): Tracker[] {
   const found = new Map<string, Tracker>()
   for (const [tag] of html.matchAll(IMG)) {
     const img = imageOf(tag)
     const src = img?.getAttribute('src') ?? ''
     if (!img || !REMOTE.test(src) || found.has(src)) continue
-    const by = trackerOf(src, img)
+    const by = trackerOf(src, img, ownSite)
     if (by) found.set(src, { url: src, by })
   }
   // A background has no size to go by, so only its URL can identify a tracker.
@@ -88,7 +88,7 @@ export function trackersIn(html: string): Tracker[] {
     const doc = new DOMParser().parseFromString(html, 'text/html')
     for (const { url, img } of loadsOf(doc)) {
       if (found.has(url)) continue
-      const by = trackerOf(url, img)
+      const by = trackerOf(url, img, ownSite)
       if (by) found.set(url, { url, by })
     }
     for (const element of doc.querySelectorAll('style, [style]')) {
@@ -133,8 +133,11 @@ function loadsOf(doc: Document) {
   return loads
 }
 
-/** Who counts the image as an open: a known company, or the site of an image that is too small or hidden to be seen; null if it isn't a tracker. */
-function trackerOf(src: string, img?: HTMLImageElement) {
+/**
+ * Who counts the image as an open: a known company, or the site of a pixel, or of a hidden image whose address can
+ * tell readers apart; null if it isn't a tracker. A hidden image from `ownSite` (a feed's) isn't one.
+ */
+function trackerOf(src: string, img?: HTMLImageElement, ownSite?: string) {
   let url: URL
   try {
     url = new URL(src.trim(), 'https://example.invalid')
@@ -144,26 +147,48 @@ function trackerOf(src: string, img?: HTMLImageElement) {
   const host = url.hostname.toLowerCase()
   const known = KNOWN.find(([name, , path]) => name.test(host) && (!path || path.test(url.pathname + url.search)))
   if (known) return known[1]
-  return OPEN_PATH.test(url.pathname) || (img && unseen(img)) ? siteOf(host) : null
+  const site = siteOf(host)
+  const hiddenTracker = img && hidden(img) && site !== ownSite && identifies(url)
+  return OPEN_PATH.test(url.pathname) || (img && tiny(img)) || hiddenTracker ? site : null
 }
 
-/** Whether an image is invisible: hidden, or at most TINY px on every side it specifies. */
-function unseen(img: HTMLImageElement) {
+/** Whether an image is at most TINY px on every side it specifies, so it shows nothing. */
+function tiny(img: HTMLImageElement) {
   const style = img.style
-  if (img.hidden || style.display === 'none' || style.visibility === 'hidden' || style.opacity === '0') return true
   const sides = [img.getAttribute('width') || style.width, img.getAttribute('height') || style.height].filter(Boolean).map((side) => parseFloat(side!))
   return sides.length > 0 && sides.every((side) => side <= TINY)
 }
 
+/** Whether an image is hidden, which newsletters also do to pictures meant for another screen size. */
+function hidden(img: HTMLImageElement) {
+  const style = img.style
+  return img.hidden || style.display === 'none' || style.visibility === 'hidden' || style.opacity === '0'
+}
+
+// A path segment long and random enough to name one recipient.
+const TOKEN = /[A-Za-z0-9_-]{16,}/
+
+/** Whether an address can differ per reader: it has a query, or a path segment like a token with digits in it. */
+const identifies = (url: URL) => url.search.length > 1 || url.pathname.split('/').some((segment) => TOKEN.test(segment) && /\d/.test(segment))
+
 /** A host's site, its last two labels: email.shop.example → shop.example; an IP address is kept as is. */
 const siteOf = (host: string) => (/^[\d.]+$|:/.test(host) ? host : host.split('.').slice(-2).join('.'))
+
+/** The site of a page's URL, such as a feed item's link; undefined without one. */
+export function siteOfPage(link?: string | null) {
+  try {
+    return link ? siteOf(new URL(link).hostname.toLowerCase()) : undefined
+  } catch {
+    return undefined
+  }
+}
 
 /** The distinct companies behind the trackers. */
 export const trackersBy = (trackers: Tracker[]) => [...new Set(trackers.map((tracker) => tracker.by))]
 
 /** State for a mail frame: the trackers found, the HTML without them, and the remote images the user has shown one at a time. */
-export function useFramePictures(html?: string | null) {
-  const trackers = useMemo(() => (html ? trackersIn(html) : []), [html])
+export function useFramePictures(html?: string | null, ownSite?: string) {
+  const trackers = useMemo(() => (html ? trackersIn(html, ownSite) : []), [html, ownSite])
   const clean = useMemo(() => html && withoutTrackers(html, trackers), [html, trackers])
   const [shown, setShown] = useState<string[]>([])
   const showOne = (src: string) => setShown((all) => (all.includes(src) ? all : [...all, src]))
