@@ -28,7 +28,6 @@ import type { Moved } from '../api/mail.js'
 
 export const ID = 'feeds'
 const FEEDS: Kind = { area: 'feeds', table: 'feeds', one: 'feed', many: 'feeds' }
-const VERSION = 13
 // Full-text index and the triggers that keep it in sync with `items`. Indexed text is folded (see fold.ts), like the
 // search terms, so ß finds ss and ue finds ü, which the tokenizer's accent folding doesn't.
 const ITEM_TEXT = `
@@ -159,6 +158,7 @@ const MIGRATIONS: (string | ((db: Database) => void))[] = [
   // 14: how many times a feed corrected an item.
   'ALTER TABLE items ADD COLUMN version INTEGER NOT NULL DEFAULT 0;',
 ]
+const VERSION = MIGRATIONS.length + 1
 
 // A feed is fetched this often; after each failure the wait doubles, up to LONGEST. A site can ask for longer: the
 // feed's cache lifetime (up to KEPT) or, after a 429 or 503, its Retry-After (up to LONGEST).

@@ -960,7 +960,7 @@ describe('the database', () => {
     feeds.open(dir)
     feeds.close()
     const old = new DatabaseSync(join(dir, 'feeds.db'))
-    old.exec(`DROP TABLE folders; ALTER TABLE items DROP COLUMN external;
+    old.exec(`DROP TABLE folders; ALTER TABLE items DROP COLUMN external; ALTER TABLE items DROP COLUMN version;
       ALTER TABLE feeds DROP COLUMN due; ALTER TABLE feeds DROP COLUMN ttl; ALTER TABLE feeds DROP COLUMN gone; ALTER TABLE items RENAME COLUMN forgotten TO gone; ALTER TABLE feeds DROP COLUMN articles;
       INSERT INTO feeds (id, url, title, added, folder) VALUES ('f1', 'https://a.example/feed', 'A', '2026-10-01T00:00:00Z', 'News'), ('f2', 'https://b.example/feed', 'B', '2026-10-01T00:00:00Z', NULL);
       PRAGMA user_version = 5;`)
@@ -1032,7 +1032,8 @@ describe('the database', () => {
     feeds.open(dir)
     feeds.close()
     const old = new DatabaseSync(join(dir, 'feeds.db'))
-    old.exec(`INSERT INTO feeds (id, url, title, added, etag, last_modified) VALUES ('f1', 'https://daringfireball.net/feeds/main', 'Daring Fireball', '2026-10-01T00:00:00Z', '"e1"', 'Sat, 24 Oct 2026 15:50:11 GMT');
+    old.exec(`ALTER TABLE items DROP COLUMN version;
+      INSERT INTO feeds (id, url, title, added, etag, last_modified) VALUES ('f1', 'https://daringfireball.net/feeds/main', 'Daring Fireball', '2026-10-01T00:00:00Z', '"e1"', 'Sat, 24 Oct 2026 15:50:11 GMT');
       INSERT INTO items (feed, key, title, date, html, text, article, article_checked) VALUES
         ('f1', 'a', 'An iPod for a 404 page', '2026-10-24T15:50:02Z', '<p>Exquisitely well done.</p>', 'Archive The Talk Show Exquisitely well done.', '<ul><li>Archive</li></ul><p>Exquisitely well done.</p>', '2026-10-24T16:00:00Z'),
         ('f1', 'b', 'Reasoning models', '2026-10-24T15:00:00Z', '<p>Summary.</p>', 'Summary. ${'Words. '.repeat(90)}', '<p>Summary. ${'Words. '.repeat(90)}</p><img src="https://substackcdn.com/image/fetch/$s_!0A8p!,https://ex.org/w_424" srcset="https://substackcdn.com/image/fetch/$s_!0A8p!,https://ex.org/w_424 424w">', '2026-10-24T16:00:00Z'),
@@ -1053,7 +1054,7 @@ describe('the database', () => {
   it('counts the month an item already read is kept from the update', () => {
     feeds.close()
     const old = new DatabaseSync(join(dir, 'feeds.db'))
-    old.exec(`ALTER TABLE items DROP COLUMN read_at;
+    old.exec(`ALTER TABLE items DROP COLUMN read_at; ALTER TABLE items DROP COLUMN version;
       INSERT INTO feeds (id, url, title, added) VALUES ('f1', 'https://a.example/feed', 'A', '2026-01-01T00:00:00Z');
       INSERT INTO items (feed, key, title, date, text, seen) VALUES ('f1', 'a', 'Old and read', '2026-01-01T00:00:00Z', 'x', 1), ('f1', 'b', 'Unread', '2026-01-01T00:00:00Z', 'x', 0);
       PRAGMA user_version = 10;`)
@@ -1066,7 +1067,8 @@ describe('the database', () => {
   it('reads feeds with broken picture sources again', () => {
     feeds.close()
     const old = new DatabaseSync(join(dir, 'feeds.db'))
-    old.exec(`INSERT INTO feeds (id, url, title, added, etag, last_modified) VALUES
+    old.exec(`ALTER TABLE items DROP COLUMN version;
+      INSERT INTO feeds (id, url, title, added, etag, last_modified) VALUES
       ('f1', 'https://a.example/feed', 'A', '2026-01-01', 'a', 'a'),
       ('f2', 'https://b.example/feed', 'B', '2026-01-01', 'b', 'b');
       INSERT INTO items (feed, key, title, date, html, text) VALUES
@@ -1081,6 +1083,20 @@ describe('the database', () => {
       { id: 'f2', etag: 'b', last_modified: 'b' },
     ])
     db.close()
+  })
+
+  it('counts the corrections of items kept before corrections were counted', async () => {
+    pages['/feed.xml'] = { body: rss(1) }
+    const { id } = await feeds.subscribe(`${base}/feed.xml`)
+    feeds.close()
+    const old = new DatabaseSync(join(dir, 'feeds.db'))
+    old.exec('ALTER TABLE items DROP COLUMN version; PRAGMA user_version = 13;')
+    old.close()
+    feeds.open(dir)
+    pages['/feed.xml'] = { body: rss(1).replace('Post 1', 'Post 1, corrected') }
+    await feeds.refresh(id)
+    expect(feeds.list()[0].error).toBeNull()
+    expect(feeds.page(id).messages.map((m) => [m.subject, m.version])).toEqual([['Post 1, corrected', 1]])
   })
 
   it('is not made again by a newer Dispatch’s file, which this one cannot read', () => {
