@@ -9,6 +9,8 @@ export type Thread = {
   latest: Summary
   subject: string
   date: string
+  /** Back from snoozing, with nothing newer since. */
+  woke: boolean
   seen: boolean
   starred: boolean
 }
@@ -41,6 +43,8 @@ export function threadsOf(messages: Summary[]): Thread[] {
       const list = group.toSorted((a, b) => a.date.localeCompare(b.date) || a.uid - b.uid)
       const first = list[0]
       const latest = list.at(-1)!
+      // A conversation back from snooze is dated by when it woke.
+      const date = list.map((m) => m.woke ?? m.date).reduce((a, b) => (a > b ? a : b))
       return {
         // Derived from the first message so the ID stays stable as more messages load or arrive.
         id: `${first.accountId}:${first.folder}:${first.threadId ?? first.parents[0] ?? first.messageId ?? first.id}`,
@@ -49,8 +53,8 @@ export function threadsOf(messages: Summary[]): Thread[] {
         messages: list,
         latest,
         subject: first.subject,
-        // A conversation back from snooze is dated by when it woke.
-        date: list.map((m) => m.woke ?? m.date).reduce((a, b) => (a > b ? a : b)),
+        date,
+        woke: list.some((m) => m.woke === date),
         seen: list.every((m) => m.seen),
         starred: list.some((m) => m.starred),
       }

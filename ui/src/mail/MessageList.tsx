@@ -246,6 +246,10 @@ export function MessageList({ threads, index, checked, selecting, isOwn, account
                   <span className="date wakes" title={t('Comes back {when}', { when: wakes })}>
                     <AlarmClock size={12} /> {wakes}
                   </span>
+                ) : thread.woke ? (
+                  <span className="date wakes woke" title={t('Back from snoozing')}>
+                    <AlarmClock size={12} /> {t('Snoozed · {when}', { when: shortDate(thread.date) })}
+                  </span>
                 ) : (
                   <span className="date">{shortDate(thread.date)}</span>
                 )}
@@ -331,6 +335,7 @@ export function spoken(thread: Thread, { isOwn, size, drafted, answered, forward
     thread.starred && t('Starred'),
     task && t('Task: {task}', { task }),
     wakes ? t('Comes back {when}', { when: wakes }) : shortDate(thread.date),
+    thread.woke && t('Back from snoozing'),
   ]
     .filter(Boolean)
     .join(', ')

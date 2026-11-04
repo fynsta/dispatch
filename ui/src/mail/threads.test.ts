@@ -101,6 +101,14 @@ describe('threadsOf', () => {
     const threads = threadsOf([recent, old])
     expect(threads[0].latest).toBe(old)
     expect(threads[0].date).toBe('2026-10-20T10:00:00.000Z')
+    expect(threads[0].woke).toBe(true)
+    expect(threads[1].woke).toBe(false)
+  })
+
+  it('is no longer back from snoozing once a newer message arrives', () => {
+    const old = message({ date: '2026-09-01T10:00:00.000Z', woke: '2026-10-20T10:00:00.000Z' })
+    const reply = message({ date: '2026-10-21T10:00:00.000Z', parents: [old.messageId!] })
+    expect(threadsOf([old, reply])[0].woke).toBe(false)
   })
 
   it('orders messages with the same date by UID', () => {

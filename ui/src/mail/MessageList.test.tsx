@@ -192,6 +192,16 @@ describe('MessageList', () => {
     expect(rows()[1].querySelector('.date')?.textContent).toBe(shortDate(threads[1].date))
   })
 
+  it('marks a conversation back from snoozing, dated by when it came back', () => {
+    const threads = threadsOf([message({ woke: new Date(2026, 9, 2, 8, 0).toISOString() }), message()])
+    const { rows } = setup(threads)
+    const woke = rows()[0].querySelector('.date.wakes')
+    expect(woke?.textContent?.trim()).toBe(`Snoozed · ${shortDate(threads[0].date)}`)
+    expect(woke).toHaveAttribute('title', 'Back from snoozing')
+    expect(rows()[0]).toHaveAccessibleName(expect.stringContaining('Back from snoozing'))
+    expect(rows()[1].querySelector('.date.wakes')).toBeNull()
+  })
+
   it('shows a row with no account tag where accountTag knows none', () => {
     const { rows } = setup(threadsOf([message()]), { accountTag: () => undefined })
     expect(rows()).toHaveLength(1)

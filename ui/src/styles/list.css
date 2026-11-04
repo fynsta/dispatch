@@ -475,6 +475,10 @@
   white-space: nowrap;
 }
 
+.date.wakes.woke {
+  color: var(--woke);
+}
+
 .quick {
   display: none;
   gap: 2px;

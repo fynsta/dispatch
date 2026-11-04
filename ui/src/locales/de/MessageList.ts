@@ -3,6 +3,8 @@ export default {
   Select: 'Auswählen',
   '(no subject)': '(kein Betreff)',
   'Comes back {when}': 'Kommt {when} zurück',
+  'Back from snoozing': 'Wieder da nach dem Zurückstellen',
+  'Snoozed · {when}': 'Zurückgestellt · {when}',
   Star: 'Markieren',
   Done: 'Erledigt',
   'Mark read': 'Als gelesen markieren',

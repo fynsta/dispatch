@@ -28,6 +28,7 @@
   --accent-fg: #ffffff;
   --accent-ring: rgba(36, 90, 203, 0.22);
   --star: #a67500;
+  --woke: var(--star);
 
   /* Avatars: one tint per sender, the hue set inline. */
   --avatar-saturation: 55%;
