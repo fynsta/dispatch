@@ -64,6 +64,14 @@ describe('what a flight was, as the mail before it said', () => {
     expect(of(change, [booking, said('notice', '2026-10-04', { booked: change.booked })]).was).toBeUndefined()
     expect(of(booking, [change]).was).toBeUndefined()
   })
+
+  it('passes over the same news from the booking’s other sender minutes before', () => {
+    const moved = { booked: [flight({ arrives: '2026-11-20T12:25' })], codes: ['RKTVNX'] }
+    const fromBooking = said('booking.com', '2026-11-04T00:52:29.000Z', { ...moved, address: 'noreply@booking.com' })
+    const fromGotogate = said('gotogate', '2026-11-04T00:52:46.000Z', { ...moved, address: 'no-reply@gotogate.test' })
+    const before = said('before', '2026-11-03T05:57:09.000Z', { booked: [flight()], codes: ['RKTVNX'], address: 'no-reply@gotogate.test' })
+    expect(of(fromGotogate, [before, fromBooking]).was).toMatchObject({ mail: before.mail, arrives: '2026-11-20T12:10' })
+  })
 })
 
 describe('mail of the same booking', () => {
@@ -154,11 +162,11 @@ describe('flights Gmail’s events say a message means, in full from other mail 
   })
   afterEach(() => cache.close())
 
-  // Gotogate's mail, booking both flights in full, the second landing at `lands`.
-  const gotogate = (uid, date, leaves, lands) => ({
+  // Gotogate's mail, booking both flights in full, the first landing in Doha at `inDoha`, the second at `lands`.
+  const gotogate = (uid, date, leaves, lands, inDoha = '23:30') => ({
     uid, messageId: `<gotogate-${uid}@gotogate.test>`, date, subject: 'Your Flight Schedule Has Changed', seen: true,
     from: { name: 'Gotogate', address: 'no-reply@gotogate.test' }, to: [],
-    body: `QR 124\nZRH\nDOH\n11 November 2026\n15:10 - 23:30\n\nQR 818\nDOH\nHKG\n12 November 2026\n${leaves} - ${lands}`,
+    body: `QR 124\nZRH\nDOH\n11 November 2026\n15:10 - ${inDoha}\n\nQR 306\nDOH\nHKG\n12 November 2026\n${leaves} - ${lands}`,
   })
   // What Booking.com's mail says: the flights' numbers and when the whole trip leaves and lands.
   const trip = (lands) => `Mi., 11. Nov. · 15:10 - Do., 12. Nov. · ${lands}\nQatar Airways · QR124, QR 306`
@@ -184,6 +192,12 @@ describe('flights Gmail’s events say a message means, in full from other mail 
     expect(lands(inFull('a1', booking('2026-10-20T09:00:00.000Z', 'QR124, QR 306'), made))[1]).toBe('306 DOH-HKG 2026-11-12T01:55–2026-11-12T14:50 e306')
     expect(lands(inFull('a1', booking('2026-11-04T09:00:00.000Z', 'QR124, QR 306'), made))[1]).toBe('306 DOH-HKG 2026-11-12T02:30–2026-11-12T15:15 e306')
     expect(lands(inFull('a1', booking('2026-10-01T09:00:00.000Z', 'QR124, QR 306'), made))[1]).toBe('306 DOH-HKG 2026-11-12T01:55–2026-11-12T14:50 e306')
+  })
+
+  it('takes the version Gotogate sends seconds after, as the same news, where the trip’s times are as before', () => {
+    cache.put('a1', 'INBOX', [gotogate(3, '2026-11-04T00:52:46.000Z', '02:30', '15:15', '23:45')])
+    const changed = booking('2026-11-04T00:52:29.000Z', `Ihr ursprünglicher Flug\n${trip('14:50')}\nIhr neuer Flug\n${trip('15:15')}`)
+    expect(lands(inFull('a1', changed, made))[0]).toBe('124 ZRH-DOH 2026-11-11T15:10–2026-11-11T23:45 e124')
   })
 
   it('leaves a flight no other mail books as its event says', () => {

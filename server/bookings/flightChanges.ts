@@ -27,6 +27,8 @@ const DAY_MS = 86_400_000
 const MOVED_DAYS = 3
 // Maximum rounds of searching for other mail; a flight that gets a new number is searched again by that number.
 const ROUNDS = 3
+// How long after a message the booking's other sender sends the same news: Gotogate's mail comes seconds after Booking.com's.
+const SAME_NEWS_MS = 15 * 60_000
 
 /** What a message says of flights, as cacheBookings.ts stores it; `booked` are the flights it books, as flightsIn reads them. */
 export function saidOf(mail: Mail, booked: Flight[] = flightsOf(mail)): Said {
@@ -71,7 +73,7 @@ function readMailAbout(accountId: string, numbers: string[]) {
  * The flights `made` from Gmail's events for the message `mail`, in full as other mail books them, keeping their
  * events; a flight no other mail books stays as made. Of the versions other mail gives, it takes the one whose trip
  * leaves and lands when `mail` says it does (as Booking.com's mail gives only the whole trip's times), else the one
- * that held when `mail` was sent, else the first after.
+ * that held when `mail` was sent or was sent minutes after it, else the first after.
  */
 export function inFull(accountId: string, mail: Pick<Mail, 'html' | 'text'> & { messageId?: string | null; sent?: Date | string | null }, made: Flight[]): Flight[] {
   if (!mail.messageId) return made
@@ -84,8 +86,8 @@ export function inFull(accountId: string, mail: Pick<Mail, 'html' | 'text'> & { 
     v.flights.every(Boolean) && v.flights[0]!.departs === trip?.departs && v.flights.at(-1)!.arrives === trip?.arrives
   const fitting = versions.filter(takesTrip)
   const among = fitting.length ? fitting : versions
-  const sent = new Date(mail.sent ?? Date.now()).toISOString()
-  const chosen = among.filter((v) => v.sent <= sent).at(-1) ?? among[0]
+  const latest = new Date(new Date(mail.sent ?? Date.now()).getTime() + SAME_NEWS_MS).toISOString()
+  const chosen = among.filter((v) => v.sent <= latest).at(-1) ?? among[0]
   return made.map((f, i) => (chosen?.flights[i] ? { ...chosen.flights[i], event: f.event } : f))
 }
 
@@ -118,7 +120,7 @@ export function changesFor(flights: Flight[], mail: Mine, others: Besides[]): Fl
     if (flight.cancelled) return flight
     const ofBooking = others.filter((o) => sameBooking(mail, o, others, flight))
     const change = since(flight, ofBooking.filter((o) => o.sent > mail.sent))
-    const was = before(flight, ofBooking.filter((o) => o.sent < mail.sent))
+    const was = before(flight, ofBooking.filter((o) => o.sent < mail.sent), mail.sent)
     return { ...flight, ...(change && { change }), ...(was && { was }) }
   })
 }
@@ -142,13 +144,17 @@ function since(flight: Flight, later: Besides[]): Change | null {
   return Object.keys(changed).length ? { mail: latest.mail.mail, ...changed } : null
 }
 
-/** What the last earlier mail said of the flight, when that differs from the flight's own mail; else null. */
-function before(flight: Flight, earlier: Besides[]): Was | null {
+/**
+ * What the last earlier mail said of the flight, when that differs from what the flight's own mail, sent at `sent`,
+ * says; else null. Mail saying the same minutes before is the same news from the booking's other sender, and is passed over.
+ */
+function before(flight: Flight, earlier: Besides[], sent: string): Was | null {
   for (const mail of [...earlier].reverse()) {
     const found = mail.booked.find((f) => sameFlight(f, flight))
     if (!found) continue
     const changed = changedOf(flight, found)
-    return Object.keys(changed).length ? { mail: mail.mail, ...changed } : null
+    if (Object.keys(changed).length) return { mail: mail.mail, ...changed }
+    if (Date.parse(sent) - Date.parse(mail.sent) > SAME_NEWS_MS) return null
   }
   return null
 }
