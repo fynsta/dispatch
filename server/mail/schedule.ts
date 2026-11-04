@@ -141,6 +141,10 @@ export function unremind(id: string) {
 /**
  * Moves each conversation ({ items, ids, threadId }, messages oldest first) to its account's Snoozed folder until `at`
  * and returns undo moves. A conversation already in Snoozed only gets the new time.
+ *
+ * Gmail lets no other app snooze: neither IMAP nor its API can set its snooze or read when one ends, and its SNOOZED
+ * label can't be added. So on Gmail the Snoozed folder is a label of Dispatch's own, which Gmail's apps show as a
+ * plain label, and Dispatch, not Gmail, brings the mail back.
  */
 export async function snooze(threads: Conversation[], at: string) {
   const undo: Moved[] = []

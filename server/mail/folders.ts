@@ -118,7 +118,7 @@ export async function folders(account: MailAccount): Promise<AccountFolder[]> {
       }
     })
   for (const f of result) if (f.shared) f.rights = await rightsIn(client, f.path)
-  const shown = await mailFoldersOnly(account, isExchange(account, client) ? exchangeOwn(result) : result)
+  const shown = outlookSnoozes(await mailFoldersOnly(account, isExchange(account, client) ? exchangeOwn(result) : result))
   folderCache.set(account.id, shown)
   cache.saveFolderList(account.id, shown, client.namespace?.delimiter ?? list.find((f) => f.delimiter)?.delimiter)
   return shown
@@ -143,6 +143,15 @@ export function exchangeOwn(folders: AccountFolder[]) {
     if (!builtIn || !placed || f.role === 'inbox') return f
     return { ...f, builtIn, role: f.role ?? OUTLOOK_ROLES[builtIn] ?? null }
   })
+}
+
+/**
+ * Snoozing in Outlook moves mail into its Scheduled folder; snoozing in Dispatch does the same, so Outlook lists it as
+ * snoozed too, and a Snoozed folder Dispatch made before is then a plain folder.
+ */
+function outlookSnoozes(folders: AccountFolder[]) {
+  if (!folders.some((f) => f.builtIn === 'scheduled')) return folders
+  return folders.map((f) => (f.role === 'snoozed' && f.builtIn !== 'scheduled' ? { ...f, role: null } : f))
 }
 
 /**

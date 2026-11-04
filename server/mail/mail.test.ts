@@ -1350,7 +1350,7 @@ describe('Outlook’s folders', () => {
       const path = new URL(url).pathname.replace('/v1.0/', '')
       asked(path)
       if (refuse) return new Response(JSON.stringify({ error: { message: 'Access is denied.' } }), { status: 403 })
-      const builtIn = { inbox: 'in', conversationhistory: 'v', outbox: 'o' }[path.replace('me/mailFolders/', '')]
+      const builtIn = { inbox: 'in', conversationhistory: 'v', outbox: 'o', scheduled: 's' }[path.replace('me/mailFolders/', '')]
       if (builtIn) return Response.json({ id: builtIn })
       if (/^me\/mailFolders\/[a-z]+$/.test(path)) return new Response(JSON.stringify({ error: { message: 'Not found.' } }), { status: 404 })
       return Response.json({ value: graphFolders[path] ?? [] })
@@ -1369,6 +1369,17 @@ describe('Outlook’s folders', () => {
     expect(folders.find((f) => f.path === 'Verlauf der Unterhaltung').role).toBe('history')
     expect(folders.find((f) => f.path === 'INBOX/Newsletters').role).toBeNull()
     await expect(mail.deleteFolder(account, 'Verlauf der Unterhaltung')).rejects.toThrow('stays as it is')
+  })
+
+  it('snoozes into Outlook’s Scheduled folder, where Outlook snoozes too, rather than a Snoozed folder of its own', async () => {
+    const account = outlookAccount()
+    host.addFolder({ path: 'Geplant' })
+    host.addFolder({ path: 'Snoozed' })
+    graphFolders['me/mailFolders'].push({ id: 's', displayName: 'Geplant' }, { id: 'z', displayName: 'Snoozed' })
+    const folders = await mail.folders(account)
+    expect(folders.filter((f) => f.role === 'snoozed').map((f) => f.path)).toEqual(['Geplant'])
+    expect(folders.find((f) => f.path === 'Snoozed').role).toBeNull()
+    expect(await mail.snoozeFolder(account)).toBe('Geplant')
   })
 
   it('says why the server won’t delete a folder with folders it doesn’t show', async () => {
