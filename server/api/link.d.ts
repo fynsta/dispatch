@@ -61,6 +61,8 @@ export type Job = { id: string; kind: 'send' | 'snooze' | 'remind' | 'snooze-her
 /** A muted conversation or list as muted.json stores it, with its own ID, subject and the moves queued while offline. */
 export type MutedEntry = Muted & { id: string; subject: string; queued?: string[] }
 /** The followed, named, colored and hidden calendars plus subscriptions, as calendar choices store them. */
+/** A snoozed message that came back (server/mail/woken.ts), dated by when it woke. */
+export type Woken = { accountId: string; folder: string; messageId: string; at: string }
 export type CalendarChoices = { subscriptions: { id: string; url: string; added: string }[]; names: Record<string, string>; colors: Record<string, string>; hidden: string[] }
 
 export type Routes = {
@@ -96,6 +98,8 @@ export type Routes = {
   'POST /api/link/jobs': { body: { jobs: Job[] }; answer: { taken: number } }
   // Returns a job to the Mac; 404 when it is gone or being sent.
   'DELETE /api/link/jobs/:id': { answer: { job: Job } }
+  // Mail the server woke from snoozing in the last two weeks.
+  'GET /api/link/woken': { answer: Woken[] }
   'PUT /api/link/calendars': { body: { choices: CalendarChoices }; answer: {} }
   'PUT /api/link/booking': { body: BookingHanded; answer: {} }
   'GET /api/link/booking/links': { answer: BookingLink[] }

@@ -1,11 +1,16 @@
 import { readData, writeData } from '../files.ts'
-
-export type Woken = { accountId: string; folder: string; messageId: string; at: string }
+import type { Woken } from '../api/link.js'
 
 // Snoozed messages that have come back, kept for two weeks so the list can show them at the top.
 export const woken: () => Woken[] = (): Woken[] => readData('woken.json', [])
 
-export function addWoken(entry: Woken) {
+const same = (a: Woken) => (b: Woken) => a.accountId === b.accountId && a.folder === b.folder && a.messageId === b.messageId && a.at === b.at
+
+/** Records `entries` (here, or as the linked Dispatch server woke them) and returns those not recorded before. */
+export function addWoken(...entries: Woken[]): Woken[] {
   const since = new Date(Date.now() - 14 * 24 * 3600_000).toISOString()
-  writeData('woken.json', [...woken().filter((w) => w.at > since), entry])
+  const kept = woken().filter((w) => w.at > since)
+  const added = entries.filter((entry, i) => !kept.some(same(entry)) && entries.findIndex(same(entry)) === i)
+  writeData('woken.json', [...kept, ...added])
+  return added
 }

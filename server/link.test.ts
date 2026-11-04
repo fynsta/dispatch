@@ -3,6 +3,7 @@ import { once } from 'node:events'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { resetData } from '../test/platform.ts'
 import { jobs, saveJobs } from './mail/schedule.ts'
+import { woken } from './mail/woken.ts'
 import { removeAccount, saveAccount } from './accounts/accounts.ts'
 import { saveCalendarChoices } from './calendar/choices.ts'
 import { saveLocalRules } from './mail/rules.ts'
@@ -16,7 +17,7 @@ import * as scheduler from './scheduler.ts'
 // A Dispatch server as link.ts sees it: what it was handed, and what it answers.
 let server
 let url
-const held = { accounts: {}, oauth: null, muted: null, rules: null, calendars: null, booking: null, jobs: [], forgot: [] }
+const held = { accounts: {}, oauth: null, muted: null, rules: null, calendars: null, booking: null, jobs: [], woken: [], forgot: [] }
 let down = false
 let listening = 0 // the streams of its news open
 const refuse = new Set() // account IDs the server refuses
@@ -37,6 +38,7 @@ beforeAll(async () => {
   app.put('/api/link/booking', (req, res) => ((held.booking = req.body), res.json({})))
   app.get('/api/link/booking/links', (req, res) => res.json([{ id: 'o-abcdef' }]))
   app.get('/api/link/jobs', (req, res) => res.json(held.jobs))
+  app.get('/api/link/woken', (req, res) => res.json(held.woken))
   app.post('/api/link/jobs', (req, res) => ((held.jobs = [...held.jobs, ...req.body.jobs]), res.json({ taken: req.body.jobs.length })))
   app.delete('/api/link/jobs/:id', (req, res) => {
     const job = held.jobs.find((j) => j.id === req.params.id)
@@ -59,7 +61,7 @@ afterAll(() => server.close())
 let account
 beforeEach(() => {
   resetData()
-  Object.assign(held, { accounts: {}, oauth: null, muted: null, rules: null, calendars: null, booking: null, jobs: [], forgot: [] })
+  Object.assign(held, { accounts: {}, oauth: null, muted: null, rules: null, calendars: null, booking: null, jobs: [], woken: [], forgot: [] })
   down = false
   account = saveAccount({ kind: 'password', name: 'Me', email: 'me@example.com', username: 'me@example.com', imap: { host: 'imap.example.com', port: 993 }, smtp: { host: 'smtp.example.com', port: 465 } })
   setSecret(account.id, 'hunter2')
@@ -70,7 +72,8 @@ afterEach(async () => {
 
 // soon() hands over half a second on; this waits until a hand-over has ended, however long it took.
 let ticks = 0
-const told = (event) => event.type === 'server' && ticks++
+const events = []
+const told = (event) => (events.push(event), event.type === 'server' && ticks++)
 link.start(told)
 async function handedOver() {
   const was = ticks
@@ -234,6 +237,17 @@ describe('linked', () => {
     await handedOver()
     expect(jobs()).toEqual([])
     expect(held.jobs.map((j) => j.id)).toEqual(['send-3'])
+  })
+
+  it('takes the mail the server woke from snoozing, so it shows at the top here too', async () => {
+    held.woken = [{ accountId: account.id, folder: 'INBOX', messageId: '<1@x>', at: new Date().toISOString() }]
+    await link.link(url, 'tok')
+    expect(woken()).toEqual(held.woken)
+    expect(events).toContainEqual({ type: 'mail', accountId: account.id })
+    events.length = 0
+    await handedOver()
+    expect(woken()).toEqual(held.woken)
+    expect(events).not.toContainEqual({ type: 'mail', accountId: account.id })
   })
 
   it('takes a job back from the server to write on, and tells it of snoozed mail moved here', async () => {

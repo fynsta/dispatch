@@ -5,6 +5,7 @@ import * as calendars from './calendar/calendars.ts'
 import { calendarChoices } from './calendar/choices.ts'
 import { getSecret, hasSecret, removeSecret, setSecret } from './secrets.ts'
 import { jobs, saveJobs, type Job } from './mail/schedule.ts'
+import { addWoken } from './mail/woken.ts'
 import { listAccounts, type Account } from './accounts/accounts.ts'
 import { localRules } from './mail/rules.ts'
 import { muted } from './mail/mute.ts'
@@ -428,6 +429,13 @@ async function fetchJobs() {
   const before = hash(remote)
   remote = await call('GET', '/api/link/jobs')
   if (hash(remote) !== before) emit({ type: 'scheduled' })
+  await fetchWoken()
+}
+
+/** Mail the server woke from snoozing goes to the top of the list here too. */
+async function fetchWoken() {
+  const added = addWoken(...(await call('GET', '/api/link/woken')))
+  for (const accountId of new Set(added.map((w) => w.accountId))) emit({ type: 'mail', accountId })
 }
 
 /** Streams the server's news while linked and relays it to the window: mail sent or not, replies not received. */

@@ -13,6 +13,7 @@ import * as mail from '../mail/mail.ts'
 import * as mailbox from '../mail/mailbox.ts'
 import * as schedule from '../mail/schedule.ts'
 import { invitationOf } from '../mail/sources.ts'
+import { woken } from '../mail/woken.ts'
 import * as sync from '../mail/sync.ts'
 import { t } from '../words.ts'
 import { failsWith, misfit, servers, type Context } from './shared.ts'
@@ -123,7 +124,8 @@ export function linkRoutes(app: App, { broadcast, calendarOn, forgetAccount, hos
     res.json({})
   })
   app.get('/api/link/jobs', (req, res) => res.json(jobs()))
-  app.post('/api/link/jobs', (req, res) => res.json({ taken: schedule.take(Array.isArray(req.body.jobs) ? req.body.jobs : []) }))
+  app.get('/api/link/woken', (req, res) => res.json(woken()))
+  app.post('/api/link/jobs',(req, res) => res.json({ taken: schedule.take(Array.isArray(req.body.jobs) ? req.body.jobs : []) }))
   app.delete('/api/link/jobs/:id', (req, res) => {
     const job = schedule.give(req.params.id)
     if (!job) return res.status(404).json({ error: t('That has gone already, or is being sent.') })
