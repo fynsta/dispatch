@@ -7,7 +7,8 @@ import { Note, type Tone } from '../components/Note'
 import { shown } from '../keys'
 import { clock, describe } from '../times'
 import { NewTime } from './NewTime'
-import { when } from './meetingTimes'
+import { dayAndHours, when } from './meetingTimes'
+import { Changed, ChangedMail } from '../mail/Booked'
 
 const ANSWERS = [
   ['accepted', phrase('Yes')],
@@ -75,7 +76,8 @@ function useMeeting(message: Message, accountId: string, version: number) {
 /**
  * Shows a message's invitation, or the meeting it invites to or announces as cancelled (Outlook sends these to its own
  * accounts without an invitation attachment; Exchange reports them). `onRemove` removes a cancelled meeting still in the
- * calendar. `onFound` reports an invitation found this way (the message doesn't carry it); `onAnswered` reports an answer given.
+ * calendar. `onFound` reports an invitation found this way (the message doesn't carry it); `onAnswered` and `onOpenMail`
+ * are InviteCard's.
  */
 export function MessageInvite({
   message,
@@ -85,6 +87,7 @@ export function MessageInvite({
   onFound,
   onRemove,
   onAnswered,
+  onOpenMail,
   version = 0,
 }: {
   message: Message
@@ -94,6 +97,7 @@ export function MessageInvite({
   onFound?: (invite: Invite) => void
   onRemove?: (invite: Invite) => void
   onAnswered?: () => void
+  onOpenMail?: (messageId: string) => void
   version?: number
 }) {
   const { invite: found, calendars, removed } = useMeeting(message, summary.accountId, version)
@@ -105,13 +109,14 @@ export function MessageInvite({
   }, [heard])
   if (!invite) return null
   const gone = removed ? 'removed' : invite.cancelled && !invite.event && calendars && message.meeting ? 'absent' : undefined
-  return <InviteCard invite={invite} summary={summary} isOwn={isOwn} onShow={onShow} onRemove={onRemove} onAnswered={onAnswered} gone={gone} />
+  return <InviteCard invite={invite} summary={summary} isOwn={isOwn} onShow={onShow} onRemove={onRemove} onAnswered={onAnswered} onOpenMail={onOpenMail} gone={gone} />
 }
 
 /**
  * An invitation card: title, time and place, clashes with the calendars, and Yes/Maybe/No buttons that answer the
  * organizer. With `onShow`, the title shows the day in the calendar. If cancelled and still in the calendar (`event`),
- * `onRemove` removes it; `gone` says it was `removed` or is `absent`. `onAnswered` reports an answer given.
+ * `onRemove` removes it; `gone` says it was `removed` or is `absent`. `onAnswered` reports an answer given;
+ * `onOpenMail` opens the other mail that moved the meeting.
  */
 export function InviteCard({
   invite,
@@ -120,6 +125,7 @@ export function InviteCard({
   onShow,
   onRemove,
   onAnswered,
+  onOpenMail,
   gone,
 }: {
   invite: Invite
@@ -128,6 +134,7 @@ export function InviteCard({
   onShow?: (invite: Invite) => void
   onRemove?: (invite: Invite) => void
   onAnswered?: () => void
+  onOpenMail?: (messageId: string) => void
   gone?: 'removed' | 'absent'
 }) {
   const [answer, setAnswer] = useFollowing(invite.answer)
@@ -135,7 +142,7 @@ export function InviteCard({
   const [proposing, setProposing] = useState(false)
   const [sending, setSending] = useState<string | null>(null)
   const [error, setError] = useState('')
-  const askable = invite.method === 'REQUEST' && !invite.cancelled && invite.organizer && !isOwn(invite.organizer)
+  const askable = invite.method === 'REQUEST' && !invite.cancelled && !invite.change?.cancelled && invite.organizer && !isOwn(invite.organizer)
   // Proposing a new time is only offered for a single timed meeting, not a repeating series or all-day event.
   const timed = !invite.allDay && Boolean(invite.end) && !invite.repeats
   // Attendees other than the organizer and the user.
@@ -180,6 +187,9 @@ export function InviteCard({
       </Note>
     )
   const reply = invite.method === 'REPLY'
+  const newTime = askable && proposing && <NewTime invite={invite} onPropose={propose} onClose={() => setProposing(false)} />
+  const before = invite.was?.mail
+  const otherMail = onOpenMail && (before || invite.change) && <ChangedMail before={before && [before]} since={invite.change && [invite.change]} onOpen={onOpenMail} />
   const [label, tone] = reply ? (ANSWERED[invite.attendees[0]?.status] ?? [phrase('Answer'), 'muted']) : [phrase('Invitation'), 'accent' as Tone]
   return (
     <Note
@@ -211,12 +221,16 @@ export function InviteCard({
           </div>
         )
       }
-      below={askable && proposing && <NewTime invite={invite} onPropose={propose} onClose={() => setProposing(false)} />}
+      below={
+        (newTime || otherMail) && (
+          <>
+            {newTime}
+            {otherMail}
+          </>
+        )
+      }
     >
-      <span className="note-line">
-        {[when(invite), invite.location].filter(Boolean).join(' · ')}
-        {invite.repeats && <span className="muted"> · {t('repeats')}</span>}
-      </span>
+      <TimeAndPlace invite={invite} />
       <Clashes clashes={clashes} />
       {reply ? (
         invite.attendees.map((a) => (
@@ -237,6 +251,36 @@ export function InviteCard({
       )}
       {error && <span className="note-line error">{error}</span>}
     </Note>
+  )
+}
+
+/**
+ * An invitation's time and place. Where other mail moved the meeting, the earlier ones are struck through before the
+ * later: those this mail set before the mail since (`change`), or those of the mail before (`was`) before this mail's.
+ */
+function TimeAndPlace({ invite }: { invite: Invite }) {
+  const later = invite.change && !invite.change.cancelled ? invite.change : null
+  const [before, after] = later ? [invite, later] : invite.was?.mail ? [invite.was, invite] : [null, invite]
+  const time = (span: Pick<Invite, 'start' | 'end'>) => when({ ...span, allDay: invite.allDay })
+  // Moved within its day, the day is said once.
+  const [wasOn, nowOn] = [before && dayAndHours({ ...before, allDay: invite.allDay }), dayAndHours({ ...after, allDay: invite.allDay })]
+  return (
+    <span className="note-line">
+      {wasOn && nowOn && wasOn.day === nowOn.day ? (
+        <>
+          {nowOn.day} · <Changed was={wasOn.hours} now={nowOn.hours} />
+        </>
+      ) : (
+        <Changed was={before ? time(before) : undefined} now={time(after)} />
+      )}
+      {after.location && (
+        <>
+          {' · '}
+          <Changed was={before?.location} now={after.location} />
+        </>
+      )}
+      {invite.repeats && <span className="muted"> · {t('repeats')}</span>}
+    </span>
   )
 }
 

@@ -14,6 +14,7 @@ import { attachedFor, flightsIn, spanned } from '../bookings/flights.ts'
 import { inFull, withChanges } from '../bookings/flightChanges.ts'
 import { hotelsIn } from '../bookings/hotels.ts'
 import { withStayChanges } from '../bookings/stayChanges.ts'
+import { inviteChanges } from '../calendar/inviteChanges.ts'
 import { GMAIL_ADDS } from '../bookings/bookings.ts'
 import { appointmentsIn, restaurantsIn, ticketsIn } from '../bookings/reservations.ts'
 import { trainsIn } from '../bookings/trains.ts'
@@ -534,12 +535,14 @@ const isAnswer = (a: unknown): a is Rsvp => ANSWERED.includes(a as string)
 /**
  * The invitation in a parsed message with the user's answer: from the account's calendar, which may ask again (Exchange
  * does when a meeting moved) unless they answered here since and the calendar hasn't caught up; else the answer given
- * here, else the invitation's own. Its `uid` is the one the account's calendars use.
+ * here, else the invitation's own. Its `uid` is the one the account's calendars use. With what other mail about the
+ * meeting says (inviteChanges.ts).
  */
-export function inviteOf(account: MailAccount, parsed: Pick<Parsed, 'attachments' | 'from'>): Invite | null {
+export function inviteOf(account: MailAccount, parsed: Pick<Parsed, 'attachments' | 'from' | 'messageId' | 'date'>): Invite | null {
   const ics = inviteText(parsed.attachments)
   const read = ics && readInvite(ics)
   if (!read) return null
+  const changes = inviteChanges(account.id, { messageId: parsed.messageId, sent: parsed.date }, read)
   learnOrganizer(ics, addressesOf(account))
   const occurrence = occurrenceUid(ics)
   const invite = occurrence && calendars.answerOf(account.id, occurrence) ? { ...read, uid: occurrence } : read
@@ -554,7 +557,7 @@ export function inviteOf(account: MailAccount, parsed: Pick<Parsed, 'attachments
   const answer = isAnswer(said) ? said : null
   const answered = { ...invite, answer }
   if (invite.method === 'COUNTER') return { ...answered, ...proposalOf(account.id, answered, parsed.from?.value?.[0]?.address?.toLowerCase()) }
-  return { ...answered, ...(here?.proposed && { proposed: here.proposed }) }
+  return { ...answered, ...changes, ...(here?.proposed && { proposed: here.proposed }) }
 }
 
 // Outlook's link to the meeting a mail concerns, which it sends instead of an invitation between its own accounts.

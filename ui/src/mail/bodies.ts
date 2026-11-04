@@ -91,6 +91,9 @@ export function bodyStore(limit = LIMIT): Bodies {
         }
         fresh.size = (message.html?.length ?? 0) + message.text.length
         used += fresh.size
+        // The meeting's other mail, cached before, doesn't yet say this mail moved it.
+        const moved = message.invite?.was?.mail && message.invite.uid
+        if (moved) forgetWhere((entry) => entry !== fresh && entry.message?.invite?.uid === moved)
         for (const [id, e] of kept) {
           if (used <= limit) break
           if (e !== fresh && e.message) forget(id, e)

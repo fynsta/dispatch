@@ -1,6 +1,6 @@
 import type { EventDraft, Hotel, Message, Summary } from '../api'
 import { t, tx } from '../i18n'
-import { at, BookedCard, BookedMail, Between, dayIn, dayOf, End, said, whenIn } from './Booked'
+import { at, BookedCard, Between, ChangedMail, dayIn, dayOf, End, said, whenIn } from './Booked'
 import { useBooked } from './Flights'
 
 const nightsOf = (stay: Hotel) => Math.round((dayOf(stay.checkOut).getTime() - dayOf(stay.checkIn).getTime()) / 86_400_000)
@@ -30,7 +30,7 @@ function Stay({ stay, gmailAdds, onShowEvent, onAddEvents, onOpenMail }: { stay:
       title={stay.name}
       sub={stay.address}
       cancelled={stay.cancelled || stay.change ? t('Booking cancelled') : undefined}
-      told={stay.change && onOpenMail && <BookedMail label={t('Cancelled in')} mail={stay.change.mail} onOpen={onOpenMail} />}
+      told={stay.change && onOpenMail && <ChangedMail since={[{ mail: stay.change.mail, cancelled: true }]} onOpen={onOpenMail} />}
       details={[stay.reference && tx('Booking {codes}', { codes: <b key="codes">{stay.reference}</b> }), stay.phone].filter(Boolean).flatMap((d, k) => (k ? [' · ', d] : [d]))}
       address={stay.address}
       event={stay.event}

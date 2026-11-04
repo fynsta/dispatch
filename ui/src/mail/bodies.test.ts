@@ -87,6 +87,23 @@ describe('a body', () => {
     expect(bodies.ready(secured)).toBeUndefined()
   })
 
+  it('of an invitation is let go of once mail that moved its meeting arrives, and other mail kept', async () => {
+    const [invitation, other, update] = [mail(), mail(), mail()]
+    const server = new FakeServer({ accounts: [me], mail: [invitation, other, update] }).install()
+    const meeting = (uid: string, moved = false) => ({ uid, ...(moved && { was: { start: '', end: null, mail: { messageId: '<m1@test>', accountId: 'a1', subject: null, from: null, date: null } } }) })
+    server.on('GET message', ({ params }: Call) => {
+      const uid = Number(params.get('uid'))
+      const invite = uid === invitation.uid ? meeting('call') : uid === other.uid ? meeting('lunch') : meeting('call', true)
+      return { subject: '', html: null, text: '', attachments: [], invite }
+    })
+    const bodies = bodyStore()
+    await Promise.all([bodies.get(invitation), bodies.get(other)])
+    await bodies.get(update)
+    expect(bodies.ready(invitation)).toBeUndefined()
+    expect(bodies.ready(other)).toBeDefined()
+    expect(bodies.ready(update)).toBeDefined()
+  })
+
   it('is fetched once, without marking it read, and kept', async () => {
     const message = mail()
     const server = new FakeServer({ accounts: [me], mail: [message] }).install()

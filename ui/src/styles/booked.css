@@ -128,7 +128,16 @@
   color: var(--danger);
 }
 
-/* The mail that says what became of a booking, which opens it. */
+.booked-was {
+  color: var(--faint);
+}
+
+.booked-now {
+  font-weight: 600;
+  color: var(--danger);
+}
+
+/* The mail that says what became of a booking or meeting, which opens it. */
 .booked-mail {
   display: grid;
   gap: var(--s2);

@@ -122,9 +122,13 @@ function when({ day = 0, at, minutes = 60, days = 1 }) {
   return [`DTSTART:${stamp(start)}`, `DTEND:${stamp(new Date(+start + minutes * 60_000))}`]
 }
 const escape = (text = '') => text.replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\n/g, '\\n')
-/** An event as iCalendar: { uid, summary, location, description, comment, rrule, transparent, attendees: [address], organizer, status } and its time. */
+/**
+ * An event as iCalendar: { uid, sequence (the organizer's number for an update), summary, location, description,
+ * comment, rrule, transparent, attendees: [address], organizer, status } and its time.
+ */
 function vevent(e, method) {
   const lines = [`UID:${e.uid ?? crypto.randomUUID()}`, `DTSTAMP:${stamp(new Date())}`, ...when(e), `SUMMARY:${escape(e.summary)}`]
+  if (e.sequence) lines.push(`SEQUENCE:${e.sequence}`)
   if (e.location) lines.push(`LOCATION:${escape(e.location)}`)
   if (e.description) lines.push(`DESCRIPTION:${escape(e.description)}`)
   if (e.comment) lines.push(`COMMENT:${escape(e.comment)}`)

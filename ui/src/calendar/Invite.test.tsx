@@ -1,9 +1,9 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { account, FakeServer, mail } from '../../../test/fake-backend'
 import type { Invite, Message, Person } from '../api'
 import { InviteCard, MessageInvite } from './Invite'
-import { when } from './meetingTimes'
+import { dayAndHours, when } from './meetingTimes'
 import { clock, describe as dayAndTime } from '../times'
 
 const me = account('a1', 'me@example.com', 'Me')
@@ -246,6 +246,51 @@ describe('InviteCard', () => {
   it('counts the guests besides its organizer and the user', () => {
     show({ attendees: [...invite().attendees, { name: 'Jonas Weber', address: 'jonas@example.com', status: 'needs-action' }] })
     screen.getByText('From Anna Schmidt · 1 other guest')
+  })
+})
+
+describe('an invitation other mail moved', () => {
+  const earlier = { messageId: '<invitation@example.com>', accountId: 'a1', subject: 'Invitation: Q3 budget review', from: 'Anna Schmidt', date: '2026-10-01T09:00:00.000Z' }
+  const later = { ...earlier, messageId: '<updated@example.com>', subject: 'Updated invitation: Q3 budget review', date: '2026-10-02T09:00:00.000Z' }
+  const nine = { start: '2026-10-22T09:00:00.000Z', end: '2026-10-22T10:00:00.000Z' }
+  function shown(fields: Partial<Invite>, onOpenMail = vi.fn()) {
+    new FakeServer({ accounts: [me] }).install()
+    render(<InviteCard invite={invite(fields)} summary={mail({ uid: 7 })} isOwn={isOwn} onOpenMail={onOpenMail} />)
+    return onOpenMail
+  }
+  const struck = () => [...document.querySelectorAll('.invite s')].map((s) => s.textContent)
+
+  it('shows the time since struck through before the later one, and opens the mail that moved it', () => {
+    const open = shown({ change: { mail: later, ...nine, location: 'Room 4.12' } })
+    expect(struck()).toEqual([dayAndHours(invite())!.hours])
+    expect(document.querySelector('.invite .booked-now')).toHaveTextContent(dayAndHours(nine)!.hours)
+    expect(document.querySelector('.invite .note-line')).toHaveTextContent(dayAndHours(nine)!.day)
+    cleanup()
+    shown({ change: { mail: later, start: '2026-10-23T09:00:00.000Z', end: '2026-10-23T10:00:00.000Z', location: 'Room 4.12' } })
+    expect(struck()).toEqual([when(invite())])
+  })
+
+  it('opens the mail that moved it', () => {
+    const open = shown({ change: { mail: later, ...nine, location: 'Room 4.12' } })
+    fireEvent.click(screen.getByText('Updated invitation: Q3 budget review'))
+    expect(open).toHaveBeenCalledWith('<updated@example.com>')
+    expect(screen.getByText('Changed since')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Yes' })).toBeInTheDocument()
+  })
+
+  it('shows the place it was before this mail moved it, and the mail that set it', () => {
+    shown({ was: { mail: earlier, start: invite().start, end: invite().end, location: 'Room 2.01' } })
+    expect(struck()).toEqual(['Room 2.01'])
+    expect(document.querySelector('.invite .booked-now')).toHaveTextContent('Room 4.12')
+    expect(screen.getByText('Changed from')).toBeInTheDocument()
+    expect(screen.getByText('Invitation: Q3 budget review')).toBeInTheDocument()
+  })
+
+  it('offers no answers once a later mail called it off', () => {
+    shown({ change: { mail: later, ...nine, location: '', cancelled: true } })
+    expect(screen.getByText('Cancelled since')).toBeInTheDocument()
+    expect(struck()).toEqual([])
+    expect(screen.queryByRole('button', { name: 'Yes' })).toBeNull()
   })
 })
 

@@ -15,8 +15,17 @@ export function when({ start, end, allDay }: Pick<Invite, 'start' | 'end'> & { a
     if (end) last.setDate(last.getDate() - 1)
     return last > first ? t('{first} – {last}, all day', { first: day(first), last: day(last) }) : t('{day}, all day', { day: day(first) })
   }
+  const oneDay = dayAndHours({ start, end })
+  if (oneDay) return `${oneDay.day} · ${oneDay.hours}`
+  const [from, to] = [new Date(start), new Date(end!)]
+  return `${day(from)}, ${clock(from)} – ${day(to)}, ${clock(to)}`
+}
+
+/** A timed event within one day as its day and hours: "Thu, 22 Oct 2026" and "10:00 – 11:00"; null for any other. */
+export function dayAndHours({ start, end, allDay }: Pick<Invite, 'start' | 'end'> & { allDay?: boolean }) {
+  if (allDay) return null
   const from = new Date(start)
-  if (!end) return `${day(from)} · ${clock(from)}`
+  if (!end) return { day: day(from), hours: clock(from) }
   const to = new Date(end)
-  return from.toDateString() === to.toDateString() ? `${day(from)} · ${clock(from)} – ${clock(to)}` : `${day(from)}, ${clock(from)} – ${day(to)}, ${clock(to)}`
+  return from.toDateString() === to.toDateString() ? { day: day(from), hours: `${clock(from)} – ${clock(to)}` } : null
 }

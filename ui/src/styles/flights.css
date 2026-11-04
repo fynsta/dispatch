@@ -143,16 +143,6 @@
   color: var(--muted);
 }
 
-/* What later mail changed: the old struck through, the new beside it; a cancelled flight faded. */
-.flight-stub s {
-  color: var(--faint);
-}
-
-.flight-stub-new {
-  font-weight: 600;
-  color: var(--danger);
-}
-
 /* A changed time, the old above the new. */
 .flight-stub-moved {
   display: flex;
@@ -164,6 +154,7 @@
   align-items: flex-end;
 }
 
+/* A cancelled flight faded. */
 .flight-stub-cancelled .flight-stub-route {
   opacity: 0.5;
 }

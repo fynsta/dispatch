@@ -128,11 +128,14 @@ export type Invite = {
   proposed?: { start: string; end: string }
   /**
    * For a proposal: who proposed it; the meeting's time before it moved (or while it is elsewhere); and whether it was
-   * `moved` to the proposed time or `kept` where it was.
+   * `moved` to the proposed time or `kept` where it was. For an invitation that moves the meeting: its time and place
+   * before, and the earlier mail (`mail`) that set them.
    */
   proposer?: Person | null
-  was?: { start: string; end: string | null }
+  was?: { start: string; end: string | null; location?: string; mail?: TaskMail }
   outcome?: 'moved' | 'kept' | null
+  /** For an invitation: the later mail (`mail`) that moved the meeting since, to its time and place, or called it off. */
+  change?: { mail: TaskMail; start: string; end: string | null; location: string; cancelled?: true }
   /**
    * Its occurrence in the user's calendar: when cancelled, the calendar still holds it marked as such; for Outlook's
    * mail inviting to a meeting, the event Exchange put there (see `meeting`).

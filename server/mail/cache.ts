@@ -26,7 +26,7 @@ export { conversation, page, pageAfter, search, searchPage, unseen, withAddress 
 
 // A cache of a different version is dropped and re-synced rather than migrated; everything comes back from the servers.
 // Bump this whenever what is stored, or how it is derived, changes.
-const VERSION = 21
+const VERSION = 22
 // Additive changes, keyed by the version each produces, applied in place so everything needn't be synced again.
 const ADDED = {
   16: "ALTER TABLE messages ADD COLUMN email_id TEXT; CREATE INDEX messages_by_email ON messages (account, email_id) WHERE email_id <> ''",
@@ -45,12 +45,17 @@ const ADDED = {
   // Previously cached mail is examined as sync fetches its structure (see wantingMeetings).
   20: 'ALTER TABLE messages ADD COLUMN meeting INTEGER',
   21: 'ALTER TABLE messages ADD COLUMN list TEXT',
+  22: (db: DatabaseSync) => db.exec(INVITES),
 }
 // Flight data per message (parsed by flights.ts, stored by cacheBookings.ts): flights booked and cancelled, booking
 // codes and flights named, as JSON.
 const FLIGHTS = 'CREATE TABLE IF NOT EXISTS flights (account TEXT NOT NULL, message_id TEXT NOT NULL, sent TEXT NOT NULL, booked TEXT NOT NULL, cancelled TEXT NOT NULL, codes TEXT NOT NULL, named TEXT NOT NULL, PRIMARY KEY (account, message_id))'
 // Stay data per message (parsed by hotels.ts, stored by cacheBookings.ts): stays booked and cancelled, as JSON.
 const STAYS = 'CREATE TABLE IF NOT EXISTS stays (account TEXT NOT NULL, message_id TEXT NOT NULL, sent TEXT NOT NULL, booked TEXT NOT NULL, cancelled TEXT NOT NULL, PRIMARY KEY (account, message_id))'
+// What each invitation or cancellation says of its meeting (stored by cacheBookings.ts): the meeting (UID and
+// occurrence), its version (SEQUENCE), time and place, and whether it is called off, as JSON.
+const INVITES =
+  'CREATE TABLE IF NOT EXISTS invites (account TEXT NOT NULL, message_id TEXT NOT NULL, sent TEXT NOT NULL, meeting TEXT NOT NULL, sequence TEXT NOT NULL, start TEXT NOT NULL, end TEXT NOT NULL, location TEXT NOT NULL, cancelled TEXT NOT NULL, PRIMARY KEY (account, message_id))'
 // The full-text index and the triggers that keep it in sync with `messages`. Indexed text and queries are both folded
 // (see fold.ts), so ß finds ss and ø finds o, which the tokenizer's own accent folding doesn't do.
 const TEXT_INDEX = `
@@ -135,6 +140,7 @@ const SCHEMA = `
   CREATE INDEX refs_by_message ON refs (message);
   ${FLIGHTS};
   ${STAYS};
+  ${INVITES};
   ${TEXT_INDEX}
 `
 
@@ -221,6 +227,7 @@ export function forget(accountId: string) {
     db.prepare('DELETE FROM summaries WHERE account = ?').run(accountId)
     db.prepare('DELETE FROM flights WHERE account = ?').run(accountId)
     db.prepare('DELETE FROM stays WHERE account = ?').run(accountId)
+    db.prepare('DELETE FROM invites WHERE account = ?').run(accountId)
   })
 }
 

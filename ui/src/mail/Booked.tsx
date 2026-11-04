@@ -91,13 +91,38 @@ export function BookedCard({ kind, label, title, sub, details, children, told, c
   )
 }
 
-/** A link to the mail that changed a booking (`label`, e.g. "Cancelled since"); clicking opens that mail. */
-export const BookedMail = ({ label, mail, onOpen }: { label: string; mail: TaskMail; onOpen: (messageId: string) => void }) => (
+/** A link to the mail that changed a booking or meeting (`label`, e.g. "Cancelled since"); clicking opens that mail. */
+const BookedMail = ({ label, mail, onOpen }: { label: string; mail: TaskMail; onOpen: (messageId: string) => void }) => (
   <div className="booked-mail">
     <span>{label}</span>
     <MailCard mail={mail} onOpen={(m) => onOpen(m.messageId)} />
   </div>
 )
+
+/** Links to the earlier mail a booking or meeting changed from (`before`), and the later mail that changed or cancelled it (`since`). */
+export const ChangedMail = ({ before = [], since = [], onOpen }: { before?: TaskMail[]; since?: { mail: TaskMail; cancelled?: boolean }[]; onOpen: (messageId: string) => void }) => (
+  <>
+    {before.map((mail) => (
+      <BookedMail key={mail.messageId} label={t('Changed from')} mail={mail} onOpen={onOpen} />
+    ))}
+    {since.map(({ mail, cancelled }) => (
+      <BookedMail key={mail.messageId} label={cancelled ? t('Cancelled since') : t('Changed since')} mail={mail} onOpen={onOpen} />
+    ))}
+  </>
+)
+
+/**
+ * A value other mail changed: `was` struck through, unless it is empty, then `now` marked; only `now` where nothing
+ * changed (`was` undefined or the same).
+ */
+export function Changed({ was, now }: { was?: string; now: string }) {
+  if (was === undefined || was === now) return <>{now}</>
+  return (
+    <>
+      {was && <s className="booked-was">{was}</s>} <span className="booked-now">{now}</span>
+    </>
+  )
+}
 
 /** The text on the line between a booking's two ends: "1 night", "3 h 16". */
 export const Between = ({ children }: { children?: ReactNode }) => <span className="booked-between">{children}</span>

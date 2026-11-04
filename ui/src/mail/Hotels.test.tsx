@@ -82,7 +82,7 @@ describe('the hotel stays a message books', () => {
     const open = vi.fn()
     const cancelled = { messageId: '<cancelled@stays.test>', accountId: 'a1', subject: 'Booking cancelled for Pinecrest Inn', from: 'Stays', date: '2026-10-20T09:00:00.000Z' }
     render(<HotelsCard message={message([{ ...losAngeles, change: { mail: cancelled, cancelled: true } }])} summary={mail({ accountId: 'a1', folder: 'INBOX' })} version={0} onAddEvents={() => {}} onOpenMail={open} />)
-    expect(screen.getByLabelText('Stay at Pinecrest Inn, Booking cancelled')).toHaveTextContent('Cancelled in')
+    expect(screen.getByLabelText('Stay at Pinecrest Inn, Booking cancelled')).toHaveTextContent('Cancelled since')
     fireEvent.click(screen.getByRole('button', { name: /Booking cancelled for Pinecrest Inn/ }))
     expect(open).toHaveBeenCalledWith('<cancelled@stays.test>')
     expect(screen.queryByRole('button', { name: 'Add to calendar' })).toBeNull()

@@ -73,7 +73,8 @@ Server and UI have a folder per area, under `server/` and `ui/src/`:
   reads a repeat rule into its parts and writes it back, for the server and the UI alike; `data/` holds Outlook's Windows zone names in IANA's
   (`scripts/update-windows-zones.mjs`). `birthdays.ts` is the Birthdays calendar, made from the contacts' birthdays as
   a source beside accounts and subscriptions. `invite.ts` reads and writes what mail carries of invitations (iMIP), and
-  `proposals.ts` what became of a guest's proposal of another time, and the free times to propose (with booking's
+  `proposals.ts` what became of a guest's proposal of another time, `inviteChanges.ts` where the meeting an invitation
+  sets moved before and since, by the account's other mail about it, and the free times to propose (with booking's
   `availability.ts`). In the UI, `Events.tsx` holds what is done to events and the dialogs that ask,
   `QuickEvent.tsx` the one-line event, `EventEditor.tsx` the editor with its fields in `editorFields.ts`, `GuestClocks.tsx`
   guests' local times for an event's start (here and in `NewTime.tsx`) and `zones.tsx` the zones kept in Settings (a guest's, the week's second), `ZonePicker.tsx` picking one,

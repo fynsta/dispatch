@@ -1,6 +1,7 @@
 // Flight and stay bookings each message contains (booked and cancelled; for flights also booking codes and named
-// flights), as parsed by flights.ts and hotels.ts and stored alongside the cache. Lets a message's card show what became
-// of them (flightChanges.ts, stayChanges.ts). cache.ts owns the database; a message no longer cached contributes nothing.
+// flights), as parsed by flights.ts and hotels.ts, and the meeting an invitation sets, stored alongside the cache. Lets
+// a message's card show what became of them (flightChanges.ts, stayChanges.ts, inviteChanges.ts). cache.ts owns the
+// database; a message no longer cached contributes nothing.
 import { gunzipSync } from 'node:zlib'
 import { database } from './cacheDb.ts'
 import type { Flight, Hotel } from '../api/mail.js'
@@ -12,11 +13,21 @@ export type Said = { booked: Flight[]; cancelled: { airline: string; number: str
 /** Stay data in a message: stays booked and cancelled. */
 export type SaidOfStays = { booked: Hotel[]; cancelled: Hotel[] }
 
+/**
+ * The meeting an invitation (or its cancellation) sets: the meeting by UID and occurrence, the organizer's number for
+ * this version (SEQUENCE), its time and place, and whether it is called off.
+ */
+export type SaidOfInvite = { meeting: string; sequence: number; start: string; end: string | null; location: string; cancelled: boolean }
+
 /** Another message's data plus a link to it (`mail`), its sender address and its send time. */
 export type Besides<S = Said> = S & { mail: TaskMail; address: string; sent: string }
 
 // Columns of each table besides the send time; each holds JSON.
-const KEPT = { flights: ['booked', 'cancelled', 'codes', 'named'], stays: ['booked', 'cancelled'] } as const
+const KEPT = {
+  flights: ['booked', 'cancelled', 'codes', 'named'],
+  stays: ['booked', 'cancelled'],
+  invites: ['meeting', 'sequence', 'start', 'end', 'location', 'cancelled'],
+} as const
 type Table = keyof typeof KEPT
 
 /** Stores the flight data (`booked`, `cancelled`, `codes`, `named`) of the message `messageId`, sent at `sent`. */
@@ -26,6 +37,10 @@ export const keepFlights = (accountId: string, messageId: string | null | undefi
 /** Stores the stay data (`booked`, `cancelled`) of the message `messageId`, sent at `sent`. */
 export const keepStays = (accountId: string, messageId: string | null | undefined, sent: Date | string | null | undefined, said: SaidOfStays) =>
   keep('stays', accountId, messageId, sent, said)
+
+/** Stores the meeting the invitation or cancellation `messageId`, sent at `sent`, sets. */
+export const keepInvite = (accountId: string, messageId: string | null | undefined, sent: Date | string | null | undefined, said: SaidOfInvite) =>
+  keep('invites', accountId, messageId, sent, said)
 
 function keep(table: Table, accountId: string, messageId: string | null | undefined, sent: Date | string | null | undefined, said: Record<string, unknown>) {
   const db = database()
@@ -48,7 +63,11 @@ export const keptFlights = (accountId: string) => besides('flights', accountId, 
 /** Stay data of the other stored messages, oldest first, in the shape of flightsBesides. */
 export const staysBesides = (accountId: string, messageId: string) => besides('stays', accountId, messageId) as Besides<SaidOfStays>[]
 
-function besides(table: Table, accountId: string, messageId: string | null) {
+/** The other stored mail about the meeting `meeting`, oldest first, in the shape of flightsBesides. */
+export const invitesBesides = (accountId: string, messageId: string, meeting: string) => besides('invites', accountId, messageId, meeting) as Besides<SaidOfInvite>[]
+
+/** The stored data of the other messages, oldest first; for invites, those about `meeting` alone. */
+function besides(table: Table, accountId: string, messageId: string | null, meeting?: string) {
   const db = database()
   if (!db) return []
   return (
@@ -56,9 +75,9 @@ function besides(table: Table, accountId: string, messageId: string | null) {
       .prepare(
         `SELECT f.*, m.subject, m.sender FROM ${table} f
        JOIN messages m ON m.rowid = (SELECT rowid FROM messages WHERE account = f.account AND message_id = f.message_id LIMIT 1)
-       WHERE f.account = ? AND f.message_id IS NOT ? ORDER BY f.sent`,
+       WHERE f.account = ? AND f.message_id IS NOT ? ${meeting === undefined ? '' : 'AND f.meeting = ?'} ORDER BY f.sent`,
       )
-      .all(accountId, messageId) as Record<string, string>[]
+      .all(accountId, messageId, ...(meeting === undefined ? [] : [JSON.stringify(meeting)])) as Record<string, string>[]
   ).map((r) => {
     const from = JSON.parse(r.sender)
     return {

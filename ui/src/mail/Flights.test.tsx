@@ -96,8 +96,8 @@ describe('the flights a message books', () => {
     const first = screen.getByLabelText('Flight QR 98, Zurich to Doha')
     // The old struck through, the new under it, and no length the old times made.
     expect(first.querySelectorAll('s')).toHaveLength(2)
-    expect(first.querySelector('.flight-stub-moved')).toHaveTextContent('10:50 PM11:30 PM')
-    expect(first).toHaveTextContent('ZRH3:10 PMDOH10:50 PM11:30 PM')
+    expect(first.querySelector('.flight-stub-moved')).toHaveTextContent('10:50 PM 11:30 PM')
+    expect(first).toHaveTextContent('ZRH3:10 PMDOH10:50 PM 11:30 PM')
     expect(first).toHaveTextContent('QR 124 QR 98')
     expect(screen.getByRole('region')).toHaveTextContent('Changed since')
     fireEvent.click(screen.getByRole('button', { name: /Your Flight Schedule Has Changed/ }))
@@ -109,7 +109,7 @@ describe('the flights a message books', () => {
     const open = vi.fn()
     const booked = { messageId: '<booked@trips.test>', accountId: 'a1', subject: 'Your flight to Hong Kong is booked', from: 'Trips', date: '2026-10-14T08:49:48.000Z' }
     render(<FlightsCard message={message([{ ...doha, arrives: '2026-11-11T23:30', was: { mail: booked, arrives: '2026-11-11T22:50' } }])} summary={mail({ accountId: 'a1' })} version={0} onOpenMail={open} />)
-    expect(screen.getByLabelText('Flight QR 124, Zurich to Doha').querySelector('.flight-stub-moved')).toHaveTextContent('10:50 PM11:30 PM')
+    expect(screen.getByLabelText('Flight QR 124, Zurich to Doha').querySelector('.flight-stub-moved')).toHaveTextContent('10:50 PM 11:30 PM')
     expect(screen.getByRole('region')).toHaveTextContent('Changed from')
     fireEvent.click(screen.getByRole('button', { name: /Your flight to Hong Kong is booked/ }))
     expect(open).toHaveBeenCalledWith('<booked@trips.test>')

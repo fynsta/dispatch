@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import type { Booked, EventDraft, Flight, Message, Summary } from '../api'
 import { useCalled } from '../useCalled'
 import { locale, t, tx } from '../i18n'
-import { AddToCalendar, at, BookedMail, dayIn, dayOf, said, whenIn } from './Booked'
+import { AddToCalendar, at, Changed, ChangedMail, dayIn, dayOf, said, whenIn } from './Booked'
 import { EventKindIcon } from '../components/EventKindIcon'
 
 /** The bookings of one kind in a message; refetched when the calendars change (`version`) while one has no event yet, since Gmail adds events shortly after the mail arrives. */
@@ -45,8 +45,7 @@ function Moved({ was, now }: { was?: string; now?: string }) {
   const dated = (time: string) => [now.slice(0, 10) !== was.slice(0, 10) && dayIn(time), at(time)].filter(Boolean).join(' ')
   return (
     <span className="flight-stub-moved">
-      {at(was) && <s>{dated(was)}</s>}
-      <span className="flight-stub-new">{dated(now)}</span>
+      <Changed was={at(was) ? dated(was) : ''} now={dated(now)} />
     </span>
   )
 }
@@ -101,18 +100,7 @@ function Stub({ flight }: { flight: Flight }) {
       <span className="flight-stub-whose">
         <b>
           <EventKindIcon kind="flights" size={13} className="booked-icon" />
-          {moved.number[0] ? (
-            <>
-              <s>
-                {flight.airline} {moved.number[0]}
-              </s>{' '}
-              <span className="flight-stub-new">
-                {flight.airline} {moved.number[1]}
-              </span>
-            </>
-          ) : (
-            `${flight.airline} ${flight.number}`
-          )}
+          <Changed was={moved.number[0] && `${flight.airline} ${moved.number[0]}`} now={`${flight.airline} ${moved.number[1]}`} />
         </b>
         {whose && <span>{whose}</span>}
       </span>
@@ -158,10 +146,6 @@ export function FlightsCard({ message, summary, version, onShowEvent, onAddEvent
   const mails = (of: 'change' | 'was') => [...new Map(flights.flatMap((f) => (f[of] ? [[f[of]!.mail.messageId, f[of]!.mail] as const] : []))).values()]
   const cancelledBy = (id: string) => flights.every((f) => f.change?.mail.messageId !== id || f.change.cancelled)
   const adds = missing.length > 0 && onAddEvents
-  const told = [
-    ...mails('was').map((mail) => ({ mail, label: t('Changed from') })),
-    ...mails('change').map((mail) => ({ mail, label: cancelledBy(mail.messageId) ? t('Cancelled since') : t('Changed since') })),
-  ]
   return (
     <section className="flight-stubs" aria-label={flights.length === 1 ? t('Flight') : t('{n} flights', { n: flights.length })}>
       {flights.map((flight, k) => {
@@ -174,7 +158,7 @@ export function FlightsCard({ message, summary, version, onShowEvent, onAddEvent
           </div>
         )
       })}
-      {onOpenMail && told.map(({ mail, label }) => <BookedMail key={mail.messageId} label={label} mail={mail} onOpen={onOpenMail} />)}
+      {onOpenMail && <ChangedMail before={mails('was')} since={mails('change').map((mail) => ({ mail, cancelled: cancelledBy(mail.messageId) }))} onOpen={onOpenMail} />}
       {(references.length > 0 || (shown && onShowEvent) || adds) && (
         <div className="flight-stubs-foot">
           <span>{references.length > 0 && tx('Booking {codes}', { codes: <b key="codes">{references.join(', ')}</b> })}</span>

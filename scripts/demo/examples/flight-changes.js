@@ -9,7 +9,7 @@ async ({ sleep, $, say, press, keydown, click, row, pointAt }) => {
     }
   }
   const card = () => $('.flight-stubs')
-  const lines = () => [...document.querySelectorAll('.flight-stubs .flight-stub, .flight-stubs-since')].map((l) => l.innerText.replace(/\s+/g, ' ').trim())
+  const lines = () => [...document.querySelectorAll('.flight-stubs .flight-stub, .flight-stubs .booked-mail')].map((l) => l.innerText.replace(/\s+/g, ' ').trim())
   const back = () => press('U', () => keydown(document.body, 'u'))
 
   try {
@@ -18,13 +18,13 @@ async ({ sleep, $, say, press, keydown, click, row, pointAt }) => {
 
     await say('A booking from three weeks ago', 2000)
     await click(row(/Hong Kong is booked/))
-    await until(() => card() && $('.flight-stubs-since'))
+    await until(() => card() && $('.flight-stubs .booked-mail'))
     seen.push(`booking: ${lines().join(' | ')}`)
-    await pointAt($('.flight-stub .flight-stub-new'))
+    await pointAt($('.flight-stub .booked-now'))
     await say('Mail since moved its landing: the old time struck through, the new beside it', 3600)
-    await pointAt($('.flight-stubs-since .mail-card'))
+    await pointAt($('.flight-stubs .booked-mail .mail-card'))
     await say('The mail that says so opens from the card', 2400)
-    await click($('.flight-stubs-since .mail-card'))
+    await click($('.flight-stubs .booked-mail .mail-card'))
     // The change mail's own card, with what it changed and the booking it changed.
     await until(() => card() && /Changed from/i.test(lines().join()))
     seen.push(`opened the change mail, its card: ${lines().join(' | ')}`)

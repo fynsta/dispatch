@@ -1,0 +1,29 @@
+{
+  "account": { "name": "Lea Hoffmann", "email": "lea@test.local" },
+  "signature": "Lea Hoffmann",
+  "messages": [
+    {
+      "from": "Anna Schmidt <anna@northwind.test>",
+      "to": "Lea Hoffmann <lea@test.local>",
+      "subject": "Updated invitation: Pitch review",
+      "text": "Anna Schmidt has moved Pitch review.",
+      "invite": { "uid": "pitch-review@northwind.test", "sequence": 1, "summary": "Pitch review", "day": 6, "at": "18:00", "minutes": 30, "location": "Room 3.14, Northwind office", "attendees": [{ "name": "Lea Hoffmann", "address": "lea@test.local" }] },
+      "minutesAgo": 5
+    },
+    {
+      "from": "Jonas Weber <jonas@test.local>",
+      "to": "Lea Hoffmann <lea@test.local>",
+      "subject": "Q3 numbers",
+      "text": "Hi Lea,\n\nthe Q3 numbers are in. Shall we go through them on Thursday?\n\nJonas",
+      "minutesAgo": 40
+    },
+    {
+      "from": "Anna Schmidt <anna@northwind.test>",
+      "to": "Lea Hoffmann <lea@test.local>",
+      "subject": "Invitation: Pitch review",
+      "text": "Anna Schmidt invites you to Pitch review.",
+      "invite": { "uid": "pitch-review@northwind.test", "summary": "Pitch review", "day": 6, "at": "17:00", "minutes": 30, "location": "Room 3.14, Northwind office", "attendees": [{ "name": "Lea Hoffmann", "address": "lea@test.local" }] },
+      "minutesAgo": 300
+    }
+  ]
+}
