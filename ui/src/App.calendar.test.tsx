@@ -543,6 +543,27 @@ describe('invitations', () => {
     expect(server.requests('POST move')[0].body).toMatchObject({ to: 'archive' })
   })
 
+  it('show an answer given on one mail of a meeting on its other mails, once the server says the calendars changed', async () => {
+    const offsite = { method: 'REQUEST', uid: 'offsite', summary: 'Offsite', location: '', description: '', start: at(1, 9), end: at(1, 10), allDay: false, repeats: false, cancelled: false, organizer: anna, attendees: [], answer: null, files: [] }
+    const invitation = mail({ subject: 'Invitation: Offsite', from: anna, threadId: 't1' })
+    const update = mail({ subject: 'Updated invitation: Offsite', from: anna, threadId: 't1' })
+    const server = new FakeServer({ accounts: [me], mail: [invitation, update] })
+    for (const m of [invitation, update]) server.bodies.set(m.messageId!, { invite: offsite })
+    server.on('POST rsvp', ({ body }) => {
+      for (const m of [invitation, update]) server.bodies.set(m.messageId!, { invite: { ...offsite, answer: body.answer } })
+      return { answer: body.answer }
+    })
+    await start(server)
+    press('Enter')
+    await waitFor(() => expect(screen.getAllByRole('button', { name: 'Yes' })).toHaveLength(2))
+    const [first, second] = [...document.querySelectorAll('.invite')] as HTMLElement[]
+    fireEvent.click(within(first).getByRole('button', { name: 'Yes' }))
+    await waitFor(() => expect(server.requests('POST rsvp')).toHaveLength(1))
+    emit({ type: 'calendar' })
+    await waitFor(() => expect(within(second).getByRole('button', { name: 'Yes' })).toHaveAttribute('aria-pressed', 'true'))
+    expect(server.requests('POST rsvp')).toHaveLength(1)
+  })
+
   it('removes a meeting called off from the calendar at once, as Outlook does, and marks its mail done', async () => {
     const server = withCalendar()
     server.calendars.push({ id: 'c2', source: 'a1', name: 'Work', color: '#0078d4', writable: true, hidden: false, error: null, checked: null })

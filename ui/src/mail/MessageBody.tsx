@@ -215,6 +215,9 @@ export function MessageBody({
     })
   }
 
+  // An invitation is read again when the calendars change, as it may have been answered since, on another of the
+  // meeting's mails or in the calendar.
+  const answerVersion = message?.invite ? calendarVersion : null
   useEffect(() => {
     let current = true
     // Shows what the feed sent while its article is fetched, then the article.
@@ -231,7 +234,7 @@ export function MessageBody({
     return () => {
       current = false
     }
-  }, [summary.id, summary.version, safetyVersion])
+  }, [summary.id, summary.version, safetyVersion, answerVersion])
 
   if (error) return <div className="error">{error}</div>
   if (!message)

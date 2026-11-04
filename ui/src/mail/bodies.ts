@@ -19,8 +19,11 @@ export type Bodies = {
   forgetFeed: (feed: string) => void
   /** Drops cached non-feed mail so its security evidence is recomputed after a reputation or configuration change. */
   forgetSafety: () => void
-  /** Drops cached mail that contains bookings, whose calendar events may exist now (Gmail adds them itself). */
-  forgetBooked: () => void
+  /**
+   * Drops cached mail whose cards show what the calendar holds: bookings, whose events may exist now (Gmail adds them
+   * itself), and invitations, which may have been answered since.
+   */
+  forgetCalendared: () => void
 }
 
 // The booking kinds a message can contain, each of which may have a calendar event.
@@ -127,6 +130,6 @@ export function bodyStore(limit = LIMIT): Bodies {
     forgetSecured: () => forgetWhere((entry) => Boolean(entry.message?.security)),
     forgetFeed: (feed) => forgetWhere((entry) => entry.feed === feed),
     forgetSafety: () => forgetWhere((entry) => !entry.feed),
-    forgetBooked: () => forgetWhere((entry) => (Object.keys(BOOKED) as (keyof Booked)[]).some((kind) => entry.message?.[kind]?.length)),
+    forgetCalendared: () => forgetWhere(({ message }) => Boolean(message?.invite) || (Object.keys(BOOKED) as (keyof Booked)[]).some((kind) => message?.[kind]?.length)),
   }
 }
