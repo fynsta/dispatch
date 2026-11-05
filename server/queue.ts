@@ -55,8 +55,9 @@ export type Area<E extends Entry, R> = {
  *   pending entries; `drop(id)`: removes an entry; `heldUntil(entry)`: a time before which it, and the line behind it,
  *   waits, as for Undo;
  * - `apply(entry, run)`: applies it at the server and resolves to whatever the area needs afterwards; `did(entry,
- *   result)`: called right after it is done and dropped; `refuse(entry, error, run)`: called when the server refused it
- *   and it is dropped, to restore the copy and drop dependent entries;
+ *   result)`: called right after it is done and dropped; `refuse(entry, error, run)`: called when the server refused it,
+ *   to drop it in the same transaction as it restores the copy, and drop dependent entries (an entry it leaves is
+ *   dropped after it);
  * - `begin(line)`: before a run's first entry, resolves to state shared by the run (`run`); `end(line, { done, refused,
  *   stopped, wasDown, run })`: after its last; `begin` may throw like `apply`;
  * - `owner(line, entry, error)`: who a notice names, or null for no notice; `describe(action)`: how a notice describes
@@ -149,9 +150,12 @@ export function queue<E extends Entry, R>(area: Area<E, R>) {
           }
           tried.delete(entry.id)
           log.warn(`${name}: the server refused`, { line, kind: entry.action.kind, error })
-          drop(entry.id)
           refused.push({ ...entry, error: (error as Error) })
-          await refuse(entry, (error as Error), run)
+          try {
+            await refuse(entry, (error as Error), run)
+          } finally {
+            if (next(line)?.id === entry.id) drop(entry.id)
+          }
         } finally {
           doing.delete(line)
         }

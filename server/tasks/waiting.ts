@@ -104,9 +104,12 @@ const lines = queue({
     if (action.kind === 'create' && made) run.renamed[action.task] = made
   },
   // A refused create removes the local task and its queued changes; a refused attach removes the local file.
-  refuse({ action }: Entry) {
-    if (action.kind === 'create') (unwaitTask(action.task), deleteRow(action.task))
-    if (action.kind === 'attach') data().prepare('DELETE FROM files WHERE id = ?').run(action.file)
+  refuse({ id, action }: Entry) {
+    inTransaction(() => {
+      unwait(id)
+      if (action.kind === 'create') (unwaitTask(action.task), deleteRow(action.task))
+      if (action.kind === 'attach') data().prepare('DELETE FROM files WHERE id = ?').run(action.file)
+    })
   },
   async end(source: string, { refused, stopped, run }: Ran<Entry> & { run: Run | undefined }) {
     if (stopped || !run) return

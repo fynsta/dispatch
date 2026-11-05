@@ -10,7 +10,7 @@ import { addressesOf } from '../accounts/identities.ts'
 import * as log from '../log.ts'
 import { hookable, queue, REFUSED, SAID, standIn, standsIn, waitingTable, type Ran } from '../queue.ts'
 import { phrase, t } from '../words.ts'
-import { calendarRow, current, data, fetchWhole, fromId, idOf, keepReminders, list, ownReminders, putInCopy, rename, UNFOLDED } from './copy.ts'
+import { calendarRow, current, data, fetchWhole, fromId, idOf, inTransaction, keepReminders, list, ownReminders, putInCopy, rename, UNFOLDED } from './copy.ts'
 import { keptBy } from './reminders.ts'
 import { meOf, type Mail } from './davWriting.ts'
 import { answerIn, changeEvent, endingBefore, newEvent, splitEvent, untilFor, withoutOccurrence } from './events.ts'
@@ -276,7 +276,7 @@ const calendars = queue({
   refuse({ id: seq, calendar, action }: Entry, error: Error) {
     promised.get(seq)?.reject(error)
     promised.delete(seq)
-    fetchWhole(calendar)
+    inTransaction(() => (waiting.drop(seq), fetchWhole(calendar)))
     // Queued changes to an event this action would have created fail with it.
     const made = action.kind === 'create' ? action.href : action.made
     if (made) for (const w of waiting.of(calendar).filter((w) => w.action.resource?.href === made)) unwait(w.seq, error)

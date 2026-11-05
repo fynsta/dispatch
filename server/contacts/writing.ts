@@ -84,7 +84,8 @@ const lines = queue({
     if (action.made && made) ids.renamed(action.made, made)
     told()
   },
-  async refuse({ action }: Entry, error: Error) {
+  async refuse({ id, action }: Entry, error: Error) {
+    db.waiting.drop(id)
     await doers[action.kind].refused(action, error)
     told()
   },

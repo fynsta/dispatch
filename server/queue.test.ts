@@ -199,6 +199,34 @@ describe('a refusal', () => {
     expect(made.waiting()).toEqual([])
   })
 
+  it('still waits while it is put back, so the area drops it with what it puts back', async () => {
+    const waitingThen = []
+    made = make({ server: async () => {
+      throw new Error('no')
+    }, refuse: ({ id }) => waitingThen.push(made.waiting().some((w) => w.id === id)) })
+    made.wait('a', 'one')
+    made.wait('a', 'two')
+    await made.q.start('a')
+    expect(waitingThen).toEqual([true, true])
+    expect(made.waiting()).toEqual([])
+  })
+
+  it('is dropped though putting it back fails, so the line never tries it again', async () => {
+    const asked = []
+    made = make({ server: async (action) => {
+      asked.push(action.what)
+      throw new Error('no')
+    }, refuse: () => {
+      throw new Error('could not put it back')
+    } })
+    made.wait('a', 'one')
+    made.wait('a', 'two')
+    await made.q.start('a').catch(() => {})
+    await made.q.settled()
+    expect(asked).toEqual(['one', 'two'])
+    expect(made.waiting()).toEqual([])
+  })
+
   it('is said as `backRefused` once the line is back', async () => {
     let away = true
     made = make({ server: async () => {

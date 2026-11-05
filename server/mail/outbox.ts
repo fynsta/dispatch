@@ -546,10 +546,10 @@ const accounts = queue({
     changed()
     if (FOLDER_KINDS.includes(action.kind)) emit({ type: 'folders', accountId: action.accountId })
   },
-  refuse({ action }: Entry, error: Error, { account, missing }: Run) {
+  refuse({ id, action }: Entry, error: Error, { account, missing }: Run) {
     if (action.kind === 'make') missing.push(action.path)
     if (action.kind === 'rename') missing.push(action.to, ...action.moved.map((m) => m.to))
-    refuse(account, action)
+    refuse(account, id, action)
   },
   async end(accountId: string, { done, refused, run }: { done: Entry[]; refused: Entry[]; run?: Run | null }) {
     await run?.check?.close()
@@ -602,11 +602,11 @@ function probe() {
 }
 
 /**
- * Handles an action the server refused (already removed from the queue): restores the cache, removes state stored
+ * Handles an action the server refused: drops it and restores the cache in one transaction, removes state stored
  * alongside the action, re-syncs the folders it named so the cache matches the server, and notifies the windows.
  */
-function refuse(account: Account, action: Action) {
-  putBackInCopy(action)
+function refuse(account: Account, seq: number, action: Action) {
+  inTransaction(() => (waiting.drop(seq), putBackInCopy(action)))
   const gmail = (action.gmail?.states ?? []).flatMap((s) => Object.keys(s.at ?? {}))
   const folders = [...new Set([...pathsOf(action), ...gmail, ...takenOut(action)])].filter((p) => !FOLDER_KINDS.includes(action.kind) || cache.folder(account.id, p))
   emit({ type: 'refused', accountId: account.id, folders, relist: FOLDER_KINDS.includes(action.kind) })
