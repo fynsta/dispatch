@@ -59,7 +59,7 @@ import { useSearches } from './app/useSearches'
 import { useTasks } from './app/useTasks'
 import { useTriage } from './app/useTriage'
 import { windowLinks } from './app/windows'
-import { sectionOf, sectionsOn, showsFeeds, showsPeople } from './app/sections'
+import { sectionOf, sectionsOn, showsFeeds, showsPeople, windowTitle } from './app/sections'
 import { appOverlays } from './app/overlays'
 import { appLayout } from './app/layout'
 import type { AppScope } from './app/scope'
@@ -323,7 +323,7 @@ function Main() {
   }, [lone, openThread])
   useEffect(() => {
     if (!focusedWindow || !arrived) return
-    document.title = lone ? openThread?.subject || t('(no subject)') : calendarOpen ? t('Calendar') : tasksOpen ? t('Tasks') : title
+    document.title = lone ? openThread?.subject || t('(no subject)') : windowTitle(section, placeShown)
   })
 
   useEffect(() => {
@@ -704,6 +704,8 @@ function Main() {
             ? roleName(view.role)
             : (splitShown?.name ?? t('Inbox'))
   const subtitle = searching ? t('“{search}”', { search }) : accounts.length > 1 && view.account ? nameOf(view.account) : view.role ? t('All accounts') : ''
+  // What of the section a window's title names: the search, or the list, but nothing where the section shows all of itself.
+  const placeShown = calendarOpen || tasksOpen || (inFeeds && !folderOfView && !searching) ? '' : searching ? subtitle : title
   const tagOf = (a: Account) => ({ label: short(a), hue: hueOf(a) })
   const picked = openThread ? 0 : all ? all.length : threads.filter((t) => checked.has(t.id)).length
   // What the toolbar actions apply to in the list.

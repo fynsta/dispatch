@@ -65,6 +65,12 @@ describe('a window opened at one thing', () => {
     expect(document.title).toBe('Tasks')
   })
 
+  it('names a mail window by its section and folder', async () => {
+    await start()
+    emit({ type: 'link', url: 'dispatch://open' })
+    await waitFor(() => expect(document.title).toBe('Mail – Inbox'))
+  })
+
   it('shows the feeds with their sidebar, to switch to Unread, and hides it in this window alone', async () => {
     const server = inbox()
     const blog = { name: 'A Blog', address: 'https://blog.example/feed.xml' }
@@ -77,9 +83,11 @@ describe('a window opened at one thing', () => {
     emit({ type: 'link', url: 'dispatch://feeds' })
     const subjects = () => [...document.querySelectorAll('.list-row .subject')].map((s) => s.textContent)
     await waitFor(() => expect(subjects()).toEqual(['New post', 'Old post']))
+    expect(document.title).toBe('Feeds')
     const feeds = screen.getByRole('navigation', { name: 'Feeds' })
     fireEvent.click(within(feeds).getByText('Unread'))
     await waitFor(() => expect(subjects()).toEqual(['New post']))
+    expect(document.title).toBe('Feeds – Unread')
     fireEvent.click(within(feeds).getByRole('button', { name: /^Hide sidebar/ }))
     expect(screen.queryByRole('navigation', { name: 'Feeds' })).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: /^Show sidebar/ }))

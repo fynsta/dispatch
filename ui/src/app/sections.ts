@@ -1,6 +1,6 @@
 import { CalendarDays, CircleCheck, Inbox, Rss, Users, type LucideIcon } from 'lucide-react'
 import { CONTACTS, FEEDS, type Settings } from '../api'
-import { phrase } from '../i18n'
+import { phrase, t } from '../i18n'
 import type { View } from '../mail/Sidebar'
 
 export type SectionId = 'mail' | 'calendar' | 'tasks' | 'people' | 'feeds'
@@ -98,6 +98,12 @@ export function sectionOf(calendarOpen: boolean, tasksOpen: boolean, view: View)
   if (view.account === CONTACTS) return 'people'
   if (view.account === FEEDS) return 'feeds'
   return 'mail'
+}
+
+/** A window's title: its section, then the place in it that is shown ("Feeds – Unread"), or the section alone. */
+export function windowTitle(id: SectionId, place = '') {
+  const section = t(SECTIONS.find((s) => s.id === id)!.label)
+  return place && place !== section ? `${section} – ${place}` : section
 }
 
 /** The view a section opens at, in the form `linkOf` takes. */
