@@ -1,6 +1,6 @@
 import { Client, type Entry } from 'ldapts'
 import { getSecret, hasSecret } from '../secrets.ts'
-import { hostOf } from '../dav.ts'
+import { hostOf } from '../hosts.ts'
 import { refusal } from '../refusal.ts'
 import { t } from '../words.ts'
 import type { AddressBook } from '../api/people.js'

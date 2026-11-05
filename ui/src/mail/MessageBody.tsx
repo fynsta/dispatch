@@ -22,7 +22,8 @@ import { ForwardedText, markForwards, personOf } from './forwards'
 import { linkify, linkText } from './links'
 import { imagesOff, siteOfPage, trackersBy, useFramePictures } from './images'
 import type { Props } from './Reader'
-import { hostOf, senderDomain, linkCommands, type Images } from './reading'
+import { senderDomain, linkCommands, type Images } from './reading'
+import { shownHost } from '../../../server/hosts.ts'
 import { size } from '../compose/largest'
 import { Strip } from '../components/Strip'
 import { standingWarnings } from '../../../server/trust/warnings.ts'
@@ -265,8 +266,8 @@ export function MessageBody({
         >
           <PageIcon uid={summary.uid} fallback />
           <span className="linked-page-text">
-            <span className="host">{hostOf(message.external)}</span>
-            {externalAddress !== hostOf(message.external) && <span className="address">{externalAddress}</span>}
+            <span className="host">{shownHost(message.external)}</span>
+            {externalAddress !== shownHost(message.external) && <span className="address">{externalAddress}</span>}
           </span>
           <ArrowUpRight size={18} />
         </a>
@@ -285,7 +286,7 @@ export function MessageBody({
             {tx('Read on {site}', {
               site: (
                 <span key="site" className="host">
-                  {hostOf(page)}
+                  {shownHost(page)}
                 </span>
               ),
             })}
@@ -295,7 +296,7 @@ export function MessageBody({
       )}
       {message.action && (
         <a className="item-link" href={message.action.url} target="_blank" rel="noopener noreferrer" title={titled(message.action.url, key('browser'))} onContextMenu={(e) => (e.preventDefault(), linkMenu(message.action!.url, e.clientX, e.clientY))}>
-          {tx('{action} on {site}', { action: message.action.name || t('View page'), site: <span key="site" className="host">{hostOf(message.action.url)}</span> })}
+          {tx('{action} on {site}', { action: message.action.name || t('View page'), site: <span key="site" className="host">{shownHost(message.action.url)}</span> })}
           <ArrowUpRight size={14} />
         </a>
       )}

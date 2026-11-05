@@ -1,7 +1,7 @@
 import { variants } from '../fold.ts'
 import * as log from '../log.ts'
 import * as scheduler from '../scheduler.ts'
-import { hostOf, type Failure } from '../http.ts'
+import type { Failure } from '../http.ts'
 import { ago, clauses, day, type Token } from '../mail/query.ts'
 import { writtenIn } from '../languages.ts'
 import { iconLinks, isAbout, readArticle, showsPictures, textFromHtml } from './rss.ts'
@@ -231,7 +231,7 @@ function fetchArticle(row: ListedRow) {
   if (!fetching.has(row.uid)) {
     const work = (async () => {
       try {
-        const page = await getFeed((row.link as string), { accept: ACCEPT_PAGE, own: hostOf(row.feed_url) })
+        const page = await getFeed((row.link as string), { accept: ACCEPT_PAGE, own: row.feed_url })
         const article = readArticle(page.body, page.url)
         // An article from a page that is not the item's own is something else; keep the feed's content.
         const more = article && article.text.length > row.text.length * LONGER && isAbout(article, row) && showsPictures(article, row)
@@ -256,9 +256,8 @@ export async function pageIcon(uid: number | string) {
   const row = itemOf(uid)
   const address = row?.external ?? row?.link
   if (!row || !address) return null
-  const own = hostOf(row.feed_url)
-  const page = await getFeed(address, { own }).catch(() => null)
-  return firstImage(iconLinks(page?.body ?? '', page?.url ?? address), own)
+  const page = await getFeed(address, { own: row.feed_url }).catch(() => null)
+  return firstImage(iconLinks(page?.body ?? '', page?.url ?? address), row.feed_url)
 }
 
 /** Sets `seen` or `starred` on items. Marking an item read starts its KEEP period at `now`, unless it was already read. */

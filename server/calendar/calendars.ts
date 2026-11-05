@@ -9,7 +9,8 @@ import * as log from '../log.ts'
 import { standsIn } from '../queue.ts'
 import { dueAgain, fetchInto, fetchRounds, keepRows, leftAlone, listEach } from '../syncing.ts'
 import { t } from '../words.ts'
-import { hostOf, type Fetched } from '../http.ts'
+import type { Fetched } from '../http.ts'
+import { shownHost } from '../hosts.ts'
 import { addressOf, fromFile, get, subscriptionCalendars } from './subscriptions.ts'
 import { apply, CALENDARS, calendarRow, data, forgetOwners, idOf, inTransaction, kept, list, msOf, occurrencesIn, ownReminders, ownersOf, shape, UNFOLDED, type CalendarRow, type OccurrenceRow, type ResourceRow } from './copy.ts'
 import { kindOf, kindOfAccount, ownerOf, sourceOf, SUBSCRIPTION, writerOf, type Account, type RemoteCalendar } from './sources.ts'
@@ -72,7 +73,7 @@ export async function subscribe(address: string, { name } = ({} as { name?: stri
   // Without an ETag the server returns the whole calendar.
   const fetched = (await get(typed) as Fetched)
   const read = calendarOf(fetched.body)
-  if (!read) throw new Error(t('There is no calendar at {host}.', { host: hostOf(typed) }))
+  if (!read) throw new Error(t('There is no calendar at {host}.', { host: shownHost(typed) }))
   const url = fetched.moved ?? typed
   refuseKnown(url)
   const subscription = { id: randomUUID(), url, added: new Date().toISOString() }
@@ -205,7 +206,7 @@ export async function refresh(id: string, { queue = false } = {}) {
     held: () => (queue ? waitsIn(id) : held(id)),
     apply: (changes) => apply(calendar, changes, queue ? standsIn : undefined),
     ...(calendar.source === SUBSCRIPTION
-      ? { leaveAlone: { gone: t('{host} says the calendar is gone. Fetch it by hand to try again.', { host: hostOf(calendar.remote) }), longest: LONGEST } }
+      ? { leaveAlone: { gone: t('{host} says the calendar is gone. Fetch it by hand to try again.', { host: shownHost(calendar.remote) }), longest: LONGEST } }
       : // A calendar deleted at the host returns 404/410: re-list the account's calendars.
         { gone: async () => (await discover(calendar.source)) && !calendarRow(id) }),
   })

@@ -1,14 +1,15 @@
 // Subscriptions: calendars fetched from an address as .ics files, and what changed in them.
 import { calendarOf, text, type Component } from './ical.ts'
 import { t } from '../words.ts'
-import { get as getPage, hostOf, type Fetched } from '../http.ts'
+import { get as getPage, type Fetched } from '../http.ts'
+import { shownHost } from '../hosts.ts'
 import { calendarChoices, saveCalendarChoices, type Subscription } from './choices.ts'
 
 const LARGEST = 10 * 1024 * 1024
 const AGENT = 'Dispatch (calendar; +https://dispatch.fynnstarke.com)'
 
 export function subscriptionCalendars(subscription: Subscription) {
-  return [{ remote: subscription.url, name: hostOf(subscription.url), writable: false }]
+  return [{ remote: subscription.url, name: shownHost(subscription.url), writable: false }]
 }
 
 export async function subscriptionChanges(subscription: Subscription, calendar: { cursor: string | null }) {
@@ -16,7 +17,7 @@ export async function subscriptionChanges(subscription: Subscription, calendar: 
   if (fetched.moved) follow(subscription, fetched.moved)
   if (fetched.unchanged) return { cursor: calendar.cursor }
   const read = calendarOf(fetched.body)
-  if (!read) throw new Error(t('{host} no longer sends a calendar.', { host: hostOf(subscription.url) }))
+  if (!read) throw new Error(t('{host} no longer sends a calendar.', { host: shownHost(subscription.url) }))
   return { ...fromFile(fetched, read), cursor: fetched.etag }
 }
 

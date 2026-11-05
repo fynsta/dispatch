@@ -5,7 +5,7 @@ import { parseHTML } from 'linkedom'
 import { documentOf } from '../mail/format.ts'
 import { escapeHtml as escape } from '../mail/markdown.ts'
 import { t } from '../words.ts'
-import { hostOf } from '../http.ts'
+import { shownHost } from '../hosts.ts'
 
 // Parses RSS 2.0, RSS 1.0, Atom and JSON Feed into one shape:
 // { title, siteUrl, icon, ttl, items: [{ key, title, author, date, link, html, text }] }, items in the feed's order.
@@ -129,7 +129,7 @@ function readRss(channel: Parsed, items: Parsed[], url: string): Feed {
   const siteUrl = absolute(pageLink(channel.link), url)
   const ttl = Number(textOf(channel.ttl))
   return {
-    title: clean(feedText(channel.title)) || hostOf(siteUrl ?? url),
+    title: clean(feedText(channel.title)) || shownHost(siteUrl ?? url),
     siteUrl,
     icon: absolute(textOf(channel.image?.url), url),
     // RSS <ttl> is in minutes.
@@ -158,7 +158,7 @@ function readAtom(feed: Parsed, url: string): Feed {
   // xml:base, when present, resolves relative URLs; it can be set on the feed, the entry and the content, each nested in the last.
   const feedBase = absolute(feed['@xml:base'], url)
   return {
-    title: clean(atomText(feed.title)) || hostOf(siteUrl ?? url),
+    title: clean(atomText(feed.title)) || shownHost(siteUrl ?? url),
     siteUrl,
     icon: absolute(textOf(feed.icon) || textOf(feed.logo), url),
     items: (feed.entry ?? [] as Parsed[]).filter((e: Parsed) => e && typeof e === 'object').map((e: Parsed) => {
@@ -201,7 +201,7 @@ function readJsonFeed(text: string, url: string): Feed | null {
   if (!String(feed?.version ?? '').startsWith('https://jsonfeed.org/version/')) return null
   const siteUrl = absolute(feed.home_page_url, url)
   return {
-    title: clean(feed.title) || hostOf(siteUrl ?? url),
+    title: clean(feed.title) || shownHost(siteUrl ?? url),
     siteUrl,
     icon: absolute(feed.favicon ?? feed.icon, url),
     items: (Array.isArray(feed.items) ? feed.items : [] as Parsed[]).filter((item: Parsed) => item && typeof item === 'object').map((item: Parsed) => {
@@ -653,7 +653,7 @@ function absolute(href: unknown, base?: string) {
 /** Whether `href` is on the site at `site` or on a subdomain of it (or the reverse), ignoring www. */
 function onSite(href: string | null, site: string) {
   try {
-    const host = (url: string) => hostOf(new URL(url, site))
+    const host = (url: string) => shownHost(new URL(url, site))
     const [page, own] = [host(href ?? ''), host(site)]
     return page === own || page.endsWith(`.${own}`) || own.endsWith(`.${page}`)
   } catch {

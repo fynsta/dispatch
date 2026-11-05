@@ -64,14 +64,14 @@ const KNOWN_HOSTS: { hosts: string[]; service: HostService; appPassword?: boolea
   { hosts: ['imap.web.de'], service: { id: 'webde', name: 'WEB.DE' }, note: phrase('WEB.DE lets mail apps in once IMAP is turned on: in WEB.DE’s mail settings, under POP3/IMAP.') },
 ]
 
-const hostOf = (host: string | undefined) => KNOWN_HOSTS.find((known) => known.hosts.includes(host?.trim().toLowerCase() ?? ''))
+const knownHost = (host: string | undefined) => KNOWN_HOSTS.find((known) => known.hosts.includes(host?.trim().toLowerCase() ?? ''))
 
 /** The service ({ id, name }) running the IMAP server `host`, if Dispatch knows it. */
-export const serviceOf = (host: string | undefined) => hostOf(host)?.service ?? null
+export const serviceOf = (host: string | undefined) => knownHost(host)?.service ?? null
 
 /** What to know about the password before signing in to the IMAP server `host`, as { note, url?, appPassword? } (note translated), or null. */
 export function passwordNote(host: string | undefined) {
-  const found = hostOf(host)
+  const found = knownHost(host)
   return found ? { note: t(found.note), ...(found.url && { url: found.url }), ...(found.appPassword && { appPassword: true }) } : null
 }
 

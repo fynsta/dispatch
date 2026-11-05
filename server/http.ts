@@ -1,4 +1,5 @@
 // Fetches what an address the user or a site gave holds: decodes the declared charset, reports cache headers, caps the size.
+import { shownHost } from './hosts.ts'
 import { fetchPublic } from './public-only.ts'
 import { refusal } from './refusal.ts'
 import { t } from './words.ts'
@@ -23,8 +24,8 @@ export type Fetched = { unchanged?: undefined; body: string; url: string; moved:
 export type Unchanged = { unchanged: true; body?: undefined; url: string; moved: string | null; keep: number; etag?: string | null; lastModified?: string | null }
 
 /**
- * `accept` and `agent` are the request's headers, `largest` the most bytes taken. `own` is the host the user entered,
- * the only one that may be inside the user's network; every other host the address leads to must be public.
+ * `accept` and `agent` are the request's headers, `largest` the most bytes taken. `own` is the address the user entered,
+ * whose machine alone may be inside the user's network, on any port; every other host the address leads to must be public.
  */
 export type Options = { etag?: string | null; lastModified?: string | null; accept?: string; agent?: string; largest?: number; own?: string }
 
@@ -33,7 +34,7 @@ export type Failure = Error & { status?: number; wait?: number; unreachable?: bo
 /** Without etag or lastModified the result is never `unchanged`. */
 export function get(url: string, options?: Omit<Options, 'etag' | 'lastModified'>): Promise<Fetched>
 export function get(url: string, options?: Options): Promise<Fetched | Unchanged>
-export async function get(url: string, { etag, lastModified, accept = '*/*', agent = AGENT, largest = LARGEST, own = hostOf(url) }: Options = {}): Promise<Fetched | Unchanged> {
+export async function get(url: string, { etag, lastModified, accept = '*/*', agent = AGENT, largest = LARGEST, own = url }: Options = {}): Promise<Fetched | Unchanged> {
   let address = url
   let res
   let lasting = true
@@ -43,15 +44,15 @@ export async function get(url: string, { etag, lastModified, accept = '*/*', age
       redirect: 'manual',
       signal: AbortSignal.timeout(TIMEOUT),
     }).catch((error) => {
-      if (error.code === 'PRIVATE') throw new Error(t('{host} is inside your own network, which another site may not send Dispatch to.', { host: hostOf(address) }))
-      const message = error.name === 'TimeoutError' ? t('{host} took too long to answer.', { host: hostOf(url) }) : t('Could not reach {host}.', { host: hostOf(url) })
+      if (error.code === 'PRIVATE') throw new Error(t('{host} is inside your own network, which another site may not send Dispatch to.', { host: shownHost(address) }))
+      const message = error.name === 'TimeoutError' ? t('{host} took too long to answer.', { host: shownHost(url) }) : t('Could not reach {host}.', { host: shownHost(url) })
       // No response at all; a later attempt may succeed.
       throw Object.assign(new Error(message), { unreachable: true })
     })
     const location = res.headers.get('location')
     if (![301, 302, 303, 307, 308].includes(res.status) || !location) break
     await res.body?.cancel()
-    if (hops === 10) throw new Error(t('{host} sends it on too many times.', { host: hostOf(url) }))
+    if (hops === 10) throw new Error(t('{host} sends it on too many times.', { host: shownHost(url) }))
     lasting &&= res.status === 301 || res.status === 308
     address = new URL(location, address).href
   }
@@ -59,7 +60,7 @@ export async function get(url: string, { etag, lastModified, accept = '*/*', age
   const keep = keepFor(res)
   if (res.status === 304) return { unchanged: true, url: address, moved, keep, etag, lastModified }
   if (!res.ok) {
-    const message = t('{host} answered {status}.', { host: hostOf(url), status: `${res.status}${res.statusText ? ` ${res.statusText}` : ''}` })
+    const message = t('{host} answered {status}.', { host: shownHost(url), status: `${res.status}${res.statusText ? ` ${res.statusText}` : ''}` })
     throw refusal(res.status, message, { wait: retryAfter(res) })
   }
   const bytes = await capped(res, largest)
@@ -85,7 +86,7 @@ function retryAfter(res: Answer) {
 }
 
 async function capped(res: Answer, largest: number) {
-  const tooLarge = () => new Error(t('What {host} sends is too large.', { host: hostOf(res.url) }))
+  const tooLarge = () => new Error(t('What {host} sends is too large.', { host: shownHost(res.url) }))
   if (Number(res.headers.get('content-length')) > largest) throw tooLarge()
   const chunks = []
   let size = 0
@@ -106,7 +107,9 @@ const IMAGES: { type: string; is: (b: Buffer) => boolean }[] = [
   { type: 'image/webp', is: (b) => b.subarray(0, 4).toString('latin1') === 'RIFF' && b.subarray(8, 12).toString('latin1') === 'WEBP' },
 ]
 
-const fetchFor = (own: string): (address: string, init: { headers: Record<string, string>; redirect: 'manual'; signal: AbortSignal }) => Promise<Answer> => (address, init) => (hostOf(address) === own ? fetch(address, init) : fetchPublic(address, init))
+const machineOf = (address: string) => new URL(address).hostname
+
+const fetchFor = (own: string): (address: string, init: { headers: Record<string, string>; redirect: 'manual'; signal: AbortSignal }) => Promise<Answer> => (address, init) => (machineOf(address) === machineOf(own) ? fetch(address, init) : fetchPublic(address, init))
 
 /** Fetches an icon as { type, data }; null when it is not a known image type or is too large. */
 export async function getImage(url: string, { own, agent = AGENT }: { own: string; agent?: string }) {
@@ -137,14 +140,5 @@ function decode(bytes: Buffer, type?: string | null) {
     return new TextDecoder(charset).decode(bytes)
   } catch {
     return new TextDecoder().decode(bytes)
-  }
-}
-
-/** The host of a URL without www, or `url` itself when it does not parse. */
-export function hostOf(url: string | URL) {
-  try {
-    return new URL(url).hostname.replace(/^www\./, '')
-  } catch {
-    return String(url)
   }
 }

@@ -1,6 +1,8 @@
 import { XMLParser } from 'fast-xml-parser'
 import { getDomain } from 'tldts'
 import { t } from './words.ts'
+import { hostOf } from './hosts.ts'
+import { AGENT } from './http.ts'
 import { notReached } from './reach.ts'
 import { refusal } from './refusal.ts'
 import { escapeHtml as escape } from './mail/markdown.ts'
@@ -11,7 +13,6 @@ import { escapeHtml as escape } from './mail/markdown.ts'
  */
 
 const TIMEOUT = 30_000
-const AGENT = 'Dispatch (+https://dispatch.fynnstarke.com)'
 
 const parser = new XMLParser({
   removeNSPrefix: true,
@@ -24,13 +25,6 @@ const parser = new XMLParser({
 /** A response's props by local element name; each value is the element's text, or its attributes and children. */
 export type Props = Record<string, any>
 
-export const hostOf = (url: string | URL) => {
-  try {
-    return new URL(url).host
-  } catch {
-    return String(url)
-  }
-}
 
 /**
  * Whether credentials for `base` may be sent to `url`: the same origin, or another host of the same site (caldav.icloud.com

@@ -3,6 +3,7 @@ import { call, type ServerState } from '../api'
 import { t, tn } from '../i18n'
 import { computer } from '../platform'
 import { Hint } from '../components/Controls'
+import { hostOf } from '../../../server/hosts.ts'
 
 /**
  * Settings → Dispatch server: link this Mac to the user's own Dispatch server by address and token, then show whether
@@ -186,11 +187,4 @@ export function ServerSettings() {
   )
 }
 
-const hostOf = (url: string) => {
-  try {
-    return new URL(url).host
-  } catch {
-    return url
-  }
-}
 const sentence = (text: string) => (/[.!?]$/.test(text) ? text : `${text}.`)

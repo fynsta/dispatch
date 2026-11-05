@@ -1,6 +1,7 @@
 import { getSecret } from '../secrets.ts'
 import { getDomain } from 'tldts'
-import { absolute, escape, hostOf, hrefOf, request as davRequest, responses, sameSite, syncCollection, syncedOrByEtags, textOf, xml, type RequestOptions } from '../dav.ts'
+import { absolute, escape, hrefOf, request as davRequest, responses, sameSite, syncCollection, syncedOrByEtags, textOf, xml, type RequestOptions } from '../dav.ts'
+import { hostOf } from '../hosts.ts'
 import { t } from '../words.ts'
 import type { Account } from '../accounts/accounts.ts'
 import type { Server } from '../api/accounts.js'

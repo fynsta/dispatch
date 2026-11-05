@@ -61,12 +61,3 @@ export const imagesAllowed = (address: string, imagesFrom: string[], own: string
     own.includes(address) ||
     (!!senderDomain(address) && imagesFrom.includes(`@${senderDomain(address)}`)) ||
     (!!organisationOf(address) && own.some((mine) => organisationOf(mine) === organisationOf(address))))
-
-/** A URL's host name without a leading www.; the input itself if it isn't a valid URL. */
-export function hostOf(url: string) {
-  try {
-    return new URL(url).hostname.replace(/^www\./, '')
-  } catch {
-    return url
-  }
-}

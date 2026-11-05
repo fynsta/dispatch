@@ -2,7 +2,7 @@
 import { randomUUID } from 'node:crypto'
 import * as log from '../log.ts'
 import { fetched } from '../syncing.ts'
-import { hostOf } from '../http.ts'
+import { shownHost } from '../hosts.ts'
 import { feedLinks, opmlFolders, readFeed, readOpml, toOpml } from './rss.ts'
 import { t } from '../words.ts'
 import { dueAfter, findIcon, getFeed, saveFirst } from './fetching.ts'
@@ -146,14 +146,14 @@ async function feedsAt(url: string) {
   const usual = ['/feed', '/rss', '/feed.xml', '/rss.xml', '/atom.xml', '/index.xml'].map((path) => new URL(path, page.url).href)
   const tried = await Promise.all(
     [...named, ...usual.filter((u) => !named.includes(u))].map(async (candidate) => {
-      const fetched = await getFeed(candidate, { own: hostOf(url) }).catch(() => null)
+      const fetched = await getFeed(candidate, { own: url }).catch(() => null)
       const found = fetched && readFeed(fetched.body, fetched.url)
       return found ? { feed: found, fetched, address: fetched.moved ?? candidate } : null
     }),
   )
   // A usual path often redirects to a feed the page names, or to another usual path.
   const feeds = tried.filter((found) => found !== null).filter((found, i, all) => all.findIndex((other) => other.fetched.url === found.fetched.url) === i)
-  if (!feeds.length) throw new Error(t('There is no feed at {host}.', { host: hostOf(url) }))
+  if (!feeds.length) throw new Error(t('There is no feed at {host}.', { host: shownHost(url) }))
   return feeds
 }
 

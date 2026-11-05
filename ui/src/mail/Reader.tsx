@@ -23,7 +23,8 @@ import { findIn, mark, reveal, unmark, type PageMatch } from './findInPage'
 import { composingKey, shown as shownKey, titled, useKey } from '../keys'
 import { MessageBody } from './MessageBody'
 import { FIELDS, Named, Recipients, type Field } from './Recipients'
-import { hostOf, linkCommands, type Images } from './reading'
+import { linkCommands, type Images } from './reading'
+import { shownHost } from '../../../server/hosts.ts'
 
 /** The app's handle on the reader: forwards shortcuts, reports the focused message, and says what to print. */
 export type ReaderControl = {
@@ -525,7 +526,7 @@ export function Reader({ thread, conversation, account, aliases = [], bodies, im
                           <Named person={m.from} onPerson={own(m.from) ? undefined : onPerson} onMenu={onPersonMenu}>
                             <strong>{own(m.from) ? t('Me') : displayName(m.from)}</strong>
                           </Named>{' '}
-                          <span className="muted">{m.accountId === FEEDS && m.from.address ? hostOf(m.from.address) : m.from.address}</span>
+                          <span className="muted">{m.accountId === FEEDS && m.from.address ? shownHost(m.from.address) : m.from.address}</span>
                           <SignedMark summary={m} bodies={bodies} version={safetyVersion} />
                           {byWhom.has(m.id) && (
                             <span className="muted via by">

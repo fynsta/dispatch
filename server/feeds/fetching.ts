@@ -1,7 +1,8 @@
 // Fetching the followed feeds when they are due, and saving what is new or corrected in them, with their sites' icons.
 import * as log from '../log.ts'
 import { dueAgain, fetched, fetchInto, leftAlone, rounds } from '../syncing.ts'
-import { get, getImage, hostOf, type Options } from '../http.ts'
+import { get, getImage, type Options } from '../http.ts'
+import { shownHost } from '../hosts.ts'
 import { iconLinks, readFeed, type Feed as Read, type Item } from './rss.ts'
 import type { Loop } from '../scheduler.ts'
 import { t } from '../words.ts'
@@ -123,7 +124,7 @@ async function fetchFeed(id: string): Promise<Fetched> {
     async changes() {
       const got = await getFeed(feed.url, { etag: feed.etag, lastModified: feed.last_modified })
       const read = got.unchanged ? null : readFeed(got.body, got.url)
-      if (!got.unchanged && !read) throw new Error(t('{host} no longer sends a feed.', { host: hostOf(feed.url) }))
+      if (!got.unchanged && !read) throw new Error(t('{host} no longer sends a feed.', { host: shownHost(feed.url) }))
       return { got, read }
     },
     apply({ got, read }) {
@@ -139,7 +140,7 @@ async function fetchFeed(id: string): Promise<Fetched> {
       if (anything(saved)) log.info('feeds: items', { feed: id, new: saved.shown, edited: saved.edited })
       return anything(saved)
     },
-    leaveAlone: { gone: t('{host} says the feed is gone. Fetch it by hand to try again.', { host: hostOf(feed.url) }), longest: LONGEST },
+    leaveAlone: { gone: t('{host} says the feed is gone. Fetch it by hand to try again.', { host: shownHost(feed.url) }), longest: LONGEST },
   })
   const iconDue = !feed.icon_checked || Date.parse(feed.icon_checked) + ICON_AGAIN <= Date.now()
   if ('read' in took && iconDue) await findIcon(id, took.read?.icon)
@@ -215,9 +216,8 @@ export async function findIcon(id: string, named?: string | null) {
   try {
     const site = feed.site_url ?? feed.url
     // The site URL comes from the feed, so only the feed's own host may be inside the user's network.
-    const own = hostOf(feed.url)
-    const page = feed.site_url ? await getFeed(feed.site_url, { own }).catch(() => null) : null
-    const image = await firstImage(new Set([...(named ? [named] : []), ...iconLinks(page?.body ?? '', page?.url ?? site)]), own)
+    const page = feed.site_url ? await getFeed(feed.site_url, { own: feed.url }).catch(() => null) : null
+    const image = await firstImage(new Set([...(named ? [named] : []), ...iconLinks(page?.body ?? '', page?.url ?? site)]), feed.url)
     if (image) {
       data().prepare('UPDATE feeds SET icon = ?, icon_type = ?, icon_checked = ? WHERE id = ?').run(image.data, image.type, new Date().toISOString(), id)
       return

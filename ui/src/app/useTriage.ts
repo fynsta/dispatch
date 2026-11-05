@@ -24,7 +24,7 @@ import { useList } from './listing'
 import { useScreen } from './screen'
 import { useView } from './view'
 import { conversationOf, idsOf, labelsOn, newestFirst, timeOf, type Undo } from './shared'
-import { hostOf } from '../mail/reading'
+import { shownHost } from '../../../server/hosts.ts'
 
 /** Where `move` sends conversations: a folder by role or path, Snoozed until a time, or Done and muted. */
 export type Destination = 'archive' | 'trash' | 'spam' | 'inbox' | { path: string } | { until: Date } | { mute: true; list?: MailingList }
@@ -416,7 +416,7 @@ export function useTriage({
     }
     actions.forEach((url) => void openAction(url).catch((error) => notify(error.message)))
     links.forEach((url) => openPage(url))
-    if (links.length && canOpen.open && settings.feedsBehind) notify(links.length > 1 ? t('Opened {n} pages behind Dispatch', { n: links.length }) : t('Opened {site} behind Dispatch', { site: hostOf(links[0]) }))
+    if (links.length && canOpen.open && settings.feedsBehind) notify(links.length > 1 ? t('Opened {n} pages behind Dispatch', { n: links.length }) : t('Opened {site} behind Dispatch', { site: shownHost(links[0]) }))
   }
 
   function spam(list: Thread[]) {
