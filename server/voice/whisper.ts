@@ -7,6 +7,8 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import * as log from '../log.ts'
 import { dataDir } from '../platform.ts'
+import * as scheduler from '../scheduler.ts'
+import type { Loop } from '../scheduler.ts'
 import { t } from '../words.ts'
 import type { VoiceState } from '../api/voice.js'
 
@@ -111,7 +113,7 @@ export async function download(name: string, onProgress?: (done: number, total: 
 }
 
 let server: { model: string; child: ChildProcess; ready: Promise<string> } | null = null
-let idle: NodeJS.Timeout | undefined
+let idle: Loop | undefined
 
 const freePort = () =>
   new Promise((resolve, reject) => {
@@ -126,9 +128,8 @@ const freePort = () =>
 export async function serve(name: string): Promise<string> {
   const given = program()
   if (!given) throw new Error(t('Whisper doesn’t come with this copy of Dispatch.'))
-  clearTimeout(idle)
-  idle = setTimeout(stop, IDLE)
-  idle.unref?.()
+  idle?.stop()
+  idle = scheduler.after(IDLE, stop)
   if (running(given)) return given.replace(/\/+$/, '')
   if (server?.model === name) return server.ready
   stop()
@@ -156,9 +157,9 @@ export async function serve(name: string): Promise<string> {
         // Not ready yet; poll again.
       }
       if (Date.now() - started > 90_000) return reject(new Error(t('Whisper took too long to start.')))
-      setTimeout(poll, 250)
+      scheduler.after(250, poll)
     }
-    setTimeout(poll, 250)
+    scheduler.after(250, poll)
   })
   ready.catch(() => {})
   server = { model: name, child, ready }
@@ -167,7 +168,7 @@ export async function serve(name: string): Promise<string> {
 
 /** Stops whisper.cpp's server, if it runs. */
 export function stop() {
-  clearTimeout(idle)
+  idle?.stop()
   server?.child.kill()
   server = null
 }

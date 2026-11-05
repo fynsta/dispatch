@@ -279,11 +279,10 @@ export function start(onEvent: Broadcast) {
 }
 
 /** Hands over after 500 ms instead of waiting for the 20-second tick, batching changes made together. */
-let pending: NodeJS.Timeout | null = null
+let pending: scheduler.Loop | null = null
 export function soon() {
-  if (!linked() || pending) return
-  pending = setTimeout(() => ((pending = null), tick()), 500)
-  pending.unref?.()
+  if (!linked() || pending?.running) return
+  pending = scheduler.after(500, () => tick())
 }
 
 /** Hands the server what changed since last time: accounts, sign-in clients, muted conversations, filters, then jobs. */

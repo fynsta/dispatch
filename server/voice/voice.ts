@@ -1,10 +1,8 @@
-import { spawn } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
-import { existsSync } from 'node:fs'
-import { dirname, join } from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { helper } from '../helper.ts'
 import { settings, updateSettings } from '../settings.ts'
 import * as log from '../log.ts'
+import * as scheduler from '../scheduler.ts'
 import { phrases, RATE, wav } from './phrases.ts'
 import { refusal } from '../refusal.ts'
 import * as speech from './speech.ts'
@@ -39,22 +37,23 @@ const LOCALES: Record<string, string> = Object.assign(Object.create(null), { en:
 const month = () => new Date().toISOString().slice(0, 7)
 const config = (): VoiceConfig => settings().voice ?? {}
 
-/**
- * Locates the helper for Apple's recognition: DISPATCH_SPEECH_HELPER gives its path ('none' for none, as tests do);
- * otherwise the one packaged with Dispatch, or native/speech/build/ in the repository. Mac only; null if not found.
- */
-export function helper() {
-  const given = process.env.DISPATCH_SPEECH_HELPER
-  if (given) return given === 'none' ? null : given
-  if (process.platform !== 'darwin') return null
-  const packaged = process.resourcesPath && join(process.resourcesPath, 'dispatch-speech')
-  const repository = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'native', 'speech', 'build', 'dispatch-speech')
-  return [packaged, repository].find((path) => path && existsSync(path)) ?? null
-}
+// The helper for Apple's recognition, which streams what it hears as JSON lines rather than answering once.
+const recognizer = helper(
+  'dispatch-speech',
+  'DISPATCH_SPEECH_HELPER',
+  () => ({
+    unreachable: (error) => t('Speech recognition couldn’t start: {error}', { error }),
+    slow: t('Dictation stopped.'),
+    silent: t('Dictation stopped.'),
+    refused: t('Dictation stopped.'),
+  }),
+  60_000,
+)
+const hasHelper = recognizer.available
 
 /** Runs the helper with `args`, passing each JSON line it prints to `onLine`; `done` resolves to its last line. */
 function run(args: string[], onLine: (line: HelperLine) => void = () => {}, { input, signal }: { input?: boolean; signal?: AbortSignal } = {}) {
-  const child = spawn((helper() as string), args, { stdio: [input ? 'pipe' : 'ignore', 'pipe', 'pipe'] })
+  const child = recognizer.launch(args, { stdio: [input ? 'pipe' : 'ignore', 'pipe', 'pipe'] })
   signal?.addEventListener('abort', () => child.kill())
   let buffer = ''
   let last: HelperLine | null = null
@@ -88,7 +87,7 @@ let apple: AppleStatus | null = null
 
 /** Asks the helper whether Apple's recognition may be used and which languages' models are on this Mac. */
 export async function appleStatus() {
-  if (!helper()) return (apple = null)
+  if (!hasHelper()) return (apple = null)
   try {
     apple = (await run(['status', '--locales', Object.values(LOCALES).join(',')]).done as AppleStatus | null)
   } catch (error) {
@@ -100,9 +99,9 @@ export async function appleStatus() {
 
 /** The engine in use: the one picked, or Apple's on a Mac with its helper; null when the user must pick one. */
 function engineOf(voice = config()) {
-  if (voice.engine === 'apple' && helper()) return 'apple'
+  if (voice.engine === 'apple' && hasHelper()) return 'apple'
   if (voice.engine === 'whisper' || voice.engine === 'provider') return voice.engine
-  return helper() ? 'apple' : null
+  return hasHelper() ? 'apple' : null
 }
 
 const languagesOf = (voice: VoiceConfig): VoiceLanguage[] => (Array.isArray(voice.languages) && voice.languages.length ? voice.languages.filter((language) => LOCALES[language]).slice(0, 2) : ['en', 'de'])
@@ -126,7 +125,7 @@ export function state(): VoiceState {
     languages: languagesOf(c),
     engine: engineOf(c),
     engines: {
-      apple: Boolean(helper()),
+      apple: hasHelper(),
       whisper: Boolean(whisper.program()),
     },
     apple: apple && { authorized: apple.authorized, locales: apple.locales ?? {}, recognizer: apple.engine },
@@ -174,7 +173,7 @@ export const providerModels = () => speech.models(providerOf(config()))
 /** Downloads Whisper's model, or Apple's for a language, reporting `onProgress(fraction)`. */
 export async function download({ model, language }: { model?: 'turbo' | 'small'; language?: VoiceLanguage }, onProgress: (fraction: number) => void, signal?: AbortSignal) {
   if (model) return whisper.download(model, (done, total) => onProgress(done / total), signal)
-  if (!helper() || !language || !LOCALES[language]) throw new Error(t('There is nothing to download for that.'))
+  if (!hasHelper() || !language || !LOCALES[language]) throw new Error(t('There is nothing to download for that.'))
   const last = await run(['install', '--locale', LOCALES[language]], (line) => line.progress !== undefined && onProgress(line.progress), { signal }).done
   if (last?.error) throw new Error(last.error)
   await appleStatus()
@@ -182,7 +181,7 @@ export async function download({ model, language }: { model?: 'turbo' | 'small';
 
 /** Asks macOS whether Dispatch may recognise speech; macOS shows its prompt only the first time. */
 export async function authorize() {
-  if (!helper()) return null
+  if (!hasHelper()) return null
   const last = await run(['authorize']).done
   await appleStatus()
   return last?.authorized ?? null
@@ -253,7 +252,7 @@ function phrased({ say, hear, partials }: { say: Say; hear: (audio: Buffer, sign
         // Words already final stay; report the first error and suppress further ones for three seconds.
         failed = true
         say({ error: (error as Error).message })
-        setTimeout(() => (failed = false), 3000)
+        scheduler.after(3000, () => (failed = false))
       }
       const seconds = samples.length / RATE
       if (!warned && Date.now() - started > Math.max(4000, seconds * 2000) && n === current) (warned = true), say({ notice: 'slow' })

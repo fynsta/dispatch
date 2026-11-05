@@ -38,7 +38,7 @@ npx electron-packager . Dispatch \
   --app-bundle-id=com.fynsta.dispatch --icon=assets/Dispatch.icns \
   --protocol=mailto --protocol-name='Mail link' \
   --protocol=dispatch --protocol-name='Dispatch link' \
-  --extra-resource=dist/helper/dispatch-reminders --extra-resource=dist/helper/dispatch-keychain --extra-resource=dist/helper/dispatch-spotlight --extra-resource=dist/helper/dispatch-translate --extra-resource=native/speech/build/dispatch-speech "${whisper[@]}" "${sounds[@]}" "${share[@]}" \
+  --extra-resource=dist/helper/dispatch-reminders --extra-resource=dist/helper/dispatch-keychain --extra-resource=dist/helper/dispatch-spotlight --extra-resource=dist/helper/dispatch-translate --extra-resource=dist/helper/dispatch-speech "${whisper[@]}" "${sounds[@]}" "${share[@]}" \
   --extend-info=assets/Info.plist \
   --ignore='^/(?!(main\.ts|desktop|package\.json|server|dist|node_modules|assets)($|/))' --ignore='^/dist/(?!ui($|/))' \
   --ignore='^/assets/(?!Tray[^/]*Template[^/]*\.png$)' \

@@ -18,13 +18,13 @@ export function helper(name: string, variable: string, words: () => HelperWords,
   /** Whether the helper is here: on a Mac with it installed, or a stand-in is set. */
   const available = () => (process.env[variable] ? process.env[variable] !== 'none' : process.platform === 'darwin' && existsSync(path()))
 
-  /** Starts the helper for `command`. A TypeScript stand-in runs through Node because Windows can't run a script by its shebang. */
-  function launch(command: string, options: SpawnOptions) {
+  /** Starts the helper with `args`, its command first. A TypeScript stand-in runs through Node because Windows can't run a script by its shebang. */
+  function launch(args: string[], options: SpawnOptions) {
     const at = path()
-    if (!at.endsWith('.ts')) return spawn(at, [command], options) as ChildProcessWithoutNullStreams
+    if (!at.endsWith('.ts')) return spawn(at, args, options) as ChildProcessWithoutNullStreams
     // Only tests and demos get here; the packaged app runs the compiled helper, so its RunAsNode fuse can stay off
     // (scripts/harden-mac.sh).
-    return spawn(process.execPath, [at, command], { ...options, env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' } }) as ChildProcessWithoutNullStreams
+    return spawn(process.execPath, [at, ...args], { ...options, env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' } }) as ChildProcessWithoutNullStreams
   }
 
   /** Runs the helper for `command` with `given` on stdin, for at most `wait` ms; resolves with its answer or rejects with its error and `code`. */
@@ -32,7 +32,7 @@ export function helper(name: string, variable: string, words: () => HelperWords,
     return new Promise((resolve, reject) => {
       let child: ChildProcessWithoutNullStreams
       try {
-        child = launch(command, { stdio: ['pipe', 'pipe', 'pipe'], timeout: wait })
+        child = launch([command], { stdio: ['pipe', 'pipe', 'pipe'], timeout: wait })
       } catch (error) {
         return reject(new Error(words().unreachable((error as Error).message)))
       }

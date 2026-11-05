@@ -120,7 +120,7 @@ export async function remove(_account: TaskAccount, _list: ListRow, task: Source
 export function watch(onChange: () => void) {
   let child: ChildProcessWithoutNullStreams
   try {
-    child = launch('watch', { stdio: ['pipe', 'pipe', 'ignore'] })
+    child = launch(['watch'], { stdio: ['pipe', 'pipe', 'ignore'] })
   } catch {
     return () => {}
   }
