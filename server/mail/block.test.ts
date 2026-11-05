@@ -3,6 +3,7 @@ import { resetData } from '../../test/platform.ts'
 import { removeAccount, saveAccount } from '../accounts/accounts.ts'
 import { settings, updateSettings } from '../settings.ts'
 import { onWrite, reset, settled } from '../contacts/writing.ts'
+import { waiting } from '../contacts/db.ts'
 import { block, check, unblock } from './block.ts'
 
 // Each account's host keeps its filters: here a list per account, the shared filter for blocked senders as { id, senders }
@@ -94,7 +95,7 @@ describe('blocking someone', () => {
     letGo()
     await settled()
     expect(hosts.rules[work.id]).toEqual([{ id: 'b1', senders: ['spam@pushy.example'] }])
-    expect(settings().peopleWaiting).toEqual([])
+    expect(waiting.all()).toEqual([])
   })
 
   it('says which account would not take the filter, and stays blocked in the others', async () => {
@@ -109,7 +110,7 @@ describe('blocking someone', () => {
     hosts.away.add(home.id)
     await done(block('a@pushy.example'))
     await done(block('b@pushy.example'))
-    expect(settings().peopleWaiting).toHaveLength(1)
+    expect(waiting.all()).toHaveLength(1)
     hosts.away.clear()
     const { resume } = await import('../contacts/writing.ts')
     resume()
@@ -122,7 +123,7 @@ describe('blocking someone', () => {
     await done(block('spam@pushy.example'))
     expect(hosts.rules[work.id]).toEqual([{ id: 'b1', senders: ['spam@pushy.example'] }])
     expect(notices).toEqual(['me@home.example can’t be reached. Dispatch makes your change once it can.'])
-    expect(settings().peopleWaiting).toHaveLength(1)
+    expect(waiting.all()).toHaveLength(1)
     // As at the next start, or a minute later.
     hosts.away.clear()
     const { resume } = await import('../contacts/writing.ts')
@@ -137,7 +138,7 @@ describe('blocking someone', () => {
     reach.wentDown(home.id)
     hosts.away.add(home.id)
     await done(block('spam@pushy.example'))
-    expect(settings().peopleWaiting).toHaveLength(1)
+    expect(waiting.all()).toHaveLength(1)
     hosts.away.clear()
     reach.cameBack(home.id)
     const { resume } = await import('../contacts/writing.ts')
@@ -160,7 +161,7 @@ describe('blocking someone', () => {
     await settled()
     expect(hosts.rules[work.id]).toEqual([])
     expect(hosts.rules[home.id] ?? []).toEqual([])
-    expect(settings().peopleWaiting).toEqual([])
+    expect(waiting.all()).toEqual([])
   })
 
   it('takes away a filter made as it was unblocked, while the block was being done', async () => {
@@ -174,7 +175,7 @@ describe('blocking someone', () => {
     await settled()
     expect(hosts.rules[work.id]).toEqual([])
     expect(hosts.rules[home.id]).toEqual([])
-    expect(settings().peopleWaiting).toEqual([])
+    expect(waiting.all()).toEqual([])
   })
 
   it('makes no second filter when someone is blocked again', async () => {
@@ -216,7 +217,7 @@ describe('blocks made before blocked senders shared a filter', () => {
     expect(settings().blocked).toEqual({ 'a@pushy.example': [], 'b@pushy.example': [] })
     // Once done, the next start has nothing to do.
     check()
-    expect(settings().peopleWaiting).toEqual([])
+    expect(waiting.all()).toEqual([])
   })
 
   it('go with someone unblocked, even before the start brought the rest over', async () => {
@@ -235,23 +236,6 @@ describe('blocks made before blocked senders shared a filter', () => {
     expect(hosts.rules[home.id]).toEqual([{ id: 'old3' }, { id: 'b2', senders: ['a@pushy.example', 'b@pushy.example'] }])
     expect(settings().blocked['a@pushy.example']).toEqual([])
     expect(notices).toEqual([])
-  })
-
-  it('that waited when Dispatch quit are done the new way', async () => {
-    hosts.rules[work.id] = [{ id: 'old1' }]
-    updateSettings({
-      blocked: { 'b@pushy.example': [] },
-      peopleWaiting: [
-        { id: 'w1', kind: 'unblock', line: 'block a@pushy.example', address: 'a@pushy.example', entries: [{ accountId: work.id, id: 'old1' }] },
-        { id: 'w2', kind: 'block', line: 'block b@pushy.example', address: 'b@pushy.example' },
-      ],
-    })
-    const { resume } = await import('../contacts/writing.ts')
-    resume()
-    await settled()
-    expect(hosts.rules[work.id]).toEqual([{ id: 'b1', senders: ['b@pushy.example'] }])
-    expect(hosts.rules[home.id]).toEqual([{ id: 'b2', senders: ['b@pushy.example'] }])
-    expect(settings().peopleWaiting).toEqual([])
   })
 
   it('reach an account added since someone was blocked, at the start', async () => {

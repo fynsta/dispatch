@@ -98,9 +98,12 @@ Server and UI have a folder per area, under `server/` and `ui/src/`:
   window's count of Today shares), and `syncing.ts` does what waits
   and fetches, when due or at once.
 - `contacts/` (server), `people/` (UI): address books, CardDAV, LDAP, the person panel, groups; `writing.ts` queues
-  blocking, saving, editing and groups for their accounts, behind what the windows show at once. `person.ts` says who
-  someone is and whom you owe an answer; `save-contact.ts` writes contacts and Google's labels, `vcard.ts` CardDAV's
-  cards. `zones.ts` is where someone seems to be, the best guess from what Dispatch learns of them (`learnt-zones.ts` keeps what Exchange and invitations say), for their time in the event editor and the person panel. `details.ts` is what a contact holds besides (phone numbers, postal addresses, birthday, websites, a note) and
+  blocking, saving, editing and groups for their accounts, behind what the windows show at once, in contacts.db
+  (`db.ts`). `sources.ts` is where an account's contacts come from and go to, by its kind: Google's People API
+  (`google.ts`) or Outlook through Graph (`outlook.ts`). `pictures.ts` gathers from them and the address books
+  (`addressbooks.ts`) someone's picture and profile and the contacts saved, keeping what they read with `kept.ts`.
+  `person.ts` says who someone is and whom you owe an answer; `save-contact.ts` writes contacts and Google's labels,
+  `vcard.ts` CardDAV's cards. `zones.ts` is where someone seems to be, the best guess from what Dispatch learns of them (`learnt-zones.ts` keeps what Exchange and invitations say), for their time in the event editor and the person panel. `details.ts` is what a contact holds besides (phone numbers, postal addresses, birthday, websites, a note) and
   its rules, for the server and the UI alike; `contactfields.ts` reads and writes them as Google and Outlook keep them,
   and `changes.ts` asks Google and Graph only what changed in an account's contacts since they were read (CardDAV's
   sync-collection is `dav.ts`'s).

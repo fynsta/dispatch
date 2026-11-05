@@ -1,16 +1,14 @@
 /*
  * Queued writes to people (see COPY-FIRST.md): blocking and unblocking, Save to contacts and contact groups. The windows
  * show the change immediately, from settings (who is blocked) or from queued actions laid over the address books
- * (`waitingOf`). The provider write waits in settings' `peopleWaiting` and runs right after the answer, in order on each
- * line: an address's blocks, or an account's or address book's contacts. Each kind's work is registered by its own module
+ * (`waitingOf`). The provider write waits in contacts.db (db.ts) and runs right after the answer, in order on each line:
+ * an address's blocks, or an account's or address book's contacts. Each kind's work is registered by its own module
  * with `doer`: block.ts, save-contact.ts, groups.ts.
  */
-import { randomUUID } from 'node:crypto'
-import { settings, updateSettings } from '../settings.ts'
 import { isDown } from '../reach.ts'
 import { queue, standIn, standIns, standsIn } from '../queue.ts'
-import * as scheduler from '../scheduler.ts'
 import { phrase } from '../words.ts'
+import * as db from './db.ts'
 import type { Broadcast } from '../events.js'
 
 // Window notifications and notices, supplied by the server's index (see onWrite).
@@ -28,7 +26,7 @@ export const say = (text: string, alert = false) => hooks.notice(text, alert)
 /** A write waiting for the provider; its `kind`'s doer reads the other fields, which `wait` stored. */
 export type NewAction = { kind: string; line: string; made?: string | null; [field: string]: any }
 
-export type Action = NewAction & { id: string }
+export type Action = NewAction & { id: number }
 export type Doer<A> = { run: (action: A) => Promise<unknown>; refused: (action: A, error: Error) => unknown; where: (action: A) => string | null | undefined }
 
 // `run` resolves to the id of what it created, for actions with a stand-in (`made`); `where` names the place in notices.
@@ -43,46 +41,44 @@ const ids = standIns()
 /** The real id for `id`: the created one's when `id` was a stand-in that has since been made. */
 export const current = ids.current
 
-const waiting = (): Action[] => settings().peopleWaiting ?? []
-const keep = (list: Action[]) => updateSettings({ peopleWaiting: list })
+const withId = ({ seq, action }: { seq: number; action: NewAction }): Action => ({ ...action, id: seq })
+const waiting = () => db.waiting.all().map(withId)
 
 /** The waiting actions of `kind`, which the windows' data shows as already done. */
 export const waitingOf = (kind: string) => waiting().filter((a) => a.kind === kind)
 
-/** Queues `action` on its line, after what already waits there, and starts the line. */
+/** Queues `action` on its line, after what already waits there, and starts the line; one held back by `after` (a timestamp) holds back the line until then. */
 export function wait(action: NewAction) {
-  const id = randomUUID()
-  keep([...waiting(), { id, ...action }])
+  db.add(action)
   lines.soon(action.line)
-  startOnceDue(action)
-  return id
-}
-
-/** Starts the line once an action held back by `after` (a timestamp) is due; actions behind it keep waiting. */
-function startOnceDue({ after, line }: NewAction) {
-  if (after > Date.now()) scheduler.after(after - Date.now() + 20, () => lines.soon(line))
 }
 
 /** Cancels waiting actions matching `which`, except one already running. Returns the cancelled ones. */
 export function callOff(which: (action: Action) => boolean) {
   const off = waiting().filter((a) => which(a) && lines.doing(a.line) !== a.id)
-  if (off.length) keep(waiting().filter((a) => !off.some((o) => o.id === a.id)))
+  for (const { id } of off) db.waiting.drop(id)
   return off
 }
 
 /** Replaces every waiting action with what `change` returns; a running one re-reads it when it next may run. */
-export const rewrite = (change: (action: Action) => Action) => keep(waiting().map(change))
+export function rewrite(change: (action: Action) => Action) {
+  for (const action of waiting()) {
+    const { id, ...changed } = change(action)
+    db.waiting.set(action.id, changed)
+  }
+}
 
-export type Entry = { id: string; action: Action }
+export type Entry = { id: number; action: Action }
 
 const lines = queue({
   name: 'people',
   next: (line: string) => {
-    const action = waiting().find((a) => a.line === line)
-    return action && !(action.after > Date.now()) ? { id: action.id, action } : null
+    const first = db.waiting.first(line)
+    return first ? { id: first.seq, action: withId(first) } : null
   },
-  lines: () => waiting().map((a) => a.line),
-  drop: (id: string) => keep(waiting().filter((a) => a.id !== id)),
+  heldUntil: ({ action }: Entry) => action.after,
+  lines: db.waiting.lines,
+  drop: db.waiting.drop,
   apply: ({ action }: Entry) => doers[action.kind].run(action),
   did({ action }: Entry, made: string | undefined) {
     if (action.made && made) ids.renamed(action.made, made)
@@ -100,16 +96,14 @@ const lines = queue({
 })
 
 /** Runs what was still waiting when Dispatch last quit or couldn't be reached. */
-export function resume() {
-  lines.resume()
-  for (const action of waiting()) startOnceDue(action)
-}
+export const resume = lines.resume
 
 /** For tests: resolves once everything that is waiting and can run has run. */
 export const settled = lines.settled
 
-/** For tests: clears stand-ins and the down lines. */
+/** For tests: clears stand-ins and the down lines, and closes contacts.db, as each test begins with a data folder of its own. */
 export function reset() {
   ids.forget()
   lines.reset()
+  db.close()
 }

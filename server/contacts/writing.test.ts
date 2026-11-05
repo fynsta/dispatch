@@ -3,7 +3,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { resetData } from '../../test/platform.ts'
 import { saveAccount } from '../accounts/accounts.ts'
-import { settings, updateSettings } from '../settings.ts'
+import { add, waiting } from './db.ts'
 import { changeGroup, changeLabel, contactGroups, newGroup } from './groups.ts'
 import { onWrite, reset, resume, settled, standsIn } from './writing.ts'
 
@@ -77,7 +77,7 @@ describe('contact groups', () => {
     await settled()
     expect(google.labels).toMatchObject([{ id: 'contactGroups/1', name: 'Book club', members: [{ address: 'ben@x.de' }] }])
     expect(await shown()).toEqual([{ name: 'Book club', members: ['ben@x.de'] }])
-    expect(settings().peopleWaiting).toEqual([])
+    expect(waiting.all()).toEqual([])
     // Asked by the stand-in still, as a window that had it would, the group made is changed.
     changeGroup({ account: me.id }, id, { remove: 'ben@x.de' })
     await settled()
@@ -122,19 +122,15 @@ describe('contact groups', () => {
     await settled()
     expect(await shown()).toEqual([])
     expect(notices).toEqual(['Could not make the group Club in me@gmail.com: Label name exists.'])
-    expect(settings().peopleWaiting).toEqual([])
+    expect(waiting.all()).toEqual([])
   })
 
   it('are made once Dispatch starts again, where it quit while they waited', async () => {
-    // As settings were left by a Dispatch that quit with them waiting.
+    // As contacts.db was left by a Dispatch that quit with them waiting.
     const made = 'waiting:1'
     const line = `contacts account ${me.id}`
-    updateSettings({
-      peopleWaiting: [
-        { id: 'a', kind: 'group', line, place: { account: me.id }, name: 'Club', made },
-        { id: 'b', kind: 'members', line, place: { account: me.id }, group: made, add: { address: 'ben@x.de', name: 'Ben' } },
-      ],
-    })
+    add({ kind: 'group', line, place: { account: me.id }, name: 'Club', made })
+    add({ kind: 'members', line, place: { account: me.id }, group: made, add: { address: 'ben@x.de', name: 'Ben' } })
     expect(await shown()).toEqual([{ name: 'Club', members: ['ben@x.de'] }])
     resume()
     await settled()
@@ -146,6 +142,6 @@ describe('contact groups', () => {
     expect(() => changeGroup({ account: me.id }, 'contactGroups/1', { add: { address: 'nobody' } })).toThrow('That isn’t an address.')
     const outlook = saveAccount({ kind: 'microsoft', name: '', email: 'me@work.org', username: 'me@work.org', imap: {}, smtp: {} })
     expect(() => newGroup({ account: outlook.id }, 'Team')).toThrow('Only Google accounts and CardDAV address books')
-    expect(settings().peopleWaiting ?? []).toEqual([])
+    expect(waiting.all()).toEqual([])
   })
 })

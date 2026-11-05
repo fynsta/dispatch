@@ -67,7 +67,7 @@ Every area does what waits through [queue.js](../server/queue.ts), so the rules 
 can't be reached stops, says so once and once it is back, and is tried again 30 seconds later as well as when its area
 asks (a sync, a round of fetches); a server that can't do it just now is asked again up to ten times; refusals are said
 together, once a run ends (people's each by its own, as each says what it lost); a run asked for while one goes is that run. Each area keeps what waits beside its copy
-(`outbox.json`, the `waiting` tables, settings' `peopleWaiting`) and gives the queue how to do one, put back one refused,
+(`outbox.json`, the `waiting` tables) and gives the queue how to do one, put back one refused,
 and what to do once a run ends. The stand-ins' IDs (`standIn`, `standIns`) are the queue's too.
 
 ### Undo
@@ -202,8 +202,8 @@ from the address books.
 
 **Built**, in October 2026, in [contacts/writing.js](../server/contacts/writing.ts), as above, with these differences:
 
-- What waits is kept on disk, as the other areas' queues are, in settings' `peopleWaiting`, rather than in memory: each
-  action on a line of its own place (an account's blocks, an account's or an address book's contacts and groups), so a
+- What waits is kept on disk, as the other areas' queues are, in contacts.db's `waiting` table, rather than in memory:
+  each action on a line of its own place (an account's blocks, an account's or an address book's contacts and groups), so a
   block in many accounts doesn't hold up a save. Each kind's work is registered by its module: `block.ts`,
   `save-contact.ts`, `groups.ts`.
 - Blocked senders share one filter per account ("Blocked in Dispatch" in Outlook; Gmail takes 50 addresses a filter,

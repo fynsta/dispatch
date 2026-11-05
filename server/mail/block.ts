@@ -118,8 +118,3 @@ doer('blocked', {
   },
   refused: (action: Action, error: Error) => say(t('{account} would not change its filters for blocked senders: {error}', { account: getAccount(action.accountId).email, error: error.message }), true),
 })
-
-// Queued actions saved by older versions (before filters were shared); handled by the shared-filter update.
-export type Before = { address: string; entries?: Old[] }
-doer('block', { where: (action: Before) => action.address, run: async () => update(), refused: () => {} })
-doer('unblock', { where: (action: Before) => action.address, run: async (action: Before) => update(action.entries), refused: () => {} })

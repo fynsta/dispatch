@@ -32,6 +32,7 @@ export type Ran<E extends Entry> = { done: (E & { result: unknown })[]; refused:
 export type Area<E extends Entry, R> = {
   name: string
   next(line: string): E | null | undefined
+  heldUntil?(entry: E): number | null | undefined
   lines(): string[]
   drop(id: E['id']): unknown
   apply(entry: E, run: R | undefined): unknown
@@ -51,7 +52,8 @@ export type Area<E extends Entry, R> = {
  * Creates a queue for an area. The area provides:
  * - `name`, for the log;
  * - `next(line)`: the first pending entry { id, action, … } on a line, read anew each time; `lines()`: the lines with
- *   pending entries; `drop(id)`: removes an entry;
+ *   pending entries; `drop(id)`: removes an entry; `heldUntil(entry)`: a time before which it, and the line behind it,
+ *   waits, as for Undo;
  * - `apply(entry, run)`: applies it at the server and resolves to whatever the area needs afterwards; `did(entry,
  *   result)`: called right after it is done and dropped; `refuse(entry, error, run)`: called when the server refused it
  *   and it is dropped, to restore the copy and drop dependent entries;
@@ -69,7 +71,7 @@ export function queue<E extends Entry, R>(area: Area<E, R>) {
   const stopped: Set<string> = new Set() // lines whose last run stopped early, until the next run
   const doing: Map<string, E['id']> = new Map() // line → ID of the entry being applied
   const tried: Map<E['id'], number> = new Map() // entry ID → times the server couldn't do it just now
-  const retries: Map<string, scheduler.Loop> = new Map() // line → its pending retry
+  const retries: Map<string, { retry: scheduler.Loop; at: number }> = new Map() // line → its pending retry, due at `at`
   const named: Map<string, string | null | undefined> = new Map() // line → owner named when it went down, reused when it is back
   const downs: Set<string> = new Set()
   const reach: Reach = area.reach ?? { isDown: (line) => downs.has(line), wentDown: (line) => downs.add(line), cameBack: (line) => downs.delete(line) }
@@ -84,12 +86,21 @@ export function queue<E extends Entry, R>(area: Area<E, R>) {
     const run = work(line).finally(() => {
       running.delete(line)
       // Entries added while the run ended are processed now, unless the line stopped.
-      if (!stopped.has(line) && next(line)) start(line)
+      if (!stopped.has(line) && ready(line)) start(line)
     })
     running.set(line, run)
     // Callers that don't await the run learn of failures from its notices and the log.
     run.catch((error) => log.warn(`${name}: could not do what waited`, { line, error }))
     return run
+  }
+
+  /** The line's first entry if it may go now; one held back starts the line again once it may. */
+  function ready(line: string) {
+    const entry = next(line)
+    const until = entry && area.heldUntil?.(entry)
+    if (!until || until <= Date.now()) return entry
+    later(line, until - Date.now())
+    return null
   }
 
   /** Starts `line` in the background, or leaves it for the next retry when its server is unreachable. */
@@ -115,7 +126,7 @@ export function queue<E extends Entry, R>(area: Area<E, R>) {
       } else throw (stopped.add(line), error)
     }
     try {
-      for (let entry; !stop && (entry = next(line)); ) {
+      for (let entry; !stop && (entry = ready(line)); ) {
         doing.set(line, entry.id)
         try {
           const result = await apply(entry, run)
@@ -174,12 +185,17 @@ export function queue<E extends Entry, R>(area: Area<E, R>) {
     return { why: 'down', error: (error as Error) }
   }
 
-  function later(line: string) {
-    if (retries.get(line)?.running) return
-    retries.set(line, scheduler.after(area.retry ?? RETRY, () => {
+  /** Tries `line` again in `wait` milliseconds, unless it is to be tried sooner already. */
+  function later(line: string, wait = area.retry ?? RETRY) {
+    const at = Date.now() + wait
+    const set = retries.get(line)
+    if (set?.retry.running && set.at <= at) return
+    set?.retry.stop()
+    const retry = scheduler.after(wait, () => {
       retries.delete(line)
       if (next(line)) start(line)
-    }))
+    })
+    retries.set(line, { retry, at })
   }
 
   return {
@@ -203,7 +219,7 @@ export function queue<E extends Entry, R>(area: Area<E, R>) {
     },
     /** For tests: clears down lines, retry counts and retries. */
     reset() {
-      for (const retry of retries.values()) retry.stop()
+      for (const { retry } of retries.values()) retry.stop()
       retries.clear()
       tried.clear()
       named.clear()
@@ -229,12 +245,13 @@ export function hookable<H extends object>(defaults: H) {
 
 /**
  * The table of what waits in an area's store, `waiting`, by `seq`, the column of the `line` it waits on, and its `action`
- * as JSON: `of(line)`, what waits on a line in order, and its `first`; `has(line)`; `lines()`, those something waits on,
- * by what waited longest; `set(seq, action)` and `drop(seq)`.
+ * as JSON: `all()`, everything that waits, in order; `of(line)`, what waits on a line in order, and its `first`;
+ * `has(line)`; `lines()`, those something waits on, by what waited longest; `set(seq, action)` and `drop(seq)`.
  */
 export function waitingTable<A, Row extends { seq: number; action: string }>(data: () => DatabaseSync, line: string) {
   const parsed = (row: Row) => ({ ...row, action: JSON.parse(row.action) as A })
   return {
+    all: () => (data().prepare('SELECT * FROM waiting ORDER BY seq').all() as Row[]).map(parsed),
     of: (value: string) => (data().prepare(`SELECT * FROM waiting WHERE ${line} = ? ORDER BY seq`).all(value) as Row[]).map(parsed),
     first(value: string) {
       const row = data().prepare(`SELECT * FROM waiting WHERE ${line} = ? ORDER BY seq LIMIT 1`).get(value) as Row | undefined

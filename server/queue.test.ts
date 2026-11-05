@@ -146,6 +146,24 @@ describe('a server that can’t be reached', () => {
     }
   })
 
+  it('waits for one held back, with what is behind it, and goes by itself once it may', async () => {
+    vi.useFakeTimers()
+    try {
+      const order = []
+      made = make({ server: async (action) => order.push(action.what), heldUntil: ({ action }) => action.until })
+      made.wait('a', 'held')
+      made.waiting()[0].action.until = Date.now() + 5_000
+      made.wait('a', 'behind')
+      await made.q.start('a')
+      expect(order).toEqual([])
+      await vi.advanceTimersByTimeAsync(5_000)
+      await made.q.settled()
+      expect(order).toEqual(['held', 'behind'])
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('found so before the first, stops it in `begin`', async () => {
     made = make({ begin: async () => {
       throw unreachable()
