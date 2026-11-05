@@ -98,8 +98,9 @@ doesn't name it again: "Block", not "Block Anna".
 
 ## Git
 
-- A commit's first line is a short header, a few words on what changed (`A blanked reply is no draft`); the whole of it,
-  what the user sees and why, goes in the message's body below a blank line.
+- A commit's first line is a short header in the imperative, a few words saying what the commit does (`Add send later`,
+  `Fix saving a blanked reply as a draft`, `Move the outbox into mail.db`), not how things stand after it; the whole of
+  it, what the user sees and why, goes in the message's body below a blank line.
 - No merge commits. Bring a branch up to date by rebasing it onto `main`, and land it on `main` as a fast-forward, so history stays one straight line.
 - Once the user agrees to land a branch, finish in one go, without asking between the steps: rebase it onto `main`, fast-forward `main`, push `main`, then remove the worktree and delete the branch.
 
