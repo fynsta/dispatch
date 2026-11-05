@@ -27,7 +27,8 @@ or component by name. A new area or a folder that moves updates this map in the 
   but `api.ts`, `styles` and `locales`. Triage (`useTriage.ts`) acts on conversations, with Gmail's labels in
   `useLabels.ts` and dragging them in `useMailDrag.ts`; what may be done to a conversation and what the list shows of it
   (a draft, an answer, muted) is `mail/threadFacts.ts`, which holds no state. The hooks read what they share from the providers `data.tsx` (what the server
-  keeps), `screen.tsx` (overlay, undo), `view.tsx` (the section shown, view, search) and `listing.tsx` (the list, the conversation read).
+  keeps), `screen.tsx` (overlay, undo), `view.tsx` (the section shown, view, search) and `listing.tsx` (the list, the conversation read); `toast.tsx` holds the
+  toast, which only its `ToastLine` reads, so a toast renders nothing else.
   `sections.ts` lists the window's sections, Mail, Calendar, Tasks, People and Feeds, which the rail
   (`components/Rail.tsx`), the keys, the palette, the window links and the key bar go to; `badges.ts` says what each
   shows on the rail, and `sidebars.tsx` which sidebar each has, all made of `components/SideNav.tsx`'s rows, folding folders and groups.

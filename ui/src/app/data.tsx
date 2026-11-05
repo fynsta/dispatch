@@ -22,9 +22,10 @@ import type { Keymap } from '../../../server/keys.ts'
 import { keymapOf } from '../keys'
 import { hideSplash } from '../splash'
 import type { Desktop } from './shared'
+import { useToasting, type Toasting } from './toast'
 
 /*
- * Server data as the window shows it: accounts, folders, counts, settings, queued sends and the toast. Read through
+ * Server data as the window shows it: accounts, folders, counts, settings and queued sends, with the toast's notify. Read through
  * `useData`; each kind has its own `refresh…` to refetch it.
  */
 
@@ -90,10 +91,7 @@ export type Data = Counts & {
   refreshOutbox: () => void
   muted: Muted[]
   refreshMuted: () => void
-  toast: { text: string; undo?: boolean } | null
-  setToast: Dispatch<SetStateAction<{ text: string; undo?: boolean } | null>>
-  notify: (text: string, undo?: boolean, duration?: number) => void
-}
+} & Toasting
 
 const DataContext = createContext<Data | null>(null)
 
@@ -123,11 +121,10 @@ export function DataProvider({ children }: { children: ReactNode }) {
   const [muted, setMuted] = useState<Muted[]>([])
   const [identities, setIdentities] = useState<Record<string, Identity[]>>({})
   const [bodies] = useState(bodyStore)
-  const [toast, setToast] = useState<{ text: string; undo?: boolean } | null>(null)
-  const toastTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
+  const { notify, clearToast } = useToasting()
 
   const keymap = useMemo(() => keymapOf(settings.keys), [settings.keys])
-  const k = (id: string) => keymap[id]?.[0]
+  const k = useCallback((id: string) => keymap[id]?.[0], [keymap])
   // Accounts in the order the user dragged them into in the sidebar; Tab and the palette follow it too.
   const accountOrder = settings.sidebar?.accounts
   const accounts = useMemo(() => unordered && inOrder(unordered, (a) => a.id, accountOrder), [unordered, accountOrder])
@@ -136,24 +133,26 @@ export function DataProvider({ children }: { children: ReactNode }) {
   useLanguage()
   useEffect(() => setLanguage(settings.language), [settings.language])
 
-  const notify = useCallback((text: string, undo = false, duration = 3500) => {
-    setToast({ text, undo })
-    clearTimeout(toastTimer.current)
-    toastTimer.current = setTimeout(() => setToast(null), duration)
-  }, [])
-  useEffect(() => () => clearTimeout(toastTimer.current), [])
-
-  const nameOf = (id?: string) => {
-    const account = accounts?.find((a) => a.id === id)
-    return account ? accountName(account) : ''
-  }
-  const roleOf = (accountId: string, path: string) => folders[accountId]?.find((f) => f.path === path)?.role ?? null
-  const folderLabelOf = (accountId: string, path: string) => {
-    const folder = folders[accountId]?.find((f) => f.path === path)
-    return folder ? folderName(folder) : path
-  }
-  const ownAddresses = [...new Set([...(accounts ?? []).map((a) => a.email), ...Object.values(identities).flat().map((i) => i.email)].map((a) => a.toLowerCase()))]
-  const isOwn = (p: Person) => ownAddresses.includes(p.address?.toLowerCase() ?? '')
+  const nameOf = useCallback(
+    (id?: string) => {
+      const account = accounts?.find((a) => a.id === id)
+      return account ? accountName(account) : ''
+    },
+    [accounts],
+  )
+  const roleOf = useCallback((accountId: string, path: string) => folders[accountId]?.find((f) => f.path === path)?.role ?? null, [folders])
+  const folderLabelOf = useCallback(
+    (accountId: string, path: string) => {
+      const folder = folders[accountId]?.find((f) => f.path === path)
+      return folder ? folderName(folder) : path
+    },
+    [folders],
+  )
+  const ownAddresses = useMemo(
+    () => [...new Set([...(accounts ?? []).map((a) => a.email), ...Object.values(identities).flat().map((i) => i.email)].map((a) => a.toLowerCase()))],
+    [accounts, identities],
+  )
+  const isOwn = useCallback((p: Person) => ownAddresses.includes(p.address?.toLowerCase() ?? ''), [ownAddresses])
 
   const saveSettings = useCallback(
     (changes: Partial<Settings>) => {
@@ -274,11 +273,19 @@ export function DataProvider({ children }: { children: ReactNode }) {
     if (accountIds) refreshIdentities()
   }, [accountIds, sharingIds, refreshIdentities])
 
-  const data: Data = {
-    accounts, setAccounts, refreshAccounts, folders, foldersLoaded, refreshFolders, nameOf, roleOf, folderLabelOf, isOwn, ownAddresses,
-    bodies, settings, settingsLoaded, setSettings, saveSettings, refreshSettings, keymap, k, desktop, setDesktop, identities, refreshIdentities,
-    unread, feedUnread, draftCounts, draftReplies, splitUnread, sharedUnread, refreshUnread, countUnread, setDraftCounts, setDraftReplies,
-    scheduled, keptDrafts, reminders, refreshScheduled, outbox, refreshOutbox, muted, refreshMuted, toast, setToast, notify,
-  }
+  const data: Data = useMemo(
+    () => ({
+      accounts, setAccounts, refreshAccounts, folders, foldersLoaded, refreshFolders, nameOf, roleOf, folderLabelOf, isOwn, ownAddresses,
+      bodies, settings, settingsLoaded, setSettings, saveSettings, refreshSettings, keymap, k, desktop, setDesktop, identities, refreshIdentities,
+      unread, feedUnread, draftCounts, draftReplies, splitUnread, sharedUnread, refreshUnread, countUnread, setDraftCounts, setDraftReplies,
+      scheduled, keptDrafts, reminders, refreshScheduled, outbox, refreshOutbox, muted, refreshMuted, notify, clearToast,
+    }),
+    [
+      accounts, refreshAccounts, folders, foldersLoaded, refreshFolders, nameOf, roleOf, folderLabelOf, isOwn, ownAddresses, bodies, settings,
+      settingsLoaded, saveSettings, refreshSettings, keymap, k, desktop, identities, refreshIdentities, unread, feedUnread, draftCounts,
+      draftReplies, splitUnread, sharedUnread, refreshUnread, countUnread, scheduled, keptDrafts, reminders, refreshScheduled, outbox,
+      refreshOutbox, muted, refreshMuted, notify, clearToast,
+    ],
+  )
   return <DataContext.Provider value={data}>{children}</DataContext.Provider>
 }

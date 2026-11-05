@@ -39,6 +39,7 @@ import { outboxActions } from './app/outbox'
 import { runAction } from './app/actions'
 import { appCommands } from './app/commands'
 import { DataProvider, useData } from './app/data'
+import { ToastProvider } from './app/toast'
 import { ScreenProvider, useScreen, useShared } from './app/screen'
 import { sizeKey, type Trash, type Undo } from './app/shared'
 import { useView, ViewProvider } from './app/view'
@@ -60,26 +61,28 @@ import { useTasks } from './app/useTasks'
 import { useTriage } from './app/useTriage'
 import { windowLinks } from './app/windows'
 import { sectionsOn, showsFeeds, showsPeople, windowTitle } from './app/sections'
-import { appOverlays } from './app/overlays'
-import { appLayout } from './app/layout'
+import { AppOverlays } from './app/overlays'
+import { AppLayout } from './app/layout'
 import type { AppScope } from './app/scope'
 import { settingsActions } from './app/settings'
 import { appNavigation } from './app/navigation'
 import { useServerEvents } from './app/useServerEvents'
 import { useKeyboard } from './app/useKeyboard'
-import { appList } from './app/list'
+import { MailList } from './app/list'
 
 export function App() {
   return (
-    <DataProvider>
-      <ScreenProvider>
-        <ViewProvider>
-          <ListProvider>
-            <Main />
-          </ListProvider>
-        </ViewProvider>
-      </ScreenProvider>
-    </DataProvider>
+    <ToastProvider>
+      <DataProvider>
+        <ScreenProvider>
+          <ViewProvider>
+            <ListProvider>
+              <Main />
+            </ListProvider>
+          </ViewProvider>
+        </ScreenProvider>
+      </DataProvider>
+    </ToastProvider>
   )
 }
 
@@ -695,14 +698,18 @@ function Main() {
       </div>
     )
 
-  const messageList = appList({
-    splits, splitsShown, search, splitShown, splitUnread, inboxView, unread, k, showSplit, splitOff, threads,
-    index, checked, picked, isOwn, accounts, view, tagOf, folderLabelOf, shownLabels, showLabel, inFeeds,
-    feedIcons, viewRole, wakeOf, hasDraft, isDoneless, hasAnswer, hasForward, sizes, openedOut, open, tasks,
-    loading, hasMore, title, searching, found, calendar, people, openEvent, doneWithAll, notify, setOverlay,
-    trashesOfView, folderOps, clickRow, openRowMenu, hovered, fetchAhead, onCheck, dragRows, dragEnd, loadMore,
-    markDone, star, remove,
-  })
+  const messageList = (
+    <MailList
+      {...{
+        splits, splitsShown, search, splitShown, splitUnread, inboxView, unread, k, showSplit, splitOff, threads,
+        index, checked, picked, isOwn, accounts, view, tagOf, folderLabelOf, shownLabels, showLabel, inFeeds,
+        feedIcons, viewRole, wakeOf, hasDraft, isDoneless, hasAnswer, hasForward, sizes, openedOut, open, tasks,
+        loading, hasMore, title, searching, found, calendar, people, openEvent, doneWithAll, notify, setOverlay,
+        trashesOfView, folderOps, clickRow, openRowMenu, hovered, fetchAhead, onCheck, dragRows, dragEnd, loadMore,
+        markDone, star, remove,
+      }}
+    />
+  )
   // The latest values the tour steps read while they are being watched.
   tourState.current = {
     calendars: calendar.calendars.filter((c) => c.writable && !c.hidden).length,
@@ -711,7 +718,6 @@ function Main() {
     search,
     searches: searches.length,
   }
-  const overlays = appOverlays({ ...scope, commands: () => appCommands(scope) })
 
-  return appLayout({ ...scope, messageList, overlays })
+  return <AppLayout {...scope} messageList={messageList} overlays={<AppOverlays {...scope} commands={() => appCommands(scope)} />} />
 }

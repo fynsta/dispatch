@@ -1,8 +1,9 @@
-import { createContext, useCallback, useContext, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from 'react'
+import { createContext, useCallback, useContext, useMemo, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from 'react'
 import { t } from '../i18n'
 import type { Section } from '../settings/Settings'
 import { useData } from './data'
 import type { Overlay, Shared, Undo } from './shared'
+import { useToasting } from './toast'
 
 /*
  * The open dialog, menu or palette (`overlay`) and the undo stack (newest last) that Z pops.
@@ -37,14 +38,14 @@ export function useShared(): Shared {
 }
 
 export function ScreenProvider({ children }: { children: ReactNode }) {
-  const { notify } = useData()
+  const { notify } = useToasting()
   const [overlay, setOverlay] = useState<Overlay>(null)
   const undos = useRef<Undo[]>([])
 
   const openSettings = useCallback<Screen['openSettings']>((section, start) => setOverlay({ name: 'settings', section, start }), [])
   const remember = useCallback((undo: Undo) => void (undos.current = [...undos.current.slice(-19), undo]), [])
   const forget = useCallback((undo: Undo) => void (undos.current = undos.current.filter((u) => u !== undo)), [])
-  async function undoLast() {
+  const undoLast = useCallback(async () => {
     const undo = undos.current.pop()
     if (!undo) return notify(t('Nothing to undo'))
     try {
@@ -52,7 +53,8 @@ export function ScreenProvider({ children }: { children: ReactNode }) {
     } catch (e) {
       notify((e as Error).message)
     }
-  }
+  }, [notify])
+  const screen = useMemo(() => ({ overlay, setOverlay, openSettings, remember, forget, undoLast }), [overlay, openSettings, remember, forget, undoLast])
 
-  return <ScreenContext.Provider value={{ overlay, setOverlay, openSettings, remember, forget, undoLast }}>{children}</ScreenContext.Provider>
+  return <ScreenContext.Provider value={screen}>{children}</ScreenContext.Provider>
 }

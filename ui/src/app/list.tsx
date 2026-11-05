@@ -22,7 +22,7 @@ import { useTriage } from './useTriage'
 import type * as React from 'react'
 
 /** The message list (replacing the reader, or beside/above it), with an inbox's splits as tabs above it; the tabs stay while a split is empty or loading. */
-export function appList(scope: AppListScope) {
+export function MailList(scope: AppListScope) {
   const {
     splits, splitsShown, search, splitShown, splitUnread, inboxView, unread, k, showSplit, splitOff, threads,
     index, checked, picked, isOwn, accounts, view, tagOf, folderLabelOf, shownLabels, showLabel, inFeeds,

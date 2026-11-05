@@ -36,9 +36,10 @@ import { TaskListSettings } from '../tasks/TaskLists'
 import { ClearTrash } from './folders'
 import { aiTour, peopleTour, planningTour, searchTour, triageTour, windowTour, writingTour, yoursTour } from './tours'
 import type { AppScope } from './scope'
+import { ToastLine } from './toast'
 
 /** Everything drawn over the window: tours, palette, sheets, settings, composer, drop hint, toast and menus. */
-export function appOverlays(scope: AppOverlaysScope) {
+export function AppOverlays(scope: AppOverlaysScope) {
   return (
     <>
       {tourOverlay(scope)}
@@ -354,7 +355,7 @@ function writingOverlays(scope: AppOverlaysScope) {
   const { isDoneless, rowMenu, closeRowMenu } = scope.triage
   const { templates, composing, saveTemplate, closed, send, sendLater, closeComposer, openWindow } = scope.composer
   const { importFolder, importInput, importFiles } = scope.files
-  const { settings, desktop, setSettings, identities, toast, setToast } = scope.data
+  const { settings, desktop, setSettings, identities } = scope.data
   const { openSettings, undoLast } = scope.screen
   const { bookable } = booking
   const { accounts, filesOver, kb, isFeed, sendAndDone, bccRequest, setExposed } = scope
@@ -407,16 +408,7 @@ function writingOverlays(scope: AppOverlaysScope) {
           onExposed={setExposed}
         />
       )}
-      {toast && (
-        <div className="toast" role="status">
-          {toast.text}
-          {toast.undo && (
-            <button onClick={() => (setToast(null), undoLast())}>
-              {t('Undo')} {kb('undo')}
-            </button>
-          )}
-        </div>
-      )}
+      <ToastLine undo={undoLast} undoKey={kb('undo')} />
       {rowMenu && <ContextMenu x={rowMenu.x} y={rowMenu.y} items={rowMenu.items} withKeys onClose={closeRowMenu} />}
       {people.personMenu && <ContextMenu x={people.personMenu.x} y={people.personMenu.y} items={people.personCommands(people.personMenu.person, true)} onClose={people.closePersonMenu} />}
       {people.groupMenu && <ContextMenu x={people.groupMenu.x} y={people.groupMenu.y} items={people.groupMenuCommands(people.groupMenu.group)} withKeys onClose={people.closeGroupMenu} />}

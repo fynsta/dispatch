@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useRef, useState, type Dispatch, type ReactNode, type RefObject, type SetStateAction } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type Dispatch, type ReactNode, type RefObject, type SetStateAction } from 'react'
 import type { View } from '../mail/Sidebar'
 import { useData } from './data'
 import { sectionOf, type Apart, type SectionId } from './sections'
@@ -52,10 +52,10 @@ export function ViewProvider({ children }: { children: ReactNode }) {
   // Picking any other view closes the calendar and Tasks.
   useEffect(() => setApart(null), [viewKey])
   const section = sectionOf(apart, view)
-  const closeApart = (which?: Apart) => setApart((shown) => (!which || shown === which ? null : shown))
-  return (
-    <ViewContext.Provider value={{ section, showApart: setApart, closeApart, view, setView, searchText, setSearchText, search, setSearch, viewRole, viewKey, latestView }}>
-      {children}
-    </ViewContext.Provider>
+  const closeApart = useCallback((which?: Apart) => setApart((shown) => (!which || shown === which ? null : shown)), [])
+  const looking = useMemo(
+    () => ({ section, showApart: setApart, closeApart, view, setView, searchText, setSearchText, search, setSearch, viewRole, viewKey, latestView }),
+    [section, closeApart, view, searchText, search, viewRole, viewKey],
   )
+  return <ViewContext.Provider value={looking}>{children}</ViewContext.Provider>
 }

@@ -27,11 +27,10 @@ export function useMailFiles({
   const { openThread, openConversation, latestLoad } = useList()
   /** Reloads the list, keeping the pages below the newest. */
   const reload = () => latestLoad.current('merge')
-  const { notify, bodies, desktop, folders, refreshFolders, setToast } = useData()
+  const { notify, bodies, desktop, folders, refreshFolders, clearToast } = useData()
   const { view } = useView()
   /** Whether the app can save all attachments into one folder it asks for (desktop only). */
   const canSaveAll = desktop.saveAll
-  const clearToast = () => setToast(null)
   async function quickLook(summary: Summary, index: number) {
     try {
       await call('POST /api/quicklook', { account: summary.accountId, folder: summary.folder, uid: summary.uid, index })

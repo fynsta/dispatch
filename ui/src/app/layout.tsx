@@ -33,7 +33,7 @@ import type { AppScope } from './scope'
 import type * as React from 'react'
 
 /** The window layout: rail, sidebar, list with the reader beside or below it (or the calendar, Tasks or People), side panels, sashes, and `overlays` on top. */
-export function appLayout(scope: AppLayoutScope) {
+export function AppLayout(scope: AppLayoutScope) {
   const { keymap } = scope.data
   const { sizeOf, dropping, listWidth, listHeight, overlays } = scope
   // A sidebar that was dragged down to nothing (the rail replaces it) reopens at its default width.

@@ -29,7 +29,7 @@ import { useTasks } from './useTasks'
 import { useTriage } from './useTriage'
 
 /**
- * Everything App passes to `appCommands`, `appOverlays`, `appLayout` and `shortcut`: its hooks' results as returned,
+ * Everything App passes to `appCommands`, `AppOverlays`, `AppLayout` and `shortcut`: its hooks' results as returned,
  * plus values App derives itself. Each builder's own type picks what it reads.
  */
 export type AppScope = {
