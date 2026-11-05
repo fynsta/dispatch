@@ -1,5 +1,5 @@
 import { BellRing, CalendarClock, CaseSensitive, ChevronDown, ChevronUp, CheckCheck, Clock, FileLock, KeyRound, LayoutTemplate, Link2, Lock, LockOpen, MailCheck, MailX, Mic, Paperclip, Quote, ShieldCheck, ShieldOff, Sparkles, SquareArrowOutUpRight, TextCursorInput, TextSearch, Trash2, X } from 'lucide-react'
-import type { ButtonHTMLAttributes, ChangeEvent, DragEvent, KeyboardEvent, ReactNode } from 'react'
+import type { ButtonHTMLAttributes, DragEvent, KeyboardEvent, ReactNode } from 'react'
 import { AllowAccess } from '../settings/Access'
 import { AddressInput } from './AddressInput'
 import { Availability } from '../calendar/Availability'
@@ -23,7 +23,9 @@ import { shown, titled } from '../keys'
 import { QuoteFrame } from './QuoteFrame'
 import type * as React from 'react'
 import type { Match } from './find'
-import type { Asking, Offer, Queued, Typing } from './Composer'
+import type { Queued } from './Composer'
+import type { Offer, Typing } from './snippets'
+import type { Asking } from './usePreSendQuestions'
 import type { Writing } from './useWriteWithAi'
 
 

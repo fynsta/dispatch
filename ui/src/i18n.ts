@@ -74,6 +74,9 @@ export function languageName(tag: string): string {
 /** The locale tag for dates and numbers: the picked language, or undefined to use the system's formats. */
 export const locale = (): string | undefined => (chosen === 'system' ? undefined : current)
 
+/** Items joined as the language lists them: "A, B and C". */
+export const listed = (items: string[]) => new Intl.ListFormat(locale(), { type: 'conjunction' }).format(items)
+
 const subscribe = (listener: () => void) => (listeners.add(listener), () => listeners.delete(listener))
 
 /** The language shown; re-renders the component when it changes. */

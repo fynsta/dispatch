@@ -5,7 +5,7 @@ import { call, type Account, type DuplicateGroup } from '../api'
 import { Avatar } from '../components/Avatar'
 import { Dialog } from '../components/Dialog'
 import { Empty } from '../components/EmptyArt'
-import { locale, t, tn } from '../i18n'
+import { listed, t, tn } from '../i18n'
 import { titled } from '../keys'
 import { AllowAccess } from '../settings/Access'
 import { ContactFacts } from './ContactFacts'
@@ -217,6 +217,6 @@ export function DuplicateContacts({ accounts, version, onMerged, onClose }: {
       g.notes && t('a note'),
       !kept.photo && merging.some((r) => r.photo) && t('a picture'),
     ].filter((p): p is string => Boolean(p))
-    return parts.length ? <span className="muted small">{t('Gains {list}', { list: new Intl.ListFormat(locale(), { type: 'conjunction' }).format(parts) })}</span> : null
+    return parts.length ? <span className="muted small">{t('Gains {list}', { list: listed(parts) })}</span> : null
   }
 }

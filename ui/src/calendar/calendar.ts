@@ -2,7 +2,7 @@ import type { CSSProperties } from 'react'
 import type { Occurrence } from '../../../server/api/calendar.js'
 import { ruleOfParts, ruleParts } from '../../../server/calendar/rrule.ts'
 import { dayKey } from '../../../server/tasks/due.ts'
-import { language, locale, phrase, t, tn } from '../i18n'
+import { language, listed, locale, phrase, t, tn } from '../i18n'
 import { clock, stamp } from '../times'
 
 // Date math and layout for the calendar views. Times are in the local zone; an all-day event's start and end are days
@@ -346,7 +346,6 @@ const NTH: Record<number, string> = {
 }
 
 const weekdayName = (code: string) => new Intl.DateTimeFormat(locale(), { weekday: 'long' }).format(new Date(2026, 10, 1 + CODES.indexOf(code)))
-const listed = (names: string[]) => new Intl.ListFormat(locale(), { type: 'conjunction' }).format(names)
 
 /** A day of the month as an ordinal: "15th", "15." in German, or "last day" for -1. */
 function dayOfMonth(n: number) {

@@ -106,5 +106,21 @@ export function useWriteWithAi({ ai, draft, setDraft, signatures, body, caret, n
     body.current?.focus()
   }
 
-  return { writing, setWriting, running, writeError, setWriteError, unwrite, ownEnd, openWriting, write, closeWriting }
+  /** Has AI tidy up the text in `given`'s range, such as just dictated text. */
+  function tidyUp(given: Writing) {
+    setWriteError(null)
+    setWriting(given)
+    write('', given, true)
+  }
+
+  /** ⌘Z right after AI wrote: restores the previous text, while the text is still as AI left it. */
+  function undoWriting() {
+    if (unwrite.current?.after !== draft.text) return false
+    const { before } = unwrite.current
+    unwrite.current = null
+    setDraft((d) => ({ ...d, text: before }))
+    return true
+  }
+
+  return { writing, running, writeError, ownEnd, openWriting, write, closeWriting, tidyUp, undoWriting }
 }

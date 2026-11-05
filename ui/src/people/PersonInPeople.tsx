@@ -2,7 +2,7 @@ import { Bookmark, Hash, Plus, RefreshCw } from 'lucide-react'
 import type { CSSProperties } from 'react'
 import { msOf, whenOf, type Occurrence } from '../calendar/calendar'
 import type { CalendarInfo, ContactGroup, PersonInfo } from '../api'
-import { locale, t } from '../i18n'
+import { listed, locale, t } from '../i18n'
 
 /** What People's panel adds above the conversations compared with the reader's person panel: meetings (upcoming and past) and a card to save the person if unsaved. */
 export function PersonInPeople({ info, calendars, onEvent, onSave }: {
@@ -92,7 +92,7 @@ function SavedIn({ info, onStopSyncing }: { info: PersonInfo; onStopSyncing?: ()
     <p className="person-saved-in muted small">
       <Icon size={12} />
       <span>
-        {t('Saved in {place}', { place: new Intl.ListFormat(locale(), { type: 'conjunction' }).format(places) })}
+        {t('Saved in {place}', { place: listed(places) })}
         {synced && onStopSyncing && (
           <button className="link" onClick={onStopSyncing}>
             {t('Stop syncing')}

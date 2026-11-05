@@ -1,19 +1,23 @@
+import { useState } from 'react'
 import { fold } from '../../../server/fold.ts'
-import { call, type Draft, type Saved, type Snippet, type Template, type TemplateInfo } from '../api'
-import { useDictation } from '../voice/Dictation'
+import { call, type Draft, type Snippet, type Template, type TemplateInfo } from '../api'
 import { signatureOf, swapSignature, withFirstName } from './drafts'
 import type { RichText } from './Editor'
 import { t } from '../i18n'
-import type { Edit } from './rich'
+import { stepOf, stepped } from '../listKeys'
 import type * as React from 'react'
-import type { Offer, Typing } from './Composer'
+
+/** A `;` plus the start of a snippet's or template's name typed in the body, from `start` to the caret at `end`. */
+export type Typing = { start: number; end: number; name: string }
+export type Offer = { snippet: Snippet } | { template: TemplateInfo }
 
 /** Snippets and templates: typing `;` and the start of a name at the start of a word offers matching ones. */
-export function composerSnippets(scope: ComposerSnippetsScope) {
-  const {
-    typing, snippets, templates, setTyping, setChoice, draft, setDraft, d, caret, setError, latest, setCopies,
-    onSaveTemplate, setNaming, body, saved, signatures, setStatus
-  } = scope
+export function useSnippets(scope: SnippetsScope) {
+  const { snippets, templates, draft, setDraft, caret, setError, latest, showCopies, onSaveTemplate, body, signatures, setStatus } = scope
+  const [typing, setTyping] = useState<Typing | null>(null)
+  const [choice, setChoice] = useState(0)
+  // The template name being typed in Save as template; null when that prompt is closed.
+  const [naming, setNaming] = useState<string | null>(null)
   const offersFor = (typed: Typing | null): Offer[] => {
     const startsWith = (name: string) => typed && fold(name).startsWith(fold(typed.name))
     return typed
@@ -56,7 +60,7 @@ export function composerSnippets(scope: ComposerSnippetsScope) {
     }
     const to = latest.current.to || template.to
     const text = to ? withFirstName(template.text, to) : template.text
-    if (template.cc || template.bcc) setCopies(true)
+    if (template.cc || template.bcc) showCopies()
     setDraft((d) => ({
       ...d,
       to: d.to || template.to,
@@ -83,33 +87,33 @@ export function composerSnippets(scope: ComposerSnippetsScope) {
     }
   }
 
-  /** Applies an edit through the editor so ⌘Z undoes it. */
-  function apply(edit: Edit) {
-    const area = body.current
-    if (!area) return
-    area.focus()
-    area.apply(edit)
+  /** Keys while offers show: arrows pick one, ↵ or ⇥ inserts it, Esc hides them. Re-reads the typed `;name`, as fast typing can outrun the rendered offers. */
+  function onOfferKey(e: globalThis.KeyboardEvent, area: RichText) {
+    const now = typedIn(area)
+    const offers = offersFor(now)
+    if (!offers.length || e.metaKey || e.ctrlKey) return
+    if (stepOf(e)) setChoice((i) => stepped(i, stepOf(e), offers.length, { wrap: true }))
+    else if (e.key === 'Enter' || e.key === 'Tab') insert(offers[now?.name === typing?.name ? choice : 0] ?? offers[0], now)
+    else if (e.key === 'Escape') setTyping(null)
+    else return
+    e.preventDefault()
+    e.stopPropagation()
   }
-  return { offered, offersFor, typedIn, notice, insert, saveTemplate, apply }
+
+  return { typing, setTyping, choice, setChoice, naming, setNaming, offered, notice, insert, saveTemplate, onOfferKey }
 }
 
-export type ComposerSnippetsScope = {
-  typing: Typing | null
+type SnippetsScope = {
   snippets: Snippet[]
   templates: TemplateInfo[]
-  setTyping: React.Dispatch<React.SetStateAction<Typing | null>>
-  setChoice: React.Dispatch<React.SetStateAction<number>>
   draft: Draft
   setDraft: React.Dispatch<React.SetStateAction<Draft>>
-  d: ReturnType<typeof useDictation>
   caret: React.RefObject<[number, number] | null>
-  setError: React.Dispatch<React.SetStateAction<string>>
+  setError: (error: string) => void
   latest: React.RefObject<Draft>
-  setCopies: React.Dispatch<React.SetStateAction<boolean>>
+  showCopies: () => void
   onSaveTemplate: ((name: string, draft: Draft) => Promise<void>) | undefined
-  setNaming: React.Dispatch<React.SetStateAction<string | null>>
   body: React.RefObject<RichText | null>
-  saved: React.RefObject<Saved | undefined>
   signatures: Record<string, string>
-  setStatus: React.Dispatch<React.SetStateAction<string>>
+  setStatus: (status: string) => void
 }

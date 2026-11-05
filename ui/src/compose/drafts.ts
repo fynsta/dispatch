@@ -64,6 +64,9 @@ export const addressesIn = (line: string) => recipients(line).map(addressIn)
 /** Whether an entry is a bare address or a name with an <address>. */
 export const isRecipient = (entry: string) => isAddress(addressIn(entry))
 
+/** The valid addresses a draft goes to, in To, Cc and Bcc. */
+export const addressedTo = (d: Pick<Draft, 'to' | 'cc' | 'bcc'>) => [d.to, d.cc ?? '', d.bcc ?? ''].flatMap(recipients).filter(isRecipient).map(addressIn)
+
 const TITLE = /^(?:dr|prof|mag|dipl|ing|med|herr|frau|mr|mrs|ms|mx|sir)\.?$|^(?:dr|prof)\.[\p{L}.]*$/iu
 
 /** The first recipient's first name, from their display name or else their address, for a snippet's {first_name}. */

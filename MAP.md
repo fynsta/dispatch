@@ -72,7 +72,12 @@ Server and UI have a folder per area, under `server/` and `ui/src/`:
   says (moved, renumbered, cancelled), and fills in from that mail the flights only Gmail's events give; the event shows
   the mail that booked a flight first and the last that changed it (`historyOf`), `stayChanges.ts` of its stays (cancelled), from what each message says of them,
   kept with the copy of mail by `mail/cacheBookings.ts`.
-- `compose/` (UI): the composer, its editor, drafts, addresses.
+- `compose/` (UI): the composer, its editor, drafts, addresses. `Composer.tsx` holds the draft and sending, and draws
+  through `composerLayout.tsx`; its parts are hooks beside it: `useDraftSaving` (Drafts and the local copy, closing,
+  discarding), `useComposerFiles` (attachments, inline images, size limit, links to Drive or OneDrive),
+  `usePreSendQuestions` (what is asked before sending), `useMessageSecurity` (signing, encrypting, a password),
+  `useDictatedText`, `useWriteWithAi`, `snippets.ts`, `useFind`, `useGroupExposure` (Move to Bcc), `useClosedLinks`
+  (linked documents recipients can't open) and `senders.ts` (the From select).
 - `accounts/` (server): accounts, signing in to Google and Microsoft, their APIs, send-as addresses; `allowed.ts` shows
   what an account allows besides mail (its calendars, tasks, contacts), `removing.ts` removes one. `apis.ts` is every
   request to Google's and Graph's APIs (`askGoogle`, `askGraph`, their pagers), which calendars, tasks and contacts ask through.
