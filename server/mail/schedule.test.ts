@@ -13,6 +13,7 @@ vi.mock('./send.ts', () => smtp)
 import * as outbox from './outbox.ts'
 import * as reach from '../reach.ts'
 import * as schedule from './schedule.ts'
+import * as scheduler from '../scheduler.ts'
 import { setLanguage } from '../words.ts'
 
 const NOW = new Date('2026-10-21T10:00:00Z')
@@ -756,6 +757,16 @@ describe('held for Undo', () => {
     expect(deliver).toHaveBeenCalledWith(draft())
     expect(jobs()).toEqual([])
     expect(schedule.holding()).toBe(false)
+  })
+
+  it('waits for the next start once the server has closed, rather than send behind it', async () => {
+    await holding()
+    schedule.hold('h1', draft(), iso(5000))
+    scheduler.stopAll()
+    await vi.advanceTimersByTimeAsync(6000)
+    expect(deliver).not.toHaveBeenCalled()
+    expect(jobs()).toMatchObject([{ id: 'h1', held: true }])
+    schedule.release('h1')
   })
 
   it('sends what a quit cut off as Dispatch starts again, rather than put it in Drafts', async () => {

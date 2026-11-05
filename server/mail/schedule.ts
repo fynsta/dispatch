@@ -265,7 +265,7 @@ export function hold(id: string, draft: Draft, at: string) {
   const answer = new Promise<Sent>((resolve, reject) => waiting.set(id, { resolve, reject }))
   update((list) => [...list.filter((j) => j.id !== id), { id, kind: 'send', at, draft, held: true }])
   log.info('schedule: held for Undo', { job: id, account: draft.accountId, at })
-  setTimeout(run, Math.max(0, Date.parse(at) - Date.now()))
+  scheduler.after(Math.max(0, Date.parse(at) - Date.now()), run)
   return answer
 }
 

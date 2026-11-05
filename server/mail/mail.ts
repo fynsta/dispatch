@@ -1,6 +1,7 @@
 import * as cache from './cache.ts'
 import * as log from '../log.ts'
 import * as reach from '../reach.ts'
+import * as scheduler from '../scheduler.ts'
 import { forGmail, criteria as toCriteria, scope } from './query.ts'
 import { t } from '../words.ts'
 import { SNOOZED, destinationFor, folderCache, folderFor, folders, graphMissing, knownFolders, noFolder, notMail, roleOf } from './folders.ts'
@@ -718,7 +719,7 @@ export async function contacts(account: MailAccount) {
   return list
 }
 
-export type Watcher = { client: ImapFlow | null; timer: NodeJS.Timeout | undefined; failures: number; known: number | null; validity: string | null }
+export type Watcher = { client: ImapFlow | null; timer: scheduler.Loop | undefined; failures: number; known: number | null; validity: string | null }
 const watchers: Map<string, Watcher> = new Map() // account id → { client, timer, failures }
 
 /**
@@ -736,9 +737,9 @@ export function watch(account: MailAccount, onNew: (account: MailAccount, arrive
   const retry: (error?: unknown) => void = (error): void => {
     if (watchers.get(account.id) !== watcher) return
     watcher.client = null
-    clearTimeout(watcher.timer)
+    watcher.timer?.stop()
     const wait = Math.min(30_000 * 2 ** watcher.failures++, 10 * 60_000)
-    watcher.timer = setTimeout(start, wait)
+    watcher.timer = scheduler.after(wait, start)
     if (error) log.warn('watcher: could not connect', { ...about(account), retry: `${wait / 1000}s`, error })
     else log.info('watcher: connection closed', { ...about(account), retry: `${wait / 1000}s` })
   }
@@ -835,6 +836,6 @@ function unwatch(id: string) {
   const watcher = watchers.get(id)
   if (!watcher) return
   watchers.delete(id)
-  clearTimeout(watcher.timer)
+  watcher.timer?.stop()
   logOut(watcher.client)
 }

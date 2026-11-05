@@ -57,7 +57,7 @@ type Syncer = {
   hangUps: number
   heard: Set<string>
   touched?: Watch | null
-  idle?: NodeJS.Timeout
+  idle?: Loop
 }
 type Stopped = Error & { stopped?: boolean }
 /** Fetches `uids` and returns the results keyed by UID. */
@@ -101,7 +101,7 @@ export async function stopAll() {
 export async function stop(id: string) {
   const syncer = syncers.get(id)
   syncers.delete(id)
-  clearTimeout(syncer?.idle)
+  syncer?.idle?.stop()
   // A sync in progress fails at its next step; once this resolves it has released the account's mail.
   await syncer?.queue.catch(() => {})
   const client = await syncer?.client?.catch(() => null)
@@ -132,7 +132,7 @@ export function soon(account: Account, path: string, { heard = false } = {}): Pr
   if (heard) syncer.heard.add(path)
   const waiting = syncer.waiting.get(path)
   if (waiting) return waiting
-  clearTimeout(syncer.idle)
+  syncer.idle?.stop()
   const run = syncer.queue.then(async () => {
     syncer.waiting.delete(path)
     if (syncers.get(account.id) !== syncer) return 0
@@ -160,9 +160,8 @@ export function soon(account: Account, path: string, { heard = false } = {}): Pr
   syncer.queue = run
   run.then(() => {
     if (syncer.queue !== run) return
-    clearTimeout(syncer.idle)
-    syncer.idle = setTimeout(() => letGo(syncer), timing.idle)
-    syncer.idle.unref?.()
+    syncer.idle?.stop()
+    syncer.idle = scheduler.after(timing.idle, () => letGo(syncer))
   })
   return run
 }
@@ -238,7 +237,7 @@ async function tolerant<F>(account: Account, syncer: Syncer, path: string, uids:
       uids.forEach((uid) => suspect.add(uid))
       throw error
     }
-    await new Promise((resolve) => setTimeout(resolve, timing.pause * syncer.hangUps))
+    await scheduler.pause(timing.pause * syncer.hangUps)
     if (uids.length === 1) {
       suspect.delete(uids[0])
       log.warn('sync: the server failed on a message', { account: account.id, folder: path, uid: uids[0], error })

@@ -121,8 +121,8 @@ every SQLite file and brings it to its version (`lazyStore` holds one open, with
 passwords and keys, `accounts/accounts.ts` the accounts, `mail/mute.ts` the muted conversations, and so on. What a module
 keeps by an account's ID goes when the account does through `forget.ts`'s `onForget`. `server/queue.ts` is the one queue every area's copy-first changes wait
 in for their server (docs/COPY-FIRST.md); each area keeps what waits beside its copy, in a `waitingTable`. `server/scheduler.ts` starts every
-loop that runs while the server does (`every`, `after` for once, and `retrying` for one that waits longer each time), so closing it is one
-`stopAll`; use it in place of `setInterval` or `setTimeout`. `server/syncing.ts` is what calendars, task lists and feeds share in
+loop that runs while the server does (`every`, `after` for once, `retrying` for one that waits longer each time, and `pause`
+to wait in the middle of work), so closing it is one `stopAll`; use it in place of `setInterval` or `setTimeout`. `server/syncing.ts` is what calendars, task lists and feeds share in
 being fetched: their rows kept, what a fetch brought taken in, a row marked fetched or failing, and the `rounds` that fetch each when it is due.
 `server/arrivals.ts` watches every account's inbox and tells of new mail (the window, notifications, the unread counts).
 The rest of the top of `server/`, by what it is for:

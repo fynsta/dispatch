@@ -73,7 +73,15 @@ export function retrying(fn: (again: (ms: number) => void, signal: AbortSignal) 
   return loop
 }
 
-/** Stops every loop started with `every` or `retrying`. */
+/** Resolves after `ms`, or as soon as it is stopped, so work waiting in it goes on to find itself stopped. */
+export const pause = (ms: number) =>
+  new Promise<void>((resolve) => {
+    const loop = after(ms, resolve)
+    const stop = loop.stop
+    loop.stop = () => (stop(), resolve())
+  })
+
+/** Stops every loop started here. */
 export function stopAll() {
   for (const loop of [...running]) loop.stop()
 }
