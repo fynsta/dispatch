@@ -3,6 +3,7 @@ import { Fragment, useEffect, useLayoutEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import { commandRan } from '../focusBack'
 import { ariaKey, shown } from '../keys'
+import { stepOf, stepped } from '../listKeys'
 import type { Command } from './Palette'
 
 /**
@@ -33,7 +34,7 @@ export function ContextMenu({ x, y, items, withKeys = false, onClose }: { x: num
   }, [])
   const step = (by: number) => {
     const buttons = [...(ref.current?.querySelectorAll('button') ?? [])]
-    buttons[(buttons.indexOf(document.activeElement as HTMLButtonElement) + by + buttons.length) % buttons.length]?.focus()
+    buttons[stepped(buttons.indexOf(document.activeElement as HTMLButtonElement), by, buttons.length, { wrap: true })]?.focus()
   }
   // If any item is checkable, all reserve room for the tick so names line up.
   const ticks = items.some((item) => item.checked !== undefined)
@@ -52,8 +53,7 @@ export function ContextMenu({ x, y, items, withKeys = false, onClose }: { x: num
       style={{ left, top, transformOrigin: `${x - left}px ${y - top}px` }}
       onKeyDown={(e) => {
         if (e.key === 'Escape') onClose()
-        else if (e.key === 'ArrowDown') step(1)
-        else if (e.key === 'ArrowUp') step(-1)
+        else if (stepOf(e)) step(stepOf(e))
         // Other keys never reach the app's shortcuts; ↵ is left to the focused button.
         else return e.stopPropagation()
         e.preventDefault()

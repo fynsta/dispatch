@@ -55,78 +55,90 @@ export function useServerEvents(scope: UseServerEventsScope) {
     booking.refreshBooking()
   }
   onEvent.current = (event) => {
-    if ((event.type === 'mailto' || event.type === 'link' || event.type === 'reply' || event.type === 'command' || event.type === 'send') && !ready) {
-      waiting.current.push(event)
-    } else if (event.type === 'mailto') {
-      writeTo(event.url)
-    } else if (event.type === 'link') {
-      openLink(event.url)
-    } else if (event.type === 'reply') {
-      replyFromNotification(event.item, event.text)
-    } else if (event.type === 'command') {
-      runCommand(event.id)
-    } else if (event.type === 'send') {
-      // If the send is undone or fails, the draft reopens in a window of its own.
-      if (event.at) sendLater(event.draft, new Date(event.at), openWindow)
-      else send(event.draft, openWindow)
-    } else if (event.type === 'drafts') {
-      if (viewRole === 'drafts') load()
-    } else if (event.type === 'update') {
-      setDesktop((d) => ({ ...d, updates: event.update }))
-      if (event.update.status === 'ready') notify(shown(t('Dispatch {version} is ready: ⌘K → Restart to update, or it installs when you quit.', { version: event.update.next ?? '' })), false, 8000)
-      else if (event.update.status === 'current') notify(t('Dispatch is up to date.'))
-      else if (event.update.status === 'error') notify(t('Could not look for a new version: {error}', { error: event.update.error ?? '' }), false, 6000)
-    } else if (event.type === 'link-safety') {
-      recheckSafety()
-    } else if (event.type === 'mail') {
-      mailChanged()
-    } else if (event.type === 'open') {
-      // A notification was clicked: find its message by ID (like a dispatch: link does) in its account's inbox or the
-      // split it went to, whatever list is shown and in whatever order.
-      setOverlay(null)
-      setReading(false)
-      const accountId = event.accountId ?? event.id.split(':')[0]
-      if (event.messageId) return void openMail(event.messageId, accountId, event.split)
-      closeApart()
-      const where = inboxFor(accountId)
-      pendingOpen.current = { id: event.id, where: listKey(where, '') }
-      setSearch('')
-      setSearchText(null)
-      setView(where)
-    } else if (event.type === 'calendar') {
-      bodies.forgetCalendared()
-      calendar.refreshCalendars(event.renamed)
-    } else if (event.type === 'tasks') {
-      tasks.refreshTasks(event.renamed)
-    } else if (event.type === 'address-books') {
-      people.addressBooksChanged()
-    } else if (event.type === 'people') {
-      people.peopleChanged()
-    } else if (event.type === 'task') {
-      setOverlay(null)
-      if (event.id) tasks.showTask(event.id)
-      else tasks.showMode('today')
-    } else if (event.type === 'event') {
-      // A reminder was clicked: show its event in the calendar.
-      calendar.showEvent(new Date(event.start), event.id)
-    } else if (event.type === 'scheduled' || event.type === 'kept') {
-      refreshScheduled()
-      if (event.type === 'kept' && viewRole === 'drafts') load()
-    } else if (event.type === 'outbox') {
-      refreshOutbox()
-    } else if (event.type === 'folders') {
-      refreshFolders().catch(() => {})
-    } else if (event.type === 'accounts') {
-      refreshAccounts()
-    } else if (event.type === 'notice') {
-      notify(event.text, false, 6000)
-    } else if (event.type === 'server') {
-      booking.refreshBooking()
+    if (fromTheMac(event) && !ready) return void waiting.current.push(event)
+    switch (event.type) {
+      case 'mailto':
+        return writeTo(event.url)
+      case 'link':
+        return openLink(event.url)
+      case 'reply':
+        return replyFromNotification(event.item, event.text)
+      case 'command':
+        return runCommand(event.id)
+      case 'send':
+        // If the send is undone or fails, the draft reopens in a window of its own.
+        if (event.at) sendLater(event.draft, new Date(event.at), openWindow)
+        else send(event.draft, openWindow)
+        return
+      case 'drafts':
+        if (viewRole === 'drafts') load()
+        return
+      case 'update':
+        setDesktop((d) => ({ ...d, updates: event.update }))
+        if (event.update.status === 'ready') notify(shown(t('Dispatch {version} is ready: ⌘K → Restart to update, or it installs when you quit.', { version: event.update.next ?? '' })), false, 8000)
+        else if (event.update.status === 'current') notify(t('Dispatch is up to date.'))
+        else if (event.update.status === 'error') notify(t('Could not look for a new version: {error}', { error: event.update.error ?? '' }), false, 6000)
+        return
+      case 'link-safety':
+        return recheckSafety()
+      case 'mail':
+        return mailChanged()
+      case 'open': {
+        // A notification was clicked: find its message by ID (like a dispatch: link does) in its account's inbox or the
+        // split it went to, whatever list is shown and in whatever order.
+        setOverlay(null)
+        setReading(false)
+        const accountId = event.accountId ?? event.id.split(':')[0]
+        if (event.messageId) return openMail(event.messageId, accountId, event.split)
+        closeApart()
+        const where = inboxFor(accountId)
+        pendingOpen.current = { id: event.id, where: listKey(where, '') }
+        setSearch('')
+        setSearchText(null)
+        return setView(where)
+      }
+      case 'calendar':
+        bodies.forgetCalendared()
+        return calendar.refreshCalendars(event.renamed)
+      case 'tasks':
+        return tasks.refreshTasks(event.renamed)
+      case 'address-books':
+        return people.addressBooksChanged()
+      case 'people':
+        return people.peopleChanged()
+      case 'task':
+        setOverlay(null)
+        if (event.id) tasks.showTask(event.id)
+        else tasks.showMode('today')
+        return
+      case 'event':
+        // A reminder was clicked: show its event in the calendar.
+        return calendar.showEvent(new Date(event.start), event.id)
+      case 'scheduled':
+        return refreshScheduled()
+      case 'kept':
+        refreshScheduled()
+        if (viewRole === 'drafts') load()
+        return
+      case 'outbox':
+        return refreshOutbox()
+      case 'folders':
+        return void refreshFolders().catch(() => {})
+      case 'accounts':
+        return refreshAccounts()
+      case 'notice':
+        return notify(event.text, false, 6000)
+      case 'server':
+        return booking.refreshBooking()
+      case 'demo-window':
+        return
+      default:
+        return event satisfies never
     }
   }
   useEffect(() => {
     const source = events()
-    source.onmessage = (e) => onEvent.current(JSON.parse(e.data))
+    source.onmessage = (e) => void onEvent.current(JSON.parse(e.data))
     let dropped = false
     source.onerror = () => void (dropped = true)
     source.onopen = () => {
@@ -140,6 +152,9 @@ export function useServerEvents(scope: UseServerEventsScope) {
     if (ready) waiting.current.splice(0).forEach((event) => onEvent.current(event))
   }, [ready])
 }
+
+/** Links, replies, commands and sends from the Mac app, which wait until the window can act on them. */
+const fromTheMac = (event: ServerEvent) => event.type === 'mailto' || event.type === 'link' || event.type === 'reply' || event.type === 'command' || event.type === 'send'
 
 export type UseServerEventsScope = {
   writeTo: ReturnType<typeof useCompose>['writeTo']

@@ -686,7 +686,7 @@ function Main() {
     hideSidebar, toggleSidebar, touring, tourLive, images,
   }
 
-  if (!accounts) return <div className="app"><div className="empty"><span className="spinner" /></div></div>
+  if (!accounts) return <div className="app"><div className="empty app-loading"><span className="spinner" /></div></div>
   if (!accounts.length)
     return (
       <div className="app">

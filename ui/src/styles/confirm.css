@@ -1,0 +1,67 @@
+/* Confirm (components/Confirm.tsx): a short question over its two answers. */
+.confirm {
+  width: min(420px, 92vw);
+}
+
+/* For what can't be taken back across several accounts: its title and warning in red. */
+.confirm-careful {
+  width: min(480px, 92vw);
+}
+
+.confirm-careful .confirm-actions button {
+  white-space: nowrap;
+}
+
+.confirm-careful h2,
+.confirm .warning {
+  color: var(--danger);
+}
+
+.confirm .warning {
+  font-weight: 600;
+}
+
+.confirm-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--s3);
+}
+
+/* A warning's dialogs, before a doubtful link opens and before a warning goes for good: their title and top edge red. */
+.confirm-alarm {
+  width: min(540px, 92vw);
+  border-top: 6px solid var(--danger);
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--danger) 45%, transparent),
+    0 24px 60px rgb(0 0 0 / 35%);
+}
+
+.confirm-alarm h2 {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  color: var(--danger);
+}
+
+.confirm-alarm .confirm-actions {
+  flex-wrap: wrap;
+}
+
+/* Which occurrences of a repeating event: the choices one under another, the first to pick on top and Cancel last, each
+   as wide as the sheet with its key at the end. */
+.confirm-which .confirm-actions {
+  flex-direction: column-reverse;
+  align-items: stretch;
+  gap: var(--s2);
+}
+
+.confirm-which .confirm-actions button {
+  justify-content: space-between;
+  padding: var(--s2) var(--s3);
+  border: 1px solid transparent;
+  white-space: nowrap;
+}
+
+.confirm-which .confirm-actions .ghost {
+  border-color: var(--line);
+}

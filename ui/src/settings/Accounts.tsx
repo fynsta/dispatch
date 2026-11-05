@@ -202,7 +202,7 @@ export function Accounts({ accounts, start, signatures = {}, onSave = () => {}, 
           </>
         ) : (
           // The new account isn't in `accounts` until the list reloads.
-          <div className="empty small-empty">
+          <div className="empty empty-small">
             <span className="spinner" />
           </div>
         ))}

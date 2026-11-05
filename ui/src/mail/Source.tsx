@@ -37,7 +37,7 @@ export function Source({ summary, onClose }: { summary: Summary; onClose: () => 
       {error ? (
         <div className="error">{error}</div>
       ) : text === null ? (
-        <div className="empty small-empty">
+        <div className="empty empty-small">
           <span className="spinner" />
         </div>
       ) : (

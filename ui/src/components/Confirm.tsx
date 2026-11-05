@@ -61,7 +61,7 @@ export function Ask({
   }
 
   return (
-    <Dialog high alert className={['sheet confirm', careful && 'careful', className].filter(Boolean).join(' ')} label={title} onClose={dismiss} onKeyDown={onKeyDown}>
+    <Dialog high alert className={['sheet confirm', careful && 'confirm-careful', className].filter(Boolean).join(' ')} label={title} onClose={dismiss} onKeyDown={onKeyDown}>
       <h2>
         {icon}
         {icon && ' '}

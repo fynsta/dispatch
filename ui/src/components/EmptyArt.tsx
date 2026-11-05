@@ -228,9 +228,9 @@ export function EmptyArt({ kind }: { kind: EmptyKind }) {
 }
 
 /** An empty list or view: the drawing with a line of text under it, then an optional `detail` line and `action` button. */
-export function Empty({ kind, children, detail, action }: { kind: EmptyKind; children: ReactNode; detail?: ReactNode; action?: ReactNode }) {
+export function Empty({ kind, children, detail, action, className }: { kind: EmptyKind; children: ReactNode; detail?: ReactNode; action?: ReactNode; className?: string }) {
   return (
-    <div className="empty">
+    <div className={className ? `empty ${className}` : 'empty'}>
       <div className="empty-body">
         <EmptyArt kind={kind} />
         <p>{children}</p>

@@ -9,6 +9,7 @@ import { Choice, Hint, PictureChoice, Switch } from '../components/Controls'
 import { Dialog } from '../components/Dialog'
 import { LANGUAGES, languageName, phrase, t, tn, tx } from '../i18n'
 import { composingKey, shown, titled, useKey } from '../keys'
+import { stepOf, stepped } from '../listKeys'
 import { rank } from '../meaning'
 import { ConversationLayout, Listing, OpenMail } from './Schematics'
 import { computer, mac, system } from '../platform'
@@ -187,19 +188,18 @@ export function SettingsWindow({
 
   function onKeyDown(e: KeyboardEvent) {
     if (e.target instanceof HTMLInputElement) return
-    const step = e.key === 'ArrowDown' ? 1 : e.key === 'ArrowUp' ? -1 : 0
+    const step = stepOf(e)
     if (!step) return
     e.preventDefault()
     // While search results show, the arrows move through them, and up from the first result returns to the field.
     const results = [...(tabs.current?.querySelectorAll<HTMLElement>('.settings-results button') ?? [])]
     if (results.length || (e.target as Element).closest('.settings-results')) {
-      const index = results.indexOf(e.target as HTMLElement)
-      if (index + step < 0) tabs.current?.querySelector<HTMLElement>('[role="searchbox"]')?.focus()
-      else results[Math.min(index + step, results.length - 1)]?.focus()
+      const index = stepped(results.indexOf(e.target as HTMLElement), step, results.length, { field: true })
+      if (index < 0) tabs.current?.querySelector<HTMLElement>('[role="searchbox"]')?.focus()
+      else results[index]?.focus()
       return
     }
-    const currentIndex = sections.findIndex((s) => s.id === section)
-    const next = sections[(currentIndex + step + sections.length) % sections.length].id
+    const next = sections[stepped(sections.findIndex((s) => s.id === section), step, sections.length, { wrap: true })].id
     onSection(next)
     requestAnimationFrame(() => tabs.current?.querySelector<HTMLElement>(`#settings-${next}`)?.focus())
   }

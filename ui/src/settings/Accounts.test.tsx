@@ -149,7 +149,7 @@ describe('adding the first account', () => {
     })
     expect(onChanged).toHaveBeenCalledOnce()
     // Until the list of accounts has it, there is nothing to show.
-    expect(document.querySelector('.small-empty .spinner')).not.toBeNull()
+    expect(document.querySelector('.empty-small .spinner')).not.toBeNull()
     rerender(<Accounts accounts={[{ id: '9', kind: 'password', name: 'Me Myself', email: 'me@example.com' }]} onChanged={onChanged} />)
     expect(screen.getByRole('heading', { name: 'me@example.com' })).toBeInTheDocument()
     expect(screen.getByLabelText('Name in Dispatch')).toHaveAttribute('placeholder', 'example.com')
@@ -277,7 +277,7 @@ describe('signing in with Google or Microsoft', () => {
     status = 'done'
     await act(() => vi.advanceTimersByTimeAsync(1200))
     expect(onChanged).toHaveBeenCalledOnce()
-    expect(document.querySelector('.small-empty .spinner')).not.toBeNull()
+    expect(document.querySelector('.empty-small .spinner')).not.toBeNull()
     const polls = requests.filter((r) => r.path === '/api/oauth/s1').length
     await act(() => vi.advanceTimersByTimeAsync(5000))
     expect(requests.filter((r) => r.path === '/api/oauth/s1')).toHaveLength(polls)

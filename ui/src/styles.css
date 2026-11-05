@@ -7,6 +7,7 @@
 @import './styles/rail.css';
 @import './styles/sidebar.css';
 @import './styles/list.css';
+@import './styles/empty.css';
 @import './styles/reader.css';
 @import './styles/forwarded.css';
 @import './styles/avatar.css';
@@ -18,6 +19,7 @@
 @import './styles/settings.css';
 @import './styles/composer.css';
 @import './styles/palette.css';
+@import './styles/shortcuts.css';
 @import './styles/quick-line.css';
 @import './styles/cards.css';
 @import './styles/strip.css';
@@ -28,6 +30,7 @@
 @import './styles/connections.css';
 @import './styles/ai.css';
 @import './styles/controls.css';
+@import './styles/confirm.css';
 @import './styles/date-picker.css';
 @import './styles/time-picker.css';
 @import './styles/booking.css';

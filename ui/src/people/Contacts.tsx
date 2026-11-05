@@ -176,11 +176,11 @@ export function Contacts({ contacts, filter, shown, index, field, finding, findK
         </div>
       )}
       {!contacts ? (
-        <div className="empty">
+        <div className="empty contacts-empty">
           <span className="spinner" />
         </div>
       ) : !contacts.length ? (
-        <Empty kind={filter ? 'search' : 'people'}>
+        <Empty kind={filter ? 'search' : 'people'} className="contacts-empty">
           {filter
             ? t('Nobody matches.')
             : group

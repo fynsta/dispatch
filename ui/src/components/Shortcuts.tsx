@@ -224,13 +224,13 @@ function keysOf(keymap: Keymap, ids: string[]): { ways: string[][]; between: str
 /** Renders keys as key caps, `between` the alternatives and "then" between the keys of a sequence. */
 function Caps({ ways, between }: { ways: string[][]; between: string }) {
   return (
-    <span className="caps">
+    <span className="shortcuts-caps">
       {ways.map((steps, i) => (
         <Fragment key={i}>
-          {i > 0 && <span className="between"> {between} </span>}
+          {i > 0 && <span className="shortcuts-between"> {between} </span>}
           {steps.map((step, j) => (
             <Fragment key={j}>
-              {j > 0 && <span className="between"> {t('then')} </span>}
+              {j > 0 && <span className="shortcuts-between"> {t('then')} </span>}
               <kbd>{step}</kbd>
             </Fragment>
           ))}
@@ -245,7 +245,7 @@ export function Shortcuts({ onClose, onChange }: { onClose: () => void; onChange
   const keymap = useContext(Keys)
   return (
     <Dialog className="sheet shortcuts" label={t('Keyboard shortcuts')} onClose={onClose}>
-      <header>
+      <header className="shortcuts-head">
         <h2>{t('Keyboard shortcuts')}</h2>
         {onChange && (
           <button className="ghost change-keys" onClick={onChange}>
@@ -253,7 +253,7 @@ export function Shortcuts({ onClose, onChange }: { onClose: () => void; onChange
           </button>
         )}
       </header>
-      <div className="columns">
+      <div className="shortcuts-columns">
         {GROUPS.map(([title, lines, typed]) => (
           <section key={title}>
             <h3>{t(title)}</h3>
@@ -261,7 +261,7 @@ export function Shortcuts({ onClose, onChange }: { onClose: () => void; onChange
               const keys = typeof ids === 'string' ? { ways: shown(t(ids)).split(' / ').map((key) => [key]), between: '/' } : keysOf(keymap, ids)
               return (
                 keys.ways.length > 0 && (
-                  <div key={label} className="shortcut">
+                  <div key={label} className="shortcuts-line">
                     <span>{shown(t(label))}</span>
                     {typed ? <code>{t(ids as string)}</code> : <Caps {...keys} />}
                   </div>

@@ -109,7 +109,7 @@ export function Which({
   const answers = choices.filter(([which]) => offered.includes(which)).map(([which, label, key]): Answer => ({ label, key, main: which === offered[0], run: () => onPick(which) }))
   return (
     <Ask
-      className="which"
+      className="confirm-which"
       title={title}
       detail={question}
       cancel={t('Cancel')}

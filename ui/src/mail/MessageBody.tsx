@@ -240,7 +240,7 @@ export function MessageBody({
   if (error) return <div className="error">{error}</div>
   if (!message)
     return (
-      <div className="empty small-empty">
+      <div className="empty empty-small">
         <span className="spinner" />
       </div>
     )
@@ -448,7 +448,7 @@ export function sameUrl(a: string, b: string) {
 export function DismissAsk({ sender, listed, onMessage, onSender, onClose }: { sender: string; listed: boolean; onMessage: () => void; onSender: () => void; onClose: () => void }) {
   return (
     <Ask
-      className="alarm"
+      className="confirm-alarm"
       icon={<ShieldAlert size={20} />}
       title={t('Dismiss this warning for good?')}
       detail={
@@ -511,7 +511,7 @@ export function LinkAddress({ url, className }: { url: string; className: string
 export function LinkAsk({ url, reasons, onOpen, onClose }: { url: string; reasons: string[]; onOpen?: () => void; onClose: () => void }) {
   const open = () => (onOpen ? onOpen() : void window.open(url, '_blank', 'noreferrer'))
   return (
-    <Ask className="alarm link-ask" icon={<ShieldAlert size={20} />} title={t('Open this link?')} answers={[{ label: t('Open anyway'), danger: true, run: open }, { label: t('Don’t open') }]} onClose={onClose}>
+    <Ask className="confirm-alarm link-ask" icon={<ShieldAlert size={20} />} title={t('Open this link?')} answers={[{ label: t('Open anyway'), danger: true, run: open }, { label: t('Don’t open') }]} onClose={onClose}>
       <p className="link-goes">{t('It goes to')}</p>
       <LinkAddress url={url} className="link-where" />
       <div className="link-why">
