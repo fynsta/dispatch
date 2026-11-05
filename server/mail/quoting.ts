@@ -25,7 +25,7 @@ const HEADER_LINES = 4
  * Whether a mail's header begins at `lines[i]`: four labelled lines with an address in the first and a date in the
  * next, in any language; or From above Sent, or Sent above From as web.de writes it, in `languages`.
  */
-function headerAt(lines: string[], i: number, languages: string[]): boolean {
+export function headerAt(lines: string[], i: number, languages: string[] = LANGUAGES): boolean {
   const [line, next = ''] = [lines[i].trim(), lines[i + 1]?.trim()]
   const fields = lines.slice(i, i + HEADER_LINES).map((field) => field.trim())
   const labelled = fields.length === HEADER_LINES && /\S+@\S+/.test(line) && fields.every((field) => FIELD.test(field)) && /\d/.test(next)
@@ -102,30 +102,40 @@ const textWithBreaks = (element: Element) => {
   return copy.textContent ?? ''
 }
 
-/** Removes a trailing HTML quote in place; works with both the browser's and the server's DOM. */
-export function trimQuoteDocument(document: Document, subject = ''): boolean {
-  if (forwardSubject(subject)) return false
+/**
+ * Where a trailing HTML quote begins: everything from this element to the end of the mail is the quote. Null for a
+ * forward, a mail that is all quote, and a reply written between or below the quote's lines.
+ */
+export function quoteStart(document: Document, subject = ''): Element | null {
+  if (forwardSubject(subject)) return null
   const quote = quoteIn(document)
-  if (!quote || forwardedStart(linesOf(quote, HEADER_LINES).join('\n').slice(0, LONGEST_ATTRIBUTION)) >= 0) return false
+  if (!quote || forwardedStart(linesOf(quote, HEADER_LINES).join('\n').slice(0, LONGEST_ATTRIBUTION)) >= 0) return null
   const toEnd = runsToEnd(quote)
   let start: Element = quote
   const before = quote.previousElementSibling
   if (before && (toEnd ? before.matches('hr, #appendonsend') : isAttribution(before))) start = before
-  if (forwardedStart(textWithBreaks(start)) >= 0) return false
+  if (forwardedStart(textWithBreaks(start)) >= 0) return null
   let above = false
   for (let node: Node | null = start; node && node !== document.body; node = node.parentNode) {
     for (let sibling = node.previousSibling; sibling; sibling = sibling.previousSibling) {
-      if (isElement(sibling) && (sibling.matches(QUOTES) || sibling.querySelector(QUOTES))) return false
+      if (isElement(sibling) && (sibling.matches(QUOTES) || sibling.querySelector(QUOTES))) return null
       above ||= hasContent(sibling)
     }
   }
-  if (!above) return false
+  if (!above) return null
   if (!toEnd)
     for (let node: Node | null = quote; node && node !== document.body; node = node.parentNode) {
       // iPhone Mail puts the attribution and the quoted message in separate sibling blockquotes.
       for (let sibling = node.nextSibling; sibling; sibling = sibling.nextSibling)
-        if (hasContent(sibling) && !(isElement(sibling) && sibling.matches(QUOTES))) return false
+        if (hasContent(sibling) && !(isElement(sibling) && sibling.matches(QUOTES))) return null
     }
+  return start
+}
+
+/** Removes a trailing HTML quote in place; works with both the browser's and the server's DOM. */
+export function trimQuoteDocument(document: Document, subject = ''): boolean {
+  const start = quoteStart(document, subject)
+  if (!start) return false
   for (
     let from: ChildNode | null = start, parent: ParentNode | null = start.parentNode;
     parent;

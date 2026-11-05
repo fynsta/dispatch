@@ -1,0 +1,23 @@
+{
+  "account": { "name": "Mila Krause", "email": "mila@test.local" },
+  "signature": "Mila Krause",
+  "messages": [
+    {
+      "from": "Eva Roth <eva@test.local>",
+      "subject": "Fotos vom Sommerfest",
+      "text": "Hallo Mila,\n\ndie Fotos vom Sommerfest liegen jetzt im geteilten Ordner.\n\nEva",
+      "minutesAgo": 400,
+      "seen": true
+    },
+    {
+      "from": "Ben Okafor <ben@test.local>",
+      "to": "Clara Weber <clara@test.local>, Tom Berger <tom@test.local>",
+      "cc": "Mila Krause <mila@test.local>",
+      "subject": "AW: Workshop im Dezember",
+      "headers": ["In-Reply-To: <tom-1@test.local>", "References: <clara-1@test.local> <tom-1@test.local>"],
+      "text": "Hallo zusammen,\n\nDonnerstag passt mir. Ich nehme Mila dazu, sie kümmert sich um die Unterlagen.\n\nBen",
+      "html": "<div class=\"WordSection1\"><p>Hallo zusammen,</p><p>Donnerstag passt mir. Ich nehme Mila dazu, sie kümmert sich um die Unterlagen.</p><p>Ben</p><div style=\"border:none;border-top:solid #E1E1E1 1.0pt;padding:3.0pt 0cm 0cm 0cm\"><p><b>Von:</b> Tom Berger &lt;tom@test.local&gt;<br><b>Gesendet:</b> Dienstag, 4. November 2026 14:20<br><b>An:</b> Weber, Clara &lt;clara@test.local&gt;<br><b>Cc:</b> Ben Okafor &lt;ben@test.local&gt;<br><b>Betreff:</b> AW: Workshop im Dezember</p></div><p>Dann Donnerstag, der 4. Dezember, um zehn? Den Raum kann ich buchen.</p><p>Tom</p><div style=\"border:none;border-top:solid #E1E1E1 1.0pt;padding:3.0pt 0cm 0cm 0cm\"><p><b>Von:</b> Weber, Clara &lt;clara@test.local&gt;<br><b>Gesendet:</b> Dienstag, 4. November 2026 09:05<br><b>An:</b> Tom Berger &lt;tom@test.local&gt;<br><b>Cc:</b> Ben Okafor &lt;ben@test.local&gt;<br><b>Betreff:</b> Workshop im Dezember</p></div><p>Hallo Tom, hallo Ben,</p><p>für den Workshop im Dezember brauchen wir noch einen Termin. Wann passt es euch?</p><p>Viele Grüße<br>Clara</p></div>",
+      "minutesAgo": 30
+    }
+  ]
+}

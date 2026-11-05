@@ -403,6 +403,22 @@ describe('a message', () => {
     expect(screen.queryByText(/Lunch on Friday/)).toBeNull()
   })
 
+  it('shows the message a reply quotes that never arrived, where it was quoted, and answers it', async () => {
+    const message = mail({ subject: 'Re: Lunch?', messageId: '<ben@test>', parents: ['<anna@test>'], from: ben, date: day(2) })
+    const html = `<p>Count me in.</p><div class="gmail_quote"><div class="gmail_attr">On Tue, 3 Nov 2026 at 10:00, Anna Schmidt &lt;anna@example.com&gt; wrote:<br></div><blockquote class="gmail_quote">Lunch on Friday?</blockquote></div>`
+    const { onReply } = open([message], {}, { '<ben@test>': { html } })
+    await waitFor(() => expect(folded()).toHaveLength(1))
+    const [quoted] = folded()
+    expect(quoted).toHaveClass('is-quoted')
+    expect(quoted).toHaveTextContent('Anna Schmidt')
+    expect(quoted).toHaveTextContent('Lunch on Friday?')
+    expect(document.querySelector('.quoted-run-head')).toHaveTextContent(/^An earlier message you weren’t sent.*from Ben Okafor’s reply$/)
+    fireEvent.click(quoted)
+    const section = opened()[0] as HTMLElement
+    fireEvent.click(within(section).getByRole('button', { name: 'Reply to this message' }))
+    expect(onReply).toHaveBeenCalledWith('reply', { message: expect.objectContaining({ messageId: '<anna@test>', from: anna }) })
+  })
+
   it('shows no ••• for mail without a quote at its end', async () => {
     open([mail({ messageId: '<plain@test>' })], {}, { '<plain@test>': { text: 'Just a note.' } })
     await screen.findByText('Just a note.')

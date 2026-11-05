@@ -17,7 +17,7 @@ const BLOCK = /^(?:address|article|aside|blockquote|center|dd|div|dl|dt|figure|f
 const DEEPEST = 8
 
 /** The fields of a forward header describing the original mail. */
-export type ForwardHeader = { from: Person; date: string; subject: string; to: Person[] }
+export type ForwardHeader = { from: Person; date: string; subject: string; to: Person[]; cc: Person[] }
 type Field = { label: string; value: string; line: number }
 
 /** Cheap pre-check: whether the HTML or text could contain a forward, so other mail isn't searched further. */
@@ -30,8 +30,22 @@ export function personIn(value: string): Person {
   return { ...(name && { name }), ...(address && { address }) }
 }
 
-/** Everyone in a field, split at commas and semicolons outside quotes and brackets. */
-const peopleIn = (value: string): Person[] => (value.match(/(?:"[^"]*"|<[^>]*>|\[[^\]]*\]|[^,;])+/g) ?? []).map((one) => personIn(one.trim())).filter((p) => p.name || p.address)
+/**
+ * Everyone in a field, split at semicolons outside quotes and brackets as Outlook separates them, or else at commas; a
+ * piece without an address is the start of the next one's name, as in Outlook's `Weber, Clara <clara@x>`.
+ */
+function peopleIn(value: string): Person[] {
+  const pieces = value.match(value.includes(';') ? /(?:"[^"]*"|<[^>]*>|\[[^\]]*\]|[^;])+/g : /(?:"[^"]*"|<[^>]*>|\[[^\]]*\]|[^,])+/g) ?? []
+  const people: string[] = []
+  let name = ''
+  for (const piece of pieces) {
+    const one = name ? `${name},${piece}` : piece
+    name = one.includes('@') ? '' : one
+    if (!name) people.push(one)
+  }
+  if (name) people.push(...name.split(','))
+  return people.map((one) => personIn(one.trim())).filter((p) => p.name || p.address)
+}
 
 const labelIs = (feature: string, field: Field) => wordsFor(feature, LANGUAGES).test(`${field.label}: ${field.value || '-'}`)
 
@@ -61,8 +75,16 @@ export function headerIn(lines: string[]): (ForwardHeader & { end: number }) | n
   const date = fields.find((f) => f !== from && labelIs('sent', f))
   const subject = fields.find((f) => f !== from && labelIs('subject', f))
   // The first remaining field is the recipient, wherever the app puts it (Gmail and Apple Mail after the subject, Outlook before).
-  const to = fields.find((f) => f !== from && f !== date && f !== subject)
-  return { from: personIn(from.value), date: date?.value ?? '', subject: subject?.value ?? '', to: to ? peopleIn(to.value) : [], end: fields.at(-1)!.line }
+  const cc = fields.find((f) => f !== from && labelIs('cc', f))
+  const to = fields.find((f) => f !== from && f !== date && f !== subject && f !== cc)
+  return {
+    from: personIn(from.value),
+    date: date?.value ?? '',
+    subject: subject?.value ?? '',
+    to: to ? peopleIn(to.value) : [],
+    cc: cc ? peopleIn(cc.value) : [],
+    end: fields.at(-1)!.line,
+  }
 }
 
 /** Whether a line may begin the header of a forward that only its subject marks, as Outlook writes: a rule, an "Original message" line, or a From field. */
@@ -113,10 +135,10 @@ export function originOf(text: string, subject = ''): Person | null {
   return from?.name || from?.address ? from : null
 }
 
-type Line = { text: string; first: Node | null; last: Node | null }
+export type Line = { text: string; first: Node | null; last: Node | null }
 
 /** An element's rendered text split into lines, each with its first and last node, so a header can be cut out at its lines. */
-function linesOf(root: Element): Line[] {
+export function linesWithNodes(root: Element): Line[] {
   const lines: Line[] = []
   let line: Line = { text: '', first: null, last: null }
   // A line ends at a block edge if it has text, and at a <br> even when empty, since blank lines end a header.
@@ -173,7 +195,7 @@ function forwardRange(root: Element, subject: string): Range | null {
 
 /** From the line that begins a header no container or rule marks (new Outlook's, at the top of a forward) to the end. */
 function unmarkedRange(root: Element, range: Range): Range | null {
-  const lines = linesOf(root)
+  const lines = linesWithNodes(root)
   const texts = lines.map((line) => line.text)
   const at = lines.findIndex((line, i) => line.first && beginsUnmarked(line.text.trim()) && headerIn(texts.slice(i)))
   if (at < 0) return null
@@ -193,7 +215,7 @@ function outermost(node: Node, root: Element): Node {
 }
 
 /** Removes the blank lines and empty elements that a cut-off header leaves at the top of what follows. */
-function trimStart(element: Element) {
+export function trimStart(element: Element) {
   for (let first = element.firstChild; first; first = element.firstChild) {
     const tag = first as Element
     const empty = first.nodeType === 3 ? !first.nodeValue?.trim() : first.nodeType !== 1 || tag.localName === 'br' || (!tag.textContent?.trim() && !tag.querySelector('img, table, hr'))
@@ -213,13 +235,13 @@ export function wrapForwards(root: Element, subject: string, card: (header: Forw
   const doc = root.ownerDocument
   const probe = doc.createElement('div')
   probe.append(range.cloneContents())
-  const found = headerIn(linesOf(probe).map((l) => l.text))
+  const found = headerIn(linesWithNodes(probe).map((l) => l.text))
   if (!found) return false
   const mail = doc.createElement('div')
   mail.append(range.extractContents())
   const only = mail.firstElementChild
   if (only && mail.childNodes.length === 1 && only.matches(CONTAINERS)) only.replaceWith(...only.childNodes)
-  const lines = linesOf(mail)
+  const lines = linesWithNodes(mail)
   const cut = doc.createRange()
   cut.setStart(mail, 0)
   cut.setEndAfter(lines[(headerIn(lines.map((l) => l.text)) as { end: number }).end].last as Node)

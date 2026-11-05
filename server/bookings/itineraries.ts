@@ -1,7 +1,8 @@
 import * as flightData from './data/flight-data.js'
 import { nextDay, sentOf, type Mail } from './bookings.ts'
 import { languagesOf, patternsFor, wordsFor } from '../languages.ts'
-import { datesIn, laidOutLines, linesIn, linesOf, timesOn, type Day } from './text.ts'
+import { datesIn, timesOn, type Day } from '../dates.ts'
+import { laidOutLines, linesIn, linesOf } from './text.ts'
 
 export type Airport = [ name: string, city: string, country: string, timeZone: string, size: number, served: number, also: string ]
 /** Airports by IATA code, and airline names by IATA code (data/flight-data.js). */

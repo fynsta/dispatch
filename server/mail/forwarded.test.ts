@@ -13,12 +13,18 @@ describe('personIn', () => {
 
 describe('headerIn', () => {
   it('reads Gmail’s, Outlook’s and Apple Mail’s fields, in any order and language', () => {
-    expect(headerIn(['---------- Forwarded message ---------', 'From: Anna <anna@example.org>', 'Date: Tue, 28 Oct 2026 at 09:14', 'Subject: Rooms', 'To: Lea <lea@example.org>, "Kim, Ben" <ben@example.org>', '', 'Hi'])).toEqual({
+    expect(headerIn(['---------- Forwarded message ---------', 'From: Anna <anna@example.org>', 'Date: Tue, 28 Oct 2026 at 09:14', 'Subject: Rooms', 'To: Lea <lea@example.org>, "Kim, Ben" <ben@example.org>', 'Cc: Eva Roth <eva@example.org>', '', 'Hi'])).toEqual({
       from: { name: 'Anna', address: 'anna@example.org' },
       date: 'Tue, 28 Oct 2026 at 09:14',
       subject: 'Rooms',
       to: [{ name: 'Lea', address: 'lea@example.org' }, { name: 'Ben Kim', address: 'ben@example.org' }],
-      end: 4,
+      cc: [{ name: 'Eva Roth', address: 'eva@example.org' }],
+      end: 5,
+    })
+    // Outlook leaves "Last, First" unquoted, and parts people with semicolons.
+    expect(headerIn(['From: Anna <anna@example.org>', 'Sent: Tuesday, 28 October 2026 09:14', 'To: Weber, Clara <clara@example.org>, Tom Berger <tom@example.org>', 'Cc: Roth, Eva <eva@example.org>; Ben Okafor <ben@example.org>'])).toMatchObject({
+      to: [{ name: 'Clara Weber', address: 'clara@example.org' }, { name: 'Tom Berger', address: 'tom@example.org' }],
+      cc: [{ name: 'Eva Roth', address: 'eva@example.org' }, { name: 'Ben Okafor', address: 'ben@example.org' }],
     })
     expect(headerIn(['Von: Anna <anna@example.org>', 'Gesendet: Dienstag, 28. Oktober 2026 09:14', 'An: Lea', 'Betreff: Zimmer'])).toMatchObject({ date: 'Dienstag, 28. Oktober 2026 09:14', subject: 'Zimmer', to: [{ name: 'Lea' }] })
   })
@@ -34,7 +40,7 @@ describe('forwardInText', () => {
     const text = 'Can you take this one?\n\n---------- Forwarded message ---------\nFrom: Anna <anna@example.org>\nDate: Tue, 28 Oct 2026 at 09:14\nSubject: Rooms\nTo: Lea <lea@example.org>\n\n\nHi Lea,\n\nThe hotel needs the count.\n'
     expect(forwardInText(text)).toEqual({
       note: 'Can you take this one?',
-      header: { from: { name: 'Anna', address: 'anna@example.org' }, date: 'Tue, 28 Oct 2026 at 09:14', subject: 'Rooms', to: [{ name: 'Lea', address: 'lea@example.org' }] },
+      header: { from: { name: 'Anna', address: 'anna@example.org' }, date: 'Tue, 28 Oct 2026 at 09:14', subject: 'Rooms', to: [{ name: 'Lea', address: 'lea@example.org' }], cc: [] },
       text: 'Hi Lea,\n\nThe hotel needs the count.',
     })
   })

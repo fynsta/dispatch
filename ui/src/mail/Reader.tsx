@@ -1,4 +1,4 @@
-import { CaseSensitive, ChevronDown, ChevronUp, CornerDownRight, Forward, Pencil, Reply, ReplyAll, Send, ShieldCheck, TextSearch, Trash2, X } from 'lucide-react'
+import { CaseSensitive, ChevronDown, ChevronUp, CornerDownRight, Forward, Pencil, Quote, Reply, ReplyAll, Send, ShieldCheck, TextSearch, Trash2, X } from 'lucide-react'
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as KeyEvent, type ReactNode, type RefObject } from 'react'
 import { displayName, FEEDS, type Account, type EventDraft, type Invite, type Message, type Person, type Summary, type TaskSuggestion, type VoiceState } from '../api'
 import { useAsked } from '../useCalled'
@@ -10,6 +10,7 @@ const UNTRANSLATABLE: Translatable = { by: 'ai', translates: () => false }
 import { SenderAvatar } from '../components/Avatar'
 import { useAppearance } from './appearance'
 import { answeredBy, asTree, lanesOf } from './branches'
+import { answeringMissing, isQuoted, quotedBy, withQuoted } from './quoted'
 import type { Bodies } from './bodies'
 import { ContextMenu } from '../components/ContextMenu'
 import type { Command } from '../components/Palette'
@@ -17,7 +18,7 @@ import type { ReplyKind } from '../compose/drafts'
 import type { Answering } from '../app/useCompose'
 import { Label, shortDate } from './MessageList'
 import type { Thread } from './threads'
-import { t, tx } from '../i18n'
+import { t, tn, tx } from '../i18n'
 import { stamp } from '../times'
 import { findIn, mark, reveal, unmark, type PageMatch } from './findInPage'
 import { composingKey, shown as shownKey, titled, useKey } from '../keys'
@@ -135,8 +136,17 @@ export function Reader({ thread, conversation, account, aliases = [], bodies, im
   // The right-click menu of a feed item's title link.
   const [menu, setMenu] = useState<{ x: number; y: number; items: Command[] } | null>(null)
   const key = useKey()
-  const byTime = conversation ?? thread.messages
-  const newest = byTime.at(-1)!
+  const held = conversation ?? thread.messages
+  // With the messages that replies quote and the conversation lacks, read from those replies once their bodies load.
+  const [bodiesRead, setBodiesRead] = useState(0)
+  const byTime = useMemo(() => withQuoted(held, bodies.ready), [held, bodiesRead])
+  useEffect(() => {
+    let on = true
+    const waiting = answeringMissing(held).filter((m) => !bodies.ready(m))
+    if (waiting.length) Promise.allSettled(waiting.map((m) => bodies.get(m))).then(() => on && setBodiesRead((n) => n + 1))
+    return () => void (on = false)
+  }, [held])
+  const newest = held.at(-1)!
   // Settings → Appearance sets the layout: by time, as a tree, or by time in lanes; N and P follow the displayed order.
   const layout = useAppearance().conversation ?? 'time'
   const { list, answers, depths, lanes } = useMemo(() => {
@@ -188,6 +198,7 @@ export function Reader({ thread, conversation, account, aliases = [], bodies, im
   // Who actually sent a message on behalf of its From person, by message ID, shown after the sender (who in a team replied).
   const [byWhom, setByWhom] = useState(new Map<string, Person>())
   const loaded: Props['onLoaded'] = (summary, message) => {
+    if (isQuoted(summary)) return
     const by = message.by
     if (by) setByWhom((known) => (known.get(summary.id)?.address === by.address ? known : new Map(known).set(summary.id, by)))
     if (message.unsubscribe) setListed((ids) => (ids.has(summary.id) ? ids : new Set(ids).add(summary.id)))
@@ -400,7 +411,9 @@ export function Reader({ thread, conversation, account, aliases = [], bodies, im
     const address = p.address?.toLowerCase()
     return Boolean(address) && (address === account?.email.toLowerCase() || aliases.some((a) => a.toLowerCase() === address))
   }
-  const answered = (picked && !focusedMessage?.draft && focusedMessage) || byTime.findLast((m) => !m.draft && !own(m.from)) || newest
+  const answered = (picked && !focusedMessage?.draft && focusedMessage) || held.findLast((m) => !m.draft && !own(m.from)) || newest
+  // AI reads the messages from the server, which holds no quoted ones; their replies' quotes carry them.
+  const onServer = list.filter((m) => !m.draft && !isQuoted(m))
   const sender = (m: Summary, small?: boolean) => <SenderAvatar person={m.from} feed={m.feed} icon={m.feed && feedIcons?.get(m.feed)} small={small} />
   // Screen-reader label for a message: sender and date.
   const heard = (m: Summary) => t('From {name}, {date}', { name: own(m.from) ? t('Me') : displayName(m.from), date: stamp(new Date(m.date)) })
@@ -441,7 +454,7 @@ export function Reader({ thread, conversation, account, aliases = [], bodies, im
         {strip}
         {asking && (
           <ConversationAsk
-            items={list.filter((m) => !m.draft)}
+            items={onServer}
             subject={thread.subject}
             onTasks={onSuggested && (() => (setAsking(false), setSuggesting(true)))}
             onClose={() => setAsking(false)}
@@ -449,7 +462,7 @@ export function Reader({ thread, conversation, account, aliases = [], bodies, im
           />
         )}
         {suggesting && onSuggested && (
-          <SuggestedTasks items={list.filter((m) => !m.draft)} subject={thread.subject} onMake={onSuggested.make} onEdit={onSuggested.edit} onClose={() => setSuggesting(false)} />
+          <SuggestedTasks items={onServer} subject={thread.subject} onMake={onSuggested.make} onEdit={onSuggested.edit} onClose={() => setSuggesting(false)} />
         )}
         {finding.open && (
           <div className="find-bar reader-find" role="search" aria-label={t('Find')}>
@@ -476,8 +489,11 @@ export function Reader({ thread, conversation, account, aliases = [], bodies, im
         )}
         <div className="conversation" ref={conversationBox}>
           {list.map((m, i) => {
+            // A run of messages read out of one reply's quote sits in a panel, whose heading says so once.
+            const by = quotedBy(m)
             // The N/P focus marker only shows when there is more than one message to move between.
             const marks = {
+              'data-run-end': (by && quotedBy(list[i + 1]) !== by) || undefined,
               'data-id': m.id,
               'data-focused': (list.length > 1 && i === focused) || undefined,
               'aria-current': (list.length > 1 && i === focused) || undefined,
@@ -496,11 +512,23 @@ export function Reader({ thread, conversation, account, aliases = [], bodies, im
             )
             const going = m.draft ? sending?.(m) : undefined
             const tag = going === 'waiting' ? t('Not sent yet') : going ? t('Sending…') : t('Draft')
+            const run = by && quotedBy(list[i - 1]) !== by ? list.slice(i).findIndex((next) => quotedBy(next) !== by) : 0
+            const head = by && run !== 0 && (
+              <div className="quoted-run-head">
+                <Quote size={13} aria-hidden />
+                {tn(run < 0 ? list.length - i : run, 'An earlier message you weren’t sent', '{n} earlier messages you weren’t sent')}
+                <span aria-hidden>·</span>
+                <button className="link" onClick={() => show(by)}>
+                  {own(by.from) ? t('from your reply') : t('from {name}’s reply', { name: displayName(by.from) })}
+                </button>
+              </div>
+            )
             return (
               <Fragment key={m.id}>
                 {jump}
+                {head}
                 {isOpen(m) ? (
-                  <section className={m.draft ? `reader-message is-draft${going ? ' is-sending' : ''}` : 'reader-message'} aria-label={heard(m)} {...marks}>
+                  <section className={m.draft ? `reader-message is-draft${going ? ' is-sending' : ''}` : isQuoted(m) ? 'reader-message is-quoted' : 'reader-message'} aria-label={heard(m)} {...marks}>
                     <div
                       className="meta"
                       onClick={list.length > 1 ? () => toggle(m) : undefined}
@@ -560,7 +588,7 @@ export function Reader({ thread, conversation, account, aliases = [], bodies, im
                           />
                         )}
                       </div>
-                      <time className="muted small">{stamp(new Date(m.date))}</time>
+                      <time className="muted small">{isQuoted(m) && m.quoted.date ? m.quoted.date : stamp(new Date(m.date))}</time>
                       {/* In a multi-message conversation each message can be answered or forwarded individually. The
                           buttons preserve the text selection, which the reply quotes. */}
                       {list.length > 1 && !m.draft && thread.accountId !== FEEDS && (
@@ -605,11 +633,11 @@ export function Reader({ thread, conversation, account, aliases = [], bodies, im
                     )}
                   </section>
                 ) : (
-                  <button className="reader-message folded" aria-expanded={false} onClick={() => toggle(m)} {...marks}>
+                  <button className={isQuoted(m) ? 'reader-message folded is-quoted' : 'reader-message folded'} aria-expanded={false} onClick={() => toggle(m)} {...marks}>
                     {sender(m, true)}
                     <strong>{own(m.from) ? t('Me') : displayName(m.from)}</strong>
                     <span className="snippet">{m.draft ? tag : m.snippet}</span>
-                    <time className="muted small">{shortDate(m.date)}</time>
+                    <time className="muted small">{isQuoted(m) && m.quoted.date ? m.quoted.date : shortDate(m.date)}</time>
                   </button>
                 )}
               </Fragment>

@@ -7,7 +7,7 @@ import { numbersIn, tripIn } from './itineraries.ts'
 import type { TaskMail } from '../api/tasks.js'
 import type { Flight } from '../api/mail.js'
 import type { Mail } from './bookings.ts'
-import { DAY_MS } from './text.ts'
+import { DAY_MS } from '../dates.ts'
 
 /** Flight data in a message: flights booked, flights cancelled (number, plus departure day if given), booking codes, and flights mentioned by number only. */
 export type Said = { booked: Flight[]; cancelled: { airline: string; number: string; departs: string | null }[]; codes: string[]; named: string[] }

@@ -80,4 +80,8 @@ export default {
   'Forward this message': 'Diese Nachricht weiterleiten',
   'to {name}': 'an {name}',
   'Find in the conversation': 'In der Konversation finden',
+  'An earlier message you weren’t sent': 'Eine frühere Nachricht, die du nicht bekommen hast',
+  '{n} earlier messages you weren’t sent': '{n} frühere Nachrichten, die du nicht bekommen hast',
+  'from your reply': 'aus deiner Antwort',
+  'from {name}’s reply': 'aus der Antwort von {name}',
 } satisfies Record<string, string>

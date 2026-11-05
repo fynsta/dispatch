@@ -1,4 +1,5 @@
 import { call, type Booked, type Message, type Summary } from '../api'
+import { isQuoted, quotedMessage } from './quoted'
 
 /**
  * A cache of message bodies, plus background prefetching so opening a message shows it at once.
@@ -56,7 +57,8 @@ export function bodyStore(limit = LIMIT): Bodies {
     return entry
   }
 
-  function get(m: Summary) {
+  function get(m: Summary): Promise<Message> {
+    if (isQuoted(m)) return get(m.quoted.in).then((reply) => quotedMessage(m, reply))
     const entry = keptFor(m)
     if (entry) {
       kept.delete(m.id)
@@ -122,10 +124,16 @@ export function bodyStore(limit = LIMIT): Bodies {
     for (const [id, entry] of kept) if (stale(entry)) forget(id, entry)
   }
 
+  function ready(m: Summary): Message | undefined {
+    if (!isQuoted(m)) return keptFor(m)?.message
+    const reply = ready(m.quoted.in)
+    return reply && quotedMessage(m, reply)
+  }
+
   return {
-    ready: (m) => keptFor(m)?.message,
+    ready,
     get,
-    whole: (m) => keptFor(m)?.whole ?? get(m),
+    whole: (m) => (isQuoted(m) ? get(m) : (keptFor(m)?.whole ?? get(m))),
     ahead(ms) {
       waiting = ms.filter((m, i) => !keptFor(m) && ms.findIndex((n) => n.id === m.id) === i)
       next()
