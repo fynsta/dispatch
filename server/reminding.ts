@@ -67,3 +67,19 @@ export function startReminding({
   })
   return { snoozeReminder }
 }
+
+/** A task reminder's button: 'done' marks the task done, anything else moves its due day and reminder one day on. */
+export async function answerTaskReminder(id: string, action: string) {
+  const task = tasks.task(id)
+  if (!task) return
+  // Advance by a calendar day, not 24 hours, so the clock time survives daylight saving changes.
+  const nextDay = (at: string | number) => {
+    const day = new Date(at)
+    day.setDate(day.getDate() + 1)
+    return day.toISOString()
+  }
+  const later = (at: string) => at && (at.length === 10 ? new Date(Date.parse(`${at}T12:00:00Z`) + 86_400_000).toISOString().slice(0, 10) : nextDay(at))
+  const today = new Date().toLocaleDateString('sv')
+  if (action === 'done') await tasks.change(id, { done: true })
+  else await tasks.change(id, { due: !task.due || task.due.slice(0, 10) < today ? new Date(nextDay(Date.now())).toLocaleDateString('sv') : later(task.due), ...(task.remind && { remind: later(task.remind) }) })
+}

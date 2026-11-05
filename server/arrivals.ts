@@ -6,9 +6,9 @@ import * as cache from './mail/cache.ts'
 import * as link from './link.ts'
 import * as log from './log.ts'
 import * as mail from './mail/mail.ts'
-import { intoInbox, onMoved } from './mail/moving.ts'
+import { intoInbox, moveMail, onMoved } from './mail/moving.ts'
 import * as mute from './mail/mute.ts'
-import { isVip, previewOf, toNotify } from './notifications.ts'
+import { isVip, previewOf, snoozeUntil, toNotify } from './notifications.ts'
 import * as notifiedMail from './notified.ts'
 import * as rules from './mail/rules.ts'
 import * as schedule from './mail/schedule.ts'
@@ -17,7 +17,7 @@ import * as sync from './mail/sync.ts'
 import * as unread from './mail/unread.ts'
 import type { Listed } from './mail/mail.ts'
 import type { SavedSearch } from './api/settings.js'
-import type { Broadcast } from './events.d.ts'
+import type { Broadcast, Item } from './events.d.ts'
 import type { Named } from './notified.ts'
 
 /** Mail that arrived while the inbox was not watched counts as news only if it is younger than this (ten minutes). */
@@ -128,5 +128,15 @@ export function startArrivals({
         .catch((error) => log.warn('rules: could not run filters on mail that came while Dispatch was closed', { account: account.id, error }))
     })
 
-  return { unreadCounts, lastUnread, recount, mailChanged, withdrawRead, watchAll }
+  /** A mail notification's button on its message: 'done' archives, 'delete' trashes, 'snooze' snoozes until later today or tomorrow morning (`snoozeUntil`). */
+  async function mailAction(item: Item & { threadId?: string | null }, action: string) {
+    if (action === 'snooze') {
+      const { threadId = null, ...message } = item
+      await schedule.snooze([{ items: [message], ids: message.messageId ? [message.messageId] : [], threadId }], snoozeUntil().toISOString())
+      withdrawRead([message])
+    } else await moveMail([item], action === 'delete' ? 'trash' : 'archive')
+    mailChanged(item.accountId)
+  }
+
+  return { unreadCounts, lastUnread, recount, mailChanged, mailAction, withdrawRead, watchAll }
 }

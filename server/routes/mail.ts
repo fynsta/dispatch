@@ -26,7 +26,7 @@ import type { App, Booked, Summary, View } from '../api/mail.js'
 export type Source = ReturnType<typeof sourceOf>
 
 /** Routes for mail: folders, the mailbox's own settings, lists, reading, and message actions (flags, moves, labels, mute). */
-export function mailRoutes(app: App, { broadcast, page, withSplitMail, withTaskMail, withdrawRead }: Context) {
+export function mailRoutes(app: App, { broadcast, withSplitMail, withTaskMail, withdrawRead }: Context) {
   // The folders of every source: each account's, with its color (set in Gmail, or pending there, or in Dispatch), and the
   // feeds' once one is followed (sources.ts).
   app.get('/api/folders', async (req, res) => {

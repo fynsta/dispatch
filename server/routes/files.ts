@@ -14,8 +14,11 @@ import { language, t } from '../words.ts'
 import { attachmentAt, inert, linesOf, misfit, needsApp, type Context } from './shared.ts'
 import type { App, MessageAt } from '../api/files.js'
 
+/** The page to print or save as PDF, as the window's print.ts made it, with the addresses it may load from the web. */
+const page = (body: { html?: unknown; allowed?: unknown }): [html: string, allowed: string[]] => [String(body.html ?? ''), (Array.isArray(body.allowed) ? body.allowed : []).map(String)]
+
 /** Routes for mail as files: a message's source, .eml, mbox, importing, attachments, printing and PDFs. */
-export function filesRoutes(app: App, { broadcast, desktop, handed, page }: Context) {
+export function filesRoutes(app: App, { broadcast, desktop, handed }: Context) {
   // The files a message lists, with their content, for a forward to carry.
   app.get('/api/attachments', async (req, res) => {
     const { account, folder, uid } = req.query

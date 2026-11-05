@@ -23,7 +23,6 @@ export type Context = {
   recount: () => void
   desktop: Abilities | undefined
   handed: Map<string, { accountId: string; folder: string; uid: number }[]>
-  page: (body: { html?: unknown; allowed?: unknown }) => [html: string, allowed: string[]]
   remindersShown: () => boolean
   fetchCalendars: () => unknown
   fetchFeeds: () => unknown

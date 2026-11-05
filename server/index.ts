@@ -16,8 +16,6 @@ import * as log from './log.ts'
 import { setPlatform, type Platform } from './platform.ts'
 import * as mail from './mail/mail.ts'
 import * as mailbox from './mail/mailbox.ts'
-import { moveMail } from './mail/moving.ts'
-import { snoozeUntil } from './notifications.ts'
 import * as outbox from './mail/outbox.ts'
 import { contactGroups, mailChanged as groupsLearntAgain } from './contacts/groups.ts'
 import * as peopleWriting from './contacts/writing.ts'
@@ -27,7 +25,7 @@ import * as blocking from './mail/block.ts'
 import * as reach from './reach.ts'
 import { reputation } from './trust/reputation.ts'
 import * as schedule from './mail/schedule.ts'
-import { startReminding } from './reminding.ts'
+import { answerTaskReminder, startReminding } from './reminding.ts'
 import * as scheduler from './scheduler.ts'
 import { FEEDS, feedsOn } from './mail/sources.ts'
 import * as spotlight from './spotlight.ts'
@@ -57,7 +55,7 @@ import { servers } from './routes/shared.ts'
 import type { Context } from './routes/shared.ts'
 import type { MailAccount } from './mail/imap.ts'
 import type { SavedSearch } from './api/settings.js'
-import type { Broadcast, Item, ServerEvent, Tell, WindowEvent } from './events.js'
+import type { Broadcast, ServerEvent, Tell, WindowEvent } from './events.js'
 import type { NextFunction as Next, Request as Req, Response as Res } from 'express'
 import type { Abilities } from './api/desktop.js'
 import type { App } from './api/session.js'
@@ -200,7 +198,7 @@ export async function startServer({
   }
 
   // The callbacks are arrow wrappers because these helpers are defined further down.
-  const { unreadCounts, lastUnread, recount, mailChanged, withdrawRead, watchAll } = startArrivals({
+  const { unreadCounts, lastUnread, recount, mailChanged, mailAction, withdrawRead, watchAll } = startArrivals({
     broadcast,
     onNewMail,
     onRead,
@@ -434,11 +432,8 @@ export async function startServer({
     next()
   })
 
-  // Reads the page to print or save as PDF from a request body (made by print.ts in the UI).
-  const page: Context['page'] = (body) => [String(body.html ?? ''), (Array.isArray(body.allowed) ? body.allowed : []).map(String)]
-
   // What the route files (routes/) share from this closure.
-  const ctx: Context = { broadcast, desktop, fetchCalendars, fetchFeeds, fetchReputation, fetchTasks, handed, held, host, listening: () => listeningPort, openExternal, page, recount, remindersShown, speak, tell, unreadCounts, lastUnread, watchAll, withSplitMail, withTaskMail, withdrawRead }
+  const ctx: Context = { broadcast, desktop, fetchCalendars, fetchFeeds, fetchReputation, fetchTasks, handed, held, host, listening: () => listeningPort, openExternal, recount, remindersShown, speak, tell, unreadCounts, lastUnread, watchAll, withSplitMail, withTaskMail, withdrawRead }
   accountsRoutes(app, ctx)
   trustRoutes(app)
   composeRoutes(app, ctx)
@@ -475,32 +470,7 @@ export async function startServer({
   const listener = app.listen(port ?? 0, host)
   await once(listener, 'listening')
   listeningPort = (listener.address() as AddressInfo).port
-  /** A task notification's action: 'done' marks it done, anything else moves its due day and reminder one day on. */
-  async function taskAction(id: string, action: string) {
-    const task = tasks.task(id)
-    if (!task) return
-    // Advance by a calendar day, not 24 hours, so the clock time survives daylight saving changes.
-    const nextDay = (at: string | number) => {
-      const day = new Date(at)
-      day.setDate(day.getDate() + 1)
-      return day.toISOString()
-    }
-    const later = (at: string) => at && (at.length === 10 ? new Date(Date.parse(`${at}T12:00:00Z`) + 86_400_000).toISOString().slice(0, 10) : nextDay(at))
-    const today = new Date().toLocaleDateString('sv')
-    if (action === 'done') await tasks.change(id, { done: true })
-    else await tasks.change(id, { due: !task.due || task.due.slice(0, 10) < today ? new Date(nextDay(Date.now())).toLocaleDateString('sv') : later(task.due), ...(task.remind && { remind: later(task.remind) }) })
-    broadcast({ type: 'tasks' })
-  }
-
-  /** A mail notification button's action on its message: 'done' archives, 'delete' trashes, 'snooze' snoozes until later today or tomorrow morning (`snoozeUntil`). */
-  async function mailAction(item: Item & { threadId?: string | null }, action: string) {
-    if (action === 'snooze') {
-      const { threadId = null, ...message } = item
-      await schedule.snooze([{ items: [message], ids: message.messageId ? [message.messageId] : [], threadId }], snoozeUntil().toISOString())
-      withdrawRead([message])
-    } else await moveMail([item], action === 'delete' ? 'trash' : 'archive')
-    mailChanged(item.accountId)
-  }
+  const taskAction = (id: string, action: string) => answerTaskReminder(id, action).then(() => broadcast({ type: 'tasks' }))
 
   // On quit, send mail held for undo, then log out of every mail server; a dropped connection would count against the
   // account's connection limit for a while.
