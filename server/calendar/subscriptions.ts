@@ -1,14 +1,11 @@
 // Subscriptions: calendars fetched from an address as .ics files, and what changed in them.
 import { calendarOf, text, type Component } from './ical.ts'
 import { t } from '../words.ts'
-import { notReached } from '../reach.ts'
-import type { Subscription } from './choices.ts'
+import { get as getPage, hostOf, type Fetched } from '../http.ts'
+import { calendarChoices, saveCalendarChoices, type Subscription } from './choices.ts'
 
-const TIMEOUT = 20_000
 const LARGEST = 10 * 1024 * 1024
 const AGENT = 'Dispatch (calendar; +https://dispatch.fynnstarke.com)'
-
-export type Fetched = { body: string; etag: string | null }
 
 export function subscriptionCalendars(subscription: Subscription) {
   return [{ remote: subscription.url, name: hostOf(subscription.url), writable: false }]
@@ -16,14 +13,22 @@ export function subscriptionCalendars(subscription: Subscription) {
 
 export async function subscriptionChanges(subscription: Subscription, calendar: { cursor: string | null }) {
   const fetched = await get(subscription.url, { etag: calendar.cursor })
-  if (fetched.unchanged === true) return { cursor: calendar.cursor }
+  if (fetched.moved) follow(subscription, fetched.moved)
+  if (fetched.unchanged) return { cursor: calendar.cursor }
   const read = calendarOf(fetched.body)
   if (!read) throw new Error(t('{host} no longer sends a calendar.', { host: hostOf(subscription.url) }))
   return { ...fromFile(fetched, read), cursor: fetched.etag }
 }
 
+/** Follows a subscription that moved for good at its new address, unless that address is followed already. */
+function follow(subscription: Subscription, moved: string) {
+  const { subscriptions } = calendarChoices()
+  if (subscriptions.some((s) => s.url === moved)) return
+  saveCalendarChoices({ subscriptions: subscriptions.map((s) => (s.id === subscription.id ? { ...s, url: moved } : s)) })
+}
+
 /** A subscription's calendar is a single resource; the file may carry its own name and color. */
-export function fromFile(fetched: Fetched, { calendar }: { calendar: Component }) {
+export function fromFile(fetched: Pick<Fetched, 'body' | 'etag'>,{ calendar }: { calendar: Component }) {
   const color = text(calendar, 'X-APPLE-CALENDAR-COLOR').match(/^#[0-9a-f]{6}/i)?.[0] ?? null
   return { name: text(calendar, 'X-WR-CALNAME') || null, color, all: [{ href: '', etag: fetched.etag, ics: fetched.body }] }
 }
@@ -42,30 +47,7 @@ export function addressOf(address: unknown) {
   return url.href
 }
 
-export const hostOf = (url: string) => {
-  try {
-    return new URL(url).hostname
-  } catch {
-    return url
-  }
-}
-
 /** Fetches a calendar as text. With the previous `etag`, returns `unchanged` on a 304. */
-export async function get(url: string, { etag } = ({} as { etag?: string | null })): Promise<{ unchanged: true } | (Fetched & { unchanged?: false })> {
-  const res = await fetch(url, {
-    headers: { 'user-agent': AGENT, accept: 'text/calendar, */*;q=0.1', ...(etag && { 'if-none-match': etag }) },
-    redirect: 'follow',
-    signal: AbortSignal.timeout(TIMEOUT),
-  }).catch(notReached(hostOf(url)))
-  if (res.status === 304) return { unchanged: true }
-  if (!res.ok) throw new Error(t('{host} answered {status}.', { host: hostOf(url), status: `${res.status}${res.statusText ? ` ${res.statusText}` : ''}` }))
-  if (Number(res.headers.get('content-length')) > LARGEST) throw new Error(t('The calendar is too large.'))
-  const chunks: Uint8Array[] = []
-  let size = 0
-  for await (const chunk of res.body ?? []) {
-    size += chunk.length
-    if (size > LARGEST) throw new Error(t('The calendar is too large.'))
-    chunks.push(chunk)
-  }
-  return { body: new TextDecoder().decode(Buffer.concat(chunks)), etag: res.headers.get('etag') }
+export function get(url: string, { etag }: { etag?: string | null } = {}) {
+  return getPage(url, { etag, accept: 'text/calendar, */*;q=0.1', agent: AGENT, largest: LARGEST })
 }

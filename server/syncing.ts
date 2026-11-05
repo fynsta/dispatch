@@ -95,12 +95,19 @@ export function failed(db: DatabaseSync, kind: Kind, id: string, { message, erro
 export const workingAgain = (kind: Kind, id: string) => log.recovered(`${kind.area} ${id}`) && log.info(`${kind.area}: working again`, { [kind.one]: id })
 
 /**
+ * For a table with `gone` and `due` columns, whose rows come from a site: what to say of a row the site says is `gone`
+ * (410), which is then fetched only by hand, and the `longest` its Retry-After may keep a row from being fetched.
+ */
+export type LeaveAlone = { gone: string; longest: number }
+
+/**
  * Fetches what changed in a row and takes it in: `changes()` asks its source, and `apply(changes)` takes them into the copy,
  * returning whether anything changed, unless `held()` says what waits for the server has the copy meanwhile. A row its
  * source no longer has (404, 410) asks `gone()` whether it went from the copy, as listing them again finds; any other
- * failure is marked on the row. Resolves to whether anything changed.
+ * failure is marked on the row, and with `leaveAlone`, how long its site asks to be left alone. Resolves to whether
+ * anything changed.
  */
-export async function fetchInto<C>(db: () => DatabaseSync, kind: Kind, id: string, { changes, held, apply, gone }: { changes: () => Promise<C>; held: () => boolean; apply: (changes: C) => boolean; gone?: () => Promise<boolean> }) {
+export async function fetchInto<C>(db: () => DatabaseSync, kind: Kind, id: string, { changes, held = () => false, apply, gone, leaveAlone }: { changes: () => Promise<C>; held?: () => boolean; apply: (changes: C) => boolean; gone?: () => Promise<boolean>; leaveAlone?: LeaveAlone }) {
   try {
     const found = await changes()
     if (held()) return false
@@ -108,12 +115,17 @@ export async function fetchInto<C>(db: () => DatabaseSync, kind: Kind, id: strin
     workingAgain(kind, id)
     return changed
   } catch (caught) {
-    const error = caught as Error & { status?: number }
+    const error = caught as Error & { status?: number; wait?: number }
     if ((error.status === 404 || error.status === 410) && gone && (await gone())) return true
-    failed(db(), kind, id, { message: error.message, error })
+    const left = leaveAlone && error.status === 410
+    const due = error.wait && leaveAlone ? new Date(Date.now() + Math.min(error.wait, leaveAlone.longest)).toISOString() : null
+    failed(db(), kind, id, { message: left ? leaveAlone.gone : error.message, error, set: leaveAlone ? { gone: left ? 1 : 0, due } : {} })
     return false
   }
 }
+
+/** Whether a row's site asked for it to be left alone: it is gone, or its `due` time is still ahead. */
+export const leftAlone = ({ gone, due }: { gone: number; due: string | null }, now = Date.now()) => Boolean(gone) || Boolean(due && Date.parse(due) > now)
 
 /**
  * Whether a row last fetched at `checked`, failing `failures` times since, is due again: every `every` ms, twice as long

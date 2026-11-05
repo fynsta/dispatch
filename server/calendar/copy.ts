@@ -29,15 +29,17 @@ import type { CalendarInfo, Occurrence } from '../api/calendar.js'
 // without daylight saving. 8: every reminder of an event, not just the first. 9: only adds `waiting`, which a version-8
 // file may already have. 10: Gmail-made events, without the placeholder note Google gives instead of their content.
 // 11: adds `booked`. 12: drops Google's own birthday events, which the Birthdays calendar covers. 13: adds a stay's
-// times to `booked`.
-const VERSION = 14
+// times to `booked`. 15: a subscription's `gone` and `due`.
+const VERSION = 15
 const SCHEMA = `
   CREATE TABLE calendars (
     id TEXT PRIMARY KEY,
     -- 'subscription', or the ID of the account whose calendar it is.
     source TEXT NOT NULL,
     remote TEXT NOT NULL, name TEXT NOT NULL, color TEXT, writable INTEGER NOT NULL DEFAULT 0,
-    cursor TEXT, checked TEXT, failures INTEGER NOT NULL DEFAULT 0, error TEXT
+    cursor TEXT, checked TEXT, failures INTEGER NOT NULL DEFAULT 0, error TEXT,
+    -- A subscription its site said is gone (410), fetched only by hand, or not to be fetched before then, as its site asks by Retry-After.
+    gone INTEGER NOT NULL DEFAULT 0, due TEXT
   );
   CREATE TABLE resources (calendar TEXT NOT NULL, href TEXT NOT NULL, etag TEXT, ics TEXT NOT NULL, PRIMARY KEY (calendar, href));
   CREATE TABLE occurrences (
@@ -64,7 +66,7 @@ const SCHEMA = `
 const WAITING =
   'CREATE TABLE IF NOT EXISTS waiting (seq INTEGER PRIMARY KEY AUTOINCREMENT, calendar TEXT NOT NULL, action TEXT NOT NULL)'
 
-export type CalendarRow = { id: string; source: string; remote: string; name: string; color: string | null; writable: number; cursor: string | null; checked: string | null; failures: number; error: string | null }
+export type CalendarRow = { id: string; source: string; remote: string; name: string; color: string | null; writable: number; cursor: string | null; checked: string | null; failures: number; error: string | null; gone: number; due: string | null }
 
 export type ResourceRow = { calendar: string; href: string; etag: string | null; ics: string }
 
@@ -355,7 +357,7 @@ export function apply(calendar: { id: string }, { cursor, name, color, ...change
       keep: (resource) => keep(calendar.id, { ...resource, etag: resource.etag ?? null }, span),
       dropped,
     })
-    fetched(db, CALENDARS, calendar.id, { set: { cursor: cursor ?? null }, orKept: { name: name || null, color: color ?? null } })
+    fetched(db, CALENDARS, calendar.id, { set: { cursor: cursor ?? null, gone: 0, due: null }, orKept: { name: name || null, color: color ?? null } })
     return changed
   })
 }

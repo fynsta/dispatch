@@ -1,17 +1,16 @@
-// Fetches feeds, pages and icons over HTTP: decodes the declared charset, reports cache headers, caps the size.
-import { fetchPublic } from '../public-only.ts'
-import { refusal } from '../refusal.ts'
-import { t } from '../words.ts'
+// Fetches what an address the user or a site gave holds: decodes the declared charset, reports cache headers, caps the size.
+import { fetchPublic } from './public-only.ts'
+import { refusal } from './refusal.ts'
+import { t } from './words.ts'
 import type { Response as UndiciResponse } from 'undici'
 
 const TIMEOUT = 20_000
 const LARGEST = 5 * 1024 * 1024
 const ICON_LARGEST = 256 * 1024
-const AGENT = 'Dispatch (feed reader; +https://dispatch.fynnstarke.com)'
-const ACCEPT = 'application/rss+xml, application/atom+xml, application/feed+json, application/xml;q=0.9, text/xml;q=0.9, text/html;q=0.5, */*;q=0.1'
+export const AGENT = 'Dispatch (+https://dispatch.fynnstarke.com)'
 
 /** A response from Node's fetch or from undici's, which `fetchPublic` uses. */
-export type Answer = Response | UndiciResponse
+type Answer =Response | UndiciResponse
 
 /**
  * What `get` returns: the body decoded as text, `url` the final address, `moved` that address when every redirect was
@@ -23,23 +22,28 @@ export type Fetched = { unchanged?: undefined; body: string; url: string; moved:
 
 export type Unchanged = { unchanged: true; body?: undefined; url: string; moved: string | null; keep: number; etag?: string | null; lastModified?: string | null }
 
-export type Options = { etag?: string | null; lastModified?: string | null; accept?: string; own?: string }
+/**
+ * `accept` and `agent` are the request's headers, `largest` the most bytes taken. `own` is the host the user entered,
+ * the only one that may be inside the user's network; every other host the address leads to must be public.
+ */
+export type Options = { etag?: string | null; lastModified?: string | null; accept?: string; agent?: string; largest?: number; own?: string }
 
 export type Failure = Error & { status?: number; wait?: number; unreachable?: boolean }
+
 /** Without etag or lastModified the result is never `unchanged`. */
 export function get(url: string, options?: Omit<Options, 'etag' | 'lastModified'>): Promise<Fetched>
 export function get(url: string, options?: Options): Promise<Fetched | Unchanged>
-export async function get(url: string, { etag, lastModified, accept = ACCEPT, own = hostOf(url) }: Options = {}): Promise<Fetched | Unchanged> {
+export async function get(url: string, { etag, lastModified, accept = '*/*', agent = AGENT, largest = LARGEST, own = hostOf(url) }: Options = {}): Promise<Fetched | Unchanged> {
   let address = url
   let res
   let lasting = true
   for (let hops = 0; ; hops++) {
     res = await fetchFor(own)(address, {
-      headers: { 'user-agent': AGENT, accept, ...(etag && { 'if-none-match': etag }), ...(lastModified && { 'if-modified-since': lastModified }) },
+      headers: { 'user-agent': agent, accept, ...(etag && { 'if-none-match': etag }), ...(lastModified && { 'if-modified-since': lastModified }) },
       redirect: 'manual',
       signal: AbortSignal.timeout(TIMEOUT),
     }).catch((error) => {
-      if (error.code === 'PRIVATE') throw new Error(t('{host} is inside your own network, which a feed may not send Dispatch to.', { host: hostOf(address) }))
+      if (error.code === 'PRIVATE') throw new Error(t('{host} is inside your own network, which another site may not send Dispatch to.', { host: hostOf(address) }))
       const message = error.name === 'TimeoutError' ? t('{host} took too long to answer.', { host: hostOf(url) }) : t('Could not reach {host}.', { host: hostOf(url) })
       // No response at all; a later attempt may succeed.
       throw Object.assign(new Error(message), { unreachable: true })
@@ -58,12 +62,12 @@ export async function get(url: string, { etag, lastModified, accept = ACCEPT, ow
     const message = t('{host} answered {status}.', { host: hostOf(url), status: `${res.status}${res.statusText ? ` ${res.statusText}` : ''}` })
     throw refusal(res.status, message, { wait: retryAfter(res) })
   }
-  const bytes = await capped(res)
+  const bytes = await capped(res, largest)
   return { body: decode(bytes, res.headers.get('content-type')), url: address, moved, keep, etag: res.headers.get('etag'), lastModified: res.headers.get('last-modified') }
 }
 
 /** How long a response may be cached in ms, from Cache-Control or Expires; 0 when unknown or not cacheable. */
-export function keepFor(res: Answer) {
+function keepFor(res: Answer) {
   const control = res.headers.get('cache-control') ?? ''
   if (/\b(?:no-cache|no-store)\b/i.test(control)) return 0
   const age = control.match(/\bmax-age\s*=\s*(\d+)/i)
@@ -73,27 +77,28 @@ export function keepFor(res: Answer) {
 }
 
 /** The wait in ms a 429 or 503 response asks for in Retry-After (seconds or a date); 0 when absent. */
-export function retryAfter(res: Answer) {
+function retryAfter(res: Answer) {
   const value = res.headers.get('retry-after')?.trim() ?? ''
   if (/^\d+$/.test(value)) return Number(value) * 1000
   const at = Date.parse(value)
   return Number.isNaN(at) ? 0 : Math.max(0, at - Date.now())
 }
 
-export async function capped(res: Answer, largest: number = LARGEST) {
-  if (Number(res.headers.get('content-length')) > largest) throw new Error(t('The feed is too large.'))
+async function capped(res: Answer, largest: number) {
+  const tooLarge = () => new Error(t('What {host} sends is too large.', { host: hostOf(res.url) }))
+  if (Number(res.headers.get('content-length')) > largest) throw tooLarge()
   const chunks = []
   let size = 0
   for await (const chunk of res.body ?? []) {
     size += chunk.length
-    if (size > largest) throw new Error(t('The feed is too large.'))
+    if (size > largest) throw tooLarge()
     chunks.push(chunk)
   }
   return Buffer.concat(chunks)
 }
 
 // Image types accepted as icons, detected by magic bytes rather than the server's Content-Type. SVG is excluded because it can run script.
-export const IMAGES: { type: string; is: (b: Buffer) => boolean }[] = [
+const IMAGES: { type: string; is: (b: Buffer) => boolean }[] = [
   { type: 'image/png', is: (b) => b.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])) },
   { type: 'image/x-icon', is: (b) => b.subarray(0, 4).equals(Buffer.from([0, 0, 1, 0])) },
   { type: 'image/gif', is: (b) => b.subarray(0, 4).toString('latin1') === 'GIF8' },
@@ -101,18 +106,14 @@ export const IMAGES: { type: string; is: (b: Buffer) => boolean }[] = [
   { type: 'image/webp', is: (b) => b.subarray(0, 4).toString('latin1') === 'RIFF' && b.subarray(8, 12).toString('latin1') === 'WEBP' },
 ]
 
-/**
- * Picks the fetch for an address a feed names (its site, an item's page, a redirect). Only `own`, the host the user
- * entered, may be inside the user's network; every other host must be public.
- */
 const fetchFor = (own: string): (address: string, init: { headers: Record<string, string>; redirect: 'manual'; signal: AbortSignal }) => Promise<Answer> => (address, init) => (hostOf(address) === own ? fetch(address, init) : fetchPublic(address, init))
 
 /** Fetches an icon as { type, data }; null when it is not a known image type or is too large. */
-export async function getImage(url: string, own: string) {
+export async function getImage(url: string, { own, agent = AGENT }: { own: string; agent?: string }) {
   let address = url
   let res
   for (let hops = 0; ; hops++) {
-    res = await fetchFor(own)(address, { headers: { 'user-agent': AGENT, accept: 'image/*' }, redirect: 'manual', signal: AbortSignal.timeout(TIMEOUT) })
+    res = await fetchFor(own)(address, { headers: { 'user-agent': agent, accept: 'image/*' }, redirect: 'manual', signal: AbortSignal.timeout(TIMEOUT) })
     const location = res.headers.get('location')
     if (![301, 302, 303, 307, 308].includes(res.status) || !location) break
     await res.body?.cancel()
@@ -126,7 +127,7 @@ export async function getImage(url: string, own: string) {
 }
 
 /** Decodes with the charset from Content-Type or the XML declaration, else UTF-8. */
-export function decode(bytes: Buffer, type?: string | null) {
+function decode(bytes: Buffer, type?: string | null) {
   // A UTF-16 byte order mark wins: UTF-16 has no ASCII declaration to read.
   if (bytes[0] === 0xff && bytes[1] === 0xfe) return new TextDecoder('utf-16le').decode(bytes)
   if (bytes[0] === 0xfe && bytes[1] === 0xff) return new TextDecoder('utf-16be').decode(bytes)
@@ -140,10 +141,10 @@ export function decode(bytes: Buffer, type?: string | null) {
 }
 
 /** The host of a URL without www, or `url` itself when it does not parse. */
-export function hostOf(url: string) {
+export function hostOf(url: string | URL) {
   try {
     return new URL(url).hostname.replace(/^www\./, '')
   } catch {
-    return url
+    return String(url)
   }
 }

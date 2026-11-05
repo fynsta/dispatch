@@ -7,9 +7,10 @@ import { calendarOf, first, readEvent, text } from './ical.ts'
 import { onForget } from '../forget.ts'
 import * as log from '../log.ts'
 import { standsIn } from '../queue.ts'
-import { dueAgain, fetchInto, fetchRounds, keepRows, listEach } from '../syncing.ts'
+import { dueAgain, fetchInto, fetchRounds, keepRows, leftAlone, listEach } from '../syncing.ts'
 import { t } from '../words.ts'
-import { addressOf, fromFile, get, hostOf, subscriptionCalendars, type Fetched } from './subscriptions.ts'
+import { hostOf, type Fetched } from '../http.ts'
+import { addressOf, fromFile, get, subscriptionCalendars } from './subscriptions.ts'
 import { apply, CALENDARS, calendarRow, data, forgetOwners, idOf, inTransaction, kept, list, msOf, occurrencesIn, ownReminders, ownersOf, shape, UNFOLDED, type CalendarRow, type OccurrenceRow, type ResourceRow } from './copy.ts'
 import { kindOf, kindOfAccount, ownerOf, sourceOf, SUBSCRIPTION, writerOf, type Account, type RemoteCalendar } from './sources.ts'
 import { fetchesWith, held, retry, waitsIn } from './writing.ts'
@@ -60,18 +61,20 @@ const shownCalendar = (id: string) => list().find((c) => c.id === id) as Calenda
 
 /** Subscribes to the calendar at `address` (https, http or webcal), fetching it immediately to check that it is a calendar. */
 export async function subscribe(address: string, { name } = ({} as { name?: string })) {
-  const url = addressOf(address)
+  const typed = addressOf(address)
   const { subscriptions } = calendarChoices()
-  const known = subscriptions.find((s) => s.url === url)
-  const followed = list().find((c) => c.id === known?.id)?.name
-  if (known)
-    throw new Error(
-      followed ? t('You already follow {name}.', { name: followed }) : t('You already follow that calendar.'),
-    )
+  const refuseKnown = (url: string) => {
+    const known = subscriptions.find((s) => s.url === url)
+    const followed = list().find((c) => c.id === known?.id)?.name
+    if (known) throw new Error(followed ? t('You already follow {name}.', { name: followed }) : t('You already follow that calendar.'))
+  }
+  refuseKnown(typed)
   // Without an ETag the server returns the whole calendar.
-  const fetched = (await get(url) as Fetched)
+  const fetched = (await get(typed) as Fetched)
   const read = calendarOf(fetched.body)
-  if (!read) throw new Error(t('There is no calendar at {host}.', { host: hostOf(url) }))
+  if (!read) throw new Error(t('There is no calendar at {host}.', { host: hostOf(typed) }))
+  const url = fetched.moved ?? typed
+  refuseKnown(url)
   const subscription = { id: randomUUID(), url, added: new Date().toISOString() }
   saveCalendarChoices({ subscriptions: [...subscriptions, subscription] })
   subscriptionRows([...subscriptions, subscription])
@@ -201,8 +204,10 @@ export async function refresh(id: string, { queue = false } = {}) {
     // If a change was queued during the fetch, discard the fetched result; the queue fetches again once that change is done.
     held: () => (queue ? waitsIn(id) : held(id)),
     apply: (changes) => apply(calendar, changes, queue ? standsIn : undefined),
-    // A calendar deleted at the host returns 404/410: re-list the account's calendars.
-    ...(calendar.source !== SUBSCRIPTION && { gone: async () => (await discover(calendar.source)) && !calendarRow(id) }),
+    ...(calendar.source === SUBSCRIPTION
+      ? { leaveAlone: { gone: t('{host} says the calendar is gone. Fetch it by hand to try again.', { host: hostOf(calendar.remote) }), longest: LONGEST } }
+      : // A calendar deleted at the host returns 404/410: re-list the account's calendars.
+        { gone: async () => (await discover(calendar.source)) && !calendarRow(id) }),
   })
 }
 
@@ -245,8 +250,8 @@ export function start(onChange: () => void) {
   timer = fetchRounds(CALENDARS, {
     list: () => discover(),
     longest: LONGEST,
-    rows: () => data().prepare('SELECT id, source, checked, failures FROM calendars').all() as Pick<CalendarRow, 'id' | 'source' | 'checked' | 'failures'>[],
-    due: (calendar) => waitsIn(calendar.id) || dueAgain(calendar, (hurried.get(calendar.source) ?? 0) > Date.now() ? 0 : EVERY[calendar.source === SUBSCRIPTION ? SUBSCRIPTION : 'account'], LONGEST),
+    rows: () => data().prepare('SELECT id, source, checked, failures, gone, due FROM calendars').all() as Pick<CalendarRow, 'id' | 'source' | 'checked' | 'failures' | 'gone' | 'due'>[],
+    due: (calendar) => waitsIn(calendar.id) || (!leftAlone(calendar) && dueAgain(calendar, (hurried.get(calendar.source) ?? 0) > Date.now() ? 0 : EVERY[calendar.source === SUBSCRIPTION ? SUBSCRIPTION : 'account'], LONGEST)),
     refresh: (id) => refresh(id),
     changed: onChange,
   })

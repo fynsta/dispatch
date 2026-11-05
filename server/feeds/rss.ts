@@ -5,6 +5,7 @@ import { parseHTML } from 'linkedom'
 import { documentOf } from '../mail/format.ts'
 import { escapeHtml as escape } from '../mail/markdown.ts'
 import { t } from '../words.ts'
+import { hostOf } from '../http.ts'
 
 // Parses RSS 2.0, RSS 1.0, Atom and JSON Feed into one shape:
 // { title, siteUrl, icon, ttl, items: [{ key, title, author, date, link, html, text }] }, items in the feed's order.
@@ -416,6 +417,20 @@ export function isAbout(article: { title: string; text: string }, { title, text 
 }
 const FEW = 8
 
+/** Whether the article contains every image the feed sent for the item; a comic is its picture, so a page without it is not the comic. */
+export function showsPictures(article: { html: string }, item: { link: string | null; html: string | null }) {
+  const absolute = (src: string) => {
+    try {
+      // With a null link, URL throws for a relative src and the src is kept as is.
+      return new URL(src, (item.link as string)).href
+    } catch {
+      return src
+    }
+  }
+  const sent = [...(item.html ?? '').matchAll(/<img\b[^>]*?\bsrc\s*=\s*(?:"([^"]*)"|'([^']*)')/gi)].map((m) => absolute(m[1] ?? m[2]))
+  return sent.every((src) => article.html.includes(src))
+}
+
 /** Plain text of HTML, used for previews and search. */
 export function textFromHtml(html: string) {
   return decode(
@@ -638,19 +653,11 @@ function absolute(href: unknown, base?: string) {
 /** Whether `href` is on the site at `site` or on a subdomain of it (or the reverse), ignoring www. */
 function onSite(href: string | null, site: string) {
   try {
-    const host = (url: string) => new URL(url, site).hostname.replace(/^www\./, '')
+    const host = (url: string) => hostOf(new URL(url, site))
     const [page, own] = [host(href ?? ''), host(site)]
     return page === own || page.endsWith(`.${own}`) || own.endsWith(`.${page}`)
   } catch {
     return false
-  }
-}
-
-function hostOf(url: string) {
-  try {
-    return new URL(url).hostname.replace(/^www\./, '')
-  } catch {
-    return url
   }
 }
 

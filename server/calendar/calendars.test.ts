@@ -26,7 +26,7 @@ const server = createServer((req, res) => {
   const page = pages[req.url]
   if (!page) return res.writeHead(404).end()
   if (page.etag && req.headers['if-none-match'] === page.etag) return res.writeHead(304).end()
-  res.writeHead(200, { 'content-type': 'text/calendar', ...(page.etag && { etag: page.etag }) })
+  res.writeHead(page.status ?? 200, { 'content-type': 'text/calendar', ...(page.etag && { etag: page.etag }), ...page.headers })
   res.end(page.body)
 })
 
@@ -158,6 +158,44 @@ describe('subscriptions', () => {
     expect(await calendars.refresh(id)).toBe(false)
     expect(calendars.list()[0].error).toBe('127.0.0.1 answered 404 Not Found.')
     expect(summaries(calendars.between(soon, soon + 24 * HOUR))).toEqual(['Lunch'])
+  })
+
+  it('is not sent on into your own network by the site it comes from', async () => {
+    pages['/team.ics'] = { status: 302, headers: { location: 'http://10.0.0.1/team.ics' } }
+    await expect(calendars.subscribe(`${base}/team.ics`)).rejects.toThrow('10.0.0.1 is inside your own network, which another site may not send Dispatch to.')
+  })
+
+  it('stops fetching one its site says is gone, until it is fetched by hand', async () => {
+    pages['/team.ics'] = { body: ics([lunch]) }
+    const { id } = await calendars.subscribe(`${base}/team.ics`)
+    pages['/team.ics'] = { status: 410 }
+    expect(await calendars.refresh(id)).toBe(false)
+    expect(calendars.list()[0].error).toBe('127.0.0.1 says the calendar is gone. Fetch it by hand to try again.')
+    expect(calendars.data().prepare('SELECT gone FROM calendars WHERE id = ?').get(id)).toEqual({ gone: 1 })
+    pages['/team.ics'] = { body: ics([lunch]) }
+    await calendars.refresh(id)
+    expect(calendars.list()[0].error).toBeNull()
+    expect(calendars.data().prepare('SELECT gone FROM calendars WHERE id = ?').get(id)).toEqual({ gone: 0 })
+  })
+
+  it('waits as long as a site that answers 503 asks', async () => {
+    pages['/team.ics'] = { body: ics([lunch]) }
+    const { id } = await calendars.subscribe(`${base}/team.ics`)
+    pages['/team.ics'] = { status: 503, headers: { 'retry-after': '3600' } }
+    await calendars.refresh(id)
+    const { due } = calendars.data().prepare('SELECT due FROM calendars WHERE id = ?').get(id)
+    expect(Date.parse(due) - Date.now()).toBeGreaterThan(3500_000)
+  })
+
+  it('is followed at the address it moved to for good', async () => {
+    pages['/old.ics'] = { status: 301, headers: { location: '/team.ics' } }
+    pages['/team.ics'] = { body: ics([lunch]), etag: '"1"' }
+    const { id } = await calendars.subscribe(`${base}/old.ics`)
+    expect(calendars.list()[0].url).toBe(`${base}/team.ics`)
+    pages['/older.ics'] = { status: 301, headers: { location: '/team.ics' } }
+    saveCalendarChoices({ subscriptions: calendarChoices().subscriptions.map((s) => ({ ...s, url: `${base}/older.ics` })) })
+    await calendars.refresh(id)
+    expect(calendarChoices().subscriptions[0].url).toBe(`${base}/team.ics`)
   })
 
   it('forgets a calendar unfollowed, with its events and what was chosen for it', async () => {
