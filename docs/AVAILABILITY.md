@@ -181,7 +181,7 @@ on the Mac. Unlinking deletes the file there and keeps the settings here.
 | The page | `bookpage.ts` (its HTML, words in `words.ts`) | |
 | Routes | `/book/:link` (GET page, POST book), `/book/:link/times`, `/book/cancel/:token` (GET asks, POST cancels), mounted by `standalone.ts`; `/api/link/calendars`, `/api/link/booking` in `index.ts` | |
 | Handing over | `link.ts` (`handOver`: calendars, the settings; `bookingLinks`) | |
-| Settings | `accounts.ts` (`booking`) | `BookingSettings` beside `CalendarSettings`; the public address in the Dispatch server section |
+| Settings | `bookingSettings.ts` (what is kept, the defaults, each account's main calendar) | `BookingSettings` beside `CalendarSettings`; the public address in the Dispatch server section |
 | Composer | `{booking_link}` in `templates.ts` | `Availability.tsx` (the picker), `Composer.tsx` (the icon, inserting), `keys.ts` (the palette's commands) |
 
 ## Testing
@@ -235,7 +235,7 @@ palette list), `site/privacy.html` and [MAP.md](../MAP.md).
   is asked.
 - **`booking.json`** keeps the booker's name beside each booking's token, time and uid, for the news of a cancelling.
 - **A link for one message books into any calendar** that can be written to, picked in Share availability: the main
-  one of the account the message goes from to begin with (`mainCalendar` in `link.ts`: the one named as its address, as
+  one of the account the message goes from to begin with (`mainCalendar` in `calendar/bookingSettings.ts`: the one named as its address, as
   Google's own is, else one called Calendar, Kalender or Home, else its first), else *Booked in*. What is busy in it
   counts too, besides *Busy in*. Settings → Booking's *Booked in* starts as the first account's main calendar.
 - **Bookings count as busy** themselves, besides the calendars, so a time just booked isn't offered again before the
@@ -248,9 +248,7 @@ palette list), `site/privacy.html` and [MAP.md](../MAP.md).
 - **A link from the calendar:** the clock icon in the calendar's head, and ⌘K → *Get a booking link*, open Share
   availability's picker to copy a link for one booking, for anyone (`to` empty), or the user's own link instead.
 - **Busy in keeps what differs.** `busy` holds, by calendar, only a choice that differs from the default (a calendar
-  shown counts, a hidden one doesn't), so a calendar added later counts without a visit to Settings. It was once the
-  whole list ticked, `busyIn`, saved at the first change, which left later calendars out; `bookingSettings` in `link.ts`
-  turns a list kept from then into `busy`.
+  shown counts, a hidden one doesn't), so a calendar added later counts without a visit to Settings.
 - **Demos** (`scripts/demo/run.sh` with `"server": true`) let the server's address on the Mac stand for a public one
   (`DISPATCH_LOCAL_BOOKING`), and `guest()` opens the page as someone booking would (`examples/booking.js`).
 

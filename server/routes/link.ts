@@ -6,6 +6,7 @@ import { saveMuted } from '../mail/mute.ts'
 import { saveOauthClients } from '../accounts/oauth.ts'
 import { calendarOn, updateSettings } from '../settings.ts'
 import * as booking from '../calendar/booking.ts'
+import { bookingDefaults, bookingSettings, mainCalendar } from '../calendar/bookingSettings.ts'
 import * as calendars from '../calendar/calendars.ts'
 import * as link from '../link.ts'
 import * as log from '../log.ts'
@@ -36,14 +37,14 @@ export function linkRoutes(app: App, { broadcast, host, watchAll }: Context) {
   // `available` is false without a server with a public address, or with calendars off, and then nothing of it shows.
   app.get('/api/booking', (req, res) => {
     if (!link.bookable()) return res.json({ available: false })
-    const { settings: own = {}, personal } = link.bookingSettings()
+    const { settings: own = {}, personal } = bookingSettings()
     // Each account's main calendar, which a link from its mail books into.
     const writable = calendars.writable()
-    const main = Object.fromEntries(listAccounts().map((account) => [account.id, link.mainCalendar(account.id, writable)]).filter(([, id]) => id))
-    res.json({ available: true, settings: { ...link.bookingDefaults(), ...own }, personal, url: `${link.publicAddress()}/book/${personal.id}`, main })
+    const main = Object.fromEntries(listAccounts().map((account) => [account.id, mainCalendar(account.id, writable)]).filter(([, id]) => id))
+    res.json({ available: true, settings: { ...bookingDefaults(), ...own }, personal, url: `${link.publicAddress()}/book/${personal.id}`, main })
   })
   app.put('/api/booking', (req, res) => {
-    const kept = link.bookingSettings()
+    const kept = bookingSettings()
     const { personal, ...own } = req.body ?? {}
     const open = typeof personal?.open === 'boolean' ? personal.open : kept.personal.open
     updateSettings({ booking: { settings: { ...kept.settings, ...own }, personal: { ...kept.personal, open } } })
@@ -51,8 +52,8 @@ export function linkRoutes(app: App, { broadcast, host, watchAll }: Context) {
   })
   // Replaces the user's own link; the old one stops working.
   app.post('/api/booking/renew', (req, res) => {
-    const kept = link.bookingSettings()
-    const name = kept.settings?.name || link.bookingDefaults().name
+    const kept = bookingSettings()
+    const name = kept.settings?.name || bookingDefaults().name
     updateSettings({ booking: { ...kept, personal: { id: booking.linkId(name), open: true } } })
     res.json({})
   })

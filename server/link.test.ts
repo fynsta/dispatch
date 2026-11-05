@@ -12,6 +12,7 @@ import { setSecret } from './secrets.ts'
 import { settings, updateSettings } from './settings.ts'
 import * as calendars from './calendar/calendars.ts'
 import * as link from './link.ts'
+import { mainCalendar } from './calendar/bookingSettings.ts'
 import * as scheduler from './scheduler.ts'
 
 // A Dispatch server as link.ts sees it: what it was handed, and what it answers.
@@ -342,30 +343,14 @@ describe('the public address', () => {
   })
 })
 
-describe('Busy in', () => {
-  it('keeps of a list saved before only what differs from the default, so a calendar added later counts', () => {
-    vi.spyOn(calendars, 'list').mockReturnValue([
-      { id: 'work', hidden: false },
-      { id: 'side', hidden: false },
-      { id: 'holidays', hidden: true },
-      { id: 'team', hidden: true },
-    ])
-    // Side unticked, Team ticked though hidden; Holidays, hidden, left as it was.
-    updateSettings({ booking: { settings: { busyIn: ['work', 'team'], lengths: [30] }, personal: { id: 'me-abc234', open: true } } })
-    expect(link.bookingSettings().settings).toEqual({ busy: { side: false, team: true }, lengths: [30] })
-    expect(settings().booking.settings.busyIn).toBeUndefined()
-    vi.restoreAllMocks()
-  })
-})
-
 describe('an account’s main calendar', () => {
   it('is the one named as its address, else its own by name, else its first', () => {
     const c = (id, name, source = account.id) => ({ id, name, source })
-    expect(link.mainCalendar(account.id, [c('a', 'Birthdays'), c('b', 'me@example.com'), c('x', 'Calendar', 'other')])).toBe('b')
-    expect(link.mainCalendar(account.id, [c('a', 'Team'), c('b', 'Kalender')])).toBe('b')
-    expect(link.mainCalendar(account.id, [c('a', 'Team'), c('b', 'Side project')])).toBe('a')
-    expect(link.mainCalendar(account.id, [c('x', 'Calendar', 'other')])).toBeNull()
-    expect(link.mainCalendar('nobody', [c('a', 'Team')])).toBeNull()
+    expect(mainCalendar(account.id, [c('a', 'Birthdays'), c('b', 'me@example.com'), c('x', 'Calendar', 'other')])).toBe('b')
+    expect(mainCalendar(account.id, [c('a', 'Team'), c('b', 'Kalender')])).toBe('b')
+    expect(mainCalendar(account.id, [c('a', 'Team'), c('b', 'Side project')])).toBe('a')
+    expect(mainCalendar(account.id, [c('x', 'Calendar', 'other')])).toBeNull()
+    expect(mainCalendar('nobody', [c('a', 'Team')])).toBeNull()
   })
 })
 

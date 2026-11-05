@@ -1,7 +1,5 @@
 import { createHash } from 'node:crypto'
-import { DEFAULTS } from './calendar/availability.ts'
-import { linkId } from './calendar/booking.ts'
-import * as calendars from './calendar/calendars.ts'
+import { bookingDefaults, bookingSettings } from './calendar/bookingSettings.ts'
 import { calendarChoices } from './calendar/choices.ts'
 import { getSecret, hasSecret, removeSecret, setSecret } from './secrets.ts'
 import { jobs, saveJobs, type Job } from './mail/schedule.ts'
@@ -34,10 +32,10 @@ import type { BookingHanded, ServerState } from './api/link.js'
  * at once via `soon`. The server's own news (sent, not sent, no reply yet) is relayed to the window.
  *
  * Booking time (AVAILABILITY.md) also goes through the server once it has a public address: the Mac hands over the
- * calendars it follows and Settings → Booking, and creates and lists the links for a message there.
+ * calendars it follows and Settings → Booking (calendar/bookingSettings.ts), and creates and lists the links for a
+ * message there.
  *
- * Settings hold { server: { url, public } } and { booking: { settings, personal: { id, open } } }; the token is stored
- * like the passwords, under TOKEN.
+ * Settings hold { server: { url, public } }; the token is stored like the passwords, under TOKEN.
  */
 
 const TOKEN = 'dispatch-server'
@@ -130,58 +128,6 @@ export async function answersAt(address: string) {
     return res.headers.get('x-dispatch') === 'booking'
   } catch {
     return false
-  }
-}
-
-/** The saved Settings → Booking, creating the user's own link the first time it is requested. */
-export function bookingSettings() {
-  let kept = settings().booking ?? {}
-  // `busyIn` used to be the full list of counting calendars, saved at the first change, so it omitted calendars added
-  // later; `busy` now keeps only differences from the default.
-  if (Array.isArray(kept.settings?.busyIn)) {
-    const { busyIn, ...rest } = kept.settings
-    const busy = Object.fromEntries(calendars.list().flatMap((calendar) => (busyIn.includes(calendar.id) === !calendar.hidden ? [] : [[calendar.id, busyIn.includes(calendar.id)]])))
-    kept = { ...kept, settings: { ...rest, busy } }
-    updateSettings({ booking: kept })
-  }
-  if (kept.personal?.id) return kept
-  const name = kept.settings?.name || listAccounts()[0]?.name || ''
-  const made = { ...kept, personal: { id: linkId(name), open: true } }
-  updateSettings({ booking: made })
-  return made
-}
-
-/**
- * The account's main writable calendar, where bookings from its mail go: the one named after the account's address
- * (Google's own), else Outlook's or iCloud's default ("Calendar", "Kalender", "Home"), else the first; null if none.
- */
-export function mainCalendar(accountId: string, writable = calendars.writable()) {
-  const account = listAccounts().find((candidate: Account) => candidate.id === accountId)
-  const own = writable.filter((calendar) => calendar.source === accountId)
-  if (!account || !own.length) return null
-  return (
-    own.find((calendar) => calendar.name.toLowerCase() === account.email.toLowerCase()) ??
-    own.find((calendar) => /^(calendar|kalender|home|default|personal calendar)$/i.test(calendar.name)) ??
-    own[0]
-  ).id
-}
-
-/** Default Settings → Booking, on top of availability.js's DEFAULTS: the first account's name and its main calendar. */
-export function bookingDefaults() {
-  const first = listAccounts()[0]
-  const name = first?.name || ''
-  const writable = calendars.writable()
-  const into = writable.find((calendar) => calendar.id === (first && mainCalendar(first.id, writable))) ?? writable[0]
-  const kind = listAccounts().find((candidate: Account) => candidate.id === into?.source)?.kind
-  return {
-    ...DEFAULTS,
-    busy: {},
-    bookedIn: into?.id ?? null,
-    title: name ? `{name} and ${name.split(' ')[0]}` : '{name}',
-    place: ['google', 'microsoft'].includes(kind ?? '') ? 'meeting' : '',
-    notes: '',
-    name,
-    line: 'Pick a time for a call.',
   }
 }
 
