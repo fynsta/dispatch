@@ -13,7 +13,7 @@ import { marked } from './no-answer.ts'
 import { whereabouts } from './zones.ts'
 import type { Account } from '../accounts/accounts.ts'
 import type { Correspondent } from '../api/people.js'
-import type { Profile } from './pictures.ts'
+import type { Profile } from './sources.ts'
 import type { Summary } from '../api/mail.js'
 
 // What the person panel shows (see PERSON.md): who someone is, from the contacts pictures.ts reads, and what you have to

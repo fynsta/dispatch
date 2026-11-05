@@ -1,5 +1,5 @@
 import { takesNoReplies } from '../mail/addresses.ts'
-import type { Profile } from './pictures.ts'
+import type { Profile } from './sources.ts'
 
 /**
  * Groups saved contacts' addresses by person: a contact's addresses belong together, and contacts sharing an address are

@@ -18,10 +18,10 @@ export const PEOPLE_SCOPE = 'https://graph.microsoft.com/People.Read'
 // Finding an organisation group by address and listing its members (with addresses, via users' basic profiles); only an
 // admin can allow it.
 export const GROUP_MEMBERS_SCOPES = ['https://graph.microsoft.com/GroupMember.Read.All', 'https://graph.microsoft.com/User.ReadBasic.All']
-// Colleagues' pictures, titles and departments; only an organisation's admin can allow them (pictures.ts).
+// Colleagues' pictures, titles and departments; only an organisation's admin can allow them (contacts/outlook.ts).
 export const PHOTO_SCOPE = 'https://graph.microsoft.com/ProfilePhoto.Read.All'
 export const PROFILE_SCOPE = 'https://graph.microsoft.com/User.Read.All'
-// The account's own Outlook contacts, read-only, for People (pictures.ts). People can allow it themselves where their
+// The account's own Outlook contacts, read-only, for People (contacts/outlook.ts). People can allow it themselves where their
 // organisation permits; sign-in doesn't request it, so the approval mail needs never waits on it.
 export const CONTACTS_SCOPE = 'https://graph.microsoft.com/Contacts.Read'
 // Saving someone to contacts, on user request (save-contact.ts); requested separately on first use.

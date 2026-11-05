@@ -11,9 +11,10 @@ import type { Picture } from './vcard.ts'
 import { recordId } from './duplicates.ts'
 import type { ContactRecord } from './duplicates.ts'
 import * as log from '../log.ts'
+import { keeper } from './kept.ts'
 import { t } from '../words.ts'
 import type { AddressBook } from '../api/people.js'
-import type { Profile, Unaddressed } from './pictures.ts'
+import type { Profile, Unaddressed } from './sources.ts'
 
 /*
  * Address books beyond the accounts' own contacts: CardDAV books (iCloud, Fastmail, Nextcloud…), whose people count as
@@ -34,10 +35,10 @@ const FRESH = 60_000
 const RETRY = 10 * 60_000
 const LOOKUP = 3600_000
 
-const read: Map<string, { value: Promise<BookContents>; until?: number }> = new Map() // CardDAV book id → pending read, reusable until `until`
-const last: Map<string, BookContents> = new Map() // CardDAV book id → last read contents, including the sync state for asking only changes
+// By `${book id}` a CardDAV book's contents, with the sync state for asking only changes; by `${book id} …` a directory's answers.
+const cached = keeper()
 const status: Map<string, { count?: number; writable?: boolean; error?: string; checked: string }> = new Map() // book id → outcome of the last read
-const looked: Map<string, { value: Promise<Found | undefined>; until: number }> = new Map() // `${book id} ${address}` → cached directory lookup
+const ofBook = (id: string) => (key: string) => key.split(' ')[0] === id
 
 /** The address books for Settings, without passwords, with `count`, `writable` or `error` once a book was read. */
 export function list(): AddressBook[] {
@@ -96,8 +97,7 @@ export async function add({ kind, url = '', username = '', password = '', base =
 export function remove(id: string) {
   saveAddressBooks(addressBooks().filter((b) => b.id !== id))
   removeSecret(id)
-  forget(id)
-  last.delete(id)
+  cached.drop(ofBook(id))
   status.delete(id)
 }
 
@@ -121,39 +121,27 @@ export async function refresh(id: string) {
   return shown(id)
 }
 
-function forget(id: string) {
-  read.delete(id)
-  for (const key of looked.keys()) if (key.split(' ')[0] === id) looked.delete(key)
-  for (const key of grouped.keys()) if (key.split(' ')[0] === id) grouped.delete(key)
-}
+const forget = (id: string) => cached.expire(ofBook(id))
 
 /**
  * A CardDAV book's address books and people. Re-reads at most each minute, asking only for changes (carddav.ts); after a
  * failure it serves the last contents, or none, for ten minutes.
  */
 function contactsOf(book: Book) {
-  const entry = read.get(book.id)
-  if (entry && (!entry.until || entry.until > Date.now())) return entry.value
   const failures = `address book ${book.id}`
-  const fresh: { value: Promise<BookContents>; until?: number } = {
-    value: carddav.contacts(book, last.get(book.id)?.read).then(
-      (value) => {
-        fresh.until = Date.now() + FRESH
-        last.set(book.id, value)
-        status.set(book.id, { count: new Set(value.contacts.flatMap((c) => c.addresses)).size, writable: value.books.some((b) => b.writable), checked: new Date().toISOString() })
-        if (log.recovered(failures)) log.info('address books: working again', { book: book.id })
-        return value
-      },
-      (error) => {
-        fresh.until = Date.now() + RETRY
-        status.set(book.id, { checked: new Date().toISOString(), error: error.message })
-        log.failing(failures, 'address books: could not read one', { book: book.id, error })
-        return last.get(book.id) ?? { books: [], contacts: [], groups: [], read: new Map() }
-      },
-    ),
-  }
-  read.set(book.id, fresh)
-  return fresh.value
+  return cached.get(book.id, (last?: BookContents) => carddav.contacts(book, last?.read), {
+    fresh: FRESH,
+    retry: RETRY,
+    fallback: { books: [], contacts: [], groups: [], read: new Map() } as BookContents,
+    found(value) {
+      status.set(book.id, { count: new Set(value.contacts.flatMap((c) => c.addresses)).size, writable: value.books.some((b) => b.writable), checked: new Date().toISOString() })
+      if (log.recovered(failures)) log.info('address books: working again', { book: book.id })
+    },
+    failed(error) {
+      status.set(book.id, { checked: new Date().toISOString(), error: error.message })
+      log.failing(failures, 'address books: could not read one', { book: book.id, error })
+    },
+  })
 }
 
 const cardBooks = () => addressBooks().filter((b) => b.kind === 'carddav')
@@ -251,33 +239,21 @@ async function queued<T>(work: () => Promise<T>) {
   }
 }
 
-/** Finds who has `address` in a directory (cached for an hour); undefined when nobody does. */
+/** Finds who has `address` in a directory; undefined when nobody does. */
 export async function lookup(address: string) {
   for (const book of directories()) {
-    const key = `${book.id} ${address}`
-    let entry = looked.get(key)
-    if (!entry || entry.until < Date.now()) {
-      entry = { value: queued(() => ldap.lookup(book, address)).catch((error) => (log.failing(`directory ${book.id}`, 'address books: could not ask a directory', { book: book.id, error }), undefined)), until: Date.now() + LOOKUP }
-      looked.set(key, entry)
-    }
-    const found = await entry.value
+    const found = await inDirectory(`${book.id} lookup ${address}`, book, () => ldap.lookup(book, address), undefined)
     if (found) return found
   }
 }
 
-const grouped: Map<string, { until: number; value: Promise<unknown[]> }> = new Map() // `${book id}` or `${book id} ${address}` → cached result
-/** What `work` finds in a directory, cached for an hour; after a failure, empty for ten minutes. */
-function inDirectory<T>(key: string, book: Book, work: () => Promise<T[]>): Promise<T[]> {
-  const entry = grouped.get(key)
-  if (entry && entry.until > Date.now()) return entry.value as Promise<T[]>
-  const fresh: { until: number; value: Promise<T[]> } = { until: Date.now() + LOOKUP, value: queued(work).catch((error) => (log.failing(`directory ${book.id}`, 'address books: could not ask a directory', { book: book.id, error }), (fresh.until = Date.now() + RETRY), [])) }
-  grouped.set(key, fresh)
-  return fresh.value
-}
+/** What `work` finds in a directory, kept for an hour; after a failure, `fallback` for ten minutes. */
+const inDirectory = <T>(key: string, book: Book, work: () => Promise<T>, fallback: T): Promise<T> =>
+  cached.get(key, () => queued(work), { fresh: LOOKUP, retry: RETRY, fallback, failed: (error) => log.failing(`directory ${book.id}`, 'address books: could not ask a directory', { book: book.id, error }) })
 
 /** The directory groups that have an address, across all directories. */
 export async function directoryGroups() {
-  const found = await Promise.all(directories().map((book) => inDirectory(book.id, book, () => ldap.groups(book)).then((list) => list.map((g) => ({ ...g, book: book.id })))))
+  const found = await Promise.all(directories().map((book) => inDirectory(`${book.id} groups`, book, () => ldap.groups(book), []).then((list) => list.map((g) => ({ ...g, book: book.id })))))
   return found.flat()
 }
 
@@ -286,7 +262,7 @@ export async function directoryMembers(address: string) {
   for (const group of await directoryGroups()) {
     if (group.address !== address) continue
     const book = directories().find((b) => b.id === group.book)
-    if (book) return inDirectory(`${book.id} ${address}`, book, () => ldap.members(book, address))
+    if (book) return inDirectory(`${book.id} members ${address}`, book, () => ldap.members(book, address), [])
   }
   return null
 }

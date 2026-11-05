@@ -2,8 +2,8 @@ import { birthdayFrom, birthdayOf, birthdayParts, cleanDetails, PHONE_KINDS, PLA
 import type { ContactDetails, PhoneKind, PlaceKind } from './details.ts'
 
 /*
- * Maps contact details (details.ts) to and from Google's People API and Microsoft Graph fields. Read by pictures.ts,
- * written by save-contact.ts. vcard.ts does the same for CardDAV cards.
+ * Maps contact details (details.ts) to and from Google's People API and Microsoft Graph fields, for google.ts and
+ * outlook.ts. vcard.ts does the same for CardDAV cards.
  */
 
 /** The People API `personFields` for details. */

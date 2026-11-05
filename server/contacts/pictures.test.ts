@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { resetData } from '../../test/platform.ts'
 import { saveAccount } from '../accounts/accounts.ts'
-import { CONTACTS_SCOPE } from '../accounts/graph.ts'
-import { accountContacts, forget, googleGroups, labelDeleted, PHOTO_SCOPE, pictureOf, PROFILE_SCOPE, profileOf, readContactsAgain, savedContacts, unaddressed } from './pictures.ts'
+import { CONTACTS_SCOPE, PHOTO_SCOPE, PROFILE_SCOPE } from '../accounts/graph.ts'
+import { accountContacts, forget, googleGroups, labelDeleted, pictureOf, profileOf, readContactsAgain, savedContacts, unaddressed } from './pictures.ts'
 import { noDetails } from './details.ts'
 import { OUTLOOK_DETAILS } from './contactfields.ts'
 

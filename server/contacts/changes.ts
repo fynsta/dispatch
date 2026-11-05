@@ -2,7 +2,7 @@ import { googlePages, graphPages } from '../accounts/apis.ts'
 import type { Refusal } from '../accounts/apis.ts'
 
 /*
- * Incremental reads of an account's contacts (used by pictures.ts): Google's People API with a sync token, Microsoft Graph
+ * Incremental reads of an account's contacts (used by google.ts and outlook.ts): Google's People API with a sync token, Microsoft Graph
  * with a delta link per contact folder. The items and token are cached per account and list. A token the provider no longer
  * accepts (Google's expire after a week) restarts the list from scratch. The cache is dropped with the account and after
  * Dispatch writes to it, because Google can take minutes to show a change through a sync token.

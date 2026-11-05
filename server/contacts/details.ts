@@ -1,5 +1,5 @@
 // A saved contact's details beyond name, work and mail addresses: phone numbers, postal addresses, birthday, websites and
-// a note. Read from Google, Outlook and CardDAV (pictures.ts, addressbooks.ts), shown in the person panel, and validated
+// a note. Read from Google, Outlook and CardDAV (google.ts, outlook.ts, addressbooks.ts), shown in the person panel, and validated
 // here before Edit contact writes them back, in the window and again on the server. Shared by both sides. The messages
 // are English, marked with `phrase`, and each side translates them through its own `t`.
 

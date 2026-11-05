@@ -1,22 +1,17 @@
 import { getAccount, listAccounts } from '../accounts/accounts.ts'
 import type { Account } from '../accounts/accounts.ts'
 import * as addressBooks from './addressbooks.ts'
-import { askGoogle, askGraph, googlePages, graphToken, needsAccess } from '../accounts/apis.ts'
-import type { Call } from '../accounts/apis.ts'
 import { doer, say, told, wait } from './writing.ts'
-import { CONTACTS_WRITE_SCOPE } from '../accounts/graph.ts'
 import * as log from '../log.ts'
 import { isAddress } from '../mail/addresses.ts'
-import { refusal } from '../refusal.ts'
-import { GOOGLE_CONTACTS_WRITE_SCOPE, hasScope } from '../accounts/oauth.ts'
 import { forget, labelDeleted, recordAt, savedContacts } from './pictures.ts'
 import { applied, contentOf, editsOf, fingerprint } from './duplicates.ts'
 import type { Content } from './duplicates.ts'
-import type { Place } from './pictures.ts'
+import { contactsWith, peopleApi } from './google.ts'
+import { sourceOf } from './sources.ts'
+import type { ContactSource, Fields, Place } from './sources.ts'
 import { cleanDetails, detailsRefusal } from './details.ts'
 import type { ContactDetails } from './details.ts'
-import { GOOGLE_DETAILS, googleFields, outlookFields } from './contactfields.ts'
-import { nameParts, pictureFrom } from './vcard.ts'
 import type { Picture } from './vcard.ts'
 import { phrase, t } from '../words.ts'
 
@@ -27,10 +22,13 @@ import { phrase, t } from '../words.ts'
 // permission in oauth.ts), which signing in doesn't request. A CardDAV address book (addressbooks.ts) also takes a new
 // card, in its first writable address book. Password accounts have no contacts of their own.
 
-const NO_GOOGLE = phrase('Google hasn’t allowed Dispatch to add to this account’s contacts.')
-const NO_MICROSOFT = phrase('Microsoft hasn’t allowed Dispatch to add to this account’s contacts.')
-const googleRefused = () => needsAccess('google', NO_GOOGLE, 'save-contacts')
-const outlookRefused = () => needsAccess('microsoft', NO_MICROSOFT, 'save-contacts')
+/** The account at `place` with the source that writes its contacts. */
+function writerAt(place: Place): { account: Account; source: ContactSource } {
+  const account = getAccount(place.account!)
+  const source = sourceOf(account)
+  if (!source) throw new Error(t('Only Google and Microsoft accounts have contacts Dispatch can add to.'))
+  return { account, source }
+}
 
 /*
  * Saving and contact groups (groups.ts) are copy-first (see COPY-FIRST.md): validated, shown at once as queued actions
@@ -60,16 +58,12 @@ export async function saveContact(account: Target, { address, name = '', organiz
   name = String(name ?? '').trim()
   organization = String(organization ?? '').trim()
   if (!isAddress(address)) throw new Error(t('That isn’t an address to save.'))
-  if (inBook(account)) {
-    if (!addressBooks.list().some((b) => b.id === account.book)) throw new Error(t('That address book is no longer there.'))
-  } else if (account.kind !== 'google' && account.kind !== 'microsoft') throw new Error(t('Only Google and Microsoft accounts have contacts Dispatch can add to.'))
+  const place: Place = inBook(account) ? { book: account.book } : { account: account.id }
+  if (inBook(account) && !addressBooks.list().some((b) => b.id === account.book)) throw new Error(t('That address book is no longer there.'))
+  const writer = place.account ? writerAt(place) : null
   // Someone saved in any account counts as saved; a second contact would only be a duplicate to merge.
   if ((await savedContacts()).has(address)) throw new Error(t('{name} is among your contacts already.', { name: name || address }))
-  if (!inBook(account)) {
-    if (account.kind === 'google' && !(await hasScope(account, GOOGLE_CONTACTS_WRITE_SCOPE))) throw googleRefused()
-    if (account.kind === 'microsoft') await outlookToken(account)
-  }
-  const place: Place = inBook(account) ? { book: account.book } : { account: account.id }
+  await writer?.source.mayWrite(writer.account)
   wait({ kind: 'save', line: lineOf(place), place, address, name, organization })
   told()
 }
@@ -82,27 +76,14 @@ doer<SaveAction>('save', {
       log.info('contacts: saved someone to an address book')
       return
     }
-    const account = getAccount(place.account!)
-    await (account.kind === 'google' ? googleContact : outlookContact)(account, { address, name, organization })
+    const { account, source } = writerAt(place)
+    await source.save(account, { address, name, organization })
     // The cached contacts are stale now; People and the panel re-read them.
     forget(account.id)
     log.info('contacts: saved someone', { account: account.id })
   },
   refused: (action, error) => say(t('Could not save {name} to {place}: {error}', { name: action.name || action.address, place: nameOf(action.place), error: error.message })),
 })
-
-// Outlook's limits per contact: three addresses, one mobile, two home and two work numbers, one postal address of each
-// kind and one website.
-const OUTLOOK_ADDRESSES = 3
-const OUTLOOK_PHONES = { mobile: 1, home: 2, work: 2, other: 0 }
-
-/** The reason Outlook can't store `details` as given, or null. */
-function outlookRefusal({ phones, places, websites }: ContactDetails) {
-  if (Object.entries(OUTLOOK_PHONES).some(([kind, most]) => phones.filter((p) => p.kind === kind).length > most)) return t('Outlook keeps one mobile number, two home and two work numbers for a contact.')
-  if (new Set(places.map((p) => p.kind)).size < places.length) return t('Outlook keeps one home, one work and one other address for a contact.')
-  if (websites.length > 1) return t('Outlook keeps one website for a contact.')
-  return null
-}
 
 /**
  * Queues a change to the saved contact with `address`: name, organisation, title, addresses (first is the main one) and,
@@ -135,16 +116,9 @@ export async function editContact(address: string, fields: { name?: string; orga
 /** Throws if contacts in `place` can't be changed: a missing permission (which the window can request), or `addresses` or `details` that exceed Outlook's limits. */
 export async function mayChange(place: Place, { addresses = [], details }: { addresses?: string[]; details?: ContactDetails } = {}) {
   if (!place.account) return
-  const account = getAccount(place.account)
-  // Tags the error with the account, so the window can ask it to sign in again.
-  const whose = (error: Error) => Object.assign(error, { accountId: account.id })
-  if (account.kind === 'google' && !(await hasScope(account, GOOGLE_CONTACTS_WRITE_SCOPE))) throw whose(googleRefused())
-  if (account.kind === 'microsoft') {
-    if (addresses.length > OUTLOOK_ADDRESSES) throw new Error(t('Outlook keeps three addresses for a contact.'))
-    const refusal = details && outlookRefusal(details)
-    if (refusal) throw new Error(refusal)
-    await outlookToken(account).catch((error) => Promise.reject(error.access ? whose(error) : error))
-  }
+  const { account, source } = writerAt(place)
+  // Tags a missing permission with the account, so the window can ask it to sign in again.
+  await source.mayWrite(account, { addresses, details }).catch((error) => Promise.reject(error.access ? Object.assign(error, { accountId: account.id }) : error))
 }
 
 doer<EditAction>('edit', {
@@ -157,8 +131,6 @@ doer<EditAction>('edit', {
   refused: (action, error) =>
     say(t(action.merge ? phrase('Could not merge {name} in {place}: {error}') : action.link ? phrase('Could not keep {name} in sync in {place}: {error}') : phrase('Could not change {name} in {place}: {error}'), { name: action.name || action.address, place: nameOf(action.place), error: error.message })),
 })
-
-type Fields = Pick<EditAction, 'name' | 'organization' | 'title' | 'addresses' | 'details'>
 
 /**
  * The `fields` to write to the contact at `place`, computed at `at` while it held `before`. Returned unchanged if the
@@ -177,10 +149,10 @@ async function onTopOf(place: Place, before: Content, fields: Fields, at: string
 /** Writes `fields` to the contact at `place`; a contact whose id isn't known yet (read before it was saved) is found by `address`. */
 async function change(place: Place, address: string, fields: Fields) {
   if (place.book) return addressBooks.editContact(place.book, address, fields, place.contact)
-  const account = getAccount(place.account!)
-  const contact = place.contact ?? (account.kind === 'google' ? (await contactsWith(account, address))[0] : await outlookContactWith(account, address))
+  const { account, source } = writerAt(place)
+  const contact = place.contact ?? (await source.find(account, address))
   if (!contact) throw new Error(t('{name} is no longer among the contacts there.', { name: address }))
-  await (account.kind === 'google' ? googleEdit : outlookEdit)(account, contact, fields)
+  await source.edit(account, contact, fields)
   forget(account.id)
   log.info('contacts: changed someone', { account: account.id })
 }
@@ -188,14 +160,8 @@ async function change(place: Place, address: string, fields: Fields) {
 /** Deletes the contact at `place` after adding the contact at `into` (same account or book) to its groups; a contact that is already gone counts as deleted. */
 async function deleteContact(place: Place, into: Place) {
   if (place.book) return addressBooks.deleteContact(place.book, place.contact!, into.contact!)
-  const account = getAccount(place.account!)
-  const contact = place.contact!
-  if (account.kind === 'google') {
-    const person = await googleWrite(account, `${contact}?personFields=memberships`, { absent: [404] })
-    const labels: string[] = (person?.memberships ?? []).map((m: { contactGroupMembership?: { contactGroupResourceName?: string } }) => m.contactGroupMembership?.contactGroupResourceName).filter((g: string | undefined) => g && g !== 'contactGroups/myContacts')
-    for (const label of labels) await googleWrite(account, `${label}/members:modify`, { method: 'POST', body: { resourceNamesToAdd: [into.contact] } })
-    await googleWrite(account, `${contact}:deleteContact`, { method: 'DELETE' })
-  } else await outlookContacts(account, `/${encodeURIComponent(contact)}`, { method: 'DELETE' })
+  const { account, source } = writerAt(place)
+  await source.remove(account, place.contact!, into.contact!)
   forget(account.id)
   log.info('contacts: deleted a duplicate', { account: account.id })
 }
@@ -203,95 +169,15 @@ async function deleteContact(place: Place, into: Place) {
 /** The picture of the contact at `place`, or null. */
 export async function contactPicture(place: Place): Promise<Picture | null> {
   if (place.book) return addressBooks.cardPicture(place.book, place.contact!)
-  const account = getAccount(place.account!)
-  if (account.kind === 'google') {
-    const url = (await googleWrite(account, `${place.contact}?personFields=photos`)).photos?.find((p: { default?: boolean }) => !p.default)?.url
-    return url ? pictureFrom(await fetch(url)) : null
-  }
-  return pictureFrom(await fetch(`https://graph.microsoft.com/v1.0/me/contacts/${encodeURIComponent(place.contact!)}/photo/$value`, { headers: { authorization: `Bearer ${await outlookToken(account)}` } }))
+  const { account, source } = writerAt(place)
+  return source.photo(account, place.contact!)
 }
 
 async function setPicture(place: Place, picture: Picture) {
   if (place.book) return addressBooks.setCardPicture(place.book, place.contact!, picture)
-  const account = getAccount(place.account!)
-  if (account.kind === 'google') await googleWrite(account, `${place.contact}:updateContactPhoto`, { method: 'PATCH', body: { photoBytes: picture.data } })
-  else {
-    const response = await fetch(`https://graph.microsoft.com/v1.0/me/contacts/${encodeURIComponent(place.contact!)}/photo/$value`, {
-      method: 'PUT',
-      headers: { authorization: `Bearer ${await outlookToken(account)}`, 'content-type': picture.type },
-      body: Buffer.from(picture.data, 'base64'),
-    })
-    if (!response.ok) throw refusal(response.status, t('{name} answered {status}.', { name: 'Microsoft', status: response.status }))
-  }
+  const { account, source } = writerAt(place)
+  await source.setPhoto(account, place.contact!, picture)
   forget(account.id)
-}
-
-/** Google People API `people:updateContact`. Existing addresses keep their type, the organisation keeps its department, and unchanged phones, postal addresses and websites keep Google's form. */
-async function googleEdit(account: Account, contact: string, { name, organization, title, addresses, details }: Pick<EditAction, 'name' | 'organization' | 'title' | 'addresses' | 'details'>) {
-  const person = await googleWrite(account, `${contact}?personFields=names,emailAddresses,organizations,${GOOGLE_DETAILS}`)
-  const bare = ({ metadata, ...rest }: { metadata?: unknown; [field: string]: unknown }) => rest
-  const [org = {}, ...orgs] = (person.organizations ?? []).map(bare)
-  const names = person.names?.[0]?.displayName === name ? person.names.map(bare) : name ? [{ unstructuredName: name }] : []
-  await googleWrite(account, `${contact}:updateContact?updatePersonFields=names,emailAddresses,organizations${details ? `,${GOOGLE_DETAILS}` : ''}`, {
-    method: 'PATCH',
-    body: {
-      etag: person.etag,
-      names,
-      emailAddresses: addresses.map((a) => bare(person.emailAddresses?.find((e: { value?: string }) => e.value?.toLowerCase() === a) ?? { value: a })),
-      organizations: organization || title || org.department ? [{ ...org, name: organization, title }, ...orgs] : orgs,
-      ...(details && googleFields(person, details)),
-    },
-  })
-}
-
-/** Microsoft Graph `PATCH /me/contacts/{id}`; a changed name is also split into given name and surname. */
-async function outlookEdit(account: Account, contact: string, { name, organization, title, addresses, details }: Pick<EditAction, 'name' | 'organization' | 'title' | 'addresses' | 'details'>) {
-  const path = `/${encodeURIComponent(contact)}`
-  const current = await outlookContacts(account, `${path}?$select=displayName`)
-  const { given, family } = nameParts(name)
-  const names = current.displayName === name ? {} : { displayName: name, givenName: given, surname: family }
-  await outlookContacts(account, path, {
-    method: 'PATCH',
-    body: { ...names, companyName: organization, jobTitle: title, emailAddresses: addresses.map((address) => ({ address, name })), ...(details && outlookFields(details)) },
-  })
-}
-
-/** The id of the Outlook contact with `address`, or undefined. */
-async function outlookContactWith(account: Account, address: string) {
-  const filter = encodeURIComponent(`emailAddresses/any(a:a/address eq '${address.replace(/'/g, "''")}')`)
-  return (await outlookContacts(account, `?$filter=${filter}&$select=id`)).value?.[0]?.id
-}
-
-/** Calls Graph's `/me/contacts` with a token that may write contacts. */
-const outlookContacts = (account: Account, path: string, call: Call = {}) =>
-  askGraph(account, `me/contacts${path}`, { ...call, scope: CONTACTS_WRITE_SCOPE, refused: outlookRefused, forbidden: (said) => needsAccess('microsoft', said ?? NO_MICROSOFT, 'save-contacts') })
-
-/** A token that may write Outlook contacts; throws a permission request when the account hasn't granted it. */
-const outlookToken = (account: Account) => graphToken(account, CONTACTS_WRITE_SCOPE, outlookRefused)
-
-/** Google People API `people:createContact`. */
-async function googleContact(account: Account, { address, name, organization }: Pick<SaveAction, 'address' | 'name' | 'organization'>) {
-  await googleWrite(account, 'people:createContact?personFields=names,emailAddresses,organizations', {
-    method: 'POST',
-    body: {
-      ...(name && { names: [{ unstructuredName: name }] }),
-      emailAddresses: [{ value: address }],
-      ...(organization && { organizations: [{ name: organization }] }),
-    },
-  })
-}
-
-/** Microsoft Graph `POST /me/contacts`. Outlook displays given name and surname, so the name is split too. */
-async function outlookContact(account: Account, { address, name, organization }: Pick<SaveAction, 'address' | 'name' | 'organization'>) {
-  const { given, family } = nameParts(name)
-  await outlookContacts(account, '', {
-    method: 'POST',
-    body: {
-      ...(name && { displayName: name, givenName: given, ...(family && { surname: family }) }),
-      emailAddresses: [{ address, ...(name && { name }) }],
-      ...(organization && { companyName: organization }),
-    },
-  })
 }
 
 /*
@@ -299,13 +185,9 @@ async function outlookContact(account: Account, { address, name, organization }:
  * a label who isn't a contact yet is saved as one first, since a label holds only contacts.
  */
 
-/** Calls Google's People API with a token that may write contacts. */
-const googleWrite = (account: Account, path: string, call: Call = {}) =>
-  askGoogle(account, `https://people.googleapis.com/v1/${path}`, { ...call, name: 'Google', scope: GOOGLE_CONTACTS_WRITE_SCOPE, refused: googleRefused })
-
 /** Creates an empty label in a Google account; returns its resource name, the group id. */
 export async function newGoogleGroup(account: Account, name: string) {
-  const made = await googleWrite(account, 'contactGroups', { method: 'POST', body: { contactGroup: { name } } })
+  const made = await peopleApi(account, 'contactGroups', { method: 'POST', body: { contactGroup: { name } } })
   forget(account.id)
   log.info('contacts: made a label', { account: account.id })
   return made.resourceName
@@ -314,20 +196,14 @@ export async function newGoogleGroup(account: Account, name: string) {
 /** Renames a Google label, or deletes it when `rename` is empty; its contacts are kept. */
 export async function changeGoogleLabel(account: Account, group: string, { rename }: { rename?: string | null }) {
   if (rename) {
-    const label = await googleWrite(account, group)
-    await googleWrite(account, group, { method: 'PUT', body: { contactGroup: { name: rename, etag: label.etag } } })
+    const label = await peopleApi(account, group)
+    await peopleApi(account, group, { method: 'PUT', body: { contactGroup: { name: rename, etag: label.etag } } })
   } else {
-    await googleWrite(account, `${group}?deleteContacts=false`, { method: 'DELETE' })
+    await peopleApi(account, `${group}?deleteContacts=false`, { method: 'DELETE' })
     labelDeleted(account.id, group)
   }
   forget(account.id)
   log.info(rename ? 'contacts: renamed a label' : 'contacts: deleted a label', { account: account.id })
-}
-
-/** The resource names of the account's contacts with `address`. */
-async function contactsWith(account: Account, address: string): Promise<string[]> {
-  const { items } = await googlePages((pageToken) => googleWrite(account, 'people/me/connections', { params: { personFields: 'emailAddresses', pageSize: 1000, pageToken } }), 'connections')
-  return items.filter((person) => person.emailAddresses?.some((e: { value?: string }) => e.value?.toLowerCase() === address)).map((person) => person.resourceName)
 }
 
 /** Adds someone to a Google label (saving them as a contact first if needed) or removes an address from it. */
@@ -337,17 +213,17 @@ export async function changeGoogleGroup(account: Account, group: string, { add, 
     let [contact] = await contactsWith(account, address)
     if (!contact) {
       const name = String(add.name ?? '').trim()
-      const made = await googleWrite(account, 'people:createContact?personFields=names,emailAddresses', {
+      const made = await peopleApi(account, 'people:createContact?personFields=names,emailAddresses', {
         method: 'POST',
         body: { ...(name && { names: [{ unstructuredName: name }] }), emailAddresses: [{ value: address }] },
       })
       contact = made.resourceName
     }
-    await googleWrite(account, `${group}/members:modify`, { method: 'POST', body: { resourceNamesToAdd: [contact] } })
+    await peopleApi(account, `${group}/members:modify`, { method: 'POST', body: { resourceNamesToAdd: [contact] } })
   }
   if (remove) {
     const contacts = await contactsWith(account, String(remove).trim().toLowerCase())
-    if (contacts.length) await googleWrite(account, `${group}/members:modify`, { method: 'POST', body: { resourceNamesToRemove: contacts } })
+    if (contacts.length) await peopleApi(account, `${group}/members:modify`, { method: 'POST', body: { resourceNamesToRemove: contacts } })
   }
   forget(account.id)
   log.info('contacts: changed who is in a label', { account: account.id })
