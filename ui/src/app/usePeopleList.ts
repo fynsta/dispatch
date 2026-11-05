@@ -1,0 +1,193 @@
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { call, type AddressBook, type ContactGroup, type Correspondent, type DirectoryPerson } from '../api'
+import { stepped } from '../listKeys'
+import { byNextBirthday, filterContacts, memberRows, sortByName, type ContactRow, type ContactsShown } from '../people/Contacts'
+import type { NewContactFields } from '../people/NewContact'
+import { useCalled, useDirectory } from '../useCalled'
+import { useData } from './data'
+
+/** A company-directory entry as People lists it: no mail with them yet and not a saved contact. */
+const fromDirectory = (p: DirectoryPerson): Correspondent => ({
+  address: p.addresses[0],
+  name: p.name,
+  organization: p.organization,
+  title: p.title,
+  domain: null,
+  saved: false,
+  count: 0,
+  fromYou: 0,
+  fromThem: 0,
+  last: null,
+  directory: true,
+})
+
+/**
+ * People's list: everyone (fetched each time People is shown, or while a mail search wants them), what is shown of
+ * them (a filter, a group, the unanswered, saved or birthdays) with the directories' matches, the row the keys are on
+ * and the people checked with X.
+ */
+export function usePeopleList({
+  inContacts,
+  elsewhere,
+  everyoneWanted,
+  groups,
+  addressBooks,
+  showPeople,
+}: {
+  inContacts: boolean
+  /** The calendar or Tasks shows in People's place. */
+  elsewhere: boolean
+  everyoneWanted: boolean
+  groups: ContactGroup[] | null
+  addressBooks: AddressBook[]
+  showPeople: () => void
+}) {
+  const { accounts, settings, notify } = useData()
+  /** The account IDs as one string, which changes when accounts are added or removed; null until loaded. */
+  const accountIds = accounts?.map((a) => a.id).join(' ') ?? null
+  const [contacts, setContacts] = useState<Correspondent[] | null>(null)
+  const [contactFilter, setContactFilter] = useState('')
+  const [contactFinding, setContactFinding] = useState(false)
+  const [contactsShown, setContactsShown] = useState<ContactsShown>('all')
+  // ID of the group selected in the sidebar while `contactsShown` is 'groups'.
+  const [groupShown, setGroupShown] = useState<string | null>(null)
+  const [directory, setDirectory] = useState<Correspondent[]>([])
+  const [contactIndex, setContactIndex] = useState(0)
+  // Addresses checked in addition to the row the keys are on (X, ⇧J, ⇧K, ⌘A, or a click on the checkbox).
+  const [marked, setMarked] = useState<Set<string>>(new Set())
+  const contactField = useRef<HTMLInputElement>(null)
+  // Someone to show once People opens, e.g. a guest of a clicked event.
+  const wanted = useRef<string | null>(null)
+  // A just-saved new contact is selected once People lists them.
+  const pickWhenListed = useRef<string | null>(null)
+
+  // Contacts are refetched each time People is shown, since mail with someone new may have arrived; the filter resets.
+  useEffect(() => {
+    if (!inContacts || !accountIds) return
+    setContactFilter(wanted.current ?? '')
+    setContactFinding(wanted.current !== null)
+    wanted.current = null
+    setContactIndex(0)
+  }, [inContacts, accountIds])
+  useCalled('GET /api/people', (inContacts || everyoneWanted) && accountIds ? [] : null, [inContacts, everyoneWanted, accountIds], setContacts, {
+    failed: (e) => (inContacts ? notify(e.message) : setContacts([])),
+  })
+
+  // Filtering People also queries the directories once typing pauses; entries People doesn't already list are appended.
+  const directoryAsked = inContacts && contactFilter.trim().length >= 2 && addressBooks.some((b) => b.kind === 'ldap') ? contactFilter.trim() : null
+  useEffect(() => {
+    if (!directoryAsked) setDirectory([])
+  }, [directoryAsked])
+  useDirectory(directoryAsked, (found) => setDirectory(found.map(fromDirectory)))
+
+  /** Fetches everyone again while People shows, after someone changed. */
+  function listAgain() {
+    if (inContacts)
+      call('GET /api/people')
+        .then(setContacts)
+        .catch(() => {})
+  }
+
+  const order = settings.peopleOrder ?? 'recent'
+  const shownGroup = contactsShown === 'groups' ? (groups?.find((g) => g.id === groupShown) ?? null) : null
+  const shownContacts = useMemo((): ContactRow[] => {
+    if (contactsShown === 'groups') return shownGroup ? memberRows(shownGroup, contacts ?? [], contactFilter) : []
+    if (contactsShown === 'birthdays') return byNextBirthday(filterContacts(contacts ?? [], contactFilter))
+    const listed = filterContacts(
+      (contacts ?? []).filter((c) => contactsShown === 'all' || (contactsShown === 'saved' ? c.saved : c.unanswered)),
+      contactFilter,
+    )
+    const sorted = order === 'name' && !contactFilter.trim() ? sortByName(listed) : listed
+    const known = new Set(contacts?.flatMap((c) => [c.address, ...(c.addresses ?? [])]))
+    return [...sorted, ...(contactsShown === 'all' ? directory.filter((c) => !known.has(c.address)) : [])]
+  }, [contacts, contactFilter, contactsShown, directory, shownGroup, order])
+  const showContacts = (shown: ContactsShown, group: string | null = null) => (setContactsShown(shown), setGroupShown(group), setContactIndex(0), setMarked(new Set()))
+  // If the shown group was deleted (here or elsewhere), fall back to everyone.
+  useEffect(() => {
+    if (contactsShown === 'groups' && groups && !shownGroup) showContacts('all')
+  }, [contactsShown, groups, shownGroup])
+  const contactAt = Math.min(contactIndex, Math.max(shownContacts.length - 1, 0))
+  useEffect(() => {
+    const at = shownContacts.findIndex((c) => c.address === pickWhenListed.current)
+    if (at >= 0) (setContactIndex(at), (pickWhenListed.current = null))
+  }, [shownContacts])
+  const pickedContact = inContacts && !elsewhere ? shownContacts[contactAt] : undefined
+  /** Where ↑ or ↓ (`by` −1 or 1) goes from the row the keys are on. */
+  const steppedTo = (by: number) => stepped(contactAt, by, Math.max(shownContacts.length, 1))
+
+  // Rows of the people checked with X, which the panel shows together with the row the keys are on.
+  const markedRows = shownContacts.filter((c) => marked.has(c.address))
+
+  /** Checks or unchecks someone in addition to the others checked. */
+  const mark = (address: string, on = !marked.has(address)) =>
+    setMarked((m) => {
+      const next = new Set(m)
+      if (on) next.add(address)
+      else next.delete(address)
+      return next
+    })
+
+  /** ⇧J and ⇧K: the one the keys are at and the next or previous, picked together. */
+  function markOn(step: number) {
+    const at = steppedTo(step)
+    setMarked((m) => new Set([...m, ...[shownContacts[contactAt], shownContacts[at]].filter(Boolean).map((c) => c.address)]))
+    setContactIndex(at)
+  }
+
+  /** Shows someone in People, found by address among everyone. */
+  function showPerson(address: string) {
+    if (settings.people === false) return
+    setContactsShown('all')
+    if (inContacts) (setContactFilter(address), setContactFinding(true), setContactIndex(0))
+    else wanted.current = address
+    showPeople()
+  }
+
+  /** Opens People's search, or closes it and clears the filter. */
+  function findContacts(open: boolean) {
+    setContactFinding(open)
+    if (!open) (setContactFilter(''), setContactIndex(0))
+  }
+
+  /** Lists someone as saved; a new contact (`added`) is also listed in People, unfiltered, and picked once listed. */
+  function listSaved({ name, address, organization }: NewContactFields, added: boolean) {
+    setContacts((list) =>
+      !added || list?.some((c) => c.address === address)
+        ? (list?.map((c) => (c.address === address ? { ...c, saved: true } : c)) ?? null)
+        : [...(list ?? []), { address, name, organization: organization || null, title: null, domain: address.split('@')[1] ?? null, saved: true, count: 0, fromYou: 0, fromThem: 0, last: null }],
+    )
+    setDirectory((list) => list.map((c) => (c.address === address ? { ...c, saved: true } : c)))
+    if (added && inContacts) (setContactFilter(''), (pickWhenListed.current = address))
+  }
+
+  return {
+    /** Everyone, unfiltered; null until /api/people answers. */
+    everyone: contacts,
+    shownContacts,
+    /** What People lists, null until it can say. */
+    listed: contacts && (contactsShown !== 'groups' || groups) ? shownContacts : null,
+    listAgain,
+    listSaved,
+    pickWhenListed: (address: string) => void (pickWhenListed.current = address),
+    contactFilter,
+    filterContacts: (text: string) => (setContactFilter(text), setContactIndex(0), setMarked(new Set())),
+    contactFinding,
+    setContactFinding,
+    findContacts,
+    contactsShown,
+    showContacts,
+    shownGroup,
+    order,
+    contactAt,
+    pickContact: setContactIndex,
+    steppedTo,
+    pickedContact,
+    contactField,
+    marked,
+    setMarked,
+    markedRows,
+    mark,
+    markOn,
+    showPerson,
+  }
+}

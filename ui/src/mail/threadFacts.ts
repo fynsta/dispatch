@@ -1,0 +1,75 @@
+import { FEEDS, type Account, type DraftReply, type Folder, type MailingList, type Muted, type Person } from '../api'
+import { mayIn } from './folders'
+import type { Thread } from './threads'
+
+/** What the facts about conversations are worked out from: the window's folders, accounts, drafts, muted mail and the role of the list shown. */
+export type Known = {
+  folders: Record<string, Folder[]>
+  accounts: Account[] | null
+  /** The role of the list shown (`useView`'s `viewRole`). */
+  viewRole: string | null
+  draftReplies: Record<string, DraftReply[]>
+  muted: Muted[]
+  isOwn: (p: Person) => boolean
+}
+
+export const isFeed = (thread: Thread) => thread.accountId === FEEDS
+
+/** What may be done to conversations and what the list shows of them, as `known` has it; no state of its own. */
+export function threadFacts({ folders, accounts, viewRole, draftReplies, muted, isOwn }: Known) {
+  /** The folder a conversation or message is in. */
+  const folderOf = (m: { accountId: string; folder: string }) => folders[m.accountId]?.find((f) => f.path === m.folder)
+  const roleOf = (m: { accountId: string; folder: string }) => folderOf(m)?.role ?? null
+  /** Whether all of them may leave their folder; false in folders another user shares read-only. */
+  const mayMove = (list: Thread[]) => list.every((t) => mayIn(folderOf(t), 'move'))
+  /** Whether read state or stars may change on all of them; false in shared folders without those rights. */
+  const mayMark = (list: Thread[], name: 'seen' | 'starred') => list.every((t) => mayIn(folderOf(t), name === 'seen' ? 'seen' : 'flag'))
+  /** Whether any is in a folder another user shares. Muting is per user, so it doesn't apply there. */
+  const isShared = (list: Thread[]) => list.some((t) => folderOf(t)?.shared)
+  /** Whether others also see each one (shared mailbox or shared folder); snoozing then only affects the user's own view. */
+  const snoozesHere = (list: Thread[]) => list.length > 0 && list.every((t) => Boolean(folderOf(t)?.shared) || Boolean(accounts?.find((a) => a.id === t.accountId)?.via))
+  const isGmail = (accountId?: string) => accounts?.find((a) => a.id === accountId)?.kind === 'google'
+
+  /** Whether Done only removes the conversation from the inbox, leaving it in the shown list: on Gmail, one in a label, Starred or Important. Snoozed mail is done by leaving Snoozed. */
+  const leavesInboxOnly = (t: Thread) => isGmail(t.accountId) && !['inbox', 'snoozed'].includes(roleOf(t) ?? '') && t.folder !== 'INBOX'
+
+  /** A conversation in the Drafts folder. */
+  const isDrafts = (t: Thread) => roleOf(t) === 'drafts'
+  /** A draft wherever it is found (Drafts or elsewhere): it is sent or deleted, never marked done. */
+  const isDraft = (t: Thread) => isDrafts(t) || t.messages.every((m) => m.draft)
+  /**
+   * A conversation that is never marked done: a draft, or one in Sent, All mail, Done, Spam or Trash. Gmail's Done is
+   * All Mail without the inbox, so there the view (not the folder) decides.
+   */
+  const isDoneless = (t: Thread) =>
+    isDraft(t) || viewRole === 'archive' || viewRole === 'all' || ['sent', 'all', 'archive', 'spam', 'trash'].includes(roleOf(t) ?? '') || (!isFeed(t) && !mayIn(folderOf(t), 'move'))
+
+  /**
+   * Whether the conversation has a draft, which the list shows by the names: one of its own messages (as in Gmail's
+   * All Mail) or one of the account's drafts replying to it. If the newest message is the draft, the names say so instead.
+   */
+  const hasDraft = (t: Thread) =>
+    !isDrafts(t) &&
+    !t.latest.draft &&
+    (t.messages.some((m) => m.draft) ||
+      (draftReplies[t.accountId] ?? []).some(
+        (d) => (d.threadId && t.messages.some((m) => m.threadId === d.threadId)) || t.messages.some((m) => m.messageId && d.ids.includes(m.messageId)),
+      ))
+
+  /** Whether the user replied to or forwarded the newest message from someone else in the conversation (the list shows an arrow). */
+  const newestFromOthers = (t: Thread) => t.messages.findLast((m) => !m.draft && !isOwn(m.from))
+  const hasAnswer = (t: Thread) => Boolean(newestFromOthers(t)?.answered)
+  const hasForward = (t: Thread) => Boolean(newestFromOthers(t)?.forwarded)
+
+  const isMuted = (t: Thread) =>
+    muted.some(
+      (e) =>
+        e.accountId === t.accountId &&
+        ((e.threadId && e.threadId === t.latest.threadId) || t.messages.some((m) => [m.messageId, ...m.parents].some((id) => id && e.ids.includes(id)))),
+    )
+  const isListMuted = (accountId: string, list: MailingList) => muted.some((e) => e.accountId === accountId && e.list === list.id)
+
+  return { folderOf, roleOf, mayMove, mayMark, isShared, snoozesHere, isGmail, leavesInboxOnly, isDrafts, isDraft, isDoneless, hasDraft, hasAnswer, hasForward, isMuted, isListMuted }
+}
+
+export type ThreadFacts = ReturnType<typeof threadFacts>

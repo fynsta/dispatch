@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import {
   accountName,
   call,
@@ -8,9 +8,7 @@ import {
   itemOf,
   type AddressBook,
   type ContactGroup,
-  type Correspondent,
   type Cursor,
-  type DirectoryPerson,
   type Draft,
   type Moved,
   type Page,
@@ -21,8 +19,10 @@ import {
   type Summary,
 } from '../api'
 import type { ContactFields } from '../people/EditContact'
-import { byNextBirthday, filterContacts, memberRows, sortByName, withAll, type ContactRow, type ContactsShown } from '../people/Contacts'
+import { withAll, type ContactRow, type ContactsShown } from '../people/Contacts'
+import { stepped } from '../listKeys'
 import { useGroups } from './useGroups'
+import { usePeopleList } from './usePeopleList'
 import { blankDraft } from '../compose/drafts'
 import type { ContactPlace, NewContactFields } from '../people/NewContact'
 import { t, tn } from '../i18n'
@@ -34,22 +34,7 @@ import { useList } from './listing'
 import { useScreen } from './screen'
 import { idsOf, KIND_NAMES } from './shared'
 import { imagesAllowed } from '../mail/reading'
-import { useCalled, useDirectory } from '../useCalled'
-
-/** A company-directory entry as People lists it: no mail with them yet and not a saved contact. */
-const fromDirectory = (p: DirectoryPerson): Correspondent => ({
-  address: p.addresses[0],
-  name: p.name,
-  organization: p.organization,
-  title: p.title,
-  domain: null,
-  saved: false,
-  count: 0,
-  fromYou: 0,
-  fromThem: 0,
-  last: null,
-  directory: true,
-})
+import { useCalled } from '../useCalled'
 
 /**
  * The person panel (see PERSON.md) and People (called Contacts in the code): who a conversation is with, what is known
@@ -117,50 +102,19 @@ export function usePeople({
   const [personRow, setPersonRow] = useState<number | null>(null)
   // Who messages were copied to, known only from their bodies, by message ID as the reader loads them.
   const [copiedTo, setCopiedTo] = useState<Record<string, Person[]>>({})
-  // People (Contacts in the code): everyone (once /api/people answers), the filter text, and the picked one shown in the panel.
-  const [contacts, setContacts] = useState<Correspondent[] | null>(null)
-  const [contactFilter, setContactFilter] = useState('')
-  const [contactFinding, setContactFinding] = useState(false)
-  const [contactsShown, setContactsShown] = useState<ContactsShown>('all')
-  // ID of the group selected in the sidebar while `contactsShown` is 'groups'.
-  const [groupShown, setGroupShown] = useState<string | null>(null)
-  // Directory entries matching People's filter, and the address books that Save to contacts may add to.
-  const [directory, setDirectory] = useState<Correspondent[]>([])
+  // The address books that Save to contacts may add to.
   const [addressBooks, setAddressBooks] = useState<AddressBook[]>([])
   const { groups, setGroups, groupsChanged, groupPlaces, newGroup, addToGroup, takeOut, addPeople, renameGroup, groupCommands } = useGroups({ accounts, addressBooks, notify, setOverlay })
-  const [contactIndex, setContactIndex] = useState(0)
-  // Addresses checked in addition to the row the keys are on (X, ⇧J, ⇧K, ⌘A, or a click on the checkbox).
-  const [marked, setMarked] = useState<Set<string>>(new Set())
+  const list = usePeopleList({ inContacts, elsewhere, everyoneWanted, groups, addressBooks, showPeople })
+  const { everyone: contacts, shownContacts, contactFilter, contactFinding, findContacts, shownGroup, order, contactAt, pickedContact, marked, setMarked, markedRows, mark, markOn, showContacts } = list
   // Address of the saved contact being edited in the panel.
   const [editing, setEditing] = useState<string | null>(null)
-  const contactField = useRef<HTMLInputElement>(null)
-  // Someone to show once People opens, e.g. a guest of a clicked event.
-  const wanted = useRef<string | null>(null)
   // The person whose menu is open (opened by clicking their profile or right-clicking), plus the group their row is under in People's Groups.
   const [personMenu, setPersonMenu] = useState<{ x: number; y: number; person: Person & { inGroup?: string } } | null>(null)
   // The group whose menu is open (right-click on it, or its … in the head).
   const [groupMenu, setGroupMenu] = useState<{ x: number; y: number; group: ContactGroup } | null>(null)
 
-  // Contacts are refetched each time People is shown, since mail with someone new may have arrived; the filter resets.
-  useEffect(() => {
-    if (!inContacts || !accountIds) return
-    setContactFilter(wanted.current ?? '')
-    setContactFinding(wanted.current !== null)
-    wanted.current = null
-    setContactIndex(0)
-  }, [inContacts, accountIds])
-  const listing = inContacts && accountIds ? ([] as []) : null
-  useCalled('GET /api/people', listing ?? (everyoneWanted && accountIds ? [] : null), [inContacts, everyoneWanted, accountIds], setContacts, {
-    failed: (e) => (inContacts ? notify(e.message) : setContacts([])),
-  })
-  useCalled('GET /api/groups', listing, [inContacts, accountIds], setGroups, { failed: () => setGroups([]) })
-
-  // Filtering People also queries the directories once typing pauses; entries People doesn't already list are appended.
-  const directoryAsked = inContacts && contactFilter.trim().length >= 2 && addressBooks.some((b) => b.kind === 'ldap') ? contactFilter.trim() : null
-  useEffect(() => {
-    if (!directoryAsked) setDirectory([])
-  }, [directoryAsked])
-  useDirectory(directoryAsked, (found) => setDirectory(found.map(fromDirectory)))
+  useCalled('GET /api/groups', inContacts && accountIds ? [] : null, [inContacts, accountIds], setGroups, { failed: () => setGroups([]) })
 
   const refreshAddressBooks = useCallback(() => {
     call('GET /api/address-books')
@@ -173,10 +127,7 @@ export function usePeople({
   function addressBooksChanged() {
     refreshAddressBooks()
     setPeople({})
-    if (inContacts)
-      call('GET /api/people')
-        .then(setContacts)
-        .catch(() => {})
+    list.listAgain()
   }
 
   const personSettings = settings.person ?? {}
@@ -195,31 +146,6 @@ export function usePeople({
     ).values(),
   ]
   const focusedHere = focusedMessage && readList.some((m) => m.id === focusedMessage.id) ? focusedMessage : null
-  const order = settings.peopleOrder ?? 'recent'
-  const shownGroup = contactsShown === 'groups' ? (groups?.find((g) => g.id === groupShown) ?? null) : null
-  const shownContacts = useMemo((): ContactRow[] => {
-    if (contactsShown === 'groups') return shownGroup ? memberRows(shownGroup, contacts ?? [], contactFilter) : []
-    if (contactsShown === 'birthdays') return byNextBirthday(filterContacts(contacts ?? [], contactFilter))
-    const listed = filterContacts(
-      (contacts ?? []).filter((c) => contactsShown === 'all' || (contactsShown === 'saved' ? c.saved : c.unanswered)),
-      contactFilter,
-    )
-    const sorted = order === 'name' && !contactFilter.trim() ? sortByName(listed) : listed
-    const known = new Set(contacts?.flatMap((c) => [c.address, ...(c.addresses ?? [])]))
-    return [...sorted, ...(contactsShown === 'all' ? directory.filter((c) => !known.has(c.address)) : [])]
-  }, [contacts, contactFilter, contactsShown, directory, shownGroup, order])
-  // If the shown group was deleted (here or elsewhere), fall back to everyone.
-  useEffect(() => {
-    if (contactsShown === 'groups' && groups && !shownGroup) showContacts('all')
-  }, [contactsShown, groups, shownGroup])
-  const contactAt = Math.min(contactIndex, Math.max(shownContacts.length - 1, 0))
-  // A just-saved new contact is selected once People lists them.
-  const pickWhenListed = useRef<string | null>(null)
-  useEffect(() => {
-    const at = shownContacts.findIndex((c) => c.address === pickWhenListed.current)
-    if (at >= 0) (setContactIndex(at), (pickWhenListed.current = null))
-  }, [shownContacts])
-  const pickedContact = inContacts && !elsewhere ? shownContacts[contactAt] : undefined
   const shownPerson: Person | undefined = pickedContact
     ? { name: pickedContact.name, address: pickedContact.address }
     : (peopleHere.find((p) => p.address!.toLowerCase() === personPicked) ??
@@ -392,10 +318,7 @@ export function usePeople({
   function contactsChanged() {
     setPeople({})
     setAskedAgain((n) => n + 1)
-    if (inContacts)
-      call('GET /api/people')
-        .then(setContacts)
-        .catch(() => {})
+    list.listAgain()
   }
 
   /** Same person as…: adds an address no contact has as another address of a saved contact chosen in the palette. */
@@ -420,7 +343,7 @@ export function usePeople({
               addresses: [c.address, ...info.addresses, address],
             })
             notify(t('{address} is {name}’s now', { address, name: c.name || c.address }))
-            pickWhenListed.current = c.address
+            list.pickWhenListed(c.address)
             contactsChanged()
           } catch (e) {
             notify((e as Error).message)
@@ -486,13 +409,7 @@ export function usePeople({
   /** Marks someone saved in People and the panel and notifies. A new contact (`added`) is also listed in People, unfiltered, and selected. */
   function saved(place: ContactPlace, { name, address, organization }: NewContactFields, added = false) {
     setPeople((known) => (known[address] ? { ...known, [address]: { ...known[address], saved: true } } : known))
-    setContacts((list) =>
-      !added || list?.some((c) => c.address === address)
-        ? (list?.map((c) => (c.address === address ? { ...c, saved: true } : c)) ?? null)
-        : [...(list ?? []), { address, name, organization: organization || null, title: null, domain: address.split('@')[1] ?? null, saved: true, count: 0, fromYou: 0, fromThem: 0, last: null }],
-    )
-    setDirectory((list) => list.map((c) => (c.address === address ? { ...c, saved: true } : c)))
-    if (added && inContacts) (setContactFilter(''), (pickWhenListed.current = address))
+    list.listSaved({ name, address, organization }, added)
     const shown = name || address
     notify('email' in place ? t('Saved {name} to {account}’s contacts', { name: shown, account: accountName(place) }) : t('Saved {name} to {book}', { name: shown, book: place.name }))
   }
@@ -582,26 +499,8 @@ export function usePeople({
     setPersonMenu({ person, ...(at ?? (box ? { x: box.left, y: box.bottom + 4 } : { x: 200, y: 120 })) })
   }
 
-  // Rows of the people checked with X, which the panel shows together with the row the keys are on.
-  const markedRows = shownContacts.filter((c) => marked.has(c.address))
   const chosen = markedRows.length ? markedRows : pickedContact ? [pickedContact] : []
   const asPeople = (rows: ContactRow[]): Person[] => rows.map((c) => ({ name: c.name, address: c.address }))
-
-  /** Checks or unchecks someone in addition to the others checked. */
-  const mark = (address: string, on = !marked.has(address)) =>
-    setMarked((m) => {
-      const next = new Set(m)
-      if (on) next.add(address)
-      else next.delete(address)
-      return next
-    })
-
-  /** ⇧J and ⇧K: the one the keys are at and the next or previous, picked together. */
-  function markOn(step: number) {
-    const at = Math.min(Math.max(contactAt + step, 0), Math.max(shownContacts.length - 1, 0))
-    setMarked((m) => new Set([...m, ...[shownContacts[contactAt], shownContacts[at]].filter(Boolean).map((c) => c.address)]))
-    setContactIndex(at)
-  }
 
   /** Writes to everyone in `list`, from the account a new message would use. */
   function writeToPeople(list: Person[]) {
@@ -614,10 +513,8 @@ export function usePeople({
   function actContacts(id: string): boolean {
     switch (id) {
       case 'people-next':
-        setContactIndex(Math.min(contactAt + 1, Math.max(shownContacts.length - 1, 0)))
-        return true
       case 'people-previous':
-        setContactIndex(Math.max(contactAt - 1, 0))
+        list.pickContact(list.steppedTo(id === 'people-next' ? 1 : -1))
         return true
       case 'people-select':
         if (pickedContact) mark(pickedContact.address)
@@ -661,8 +558,8 @@ export function usePeople({
         openPersonMenu(shownPerson)
         return true
       case 'people-search':
-        setContactFinding(true)
-        contactField.current?.focus()
+        list.setContactFinding(true)
+        list.contactField.current?.focus()
         return true
       case 'people-all':
       case 'people-unanswered':
@@ -686,23 +583,6 @@ export function usePeople({
         return true
     }
     return false
-  }
-
-  const showContacts = (shown: ContactsShown, group: string | null = null) => (setContactsShown(shown), setGroupShown(group), setContactIndex(0), setMarked(new Set()))
-
-  /** Shows someone in People, found by address among everyone. */
-  function showPerson(address: string) {
-    if (settings.people === false) return
-    setContactsShown('all')
-    if (inContacts) (setContactFilter(address), setContactFinding(true), setContactIndex(0))
-    else wanted.current = address
-    showPeople()
-  }
-
-  /** Opens People's search, or closes it and clears the filter. */
-  function findContacts(open: boolean) {
-    setContactFinding(open)
-    if (!open) (setContactFilter(''), setContactIndex(0))
   }
 
   /** Opens the conversation of a panel row (conversation or file), found by searching all mail with the person, so U returns to that search. */
@@ -737,11 +617,9 @@ export function usePeople({
     switch (key) {
       case 'j':
       case 'ArrowDown':
-        setPersonRow((r) => Math.min((r ?? 0) + 1, Math.max(personRows.length - 1, 0)))
-        return true
       case 'k':
       case 'ArrowUp':
-        setPersonRow((r) => Math.max((r ?? 0) - 1, 0))
+        setPersonRow((r) => stepped(r ?? 0, key === 'j' || key === 'ArrowDown' ? 1 : -1, Math.max(personRows.length, 1)))
         return true
       case 'Enter':
       case 'o':
@@ -827,29 +705,26 @@ export function usePeople({
       refreshBlocked().catch(() => {})
       groupsChanged()
       setAskedAgain((n) => n + 1)
-      if (inContacts)
-        call('GET /api/people')
-          .then(setContacts)
-          .catch(() => {})
+      list.listAgain()
     },
-    contacts: contacts && (contactsShown !== 'groups' || groups) ? shownContacts : null,
-    /** Everyone, unfiltered, for the sidebar counts; null until /api/people answers. */
+    contacts: list.listed,
+    /** Everyone, unfiltered, for the sidebar counts and a mail search's people; null until /api/people answers. */
     everyone: contacts,
     writeToGroup,
     contactFilter,
     contactFinding,
     findContacts,
-    filterContacts: (text: string) => (setContactFilter(text), setContactIndex(0), setMarked(new Set())),
-    contactsShown,
+    filterContacts: list.filterContacts,
+    contactsShown: list.contactsShown,
     order,
     showOrder: (next: 'recent' | 'name') => saveSettings({ peopleOrder: next }),
     groups,
     shownGroup,
     showContacts,
-    showPerson,
+    showPerson: list.showPerson,
     contactAt,
-    pickContact: setContactIndex,
-    contactField,
+    pickContact: list.pickContact,
+    contactField: list.contactField,
     marked,
     mark,
     markedPeople: asPeople(markedRows),

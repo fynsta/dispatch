@@ -5,6 +5,7 @@ import type { Command } from '../components/Palette'
 import type { Section } from '../settings/Settings'
 import type { Thread } from '../mail/threads'
 import { describe, type Choice } from '../times'
+import { locale } from '../i18n'
 
 // Each part of App has its own hook (useCalendar, useTasks, …). They share state through four providers instead of
 // arguments: `useData` (data.tsx: server data, settings, toast), `useScreen` (screen.tsx: overlay, undos), `useView`
@@ -70,7 +71,10 @@ export const timeOf = (at: Date) => {
   return days === 0 || days === 1 ? label.charAt(0).toLowerCase() + label.slice(1) : label
 }
 /** Cache key for a conversation's size: its ID plus how many messages the list has. */
-export const sizeKey = (t: Thread) => `${t.id}\n${t.messages.length}`
+/** How many conversations there are, as a question about them says it. */
+export const many = (list: Thread[]) => list.length.toLocaleString(locale())
+
+export const sizeKey =(t: Thread) => `${t.id}\n${t.messages.length}`
 /** Every Message-ID a conversation's messages have or reference, used to find its other messages. */
 export const idsOf = (messages: Pick<Summary, 'messageId' | 'parents'>[]) => [...new Set(messages.flatMap((m) => [m.messageId, ...m.parents]).filter((id): id is string => Boolean(id)))]
 /** User labels on a conversation's messages, as folder paths. */

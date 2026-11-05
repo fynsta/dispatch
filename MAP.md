@@ -24,7 +24,9 @@ or component by name. A new area or a folder that moves updates this map in the 
   imports nothing of Electron's: what runs it gives `startServer` its data folder and secrets (`platform.ts`).
 - `ui/src/`: the React UI. `App.tsx` puts the screen together; `app/` holds its hooks, one per part of the screen
   (the list, triage, the composer, keys, the palette's commands, server events), and everything else in this paragraph
-  but `api.ts`, `styles` and `locales`. The hooks read what they share from the providers `data.tsx` (what the server
+  but `api.ts`, `styles` and `locales`. Triage (`useTriage.ts`) acts on conversations, with Gmail's labels in
+  `useLabels.ts` and dragging them in `useMailDrag.ts`; what may be done to a conversation and what the list shows of it
+  (a draft, an answer, muted) is `mail/threadFacts.ts`, which holds no state. The hooks read what they share from the providers `data.tsx` (what the server
   keeps), `screen.tsx` (overlay, undo), `view.tsx` (the section shown, view, search) and `listing.tsx` (the list, the conversation read).
   `sections.ts` lists the window's sections, Mail, Calendar, Tasks, People and Feeds, which the rail
   (`components/Rail.tsx`), the keys, the palette, the window links and the key bar go to; `badges.ts` says what each
@@ -116,7 +118,7 @@ Server and UI have a folder per area, under `server/` and `ui/src/`:
   sync-collection is `dav.ts`'s).
   `duplicates.ts` says which saved contacts are one person, what merging them keeps and what it does in each account
   (merged within one, kept in sync between them), for both sides too; `merge.ts` lists them and queues the merge, held a
-  few seconds for Undo; `links.ts` keeps the copies a merge left in several accounts in sync from then on. In the UI, `app/usePeople.tsx` holds People's state and keys, `app/useGroups.ts` what changes groups, and `people/` the
+  few seconds for Undo; `links.ts` keeps the copies a merge left in several accounts in sync from then on. In the UI, `app/usePeople.tsx` holds the person panel, People's keys and what changes contacts, `app/usePeopleList.ts` People's list, what it shows and who is picked in it, `app/useGroups.ts` what changes groups, and `people/` the
   list, the panel and its parts in People (`PersonInPeople.tsx`, `PeoplePicked.tsx`, `EditContact.tsx` with
   `EditDetails.tsx`, `ContactFacts.tsx`, the details in the panel, and `DuplicateContacts.tsx`, the merge sheet).
 - `feeds/` (server): feeds. `feeds.ts` is the area's face; `store.ts` keeps feeds.db, `following.ts` follows a feed or an

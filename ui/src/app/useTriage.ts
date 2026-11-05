@@ -1,35 +1,23 @@
-import { useRef, useState, type DragEvent } from 'react'
-import {
-  call,
-  displayName,
-  FEEDS,
-  handOver,
-  itemOf,
-  shownColor,
-  type Answer,
-  type DraftReply,
-  type MailingList,
-  type Summary,
-} from '../api'
-import { deletesForGood, folderName, GMAIL_OWN, mayIn } from '../mail/folders'
-import { locale, t, tn } from '../i18n'
-import { shown } from '../keys'
-import { fileName } from '../mail/mailfiles'
+import { useRef, useState } from 'react'
+import { call, displayName, itemOf, type Answer, type DraftReply, type MailingList, type Summary } from '../api'
+import { deletesForGood, folderName, mayIn } from '../mail/folders'
+import { t, tn } from '../i18n'
 import { named, type Command } from '../components/Palette'
-import type { View } from '../mail/Sidebar'
+import { isFeed, threadFacts } from '../mail/threadFacts'
 import type { Thread } from '../mail/threads'
 import { describe, snoozeChoices } from '../times'
 import { useData } from './data'
 import { useList } from './listing'
 import { useScreen } from './screen'
 import { useView } from './view'
-import { conversationOf, idsOf, labelsOn, newestFirst, timeOf, type Undo } from './shared'
+import { conversationOf, many, newestFirst, timeOf, type Undo } from './shared'
 import { shownHost } from '../../../server/hosts.ts'
+import { useLabels } from './useLabels'
+import { useMailDrag } from './useMailDrag'
 
 /** Where `move` sends conversations: a folder by role or path, Snoozed until a time, or Done and muted. */
 export type Destination = 'archive' | 'trash' | 'spam' | 'inbox' | { path: string } | { until: Date } | { mute: true; list?: MailingList }
 type Unsubscribed = { thread: Thread; sender: string; how: Answer<'POST /api/unsubscribe'>['how'] | 'failed'; url?: string; error?: string }
-const isFeed = (thread: Thread) => thread.accountId === FEEDS
 
 /**
  * Actions on conversations (keys, toolbar, context menu, drag): done, delete, move, label, star, read, mute, snooze and
@@ -49,9 +37,11 @@ export function useTriage({
 }) {
   const { accounts, settings, notify, k, bodies, folders, refreshFolders, refreshUnread, countUnread, setDraftCounts, setDraftReplies, refreshMuted, muted, draftReplies, scheduled, isOwn, roleOf, nameOf, desktop } = useData()
   const { setOverlay, remember, forget } = useScreen()
-  const { view, viewRole, viewKey, latestView } = useView()
+  const { viewRole, viewKey, latestView } = useView()
   // `bulk`: every conversation of the view or search, selected with ⌘A; actions on it ask for confirmation first.
-  const { latestLoad, load, hold, threads, all: bulk, index, checked, setChecked, setMessages, setSelectedId, setConversation, setReading, openThread, openConversation } = useList()
+  const { latestLoad, load, hold, threads, all: bulk, index, checked, setChecked, setMessages, setSelectedId, setConversation, setReading } = useList()
+  const facts = threadFacts({ folders, accounts, viewRole, draftReplies, muted, isOwn })
+  const { folderOf, mayMove, mayMark, isShared, snoozesHere, isGmail, leavesInboxOnly, isDrafts, isDraft, isDoneless, isMuted, isListMuted } = facts
   /** Desktop capabilities: opening pages (behind Dispatch where asked) and saving mail dragged out to the Finder. */
   const canOpen = desktop
   // The list an action was just confirmed for; it then runs without asking again.
@@ -66,8 +56,6 @@ export function useTriage({
     setOverlay({ name: 'confirm-bulk', title, confirm, run: () => ((asked.current = list), run()) })
     return true
   }
-  /** The number of conversations, formatted for the question. */
-  const many = (list: Thread[]) => list.length.toLocaleString(locale())
   /** Confirmation title and button label for moving everything ⌘A selected to `to`. */
   function moveQuestion(list: Thread[], to: Destination): [string, string] {
     const n = many(list)
@@ -152,22 +140,11 @@ export function useTriage({
     )
   }
 
-  /** The folder a conversation or message is in. */
-  const folderOf = (m: { accountId: string; folder: string }) => folders[m.accountId]?.find((f) => f.path === m.folder)
-  /** Whether all of them may leave their folder; false in folders another user shares read-only. */
-  const mayMove = (list: Thread[]) => list.every((t) => mayIn(folderOf(t), 'move'))
-  /** Whether read state or stars may change on all of them; false in shared folders without those rights. */
-  const mayMark = (list: Thread[], name: 'seen' | 'starred') => list.every((t) => mayIn(folderOf(t), name === 'seen' ? 'seen' : 'flag'))
-  /** Whether any is in a folder another user shares. Muting is per user, so it doesn't apply there. */
-  const isShared = (list: Thread[]) => list.some((t) => folderOf(t)?.shared)
-  /** Whether others also see each one (shared mailbox or shared folder); snoozing then only affects the user's own view. */
-  const snoozesHere = (list: Thread[]) => list.length > 0 && list.every((t) => Boolean(folderOf(t)?.shared) || Boolean(accounts?.find((a) => a.id === t.accountId)?.via))
   /** Tells the user that mail in a shared folder can't be moved or deleted. */
   const readOnly = (list: Thread[]) => {
     const folder = list.map(folderOf).find((f) => !mayIn(f, 'move'))
     notify(t('You may read mail in {folder}, but not move or delete it.', { folder: folder ? folderName(folder) : '' }))
   }
-
 
   /**
    * Moves conversations out of the list; Z puts them back. With `undoneBy`, the undo is handed to that callback
@@ -316,45 +293,6 @@ export function useTriage({
     )
   }
 
-  /** Whether Done only removes the conversation from the inbox, leaving it in the shown list: on Gmail, one in a label, Starred or Important. Snoozed mail is done by leaving Snoozed. */
-  const leavesInboxOnly = (t: Thread) =>
-    accounts?.find((a) => a.id === t.accountId)?.kind === 'google' && !['inbox', 'snoozed'].includes(roleOf(t.accountId, t.folder) ?? '') && t.folder !== 'INBOX'
-
-  /** A conversation in the Drafts folder. */
-  const isDrafts = (t: Thread) => roleOf(t.accountId, t.folder) === 'drafts'
-  /** A draft wherever it is found (Drafts or elsewhere): it is sent or deleted, never marked done. */
-  const isDraft = (t: Thread) => isDrafts(t) || t.messages.every((m) => m.draft)
-  /**
-   * A conversation that is never marked done: a draft, or one in Sent, All mail, Done, Spam or Trash. Gmail's Done is
-   * All Mail without the inbox, so there the view (not the folder) decides.
-   */
-  const isDoneless = (t: Thread) =>
-    isDraft(t) || viewRole === 'archive' || viewRole === 'all' || ['sent', 'all', 'archive', 'spam', 'trash'].includes(roleOf(t.accountId, t.folder) ?? '') || (!isFeed(t) && !mayIn(folderOf(t), 'move'))
-
-  /**
-   * Whether the conversation has a draft, which the list shows by the names: one of its own messages (as in Gmail's
-   * All Mail) or one of the account's drafts replying to it. If the newest message is the draft, the names say so instead.
-   */
-  const hasDraft = (t: Thread) =>
-    !isDrafts(t) &&
-    !t.latest.draft &&
-    (t.messages.some((m) => m.draft) ||
-      (draftReplies[t.accountId] ?? []).some(
-        (d) => (d.threadId && t.messages.some((m) => m.threadId === d.threadId)) || t.messages.some((m) => m.messageId && d.ids.includes(m.messageId)),
-      ))
-
-  /** Whether the user replied to or forwarded the newest message from someone else in the conversation (the list shows an arrow). */
-  const newestFromOthers = (t: Thread) => t.messages.findLast((m) => !m.draft && !isOwn(m.from))
-  const hasAnswer = (t: Thread) => Boolean(newestFromOthers(t)?.answered)
-  const hasForward = (t: Thread) => Boolean(newestFromOthers(t)?.forwarded)
-
-  const isMuted = (t: Thread) =>
-    muted.some(
-      (e) =>
-        e.accountId === t.accountId &&
-        ((e.threadId && e.threadId === t.latest.threadId) || t.messages.some((m) => [m.messageId, ...m.parents].some((id) => id && e.ids.includes(id)))),
-    )
-
   /** ⇧M: mutes conversations (marks them done, and later replies go straight to Done), or unmutes muted ones. */
   function toggleMute(list: Thread[]) {
     if (!list.length || feedsCannot(list, t('Feed items can’t be muted.'))) return
@@ -374,7 +312,6 @@ export function useTriage({
       .reverse()
       .map((m) => bodies.ready(m)?.list)
       .find(Boolean)
-  const isListMuted = (accountId: string, list: MailingList) => muted.some((e) => e.accountId === accountId && e.list === list.id)
 
   /** Mutes the mailing list a conversation came through: it and the list's other inbox mail are marked done, and later mail goes to Done, read. Unmutes a muted list. */
   function toggleMuteList(thread: Thread) {
@@ -507,58 +444,7 @@ export function useTriage({
     )
   }
 
-  // ——— Dragging conversations from the list onto a sidebar folder (like V). ———
-  const draggedThreads = useRef<Thread[] | null>(null)
-
-  /**
-   * Starts dragging a row: all selected rows if it is one of them, else just it; feed items can't be dragged. Dropped
-   * on a Finder folder or the desktop, a single-message conversation is saved as .eml, otherwise as mbox.
-   */
-  function dragRows(i: number, e: DragEvent<HTMLElement>) {
-    const row = threads[i]
-    const list = checked.has(row.id) ? threads.filter((t) => checked.has(t.id)) : [row]
-    if (list.some(isFeed)) return e.preventDefault()
-    draggedThreads.current = list
-    e.dataTransfer.setData('text/plain', list.map((t) => t.subject).join('\n'))
-    e.dataTransfer.setData('DownloadURL', downloadOf(list))
-    e.dataTransfer.effectAllowed = 'copyMove'
-    if (list.length < 2) return
-    // Several rows are dragged as a count badge instead of the row under the pointer.
-    const badge = Object.assign(document.createElement('div'), { className: 'drag-count', textContent: tn(list.length, '{n} conversation', '{n} conversations') })
-    document.body.append(badge)
-    e.dataTransfer.setDragImage(badge, 12, 12)
-    setTimeout(() => badge.remove())
-  }
-
-  /** What the Finder saves of conversations dropped there, as the browser takes it: "type:name:address". */
-  function downloadOf(list: Thread[]) {
-    const messages = list.flatMap((t) => t.messages)
-    const eml = messages.length === 1
-    const name = list.length === 1 ? list[0].subject || t('(no subject)') : t('{n} conversations', { n: list.length })
-    // Registered with the server when the drag starts, well before the Finder requests the file on drop.
-    const { url, ready } = handOver(messages, name, { eml })
-    ready.catch(() => {})
-    return eml ? `message/rfc822:${fileName(messages[0].subject, 'eml')}:${url}` : `application/mbox:${fileName(name, 'mbox')}:${url}`
-  }
-
-  const folderAt = (to: View) => (folders[to.account ?? ''] ?? []).find((f) => (to.folder ? f.path === to.folder : f.role === 'inbox'))
-  /** Whether the dragged conversations can be dropped into this folder: same account, not already there, and not Drafts, Starred or Snoozed. */
-  function takesThreads(to: View) {
-    const list = draggedThreads.current
-    const folder = folderAt(to)
-    if (!list || !folder || folder.role === 'drafts' || folder.role === 'starred' || folder.role === 'snoozed' || !mayIn(folder, 'insert')) return false
-    return mayMove(list) && list.every((t) => t.accountId === to.account && t.folder !== folder.path)
-  }
-
-  function dropThreads(to: View) {
-    const list = draggedThreads.current
-    const folder = folderAt(to)
-    draggedThreads.current = null
-    if (list && folder) move(list, { path: folder.path }, tn(list.length, 'Moved to {folder}', '{n} moved to {folder}', { folder: folderName(folder) }))
-  }
-
-  /** The dragged conversation when exactly one is dragged, for making a task from it. */
-  const draggedOne = () => (draggedThreads.current?.length === 1 ? draggedThreads.current[0] : null)
+  const drag = useMailDrag({ mayMove, move })
 
   /** V: palette of the conversations' account's folders to move them to. */
   function chooseFolder(list: Thread[]) {
@@ -593,129 +479,7 @@ export function useTriage({
     setOverlay({ name: 'palette', commands, placeholder: t('Move to folder…'), typed })
   }
 
-  const isGmail = (accountId?: string) => accounts?.find((a) => a.id === accountId)?.kind === 'google'
-  /** The user's own Gmail labels: folders without a role (labels on Gmail), excluding Gmail's built-in ones. */
-  const labelFolders = (accountId: string, known = folders) => (known[accountId] ?? []).filter((f) => !f.role && !GMAIL_OWN.test(f.path))
-  /** Labels as the list and reader display them: the label path as the name, with the label's color. */
-  const shownLabels = (accountId: string, paths: string[]) =>
-    paths.map((path) => ({ name: path, color: shownColor(folders[accountId]?.find((f) => f.path === path)?.color) }))
-
-  /**
-   * L: palette of the account's labels, ticked when the conversations have them. Picking one adds it, or removes it
-   * if all have it, and the palette stays open for the next. An unused name creates that label. `known` is the folder
-   * list just fetched, before it reaches `folders`.
-   */
-  function chooseLabels(list: Thread[], known = folders) {
-    if (!list.length || feedsCannot(list, t('Feed items can’t be labelled.'))) return
-    const accountIds = new Set(list.map((t) => t.accountId))
-    if (accountIds.size > 1) return notify(t('Pick conversations from one account to label them.'))
-    const [accountId] = accountIds
-    if (!isGmail(accountId)) {
-      const move = k('move')
-      return notify(move ? t('Only Gmail has labels. {key} moves conversations to a folder.', { key: shown(move) }) : t('Only Gmail has labels.'))
-    }
-    const labelled = (t: Thread) => labelsOn(t === openThread ? (openConversation ?? t.messages) : t.messages)
-    const commands = labelFolders(accountId, known).map((f) => {
-      const on = list.filter((t) => labelled(t).includes(f.path)).length
-      const all = on === list.length
-      return {
-        id: f.path,
-        label: f.path,
-        group: nameOf(accountId),
-        checked: all ? true : on ? ('some' as const) : false,
-        // Removing the label of the shown list removes the conversations from it, so the palette closes too.
-        run: () => relabel(list, all ? { add: [], remove: [f.path] } : { add: [f.path], remove: [] }).then((now) => (all && view.folder === f.path) || chooseLabels(now, known)),
-      }
-    })
-    const typed = (name: string) =>
-      labelFolders(accountId, known).some((f) => f.path.toLowerCase() === name.toLowerCase())
-        ? null
-        : {
-            id: 'new-label',
-            ...named('New label {name}', { name }),
-            group: nameOf(accountId),
-            run: async () => {
-              try {
-                const { path } = await call('POST /api/folders', { accountId, name, parent: null })
-                const listed = await refreshFolders()
-                chooseLabels(await relabel(list, { add: [path], remove: [] }), listed)
-              } catch (e) {
-                notify((e as Error).message)
-              }
-            },
-          }
-    setOverlay({ name: 'palette', commands, placeholder: t('Label as…'), typed })
-  }
-
-  /**
-   * Adds and removes Gmail labels on conversations: applied to the list and reader at once, then sent to the server; Z
-   * restores each conversation's previous labels. Removing the label of the shown list removes the conversations from
-   * it. Resolves to the conversations with their new labels.
-   */
-  async function relabel(list: Thread[], change: { add: string[]; remove: string[] }, { undoable = true } = {}): Promise<Thread[]> {
-    const labels = (change.add.length ? change.add : change.remove).join(', ')
-    const [title, confirm] = change.add.length
-      ? [tn(list.length, 'Label {n} conversation {labels}?', 'Label {n} conversations {labels}?', { n: many(list), labels }), t('Label')]
-      : [tn(list.length, 'Take {labels} off {n} conversation?', 'Take {labels} off {n} conversations?', { n: many(list), labels }), t('Take off')]
-    if (asksFirst(list, title, confirm, () => void relabel(list, change, { undoable }))) return list
-    const accountId = list[0].accountId
-    const before = new Map(list.map((t) => [t, labelsOn(t === openThread ? (openConversation ?? t.messages) : t.messages)]))
-    const threadIds = new Set(list.map((t) => t.latest.threadId).filter(Boolean))
-    const ids = new Set(list.flatMap((t) => t.messages.map((m) => m.id)))
-    const touched = (m: Summary) => ids.has(m.id) || (m.accountId === accountId && m.threadId != null && threadIds.has(m.threadId))
-    const after = (m: Summary): Summary =>
-      touched(m) ? { ...m, labels: [...new Set([...(m.labels ?? []), ...change.add])].filter((l) => !change.remove.includes(l)).sort() } : m
-    const leaving = view.account === accountId && change.remove.includes(view.folder ?? '')
-    const labelledIn = viewKey
-    if (leaving) {
-      const next = nextAfter(new Set(list))
-      setMessages((ms) => ms.filter((m) => !ids.has(m.id)))
-      setSelectedId(next?.latest.id ?? null)
-      setChecked(new Set())
-    } else {
-      setMessages((ms) => ms.map(after))
-    }
-    setConversation((c) => c && { ...c, messages: c.messages.map(after) })
-    const send = (threads: Thread[], { add, remove }: typeof change) =>
-      call('POST /api/labels', { accountId, conversations: threads.map((t) => ({ threadId: t.latest.threadId, ids: idsOf(t.messages), subject: t.subject })), add, remove })
-    const request = send(list, change)
-    hold(ids, leaving ? null : after, request)
-    const several = list.length > 1
-    const vars = { n: list.length, labels: (change.add.length ? change.add : change.remove).join(', ') }
-    const done = change.add.length
-      ? several
-        ? t('Labelled {n} conversations {labels}', vars)
-        : t('Labelled {labels}', vars)
-      : several
-        ? t('Took {labels} off {n} conversations', vars)
-        : t('Took {labels} off', vars)
-    if (undoable) {
-      remember({
-        run: async () => {
-          await request
-          // Restore each conversation's previous labels: remove added labels it didn't have, re-add removed labels it had.
-          const groups = Map.groupBy(list, (t) => {
-            const had = before.get(t)!
-            return JSON.stringify({ add: change.remove.filter((l) => had.includes(l)), remove: change.add.filter((l) => !had.includes(l)) })
-          })
-          for (const [key, threads] of groups) {
-            const back = JSON.parse(key) as typeof change
-            if (back.add.length || back.remove.length) await relabel(threads, back, { undoable: false })
-          }
-          if (leaving && latestView.current === labelledIn) latestLoad.current('merge')
-          notify(several ? t('{n} conversations labelled as before', vars) : t('Labelled as before'))
-        },
-      })
-      notify(done, true)
-    }
-    try {
-      await request
-    } catch (e) {
-      notify((e as Error).message)
-      load()
-    }
-    return list.map((t) => ({ ...t, messages: t.messages.map(after) }))
-  }
+  const { shownLabels, chooseLabels } = useLabels({ isGmail, asksFirst, nextAfter, feedsCannot })
 
   // ——— The list's context menu for a conversation: the key actions, on the one under the pointer. ———
   const [rowMenu, setRowMenu] = useState<{ x: number; y: number; items: Command[] } | null>(null)
@@ -773,24 +537,15 @@ export function useTriage({
   return {
     /** Marks `list` (the ⌘A selection) as confirmed, so its next action runs without asking again. */
     confirmed: (list: Thread[]) => void (asked.current = list),
+    ...facts,
+    ...drag,
     remove,
     discardDrafts,
     move,
-    mayMove,
-    mayMark,
-    isShared,
-    snoozesHere,
     flag,
     star,
     toggleRead,
     markDone,
-    isDrafts,
-    isDraft,
-    isDoneless,
-    hasDraft,
-    hasAnswer,
-    hasForward,
-    isMuted,
     toggleMute,
     mailingListOf,
     toggleMuteList,
@@ -801,13 +556,7 @@ export function useTriage({
     snooze,
     wakeOf,
     unsubscribe,
-    dragRows,
-    dragEnd: () => (draggedThreads.current = null),
-    takesThreads,
-    dropThreads,
-    draggedOne,
     chooseFolder,
-    isGmail,
     shownLabels,
     chooseLabels,
     rowMenu,

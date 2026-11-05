@@ -1,0 +1,101 @@
+import { describe, expect, it } from 'vitest'
+import type { Account, Folder, Summary } from '../api'
+import { threadFacts, type Known } from './threadFacts'
+import { threadsOf, type Thread } from './threads'
+
+let uid = 0
+const message = (fields: Partial<Summary> = {}): Summary => {
+  uid += 1
+  return {
+    id: `${fields.accountId ?? 'a'}:${fields.folder ?? 'INBOX'}:${uid}`,
+    accountId: 'a',
+    folder: 'INBOX',
+    uid,
+    messageId: `<m${uid}@x>`,
+    parents: [],
+    threadId: null,
+    from: { name: 'Anna', address: 'anna@example.com' },
+    to: [],
+    subject: 'Hello',
+    date: `2026-10-${String(uid % 28 + 1).padStart(2, '0')}T10:00:00.000Z`,
+    woke: null,
+    seen: true,
+    starred: false,
+    draft: false,
+    snippet: '',
+    ...fields,
+  }
+}
+const thread = (...messages: Summary[]): Thread => threadsOf(messages)[0]
+
+const folder = (path: string, fields: Partial<Folder> = {}) => ({ path, name: path, ...fields }) as Folder
+const mail: Account = { id: 'a', kind: 'password', name: 'Me', email: 'me@example.com' }
+const gmail: Account = { id: 'g', kind: 'google', name: 'Me', email: 'me@gmail.com' }
+const known = (more: Partial<Known> = {}): Known => ({
+  folders: {
+    a: [folder('INBOX', { role: 'inbox' }), folder('Sent', { role: 'sent' }), folder('Drafts', { role: 'drafts' }), folder('Projects')],
+    g: [folder('INBOX', { role: 'inbox' }), folder('Work'), folder('[Gmail]/Starred', { role: 'starred' })],
+    s: [folder('Shared/Team', { shared: { owner: 'team@example.com', inbox: false }, rights: 'lrs' })],
+  },
+  accounts: [mail, gmail],
+  viewRole: 'inbox',
+  draftReplies: {},
+  muted: [],
+  isOwn: (p) => p.address === 'me@example.com',
+  ...more,
+})
+
+describe('threadFacts', () => {
+  it('lets mail leave its folder, except where another user shares it read-only', () => {
+    const facts = threadFacts(known())
+    expect(facts.mayMove([thread(message())])).toBe(true)
+    const shared = thread(message({ accountId: 's', folder: 'Shared/Team' }))
+    expect(facts.mayMove([shared])).toBe(false)
+    expect(facts.mayMark([shared], 'seen')).toBe(true)
+    expect(facts.mayMark([shared], 'starred')).toBe(false)
+    expect(facts.isShared([shared])).toBe(true)
+    expect(facts.snoozesHere([shared])).toBe(true)
+    expect(facts.snoozesHere([])).toBe(false)
+  })
+
+  it('marks done neither drafts nor what is in Sent, nor anything in a Done or All mail list', () => {
+    const facts = threadFacts(known())
+    expect(facts.isDoneless(thread(message()))).toBe(false)
+    expect(facts.isDoneless(thread(message({ folder: 'Sent' })))).toBe(true)
+    expect(facts.isDoneless(thread(message({ draft: true })))).toBe(true)
+    expect(facts.isDrafts(thread(message({ folder: 'Drafts' })))).toBe(true)
+    expect(threadFacts(known({ viewRole: 'archive' })).isDoneless(thread(message()))).toBe(true)
+  })
+
+  it('on Gmail, Done in a label only takes the conversation out of the inbox', () => {
+    const facts = threadFacts(known())
+    expect(facts.leavesInboxOnly(thread(message({ accountId: 'g', folder: 'Work' })))).toBe(true)
+    expect(facts.leavesInboxOnly(thread(message({ accountId: 'g', folder: 'INBOX' })))).toBe(false)
+    expect(facts.leavesInboxOnly(thread(message({ folder: 'Projects' })))).toBe(false)
+    expect(facts.isGmail('g')).toBe(true)
+  })
+
+  it('shows an answer or a forward by the newest message from someone else', () => {
+    const facts = threadFacts(known())
+    const theirs = message({ answered: true, threadId: 't' })
+    const mine = message({ from: { name: 'Me', address: 'me@example.com' }, threadId: 't' })
+    expect(facts.hasAnswer(thread(theirs, mine))).toBe(true)
+    expect(facts.hasForward(thread(theirs, mine))).toBe(false)
+    expect(facts.hasAnswer(thread(message({ threadId: 'u' })))).toBe(false)
+  })
+
+  it('finds a draft replying to a conversation among the account’s drafts', () => {
+    const asked = message({ messageId: '<asked@x>' })
+    const facts = threadFacts(known({ draftReplies: { a: [{ threadId: null, ids: ['<asked@x>'] }] } }))
+    expect(facts.hasDraft(thread(asked))).toBe(true)
+    expect(threadFacts(known()).hasDraft(thread(asked))).toBe(false)
+  })
+
+  it('knows a muted conversation by its thread or its Message-IDs, and a muted list by its ID', () => {
+    const muted = message({ messageId: '<muted@x>' })
+    const facts = threadFacts(known({ muted: [{ accountId: 'a', threadId: null, ids: ['<muted@x>'], list: 'news.example.com' }] as Known['muted'] }))
+    expect(facts.isMuted(thread(muted))).toBe(true)
+    expect(facts.isMuted(thread(message()))).toBe(false)
+    expect(facts.isListMuted('a', { id: 'news.example.com', name: 'News' } as Parameters<typeof facts.isListMuted>[1])).toBe(true)
+  })
+})
