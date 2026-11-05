@@ -10,7 +10,7 @@ import { lazyStore, openStore } from '../store.ts'
 import { applyChanges, fetched, type Changes, type Kind } from '../syncing.ts'
 import { expand } from './recur.ts'
 import { BIRTHDAYS } from './birthdays.ts'
-import { SUBSCRIPTION } from './sources.ts'
+import { SUBSCRIPTION, type Writer } from './sources.ts'
 import type { DatabaseSync } from 'node:sqlite'
 import type { CalendarInfo, Occurrence } from '../api/calendar.js'
 
@@ -248,13 +248,13 @@ export function alarmsOf(event: Component, subscribed = false): number[] | null 
 }
 
 /**
- * Splits reminders (minutes before the start) into those the provider stores (`theirs`: Google up to five before the
- * start, Microsoft the nearest one, CalDAV all) and the rest, which Dispatch keeps itself (`ours`, stored as `reminders`
- * in calendars.json by calendar and UID) and fires (calendars.ts `due`).
+ * Splits reminders (minutes before the start) into those the writer's provider stores (`theirs`, see its REMINDERS)
+ * and the rest, which Dispatch keeps itself (`ours`, stored as `reminders` in calendars.json by calendar and UID) and
+ * fires (calendars.ts `due`).
  */
-export function keptBy(kind: string | null | undefined, reminders: number[]) {
-  const before = reminders.filter((m) => m >= 0).sort((a, b) => a - b)
-  const theirs = kind === 'google' ? before.slice(0, 5) : kind === 'microsoft' ? before.slice(0, 1) : reminders
+export function keptBy(writer: Pick<Writer, 'REMINDERS'> | null, reminders: number[]) {
+  const most = writer?.REMINDERS
+  const theirs = most == null ? reminders : reminders.filter((m) => m >= 0).sort((a, b) => a - b).slice(0, most)
   return { theirs, ours: reminders.filter((m) => !theirs.includes(m)) }
 }
 

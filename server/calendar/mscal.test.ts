@@ -14,6 +14,7 @@ const mscal = await import('./mscal.ts')
 const { fold } = await import('./ical.ts')
 const { CALENDAR_SCOPE } = await import('../accounts/graph.ts')
 const { unreachable } = await import('../reach.ts')
+const { useGraph } = await import('../accounts/apis.ts')
 
 // Graph as the tests have it: the calendars, and each one's occurrences in two pages, then a delta link that lists what
 // `changes` says came since it; a link in `gone` is one Graph no longer knows.
@@ -79,7 +80,7 @@ const server = createServer(async (req, res) => {
 beforeAll(async () => {
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
   base = `http://127.0.0.1:${server.address().port}`
-  mscal.useGraph(base)
+  useGraph(`${base}/`)
 })
 afterAll(() => server.close())
 
@@ -321,14 +322,14 @@ describe('writing to Microsoft calendars', () => {
   it('says Microsoft could not be reached as the network does, so the change waits rather than counting as refused', async () => {
     const closed = createServer()
     await new Promise((resolve) => closed.listen(0, '127.0.0.1', resolve))
-    mscal.useGraph(`http://127.0.0.1:${closed.address().port}`)
+    useGraph(`http://127.0.0.1:${closed.address().port}/`)
     await new Promise((resolve) => closed.close(resolve))
     try {
       const error = await mscal.create(account, calendar, { summary: 'Lunch', start: '2026-11-03T11:30:00.000Z', end: '2026-11-03T12:30:00.000Z' }).catch((e) => e)
       expect(error.message).toBe('Could not reach Microsoft.')
       expect(unreachable(error)).toBe(true)
     } finally {
-      mscal.useGraph(base)
+      useGraph(`${base}/`)
     }
   })
 

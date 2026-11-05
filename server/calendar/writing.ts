@@ -145,8 +145,8 @@ function movedAlong(s: { start: string }, was: { start: string }, shown: { start
  * guests) that rejects if the server refuses.
  */
 export async function create(calendarId: string, draft: Draft) {
-  const { calendar, account, kind } = writerFor(calendarId)
-  const kept = Array.isArray(draft.reminders) ? keptBy(kind, draft.reminders) : null
+  const { calendar, account, writer } = writerFor(calendarId)
+  const kept = Array.isArray(draft.reminders) ? keptBy(writer, draft.reminders) : null
   const uid = `${randomUUID()}@dispatch`
   const href = standIn()
   guess(calendarId, () => ({ set: [{ href, ics: newEvent(ruled(draft, draft), { organizer: meOf(account), uid }).ics }] }))
@@ -165,9 +165,9 @@ export async function change(id: string, patch: Draft, { which = 'all' }: { whic
   // Like Google and Outlook, only the organizer may change an event; a guest can only answer it.
   if (!read.mine) throw new Error(t('Only its organizer can change this event. You can answer it, or copy it into your own calendar.'))
   if (read.fromGmail && Object.keys(patch).some((k) => k !== 'reminders')) throw new Error(t('Gmail made this event, so only its reminders can change. Edit makes it an event of your own.'))
-  const { calendar, account, kind } = writerFor(resource.calendar)
+  const { calendar, account, writer } = writerFor(resource.calendar)
   if (!resource.repeats) which = 'all'
-  const kept = Array.isArray(patch.reminders) ? keptBy(kind, patch.reminders) : null
+  const kept = Array.isArray(patch.reminders) ? keptBy(writer, patch.reminders) : null
   // Dispatch-kept reminders belong to the event that remains after the change: the new event for "this and following".
   if (kept && which !== 'following') keepReminders(calendar.id, resource.uid, kept.ours)
   const organizer = meOf(account)

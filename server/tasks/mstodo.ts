@@ -21,7 +21,6 @@ import type { ListRow } from './db.ts'
  * A step's `remote` is its task's ID and its own ID joined by a slash.
  */
 
-const GRAPH = 'https://graph.microsoft.com/v1.0'
 const NO_ACCESS = phrase('Dispatch may not see this account’s tasks yet. Sign in again to allow it; at work or school, your organisation’s admin may have to approve it first.')
 const APP = 'Dispatch'
 const EXPAND = { $expand: 'checklistItems,linkedResources' }
@@ -44,7 +43,7 @@ export async function checkAccess(account: Account) {
 
 /** Calls Graph at `url` (a path or a link Graph returned), requesting UTC so times are instants. */
 const graph = (account: Account, url: string, call: Call = {}): Promise<any> =>
-  askGraph(account, url.startsWith('http') ? url : `${GRAPH}/${url}`, { ...call, scope: TASKS_SCOPE, refused, headers: { prefer: 'outlook.timezone="UTC"' } })
+  askGraph(account, url, { ...call, scope: TASKS_SCOPE, refused, headers: { prefer: 'outlook.timezone="UTC"' } })
 
 /** Collects the items of every page of a listing (`params` on the first), plus the delta link the last page gives. */
 const every = (account: Account, url: string, params?: Record<string, string>) => graphPages((next) => graph(account, next), params ? `${url}?${new URLSearchParams(params)}` : url)

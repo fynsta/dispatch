@@ -85,6 +85,8 @@ update(account: Account,calendar: CalendarRow,resource: Target,patch: Draft,opti
 remove(account: Account,calendar: CalendarRow,resource: Target,options: { which: Which; untold?: string[]} ): Promise<Written|void>
 respond(account: Account,calendar: CalendarRow,resource: Target,answer: Rsvp,options: { tell?: boolean; proposal?: Proposal; which?: Answering} ): Promise<Written|void>
 busy?(account: Account,addresses: string[],from: string,to: string): Promise<Record<string,{ start: string; end: string} []|null>>
+/** How many reminders before the start an event keeps there, the nearest first; every reminder when absent. */
+REMINDERS?: number
 }
 
 const writers: Record<string, Writer> = {

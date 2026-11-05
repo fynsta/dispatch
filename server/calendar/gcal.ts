@@ -35,6 +35,9 @@ export type Draft = Partial<EventDraft>
 /** Points the API base URL at a stand-in server (tests and demos). */
 export const useApi = (url: string) => (API = url)
 
+/** Google keeps up to five reminders before an event starts. */
+export const REMINDERS = 5
+
 /** Whether the account's calendars come from here: a Google account with calendars enabled. */
 export const of = (account: CalendarAccount | null | undefined) => account?.kind === 'google' && Boolean(account.calendar?.url)
 

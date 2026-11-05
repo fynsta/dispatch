@@ -9,8 +9,16 @@ import { phrase, t } from '../words.ts'
 // Google's and Microsoft's own APIs: every request to them, and for mail what IMAP has no command for: mailbox settings,
 // Gmail labels and send-as addresses, and Gmail sending (over HTTPS rather than SMTP).
 const GMAIL = 'https://gmail.googleapis.com/gmail/v1/users/me/'
-const GRAPH = 'https://graph.microsoft.com/v1.0/'
 const TIMEOUT = 30_000
+
+/** Microsoft Graph's v1.0 API, which a path given to askGraph is asked of. */
+export let GRAPH = 'https://graph.microsoft.com/v1.0/'
+
+/** Points Graph, its v1.0 API at `url` (ending in /) and its beta beside it, at a stand-in server (tests and demos). */
+export const useGraph = (url: string) => (GRAPH = url)
+
+/** The URL of `path` in Graph's beta API, which has what v1.0 lacks. */
+export const betaOf = (path: string) => `${GRAPH.replace(/v1\.0\/$/, '')}beta/${path}`
 
 /**
  * An error for something the provider hasn't allowed the account; the UI offers to sign in again for `permission`
@@ -173,7 +181,7 @@ export async function sendGmail(account: Account, raw: Buffer, { inReplyTo }: { 
 export async function graph(account: Account, path: string, { scope = MAILBOX_SCOPES, beta = false, ...call }: Call & { scope?: string; beta?: boolean } = {}): Promise<any> {
   const shared = Boolean(account.via)
   path = asMailbox(account, path)
-  return askGraph(account, beta ? `${GRAPH.replace('/v1.0/', '/beta/')}${path}` : path, {
+  return askGraph(account, beta ? betaOf(path) : path, {
     ...call,
     scope: shared ? SHARED_READ_SCOPE : scope,
     refused: () => (shared ? needsAccess('microsoft', NO_SHARED, 'shared') : needsAccess('microsoft', NO_MAILBOX_SETTINGS)),

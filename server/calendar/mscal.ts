@@ -1,4 +1,4 @@
-import { asMailbox, askGraph, graphPages, graphToken, needsAccess } from '../accounts/apis.ts'
+import { asMailbox, askGraph, betaOf, GRAPH, graphPages, graphToken, needsAccess } from '../accounts/apis.ts'
 import type { Call } from '../accounts/apis.ts'
 import { CALENDAR_SCOPE, SHARED_CALENDAR_SCOPE } from '../accounts/graph.ts'
 import { NO_ALARM, timeLine as zonedLine } from './events.ts'
@@ -28,7 +28,6 @@ import type { Written } from './sources.ts'
  * forward (with a full re-fetch) once a month has passed.
  */
 
-let GRAPH = 'https://graph.microsoft.com/v1.0'
 const BEHIND = 183 * DAY
 const AHEAD = 548 * DAY
 const AGAIN = 30 * DAY
@@ -58,8 +57,8 @@ export type LinkedFile = EventFile & { id: string }
 // The access error to raise: for a shared mailbox, the account it is opened through must grant the shared-calendar permission.
 const refused = (account: CalendarAccount) => (account.via ? needsAccess('microsoft', NO_SHARED, 'shared-calendars') : needsAccess('microsoft', NO_ACCESS, 'calendars'))
 
-/** Points the Graph base URL at a stand-in server (tests and demos). */
-export const useGraph = (url: string) => (GRAPH = url)
+/** Outlook keeps one reminder before an event starts. */
+export const REMINDERS = 1
 
 /** Whether the account's calendars come from here: a Microsoft account with calendars enabled. */
 export const of = (account: CalendarAccount | null | undefined) => account?.kind === 'microsoft' && Boolean(account.calendar?.url)
@@ -78,7 +77,7 @@ export async function checkAccess(account: CalendarAccount) {
  * notes as plain text, or as HTML (as Outlook stores them) with `html`.
  */
 const graph = (account: CalendarAccount, url: string, { html = false, ...call }: Call & { html?: boolean } = {}): Promise<Json> =>
-  askGraph(account, url.startsWith('http') ? url : `${GRAPH}/${asMailbox(account, url)}`, {
+  askGraph(account, url.startsWith('http') ? url : asMailbox(account, url), {
     ...call,
     scope: scopeOf(account),
     refused: () => refused(account),
@@ -195,7 +194,7 @@ async function filledIn(account: CalendarAccount, event: Json, series: Map<strin
 // Outlook links an event to OneDrive or SharePoint files as reference attachments; only Graph's beta API returns and
 // accepts their addresses.
 
-const beta = (account: CalendarAccount, path: string) => `${GRAPH.replace(/\/v1\.0$/, '')}/beta/${asMailbox(account, path)}`
+const beta = (account: CalendarAccount, path: string) => betaOf(asMailbox(account, path))
 const attachmentsOf = (account: CalendarAccount, id: string) => beta(account, `me/events/${encodeURIComponent(id)}/attachments`)
 
 /** The files event `id` links to as [{ id, name, url, type }]; files embedded in the event, as in mail, are not included. */
