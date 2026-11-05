@@ -5,7 +5,7 @@ describe('personIn', () => {
   it('reads a name and address as each app writes them', () => {
     expect(personIn('Anna Becker <Anna@Example.org>')).toEqual({ name: 'Anna Becker', address: 'anna@example.org' })
     expect(personIn('Anna Becker [mailto:anna@example.org]')).toEqual({ name: 'Anna Becker', address: 'anna@example.org' })
-    expect(personIn('"Becker, Anna" <anna@example.org>')).toEqual({ name: 'Becker, Anna', address: 'anna@example.org' })
+    expect(personIn('"Becker, Anna" <anna@example.org>')).toEqual({ name: 'Anna Becker', address: 'anna@example.org' })
     expect(personIn('anna@example.org')).toEqual({ address: 'anna@example.org' })
     expect(personIn('Anna Becker')).toEqual({ name: 'Anna Becker' })
   })
@@ -17,7 +17,7 @@ describe('headerIn', () => {
       from: { name: 'Anna', address: 'anna@example.org' },
       date: 'Tue, 28 Oct 2026 at 09:14',
       subject: 'Rooms',
-      to: [{ name: 'Lea', address: 'lea@example.org' }, { name: 'Kim, Ben', address: 'ben@example.org' }],
+      to: [{ name: 'Lea', address: 'lea@example.org' }, { name: 'Ben Kim', address: 'ben@example.org' }],
       end: 4,
     })
     expect(headerIn(['Von: Anna <anna@example.org>', 'Gesendet: Dienstag, 28. Oktober 2026 09:14', 'An: Lea', 'Betreff: Zimmer'])).toMatchObject({ date: 'Dienstag, 28. Oktober 2026 09:14', subject: 'Zimmer', to: [{ name: 'Lea' }] })

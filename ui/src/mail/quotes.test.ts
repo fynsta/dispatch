@@ -34,6 +34,22 @@ describe('trimQuote', () => {
     expect(trimQuote(html.replace('<p>Vielen Dank für die Rückmeldung.</p><p>Freundliche Grüsse</p>', ''))).toBeNull()
   })
 
+  it('hides an Outlook reply whose header has more lines than the four it always has', () => {
+    const html = `<div class="WordSection1"><p>Viele Grüße</p><div><div style="border:none;border-top:solid #E1E1E1 1.0pt;padding:3.0pt 0cm 0cm 0cm"><p><b><span>Von:</span></b><span> Weber, Clara <br><b>Gesendet:</b> Mittwoch, 7. Oktober 2026 11:44<br><b>An:</b> Ben Okafor &lt;ben@example.org&gt;<br><b>Cc:</b> Haas-Lindner, Ida &lt;ida@example.org&gt;<br><b>Betreff:</b> AW: Rechnung</span></p></div></div><p>Hallo zusammen,</p></div>`
+    expect(shown(trimQuote(html))).toBe('Viele Grüße')
+    const more = html.replace('<b>Betreff:</b>', '<b>Bcc:</b> Ben &lt;ben@example.org&gt;<br><b>Wichtigkeit:</b> Hoch<br><b>Anlagen:</b> Rechnung.pdf<br><b>Betreff:</b>')
+    expect(shown(trimQuote(more))).toBe('Viele Grüße')
+  })
+
+  it('hides the quote Outlook for iPhone, Outlook without a rule and web.de begin with a header and nothing else', () => {
+    const iphone = `<div>Danke, ist angekommen.</div><div id="mail-editor-reference-message-container"><div class="ms-outlook-mobile-reference-message"><meta name="Generator" content="Microsoft Word 15"><div style="BORDER-TOP: #b5c4df 1pt solid; PADDING-TOP: 3pt"><span style="font-weight:bold">From: </span>Weber, Clara &lt;clara@example.org&gt;<br><span style="font-weight:bold">Date: </span>Wednesday, 28. January 2026 at 11:41<br><span style="font-weight:bold">To: </span>Ben Okafor &lt;ben@example.org&gt;<br><span style="font-weight:bold">Subject: </span>AW: Liste</div><p>Die Liste.</p></div></div>`
+    expect(shown(trimQuote(iphone))).toBe('Danke, ist angekommen.')
+    const unruled = `<p>Viele Grüße<br> Ida</p><p><b><span>Von:</span></b><span> Tom Berger &lt;tom@example.org&gt;\n <br><b>Gesendet:</b> Mittwoch, 5. November 2025 17:05<br><b>An:</b> Ben Okafor &lt;ben@example.org&gt;<br><b>Cc:</b> Weber,\n Clara &lt;clara@example.org&gt;<br><b>Betreff:</b> Re: Termin</span></p><p>Hi all, der Termin.</p>`
+    expect(shown(trimQuote(unruled))).toBe('Viele Grüße Ida')
+    const webde = `<div>Beste Grüße<br> Ben</div><div id="sub-body-container" style="border-left: 2px solid rgb(195, 217, 229);"><div style="margin: 0px 0px 10px;"><div><strong>Gesendet: </strong>Mittwoch, 18. Februar 2026 um 17:01</div><div><strong>Von: </strong>"Weber, Clara" &lt;clara@example.org&gt;</div><div><strong>An: </strong>Ben Okafor &lt;ben@example.org&gt;</div><div><strong>Betreff: </strong>AW: Liste</div></div><div>Die Liste.</div></div>`
+    expect(shown(trimQuote(webde))).toBe('Beste Grüße Ben')
+  })
+
   it('keeps a reply written between the lines of its quote, or below it', () => {
     expect(trimQuote(`<p>On Tue, Anna wrote:</p><blockquote type="cite">Lunch?</blockquote><p>Yes!</p><blockquote type="cite">Where?</blockquote>`)).toBeNull()
     expect(trimQuote(`<blockquote type="cite">Lunch?</blockquote><p>Yes, at noon.</p>`)).toBeNull()

@@ -1,5 +1,6 @@
 // Address rules shared by the server (rejects bad input) and the window (marks bad input while typing), and what an
 // address's parts say: its domain, whether anyone reads it, whether it is at a consumer mail provider.
+import { fold } from '../fold.ts'
 
 /**
  * Whether `text` is a single bare address: one @ with text on both sides and no space, quote, bracket, comma or semicolon.
@@ -9,6 +10,65 @@ export const isAddress = (text: unknown): text is string => typeof text === 'str
 
 /** The lower-cased address of a recipient entry, either `Name <address>` or a bare address. */
 export const addressIn = (entry: string): string => (entry.match(/<([^>]*)>\s*$/)?.[1] ?? entry).trim().toLowerCase()
+
+// What follows a comma in a name that isn't a first name: "Acme, Inc.", "King, Jr.", "Steinhauer Melissa, Frau".
+const NOT_FIRST_NAME = /^(?:inc|ltd|llc|plc|corp|co|gmbh|ag|kg|se|sa|bv|nv|ug|e\.?\s?v|jr|sr|i{2,3}|iv|phd|md|esq|frau|herr|mr|mrs|ms|mx|dr|prof)\.?$/i
+const WORD = String.raw`\p{L}[\p{L}\p{M}'’.\- ]*`
+const LAST_FIRST = new RegExp(`^(${WORD}),\\s*(${WORD})$`, 'u')
+// What follows the person's own name: the group or service that sent it on, or the organisation they are at.
+const ADDED = /^(.*?)(\s+(?:\(.*\)|\[.*\]|(?:via|über)\s.*))$/su
+const QUOTED = /^(['"])(.*)\1$/s
+// A relayed name quotes the person: "'Dan' via Announcements".
+const QUOTED_RELAYED = /^(['"])(.+?)\1(\s+(?:via|über)\s.*)$/su
+// Outlook's address book can store a pasted header line as the name: "An: 'Anna'".
+const LABELLED = /^\p{L}{1,12}[:：]\s*(['"].*['"])$/u
+const ADDRESS_IN = /\s*[<([][^<>()[\]]*@[^<>()[\]]*[>)\]]/g
+// A newsletter's field left unfilled: "*|FNAME|*".
+const PLACEHOLDER = /\*\|[^|]*\|\*/
+
+const unquoted = (text: string) => {
+  while (QUOTED.test(text)) text = text.replace(QUOTED, '$2').trim()
+  return text.replace(QUOTED_RELAYED, '$2$3')
+}
+
+/** A name's letters as an address may spell them: folded, and with German umlauts written out (Plößer as ploesser). */
+const spellings = (word: string) => [fold(word), fold(word.toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue'))].map((w) => w.replace(/[^a-z]/g, ''))
+
+/**
+ * Whether "Last, First" names the person at `address`: their address spells their first name or a word of their last,
+ * which an address such as support@ or one of a company's ("Laura, Direct Ferries") doesn't.
+ */
+function namesThem(last: string, first: string, address: string): boolean {
+  const local = fold(address.split('@')[0]).replace(/[^a-z]/g, '')
+  const words = [first.replace(/^(?:dr|prof)\.?\s+/i, '').split(/\s/)[0], ...last.split(/[\s-]/)]
+  return words.some((word) => spellings(word).some((spelled) => spelled.length > 2 && local.includes(spelled)))
+}
+
+/** "Last, First" as "First Last", keeping what follows the name ("Opitz, Timm (Allianz)" as "Timm Opitz (Allianz)"). */
+function firstNameFirst(text: string, address?: string): string {
+  const [, own = text, added = ''] = text.match(ADDED) ?? []
+  const [, last, first] = own.match(LAST_FIRST) ?? []
+  const flips = first && !NOT_FIRST_NAME.test(first.trim()) && (!address || namesThem(last, first, address))
+  return flips ? `${first.trim()} ${last.trim()}${added}` : text
+}
+
+/**
+ * The name a mail header gives someone, as a person would write it: without the quotes, labels and addresses mail apps
+ * leave in, first name first where Exchange writes "Last, First", and none at all where it is only an address.
+ */
+export function nameOf(name: string | undefined, address?: string): string {
+  const text = unquoted((name ?? '').replace(/\s+/g, ' ').trim().replace(LABELLED, '$1'))
+    .replace(ADDRESS_IN, '')
+    .replace(/^[\s,;]+|[\s,;]+$/g, '')
+  if (PLACEHOLDER.test(text) || (address && text.toLowerCase() === address.toLowerCase()) || isAddress(text)) return ''
+  return firstNameFirst(text, address)
+}
+
+/** Someone from a mail header with their name as `nameOf` gives it. */
+export function named<P extends { name?: string; address?: string }>(person: P): P {
+  const name = nameOf(person.name, person.address)
+  return name === (person.name ?? '') ? person : { ...person, name }
+}
 
 /** The lower-cased part of an address after its last @; text without an @ is taken as a domain already (smtp.mailfrom may be one). */
 export function domainOf(address: string | null | undefined): string {

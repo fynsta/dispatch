@@ -13,12 +13,12 @@ import { t } from '../i18n'
 import { stamp } from '../times'
 import { forwardInText, mayForward, wrapForwards, type ForwardHeader } from '../../../server/mail/forwarded.ts'
 import { linkify } from './links'
-import { Named } from './Recipients'
+import { Named, recipientName } from './Recipients'
 
 type Own = (person: Person) => boolean
 
 const nameOf = (person: Person, own: Own) => (own(person) ? t('Me') : displayName(person))
-const toOf = (to: Person[], own: Own) => (to.length ? t('to {name}', { name: to.map((p) => (own(p) ? t('me') : displayName(p))).join(', ') }) : '')
+const toOf = (to: Person[], own: Own) => (to.length ? t('to {name}', { name: to.map((p) => recipientName(p, own)).join(', ') }) : '')
 
 /** The header's date formatted for the UI if it parses; otherwise as the forwarding app wrote it. */
 export function shownDate(date: string) {

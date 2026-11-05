@@ -244,6 +244,11 @@ describe('the conversation', () => {
     await waitFor(() => expect([...document.querySelectorAll('.recipients-line')].map((e) => e.textContent)).toEqual(['to Anna Schmidt', 'cc Carol Diaz', 'bcc Dan Lee']))
   })
 
+  it('names the user "me" among whom a message went to, whatever name the sender gave them', async () => {
+    open([mail({ messageId: '<me@test>', to: [anna, { name: 'Mila', address: self.address }] })], {}, { '<me@test>': { cc: [{ name: 'Someone', address: self.address }] } })
+    await waitFor(() => expect([...document.querySelectorAll('.recipients-line')].map((e) => e.textContent)).toEqual(['to Anna Schmidt, me', 'cc me']))
+  })
+
   it('shows no copy line for a message nobody was copied on', async () => {
     const { server } = open([mail({ messageId: '<plain@test>', to: [anna] })])
     await waitFor(() => expect(fetched(server)).toHaveLength(1))

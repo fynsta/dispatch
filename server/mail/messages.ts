@@ -1,6 +1,7 @@
 // Reading messages from the server: list summaries, text, HTML, inline images, raw source, and the full parsed message for the reader.
 import { Splitter } from '@zone-eu/mailsplit'
 import { isRobot } from './addresses.ts'
+import { fromMail } from '../contacts/saved-names.ts'
 import { simpleParser, type Attachment as ParsedAttachment, type ParsedMail } from 'mailparser'
 import { pgpIdentities, smimeIdentities } from '../trust/own-keys.ts'
 import { woken } from './woken.ts'
@@ -72,8 +73,8 @@ export function summaries(account: MailAccount, folder: string, fetched: Fetched
       parents: [...new Set([...references(m), m.envelope?.inReplyTo].filter((id): id is string => Boolean(id)))],
       threadId: m.threadId ?? null,
       emailId: m.emailId ?? null,
-      from: m.envelope?.from?.[0] ?? {},
-      to: m.envelope?.to ?? [],
+      from: fromMail(m.envelope?.from?.[0] ?? {}),
+      to: (m.envelope?.to ?? []).map(fromMail),
       subject: m.envelope?.subject ?? '',
       // Arrival time, as Gmail shows it: it matches the order pages are fetched in, which a sender's Date header may not.
       date: arrivedAt(m),
@@ -90,9 +91,9 @@ export function summaries(account: MailAccount, folder: string, fetched: Fetched
       ...withList(m),
       ...(await shown(m)),
       ...(full && {
-        cc: m.envelope?.cc ?? [],
-        bcc: m.envelope?.bcc ?? [],
-        replyTo: m.envelope?.replyTo ?? [],
+        cc: (m.envelope?.cc ?? []).map(fromMail),
+        bcc: (m.envelope?.bcc ?? []).map(fromMail),
+        replyTo: (m.envelope?.replyTo ?? []).map(fromMail),
         attachment: /^content-type:\s*multipart\/mixed/im.test(m.headers?.toString() ?? ''),
         zone: zoneIn(m.headers?.toString() ?? ''),
         ...(m.bodyStructure && { meeting: aboutMeeting(m) }),

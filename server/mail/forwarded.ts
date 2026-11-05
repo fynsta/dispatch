@@ -1,6 +1,7 @@
 import type { Person } from '../api/mail.js'
+import { nameOf } from './addresses.ts'
 import { wordsFor } from '../languages.ts'
-import { QUOTES, TO_THE_END, forwardSubject, forwardedStart, outlookHeader, quoteIn } from './quoting.ts'
+import { QUOTES, forwardSubject, forwardedStart, quoteIn, runsToEnd } from './quoting.ts'
 import { VOCABULARY } from '../vocabulary.ts'
 
 /*
@@ -25,8 +26,8 @@ export const mayForward = (mail: string, subject = ''): boolean => forwardSubjec
 /** Parses a person from a header value: `Anna <anna@x>`, Outlook's `Anna [mailto:anna@x]`, or a bare address. */
 export function personIn(value: string): Person {
   const address = (value.match(/[<[](?:mailto:)?([^\s<>[\]]+@[^\s<>[\]]+)[>\]]/i)?.[1] ?? value.match(/[^\s<>"',;:[\]]+@[^\s<>"',;[\]]+/)?.[0])?.toLowerCase()
-  const name = value.replace(/[<[][^<>[\]]*[>\]]/g, '').replace(/^["'\s]+|["'\s]+$/g, '')
-  return { ...(name && name.toLowerCase() !== address && { name }), ...(address && { address }) }
+  const name = nameOf(value.replace(/[<[][^<>[\]]*[>\]]/g, ''), address)
+  return { ...(name && { name }), ...(address && { address }) }
 }
 
 /** Everyone in a field, split at commas and semicolons outside quotes and brackets. */
@@ -163,7 +164,7 @@ function forwardRange(root: Element, subject: string): Range | null {
   if (!forwardSubject(subject)) return null
   const quote = quoteIn(root)
   if (!quote) return unmarkedRange(root, range)
-  if (!quote.matches(TO_THE_END) && !outlookHeader(quote)) return (range.selectNode(quote), range)
+  if (!runsToEnd(quote)) return (range.selectNode(quote), range)
   const before = quote.previousElementSibling
   range.setStartBefore(before?.matches('hr, #appendonsend') ? before : quote)
   range.setEnd(root, root.childNodes.length)

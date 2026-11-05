@@ -22,7 +22,7 @@ import { stamp } from '../times'
 import { findIn, mark, reveal, unmark, type PageMatch } from './findInPage'
 import { composingKey, shown as shownKey, titled, useKey } from '../keys'
 import { MessageBody } from './MessageBody'
-import { FIELDS, Named, Recipients, type Field } from './Recipients'
+import { FIELDS, Named, Recipients, recipientName, type Field } from './Recipients'
 import { linkCommands, type Images } from './reading'
 import { shownHost } from '../../../server/hosts.ts'
 
@@ -490,7 +490,7 @@ export function Reader({ thread, conversation, account, aliases = [], bodies, im
             const jump = layout === 'time' && i > 0 && answered && answered !== list[i - 1] && (
               <button className="in-reply-to" onClick={() => show(answered)}>
                 <CornerDownRight size={13} aria-hidden />
-                <span className="to">{t('to {name}', { name: own(answered.from) ? t('me') : displayName(answered.from) })}</span>
+                <span className="to">{t('to {name}', { name: recipientName(answered.from, own) })}</span>
                 <span className="snippet">{answered.snippet}</span>
               </button>
             )

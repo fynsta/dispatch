@@ -3,6 +3,8 @@ import * as addressBooks from './addressbooks.ts'
 import { onForget, onSignedInAgain } from '../forget.ts'
 import * as log from '../log.ts'
 import { waitingOf } from './writing.ts'
+import { keepSavedNames } from './saved-names.ts'
+import * as scheduler from '../scheduler.ts'
 import type { Photo } from './vcard.ts'
 import { recordId } from './duplicates.ts'
 import type { ContactRecord } from './duplicates.ts'
@@ -23,6 +25,7 @@ import type { AccountContacts } from '../api/people.js'
 // Results are kept for hours, failures for minutes.
 const FRESH = 6 * 3600_000
 const LIST_FRESH = 60_000
+const SAVED_NAMES_EVERY = 5 * 60_000
 const RETRY = 10 * 60_000
 
 /** The picture of whoever has `address`, if any source knows one: { url } from Google, { type, data } from Microsoft and CardDAV. */
@@ -87,6 +90,7 @@ export async function savedContacts(): Promise<Map<string, Profile>> {
     for (const a of [address, ...(existing.addresses ?? [])]) saved.delete(a)
     for (const a of addresses) saved.set(a, { ...existing, place, name, organization: organization || null, title: title || null, addresses: addresses.filter((o: string) => o !== a), ...(details && { details }) })
   }
+  keepSavedNames(saved)
   return saved
 }
 
@@ -118,6 +122,13 @@ export async function accountContacts(): Promise<AccountContacts[]> {
   const sourced = withSources()
   await Promise.all(sourced.map(peopleOf))
   return sourced.map(({ account }) => ({ account: account.id, count: null, error: null, allowed: true, checked: null, ...read.get(account.id) }))
+}
+
+/** Reads the saved contacts now and every few minutes, so mail names people as they are saved even when nothing else reads them. */
+export function keepSavedNamesCurrent() {
+  const read = () => void savedContacts().catch((error) => log.warn('contacts: could not read the saved names', { error }))
+  read()
+  scheduler.every(SAVED_NAMES_EVERY, read)
 }
 
 /** Re-reads an account's contacts now, e.g. after permission is granted. */

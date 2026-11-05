@@ -7,6 +7,7 @@ import { addWoken } from './woken.ts'
 import { saveAccount } from '../accounts/accounts.ts'
 import * as cache from './cache.ts'
 import { database } from './cacheDb.ts'
+import { keepSavedNames } from '../contacts/saved-names.ts'
 
 let dir
 let made = 0
@@ -285,6 +286,11 @@ describe('the copy of mail', () => {
     expect(cache.wantingBodies('a', 'INBOX', '2026-01-01T00:00:00.000Z', 10)).toEqual([])
   })
 
+  it('keeps nobody for an entry of a header with neither a name nor an address', () => {
+    cache.put('a', 'INBOX', [record({ to: [{}, { name: 'Ida Roth', address: 'ida@example.org' }], cc: [{}, { name: 'Tom Berger', address: 'tom@example.org' }] })])
+    expect(cache.correspondence('a', []).flatMap((m) => m.to)).toEqual([{ name: 'Ida Roth', address: 'ida@example.org' }, { name: 'Tom Berger', address: 'tom@example.org' }])
+  })
+
   it('says whom the messages of folders went to, To and Cc', () => {
     cache.put('a', 'Sent', [record({ to: [{ name: 'Ben', address: 'Ben@Example.org' }], cc: [{ address: 'carla@example.net' }] })])
     cache.put('a', 'INBOX', [record({ to: [{ address: 'dora@example.com' }] })])
@@ -318,6 +324,32 @@ describe('the copy of mail', () => {
     db.close()
     cache.open(dir)
     expect(cache.page('a', 'INBOX', 0, 50).map((m) => [m.uid, m.origin])).toEqual([[3, undefined], [2, { name: 'Anna Becker', address: 'anna@example.org' }], [1, undefined]])
+  })
+
+  it('gives the people in a copy from before their names as a person writes them', () => {
+    const weber = { name: 'Weber, Clara', address: 'clara@example.org' }
+    cache.put('a', 'INBOX', [record({ uid: 1, from: weber, to: [{ name: "An: 'Mila Krause'", address: 'mila@example.org' }], cc: [{ name: 'Haas-Lindner, Ida', address: 'ida@example.org' }, { name: 'Roth, Eva', address: 'eva@example.org' }] })])
+    cache.close()
+    const db = new DatabaseSync(join(dir, 'mail.db'))
+    db.exec('PRAGMA user_version = 23')
+    db.close()
+    cache.open(dir)
+    const m = cache.kept('a', 'INBOX', 1)!
+    expect([m.from, m.to, m.cc]).toEqual([
+      { name: 'Clara Weber', address: 'clara@example.org' },
+      [{ name: 'Mila Krause', address: 'mila@example.org' }],
+      [{ name: 'Ida Haas-Lindner', address: 'ida@example.org' }, { name: 'Eva Roth', address: 'eva@example.org' }],
+    ])
+    expect(search('from:"clara weber"')).toEqual(['Hello'])
+  })
+
+  it('names people as they are saved now, not as they were when their mail was kept', () => {
+    cache.put('a', 'INBOX', [record({ uid: 1, from: { name: 'tom@example.org', address: 'tom@example.org' }, cc: [{ name: 'Tom', address: 'tom@example.org' }] })])
+    keepSavedNames(new Map([['tom@example.org', { name: 'Tom Berger' }]]))
+    expect(cache.page('a', 'INBOX', 0, 50)[0].from).toEqual({ name: 'Tom Berger', address: 'tom@example.org' })
+    expect(cache.kept('a', 'INBOX', 1)!.cc).toEqual([{ name: 'Tom Berger', address: 'tom@example.org' }])
+    keepSavedNames(new Map())
+    expect(cache.page('a', 'INBOX', 0, 50)[0].from).toEqual({ name: '', address: 'tom@example.org' })
   })
 
   it('keeps whether mail is about a meeting, and finds what a copy from before kept without it, newest first', () => {

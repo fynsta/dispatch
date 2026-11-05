@@ -19,6 +19,7 @@ import * as mailbox from './mail/mailbox.ts'
 import * as outbox from './mail/outbox.ts'
 import { contactGroups, mailChanged as groupsLearntAgain } from './contacts/groups.ts'
 import * as peopleWriting from './contacts/writing.ts'
+import { keepSavedNamesCurrent } from './contacts/pictures.ts'
 import * as contactLinks from './contacts/links.ts'
 import { withGroups, withTasks } from './mail/query.ts'
 import * as blocking from './mail/block.ts'
@@ -280,6 +281,7 @@ export async function startServer({
   }
 
   watchAll()
+  if (settings().people !== false) keepSavedNamesCurrent()
 
   // Locally kept drafts that Drafts rejected, or that were open when Dispatch quit, are saved to Drafts once possible.
   kept.start(saveDraft, (saved) => {

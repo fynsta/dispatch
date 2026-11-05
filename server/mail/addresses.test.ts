@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { addressIn, domainOf, isAddress, isFreeMail, isRobot, messageIdFor, organisationOf, takesNoReplies } from './addresses.ts'
+import { addressIn, domainOf, isAddress, isFreeMail, isRobot, messageIdFor, named, nameOf, organisationOf, takesNoReplies } from './addresses.ts'
 
 describe('what an address is', () => {
   it('takes an address with or without a dot in its domain', () => {
@@ -52,5 +52,52 @@ describe('what an address says', () => {
   it('makes a Message-ID at the address’s domain', () => {
     expect(messageIdFor('anna@Example.com', 'draft.7')).toBe('<draft.7@example.com>')
     expect(messageIdFor('anna@example.com')).toMatch(/^<[0-9a-f-]{36}@example\.com>$/)
+  })
+})
+
+describe('the name a header gives someone', () => {
+  it('drops the quotes and the label Outlook leaves in, and a name that only repeats the address', () => {
+    expect(nameOf("'Lara Maria Becker'")).toBe('Lara Maria Becker')
+    expect(nameOf("An: 'Mila Krause'", 'mila@example.org')).toBe('Mila Krause')
+    expect(nameOf("'tom@example.org'", 'tom@example.org')).toBe('')
+    expect(nameOf('Tom@Example.org', 'tom@example.org')).toBe('')
+    expect(nameOf('Re: Budget')).toBe('Re: Budget')
+  })
+
+  it('drops an address in the name, a name that is another address, and a newsletter’s unfilled field', () => {
+    expect(nameOf('Northwind Air<feedback@info.northwind.test>', 'feedback@info.northwind.test')).toBe('Northwind Air')
+    expect(nameOf('Tom Berger (tom@example.org)', 'tom@example.org')).toBe('Tom Berger')
+    expect(nameOf('service@example.org', 'service=example.org@bounces.example.net')).toBe('')
+    expect(nameOf('*|FNAME|*')).toBe('')
+    expect(nameOf(", Ida Roth")).toBe('Ida Roth')
+  })
+
+  it('names the person a group or service relays, unquoted', () => {
+    expect(nameOf("'Tom Berger' via Flutter Announcements")).toBe('Tom Berger via Flutter Announcements')
+    expect(nameOf('Ida Roth (über Moodle)')).toBe('Ida Roth (über Moodle)')
+  })
+
+  it('puts the first name first where Exchange writes "Last, First"', () => {
+    expect(nameOf('Weber, Clara')).toBe('Clara Weber')
+    expect(nameOf('Haas-Lindner, Ida')).toBe('Ida Haas-Lindner')
+    expect(nameOf('Müller, Dr. Hans')).toBe('Dr. Hans Müller')
+    expect(nameOf('Roth, Eva (Northwind Versicherung AG)')).toBe('Eva Roth (Northwind Versicherung AG)')
+    expect(nameOf('Weber, Clara [Kanzlei Weber]')).toBe('Clara Weber [Kanzlei Weber]')
+    expect(nameOf('Berger, Tom über Lerngruppe')).toBe('Tom Berger über Lerngruppe')
+    expect(nameOf('Krause Mila, Frau')).toBe('Krause Mila, Frau')
+    expect(nameOf('Rößler, Ida', 'i.roessler@example.org')).toBe('Ida Rößler')
+    expect(nameOf('von der Lind, Tom', 'tvdlind@example.org')).toBe('Tom von der Lind')
+    expect(nameOf('Lena, Northwind Ferries', 'df@e.northwind.test')).toBe('Lena, Northwind Ferries')
+    expect(nameOf('Eva Roth, Northwind Languages', 'support@northwind.test')).toBe('Eva Roth, Northwind Languages')
+    expect(nameOf('Acme, Inc.')).toBe('Acme, Inc.')
+    expect(nameOf('King, Jr.')).toBe('King, Jr.')
+    expect(nameOf('Anna, Ben, Carla')).toBe('Anna, Ben, Carla')
+    expect(nameOf('Team 4, Sales')).toBe('Team 4, Sales')
+  })
+
+  it('leaves someone alone whose name needs nothing', () => {
+    const anna = { name: 'Anna Schmidt', address: 'anna@example.org' }
+    expect(named(anna)).toBe(anna)
+    expect(named({ name: 'Schmidt, Anna', address: 'anna@example.org' })).toEqual(anna)
   })
 })

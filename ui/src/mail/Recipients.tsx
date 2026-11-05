@@ -8,6 +8,9 @@ import { titled, useKey } from '../keys'
 export type Field = 'to' | 'cc' | 'bcc'
 export const FIELDS: Field[] = ['to', 'cc', 'bcc']
 
+/** Someone as a line of who a message went to names them: the user as "me". */
+export const recipientName = (person: Person, own: (p: Person) => boolean) => (own(person) ? t('me') : displayName(person))
+
 type PersonActions = { own: (p: Person) => boolean; onPerson?: (person: Person) => void; onPersonMenu?: (person: Person, at: { x: number; y: number }) => void }
 
 /** A name in a message header: clicking opens the person panel, right-click their menu. */
@@ -101,7 +104,7 @@ function RecipientLine({ field, people, open, onToggle, own, onPerson, onPersonM
         const person = (
           <span className="recipients-person" style={folded && i >= fit.shown ? { visibility: 'hidden' } : undefined}>
             <Named person={p} onPerson={own(p) ? undefined : onPerson} onMenu={onPersonMenu} title={p.address}>
-              {displayName(p)}
+              {recipientName(p, own)}
             </Named>
             {i < people.length - 1 && <span className={folded && i === fit.shown - 1 ? 'recipients-comma' : undefined}>,</span>}
           </span>

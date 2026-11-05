@@ -6,7 +6,7 @@
 import { convert } from 'html-to-text'
 import { parseHTML } from 'linkedom'
 import { markdownToHtml } from './markdown.ts'
-import { quoteIn, TO_THE_END, isAttribution, outlookHeader } from './quoting.ts'
+import { quoteIn, isAttribution, runsToEnd } from './quoting.ts'
 
 export { inline, markdownToHtml } from './markdown.ts'
 
@@ -61,7 +61,7 @@ export function draftOfHtml(html: string | false | null | undefined) {
   let start: ChildNode | null = quote
   // The attribution ("On Monday, Anna <anna@example.com> wrote:") belongs to the quote; for Outlook it is the rule drawn above its header.
   const before = quote?.previousElementSibling
-  if (before && (quote.matches(TO_THE_END) || outlookHeader(quote) ? before.matches('hr') : isAttribution(before)))
+  if (before && (runsToEnd(quote) ? before.matches('hr') : isAttribution(before)))
     start = before
   // Everything from the quote's start to the end of the message is the quote.
   const quoted: ChildNode[] = []

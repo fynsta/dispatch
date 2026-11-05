@@ -3,6 +3,8 @@ import { join } from 'node:path'
 import { gunzipSync, gzipSync } from 'node:zlib'
 import { listAccounts, type Account } from '../accounts/accounts.ts'
 import { actionOf } from './actions.ts'
+import { named } from './addresses.ts'
+import { fromMail } from '../contacts/saved-names.ts'
 import { dataDir } from '../platform.ts'
 import { counted, inTransaction, setDatabase, uidsOf } from './cacheDb.ts'
 import { summary, withWoke, type MessageRow } from './cachePages.ts'
@@ -26,7 +28,7 @@ export { conversation, page, pageAfter, search, searchPage, unseen, withAddress 
 
 // A cache of a different version is dropped and re-synced rather than migrated; everything comes back from the servers.
 // Bump this whenever what is stored, or how it is derived, changes.
-const VERSION = 23
+const VERSION = 24
 // Additive changes, keyed by the version each produces, applied in place so everything needn't be synced again.
 const ADDED = {
   16: "ALTER TABLE messages ADD COLUMN email_id TEXT; CREATE INDEX messages_by_email ON messages (account, email_id) WHERE email_id <> ''",
@@ -47,6 +49,14 @@ const ADDED = {
   21: 'ALTER TABLE messages ADD COLUMN list TEXT',
   22: (db: DatabaseSync) => db.exec(INVITES),
   23: (db: DatabaseSync) => db.exec(WAITING),
+  24: (db: DatabaseSync) => {
+    const set = db.prepare('UPDATE messages SET sender = ?, recipients = ?, from_text = ?, to_text = ?, cc_text = ?, bcc_text = ?, people = ? WHERE rowid = ?')
+    for (const found of db.prepare('SELECT rowid, sender, recipients, cc_text, bcc_text FROM messages').iterate()) {
+      const row = found as { rowid: number; sender: string; recipients: string; cc_text: string; bcc_text: string }
+      const columns = peopleColumns({ from: named(JSON.parse(row.sender)), to: JSON.parse(row.recipients).map(named), cc: recipientsOf(row.cc_text).map(named), bcc: recipientsOf(row.bcc_text).map(named) })
+      set.run(...columns, row.rowid)
+    }
+  },
 }
 // What the outbox keeps to do at the servers (outbox.ts), in the order it was done, by account; `action` is JSON. It is
 // the user's own, so it stays when the rest is dropped and fetched again.
@@ -301,7 +311,13 @@ function recipientsOf(text: string) {
     })
 }
 
-const people = (list: Person[] = []) => list.map((p) => [p.name, p.address && `<${p.address}>`].filter(Boolean).join(' ')).join(', ')
+const people = (list: Person[] = []) => list.map((p) => [p.name, p.address && `<${p.address}>`].filter(Boolean).join(' ')).filter(Boolean).join(', ')
+
+/** The columns that hold who a message is from and to: sender, recipients, from_text, to_text, cc_text, bcc_text, people. */
+function peopleColumns(m: { from?: Person; to?: Person[]; cc?: Person[]; bcc?: Person[] }) {
+  const fields = [people([m.from ?? {}]), people(m.to), people(m.cc), people(m.bcc)]
+  return [JSON.stringify(m.from ?? {}), JSON.stringify(m.to ?? []), ...fields, fields.filter(Boolean).join(', ')]
+}
 
 /** A message summary as mail.ts produces it for storing: list fields plus Cc, Bcc, Reply-To, an attachment flag and whatever else was fetched. */
 export type Summarised = {
@@ -336,10 +352,6 @@ export function put(accountId: string, path: string, records: Summarised[]) {
   const ref = db.prepare('INSERT INTO refs (message, account, ref) VALUES (?, ?, ?)')
   inTransaction(() => {
     for (const m of records) {
-      const from = people([m.from])
-      const to = people(m.to)
-      const cc = people(m.cc)
-      const bcc = people(m.bcc)
       const { rowid } = (upsert.get(
         accountId,
         path,
@@ -347,13 +359,7 @@ export function put(accountId: string, path: string, records: Summarised[]) {
         m.messageId ?? null,
         m.threadId ?? null,
         JSON.stringify(m.parents ?? []),
-        JSON.stringify(m.from ?? {}),
-        JSON.stringify(m.to ?? []),
-        from,
-        to,
-        cc,
-        bcc,
-        [from, to, cc, bcc].filter(Boolean).join(', '),
+        ...peopleColumns(m),
         m.subject ?? '',
         m.date,
         m.seen ? 1 : 0,
@@ -728,7 +734,7 @@ export function uidWith(accountId: string, path: string, messageId: string | nul
 /** A cached message for reading without the server: list fields, Cc, and plain text and HTML where stored, with the inline images from its own parts. */
 export function kept(accountId: string, path: string, uid: number) {
   const row = (db?.prepare('SELECT rowid, * FROM messages WHERE account = ? AND folder = ? AND uid = ?').get(accountId, path, uid) as (MessageRow & { rowid: number }) | undefined)
-  return row ? { ...summary(row), cc: row.cc_text, replyTo: row.reply_to ? JSON.parse(row.reply_to) : [], body: row.body, html: row.html?.length ? withImages(gunzipSync(row.html).toString('utf8'), imagesOf(row.rowid)) : null } : null
+  return row ? { ...summary(row), cc: recipientsOf(row.cc_text).map(fromMail), replyTo: row.reply_to ? JSON.parse(row.reply_to) : [], body: row.body, html: row.html?.length ? withImages(gunzipSync(row.html).toString('utf8'), imagesOf(row.rowid)) : null } : null
 }
 
 /** How many messages the cache has for a folder. */

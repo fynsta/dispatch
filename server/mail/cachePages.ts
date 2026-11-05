@@ -1,6 +1,7 @@
 // Cache reads shaped for the list: pages of a folder or inbox split, search results, conversations and a person's mail.
 // cache.ts owns the database and re-exports these, so callers go through it.
 import { fold as folded } from '../fold.ts'
+import { fromMail } from '../contacts/saved-names.ts'
 import { counted, database } from './cacheDb.ts'
 import { like, matching } from './cacheQuery.ts'
 import { woken } from './woken.ts'
@@ -219,8 +220,8 @@ export function summary(row: MessageRow): Summary {
     messageId: row.message_id,
     parents: JSON.parse(row.parents),
     threadId: row.thread_id,
-    from: JSON.parse(row.sender),
-    to: JSON.parse(row.recipients),
+    from: fromMail(JSON.parse(row.sender)),
+    to: JSON.parse(row.recipients).map(fromMail),
     subject: row.subject,
     date: row.date,
     woke: null,

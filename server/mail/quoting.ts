@@ -1,4 +1,5 @@
 import { languagesOf, wordsFor, patternsFor } from '../languages.ts'
+import { VOCABULARY } from '../vocabulary.ts'
 
 // Shared by the reader, saved drafts and text sent to AI. Provider quote markup is stronger evidence than localized prose.
 const QUOTE_CLASSES = ['gmail_quote_container', 'gmail_quote', 'moz-cite-prefix', 'yahoo_quoted']
@@ -6,20 +7,72 @@ const QUOTE_IDS = ['appendonsend', 'divRplyFwdMsg']
 export const TO_THE_END = QUOTE_IDS.map((id) => `#${id}`).join(', ')
 export const QUOTES = [...QUOTE_CLASSES.map((name) => `.${name}`), TO_THE_END, 'blockquote[type="cite"]'].join(', ')
 export const LONGEST_ATTRIBUTION = 300
-const MAY_QUOTE = new RegExp(`${[...QUOTE_CLASSES, ...QUOTE_IDS].join('|')}|type=["']?cite|border-top\\s*:`, 'i')
+// A header's label set apart in an element of its own, as every app that writes an unmarked header sets it.
+const MAY_QUOTE = new RegExp(`${[...QUOTE_CLASSES, ...QUOTE_IDS].join('|')}|type=["']?cite|>\\s*[^<>:：\\n]{1,30}[:：]\\s*<`, 'i')
 
-/** Whether HTML may hold a quote, without parsing it: a marker's name is in it, or a top border, which Outlook's header has. */
+/** Whether HTML may hold a quote, without parsing it: a marker's name is in it, or a label such as a mail's header has. */
 export const mayQuote = (html: string) => MAY_QUOTE.test(html)
 
-export function outlookHeader(element: Element): boolean {
-  if (!/border-top\s*:/i.test(element.getAttribute('style') ?? '')) return false
-  const labels = [...element.querySelectorAll('b, strong')]
-  return (
-    labels.length === 4 &&
-    element.querySelectorAll('br').length >= 3 &&
-    labels.every((label) => /^[^:：\n]{1,30}[:：]$/.test(label.textContent?.trim() ?? ''))
-  )
+// The labels of a header that quotes a mail are in the replier's language, which may not be the mail's.
+const LANGUAGES = Object.keys(VOCABULARY)
+const FIELD = /^[^:：\n]{1,30}[:：]\s*\S/
+const LABEL = /^[^:：\n]{1,30}[:：]/
+const BLOCKS = 'div, p, blockquote'
+const NOT_SHOWN = new Set(['STYLE', 'SCRIPT', 'HEAD', 'TITLE'])
+const HEADER_LINES = 4
+
+/**
+ * Whether a mail's header begins at `lines[i]`: four labelled lines with an address in the first and a date in the
+ * next, in any language; or From above Sent, or Sent above From as web.de writes it, in `languages`.
+ */
+function headerAt(lines: string[], i: number, languages: string[]): boolean {
+  const [line, next = ''] = [lines[i].trim(), lines[i + 1]?.trim()]
+  const fields = lines.slice(i, i + HEADER_LINES).map((field) => field.trim())
+  const labelled = fields.length === HEADER_LINES && /\S+@\S+/.test(line) && fields.every((field) => FIELD.test(field)) && /\d/.test(next)
+  const [from, sent] = [wordsFor('from', languages), wordsFor('sent', languages)]
+  return labelled || (from.test(line) && sent.test(next)) || (sent.test(line) && from.test(next))
 }
+
+/**
+ * The first `most` lines an element shows, broken where its lines and blocks end rather than where its source wraps;
+ * read no further than they go, since a quote's element may hold all the mail before it.
+ */
+function linesOf(element: Element, most: number): string[] {
+  const lines: string[] = []
+  let line = ''
+  const end = () => {
+    if (line.trim()) lines.push(line.trim())
+    line = ''
+  }
+  const read = (node: Node): boolean => {
+    for (const child of node.childNodes) {
+      if (child.nodeType === 3) line += (child.textContent ?? '').replace(/\s+/g, ' ')
+      else if (isElement(child) && child.tagName === 'BR') end()
+      else if (isElement(child) && !NOT_SHOWN.has(child.tagName)) {
+        const block = child.matches(BLOCKS)
+        if (block) end()
+        if (read(child)) return true
+        if (block) end()
+      }
+      if (lines.length >= most) return true
+    }
+    return false
+  }
+  read(element)
+  end()
+  return lines.slice(0, most)
+}
+
+/**
+ * Whether an element begins with the header of a mail it quotes, as replies from Outlook, Outlook for iPhone and web.de
+ * begin their quote, with no marker to say so.
+ */
+export function headerBlock(element: Element): boolean {
+  return LABEL.test(linesOf(element, 1)[0] ?? '') && headerAt(linesOf(element, HEADER_LINES), 0, LANGUAGES)
+}
+
+/** Whether a quote runs to the end of the mail: a marker that does, or a header with no marker around it. */
+export const runsToEnd = (quote: Element): boolean => quote.matches(TO_THE_END) || headerBlock(quote)
 
 export const isAttribution = (element: Element): boolean => {
   const text = element.textContent?.trim() ?? ''
@@ -31,11 +84,11 @@ export const isAttribution = (element: Element): boolean => {
   )
 }
 
-/** The first quote marker in document order (including Outlook's unmarked header block) in a document or element. */
+/** The first quote in document order, by its marker or by the header it begins with, in a document or element. */
 export function quoteIn(root: Document | Element): Element | null {
   return (
-    [...((root as Document).body ?? root).querySelectorAll(`${QUOTES}, div[style]`)].find(
-      (element) => element.matches(QUOTES) || outlookHeader(element),
+    [...((root as Document).body ?? root).querySelectorAll(`${QUOTES}, ${BLOCKS}`)].find(
+      (element) => element.matches(QUOTES) || headerBlock(element),
     ) ?? null
   )
 }
@@ -53,8 +106,8 @@ const textWithBreaks = (element: Element) => {
 export function trimQuoteDocument(document: Document, subject = ''): boolean {
   if (forwardSubject(subject)) return false
   const quote = quoteIn(document)
-  if (!quote || forwardedStart(textWithBreaks(quote).slice(0, LONGEST_ATTRIBUTION)) >= 0) return false
-  const toEnd = quote.matches(TO_THE_END) || outlookHeader(quote)
+  if (!quote || forwardedStart(linesOf(quote, HEADER_LINES).join('\n').slice(0, LONGEST_ATTRIBUTION)) >= 0) return false
+  const toEnd = runsToEnd(quote)
   let start: Element = quote
   const before = quote.previousElementSibling
   if (before && (toEnd ? before.matches('hr, #appendonsend') : isAttribution(before))) start = before
@@ -109,19 +162,10 @@ export function quotedStart(text: string, languages: string[] = languagesOf({ te
   let at = 0
   for (let i = 0; i < lines.length && (forwarded < 0 || at < forwarded); i++) {
     const line = lines[i].trim()
-    const next = lines[i + 1]?.trim() ?? ''
-    // Four labelled lines with an address in the first identify a mail header in any language.
-    const fields = lines.slice(i, i + 4)
-    const header =
-      fields.length === 4 &&
-      /\S+@\S+/.test(line) &&
-      fields.every((field) => /^[^:：\n]{1,30}[:：]\s*\S/.test(field)) &&
-      /\d/.test(next)
-    const namedHeader = wordsFor('from', languages).test(line) && wordsFor('sent', languages).test(next)
     const original = /^-{3,}/.test(line) && wordsFor('original', languages).test(line)
     const ruled =
       /^_{10,}$/.test(line) && wordsFor('from', languages).test(lines.slice(i + 1).find((l) => l.trim()) ?? '')
-    if (header || namedHeader || original || ruled || wordsFor('reply', languages).test(line)) return at
+    if (headerAt(lines, i, languages) || original || ruled || wordsFor('reply', languages).test(line)) return at
     at += lines[i].length + 1
   }
   return -1

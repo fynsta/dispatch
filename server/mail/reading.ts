@@ -5,6 +5,7 @@ import { settings } from '../settings.ts'
 import * as cache from './cache.ts'
 import * as calendars from '../calendar/calendars.ts'
 import { actionOf } from './actions.ts'
+import { fromMail } from '../contacts/saved-names.ts'
 import { codeOf } from './codes.ts'
 import { headerIn, headOf } from './mime.ts'
 import { attachedFor, flightsIn, spanned } from '../bookings/flights.ts'
@@ -48,6 +49,7 @@ const people = (field: Field) =>
     .filter((a) => a !== undefined)
     .flatMap((a) => a.value)
     .flatMap((v) => v.group ?? [v])
+    .map(fromMail)
 
 /** The result of a safety check on a message, or `none` if the check itself fails, so a message crafted to break it still opens. */
 export function checked<T, N>(what: string, check: () => T, none: N): T | N {
@@ -87,17 +89,13 @@ export function fromCopy(account: MailAccount, path: string, uid: number | strin
   const m = cache.kept(account.id, path, Number(uid))
   if (!m || !(reach.unreachable(error) || m.body || m.html)) throw error
   if (!peek) markRead(account, path, m.uid)
-  const cc = [...(m.cc ?? '').matchAll(/(?:"?([^",<]*?)"?\s*)?<([^<>\s]+@[^<>\s]+)>/g)].map(([, name, address]) => ({
-    name: name?.trim() || undefined,
-    address,
-  }))
   const deceptive = checked('its links', () => deceptiveLinks({ html: m.html || false, from: { value: [{ address: m.from.address, name: m.from.name ?? '' }] } } as Parsed), [])
   return {
     subject: m.subject,
     from: m.from,
     replyTo: m.replyTo,
     to: m.to,
-    cc,
+    cc: m.cc,
     date: m.date,
     messageId: m.messageId ?? undefined,
     references: m.parents,
