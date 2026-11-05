@@ -1,5 +1,5 @@
-import { A_PHONE, A_REFERENCE, bookingsIn, DAY_MS, linked, plain, short, valueAfter, withCancelled, type EventsFor, type Mail } from './bookings.ts'
-import { datesIn, timesOn } from './itineraries.ts'
+import { A_PHONE, A_REFERENCE, bookingsIn, linked, plain, short, valueAfter, withCancelled, type EventsFor, type Mail } from './bookings.ts'
+import { DAY_MS, datesIn, timesOn } from './text.ts'
 import { addressOf, first, itemsOf, wall, type Item } from '../mail/markup.ts'
 import { patternsFor, wordsFor } from '../mail/languages.ts'
 import type { Hotel } from '../api/mail.js'
@@ -48,7 +48,7 @@ export const cancelledStaysIn = (mail: Mail) => staysIn(mail).cancelled
 /**
  * The stays a message books and cancels (`cancelled`), each with its calendar event (`event`) when one exists, since
  * Gmail adds them there. `eventsFor(from, to, stays)` returns the stays' events starting between `from` and `to` (see
- * calendars.stayEvents). An event matches a stay when it starts on the check-in day and its title names the hotel, in
+ * inCalendar.stayEvents). An event matches a stay when it starts on the check-in day and its title names the hotel, in
  * full or in part.
  */
 export function hotelsIn({ html, text, subject, date }: Mail, eventsFor: EventsFor<Hotel> = () => []) {

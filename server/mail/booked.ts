@@ -2,6 +2,7 @@ import { listAccounts, type Account } from '../accounts/accounts.ts'
 import * as calendars from '../calendar/calendars.ts'
 import { linkOf } from '../calendar/links.ts'
 import { historyOf } from '../bookings/flightChanges.ts'
+import { appointmentOf, flightOf, stayOf, tableOf, trainOf } from '../bookings/inCalendar.ts'
 import * as cache from './cache.ts'
 import { firstFound, sourceOf } from './sources.ts'
 import type { Booked, Flight, Summary } from '../api/mail.js'
@@ -20,14 +21,14 @@ const mailOf = (m: Summary, accountId: string): TaskMail => ({ messageId: m.mess
  * Null if the event books nothing.
  */
 function bookedBy(event: CalendarEvent): { kind: keyof Booked; words: string[] } | null {
-  const flight = calendars.flightOf(event.summary)
+  const flight = flightOf(event.summary)
   if (flight) return { kind: 'flights', words: [`"${flight.join(' ')}"`, ...new Set([1, 3, 4].map((n) => flight[0] + flight[1].padStart(n, '0')))] }
   const named: (kind: keyof Booked, name: string | null | undefined) => { kind: keyof Booked; words: string[] } | null = (kind, name): { kind: keyof Booked; words: string[] } | null => (name ? { kind, words: [`"${name.replace(/"/g, '')}"`] } : null)
   return (
-    (event.allDay && named('hotels', calendars.stayOf(event.summary))) ||
-    named('trains', calendars.trainOf(event.summary)) ||
-    named('restaurants', calendars.tableOf(event.summary)) ||
-    named('appointments', calendars.appointmentOf(event.summary)) ||
+    (event.allDay && named('hotels', stayOf(event.summary))) ||
+    named('trains', trainOf(event.summary)) ||
+    named('restaurants', tableOf(event.summary)) ||
+    named('appointments', appointmentOf(event.summary)) ||
     (event.fromGmail && named('tickets', event.summary)) ||
     null
   )

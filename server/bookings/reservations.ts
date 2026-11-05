@@ -66,7 +66,7 @@ export const appointmentsOf = (mail: Mail) =>
  * The bookings of a message, each with its calendar event (`event`) when one exists, since Gmail adds them there.
  * `eventsFor(from, to, booked)` returns events starting between `from` and `to`, each with the name its title carries
  * ("Reservation at Bellavista", "Appointment with Swapfiets"), or the whole title for a game or concert, which Gmail titles
- * by its own name (see calendars.bookedEvents). An event matches a booking when it starts at the same time and has the same name.
+ * by its own name (see inCalendar.bookedEvents). An event matches a booking when it starts at the same time and has the same name.
  */
 export const restaurantsIn = (mail: Mail, eventsFor: EventsFor<Restaurant> = () => []) => linked(restaurantsOf(mail), mail.date, eventsFor, matches)
 export const ticketsIn = (mail: Mail, eventsFor: EventsFor<Ticket> = () => []) => linked(ticketsOf(mail), mail.date, eventsFor, matches)

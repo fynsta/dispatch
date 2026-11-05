@@ -9,6 +9,7 @@ import { saveAnswer } from './answers.ts'
 import { setSecret } from '../secrets.ts'
 import { updateSettings } from '../settings.ts'
 import * as calendars from './calendars.ts'
+import * as inCalendar from '../bookings/inCalendar.ts'
 import { invitationOf, inviteOf, meetingAsk, meetingIn } from '../mail/invitations.ts'
 
 // What Exchange says of a message, by its Message-ID (meetingmail.js); null where it can't say.
@@ -646,7 +647,7 @@ describe('accounts’ calendars', () => {
     changes = () => ({ cursor: 'flights', all: events.map((e, i) => ({ href: `/f${i}.ics`, ics: ics([e], []) })) })
     await calendars.refreshNow()
     const found = (numbers, from = soon, to = soon + 48 * HOUR) =>
-      calendars.flightEvents(numbers, from, to).map((f) => [f.number, f.event.summary, f.event.location])
+      inCalendar.flightEvents(numbers, from, to).map((f) => [f.number, f.event.summary, f.event.location])
     expect(found(['QR124', 'QR 306', 'CX288', 'LX1902'])).toEqual([
       ['QR124', 'Flight to Doha (QR 124)', 'Zürich ZRH'],
       ['CX288', 'Flight to Hong Kong (CX 0288)', 'Zürich ZRH'],
@@ -678,7 +679,7 @@ describe('accounts’ calendars', () => {
     changes = () => ({ cursor: 'stays', all: events.map((e, i) => ({ href: `/s${i}.ics`, ics: ics([e], []) })) })
     await calendars.refreshNow()
     const found = (from, to) =>
-      calendars.stayEvents(from, to).map((s) => [s.name, s.event.allDay, s.event.location])
+      inCalendar.stayEvents(from, to).map((s) => [s.name, s.event.allDay, s.event.location])
     expect(found(soon - 24 * HOUR, soon + 20 * 24 * HOUR)).toEqual([
       ['Hotel Linde', true, 'Seestrasse 88, Zürich'],
       ['Pension Bergsicht', true, 'Seestrasse 88, Zürich'],
@@ -712,14 +713,14 @@ describe('accounts’ calendars', () => {
     ]
     changes = () => ({ cursor: 'booked', all: events.map((e, i) => ({ href: `/b${i}.ics`, ics: ics([e], []) })) })
     await calendars.refreshNow()
-    const found = (kind, booked) => calendars.bookedEvents(kind, soon - HOUR, soon + 20 * HOUR, booked).map((b) => b.name)
+    const found = (kind, booked) => inCalendar.bookedEvents(kind, soon - HOUR, soon + 20 * HOUR, booked).map((b) => b.name)
     expect(found('trains')).toEqual(['München Hbf', 'Mannheim Hbf'])
     expect(found('restaurants')).toEqual(['Bellavista'])
     expect(found('appointments')).toEqual(['Swapfiets', 'Dr. med. Anna Weber'])
     // A game or a concert is titled by its own name.
     expect(found('tickets', [{ name: 'Seattle Hawks vs. Denver Peaks' }])).toEqual(['Seattle Hawks vs. Denver Peaks'])
     expect(found('tickets', [])).toEqual([])
-    expect([calendars.trainOf('Train to Amsterdam Centraal'), calendars.tableOf('Reservation at Bellavista'), calendars.appointmentOf('Appointment with Swapfiets'), calendars.trainOf('Stay at Pinecrest Inn')]).toEqual(['Amsterdam Centraal', 'Bellavista', 'Swapfiets', null])
+    expect([inCalendar.trainOf('Train to Amsterdam Centraal'), inCalendar.tableOf('Reservation at Bellavista'), inCalendar.appointmentOf('Appointment with Swapfiets'), inCalendar.trainOf('Stay at Pinecrest Inn')]).toEqual(['Amsterdam Centraal', 'Bellavista', 'Swapfiets', null])
   })
 
   it('says which events Gmail made, and whether an account has any', async () => {
@@ -733,7 +734,7 @@ describe('accounts’ calendars', () => {
     await calendars.refreshNow()
     expect(calendars.gmailMakesEvents(account.id)).toBe(true)
     expect(calendars.gmailMakesEvents('another')).toBe(false)
-    expect(calendars.bookedEvents('appointments', soon, soon + 2 * HOUR).map((b) => [b.event.uid, b.event.fromGmail]).sort()).toEqual([['gmail', true], ['own', false]])
+    expect(inCalendar.bookedEvents('appointments', soon, soon + 2 * HOUR).map((b) => [b.event.uid, b.event.fromGmail]).sort()).toEqual([['gmail', true], ['own', false]])
   })
 
   it('links stays by their dates and hotel name even without an English calendar title', async () => {
@@ -755,7 +756,7 @@ describe('accounts’ calendars', () => {
     })
     await calendars.refreshNow()
     expect(
-      calendars
+      inCalendar
         .stayEvents(soon, soon + 5 * 24 * HOUR, [{ name: '京都ホテル', checkIn: day(1), checkOut: day(3) }])
         .map((s) => s.name),
     ).toEqual(['Hotel Linde', '京都ホテル'])

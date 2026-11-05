@@ -1,4 +1,4 @@
-import { appointmentOf, flightOf, stayOf, tableOf, trainOf } from './calendars.ts'
+import { appointmentOf, flightOf, stayOf, tableOf, trainOf } from '../bookings/inCalendar.ts'
 import { data, fromId, type BookedRow } from './copy.ts'
 import type { EventKind, Occurrence } from '../api/calendar.js'
 

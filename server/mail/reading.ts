@@ -10,6 +10,7 @@ import { headerIn, headOf } from './mime.ts'
 import { attachedFor, flightsIn, spanned } from '../bookings/flights.ts'
 import { inFull, withChanges } from '../bookings/flightChanges.ts'
 import { hotelsIn } from '../bookings/hotels.ts'
+import { bookedEvents, flightEvents, stayEvents } from '../bookings/inCalendar.ts'
 import { withStayChanges } from '../bookings/stayChanges.ts'
 import { GMAIL_ADDS } from '../bookings/bookings.ts'
 import { appointmentsIn, restaurantsIn, ticketsIn } from '../bookings/reservations.ts'
@@ -194,15 +195,15 @@ async function booked(parsed: Parsed, account: MailAccount, sender: string | und
     'its flights',
     () => {
       const named = { ...said, sender: people(parsed.from)[0]?.name }
-      const read = flightsIn({ ...named, passes, events: eventsIn(parsed.attachments) }, calendars.flightEvents, (made) => inFull(account.id, { ...named, ...mine }, made)).map(spanned)
+      const read = flightsIn({ ...named, passes, events: eventsIn(parsed.attachments) }, flightEvents, (made) => inFull(account.id, { ...named, ...mine }, made)).map(spanned)
       return withChanges(account.id, { ...named, ...mine, address: sender }, read)
     },
     [],
   )
-  const hotels = checked('its hotels', () => withStayChanges(account.id, { ...mine, address: sender }, hotelsIn(said, calendars.stayEvents)), [])
+  const hotels = checked('its hotels', () => withStayChanges(account.id, { ...mine, address: sender }, hotelsIn(said, stayEvents)), [])
   const others = Object.fromEntries(
     Object.entries(READERS).flatMap(([kind, readIn]) => {
-      const found = checked(`its ${kind}`, () => readIn(said, (from, to, items) => calendars.bookedEvents(kind, from, to, items)), [])
+      const found = checked(`its ${kind}`, () => readIn(said, (from, to, items) => bookedEvents(kind, from, to, items)), [])
       return found.length ? [[kind, found]] : []
     }),
   )

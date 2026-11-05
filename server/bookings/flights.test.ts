@@ -409,7 +409,7 @@ describe('flightsOf, from text', () => {
 })
 
 describe('flightsIn', () => {
-  // Gmail's events, as calendars.flightEvents gives them.
+  // Gmail's events, as inCalendar.flightEvents gives them.
   const event = (number, summary, start, location) => ({
     number,
     event: { id: `id-${number}`, start, end: start, summary, location, allDay: false },

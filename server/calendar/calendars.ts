@@ -16,9 +16,6 @@ import { fetchesWith, held, retry, waitsIn } from './writing.ts'
 import { event } from './reading.ts'
 import { onChange as onReach } from '../reach.ts'
 import type { Loop } from '../scheduler.ts'
-import { languagesOf, patternsFor } from '../mail/languages.ts'
-import { sameName } from '../bookings/bookings.ts'
-import { matchesStay } from '../bookings/hotels.ts'
 import * as birthdays from './birthdays.ts'
 import type { CalendarInfo, Occurrence, Routes } from '../api/calendar.js'
 
@@ -376,63 +373,6 @@ export function invitedIn(accountId: string, eventId: string | null | undefined,
   return occurrences.length === 1 ? shape(occurrences[0]) : null
 }
 
-/**
- * Events in all calendars for the flights in `numbers` ("QR124") that start from `from` to `to` (ms), as Gmail creates them
- * from mail, titled like "Flight to Doha (QR 124)"; each is returned with its flight number. Cancelled events are
- * excluded.
- */
-export function flightEvents(numbers: string[], from: number, to: number) {
-  if (!numbers.length) return []
-  const wanted = new Set(numbers)
-  return titled('%(%)%', from, to).flatMap((row) => {
-    const number = flightOf(row.summary)
-    return number && wanted.has(number.join('')) ? [{ number: number.join(''), event: bookingEvent(shape(row)) }] : []
-  })
-}
-
-/** The airline and number in a Gmail-style flight title, e.g. ['QR', '96']; null when the title has none. */
-export function flightOf(summary: string | null | undefined) {
-  const match = String(summary ?? '').match(/\(([A-Z0-9]{2}) ?0*(\d{1,4})\)\s*$/)
-  return match ? [match[1], match[2]] : null
-}
-
-/**
- * Events in all calendars for hotel stays from `from` to `to` (ms), as Gmail creates them from mail: all-day from
- * check-in to check-out, titled like "Stay at Pinecrest Inn"; each is returned with the hotel's name. Cancelled events
- * are excluded.
- */
-export function stayEvents(from: number, to: number, stays: Parameters<typeof matchesStay>[0][] = []) {
-  return titled('%', from, to).flatMap((row) => {
-    const event = shape(row)
-    if (!event.allDay) return []
-    // An exact hotel and date match works without recognizing the (possibly translated) title prefix.
-    if (stays.some((stay) => matchesStay(stay, event.summary, event, true))) return [{ name: event.summary, event: bookingEvent(event) }]
-    const name = stayOf(event.summary)
-    return name ? [{ name, event: bookingEvent(event) }] : []
-  })
-}
-
-// Vocabulary feature that holds the title patterns Gmail uses for each booking kind (see mail/languages.ts).
-const TITLES: Record<string, string> = { trains: 'trainTo', restaurants: 'reservationAt', appointments: 'appointmentWith' }
-
-/**
- * Events in all calendars for bookings of `kind` ('trains', 'restaurants', 'tickets', 'appointments') from `from` to `to`
- * (ms), as Gmail creates them from mail, each with the name its title carries (see trainOf, tableOf, appointmentOf).
- * For tickets, events titled with the name of one of `booked` (Gmail uses the game's or concert's own name). Cancelled
- * events are excluded.
- */
-export function bookedEvents(kind: string, from: number, to: number, booked: object[] = []) {
-  return titled('%', from, to).flatMap((row) => {
-    const event = shape(row)
-    const named = (b: object) => 'name' in b && typeof b.name === 'string' && sameName(b.name, event.summary)
-    const name = TITLES[kind] ? titledName(TITLES[kind], event.summary) : booked.some(named) && event.summary
-    return name ? [{ name, event: bookingEvent(event) }] : []
-  })
-}
-
-/** A booking's event plus whether Gmail created it; a card prefers a Gmail-made event over a copy the user added (see bookings.ts). */
-const bookingEvent = (found: Occurrence) => ({ ...found, fromGmail: Boolean(event(found.id)?.fromGmail) })
-
 /** Whether Gmail adds the bookings from `source`'s mail to its calendars, judged by whether any event it created exists. */
 export const gmailMakesEvents = (source: string) =>
   Boolean(
@@ -440,51 +380,6 @@ export const gmailMakesEvents = (source: string) =>
       .prepare('SELECT 1 FROM resources r JOIN calendars c ON c.id = r.calendar WHERE c.source = ? AND r.ics LIKE ? LIMIT 1')
       .get(source, `%${FROM_GMAIL}%`),
   )
-
-export type Title = string | null | undefined
-
-/** The hotel in a Gmail stay title: "Pinecrest Inn" from "Stay at Pinecrest Inn"; null if it doesn't match. */
-export const stayOf = (summary: Title) => titledName('stay', summary)
-/** The destination in a Gmail train title: "München Hbf" from "Train to München Hbf"; null if it doesn't match. */
-export const trainOf = (summary: Title) => titledName(TITLES.trains, summary)
-/** The restaurant in a Gmail table title: "Bellavista" from "Reservation at Bellavista"; null if it doesn't match. */
-export const tableOf = (summary: Title) => titledName(TITLES.restaurants, summary)
-/** The other party in a Gmail appointment title: "Swapfiets" from "Appointment with Swapfiets"; null if it doesn't match. */
-export const appointmentOf = (summary: Title) => titledName(TITLES.appointments, summary)
-
-function titledName(feature: string, summary: Title) {
-  const text = String(summary ?? '')
-  const name = patternsFor(feature, languagesOf({ text }))
-    .map((p) => text.match(p)?.[1])
-    .find(Boolean)
-  return name?.trim() || null
-}
-
-/**
- * Non-cancelled occurrences starting from `from` to `to` (ms) whose title matches `like` (an SQL pattern): the stored
- * ones, or for ranges outside the kept span (e.g. mail from years ago) computed from resources whose text has such a title.
- */
-function titled(like: string, from: number, to: number): Parameters<typeof shape>[0][] {
-  const keptSpan = kept()
-  if (from >= keptSpan.from && to <= keptSpan.to) {
-    return (data()
-        .prepare(
-          `SELECT * FROM occurrences WHERE status != 'cancelled' AND start_ms BETWEEN ? AND ? AND summary LIKE ? ORDER BY start_ms`,
-        )
-        .all(from, to, like) as OccurrenceRow[])
-  }
-  const pattern = new RegExp(`^${like.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replaceAll('%', '.*')}$`, 'is')
-  return (data()
-      .prepare(
-        `SELECT r.calendar, r.href, r.ics, c.source FROM resources r JOIN calendars c ON c.id = r.calendar WHERE r.ics LIKE ?`,
-      )
-      .all(`%SUMMARY:${like}`) as (Pick<ResourceRow, 'calendar' | 'href' | 'ics'> & Pick<CalendarRow, 'source'>)[])
-    .flatMap((r) =>
-      occurrencesIn(r.ics, from, to, ownersOf(r.source)).map((o) => ({ ...o, calendar: r.calendar, href: r.href })),
-    )
-    .filter((o) => o.status !== 'cancelled' && o.startMs >= from && o.startMs <= to && pattern.test(o.summary))
-    .sort((a, b) => a.startMs - b.startMs)
-}
 
 /**
  * The ID of the first occurrence of event `uid` in an account's calendars where the account can answer for it; null when

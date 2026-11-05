@@ -1,5 +1,5 @@
 import { A_REFERENCE, bookingsIn, linked, nextDay, plain, sameName, short, startsAt, valueAfter, withCancelled, type BookingEvent, type EventsFor, type Mail } from './bookings.ts'
-import { datesIn, timesOn } from './itineraries.ts'
+import { datesIn, timesOn } from './text.ts'
 import { first, wall, type Item } from '../mail/markup.ts'
 import { patternsFor, wordsFor } from '../mail/languages.ts'
 import type { Train } from '../api/mail.js'
@@ -58,7 +58,7 @@ export const cancelledTrainsIn = (mail: Mail): Train[] => journeysIn(mail).cance
 /**
  * The journeys a message books and cancels (`cancelled`), each with its calendar event (`event`) when one exists, since
  * Gmail adds them there titled "Train to München Hbf". `eventsFor(from, to)` returns the trains' events starting between
- * `from` and `to`, each with the station named in its title (see calendars.bookedEvents).
+ * `from` and `to`, each with the station named in its title (see inCalendar.bookedEvents).
  */
 export function trainsIn({ html, text, subject, date }: Mail, eventsFor: EventsFor<Train> = () => []) {
   return linked(withCancelled(journeysIn({ html, text, subject, date })), date, eventsFor, matchesTrain)

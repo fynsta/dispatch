@@ -1,5 +1,5 @@
 import { fold } from '../fold.ts'
-import { datesIn, linesOf, timesOn } from './itineraries.ts'
+import { BEFORE, DAY_MS, datesIn, linesOf, timesOn } from './text.ts'
 import { languagesOf, wordsFor } from '../mail/languages.ts'
 import { first, itemsOf, type Item } from '../mail/markup.ts'
 import type { BookedEvent } from '../api/mail.js'
@@ -12,9 +12,7 @@ import type { Occurrence } from '../api/calendar.js'
  * bookings, by its start time and the name in its title.
  */
 
-export const DAY_MS = 86_400_000
-// How far before and after a mail's date what it books may start.
-export const BEFORE = 3 * DAY_MS
+// How far after a mail's date what it books may start.
 export const AFTER = 400 * DAY_MS
 
 // How long after a booking's mail arrives Gmail may take to add it to the calendar (it does so shortly after).

@@ -275,7 +275,7 @@ describe('hotelsIn', () => {
     'Check-out',
     'Sun 22 Nov 2026',
   )
-  // Gmail's events, as calendars.stayEvents gives them.
+  // Gmail's events, as inCalendar.stayEvents gives them.
   const stay = (name, start, id = name) => ({
     name,
     event: { id, start, end: '2026-11-22', summary: `Stay at ${name}`, location: '' },

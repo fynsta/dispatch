@@ -1,6 +1,7 @@
 import { instantOf as instantIn, wallIn as clockIn } from '../calendar/ical.ts'
-import { AFTER, BEFORE, calledOff, callsOff, DAY_MS, eventOf, sentOf, short, valueAfter, type BookingEvent, type Mail } from './bookings.ts'
-import { airlines, airports, flightsNamed, fromText, linesOf, numbersIn } from './itineraries.ts'
+import { AFTER, calledOff, callsOff, eventOf, sentOf, short, valueAfter, type BookingEvent, type Mail } from './bookings.ts'
+import { airlines, airports, flightsNamed, fromText, numbersIn } from './itineraries.ts'
+import { BEFORE, DAY_MS, linesOf } from './text.ts'
 import { first, itemsOf, wall, type Item } from '../mail/markup.ts'
 import { fromPass } from './passes.ts'
 import { languagesOf, patternsFor, wordsFor } from '../mail/languages.ts'
@@ -112,7 +113,7 @@ export type FlightEventsFor = (numbers: string[], from: number, to: number) => F
 /**
  * The flights a message books and cancels (`cancelled`), each with its calendar event (`event`) when one exists, since
  * Gmail adds them there. `eventsFor(numbers, from, to)` returns the events of flights by number starting between `from`
- * and `to` (see calendars.flightEvents). A flight the mail names only by number, which Gmail understood, is taken from
+ * and `to` (see inCalendar.flightEvents). A flight the mail names only by number, which Gmail understood, is taken from
  * its event, which gives little more than where it leaves from and when; `inFull` fills those in where it can (see
  * flightChanges.inFull).
  */
