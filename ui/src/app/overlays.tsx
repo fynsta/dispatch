@@ -117,7 +117,7 @@ function sheetOverlays(scope: AppOverlaysScope) {
         // Keyed by placeholder so a command that opens another palette (e.g. a folder list) starts fresh, without the previous text.
         <Palette
           key={overlay.placeholder ?? ''}
-          commands={overlay.commands ?? commands}
+          commands={overlay.commands ?? commands()}
           initial={overlay.text}
           placeholder={overlay.placeholder}
           typed={overlay.typed}
@@ -423,5 +423,10 @@ function writingOverlays(scope: AppOverlaysScope) {
   )
 }
 
-/** App's scope plus the palette commands built from it. */
-export type AppOverlaysScope = AppScope & { commands: Command[] }
+/** What the overlays read of App's scope, plus the palette's commands, built when the palette shows. */
+export type AppOverlaysScope = Pick<
+  AppScope,
+  | 'composer' | 'data' | 'files' | 'list' | 'nav' | 'saved' | 'screen' | 'settingsOps' | 'triage' | 'folderOps' | 'feedOps'
+  | 'calendar' | 'tasks' | 'people' | 'booking' | 'touring' | 'setTouring' | 'kb' | 'tourLive' | 'peopleOn' | 'pane' | 'accounts'
+  | 'accountsOf' | 'inFeeds' | 'filesOver' | 'isFeed' | 'sendAndDone' | 'bccRequest' | 'setExposed'
+> & { commands: () => Command[] }

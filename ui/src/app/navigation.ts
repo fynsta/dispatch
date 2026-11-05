@@ -5,7 +5,7 @@ import { roleName } from '../mail/folders'
 import { roleSearch } from '../../../server/mail/foldernames.ts'
 import { msOf, type Occurrence } from '../calendar/calendar'
 import { TOGETHER, type View } from '../mail/Sidebar'
-import { sectionOf, showsFeeds, showsPeople, type Section } from './sections'
+import { sectionOf, showsFeeds, showsPeople, type Section, type SectionId } from './sections'
 import type { Overlay } from './shared'
 import { useCalendar } from './useCalendar'
 import { useMailList } from './useMailList'
@@ -15,7 +15,7 @@ import type * as React from 'react'
 /** Navigation: Go to, cycling inboxes, labels, and search (typed, asked in words, or found by Ask) and leaving it. */
 export function appNavigation(scope: AppNavigationScope) {
   const {
-    together, setReading, show, settings, setSettings, notify, calendar, tasks, view, inContacts, inFeeds,
+    together, setReading, show, settings, setSettings, notify, calendar, tasks, section: shown, view, inContacts, inFeeds,
     accounts, folders, setOverlay, setLeavingSearch, setSearchText, search, openFrom, setAsking, searchFor,
     openThread, besideList, keepOpen, setSearch, setView, saveSettings, recheckSafety
   } = scope
@@ -37,8 +37,8 @@ export function appNavigation(scope: AppNavigationScope) {
 
   /** A section picked in the rail: when it is the one under the calendar or Tasks, returns to its view; otherwise like G plus its key. */
   function openSection(section: Section) {
-    const under = sectionOf(false, false, view)
-    if (under === section.id && (calendar.calendarOpen || tasks.tasksOpen)) return show(view)
+    const under = sectionOf(null, view)
+    if (under === section.id && shown !== under) return show(view)
     goTo(section.shortcut)
   }
 
@@ -151,8 +151,9 @@ export type AppNavigationScope = {
   settings: Settings
   setSettings: React.Dispatch<React.SetStateAction<Settings>>
   notify: (text: string, undo?: boolean, duration?: number) => void
-  calendar: ReturnType<typeof useCalendar>
-  tasks: ReturnType<typeof useTasks>
+  calendar: Pick<ReturnType<typeof useCalendar>, 'openCalendar' | 'showEvent'>
+  tasks: Pick<ReturnType<typeof useTasks>, 'openTasks'>
+  section: SectionId
   view: View
   inContacts: boolean
   inFeeds: boolean

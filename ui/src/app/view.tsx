@@ -1,13 +1,20 @@
-import { createContext, useContext, useRef, useState, type Dispatch, type ReactNode, type RefObject, type SetStateAction } from 'react'
+import { createContext, useContext, useEffect, useRef, useState, type Dispatch, type ReactNode, type RefObject, type SetStateAction } from 'react'
 import type { View } from '../mail/Sidebar'
 import { useData } from './data'
+import { sectionOf, type Apart, type SectionId } from './sections'
 
 /*
- * Which list the window shows: the view picked in the sidebar and the search typed, which cancel each other.
- * Read through `useView`.
+ * What the window shows: its section, and in the list the view picked in the sidebar and the search typed, which
+ * cancel each other. Read through `useView`.
  */
 
 export type Looking = {
+  /** The section shown: the calendar or Tasks in place of the list, else Mail, People or Feeds by the view's account. */
+  section: SectionId
+  /** Shows the calendar or Tasks in place of the list. */
+  showApart: (apart: Apart) => void
+  /** Shows the list again in place of `apart`, or of whichever of them is shown when it is left out. */
+  closeApart: (apart?: Apart) => void
   view: View
   setView: Dispatch<SetStateAction<View>>
   /** Contents of the search box; null while it is closed. */
@@ -41,5 +48,14 @@ export function ViewProvider({ children }: { children: ReactNode }) {
   const viewKey = JSON.stringify([view, search])
   const latestView = useRef(viewKey)
   latestView.current = viewKey
-  return <ViewContext.Provider value={{ view, setView, searchText, setSearchText, search, setSearch, viewRole, viewKey, latestView }}>{children}</ViewContext.Provider>
+  const [apart, setApart] = useState<Apart | null>(null)
+  // Picking any other view closes the calendar and Tasks.
+  useEffect(() => setApart(null), [viewKey])
+  const section = sectionOf(apart, view)
+  const closeApart = (which?: Apart) => setApart((shown) => (!which || shown === which ? null : shown))
+  return (
+    <ViewContext.Provider value={{ section, showApart: setApart, closeApart, view, setView, searchText, setSearchText, search, setSearch, viewRole, viewKey, latestView }}>
+      {children}
+    </ViewContext.Provider>
+  )
 }

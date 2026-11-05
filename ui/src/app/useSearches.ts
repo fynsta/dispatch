@@ -7,6 +7,7 @@ import { savedOf, savedShown, splitsIn, splittable, viewOf } from '../mail/searc
 import type { View } from '../mail/Sidebar'
 import { threadsOf, type Thread } from '../mail/threads'
 import { useData } from './data'
+import { useList } from './listing'
 import { useScreen } from './screen'
 import { useView } from './view'
 
@@ -17,20 +18,20 @@ import { useView } from './view'
  */
 export function useSearches({
   show,
-  leave,
   searchFor,
   markDone,
 }: {
   /** Shows a view; picking a view ends any search. */
   show: (view: View) => void
-  /** Closes the open conversation and the calendar to make way for a list. */
-  leave: () => void
   searchFor: (text: string) => void
   markDone: (list: Thread[]) => void
 }) {
-  const { accounts, settings, setSettings, saveSettings, notify, k, folders, settingsLoaded, refreshUnread } = useData()
+  const { accounts, settings, setSettings, saveSettings, notify, folders, settingsLoaded, refreshUnread } = useData()
   const { setOverlay } = useScreen()
-  const { view, setView, search, searchText } = useView()
+  const { view, setView, search, searchText, closeApart } = useView()
+  const { setReading } = useList()
+  /** Closes the open conversation and the calendar to make way for a list. */
+  const leave = () => (setReading(false), closeApart('calendar'))
   const searches = settings.searches ?? []
   const shownSaved = savedShown(searches, view, search)
   const inFeeds = view.account === FEEDS
@@ -134,11 +135,10 @@ export function useSearches({
     return folder ? `${accountName(account)}, ${folderName(folder)}` : accountName(account)
   }
 
-  /** ⌘K commands: open each saved search, save the current one, make a filter or split from it, and clear recent searches. */
+  /** ⌘K commands: open each saved search, make a filter or split from the current one, and clear recent searches. */
   const searchCommands = (): Command[] => [
     ...(search && !inFeeds && !inContacts
       ? [
-          ...(shownSaved ? [] : [{ id: 'save-search', label: t('Save this search'), group: t('Searches'), keys: k('save-search'), run: saveSearch }]),
           { id: 'filter-from-search', label: t('Make a filter from this search'), group: t('Searches'), run: () => filterIn({ ...view, query: search }) },
           ...(splittable(view) ? [{ id: 'split-search', label: t('Split the inbox by this search'), group: t('Searches'), run: () => splitOff(search) }] : []),
         ]

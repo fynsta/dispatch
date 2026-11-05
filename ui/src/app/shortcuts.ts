@@ -1,32 +1,11 @@
-// Runs a shortcut by its ID (server/keys.ts) for the part of the window it was pressed in.
-import type { Dispatch, RefObject, SetStateAction } from 'react'
-import type { Person, Settings } from '../api'
-import type { CalendarHandle } from '../calendar/CalendarView'
-import type { Command } from '../components/Palette'
-import { t, tn } from '../i18n'
-import type { Appearance } from '../mail/appearance'
-import type { ReaderControl } from '../mail/Reader'
-import type { Thread } from '../mail/threads'
-import type { TasksHandle } from '../tasks/TasksView'
-import type { Section } from './sections'
-import type { Desktop, Overlay } from './shared'
-import { useCalendar } from './useCalendar'
-import { useCompose, type Answering } from './useCompose'
-import { useMailFiles } from './useMailFiles'
-import { useMailList } from './useMailList'
-import { useOpenedOut } from './useOpenedOut'
-import { usePeople } from './usePeople'
-import { useSearches } from './useSearches'
-import { useTasks } from './useTasks'
-import { useTriage } from './useTriage'
+// Runs a shortcut by its ID (server/keys.ts) for the part of the window it was pressed in: what only keys do here,
+// the rest as `actions.ts` says.
+import { runPressed, type ActionScope } from './actions'
+import type { AppScope } from './scope'
 
-// Maps each Go to shortcut ID to the folder role (or section) it opens.
+// Maps each Go to shortcut ID for a folder to the role it opens; those for sections are actions.
 const GO_TO: Record<string, string> = {
-  calendar: 'calendar',
-  tasks: 'tasks',
   inbox: 'inbox',
-  contacts: 'contacts',
-  feeds: 'feeds',
   'go-starred': 'starred',
   'go-sent': 'sent',
   'go-drafts': 'drafts',
@@ -39,24 +18,22 @@ const GO_TO: Record<string, string> = {
 
 /** Runs shortcut `id` in the current place; returns whether it did anything. */
 export function shortcut(id: string, scope: ShortcutScope): boolean {
-  const {
-    calendarOpen, calendarView, tasksOpen, tasksView, goTo, besideList, open, closeSearch, undoLast, answering,
-    appearance, dictating, isFeed, calendarOn, tasksOn, newWindow, openHereInWindow, openSearch, personThread,
-    shownPerson, splits, showSplit, saveSearch, search, lone, setOverlay, desktop, searchText, settings,
-    openThread, step, extend, check, index, pickAll, setReading, targets, threads, reader, commandsRef, markDone,
-    remove, spam, chooseFolder, chooseLabels, star, snooze, toggleRead, toggleMute, unsubscribe, openInBrowser,
-    reply, forwardAll, compose, composeInWindow, openedOut, calendar, tasks, people, print, openRowMenu, inFeeds,
-    sections, openSection
-  } = scope
-  if (id.startsWith('calendar-') && calendarOpen) return Boolean(calendarView.current?.act(id))
-  if (/^tasks?-/.test(id) && tasksOpen) return Boolean(tasksView.current?.act(id))
+  const { section, besideList, open, lone, reader, openedOut, people, sections, inFeeds } = scope
+  const { goTo, openSection, closeSearch } = scope.nav
+  const { splits, showSplit } = scope.saved
+  const { search, searchText } = scope.looking
+  const { openThread, step, extend, check, index, setReading, threads } = scope.list
+  const { setOverlay } = scope.screen
+  const { personThread, shownPerson } = people
+  if (id.startsWith('calendar-') && section === 'calendar') return Boolean(scope.calendar.calendarView.current?.act(id))
+  if (/^tasks?-/.test(id) && section === 'tasks') return Boolean(scope.tasks.tasksView.current?.act(id))
   if (id.startsWith('people-')) return people.actContacts(id)
   if (GO_TO[id]) return goTo(GO_TO[id]), true
   // ⌘1 and up: the rail's sections in order.
   if (id.startsWith('section-')) {
-    const section = sections[Number(id.slice('section-'.length)) - 1]
-    if (section) openSection(section)
-    return Boolean(section)
+    const to = sections[Number(id.slice('section-'.length)) - 1]
+    if (to) openSection(to)
+    return Boolean(to)
   }
   // While a split inbox's list shows: ⌘1 is the inbox's own list, ⌘2 and up its splits.
   if (id.startsWith('split-')) {
@@ -76,9 +53,6 @@ export function shortcut(id: string, scope: ShortcutScope): boolean {
       return true
     case 'select':
       if (!openThread || besideList) check(index)
-      return true
-    case 'select-all':
-      if (!openThread || besideList) pickAll()
       return true
     case 'open':
       if (openThread) return false
@@ -104,118 +78,27 @@ export function shortcut(id: string, scope: ShortcutScope): boolean {
     case 'open-all':
     case 'recipients':
       return Boolean(openThread && reader.current?.act(id))
-    case 'find-in':
-      return Boolean(openThread && reader.current?.act('find'))
     case 'palette':
       setOverlay((o) => (o?.name === 'palette' ? null : { name: 'palette' }))
       return true
-    case 'settings':
-      setOverlay((o) => (o?.name === 'settings' ? null : { name: 'settings', section: 'general' }))
-      return true
-    case 'done':
-      markDone(targets())
-      return true
-    case 'delete':
-      remove(targets(), tn(targets().length, 'Deleted', '{n} deleted'))
-      return true
-    case 'spam':
-      spam(targets())
-      return true
-    case 'move':
-      chooseFolder(targets())
-      return true
-    case 'label':
-      chooseLabels(targets())
-      return true
-    case 'star':
-      star(targets())
-      return true
-    case 'snooze':
-      snooze(targets())
-      return true
-    case 'read':
-      toggleRead(targets())
-      return true
-    case 'mute':
-      toggleMute(targets())
-      return true
-    case 'unsubscribe':
-      unsubscribe(targets())
-      return true
-    case 'browser':
-      openInBrowser(targets())
-      return true
-    case 'undo':
-      undoLast()
-      return true
-    case 'reply':
-    case 'reply-all':
-    case 'reply-list':
-    case 'forward':
-      reply(id === 'reply' ? 'reply' : id === 'reply-all' ? 'all' : id === 'reply-list' ? 'list' : 'forward', false, answering())
-      return true
-    case 'forward-all':
-      forwardAll()
-      return true
-    // C in the feeds subscribes to a feed (same as the head's button).
+    // C in the feeds list subscribes to a feed (same as the head's button).
     case 'compose':
-      if (inFeeds && !openThread) setOverlay({ name: 'subscribe' })
-      else compose()
+      if (!inFeeds || openThread) break
+      setOverlay({ name: 'subscribe' })
       return true
     case 'open-out':
     case 'fold-in':
-      if ((openThread && !besideList) || (appearance.listing ?? 'row') !== 'messages' || !threads[index]) return false
+      if ((openThread && !besideList) || (scope.data.settings.appearance?.listing ?? 'row') !== 'messages' || !threads[index]) return false
       openedOut.toggle(threads[index], id === 'open-out')
-      return true
-    // ⌘D while reading: starts a reply and dictation together.
-    case 'dictate-reply':
-      if (!openThread || !dictating || isFeed(openThread)) return false
-      reply('reply', true, answering())
-      return true
-    case 'new-event':
-      if (calendarOn) calendar.dialogs.actions.create()
-      return calendarOn
-    case 'new-task':
-      if (tasksOn) tasks.actions.create()
-      return tasksOn
-    case 'new-contact':
-      if (settings.people === false) return false
-      people.newContact()
       return true
     // .: opens the menu of the selected or open conversation under its row, else under the head.
     case 'menu': {
       const at = openThread ? threads.findIndex((thread) => thread.id === openThread.id) : index
       if (!threads[at]) return false
       const box = (document.querySelector('.list-row[data-selected]') ?? document.querySelector('header.top .actions'))?.getBoundingClientRect()
-      openRowMenu(at, box ? box.left + 32 : 0, box ? box.bottom : 0)
+      scope.triage.openRowMenu(at, box ? box.left + 32 : 0, box ? box.bottom : 0)
       return true
     }
-    case 'task':
-      return tasks.taskFrom(targets()[0])
-    case 'compose-window':
-      composeInWindow()
-      return true
-    case 'window-new':
-      if (desktop.windows) newWindow()
-      return desktop.windows
-    case 'window-open':
-      return desktop.windows && openHereInWindow()
-    case 'search':
-      if (lone) return false
-      openSearch()
-      return true
-    case 'shortcuts':
-      setOverlay({ name: 'shortcuts' })
-      return true
-    case 'about':
-      setOverlay({ name: 'about' })
-      return true
-    case 'day-panel':
-      calendar.toggleDay(openThread?.id)
-      return true
-    case 'person-panel':
-      if (personThread) people.togglePerson()
-      return Boolean(personThread)
     case 'person-into':
       return people.intoPerson()
     case 'person-previous':
@@ -225,65 +108,16 @@ export function shortcut(id: string, scope: ShortcutScope): boolean {
     case 'person-menu':
       if (personThread) people.openPersonMenu(shownPerson)
       return Boolean(personThread)
-    case 'print':
-      if (openThread && desktop.print) print('print')
-      return Boolean(openThread && desktop.print)
-    // ⌘S while searching; also runs when the search is already saved, to say so.
-    case 'save-search':
-      if (searchText === null && !search) return false
-      saveSearch()
-      return true
-    // ⌘J: AI on the open conversation, or from the list a question about all mail; does nothing while AI is off.
-    case 'ai':
-      if (!settings.ai?.ready) return false
-      if (openThread) return Boolean(reader.current?.act('ai'))
-      setOverlay({ name: 'ask' })
-      return true
   }
-  const command = commandsRef.current.find((c) => c.id === id)
-  command?.run()
-  return Boolean(command)
+  return runPressed(id, scope)
 }
 
-/** What `shortcut` needs from App: hook results as returned, plus App's own state and actions. */
-export type ShortcutScope = Pick<ReturnType<typeof useCompose>, 'compose' | 'forwardAll' | 'reply' | 'composeInWindow'> &
-  Pick<ReturnType<typeof useMailList>, 'openThread' | 'targets' | 'pickAll' | 'step' | 'extend' | 'check' | 'index' | 'setReading' | 'threads'> &
-  Pick<ReturnType<typeof useTriage>, 'markDone' | 'star' | 'toggleRead' | 'remove' | 'chooseFolder' | 'chooseLabels' | 'snooze' | 'unsubscribe' | 'toggleMute' | 'spam' | 'openInBrowser' | 'openRowMenu'> &
-  Pick<ReturnType<typeof useMailFiles>, 'print'> &
-  Pick<ReturnType<typeof useSearches>, 'splits' | 'showSplit' | 'saveSearch'> & {
-  calendarOpen: boolean
-  calendarView: RefObject<CalendarHandle | null>
-  tasksOpen: boolean
-  tasksView: RefObject<TasksHandle | null>
-  goTo: (role: string) => void
-  besideList: boolean
-  open: (i: number, at?: string) => Promise<void> | undefined
-  closeSearch: () => void
-  undoLast: () => Promise<void>
-  answering: () => Answering | undefined
-  appearance: Appearance
-  dictating: boolean
-  isFeed: (t: Thread) => boolean
-  calendarOn: boolean
-  tasksOn: boolean
-  newWindow: (link?: string) => void
-  openHereInWindow: () => boolean
-  openSearch: () => void
-  personThread: Thread | null
-  shownPerson: Person | undefined
-  search: string
-  lone: boolean
-  setOverlay: Dispatch<SetStateAction<Overlay>>
-  desktop: Desktop
-  searchText: string | null
-  settings: Settings
-  reader: RefObject<ReaderControl | null>
-  commandsRef: RefObject<Command[]>
-  openedOut: ReturnType<typeof useOpenedOut>
-  calendar: ReturnType<typeof useCalendar>
-  tasks: ReturnType<typeof useTasks>
-  people: ReturnType<typeof usePeople>
-  inFeeds: boolean
-  sections: Section[]
-  openSection: (section: Section) => void
-}
+/** What `shortcut` reads of App's scope: what the actions read, and what only keys do. */
+export type ShortcutScope = ActionScope &
+  Pick<AppScope, 'open' | 'openedOut'> & {
+    list: Pick<AppScope['list'], 'step' | 'extend' | 'check' | 'index' | 'setReading' | 'threads'>
+    triage: Pick<AppScope['triage'], 'openRowMenu'>
+    nav: Pick<AppScope['nav'], 'openSection' | 'closeSearch'>
+    saved: Pick<AppScope['saved'], 'splits' | 'showSplit'>
+    people: Pick<AppScope['people'], 'actContacts' | 'intoPerson' | 'stepPerson' | 'openPersonMenu' | 'shownPerson'>
+  }

@@ -1,7 +1,7 @@
 import type { Command } from './components/Palette'
 
 /**
- * Extra search words (English and German) for ⌘K commands, by command ID in `app/commands.tsx`, for words the command's
+ * Extra search words (English and German) for ⌘K commands, by command ID in `app/commands.tsx` and `app/actions.ts`, for words the command's
  * name lacks. Synonym groups in `WORDS` in `meaning.ts` already apply; these are only the command-specific ones.
  */
 const ALSO: Record<string, string> = {

@@ -1,4 +1,3 @@
-import type * as React from 'react'
 import { useEffect, useRef } from 'react'
 import type { ServerEvent as Event } from '../../../server/events.js'
 import { events, type Draft } from '../api'
@@ -27,7 +26,7 @@ export function useServerEvents(scope: UseServerEventsScope) {
     recheckSafety, openMail, calendar, tasks, inboxFor, people, booking,
   } = scope
   const { load, reading, setConversationAsked, setReading, pendingOpen } = useList()
-  const { viewRole, search, setSearch, setSearchText, setView } = useView()
+  const { viewRole, search, setSearch, setSearchText, setView, closeApart } = useView()
   const { accounts, settingsLoaded, foldersLoaded, setDesktop, notify, bodies, refreshUnread, refreshScheduled, refreshOutbox, refreshAccounts, refreshFolders, refreshMuted } = useData()
   const { setOverlay } = useScreen()
   // Events from the Mac app wait until there are accounts to write from, with their signatures and folders.
@@ -88,8 +87,7 @@ export function useServerEvents(scope: UseServerEventsScope) {
       setReading(false)
       const accountId = event.accountId ?? event.id.split(':')[0]
       if (event.messageId) return void openMail(event.messageId, accountId, event.split)
-      calendar.close()
-      tasks.close()
+      closeApart()
       const where = inboxFor(accountId)
       pendingOpen.current = { id: event.id, where: listKey(where, '') }
       setSearch('')
@@ -153,9 +151,9 @@ export type UseServerEventsScope = {
   send: ReturnType<typeof useCompose>['send']
   recheckSafety: () => void
   openMail: (messageId: string, accountId?: string, split?: string) => void
-  calendar: ReturnType<typeof useCalendar>
-  tasks: ReturnType<typeof useTasks>
+  calendar: Pick<ReturnType<typeof useCalendar>, 'refreshCalendars' | 'showEvent'>
+  tasks: Pick<ReturnType<typeof useTasks>, 'refreshTasks' | 'showTask' | 'showMode'>
   inboxFor: (accountId?: string) => View
-  people: ReturnType<typeof usePeople>
-  booking: ReturnType<typeof useBooking>
+  people: Pick<ReturnType<typeof usePeople>, 'peopleChanged' | 'addressBooksChanged'>
+  booking: Pick<ReturnType<typeof useBooking>, 'refreshBooking'>
 }

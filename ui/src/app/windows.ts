@@ -13,13 +13,12 @@ const isFeed = (t: Thread) => t.accountId === FEEDS
 export function windowLinks({
   accounts,
   notify,
-  k,
   view,
   search,
   current,
   section,
   sections,
-}: Pick<Shared, 'accounts' | 'notify' | 'k'> & {
+}: Pick<Shared, 'accounts' | 'notify'> & {
   view: View
   search: string
   /** The open conversation, else the selected one. */
@@ -67,20 +66,15 @@ export function windowLinks({
     return Boolean(link)
   }
 
-  /** Palette commands: new window, open what is shown in one, and other sections in their own window. */
-  const windowCommands = (): Command[] => {
-    const here = linkHere()
-    const thread = (section === 'mail' || section === 'feeds') && linkToThread(current)
-    return [
-      { id: 'window-new', label: t('New window'), group: t('Windows'), keys: k('window-new'), run: () => newWindow() },
-      ...(here
-        ? [{ id: 'window-open', label: thread ? t('Open the conversation in a new window') : t('Open in a new window'), group: t('Windows'), keys: k('window-open'), run: () => newWindow(here) }]
-        : []),
-      ...sections
-        .filter((s) => s.inWindow && s.id !== section)
-        .map((s) => ({ id: `window-${s.id}`, label: t(s.inWindow!), group: t('Windows'), run: () => newWindow(linkOf(placeOf(s.id))) })),
-    ]
-  }
+  /** What ⇧⌘O opens, as the palette names it. */
+  const openHereLabel = () =>
+    (section === 'mail' || section === 'feeds') && linkToThread(current) ? t('Open the conversation in a new window') : t('Open in a new window')
 
-  return { newWindow, linkOf, linkHere, openHereInWindow, commands: windowCommands }
+  /** Palette commands: the other sections, each in a window of its own. */
+  const windowCommands = (): Command[] =>
+    sections
+      .filter((s) => s.inWindow && s.id !== section)
+      .map((s) => ({ id: `window-${s.id}`, label: t(s.inWindow!), group: t('Windows'), run: () => newWindow(linkOf(placeOf(s.id))) }))
+
+  return { newWindow, linkOf, linkHere, openHereInWindow, openHereLabel, commands: windowCommands }
 }

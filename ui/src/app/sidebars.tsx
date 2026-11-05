@@ -7,8 +7,14 @@ import { PeopleSidebar } from '../people/PeopleSidebar'
 import { TasksSidebar } from '../tasks/TasksSidebar'
 import type { AppScope } from './scope'
 
+export type SidebarScope = Pick<
+  AppScope,
+  | 'folderOps' | 'feedOps' | 'calendar' | 'tasks' | 'people' | 'section' | 'data' | 'screen' | 'looking' | 'triage' | 'saved'
+  | 'windows' | 'outboxOps' | 'booking' | 'accounts' | 'sidebar' | 'together' | 'saveSidebar' | 'show' | 'collapse' | 'toggleSidebar'
+>
+
 /** Sidebar of the shown section: mail accounts and folders, calendars, task lists, people, or feeds. */
-export function sectionSidebar(scope: AppScope) {
+export function sectionSidebar(scope: SidebarScope) {
   const { folderOps, feedOps, calendar, tasks, people, section } = scope
   const { folders, unread, outbox, feedUnread, draftCounts, splitUnread, sharedUnread, desktop, notify, settings, saveSettings } = scope.data
   const { setOverlay, openSettings } = scope.screen
@@ -98,7 +104,7 @@ export function sectionSidebar(scope: AppScope) {
           onSubscribe={() => setOverlay({ name: 'subscribe' })}
           onManage={() => openSettings('feeds')}
           onMoveFeed={feedOps.moveFeed}
-          folderMenu={folderOps.folderMenu}
+          feedMenu={feedOps.feedMenu}
           onHide={toggleSidebar}
         />
       )

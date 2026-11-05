@@ -1,5 +1,5 @@
 import type { RefObject } from 'react'
-import { accountName, call, FEEDS, FOLDER_COLORS, mboxUrl, type Account, type Folder, type FolderSize } from '../api'
+import { accountName, call, FOLDER_COLORS, mboxUrl, type Account, type Folder, type FolderSize } from '../api'
 import { refusal } from '../../../server/mail/foldernames.ts'
 import { Confirm } from '../components/Confirm'
 import { folderName, mayIn } from '../mail/folders'
@@ -8,6 +8,18 @@ import { shown } from '../keys'
 import { named, type Command } from '../components/Palette'
 import type { View } from '../mail/Sidebar'
 import { KIND_NAMES, type Shared, type Trash } from './shared'
+
+/** Asks for a folder name in the palette; ↵ takes the typed text. When `refused` returns a reason (see folderRefuses) it is shown instead and ↵ does nothing. */
+export function askFolderName(
+  setOverlay: Shared['setOverlay'],
+  placeholder: string,
+  initial: string,
+  label: (name: string) => Pick<Command, 'label' | 'shown'>,
+  onName: (name: string) => void,
+  refused: (name: string) => string | null = () => null,
+) {
+  setOverlay({ name: 'palette', commands: [], text: initial, placeholder, typed: (name) => refused(name) ?? { id: 'name', ...label(name), group: t('Folder'), run: () => onName(name) } })
+}
 
 /** What happens to a deleted folder's messages: on Gmail the folder is a label, so they stay in All Mail. */
 const whatGoes = (account: Account, { messages }: FolderSize) =>
@@ -33,7 +45,6 @@ export function folderActions({
   setView,
   show,
   load,
-  feedMenu,
   importFolder,
   importInput,
   download,
@@ -45,7 +56,6 @@ export function folderActions({
   /** Shows a view; picking a view ends any search. */
   show: (view: View) => void
   load: () => void
-  feedMenu: (path?: string) => Command[]
   importFolder: () => { account: string; folder: Folder; name: string } | undefined
   importInput: RefObject<HTMLInputElement | null>
   download: (url: string) => void
@@ -85,17 +95,6 @@ export function folderActions({
     setOverlay({ name: 'palette', commands, placeholder })
   }
 
-  /** Asks for a folder name in the palette; ↵ takes the typed text. When `refused` returns a reason (see folderRefuses) it is shown instead and ↵ does nothing. */
-  function askFolderName(
-    placeholder: string,
-    initial: string,
-    label: (name: string) => Pick<Command, 'label' | 'shown'>,
-    onName: (name: string) => void,
-    refused: (name: string) => string | null = () => null,
-  ) {
-    setOverlay({ name: 'palette', commands: [], text: initial, placeholder, typed: (name) => refused(name) ?? { id: 'name', ...label(name), group: t('Folder'), run: () => onName(name) } })
-  }
-
   /**
    * Why the server would refuse a folder called `name` in `parent` (a path, null for top level), using the server's own
    * rules (server/mail/foldernames.ts); null when it would accept. The delimiter comes from existing nested folders,
@@ -113,7 +112,7 @@ export function folderActions({
   function newFolder(account?: Account, parent: Folder | null = null) {
     if (!account) return chooseAccounts(t('New folder in…'), ([a]) => newFolder(a))
     const place = parent ? folderName(parent) : accountName(account)
-    askFolderName(t('Name of the new folder in {place}…', { place }), '', (name) => named('New folder {name} in {place}', { name, place }), async (name) => {
+    askFolderName(setOverlay, t('Name of the new folder in {place}…', { place }), '', (name) => named('New folder {name} in {place}', { name, place }), async (name) => {
       try {
         const { path } = await call('POST /api/folders', { accountId: account.id, name, parent: parent?.path ?? null })
         await refreshFolders()
@@ -142,6 +141,7 @@ export function folderActions({
   function renameFolder(account?: Account, folder?: Folder) {
     if (!account || !folder) return chooseOwnFolder(t('Rename folder…'), (a, f) => renameFolder(a, f))
     askFolderName(
+      setOverlay,
       t('New name for {folder}…', { folder: folder.name }),
       folder.name,
       (name) => named('Rename {folder} to {name}', { folder: folder.name, name }),
@@ -248,7 +248,6 @@ export function folderActions({
 
   /** Sidebar context menu for a folder, or for the account when `path` is omitted. */
   function folderMenu(accountId: string, path?: string): Command[] {
-    if (accountId === FEEDS) return feedMenu(path)
     const account = accounts?.find((a) => a.id === accountId)
     if (!account) return []
     const folder = path ? folders[accountId]?.find((f) => f.path === path) : undefined
@@ -292,13 +291,12 @@ export function folderActions({
 
   const folderCommands = (): Command[] => [
     { id: 'folder-color', label: t('Folder color'), group: t('Settings'), run: chooseFolderColor },
-    { id: 'new-folder', label: t('New folder'), group: t('Folders'), run: () => newFolder() },
     { id: 'rename-folder', label: t('Rename folder'), group: t('Folders'), run: () => renameFolder() },
     { id: 'move-folder', label: t('Move folder'), group: t('Folders'), run: () => moveFolder() },
     { id: 'delete-folder', label: t('Delete folder'), group: t('Folders'), run: () => deleteFolder() },
   ]
 
-  return { askFolderName, newFolder, deleteFolderDialog, clearTrash, confirmClearTrash, folderMenu, chooseAccounts, commands: folderCommands }
+  return { newFolder, deleteFolderDialog, clearTrash, confirmClearTrash, folderMenu, chooseAccounts, commands: folderCommands }
 }
 
 /** Confirmation before Clear Trash: for one account the message count; for several, the count per account plus a red warning. */

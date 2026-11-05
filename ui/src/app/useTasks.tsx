@@ -5,10 +5,11 @@ import { named, type Command } from '../components/Palette'
 import { t, tn } from '../i18n'
 import type { AppLink } from '../links'
 import { computer } from '../platform'
-import { listColor, listName, TASK_MODES, tasksByMail, type TaskMode } from '../tasks/tasks'
+import { listColor, listName, tasksByMail, type TaskMode } from '../tasks/tasks'
 import { type TaskData, type TasksHandle } from '../tasks/TasksView'
 import type { Thread } from '../mail/threads'
 import { useData } from './data'
+import { useList } from './listing'
 import { useScreen } from './screen'
 import { useView } from './view'
 import { useTaskActions } from '../tasks/taskActions'
@@ -23,21 +24,20 @@ export function mailOf(thread: Thread): TaskMail | undefined {
 /**
  * Tasks state: Tasks shown in place of the list (like the calendar), all lists and tasks (refetched when the server
  * reports a change), the actions that change them (from Tasks, the reader and the palette), and the local task lists
- * (created, renamed, colored and deleted like folders). `leave` closes the open conversation and the calendar.
+ * (created, renamed, colored and deleted like folders).
  */
 export function useTasks({
-  leave,
   openMail,
   markDone,
 }: {
-  leave: () => void
   openMail: (messageId: string, accountId?: string) => void
   markDone: (list: Thread[]) => void
 }) {
-  const { accounts, settings, notify, k } = useData()
+  const { accounts, settings, notify } = useData()
   const { setOverlay, openSettings, remember } = useScreen()
-  const { viewKey } = useView()
-  const [tasksOpen, setTasksOpen] = useState(false)
+  const { section, showApart, closeApart } = useView()
+  const { setReading } = useList()
+  const tasksOpen = section === 'tasks'
   // The Tasks mode, the single list shown in Lists mode (picked in the sidebar), and the tasks being dragged onto a list.
   const [taskMode, setTaskMode] = useState<TaskMode>('today')
   const [taskFocus, setTaskFocus] = useState<string | null>(null)
@@ -56,18 +56,16 @@ export function useTasks({
       .catch(() => {})
   // Turning Tasks off in Settings closes them.
   useEffect(() => {
-    if (!tasksOn) setTasksOpen(false)
+    if (!tasksOn) closeApart('tasks')
     else refreshTasks()
   }, [tasksOn])
-  // Picking any other view closes Tasks.
-  useEffect(() => setTasksOpen(false), [viewKey])
 
   function openTasks() {
     if (!tasksOn) return
-    leave()
+    setReading(false)
     // Reopening starts at Today.
     if (!tasksOpen) (setTaskMode('today'), setTaskFocus(null))
-    setTasksOpen(true)
+    showApart('tasks')
   }
   // What a reminder, link or the palette asks Tasks to show; applied once Tasks are open and loaded.
   const [toShow, setToShow] = useState<{ show: (view: TasksHandle) => void } | null>(null)
@@ -287,22 +285,11 @@ export function useTasks({
   }
 
   /**
-   * Palette commands: new task, navigation while Tasks show, and list management. `fromConversation` makes a task of
-   * the shown conversation; `suggest` asks AI for tasks in the open one.
+   * Palette commands without a shortcut (those with one are in `actions.ts`): list management, and `suggest`, which
+   * asks AI for tasks in the open conversation.
    */
-  const taskCommands = ({ fromConversation, suggest }: { fromConversation?: () => void; suggest?: () => void }): Command[] => [
-    { id: 'new-task', label: t('New task'), group: t('Tasks'), keys: k('new-task'), run: () => taskActions.create() },
-    ...(fromConversation ? [{ id: 'task', label: t('Task from this conversation'), group: t('Tasks'), keys: k('task'), run: fromConversation }] : []),
+  const taskCommands = (suggest?: () => void): Command[] => [
     ...(suggest ? [{ id: 'ai-tasks', label: t('Suggest tasks from this conversation'), group: t('Tasks'), run: suggest }] : []),
-    ...(tasksOpen
-      ? (['today', 'upcoming', 'anytime', 'lists'] as const).map((mode) => ({
-          id: `tasks-${mode}`,
-          label: t('Tasks: {view}', { view: t(TASK_MODES.find((m) => m.mode === mode)!.label) }),
-          group: t('Tasks'),
-          keys: k(`tasks-${mode}`),
-          run: () => tasksView.current?.setMode(mode),
-        }))
-      : []),
     { id: 'task-lists', label: t('Manage task lists'), group: t('Tasks'), run: () => openSettings('tasks') },
     { id: 'new-task-list', label: t('New task list'), group: t('Tasks'), run: newTaskList },
     { id: 'rename-task-list', label: t('Rename task list'), group: t('Tasks'), run: () => renameTaskList() },
@@ -313,8 +300,6 @@ export function useTasks({
 
   return {
     tasksOn,
-    tasksOpen,
-    close: () => setTasksOpen(false),
     taskData,
     tasksView,
     refreshTasks,

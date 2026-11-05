@@ -5,6 +5,7 @@ import { named, type Command } from '../components/Palette'
 import { feedName } from '../mail/FeedsSidebar'
 import { foldKey } from '../mail/folders'
 import type { View } from '../mail/Sidebar'
+import { askFolderName } from './folders'
 import type { Shared } from './shared'
 
 /**
@@ -20,7 +21,6 @@ export function feedActions({
   folders,
   refreshFolders,
   refreshUnread,
-  askFolderName,
   sidebar,
   saveSidebar,
   view,
@@ -32,7 +32,6 @@ export function feedActions({
   folders: Record<string, Folder[]>
   refreshFolders: () => Promise<Record<string, Folder[]>>
   refreshUnread: () => void
-  askFolderName: (placeholder: string, initial: string, label: (name: string) => Pick<Command, 'label' | 'shown'>, onName: (name: string) => void) => void
   sidebar: NonNullable<Settings['sidebar']>
   saveSidebar: (changes: NonNullable<Settings['sidebar']>) => void
   view: View
@@ -140,7 +139,7 @@ export function feedActions({
 
   /** ⌘K → New feed folder, or New folder… on the feeds head: asks for the name in the palette. */
   function newFeedFolder() {
-    askFolderName(t('Name of the new folder of feeds…'), '', (name) => named('New folder {name}', { name }), async (name) => {
+    askFolderName(setOverlay, t('Name of the new folder of feeds…'), '', (name) => named('New folder {name}', { name }), async (name) => {
       try {
         const made = await call('POST /api/feeds/folders', { name })
         await refreshFolders()
@@ -153,7 +152,7 @@ export function feedActions({
 
   /** Renames a feeds folder; it stays shown (or folded) under its new name. */
   function renameFeedFolder(from: string) {
-    askFolderName(t('New name for {folder}…', { folder: from }), from, (name) => named('Rename {folder} to {name}', { folder: from, name }), async (name) => {
+    askFolderName(setOverlay, t('New name for {folder}…', { folder: from }), from, (name) => named('Rename {folder} to {name}', { folder: from, name }), async (name) => {
       try {
         const renamed = (await call('POST /api/feeds/folders/rename', { from, name })).name
         const oldPath = `folder:${from}`

@@ -13,6 +13,8 @@ or component by name. A new area or a folder that moves updates this map in the 
   `print.ts` printing and PDFs, `server.ts` the server, which it starts in a process of its own (`server/process.ts`,
   with `server/remote.ts` carrying calls between the two, each of which then answers with a promise). The keyboard shortcuts, which the menu and the window both run, are listed once in
   `server/keys.ts`, with their places and default keys; `ui/src/keys.ts` reads keys as they are pressed and shows them.
+  What each does is in `ui/src/app/actions.ts`, by the same IDs, which keys (`app/shortcuts.ts`), the palette and the
+  menu bar all look up.
 - `server/`: the local HTTP server (`index.ts`, `startServer`), which holds the accounts, talks to the mail, calendar
   and contact servers and keeps the copy of mail. The UI listens to its `/api/events` stream. What the API carries is
   typed once, for both: the events in `events.d.ts`, and each area's routes, what they are given and answer, in
@@ -23,13 +25,13 @@ or component by name. A new area or a folder that moves updates this map in the 
 - `ui/src/`: the React UI. `App.tsx` puts the screen together; `app/` holds its hooks, one per part of the screen
   (the list, triage, the composer, keys, the palette's commands, server events), and everything else in this paragraph
   but `api.ts`, `styles` and `locales`. The hooks read what they share from the providers `data.tsx` (what the server
-  keeps), `screen.tsx` (overlay, undo), `view.tsx` (view, search) and `listing.tsx` (the list, the conversation read).
+  keeps), `screen.tsx` (overlay, undo), `view.tsx` (the section shown, view, search) and `listing.tsx` (the list, the conversation read).
   `sections.ts` lists the window's sections, Mail, Calendar, Tasks, People and Feeds, which the rail
   (`components/Rail.tsx`), the keys, the palette, the window links and the key bar go to; `badges.ts` says what each
   shows on the rail, and `sidebars.tsx` which sidebar each has, all made of `components/SideNav.tsx`'s rows, folding folders and groups.
   Each section's title, what is done to what is picked in it, its controls and its search go in the window's one head
   through `components/SectionHead.tsx`; Tasks and People search what they list with `components/FindField.tsx`.
-  App hands `commands.tsx`, `overlays.tsx` and `layout.tsx` one `scope` (typed in `scope.ts`): its hooks' results, each as an area, and what it works out of them. `api.ts` calls the routes (`call`) and
+  App hands `commands.tsx`, `overlays.tsx`, `layout.tsx` and `shortcuts.ts` one `scope` (typed in `scope.ts`): its hooks' results, each as an area, and what it works out of them; each types the part it reads. `api.ts` calls the routes (`call`) and
   names their types for the window; `styles.css` and `styles/` style it; `locales/` holds the translations.
 
 A feature usually spans a route in `server/routes/` (a file per area) and its line in `server/api/<area>.d.ts`, a

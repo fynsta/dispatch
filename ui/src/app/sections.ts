@@ -91,10 +91,12 @@ export const SECTIONS: Section[] = [
   },
 ]
 
-/** The section shown. The calendar and Tasks replace the list; otherwise the view's account decides. */
-export function sectionOf(calendarOpen: boolean, tasksOpen: boolean, view: View): SectionId {
-  if (calendarOpen) return 'calendar'
-  if (tasksOpen) return 'tasks'
+/** The sections shown in place of the list. */
+export type Apart = Extract<SectionId, 'calendar' | 'tasks'>
+
+/** The section shown. The calendar or Tasks (`apart`) replace the list; otherwise the view's account decides. */
+export function sectionOf(apart: Apart | null, view: View): SectionId {
+  if (apart) return apart
   if (view.account === CONTACTS) return 'people'
   if (view.account === FEEDS) return 'feeds'
   return 'mail'

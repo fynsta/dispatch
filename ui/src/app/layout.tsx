@@ -26,7 +26,7 @@ import { TaskStrip, TasksView } from '../tasks/TasksView'
 import { labelsOn } from './shared'
 import { sectionBadges } from './badges'
 import { placeOf, SECTIONS } from './sections'
-import { sectionSidebar } from './sidebars'
+import { sectionSidebar, type SidebarScope } from './sidebars'
 import { CALENDAR_WIDTH, DAY_HIDE, LIST_HEIGHT_HIDE, LIST_HIDE, PERSON_HIDE, READER_BELOW_LIST, READER_BESIDE_LIST, SIDEBAR_HIDE, SIZES, TASK_DETAIL_WIDTH } from './sizes'
 import { mailOf } from './useTasks'
 import type { AppScope } from './scope'
@@ -347,13 +347,13 @@ function mainPane(scope: AppLayoutScope) {
   const { isMuted, shownLabels, discardDrafts, unsubscribe, openPage } = scope.triage
   const { quickLook, saveAttachments } = scope.files
   const { dismissWarning, showLabel, searchAll } = scope.nav
-  const { calendarOn, calendarOpen, calendarView } = calendar
-  const { tasksOn, tasksOpen, taskData, tasksView } = tasks
+  const { calendarOn, calendarView } = calendar
+  const { tasksOn, taskData, tasksView } = tasks
   const { isOwn } = people
-  const { accounts, inContacts, besideList, arrived, lone, kb, sash, measured, room, messageList, startAt, safetyVersion, isFeed, reader, readOnOpen, images, removeInvite, answeredInvite, openMail } = scope
+  const { section, accounts, inContacts, besideList, arrived, lone, kb, sash, measured, room, messageList, startAt, safetyVersion, isFeed, reader, readOnOpen, images, removeInvite, answeredInvite, openMail } = scope
   return (
         <main>
-          {calendarOpen ? (
+          {section === 'calendar' ? (
             <CalendarView ref={calendarView} calendars={calendar.calendars} accounts={accounts} version={calendar.calendarVersion} renamed={calendar.renamed} declinedHidden={calendar.declinedHidden} actions={calendar.dialogs.actions}
               pending={calendar.dialogs.pending}
               onSettled={calendar.dialogs.settle}
@@ -363,7 +363,7 @@ function mainPane(scope: AppLayoutScope) {
               onPerson={people.showPerson}
               onOpenMail={tasks.openTaskMail}
             />
-          ) : tasksOpen ? (
+          ) : section === 'tasks' ? (
             <TasksView
               ref={tasksView}
               data={taskData}
@@ -616,5 +616,13 @@ function hintsFooter(scope: AppLayoutScope) {
   )
 }
 
-/** App's scope plus the rendered message list and overlays. */
-export type AppLayoutScope = AppScope & { messageList: React.JSX.Element; overlays: React.JSX.Element }
+/** What the layout reads of App's scope, plus the rendered message list and overlays. */
+export type AppLayoutScope = SidebarScope &
+  Pick<
+    AppScope,
+    | 'composer' | 'files' | 'filesOver' | 'list' | 'nav' | 'sizeOf' | 'dropping' | 'listWidth' | 'listHeight' | 'sections'
+    | 'hideSidebar' | 'sash' | 'setDragged' | 'title' | 'subtitle' | 'lone' | 'arrived' | 'mailOnly' | 'spamLabel' | 'answering'
+    | 'picked' | 'listed' | 'marksRead' | 'labelling' | 'elsewhere' | 'asking' | 'inFeeds' | 'inContacts' | 'fresh' | 'besideList'
+    | 'pane' | 'measured' | 'cramped' | 'squeezed' | 'measureRoom' | 'room' | 'feedIcons' | 'kb' | 'startAt' | 'safetyVersion'
+    | 'isFeed' | 'reader' | 'readOnOpen' | 'images' | 'removeInvite' | 'answeredInvite' | 'openMail' | 'panelMax'
+  > & { messageList: React.JSX.Element; overlays: React.JSX.Element }

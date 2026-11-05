@@ -7,6 +7,7 @@ import { t } from '../i18n'
 import type { AppLink } from '../links'
 import type { Command } from '../components/Palette'
 import { useData } from './data'
+import { useList } from './listing'
 import { useScreen } from './screen'
 import { useView } from './view'
 
@@ -14,13 +15,14 @@ import { useView } from './view'
  * Calendar state: the calendar shown in place of the list, the calendars (reloaded, with `calendarVersion` bumped, when
  * the server reports a change), the day panel beside the mail (`dayShown`, null when hidden), and the invitation last
  * read, whose time that panel marks. Events are created, changed and answered here, from the calendar, the day panel
- * or the palette. `leave` closes the open conversation and Tasks to make way for the calendar.
+ * or the palette.
  */
-export function useCalendar({ leave }: { leave: () => void }) {
-  const { viewKey } = useView()
-  const { accounts, settings, saveSettings, notify, k } = useData()
+export function useCalendar() {
+  const { section, showApart, closeApart } = useView()
+  const { setReading } = useList()
+  const { accounts, settings, saveSettings, notify } = useData()
   const { setOverlay, openSettings } = useScreen()
-  const [calendarOpen, setCalendarOpen] = useState(false)
+  const calendarOpen = section === 'calendar'
   const [calendars, setCalendars] = useState<CalendarInfo[]>([])
   const [calendarVersion, setCalendarVersion] = useState(0)
   const calendarView = useRef<CalendarHandle | null>(null)
@@ -45,10 +47,8 @@ export function useCalendar({ leave }: { leave: () => void }) {
 
   // Turning the calendar off in Settings closes it and the day panel.
   useEffect(() => {
-    if (!calendarOn) (setCalendarOpen(false), setDayShown(null))
+    if (!calendarOn) (closeApart('calendar'), setDayShown(null))
   }, [calendarOn])
-  // Picking any other view closes the calendar.
-  useEffect(() => setCalendarOpen(false), [viewKey])
 
   // Event actions, plus the day and event a reminder or link asks to show, applied once the calendar is open.
   const eventDialogs = useEventActions({ calendars, accounts: accounts ?? [], notify: (text) => notify(text, false, 6000) })
@@ -62,8 +62,8 @@ export function useCalendar({ leave }: { leave: () => void }) {
 
   function openCalendar() {
     if (!calendarOn) return
-    leave()
-    setCalendarOpen(true)
+    setReading(false)
+    showApart('calendar')
   }
 
   function showEvent(day: Date, id?: string, mode?: Mode, uid?: string) {
@@ -99,32 +99,19 @@ export function useCalendar({ leave }: { leave: () => void }) {
   }
 
   /**
-   * Palette commands: navigation while the calendar shows, otherwise the day panel toggle. `doneHidden` (passed while
-   * Tasks are on) says whether done tasks are hidden from their days.
+   * Palette commands without a shortcut (those with one are in `actions.ts`). `doneHidden` (passed while Tasks are on)
+   * says whether done tasks are hidden from their days.
    */
-  const calendarCommands = (threadId?: string, doneHidden?: boolean): Command[] => [
-    ...(calendarOpen
-      ? [
-          { id: 'calendar-today', label: t('Today'), group: t('Calendar'), keys: k('calendar-today'), run: () => calendarView.current?.today() },
-          { id: 'calendar-day', label: t('Day'), group: t('Calendar'), keys: k('calendar-day'), run: () => calendarView.current?.setMode('day') },
-          { id: 'calendar-week', label: t('Week'), group: t('Calendar'), keys: k('calendar-week'), run: () => calendarView.current?.setMode('week') },
-          { id: 'calendar-month', label: t('Month'), group: t('Calendar'), keys: k('calendar-month'), run: () => calendarView.current?.setMode('month') },
-          { id: 'calendar-agenda', label: t('Agenda'), group: t('Calendar'), keys: k('calendar-agenda'), run: () => calendarView.current?.setMode('agenda') },
-        ]
-      : [{ id: 'day-panel', label: dayShown ? t('Hide the day') : t('Show the day'), group: t('Calendar'), keys: k('day-panel'), run: () => toggleDay(threadId) }]),
-    { id: 'new-event', label: t('New event'), group: t('Calendar'), keys: k('new-event'), run: () => eventDialogs.actions.create() },
+  const calendarCommands = (doneHidden?: boolean): Command[] => [
     { id: 'new-event-editor', label: t('New event in the editor'), group: t('Calendar'), run: () => eventDialogs.actions.create(undefined, true) },
     { id: 'calendar-declined', label: declinedHidden ? t('Show declined events') : t('Hide declined events'), group: t('Calendar'), run: () => saveSettings({ calendarDeclinedHidden: !declinedHidden }) },
     ...(doneHidden !== undefined ? [{ id: 'calendar-done', label: doneHidden ? t('Show done tasks') : t('Hide done tasks'), group: t('Calendar'), run: () => saveSettings({ calendarDoneHidden: !doneHidden }) }] : []),
-    { id: 'subscribe-calendar', label: t('Subscribe to a calendar'), group: t('Calendar'), run: () => setOverlay({ name: 'subscribe-calendar' }) },
     { id: 'manage-calendars', label: t('Manage calendars'), group: t('Calendar'), run: () => openSettings('calendars') },
   ]
 
   return {
     calendarOn,
     declinedHidden,
-    calendarOpen,
-    close: () => setCalendarOpen(false),
     calendars,
     calendarVersion,
     calendarView,

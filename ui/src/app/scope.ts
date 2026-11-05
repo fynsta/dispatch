@@ -22,14 +22,15 @@ import { useBooking } from './useBooking'
 import { useCalendar } from './useCalendar'
 import { useCompose, type Answering } from './useCompose'
 import { useMailFiles } from './useMailFiles'
+import { useOpenedOut } from './useOpenedOut'
 import { usePeople } from './usePeople'
 import { useSearches } from './useSearches'
 import { useTasks } from './useTasks'
 import { useTriage } from './useTriage'
 
 /**
- * Everything App passes to `appCommands`, `appOverlays` and `appLayout`: its hooks' results as returned, plus values
- * App derives itself. Each builder picks what it needs.
+ * Everything App passes to `appCommands`, `appOverlays`, `appLayout` and `shortcut`: its hooks' results as returned,
+ * plus values App derives itself. Each builder's own type picks what it reads.
  */
 export type AppScope = {
   // Results of the hooks and helpers.
@@ -88,6 +89,8 @@ export type AppScope = {
   marksRead: boolean
   measureRoom: (el: HTMLDivElement | null) => void
   measured: boolean
+  open: (i: number, messageId?: string) => void
+  openedOut: ReturnType<typeof useOpenedOut>
   openConversationLength: number
   openMail: (messageId: string, accountId?: string, split?: string) => void
   pane: 'below' | 'off' | 'right'

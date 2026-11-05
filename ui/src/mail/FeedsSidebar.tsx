@@ -32,7 +32,7 @@ export function FeedsSidebar({
   onSubscribe,
   onManage,
   onMoveFeed,
-  folderMenu,
+  feedMenu,
   onHide,
 }: {
   folders?: Folder[]
@@ -47,7 +47,7 @@ export function FeedsSidebar({
   /** A feed was dragged into the folder with this name, or out of its folder when `folder` is ''. */
   onMoveFeed: (feedId: string, folder: string) => void
   /** The right-click menu's commands: for the feeds area (no path), or for a built-in folder, a feed folder or a feed. */
-  folderMenu?: (accountId: string, path?: string) => Command[]
+  feedMenu?: (path?: string) => Command[]
   onHide: () => void
 }) {
   const key = useKey()
@@ -57,7 +57,7 @@ export function FeedsSidebar({
   const moving = useRef<Folder | null>(null)
   const [over, setOver] = useState<string | null>(null)
   const openMenu = (e: MouseEvent, path?: string) => {
-    const items = folderMenu?.(FEEDS, path) ?? []
+    const items = feedMenu?.(path) ?? []
     if (!items.length) return
     e.preventDefault()
     e.stopPropagation()

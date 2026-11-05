@@ -1,12 +1,12 @@
-import type * as React from 'react'
-import { useLayoutEffect } from 'react'
-import type { Account } from '../api'
-import { commanded, lookup, type Keymap, type Place } from '../../../server/keys.ts'
+import { useLayoutEffect, useRef } from 'react'
+import { commanded, lookup, type Place } from '../../../server/keys.ts'
 import { asCommand, composingKey, keyOf } from '../keys'
-import type { Overlay } from './shared'
+import { useData } from './data'
+import { useList } from './listing'
+import { useScreen } from './screen'
+import { useView } from './view'
 import { useCalendar } from './useCalendar'
 import { useCompose } from './useCompose'
-import { useMailList } from './useMailList'
 import { usePeople } from './usePeople'
 import { useTasks } from './useTasks'
 
@@ -17,12 +17,18 @@ const SETTLING = 600
 const CONTROLS = 'button, a[href], summary, [role="button"], [role="link"], [role="menuitem"], [role="checkbox"], [role="switch"], [role="radio"], [role="tab"]'
 
 /** Window-wide key handling: maps key presses (and sequences like G I) to shortcuts for the current place. */
-export function useKeyboard(scope: UseKeyboardScope) {
-  const {
-    sequence, calendarOpen, tasksOpen, openThread, keymap, besideList, composing, runShortcut, accounts, overlay,
-    calendar, tasks, setOverlay, tasksView, cycleInbox, calendarView, personThread, people, inContacts, checked,
-    setChecked, movedUnder
-  } = scope
+export function useKeyboard({ runShortcut, besideList, composing, cycleInbox, calendar, tasks, people }: UseKeyboardScope) {
+  const { openThread, checked, setChecked, movedUnder } = useList()
+  const { keymap, accounts } = useData()
+  const { overlay, setOverlay } = useScreen()
+  const { section } = useView()
+  const { calendarView } = calendar
+  const { tasksView } = tasks
+  const { personThread } = people
+  const calendarOpen = section === 'calendar'
+  const tasksOpen = section === 'tasks'
+  // The first key of a pending sequence (such as G) while the second is awaited.
+  const sequence = useRef<string | null>(null)
   // Layout effect, so the handler is replaced before paint and a key pressed as new mail appears acts on what is shown.
   useLayoutEffect(() => {
     function onKeyDown(e: KeyboardEvent) {
@@ -32,7 +38,7 @@ export function useKeyboard(scope: UseKeyboardScope) {
       // The second key of a sequence (I after G) completes it, whatever it is.
       const key = sequence.current ? `${sequence.current} ${pressed}` : pressed
       sequence.current = null
-      const place = calendarOpen ? 'calendar' : tasksOpen ? 'tasks' : openThread ? 'reading' : inContacts ? 'people' : 'list'
+      const place = calendarOpen ? 'calendar' : tasksOpen ? 'tasks' : openThread ? 'reading' : section === 'people' ? 'people' : 'list'
       const ctrl = asCommand(key)
       // With the list beside the conversation, the list's keys (X, ⇧J, ⌘A) also work, after the reading keys.
       const keyIn = (p: Place) => lookup(keymap, key, p) ?? (ctrl && lookup(keymap, ctrl, p))
@@ -115,26 +121,11 @@ export function useKeyboard(scope: UseKeyboardScope) {
 }
 
 export type UseKeyboardScope = {
-  sequence: React.RefObject<string | null>
-  calendarOpen: ReturnType<typeof useCalendar>['calendarOpen']
-  tasksOpen: ReturnType<typeof useTasks>['tasksOpen']
-  openThread: ReturnType<typeof useMailList>['openThread']
-  keymap: Keymap
+  runShortcut: (id: string) => boolean
   besideList: boolean
   composing: ReturnType<typeof useCompose>['composing']
-  runShortcut: (id: string) => boolean
-  accounts: Account[] | null
-  overlay: Overlay
-  calendar: ReturnType<typeof useCalendar>
-  tasks: ReturnType<typeof useTasks>
-  setOverlay: React.Dispatch<React.SetStateAction<Overlay>>
-  tasksView: ReturnType<typeof useTasks>['tasksView']
   cycleInbox: (delta: number) => boolean
-  calendarView: ReturnType<typeof useCalendar>['calendarView']
-  personThread: ReturnType<typeof usePeople>['personThread']
-  people: ReturnType<typeof usePeople>
-  inContacts: boolean
-  checked: ReturnType<typeof useMailList>['checked']
-  setChecked: ReturnType<typeof useMailList>['setChecked']
-  movedUnder: ReturnType<typeof useMailList>['movedUnder']
+  calendar: Pick<ReturnType<typeof useCalendar>, 'dialogs' | 'calendarView'>
+  tasks: Pick<ReturnType<typeof useTasks>, 'dialogs' | 'tasksView'>
+  people: Pick<ReturnType<typeof usePeople>, 'actContacts' | 'personThread' | 'personRow' | 'onPersonKey' | 'personOver' | 'setPersonOver'>
 }
