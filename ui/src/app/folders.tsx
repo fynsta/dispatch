@@ -7,6 +7,7 @@ import { t, tn } from '../i18n'
 import { shown } from '../keys'
 import { named, type Command } from '../components/Palette'
 import type { View } from '../mail/Sidebar'
+import type { Data } from './data'
 import { KIND_NAMES, type Shared, type Trash } from './shared'
 
 /** Asks for a folder name in the palette; ↵ takes the typed text. When `refused` returns a reason (see folderRefuses) it is shown instead and ↵ does nothing. */
@@ -35,12 +36,12 @@ const whatGoes = (account: Account, { messages }: FolderSize) =>
  */
 export function folderActions({
   accounts,
-  setSettings,
   notify,
   setOverlay,
   k,
   folders,
   refreshFolders,
+  refreshSettings,
   view,
   setView,
   show,
@@ -51,6 +52,7 @@ export function folderActions({
 }: Shared & {
   folders: Record<string, Folder[]>
   refreshFolders: () => Promise<Record<string, Folder[]>>
+  refreshSettings: Data['refreshSettings']
   view: View
   setView: (view: View) => void
   /** Shows a view; picking a view ends any search. */
@@ -60,6 +62,9 @@ export function folderActions({
   importInput: RefObject<HTMLInputElement | null>
   download: (url: string) => void
 }) {
+  /** The folders after one was renamed, moved or deleted, and the sidebar's order, which the server changed with them. */
+  const foldersChanged = () => Promise.all([refreshFolders(), refreshSettings('sidebar')])
+
   /** ⌘K → Folder color: palette of every account's own folders, then of the available colors. */
   function chooseFolderColor() {
     const commands = (accounts ?? []).flatMap((a) =>
@@ -128,7 +133,7 @@ export function folderActions({
   async function changeFolder(account: Account, folder: Folder, change: { name?: string; parent?: string | null }, done: string) {
     try {
       const { moved } = await call('POST /api/folders/rename', { accountId: account.id, path: folder.path, ...change })
-      await Promise.all([refreshFolders(), call('GET /api/settings').then((s) => setSettings((before) => ({ ...before, sidebar: s.sidebar })))])
+      await foldersChanged()
       const movedView = view.account === account.id && moved.find((m) => m.from === view.folder)
       if (movedView) setView({ account: account.id, folder: movedView.to })
       notify(done)
@@ -192,7 +197,7 @@ export function folderActions({
     try {
       const { deleted } = await call('POST /api/folders/delete', { accountId: account.id, path: folder.path })
       if (view.account === account.id && view.folder && deleted.includes(view.folder)) setView({ account: account.id })
-      await Promise.all([refreshFolders(), call('GET /api/settings').then((s) => setSettings((before) => ({ ...before, sidebar: s.sidebar })))])
+      await foldersChanged()
       notify(t('Deleted {folder}', { folder: folder.name }))
     } catch (e) {
       notify((e as Error).message)

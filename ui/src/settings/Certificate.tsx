@@ -1,6 +1,7 @@
 import { ShieldCheck } from 'lucide-react'
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useRef, useState, type FormEvent } from 'react'
 import { call, type Account, type Certificate, type KeychainIdentity } from '../api'
+import { useCalled } from '../useCalled'
 import { language, locale, phrase, t } from '../i18n'
 import { shown } from '../keys'
 import { mac } from '../platform'
@@ -26,18 +27,14 @@ export function CertificateSettings({ account, onChanged }: { account: Account; 
 
   // While there is no certificate, a Mac lists the Keychain's identities, those matching this address first.
   const hasNone = certificate === null
-  useEffect(() => {
-    if (!mac || !hasNone) return
-    call('GET /api/keychain/identities')
-      .then((found) => setIdentities([...(found?.identities ?? [])].sort((a, b) => Number(b.addresses.includes(account.email)) - Number(a.addresses.includes(account.email)))))
-      .catch(() => setIdentities([]))
-  }, [account.email, hasNone])
-
-  useEffect(() => {
-    call('GET /api/accounts/:id/smime', { id: account.id })
-      .then((c) => setCertificate(c?.addresses ? c : null))
-      .catch((e) => setError(e.message))
-  }, [account.id])
+  useCalled(
+    'GET /api/keychain/identities',
+    mac && hasNone ? [] : null,
+    [account.email, hasNone],
+    (found) => setIdentities([...(found?.identities ?? [])].sort((a, b) => Number(b.addresses.includes(account.email)) - Number(a.addresses.includes(account.email)))),
+    { failed: () => setIdentities([]) },
+  )
+  useCalled('GET /api/accounts/:id/smime', [{ id: account.id }], [account.id], (c) => setCertificate(c?.addresses ? c : null), { failed: (e) => setError(e.message) })
 
   async function run(work: () => Promise<void>) {
     setBusy(true)

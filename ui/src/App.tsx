@@ -43,7 +43,7 @@ import { ScreenProvider, useScreen, useShared } from './app/screen'
 import { sizeKey, type Trash, type Undo } from './app/shared'
 import { useView, ViewProvider } from './app/view'
 import { shortcut } from './app/shortcuts'
-import { useFound } from './app/useFound'
+import { plainWords, useFound } from './app/useFound'
 import { useHandoff } from './app/useHandoff'
 import { useOpenedOut } from './app/useOpenedOut'
 import { useRoom } from './app/useRoom'
@@ -208,8 +208,11 @@ function Main() {
   // When the list stays visible beside the person panel, the panel shows the people of the selected conversation;
   // a feed item has nobody to show.
   const listThread = !openThread && !elsewhere && !inContacts && !besideList && threads[index] && !isFeed(threads[index]) ? threads[index] : null
+  // What a search finds besides mail (not in feeds or People).
+  const searchedElsewhere = search && !leavingSearch && !inFeeds && !inContacts ? search : ''
   const people = usePeople({
     inContacts,
+    everyoneWanted: peopleOn && Boolean(plainWords(searchedElsewhere)),
     elsewhere,
     listThread,
     dayShown,
@@ -603,19 +606,19 @@ function Main() {
   const outboxOps = outboxActions({ ...shared, outbox, scheduled, refreshOutbox, refreshScheduled, editScheduled, reload: () => load('merge') })
 
   // Creating, changing and deleting the user's folders and feeds from ⌘K and the sidebar menus.
-  const folderOps = folderActions({ ...shared, folders, refreshFolders, view, setView, show, load, importFolder, importInput, download })
+  const folderOps = folderActions({ ...shared, folders, refreshFolders, refreshSettings: data.refreshSettings, view, setView, show, load, importFolder, importInput, download })
   const feedOps = feedActions({ ...shared, folders, refreshFolders, refreshUnread, sidebar, saveSidebar, view, setView, show, load, bodies })
 
   useKeyboard({ runShortcut, besideList, composing, cycleInbox, calendar, tasks, people })
 
-  // Search results besides mail (not in feeds).
   const found = useFound({
-    searched: search && !leavingSearch && !inFeeds && !inContacts ? search : '',
+    searched: searchedElsewhere,
     calendarOn: calendar.calendarOn,
     calendarVersion: calendar.calendarVersion,
     tasksOn: tasks.tasksOn,
     tasks: tasks.taskData?.tasks,
     peopleOn,
+    everyone: people.everyone,
   })
 
   const folderOfView = view.folder ? folders[view.account ?? '']?.find((f) => f.path === view.folder) : undefined

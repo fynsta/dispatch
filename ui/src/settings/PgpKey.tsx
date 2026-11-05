@@ -1,6 +1,7 @@
 import { KeyRound } from 'lucide-react'
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useRef, useState, type FormEvent } from 'react'
 import { call, type Account, type PgpKey } from '../api'
+import { useCalled } from '../useCalled'
 import { language, locale, t } from '../i18n'
 import { Switch } from '../components/Controls'
 
@@ -26,11 +27,7 @@ export function PgpSettings({ account, onChanged }: { account: Account; onChange
   const [busy, setBusy] = useState(false)
   const file = useRef<HTMLInputElement>(null)
 
-  useEffect(() => {
-    call('GET /api/accounts/:id/pgp', { id: account.id })
-      .then((k) => setKey(k?.fingerprint ? k : null))
-      .catch((e) => setError(e.message))
-  }, [account.id])
+  useCalled('GET /api/accounts/:id/pgp', [{ id: account.id }], [account.id], (k) => setKey(k?.fingerprint ? k : null), { failed: (e) => setError(e.message) })
 
   async function run(work: () => Promise<void>) {
     setBusy(true)

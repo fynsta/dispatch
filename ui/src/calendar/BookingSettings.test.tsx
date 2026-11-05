@@ -1,8 +1,14 @@
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { BookingSettings } from './BookingSettings'
+import type { CalendarInfo } from '../api'
 
 const HOURS = { 1: [['09:00', '17:00']] }
+const CALENDARS = [
+  { id: 'work', name: 'Work', source: 'a', hidden: false },
+  { id: 'side', name: 'Side project', source: 'a', hidden: false },
+  { id: 'holidays', name: 'Holidays', source: 'a', hidden: true },
+] as CalendarInfo[]
 let saved: unknown[]
 beforeEach(() => {
   saved = []
@@ -20,12 +26,7 @@ beforeEach(() => {
           url: 'https://book.example.com/book/fynn-abc234',
           main: {},
         })
-      if (path === 'calendars' || path === 'calendars/writable')
-        return json([
-          { id: 'work', name: 'Work', source: 'a', hidden: false },
-          { id: 'side', name: 'Side project', source: 'a', hidden: false },
-          { id: 'holidays', name: 'Holidays', source: 'a', hidden: true },
-        ])
+      if (path === 'calendars/writable') return json(CALENDARS)
       return new Response('{}', { status: 404 })
     }),
   )
@@ -36,7 +37,7 @@ const settle = () => act(async () => {})
 
 describe('Busy in', () => {
   it('counts the calendars shown, and keeps only what differs, so one added later follows the default', async () => {
-    render(<BookingSettings onCopy={() => {}} />)
+    render(<BookingSettings calendars={CALENDARS} onCopy={() => {}} />)
     await settle()
     await settle()
     const box = (name: string) => screen.getByRole('switch', { name }) as HTMLInputElement

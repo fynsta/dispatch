@@ -60,6 +60,7 @@ const fromDirectory = (p: DirectoryPerson): Correspondent => ({
  */
 export function usePeople({
   inContacts,
+  everyoneWanted,
   elsewhere,
   listThread,
   dayShown,
@@ -74,6 +75,8 @@ export function usePeople({
   trust,
 }: {
   inContacts: boolean
+  /** Whether a mail search wants everyone, to find people beside its mail. */
+  everyoneWanted: boolean
   elsewhere: boolean
   listThread: Thread | null
   dayShown: Date | null
@@ -98,7 +101,7 @@ export function usePeople({
   }
   /** Reloads the list, keeping the pages below the newest. */
   const reload = () => latestLoad.current('merge')
-  const { accounts, settings, setSettings, saveSettings, notify, ownAddresses, isOwn, desktop, bodies } = useData()
+  const { accounts, settings, setSettings, saveSettings, refreshSettings, notify, ownAddresses, isOwn, desktop, bodies } = useData()
   const { setOverlay, remember } = useScreen()
   /** The account IDs as one string, which changes when accounts are added or removed; null until loaded. */
   const accountIds = accounts?.map((a) => a.id).join(' ') ?? null
@@ -147,7 +150,9 @@ export function usePeople({
     setContactIndex(0)
   }, [inContacts, accountIds])
   const listing = inContacts && accountIds ? ([] as []) : null
-  useCalled('GET /api/people', listing, [inContacts, accountIds], setContacts, { failed: (e) => notify(e.message) })
+  useCalled('GET /api/people', listing ?? (everyoneWanted && accountIds ? [] : null), [inContacts, everyoneWanted, accountIds], setContacts, {
+    failed: (e) => (inContacts ? notify(e.message) : setContacts([])),
+  })
   useCalled('GET /api/groups', listing, [inContacts, accountIds], setGroups, { failed: () => setGroups([]) })
 
   // Filtering People also queries the directories once typing pauses; entries People doesn't already list are appended.
@@ -245,12 +250,7 @@ export function usePeople({
 
   // Number of people saved more than once; People offers to merge them above its list.
   const [duplicates, setDuplicates] = useState(0)
-  useEffect(() => {
-    if (inContacts)
-      call('GET /api/contacts/duplicates')
-        .then((groups) => setDuplicates(groups.length))
-        .catch(() => {})
-  }, [inContacts, askedAgain])
+  useCalled('GET /api/contacts/duplicates', inContacts ? [] : null, [inContacts, askedAgain], (groups) => setDuplicates(groups.length))
 
   function savePerson(changes: NonNullable<Settings['person']>) {
     const next = { ...settings.person, ...changes }
@@ -529,10 +529,7 @@ export function usePeople({
     }
   }
 
-  async function refreshBlocked() {
-    const { blocked } = await call('GET /api/settings')
-    setSettings((s) => ({ ...s, blocked }))
-  }
+  const refreshBlocked = () => refreshSettings('blocked')
 
   /** Blocks someone: a filter in every account sends their future mail to Spam, and their existing mail moves there now. Z undoes both. */
   async function blockPerson(address: string, name: string) {

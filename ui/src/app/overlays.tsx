@@ -267,6 +267,7 @@ function settingsOverlay(scope: AppOverlaysScope) {
           {overlay.section === 'calendars' && (
             <CalendarSettings
               accounts={accounts}
+              calendars={calendar.calendarVersion ? calendar.calendars : null}
               zone={settings.calendarZone}
               onZone={(calendarZone) => saveSettings({ calendarZone })}
               doneHidden={tasks.doneHidden}
@@ -274,7 +275,7 @@ function settingsOverlay(scope: AppOverlaysScope) {
               declinedHidden={calendar.declinedHidden}
               onDeclinedHidden={(calendarDeclinedHidden) => saveSettings({ calendarDeclinedHidden })}
               onSubscribe={() => setOverlay({ name: 'subscribe-calendar' })}
-              onChanged={() => (calendar.refreshCalendars(), refreshAccounts())}
+              onChanged={() => Promise.all([calendar.refreshCalendars(), refreshAccounts()])}
             />
           )}
           {overlay.section === 'address-books' && (
@@ -338,7 +339,7 @@ function settingsOverlay(scope: AppOverlaysScope) {
               onImported={(shown) => (setSettings(shown), refreshAccounts(), refreshTemplates())}
             />
           )}
-          {overlay.section === 'booking' && <BookingSettings onCopy={booking.copyBookingLink} />}
+          {overlay.section === 'booking' && <BookingSettings calendars={calendar.calendars} onCopy={booking.copyBookingLink} />}
           {overlay.section === 'server' && <ServerSettings />}
           {overlay.section === 'ai' && <AiSettings state={settings.ai ?? OFF} accounts={accounts} onChange={(ai) => setSettings((s) => ({ ...s, ai }))} onTour={settings.toursTaken?.includes('ai') ? undefined : () => (setOverlay(null), setTouring('ai'))} />}
         </SettingsWindow>

@@ -2,6 +2,7 @@ import { Copy, Plus, RotateCw, Trash2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { call, type BookingChanges, type BookingState, type CalendarInfo } from '../api'
 import { locale, t, tn } from '../i18n'
+import { useCalled } from '../useCalled'
 import { Choice, Hint, Switch } from '../components/Controls'
 
 /**
@@ -9,9 +10,8 @@ import { Choice, Hint, Switch } from '../components/Controls'
  * the booking link, bookable hours and lengths, which calendars count as busy, the calendar bookings go into, and the
  * page text. Every change is saved and sent to the server immediately.
  */
-export function BookingSettings({ onCopy }: { onCopy: (url: string) => void }) {
+export function BookingSettings({ calendars, onCopy }: { calendars: CalendarInfo[]; onCopy: (url: string) => void }) {
   const [state, setState] = useState<BookingState | null>(null)
-  const [calendars, setCalendars] = useState<CalendarInfo[]>([])
   const [writable, setWritable] = useState<CalendarInfo[]>([])
   const [error, setError] = useState<string | null>(null)
   const [renewing, setRenewing] = useState(false)
@@ -21,11 +21,8 @@ export function BookingSettings({ onCopy }: { onCopy: (url: string) => void }) {
     call('GET /api/booking')
       .then(setState)
       .catch((e) => setError(e.message))
-  useEffect(() => {
-    reload()
-    call('GET /api/calendars').then(setCalendars).catch(() => {})
-    call('GET /api/calendars/writable').then(setWritable).catch(() => {})
-  }, [])
+  useEffect(() => void reload(), [])
+  useCalled('GET /api/calendars/writable', [], [], setWritable)
 
   if (!state) return <div className="booking-settings">{error ? <p className="setting-warning">{error}</p> : <span className="spinner" />}</div>
   if (!state.available)

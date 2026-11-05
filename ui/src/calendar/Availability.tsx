@@ -1,6 +1,7 @@
 import { CalendarClock } from 'lucide-react'
 import { useEffect, useMemo, useState, type KeyboardEvent } from 'react'
 import { call, type BookingLink, type CalendarInfo, type FreeTimes } from '../api'
+import { useCalled } from '../useCalled'
 import { lengthText } from './BookingSettings'
 import { locale, t } from '../i18n'
 import { clock } from '../times'
@@ -55,13 +56,8 @@ export function Availability({
       })
       .catch((e) => setError(e.message))
   }, [])
-  useEffect(() => {
-    if (!lengths) return
-    setTimes(null)
-    call('GET /api/booking/free', { length: String(length), calendar: calendar ?? undefined })
-      .then(setTimes)
-      .catch((e) => setError(e.message))
-  }, [length, lengths, calendar])
+  useEffect(() => setTimes(null), [length, lengths, calendar])
+  useCalled('GET /api/booking/free', lengths ? [{ length: String(length), calendar: calendar ?? undefined }] : null, [length, lengths, calendar], setTimes, { failed: (e) => setError(e.message) })
 
   const days = useMemo(() => {
     const today = new Date()

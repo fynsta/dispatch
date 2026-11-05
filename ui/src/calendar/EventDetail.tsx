@@ -1,6 +1,6 @@
 import { AlignLeft, Cake, Copy, Mail, MapPin, Paperclip, Pencil, Repeat, Trash2, UserRound, Users, Video, X } from 'lucide-react'
 import { turns } from '../../../server/contacts/details.ts'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { call, type Booking, type CalendarEvent, type TaskMail } from '../api'
 import { useCalled } from '../useCalled'
 import { eventStyle, meetingName, msOf, repeatText, whenOf, type Occurrence } from './calendar'
@@ -246,11 +246,7 @@ export function EventMenu({
   onClose: () => void
 }) {
   const [event, setEvent] = useState<CalendarEvent | null>(null)
-  useEffect(() => {
-    call('GET /api/event', { id: occurrence.id })
-      .then(setEvent)
-      .catch(onClose)
-  }, [occurrence.id])
+  useCalled('GET /api/event', [{ id: occurrence.id }], [occurrence.id], setEvent, { failed: onClose })
   if (!event) return null
   const items = [
     {

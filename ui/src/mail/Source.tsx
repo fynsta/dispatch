@@ -1,6 +1,7 @@
 import { Copy } from 'lucide-react'
-import { useEffect, useState } from 'react'
-import { call, type Summary } from '../api'
+import { useState } from 'react'
+import { type Summary } from '../api'
+import { useCalled } from '../useCalled'
 import { Dialog } from '../components/Dialog'
 import { t } from '../i18n'
 
@@ -13,11 +14,7 @@ export function Source({ summary, onClose }: { summary: Summary; onClose: () => 
   const [error, setError] = useState('')
   const [copied, setCopied] = useState(false)
 
-  useEffect(() => {
-    call('GET /api/source', { account: summary.accountId, folder: summary.folder, uid: String(summary.uid) })
-      .then((r) => setText(r.source))
-      .catch((e) => setError(e.message))
-  }, [summary.id])
+  useCalled('GET /api/source', [{ account: summary.accountId, folder: summary.folder, uid: String(summary.uid) }], [summary.id], (r) => setText(r.source), { failed: (e) => setError(e.message) })
 
   function copy() {
     if (text === null) return

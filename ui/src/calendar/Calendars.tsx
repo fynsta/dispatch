@@ -1,5 +1,5 @@
 import { CalendarDays, CircleAlert, Plus, RotateCw, Trash2 } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { calendarColor } from '../../../server/colors.ts'
 import { accountName, call, type Account, type CalendarInfo } from '../api'
 import { AllowAccess } from '../settings/Access'
@@ -42,6 +42,7 @@ export const colorOf = (calendar: CalendarInfo | undefined, accounts: Account[] 
  */
 export function CalendarSettings({
   accounts,
+  calendars,
   doneHidden = true,
   onDoneHidden,
   declinedHidden = true,
@@ -52,6 +53,8 @@ export function CalendarSettings({
   onChanged,
 }: {
   accounts: Account[]
+  /** Null until they are first fetched. */
+  calendars: CalendarInfo[] | null
   /** Second time zone shown beside the week's hours; '' for none. */
   zone?: string
   onZone: (zone: string) => void
@@ -62,9 +65,9 @@ export function CalendarSettings({
   declinedHidden?: boolean
   onDeclinedHidden?: (hidden: boolean) => void
   onSubscribe: () => void
-  onChanged: () => void
+  /** Refetches the calendars and accounts after a change. */
+  onChanged: () => Promise<unknown>
 }) {
-  const [calendars, setCalendars] = useState<CalendarInfo[] | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState<string | null>(null)
   const [confirming, setConfirming] = useState<string | null>(null)
@@ -74,21 +77,12 @@ export function CalendarSettings({
   const [needsAccess, setNeedsAccess] = useState<string | null>(null)
   const [shown, setShown] = useState(accounts)
 
-  const reload = () =>
-    call('GET /api/calendars')
-      .then(setCalendars)
-      .catch((e) => setError(e.message))
-  useEffect(() => {
-    reload()
-  }, [])
-
   async function run(id: string, work: () => Promise<unknown>) {
     setBusy(id)
     setError(null)
     try {
       await work()
-      await reload()
-      onChanged()
+      await onChanged()
     } catch (e) {
       setError((e as Error).message)
     } finally {

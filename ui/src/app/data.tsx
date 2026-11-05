@@ -67,6 +67,8 @@ export type Data = Counts & {
   settingsLoaded: boolean
   setSettings: Dispatch<SetStateAction<Settings>>
   saveSettings: (changes: Partial<Settings>) => void
+  /** Takes the server's `keys` of the settings, which it changes itself (blocking, renaming a folder, Gmail's signatures). */
+  refreshSettings: (...keys: (keyof Settings)[]) => Promise<void>
   keymap: Keymap
   /** A shortcut's first key, for hints. */
   k: (id: string) => string
@@ -153,10 +155,17 @@ export function DataProvider({ children }: { children: ReactNode }) {
   const ownAddresses = [...new Set([...(accounts ?? []).map((a) => a.email), ...Object.values(identities).flat().map((i) => i.email)].map((a) => a.toLowerCase()))]
   const isOwn = (p: Person) => ownAddresses.includes(p.address?.toLowerCase() ?? '')
 
-  const saveSettings = (changes: Partial<Settings>) => {
-    setSettings((s) => ({ ...s, ...changes }))
-    call('POST /api/settings', changes).catch((e) => notify(e.message))
-  }
+  const saveSettings = useCallback(
+    (changes: Partial<Settings>) => {
+      setSettings((s) => ({ ...s, ...changes }))
+      call('POST /api/settings', changes).catch((e) => notify(e.message))
+    },
+    [notify],
+  )
+  const refreshSettings = useCallback(async (...keys: (keyof Settings)[]) => {
+    const fresh = await call('GET /api/settings')
+    setSettings((before) => ({ ...before, ...Object.fromEntries(keys.map((key) => [key, fresh[key]])) }))
+  }, [])
 
   const refreshFolders = useCallback(async () => {
     const result = await call('GET /api/folders')
@@ -202,12 +211,10 @@ export function DataProvider({ children }: { children: ReactNode }) {
     call('GET /api/identities')
       .then(async (found) => {
         setIdentities(found)
-        if (!hasGoogle.current) return
-        const { signatures } = await call('GET /api/settings')
-        setSettings((before) => ({ ...before, signatures }))
+        if (hasGoogle.current) await refreshSettings('signatures')
       })
       .catch(() => {})
-  }, [])
+  }, [refreshSettings])
 
   const refreshScheduled = useCallback(() => {
     call('GET /api/scheduled')
@@ -269,7 +276,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
 
   const data: Data = {
     accounts, setAccounts, refreshAccounts, folders, foldersLoaded, refreshFolders, nameOf, roleOf, folderLabelOf, isOwn, ownAddresses,
-    bodies, settings, settingsLoaded, setSettings, saveSettings, keymap, k, desktop, setDesktop, identities, refreshIdentities,
+    bodies, settings, settingsLoaded, setSettings, saveSettings, refreshSettings, keymap, k, desktop, setDesktop, identities, refreshIdentities,
     unread, feedUnread, draftCounts, draftReplies, splitUnread, sharedUnread, refreshUnread, countUnread, setDraftCounts, setDraftReplies,
     scheduled, keptDrafts, reminders, refreshScheduled, outbox, refreshOutbox, muted, refreshMuted, toast, setToast, notify,
   }
