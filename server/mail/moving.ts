@@ -17,7 +17,6 @@ const steps: ((left: Left) => void)[] = []
 
 export const onMoved = (step: (left: Left) => void) => void steps.push(step)
 
-/** Whether a move takes mail to the inbox. */
 export const intoInbox = (to: To) => to.role === 'inbox' || to.path?.toUpperCase() === 'INBOX'
 
 /** Moves messages of one folder like outbox.move, then does what follows a move; returns how to undo it. */
