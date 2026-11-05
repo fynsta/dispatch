@@ -37,19 +37,25 @@ export type Call = { method?: string; params?: Record<string, unknown>; body?: a
 /** A refusal from Google or Graph: its `status`, Graph's error `code`, and Google's `reasons`. */
 export type Refusal = Error & { status: number; code?: string; reasons?: string[] }
 
-/**
- * Requests `url` with `token`, giving up after 30 seconds, and reads the JSON answer. A DELETE of something already gone
- * (404, 410) counts as done.
- */
-async function answerOf(name: string, url: string, token: string, { method = 'GET', params, body, headers, absent = [] }: Call) {
+/** Bytes sent or answered, such as a picture. */
+export type Bytes = { type: string; data: Buffer }
+
+/** Requests `url` with `token`, giving up after 30 seconds, sending `sent` as the body. */
+function request(name: string, url: string, token: string, { method = 'GET', params, headers }: Call, sent?: { type: string; data: string | Buffer }) {
   const target = new URL(url)
   for (const [key, value] of Object.entries(params ?? {})) if (value != null) target.searchParams.set(key, String(value))
-  const response = await fetch(target.href, {
+  return fetch(target.href, {
     method,
-    headers: { authorization: `Bearer ${token}`, ...(body && { 'content-type': 'application/json' }), ...headers },
-    body: body && JSON.stringify(body),
+    headers: { authorization: `Bearer ${token}`, ...(sent && { 'content-type': sent.type }), ...headers },
+    body: sent?.data as BodyInit | undefined,
     signal: AbortSignal.timeout(TIMEOUT),
   }).catch(notReached(name))
+}
+
+/** Requests `url` with `token` and reads the JSON answer. A DELETE of something already gone (404, 410) counts as done. */
+async function answerOf(name: string, url: string, token: string, call: Call) {
+  const { method = 'GET', body, absent = [] } = call
+  const response = await request(name, url, token, call, body && { type: 'application/json', data: JSON.stringify(body) })
   const { status } = response
   if (absent.includes(status)) return { ok: true, status, answer: undefined }
   const answer = status === 202 || status === 204 ? {} : await response.json().catch(() => ({}))
@@ -104,12 +110,30 @@ export const graphToken = (account: Asker, scope?: string, refused?: () => Error
  * until the account has consented to the scope, and on a 401 or 403 throws `forbidden` with Graph's message (`refused()`
  * unless given).
  */
-export async function askGraph(account: Asker, url: string, { scope, refused, forbidden = refused, ...call }: Call & { scope?: string; refused?: () => Error; forbidden?: (said?: string) => Error } = {}): Promise<any> {
-  const { ok, status, answer } = await answerOf('Microsoft', url.startsWith('http') ? url : `${GRAPH}${url}`, await graphToken(account, scope, refused), call)
+export async function askGraph(account: Asker, url: string, { scope, refused, forbidden = refused, ...call }: Call & GraphAccess = {}): Promise<any> {
+  const { ok, status, answer } = await answerOf('Microsoft', graphUrl(url), await graphToken(account, scope, refused), call)
   if (ok) return answer
-  if ((status === 401 || status === 403) && forbidden) throw forbidden(answer.error?.message)
-  throw refusal('Microsoft', status, answer, { code: answer.error?.code })
+  throw graphRefusal(status, answer, forbidden)
 }
+
+/**
+ * Asks Graph at `url` as askGraph does, sending `bytes` as the body when given, and returns the answer's bytes, such as a
+ * picture; undefined for a status in `absent`.
+ */
+export async function graphBytes(account: Asker, url: string, { scope, refused, forbidden = refused, bytes, absent = [], ...call }: Omit<Call, 'body'> & GraphAccess & { bytes?: Bytes } = {}): Promise<Bytes | undefined> {
+  const response = await request('Microsoft', graphUrl(url), await graphToken(account, scope, refused), call, bytes)
+  if (absent.includes(response.status)) return
+  if (!response.ok) throw graphRefusal(response.status, await response.json().catch(() => ({})), forbidden)
+  return { type: response.headers.get('content-type') ?? 'application/octet-stream', data: Buffer.from(await response.arrayBuffer()) }
+}
+
+/** The token Graph is asked with, and the errors for an account that hasn't allowed it (see askGraph). */
+type GraphAccess = { scope?: string; refused?: () => Error; forbidden?: (said?: string) => Error }
+
+const graphUrl = (url: string) => (url.startsWith('http') ? url : `${GRAPH}${url}`)
+
+const graphRefusal = (status: number, answer: any, forbidden?: (said?: string) => Error) =>
+  (status === 401 || status === 403) && forbidden ? forbidden(answer.error?.message) : refusal('Microsoft', status, answer, { code: answer.error?.code })
 
 /** All pages of a Graph listing from `first`, each fetched with `page(url)`, up to `most` pages: their items, and the delta link the last page returns. */
 export async function graphPages(page: (url: string) => Promise<any>, first: string, most = Infinity) {
