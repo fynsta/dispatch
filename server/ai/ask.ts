@@ -1,6 +1,6 @@
 import { tidied } from './said.ts'
 import { own } from '../mail/own.ts'
-import { languagesOf } from '../mail/languages.ts'
+import { languagesOf } from '../languages.ts'
 import type { Person, Summary } from '../api/mail.js'
 import type { Occurrence } from '../api/calendar.js'
 

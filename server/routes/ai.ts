@@ -25,7 +25,7 @@ import { keyOf, suggestingTasks, summarizing, tasksIn, textOf } from '../ai/summ
 import { TRANSLATE_LIMIT, translating } from '../ai/translate.ts'
 import * as appleTranslation from '../translation/apple.ts'
 import { translatorOf } from '../translation/translators.ts'
-import { writtenIn } from '../mail/languages.ts'
+import { writtenIn } from '../languages.ts'
 import { writing } from '../ai/write.ts'
 import { t } from '../words.ts'
 import { failsWith, linesOf, type Context } from './shared.ts'

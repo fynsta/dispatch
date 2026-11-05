@@ -4,20 +4,10 @@
 // database; a message no longer cached contributes nothing.
 import { gunzipSync } from 'node:zlib'
 import { database } from './cacheDb.ts'
-import type { Flight, Hotel } from '../api/mail.js'
 import type { TaskMail } from '../api/tasks.js'
-
-/** Flight data in a message: flights booked, flights cancelled (number, plus departure day if given), booking codes, and flights mentioned by number only. */
-export type Said = { booked: Flight[]; cancelled: { airline: string; number: string; departs: string | null }[]; codes: string[]; named: string[] }
-
-/** Stay data in a message: stays booked and cancelled. */
-export type SaidOfStays = { booked: Hotel[]; cancelled: Hotel[] }
-
-/**
- * The meeting an invitation (or its cancellation) sets: the meeting by UID and occurrence, the organizer's number for
- * this version (SEQUENCE), its time and place, and whether it is called off.
- */
-export type SaidOfInvite = { meeting: string; sequence: number; start: string; end: string | null; location: string; cancelled: boolean }
+import type { Said } from '../bookings/flightChanges.ts'
+import type { SaidOfStays } from '../bookings/stayChanges.ts'
+import type { SaidOfInvite } from '../calendar/inviteChanges.ts'
 
 /** Another message's data plus a link to it (`mail`), its sender address and its send time. */
 export type Besides<S = Said> = S & { mail: TaskMail; address: string; sent: string }

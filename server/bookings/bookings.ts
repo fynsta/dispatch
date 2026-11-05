@@ -1,6 +1,6 @@
 import { fold } from '../fold.ts'
 import { BEFORE, DAY_MS, datesIn, linesOf, timesOn } from './text.ts'
-import { languagesOf, wordsFor } from '../mail/languages.ts'
+import { languagesOf, wordsFor } from '../languages.ts'
 import { first, itemsOf, type Item } from '../mail/markup.ts'
 import type { BookedEvent } from '../api/mail.js'
 import type { Occurrence } from '../api/calendar.js'

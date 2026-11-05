@@ -1,7 +1,7 @@
 import type { Person } from '../api/mail.js'
-import { wordsFor } from './languages.ts'
+import { wordsFor } from '../languages.ts'
 import { QUOTES, TO_THE_END, forwardSubject, forwardedStart, outlookHeader, quoteIn } from './quoting.ts'
-import { VOCABULARY } from './vocabulary.ts'
+import { VOCABULARY } from '../vocabulary.ts'
 
 /*
  * Finds the mail a forward passes on, by the header the sender's app writes above it ("Forwarded message", then From,

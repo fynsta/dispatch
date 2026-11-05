@@ -1,6 +1,6 @@
 import { between, event } from '../calendar/calendars.ts'
 import { msOf } from '../calendar/copy.ts'
-import { languagesOf, patternsFor } from '../mail/languages.ts'
+import { languagesOf, patternsFor } from '../languages.ts'
 import { sameName } from './bookings.ts'
 import { matchesStay } from './hotels.ts'
 import type { Occurrence } from '../api/calendar.js'
@@ -48,7 +48,7 @@ export function stayEvents(from: number, to: number, stays: Parameters<typeof ma
   })
 }
 
-// Vocabulary feature that holds the title patterns Gmail uses for each booking kind (see mail/languages.ts).
+// Vocabulary feature that holds the title patterns Gmail uses for each booking kind (see languages.ts).
 const TITLES: Record<string, string> = { trains: 'trainTo', restaurants: 'reservationAt', appointments: 'appointmentWith' }
 
 /**

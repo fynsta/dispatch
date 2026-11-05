@@ -1,6 +1,12 @@
 import { invitesBesides, keepInvite } from '../mail/cacheBookings.ts'
-import type { Besides, SaidOfInvite } from '../mail/cacheBookings.ts'
+import type { Besides } from '../mail/cacheBookings.ts'
 import type { Invite } from '../api/calendar.js'
+
+/**
+ * The meeting an invitation (or its cancellation) sets: the meeting by UID and occurrence, the organizer's number for
+ * this version (SEQUENCE), its time and place, and whether it is called off.
+ */
+export type SaidOfInvite = { meeting: string; sequence: number; start: string; end: string | null; location: string; cancelled: boolean }
 
 /*
  * What became of the meeting an invitation sets, from the account's other mail about it: the update or cancellation

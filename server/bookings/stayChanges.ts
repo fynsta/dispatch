@@ -1,10 +1,13 @@
 import { keepStays, staysBesides, unreadStays } from '../mail/cacheBookings.ts'
-import type { Besides, SaidOfStays } from '../mail/cacheBookings.ts'
+import type { Besides } from '../mail/cacheBookings.ts'
 import { domainOf } from '../mail/addresses.ts'
 import { related } from '../trust/domains.ts'
 import { sameName } from './bookings.ts'
 import { staysIn } from './hotels.ts'
 import type { Hotel } from '../api/mail.js'
+
+/** Stay data in a message: stays booked and cancelled. */
+export type SaidOfStays = { booked: Hotel[]; cancelled: Hotel[] }
 
 /*
  * Tracks what became of the stays a message books, based on later mail about the same booking: currently only that

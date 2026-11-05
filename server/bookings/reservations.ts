@@ -1,6 +1,6 @@
 import { A_PHONE, A_REFERENCE, bookingsIn, linked, sameName, short, startsAt, valueAfter, whenIn, type BookingEvent, type EventsFor, type Mail } from './bookings.ts'
 import { addressOf, first, wall, type Item } from '../mail/markup.ts'
-import { patternsFor, wordsFor } from '../mail/languages.ts'
+import { patternsFor, wordsFor } from '../languages.ts'
 import type { Appointment, Restaurant, Ticket } from '../api/mail.js'
 
 /*

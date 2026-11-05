@@ -1,5 +1,5 @@
 import { flightsBesides, keepFlights, keptFlights, unreadAbout } from '../mail/cacheBookings.ts'
-import type { Besides, Said } from '../mail/cacheBookings.ts'
+import type { Besides } from '../mail/cacheBookings.ts'
 import { domainOf } from '../mail/addresses.ts'
 import { related } from '../trust/domains.ts'
 import { cancelledIn, flightsOf, referenceIn } from './flights.ts'
@@ -7,6 +7,10 @@ import { numbersIn, tripIn } from './itineraries.ts'
 import type { TaskMail } from '../api/tasks.js'
 import type { Flight } from '../api/mail.js'
 import type { Mail } from './bookings.ts'
+import { DAY_MS } from './text.ts'
+
+/** Flight data in a message: flights booked, flights cancelled (number, plus departure day if given), booking codes, and flights mentioned by number only. */
+export type Said = { booked: Flight[]; cancelled: { airline: string; number: string; departs: string | null }[]; codes: string[]; named: string[] }
 
 type Change = NonNullable<Flight['change']>
 type Was = NonNullable<Flight['was']>
@@ -21,8 +25,6 @@ type Was = NonNullable<Flight['was']>
  * mail from one sender names the flight with the other's code (Booking.com's mail gives the code of the airline booking
  * it made through Gotogate, whose mail uses that code).
  */
-
-const DAY_MS = 86_400_000
 // How many days an airline moves a flight at most and keeps its number and route, as TAP does by two.
 const MOVED_DAYS = 3
 // Maximum rounds of searching for other mail; a flight that gets a new number is searched again by that number.

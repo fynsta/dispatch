@@ -1,6 +1,6 @@
 import { documentOf } from '../mail/format.ts'
-import { languagesOf, patternsFor } from '../mail/languages.ts'
-import { monthKey, monthsFor } from '../mail/dates.ts'
+import { languagesOf, patternsFor } from '../languages.ts'
+import { monthKey, monthsFor } from '../dates.ts'
 import type { Mail } from './bookings.ts'
 
 /*

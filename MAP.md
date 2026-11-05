@@ -53,8 +53,7 @@ Server and UI have a folder per area, under `server/` and `ui/src/`:
   that booked an event, which the event shows as `MailCard` (`ui/src/components/`), as a task shows its mail; which
   message booked which event is kept once found, in `calendar/links.ts`, with a stay's times to check in and out, which
   the views draw as well (`withStayTimes` in `ui/src/calendar/calendar.ts`).
-  `languages.ts` detects the mail's languages, and the one a message is written in for the reader to offer it translated,
-  and selects the fallback patterns in `vocabulary.ts`; `dates.ts` supplies locale month names. `quoting.ts` shares quote
+  `quoting.ts` shares quote
   boundaries between the reader, drafts and AI, and `own.ts` gives what a message says itself, without its quote; `forwarded.ts` finds the mail a forward passes on and its header, which the reader shows as a card (`ui/src/mail/forwards.tsx`); `mime.ts` reads raw headers and parts, for import,
   lists and signing alike; `addresses.ts` what an
   address is and what it says (its domain, no-reply, free mail), for the server and every field in the window that takes
@@ -149,7 +148,9 @@ The rest of the top of `server/`, by what it is for:
   (`translators.ts`, shared with the window); `handoff.ts` (Handoff), `spotlight.ts` (mail in Spotlight), `shortcuts.ts` (what Shortcuts actions
   read), `reminding.ts` (events' reminders), `notifications.ts` and `notified.ts` (which mail notifies, and taking
   those notifications back), `tones.ts` (their sounds, made by `scripts/tones.mjs` into `ui/public/sounds`), `updates.ts` (updating on Windows and Linux), `report.ts` (Report a Bug).
-- What every area uses: `words.ts` (the server's own text, with `system.ts` for "this Mac"), `colors.ts` (the colors
+- What every area uses: `words.ts` (the server's own text, with `system.ts` for "this Mac"), `languages.ts` (which
+  languages a text is in, the one a message is written in for the reader to offer it translated, and the patterns for
+  them in `vocabulary.ts`, with month names in `dates.ts`, which mail, bookings, trust, feeds and AI read with), `colors.ts` (the colors
   of accounts, calendars, task lists and people, and people's initials, for the window and notifications' icons), `dav.ts` (WebDAV for
   CalDAV and CardDAV, and their sync-collection), `reach.ts` (which accounts' servers can't be reached now), `refusal.ts` (an error a route answers with its status), `public-only.ts` (addresses from mail or a site reach only the internet), `settings-file.ts`
   (settings exported to another Mac), `stalls.ts` (what held the main process up), `log.ts`.

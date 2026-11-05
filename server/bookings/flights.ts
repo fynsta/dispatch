@@ -4,7 +4,7 @@ import { airlines, airports, flightsNamed, fromText, numbersIn } from './itinera
 import { BEFORE, DAY_MS, linesOf } from './text.ts'
 import { first, itemsOf, wall, type Item } from '../mail/markup.ts'
 import { fromPass } from './passes.ts'
-import { languagesOf, patternsFor, wordsFor } from '../mail/languages.ts'
+import { languagesOf, patternsFor, wordsFor } from '../languages.ts'
 import type { Flight } from '../api/mail.js'
 
 /*

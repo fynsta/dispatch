@@ -1,6 +1,6 @@
 import * as flightData from './data/flight-data.js'
 import { nextDay, sentOf, type Mail } from './bookings.ts'
-import { languagesOf, patternsFor, wordsFor } from '../mail/languages.ts'
+import { languagesOf, patternsFor, wordsFor } from '../languages.ts'
 import { datesIn, laidOutLines, linesIn, linesOf, timesOn, type Day } from './text.ts'
 
 export type Airport = [ name: string, city: string, country: string, timeZone: string, size: number, served: number, also: string ]
