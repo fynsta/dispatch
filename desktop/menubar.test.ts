@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 
 vi.mock('electron', () => ({ BrowserWindow: class {}, Menu: {}, nativeImage: {}, nativeTheme: {}, screen: {}, Tray: class {} }))
-const { popoverAt, POPOVER, trayIcon, trayTemplate, unreadWords } = await import('./menubar.ts')
+const { popoverAt, popoverSize, POPOVER, trayIcon, trayTemplate, unreadWords } = await import('./menubar.ts')
 
 describe('the tray icon', () => {
   it('is the stamp on a Mac, with a dot while mail is unread, and the app icon elsewhere', () => {
@@ -43,6 +43,11 @@ describe('where the popover goes', () => {
   it('stays inside the screen where the icon is at its edge', () => {
     expect(popoverAt({ x: 1420, y: 0, width: 24, height: 24 }, work).x).toBe(1440 - POPOVER.width - 8)
     expect(popoverAt({ x: 0, y: 0, width: 24, height: 24 }, work).x).toBe(8)
+  })
+
+  it('is as tall as its mail, up to its greatest height', () => {
+    expect(popoverSize(212.4)).toEqual({ width: POPOVER.width, height: 213 })
+    expect(popoverSize(900).height).toBe(POPOVER.height)
   })
 
   it('rises above an icon in the lower half, as in the taskbar', () => {

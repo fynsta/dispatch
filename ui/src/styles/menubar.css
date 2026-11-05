@@ -1,12 +1,12 @@
 /* The popover of the menu bar's icon: the newest unread mail, one row each, the one the keys act on with its buttons. */
 
+html:has(.menubar) body {
+  background: var(--raised);
+}
+
 .menubar {
   /* Where a row's text starts, past its sender's picture: its buttons and reply line up under it. */
   --menubar-indent: calc(var(--s3) + 38px + var(--s3));
-  height: 100vh;
-  display: flex;
-  flex-direction: column;
-  background: var(--raised);
   color: var(--fg);
   font: var(--text) var(--font);
   user-select: none;
@@ -19,11 +19,13 @@
 }
 
 .menubar-list {
-  flex: 1;
   margin: 0;
   padding: var(--s1);
   list-style: none;
-  overflow-y: auto;
+}
+
+.menubar-list:empty {
+  display: none;
 }
 
 .menubar-row {

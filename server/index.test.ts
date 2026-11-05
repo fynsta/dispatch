@@ -2502,6 +2502,7 @@ describe('the Mac app', () => {
       login: { on: vi.fn(() => false), set: vi.fn() },
       theme: vi.fn(),
       menuBar: vi.fn(),
+      fitPopover: vi.fn(),
       print: vi.fn(async () => {}),
       pdf: vi.fn(async () => Buffer.from('%PDF-1.4 page')),
       windows: { open: vi.fn(), close: vi.fn(), main: vi.fn(), front: vi.fn(), view: vi.fn() },
@@ -2683,6 +2684,14 @@ describe('the Mac app', () => {
       expect(desktop.windows.main).toHaveBeenCalled()
       expect(await main.next()).toEqual({ type: 'reply', item: { accountId: body.mail[0].accountId, folder: 'INBOX', uid: 2, messageId: '<m2@example.com>' }, text: 'On my way' })
       main.close()
+    })
+
+    it('fits the menu bar popover to its page', async () => {
+      await call('menubar/height', { height: 212.5 })
+      expect(desktop.fitPopover).toHaveBeenLastCalledWith(212.5)
+      desktop.fitPopover.mockClear()
+      await call('menubar/height', { height: 0 })
+      expect(desktop.fitPopover).not.toHaveBeenCalled()
     })
 
     it('opens another main window where a link goes, and tells one main window, the one named or the oldest, what it is told', async () => {

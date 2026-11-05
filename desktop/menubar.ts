@@ -5,8 +5,10 @@ import type { ServerEvent } from '../server/events.js'
 
 type Template = MenuItemConstructorOptions[]
 
-/** The popover's size in points; its list scrolls. */
+/** The popover's width and its greatest height in points; it is as tall as its mail up to that, and scrolls past it. */
 export const POPOVER = { width: 380, height: 440 }
+
+export const popoverSize = (tall: number) => ({ width: POPOVER.width, height: Math.min(Math.ceil(tall), POPOVER.height) })
 /** Window in ms after the popover lost focus during which a click on the icon counts as the click that closed it. */
 const CLOSING = 300
 
@@ -54,6 +56,7 @@ export function trayItem({ icon, mac, windows, show, address }: { icon: (name: s
   let on = false
   let badged = ''
   let popover: BrowserWindow | null = null
+  let size = POPOVER
   // When the popover last hid on losing focus: a click on the icon blurs it first, so that click should only close it.
   let blurred = 0
 
@@ -87,16 +90,21 @@ export function trayItem({ icon, mac, windows, show, address }: { icon: (name: s
     if (popover?.isVisible()) return popover.hide()
     if (!tray || Date.now() - blurred < CLOSING) return
     popover ??= made()
-    const icon = tray.getBounds()
-    const { x, y } = popoverAt(icon, screen.getDisplayNearestPoint({ x: icon.x, y: icon.y }).workArea)
-    popover.setPosition(x, y)
+    place(popover)
     popover.show()
     popover.focus()
   }
 
+  /** Puts the popover by the icon at its size, which the icon's place decides when it opens upward. */
+  function place(window: BrowserWindow) {
+    if (!tray) return
+    const icon = tray.getBounds()
+    window.setBounds({ ...popoverAt(icon, screen.getDisplayNearestPoint({ x: icon.x, y: icon.y }).workArea, size), ...size })
+  }
+
   function made() {
     const window = new BrowserWindow({
-      ...POPOVER,
+      ...size,
       show: false,
       frame: false,
       resizable: false,
@@ -147,6 +155,11 @@ export function trayItem({ icon, mac, windows, show, address }: { icon: (name: s
       if (!shown && tray) (tray.destroy(), (tray = null), close())
     },
     badge,
+    /** Makes the popover as tall as its page, `tall` points. */
+    fit(tall: number) {
+      size = popoverSize(tall)
+      if (popover) place(popover)
+    },
     /** Rebuilds the tray menu, such as after a language change. */
     menu,
     exists: () => tray !== null,

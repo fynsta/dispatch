@@ -22,6 +22,8 @@ export type Abilities = {
   keys?: (changed: Record<string, string[]> | undefined) => unknown
   // Whether the unread count shows in the menu bar (the tray off the Mac), with its popover.
   menuBar?: (on: boolean) => unknown
+  // Makes the menu bar popover as tall as its page, `height` points.
+  fitPopover?: (height: number) => unknown
   language?: (chosen: string | undefined) => unknown
   print?: (html: string, allowed: string[], title: string) => unknown
   pdf?: (html: string, allowed: string[]) => Promise<Buffer>
@@ -97,6 +99,8 @@ export type Routes = {
   'GET /api/menubar': { query: { limit?: string }; answer: { unread: number; mail: MenuBarMail[] } }
   // What the popover does to a conversation besides Done (POST /api/move): open it in the window, or answer it like a notification's reply.
   'POST /api/menubar': { body: { action: 'open' | 'reply'; mail: MenuBarMail; text?: string }; answer: {} }
+  // The popover's page is `height` points tall.
+  'POST /api/menubar/height': { body: { height: number }; answer: {} }
   // Shortcuts actions; an account is named by address, name or label. `id` is an account's address.
   'GET /api/shortcuts/accounts': { answer: { accounts: { id: string; name: string }[] } }
   'GET /api/shortcuts/unread': { query: { account?: string }; answer: { unread: number } }

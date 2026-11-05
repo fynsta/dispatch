@@ -25,6 +25,7 @@ export function MenuBar() {
   const [replying, setReplying] = useState(false)
   const [text, setText] = useState('')
   const reply = useRef<HTMLInputElement>(null)
+  const page = useRef<HTMLDivElement>(null)
 
   const load = useCallback(() => {
     call('GET /api/menubar', {})
@@ -46,9 +47,16 @@ export function MenuBar() {
   useEffect(() => {
     if (replying) reply.current?.focus()
   }, [replying])
+  useEffect(() => {
+    if (typeof ResizeObserver === 'undefined') return
+    const watch = new ResizeObserver(([entry]) => void call('POST /api/menubar/height', { height: entry.borderBoxSize[0].blockSize }).catch(() => {}))
+    watch.observe(page.current!)
+    return () => watch.disconnect()
+  }, [])
 
   const mail = data?.mail ?? []
   const current = mail[selected]
+  useEffect(() => document.querySelector('.menubar-row.current')?.scrollIntoView?.({ block: 'nearest' }), [selected, replying])
 
   async function done(m: Mail) {
     try {
@@ -101,7 +109,7 @@ export function MenuBar() {
   })
 
   return (
-    <div className="menubar">
+    <div className="menubar" ref={page}>
       <header className="menubar-head">
         <strong>{data ? (data.unread ? tn(data.unread, '{n} unread', '{n} unread') : t('Nothing unread')) : ''}</strong>
       </header>

@@ -430,6 +430,7 @@ app.whenReady().then(async () => {
           updates,
           keys: menu.keys,
           menuBar: tray.enable,
+          fitPopover: tray.fit,
           // The language picked in Settings → General (or the system's), used by the menu and notifications.
           language: (chosen) => (setLanguage(chosen, app.getPreferredSystemLanguages()), menu.set(), tray.menu()),
           print,

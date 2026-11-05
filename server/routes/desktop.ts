@@ -78,6 +78,11 @@ export function desktopRoutes(app: App, { broadcast, desktop, lastUnread, tell, 
     }
     res.json({})
   })
+  app.post('/api/menubar/height', (req, res) => {
+    const height = Number(req.body.height)
+    if (height > 0) desktop?.fitPopover?.(height)
+    res.json({})
+  })
 
   // Read-only data for the Shortcuts actions (shortcuts.ts): the accounts, the unread count (the Dock's total or one
   // account's) and the newest search results across all accounts or one. An account is named by address, name or label,
