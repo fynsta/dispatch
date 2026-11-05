@@ -1,4 +1,4 @@
-// PGP keys that travel with mail: Mila adds his PGP key (a test one, mila-pgp.asc), opens Ben's mail, which has his public key
+// PGP keys that travel with mail: Mila adds her PGP key (a test one, mila-pgp.asc), opens Ben's mail, which has his public key
 // attached as a .asc file, and Lena's, encrypted to Mila, Max and Carla, which says in Autocrypt-Gossip headers inside
 // what keys Max and Carla have; then a message to Ben, Max and Carla can be encrypted, though none of them ever wrote to
 // Mila, and carries Mila's own public key as a file, which the composer's Key button attaches.
@@ -27,7 +27,7 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, button, row, fie
   await sleep(1200)
   seen.push(`inbox: ${[...document.querySelectorAll('.list-row .subject')].map((r) => r.textContent).join(', ')}`)
 
-  await say('Mila adds his PGP key, to open mail encrypted to him')
+  await say('Mila adds her PGP key, to open mail encrypted to her')
   await press('⌘,', () => keydown(document.body, ',', { metaKey: true }))
   await click($('#settings-advanced'))
   await sleep(900)

@@ -14,5 +14,5 @@
     }
   ],
   "tasks": [{ "title": "Book the train to Hamburg", "day": 1 }],
-  "messages": [{ "from": "Lea Brandt <lea@test.local>", "subject": "Budget notes", "text": "Hi Mila,\n\nmy notes on the budget are in the shared folder.\n\nLea", "minutesAgo": 30 }]
+  "messages": [{ "from": "Lea Brandt <mila@test.local>", "subject": "Budget notes", "text": "Hi Mila,\n\nmy notes on the budget are in the shared folder.\n\nLea", "minutesAgo": 30 }]
 }

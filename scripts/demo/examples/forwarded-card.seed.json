@@ -14,10 +14,10 @@
       "minutesAgo": 120
     },
     {
-      "from": "Lea Schubert <lea@test.local>",
+      "from": "Lea Schubert <mila@test.local>",
       "subject": "Fwd: Room booking for the offsite",
-      "text": "Can you take this one? I'm out until Monday.\n\n---------- Forwarded message ---------\nFrom: Anna Becker <anna@test.local>\nDate: Tue, 28 Oct 2026 at 09:14\nSubject: Room booking for the offsite\nTo: Lea Schubert <lea@test.local>\n\n\nHi Lea,\n\nThe hotel needs the final room count by Friday. We have *14 confirmed*, plus two who haven't answered. Could you chase them and send me the list?\n\nThanks, Anna\n",
-      "html": "<div dir=\"ltr\">Can you take this one? I'm out until Monday.</div><br><div class=\"gmail_quote gmail_quote_container\"><div dir=\"ltr\" class=\"gmail_attr\">---------- Forwarded message ---------<br>From: <strong class=\"gmail_sendername\" dir=\"auto\">Anna Becker</strong> <span dir=\"auto\">&lt;<a href=\"mailto:anna@test.local\">anna@test.local</a>&gt;</span><br>Date: Tue, 28 Oct 2026 at 09:14<br>Subject: Room booking for the offsite<br>To: Lea Schubert &lt;<a href=\"mailto:lea@test.local\">lea@test.local</a>&gt;<br></div><br><br><div dir=\"ltr\"><p>Hi Lea,</p><p>The hotel needs the final room count by Friday. We have <b>14 confirmed</b>, plus two who haven't answered. Could you chase them and send me the list?</p><p>Thanks, Anna</p></div></div>",
+      "text": "Can you take this one? I'm out until Monday.\n\n---------- Forwarded message ---------\nFrom: Anna Becker <anna@test.local>\nDate: Tue, 28 Oct 2026 at 09:14\nSubject: Room booking for the offsite\nTo: Lea Schubert <mila@test.local>\n\n\nHi Mila,\n\nThe hotel needs the final room count by Friday. We have *14 confirmed*, plus two who haven't answered. Could you chase them and send me the list?\n\nThanks, Anna\n",
+      "html": "<div dir=\"ltr\">Can you take this one? I'm out until Monday.</div><br><div class=\"gmail_quote gmail_quote_container\"><div dir=\"ltr\" class=\"gmail_attr\">---------- Forwarded message ---------<br>From: <strong class=\"gmail_sendername\" dir=\"auto\">Anna Becker</strong> <span dir=\"auto\">&lt;<a href=\"mailto:anna@test.local\">anna@test.local</a>&gt;</span><br>Date: Tue, 28 Oct 2026 at 09:14<br>Subject: Room booking for the offsite<br>To: Lea Schubert &lt;<a href=\"mailto:mila@test.local\">mila@test.local</a>&gt;<br></div><br><br><div dir=\"ltr\"><p>Hi Mila,</p><p>The hotel needs the final room count by Friday. We have <b>14 confirmed</b>, plus two who haven't answered. Could you chase them and send me the list?</p><p>Thanks, Anna</p></div></div>",
       "minutesAgo": 30
     }
   ]

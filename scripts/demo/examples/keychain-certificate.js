@@ -1,5 +1,5 @@
 // S/MIME with the key left in the Keychain: Lena's signed mail can't be vouched for, and mail encrypted to Mila can't be
-// opened, until Mila picks his certificate from his Keychain in the account's settings in place of a .p12 file. The
+// opened, until Mila picks her certificate from her Keychain in the account's settings in place of a .p12 file. The
 // key stays in the Keychain (a stand-in for it here, as the demo never opens the user's own), Dispatch asks it to sign
 // and to open each message, and the reply goes signed, which Sent shows. Mila's certificate in keychain-certificate.seed.json's
 // `keychain` is smime.js's, a test one made by an authority of its own, valid until 2036.
@@ -38,7 +38,7 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, button, row, top
   const listed = $('.keychain-identities')
   seen.push(`in the Keychain: ${listed?.textContent.replace(/\s+/g, ' ').trim()}`)
   listed?.scrollIntoView({ block: 'center', behavior: 'smooth' })
-  await say('Mila’s certificate is in his Keychain, where Mail finds it too', 2600)
+  await say('Mila’s certificate is in her Keychain, where Mail finds it too', 2600)
   await click(button(/^Use$/))
   for (let i = 0; i < 40 && !$('.certificate-what'); i++) await sleep(250)
   seen.push(`certificate: ${$('.certificate-what')?.textContent.trim()}; signs new mail: ${$('.certificate input[type=checkbox]')?.checked}; ${[...document.querySelectorAll('.certificate .hint')].map((h) => h.textContent).find((t) => /Keychain/.test(t))}`)

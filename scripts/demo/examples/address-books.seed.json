@@ -4,7 +4,7 @@
   "addressBook": [
     { "name": "Clara Neumann", "email": "clara@neumann-design.test", "organization": "Neumann Design", "title": "Art Director" },
     { "name": "Tobias Brandt", "email": "tobias.brandt@posteo.test", "organization": "Nord Rowing Club", "title": "Captain" },
-    { "name": "Oma Gerda", "email": "gerda.klein@web.test" }
+    { "name": "Oma Gerda", "email": "gerda.krause@web.test" }
   ],
   "directory": [
     { "name": "Lena Kraus", "email": "lena.kraus@example.com", "title": "Platform Engineer", "department": "Engineering" },
