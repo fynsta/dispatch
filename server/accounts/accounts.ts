@@ -57,10 +57,13 @@ export function updateAccount(id: string, { label, color, name }: Partial<Pick<A
   return saveAccount({ ...account, ...changes })
 }
 
-/** Removes the account, its secret and everything modules keep by its ID; it can't be looked up or restored afterwards. */
+/**
+ * Removes the account, its secret and everything modules keep by its ID; it can't be looked up or restored afterwards.
+ * What modules keep on this Mac goes at once; the promise resolves once its connections and syncs have stopped too.
+ */
 export function removeAccount(id: string) {
   writeData('accounts.json', listAccounts().filter((candidate) => candidate.id !== id))
   removeSecret(id)
-  forgetKept(id)
+  return forgetKept(id)
 }
 

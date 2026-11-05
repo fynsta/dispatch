@@ -1,6 +1,6 @@
 import { getAccount, listAccounts } from '../accounts/accounts.ts'
 import * as addressBooks from './addressbooks.ts'
-import { onForget } from '../forget.ts'
+import { onForget, onSignedInAgain } from '../forget.ts'
 import { isAddress } from '../mail/addresses.ts'
 import * as cache from '../mail/cache.ts'
 import { GROUP_MEMBERS_SCOPES, PEOPLE_SCOPE } from '../accounts/graph.ts'
@@ -170,6 +170,7 @@ export const mailChanged = () => void (learnt = null)
 /** Drops cached group addresses and members, e.g. after an account grants the groups or members permission. */
 export const forgetGroupAddresses = () => ((addresses = null), (learnt = null), members.clear())
 onForget(forgetGroupAddresses)
+onSignedInAgain(forgetGroupAddresses)
 
 /** Group addresses of the Microsoft accounts and directories; `failed` is called when a source couldn't be asked, so the result is retried soon. */
 async function findGroupAddresses(failed: () => unknown) {

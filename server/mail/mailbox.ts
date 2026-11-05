@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { domainOf, isAddress, organisationOf } from './addresses.ts'
-import { onForget } from '../forget.ts'
+import { onForget, onSignedInAgain } from '../forget.ts'
 import { localRules, saveLocalRules } from './rules.ts'
 import { settings, updateSettings } from '../settings.ts'
 import { forgetGraphFolders, gmail, graph, graphFolders, type GraphFolders } from '../accounts/apis.ts'
@@ -760,3 +760,4 @@ export function forget(accountId: string) {
   sieve.forget(accountId)
 }
 onForget(forget)
+onSignedInAgain(forget)

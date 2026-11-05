@@ -2,20 +2,14 @@ import express from 'express'
 import { startArrivals } from './arrivals.ts'
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto'
 import { once } from 'node:events'
-import { getAccount, listAccounts, removeAccount, saveAccount, type Account } from './accounts/accounts.ts'
-import { settings } from './settings.ts'
+import { getAccount, listAccounts, type Account } from './accounts/accounts.ts'
+import { onShown, showWhatIsAllowed } from './accounts/allowed.ts'
+import { calendarOn, settings, tasksOn } from './settings.ts'
 import * as cache from './mail/cache.ts'
-import * as addressBooks from './contacts/addressbooks.ts'
-import * as caldav from './calendar/caldav.ts'
 import { bookingPages as servePages, startBooking } from './calendar/bookingapp.ts'
 import * as calendars from './calendar/calendars.ts'
 import { BIRTHDAYS } from './calendar/birthdays.ts'
-import * as gcal from './calendar/gcal.ts'
-import * as gtasks from './tasks/gtasks.ts'
-import * as mscal from './calendar/mscal.ts'
-import * as mstodo from './tasks/mstodo.ts'
 import * as feeds from './feeds/feeds.ts'
-import * as identities from './accounts/identities.ts'
 import * as kept from './mail/kept.ts'
 import { imip } from './calendar/invite.ts'
 import * as link from './link.ts'
@@ -25,18 +19,13 @@ import * as mail from './mail/mail.ts'
 import * as mailbox from './mail/mailbox.ts'
 import { messageIdFor } from './mail/addresses.ts'
 import { moveMail } from './mail/moving.ts'
-import { notice } from './accounts/notice.ts'
 import { snoozeUntil } from './notifications.ts'
 import * as outbox from './mail/outbox.ts'
-import { finishSignIn, PERMISSIONS, permissions, signInStatus, type SignIn } from './accounts/oauth.ts'
-import { contactGroups, forgetGroupAddresses, mailChanged as groupsLearntAgain } from './contacts/groups.ts'
-import { sharedOf } from './accounts/shared.ts'
-import * as pictures from './contacts/pictures.ts'
+import { contactGroups, mailChanged as groupsLearntAgain } from './contacts/groups.ts'
 import * as peopleWriting from './contacts/writing.ts'
 import * as contactLinks from './contacts/links.ts'
 import { withGroups, withTasks } from './mail/query.ts'
 import * as blocking from './mail/block.ts'
-import * as junkReport from './mail/junkreport.ts'
 import * as reach from './reach.ts'
 import { reputation } from './trust/reputation.ts'
 import * as schedule from './mail/schedule.ts'
@@ -66,7 +55,6 @@ import { settingsRoutes } from './routes/settings.ts'
 import { aiRoutes } from './routes/ai.ts'
 import { voiceRoutes } from './routes/voice.ts'
 import { couldNotDiscard, newestCopy, saveDraft, servers, writtenChanged } from './routes/shared.ts'
-import { refusal } from './refusal.ts'
 import type { Context } from './routes/shared.ts'
 import type { MailAccount } from './mail/imap.ts'
 import type { CalendarAccount } from './calendar/caldav.ts'
@@ -218,15 +206,17 @@ export async function startServer({
   }
 
   // The callbacks are arrow wrappers because these helpers are defined further down.
-  const { unreadCounts, lastUnread, recount, mailChanged, withdrawRead, watchAll, synced, forget: forgetWatched } = startArrivals({
+  const { unreadCounts, lastUnread, recount, mailChanged, withdrawRead, watchAll } = startArrivals({
     broadcast,
     onNewMail,
     onRead,
     onBadge,
     withSplitMail: (searches) => withSplitMail(searches),
     calendarNews: (accountId) => calendarNews(accountId),
-    showWhatIsAllowed: (account) => showWhatIsAllowed(account),
+    // A Dispatch server shows what the linked Mac shows.
+    showWhatIsAllowed: (account) => bookingPages || showWhatIsAllowed(account),
   })
+  onShown({ changed: broadcast })
 
   // Feeds are fetched while Dispatch runs once turned on; items appear as mail without notifications.
   const fetchFeeds = () => (feedsOn() ? feeds.start(() => broadcast({ type: 'mail', accountId: FEEDS })) : feeds.stop())
@@ -236,7 +226,6 @@ export async function startServer({
 
   // Calendars are fetched while Dispatch runs, and an account's again when mail arrives (it may be an invitation).
   // Not fetched when turned off in Settings → Calendar and People.
-  const calendarOn = () => settings().calendar !== false
   const fetchCalendars = () => (calendarOn() ? calendars.start(() => broadcast({ type: 'calendar' })) : calendars.stop())
   fetchCalendars()
   // Event changes update the copy at once and queue for their server (writing.ts), which then has the guests mailed.
@@ -266,9 +255,6 @@ export async function startServer({
       .then((changed) => changed && broadcast({ type: 'calendar' }))
       .catch((error) => log.warn('calendars: could not fetch', { account: accountId, error }))
 
-  // Tasks of accounts whose host keeps them on its CalDAV server, unless turned off in Settings → Views, and Apple's
-  // Reminders on a Mac once shown.
-  const tasksOn = () => settings().tasks !== false
   // Expands has:task into the Message-IDs of mail that open tasks came from (finds nothing with Tasks off), and a contact
   // group's name in from:, to:, cc:, bcc: or with: into its members.
   const withTaskMail = async (query: string) => withGroups(withTasks(query, tasksOn() ? tasks.mailWithTasks() : []), await contactGroups().catch(() => []))
@@ -277,6 +263,8 @@ export async function startServer({
   const remindersShown = () => settings().reminders === true && appleReminders.available()
   // Task changes made while a list's server is unreachable are queued and reported, like mail changes in the outbox.
   tasks.onWrite({ notice: sayAll })
+  // Tasks of accounts whose host keeps them on its CalDAV server, unless turned off in Settings → Views, and Apple's
+  // Reminders on a Mac once shown.
   const fetchTasks = () => {
     // `renamed`: temporary IDs of tasks created in the copy first, mapped to the IDs their servers assigned.
     if (tasksOn()) tasks.start((renamed) => broadcast({ type: 'tasks', ...(renamed && { renamed }) }))
@@ -297,64 +285,6 @@ export async function startServer({
       spotlight.soon()
     })
     spotlight.soon(5_000)
-  }
-
-  // Shows an account's calendars: from the provider for Google and Microsoft (once allowed), from the host's CalDAV server
-  // at `url` (or its usual location) for IMAP. With `quietly`, does nothing if the setting was changed while it asked.
-  async function showCalendars(account: MailAccount, url?: string, { quietly = false } = {}) {
-    const home = account.kind === 'google' ? await gcal.checkAccess(account) : account.kind === 'microsoft' ? await mscal.checkAccess(account) : await caldav.find(account, url)
-    const current = getAccount(account.id)
-    if (quietly && current.calendar !== undefined) return current
-    const saved = saveAccount({ ...current, calendar: { url: home } })
-    log.info('calendars: shown for an account', { account: account.id })
-    await calendars.refreshNow(account.id, { list: true })
-    broadcast({ type: 'calendar' })
-    // The same CalDAV server may hold the account's tasks.
-    if (tasksOn()) await tasks.refreshNow(account.id).then((changed) => changed && broadcast({ type: 'tasks' }))
-    return saved
-  }
-
-  // Shows a Google or Microsoft account's tasks once allowed; an IMAP account's come with its calendars. With `quietly`,
-  // does nothing if the setting was changed while it asked.
-  async function showTasks(account: MailAccount, { quietly = false } = {}) {
-    if (account.via) throw refusal(400, t('A shared mailbox has no tasks of its own in Dispatch.'))
-    if (account.kind === 'google') await gtasks.checkAccess(account)
-    else if (account.kind === 'microsoft') await mstodo.checkAccess(account)
-    else throw refusal(400, t('An IMAP account’s tasks show with its calendars.'))
-    const current = getAccount(account.id)
-    if (quietly && current.tasks !== undefined) return current
-    const saved = saveAccount({ ...current, tasks: true })
-    log.info('tasks: shown for an account', { account: account.id })
-    await tasks.refreshNow(account.id)
-    broadcast({ type: 'tasks' })
-    return saved
-  }
-
-  // Reads an IMAP account's contacts from its host's CardDAV server using the account's login; Google's and Outlook's
-  // contacts come with the account (pictures.js).
-  async function readContacts(account: MailAccount) {
-    if (addressBooks.list().some((book) => book.account === account.id)) return
-    await addressBooks.add({ kind: 'carddav', account: account.id })
-    log.info('address books: read an account’s contacts', { account: account.id })
-    broadcast({ type: 'address-books' })
-  }
-
-  // Once per run, shows what an account allows besides mail: its calendars, a Google or Microsoft account's tasks, an
-  // IMAP account's contacts. Skipped when already shown or stopped (`calendar` or `contacts` null, `tasks` false). An IMAP
-  // account whose host has none isn't tried again; Google and Microsoft accounts are retried at the next start or
-  // sign-in because they may have allowed it since. A Dispatch server shows what the linked Mac shows.
-  const tried: Set<string> = new Set()
-  const showWhatIsAllowed = (account: MailAccount) => {
-    if (bookingPages || tried.has(account.id)) return
-    tried.add(account.id)
-    const leaveBe = (field: 'calendar' | 'tasks' | 'contacts', none: null | false) => (error: unknown) => {
-      const current = listAccounts().find((candidate) => candidate.id === account.id)
-      if (account.kind === 'password' && current && current[field] === undefined) saveAccount({ ...current, [field]: none })
-      log.info(`${field}: not shown on its own`, { account: account.id, error })
-    }
-    if (account.calendar === undefined && calendarOn()) showCalendars(account, undefined, { quietly: true }).catch(leaveBe('calendar', null))
-    if (account.tasks === undefined && account.kind !== 'password' && tasksOn()) showTasks(account, { quietly: true }).catch(leaveBe('tasks', false))
-    if (account.contacts === undefined && account.kind === 'password' && settings().people !== false) readContacts(account).catch(leaveBe('contacts', null))
   }
 
   watchAll()
@@ -424,33 +354,6 @@ export async function startServer({
   })
 
   if (bookingPages) servePages(app, { trustProxy })
-
-  app.get('/oauth/callback', async (req: Req, res: Res) => {
-    try {
-      const { next } = await finishSignIn(req.query as unknown as Parameters<typeof finishSignIn>[0])
-      if (next) return res.redirect(next)
-      // Signing in again may allow what the last sign-in didn't (e.g. reading contacts for pictures), so drop cached state.
-      // `finishSignIn` rejects unknown states, so the sign-in exists and has its account here.
-      const signIn = signInStatus(String(req.query.state)) as SignIn & { accountId: string }
-      pictures.forget(signIn.accountId)
-      identities.forget(signIn.accountId)
-      tried.delete(signIn.accountId)
-      forgetGroupAddresses()
-      mailbox.forget(signIn.accountId)
-      junkReport.forget(signIn.accountId)
-      const missing = await leftOut(signIn)
-      res.send(
-        notice({
-          title: t('You are signed in'),
-          text: missing.length ? t('Not everything Dispatch asked for was allowed. The account’s settings in Dispatch list what is missing, and ask for it again:') : '',
-          list: missing,
-          footer: t('Close this tab and go back to Dispatch.'),
-        }),
-      )
-    } catch (error) {
-      res.status(400).send(notice({ title: t('Not signed in'), text: (error as Error).message, failed: true }))
-    }
-  })
 
   // Secrets are compared as digests in constant time so timing leaks nothing about how much of a wrong one matched
   // (a standalone server is reachable over the network).
@@ -537,26 +440,6 @@ export async function startServer({
     next()
   })
 
-  /**
-   * Removes an account (see COPY-FIRST.md). Synchronously it leaves the settings and its calendars, tasks, address books
-   * and queued changes go; in the background its connections and sync stop and its mail copy is deleted. The returned
-   * promise resolves when that is done. Its shared mailboxes are removed with it.
-   */
-  function forgetAccount(id: string): Promise<void> {
-    const shared = sharedOf(id).map((sharedMailbox: { id: string }) => forgetAccount(sharedMailbox.id))
-    removeAccount(id)
-    log.info('accounts: removed', { account: id })
-    return (async () => {
-      await Promise.all(shared)
-      await mail.forget(id)
-      await sync.stop(id)
-      forgetWatched(id)
-      // Forget the cache only after sync stops; a running sync would restore what was deleted.
-      cache.forget(id)
-      spotlight.soon(0)
-    })()
-  }
-
   /** Sends the iMIP mail a calendar change needs (see calendars.js): invitations, cancellations or replies, from the calendar's account. */
   async function mailGuests(account: CalendarAccount, mail: Mail[] = []) {
     if (!account) return
@@ -572,7 +455,7 @@ export async function startServer({
   const page: Context['page'] = (body) => [String(body.html ?? ''), (Array.isArray(body.allowed) ? body.allowed : []).map(String)]
 
   // What the route files (routes/) share from this closure.
-  const ctx: Context = { broadcast, calendarOn, desktop, fetchCalendars, fetchFeeds, fetchReputation, fetchTasks, forgetAccount, handed, held, host, listening: () => listeningPort, openExternal, page, recount, remindersShown, sendNow, showCalendars, showTasks, speak, synced, tasksOn, tell, tried, unreadCounts, lastUnread, watchAll, withSplitMail, withTaskMail, withdrawRead }
+  const ctx: Context = { broadcast, desktop, fetchCalendars, fetchFeeds, fetchReputation, fetchTasks, handed, held, host, listening: () => listeningPort, openExternal, page, recount, remindersShown, sendNow, speak, tell, unreadCounts, lastUnread, watchAll, withSplitMail, withTaskMail, withdrawRead }
   accountsRoutes(app, ctx)
   trustRoutes(app)
   composeRoutes(app, ctx)
@@ -689,19 +572,4 @@ export async function startServer({
     await Promise.all([sync.stopAll(), mail.closeAll()])
   }
   return { url: `http://127.0.0.1:${listeningPort}/?token=${token}`, shortcutsKey, broadcast, tell, toWindow, mailAction, snoozeReminder, taskAction, close, holding: schedule.holding }
-}
-
-/**
- * The permissions this sign-in asked for that the provider did not grant, named as in the account's settings. Those only
- * an admin can grant are left out. Signing in again asks for `asked`; a new account asks for the permissions marked
- * `atSignIn`, which omit some (e.g. Microsoft's calendars).
- */
-async function leftOut({ accountId, again, asked }: { accountId: string; again: boolean; asked: string[] }) {
-  try {
-    const account = getAccount(accountId)
-    const wanted = new Set(again ? asked : PERMISSIONS[account.kind as keyof typeof PERMISSIONS].filter((permission) => permission.atSignIn).map((permission) => permission.id))
-    return (await permissions(account)).filter((permission) => !permission.granted && !permission.admin && wanted.has(permission.id)).map((permission) => permission.what)
-  } catch {
-    return []
-  }
 }

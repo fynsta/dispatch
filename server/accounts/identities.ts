@@ -1,4 +1,4 @@
-import { onForget } from '../forget.ts'
+import { onForget, onSignedInAgain } from '../forget.ts'
 import { settings, updateSettings } from '../settings.ts'
 import { gmail } from './apis.ts'
 import { isAddress } from '../mail/addresses.ts'
@@ -84,6 +84,7 @@ async function sendAs(account: Account, { retry = false } = {}): Promise<Identit
 
 /** Drops the cached send-as addresses so they are read again. */
 export const forget = (accountId: string) => sendAsLists.delete(accountId)
+onSignedInAgain(forget)
 
 // Remove the hand-typed addresses of a removed account.
 onForget((id: string) => {

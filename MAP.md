@@ -64,7 +64,8 @@ Server and UI have a folder per area, under `server/` and `ui/src/`:
   the mail that booked a flight first and the last that changed it (`historyOf`), `stayChanges.ts` of its stays (cancelled), from what each message says of them,
   kept with the copy of mail by `mail/cacheBookings.ts`.
 - `compose/` (UI): the composer, its editor, drafts, addresses.
-- `accounts/` (server): accounts, signing in to Google and Microsoft, their APIs, send-as addresses. `apis.ts` is every
+- `accounts/` (server): accounts, signing in to Google and Microsoft, their APIs, send-as addresses; `allowed.ts` shows
+  what an account allows besides mail (its calendars, tasks, contacts), `removing.ts` removes one. `apis.ts` is every
   request to Google's and Graph's APIs (`askGoogle`, `askGraph`, their pagers), which calendars, tasks and contacts ask through.
 - `calendar/`: calendars, iCalendar, invitations, availability and booking; `freebusy.ts` when an event's guests are
   busy, which the editor shows in `GuestTimes.tsx`, and `zones.ts` the zone of the events someone organizes; `calendars.ts` is the area's API, which fetches the calendars and
@@ -120,7 +121,8 @@ What the app as a whole runs on stays at the top of `server/` and `ui/src/`, suc
 every SQLite file and brings it to its version (`lazyStore` holds one open, with its `inTransaction`), and `server/files.ts`, which reads and writes the app data's JSON files
 (`settings.json`, `accounts.json`, …), each kept by the module it is about: `settings.ts` the settings, `secrets.ts` the
 passwords and keys, `accounts/accounts.ts` the accounts, `mail/mute.ts` the muted conversations, and so on. What a module
-keeps by an account's ID goes when the account does through `forget.ts`'s `onForget`. `server/queue.ts` is the one queue every area's copy-first changes wait
+keeps by an account's ID goes when the account does through `forget.ts`'s `onForget`, and starts anew when it is signed in
+again through its `onSignedInAgain`. `server/queue.ts` is the one queue every area's copy-first changes wait
 in for their server (docs/COPY-FIRST.md); each area keeps what waits beside its copy, in a `waitingTable`. `server/scheduler.ts` starts every
 loop that runs while the server does (`every`, `after` for once, `retrying` for one that waits longer each time, and `pause`
 to wait in the middle of work), so closing it is one `stopAll`; use it in place of `setInterval` or `setTimeout`. `server/syncing.ts` is what calendars, task lists and feeds share in

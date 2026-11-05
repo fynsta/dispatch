@@ -9,7 +9,9 @@ import { mapsLink } from '../calendar/maps.ts'
 import { places } from '../calendar/places.ts'
 import { counterTo, declineCounterTo, imip, inviteText, replyTo } from '../calendar/invite.ts'
 import { keyOf, timesFor } from '../calendar/proposals.ts'
+import { showCalendars } from '../accounts/allowed.ts'
 import * as log from '../log.ts'
+import { calendarOn } from '../settings.ts'
 import * as mail from '../mail/mail.ts'
 import { moveMail } from '../mail/moving.ts'
 import * as smtp from '../mail/send.ts'
@@ -24,7 +26,7 @@ import type { Person } from '../api/mail.js'
 import type { App, Invite, Rsvp } from '../api/calendar.js'
 
 /** Routes for calendars and events: showing, creating and changing them, and answering invitations. */
-export function calendarRoutes(app: App, { broadcast, calendarOn, openExternal, showCalendars }: Context) {
+export function calendarRoutes(app: App, { broadcast, openExternal }: Context) {
   // Answers (accepted, tentative, declined) an invitation in a message by mailing the organizer, whose calendar reads the
   // reply; or, for an Outlook mail inviting to a meeting without an iCalendar attachment, answers in the calendar
   // Exchange put it in.

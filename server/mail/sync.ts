@@ -1,6 +1,7 @@
 import { listAccounts, type Account } from '../accounts/accounts.ts'
 import { settings } from '../settings.ts'
 import * as cache from './cache.ts'
+import { onForget, onSignedInAgain } from '../forget.ts'
 import { logOut } from './imap.ts'
 import * as log from '../log.ts'
 import * as mail from './mail.ts'
@@ -107,6 +108,8 @@ export async function stop(id: string) {
   const client = await syncer?.client?.catch(() => null)
   await logOut(client)
 }
+onForget(stop)
+onSignedInAgain(stop)
 
 /** Syncs every cached folder of an account, starting with the ones the list opens first. */
 export async function everything(account: Account) {

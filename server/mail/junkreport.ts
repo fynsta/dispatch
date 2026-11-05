@@ -1,5 +1,6 @@
 import { graph, graphMessages } from '../accounts/apis.ts'
 import { MAIL_WRITE_SCOPE } from '../accounts/graph.ts'
+import { onForget, onSignedInAgain } from '../forget.ts'
 import * as log from '../log.ts'
 import { folderFor } from './folders.ts'
 import type { Account } from '../accounts/accounts.ts'
@@ -56,5 +57,7 @@ async function report(account: Account, messageIds: (string | null | undefined)[
   }
 }
 
-/** Clears the refusal, e.g. after the account signed in again and may have granted the scope. */
-export const forget = (accountId: string) => refused.delete(accountId)
+/** Clears the refusal, as the account may have granted the scope since. */
+export const forget = (accountId: string) => void refused.delete(accountId)
+onForget(forget)
+onSignedInAgain(forget)

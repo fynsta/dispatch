@@ -4,23 +4,22 @@ import { saveCalendarChoices } from '../calendar/choices.ts'
 import { saveLocalRules } from '../mail/rules.ts'
 import { saveMuted } from '../mail/mute.ts'
 import { saveOauthClients } from '../accounts/oauth.ts'
-import { updateSettings } from '../settings.ts'
+import { calendarOn, updateSettings } from '../settings.ts'
 import * as booking from '../calendar/booking.ts'
 import * as calendars from '../calendar/calendars.ts'
 import * as link from '../link.ts'
 import * as log from '../log.ts'
-import * as mail from '../mail/mail.ts'
-import * as mailbox from '../mail/mailbox.ts'
+import { forgetAccount } from '../accounts/removing.ts'
+import { signedInAgain } from '../forget.ts'
 import * as schedule from '../mail/schedule.ts'
 import { invitationOf } from '../mail/sources.ts'
 import { woken } from '../mail/woken.ts'
-import * as sync from '../mail/sync.ts'
 import { t } from '../words.ts'
 import { failsWith, misfit, servers, type Context } from './shared.ts'
 import type { App } from '../api/link.js'
 
 /** Routes for the user's own Dispatch server: linking from the Mac, what the server receives, and booking. */
-export function linkRoutes(app: App, { broadcast, calendarOn, forgetAccount, host, synced, watchAll }: Context) {
+export function linkRoutes(app: App, { broadcast, host, watchAll }: Context) {
   // The linked Dispatch server, for Settings: link with its address and token, or unlink, which brings its jobs back
   // here; with `anyway`, unlinks even if the server doesn't answer (link.ts).
   app.get('/api/server', (req, res) => res.json(link.status()))
@@ -98,11 +97,7 @@ export function linkRoutes(app: App, { broadcast, calendarOn, forgetAccount, hos
     const known = listAccounts().find((candidate) => candidate.id === req.params.id)
     if (known && known.email !== account.email) await forgetAccount(known.id)
     const saved = saveAccountWithSecret({ ...account, id: req.params.id }, account.via ? undefined : secret)
-    // Signed in anew: restart its connections with the new details.
-    await mail.forget(saved.id)
-    await sync.stop(saved.id)
-    synced.delete(saved.id)
-    mailbox.forget(saved.id)
+    await signedInAgain(saved.id)
     watchAll()
     log.info('link: took an account', servers(saved))
     res.json({})

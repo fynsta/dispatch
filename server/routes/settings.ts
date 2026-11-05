@@ -1,5 +1,5 @@
 import { listAccounts } from '../accounts/accounts.ts'
-import { settings, updateSettings } from '../settings.ts'
+import { calendarOn, settings, tasksOn, updateSettings } from '../settings.ts'
 import * as ai from '../ai/ai.ts'
 import * as calendars from '../calendar/calendars.ts'
 import * as feeds from '../feeds/feeds.ts'
@@ -16,12 +16,12 @@ import type { App, Settings } from '../api/settings.js'
 import type { Context } from './shared.ts'
 
 /** Routes for reading and changing settings, and for exporting and importing them as a file. */
-export function settingsRoutes(app: App, { broadcast, calendarOn, desktop, fetchCalendars, fetchFeeds, fetchReputation, fetchTasks, recount, speak }: Context) {
+export function settingsRoutes(app: App, { broadcast, desktop, fetchCalendars, fetchFeeds, fetchReputation, fetchTasks, recount, speak }: Context) {
   // `feeds` is feedsOn(), which also covers it never having been set.
   // `calendar`, `tasks` and `people` are on unless turned off.
   // `ai` is Settings → AI from ai.ts, without the key.
   // `appleTranslates` is the languages Apple's translation has on this Mac.
-  const shownSettings = async () => ({ ...settings(), feeds: feedsOn(), calendar: settings().calendar !== false, tasks: settings().tasks !== false, people: settings().people !== false, ai: ai.state(), voice: voice.state(), appleTranslates: await appleTranslation.languages() })
+  const shownSettings = async () => ({ ...settings(), feeds: feedsOn(), calendar: calendarOn(), tasks: tasksOn(), people: settings().people !== false, ai: ai.state(), voice: voice.state(), appleTranslates: await appleTranslation.languages() })
   app.get('/api/settings', async (req, res) => res.json(await shownSettings()))
 
   /** Applies the side effects of the settings in `changes`, once saved. */

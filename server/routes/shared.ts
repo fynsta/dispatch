@@ -31,9 +31,6 @@ export type Context = {
   desktop: Abilities | undefined
   handed: Map<string, { accountId: string; folder: string; uid: number }[]>
   page: (body: { html?: unknown; allowed?: unknown }) => [html: string, allowed: string[]]
-  forgetAccount: (id: string) => Promise<unknown>
-  calendarOn: () => boolean
-  tasksOn: () => boolean
   remindersShown: () => boolean
   fetchCalendars: () => unknown
   fetchFeeds: () => unknown
@@ -44,11 +41,7 @@ export type Context = {
   listening: () => number | undefined
   openExternal?: (url: string) => unknown
   sendNow: (draft: Draft) => Promise<Sent>
-  showCalendars: (account: MailAccount, url?: string, options?: { quietly?: boolean }) => Promise<MailAccount>
-  showTasks: (account: MailAccount, options?: { quietly?: boolean }) => Promise<MailAccount>
   speak: (chosen: string | undefined) => unknown
-  synced: Set<string>
-  tried: Set<string>
   watchAll: () => void
   withSplitMail: (searches?: SavedSearch[]) => Promise<SavedSearch[]>
   withTaskMail: (query: string) => Promise<string>

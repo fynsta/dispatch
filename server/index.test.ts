@@ -392,7 +392,9 @@ describe('accounts', () => {
     expect(mail.verify).toHaveBeenCalledWith(checked, 'hunter2')
     expect(smtp.verify).toHaveBeenCalledWith(checked, 'hunter2')
     expect(mail.verify.mock.invocationCallOrder[0]).toBeLessThan(smtp.verify.mock.invocationCallOrder[0])
+    // Added again, it starts anew, as one signed in to Google again does.
     expect(mail.forget).toHaveBeenCalledWith(body.id)
+    expect(pictures.forget).toHaveBeenCalledWith(body.id)
   })
 
   it('adds an account beside the others even when the request names another’s ID', async () => {

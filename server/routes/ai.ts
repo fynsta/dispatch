@@ -1,5 +1,5 @@
 import { getAccount, listAccounts } from '../accounts/accounts.ts'
-import { settings } from '../settings.ts'
+import { calendarOn, settings } from '../settings.ts'
 import * as ai from '../ai/ai.ts'
 import {
   FOLLOWS,
@@ -36,7 +36,7 @@ import type { Res } from '../api/routes.js'
 import type { SavedSearch } from '../api/settings.js'
 
 /** Routes for AI: settings, writing, summaries, translating, task suggestions, and asking the mail. */
-export function aiRoutes(app: App, { calendarOn, desktop, tried, withTaskMail }: Context) {
+export function aiRoutes(app: App, { desktop, withTaskMail }: Context) {
   // Settings → AI: provider, key, model and what may be sent (ai.ts).
   app.put('/api/ai', (req, res) => res.json(ai.change(req.body)))
 

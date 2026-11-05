@@ -9,3 +9,8 @@ import { readData, writeData } from './files.ts'
 // A user-level (not machine-level) setting also goes in PORTABLE in settings-file.ts, so settings files carry it.
 export const settings = () => readData('settings.json', {})
 export const updateSettings = (changes: Record<string, unknown>) => writeData('settings.json', { ...settings(), ...changes })
+
+/** Whether calendars are shown and fetched (Settings → Calendar and People): on unless turned off. */
+export const calendarOn = () => settings().calendar !== false
+/** Whether tasks are shown and fetched (Settings → Views): on unless turned off. */
+export const tasksOn = () => settings().tasks !== false

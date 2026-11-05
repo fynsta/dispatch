@@ -1,5 +1,6 @@
 import { getAccount, listAccounts, saveAccount } from '../accounts/accounts.ts'
-import { updateSettings } from '../settings.ts'
+import { showTasks } from '../accounts/allowed.ts'
+import { tasksOn, updateSettings } from '../settings.ts'
 import * as cache from '../mail/cache.ts'
 import * as log from '../log.ts'
 import * as mail from '../mail/mail.ts'
@@ -10,7 +11,7 @@ import { inert, shown, type Context } from './shared.ts'
 import type { App, Task } from '../api/tasks.js'
 
 /** Routes for tasks: lists, tasks, their files and reminders. */
-export function tasksRoutes(app: App, { broadcast, openExternal, remindersShown, showTasks, tasksOn }: Context) {
+export function tasksRoutes(app: App, { broadcast, openExternal, remindersShown }: Context) {
   // Lists and tasks (tasks.ts): listing, creating, changing, deleting and fetching. A task made from mail carries `mail`,
   // { messageId, accountId, subject, from, address, date }; if only the task's server knew the mail, or the task predates
   // keeping the sender's address, the details are filled in from the local mail copy.

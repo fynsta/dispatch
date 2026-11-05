@@ -1,6 +1,7 @@
 // What server/index*.test.js stand in for the backend's modules with: imported before anything that imports those,
 // so the server they start uses these.
 import { vi } from 'vitest'
+import { onForget, onSignedInAgain } from '../server/forget.ts'
 
 export const mocks = (() => {
   const { fn } = vi
@@ -101,6 +102,11 @@ export const mocks = (() => {
     calendarAccess: { find: fn(), google: fn(), microsoft: fn(), googleTasks: fn(), microsoftTasks: fn(), contacts: fn() },
   }
 })()
+
+// The modules mocked here register what they do for an account removed or signed in again (forget.ts): their
+// stand-ins are registered as they would be.
+for (const forget of [mocks.mail.forget, mocks.pictures.forget]) (onForget((id) => forget(id)), onSignedInAgain((id) => forget(id)))
+onSignedInAgain((id) => mocks.identities.forget(id))
 
 vi.mock('../server/mail/mail.ts', () => mocks.mail)
 vi.mock('../server/mail/send.ts', () => mocks.smtp)

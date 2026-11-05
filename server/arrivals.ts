@@ -1,4 +1,5 @@
 import { listAccounts, type Account } from './accounts/accounts.ts'
+import { onForget, onSignedInAgain } from './forget.ts'
 import { settings } from './settings.ts'
 import * as identities from './accounts/identities.ts'
 import * as cache from './mail/cache.ts'
@@ -26,11 +27,17 @@ const LATE_NEWS = 10 * 60_000
 let withdraw: (items: Named[]) => void = () => {}
 onMoved(({ items, to }) => intoInbox(to) || withdraw(items))
 
+// Accounts whose copy was synced whole once since Dispatch started, and whose muted and filtered mail was swept: one
+// signed in again is synced whole again, and one removed is synced and swept again if it comes back.
+const synced = new Set<string>()
+const swept = new Set<string>()
+onSignedInAgain((accountId) => synced.delete(accountId))
+onForget((accountId) => (synced.delete(accountId), swept.delete(accountId)))
+
 /**
  * Watches every account's inbox for new mail and announces it to the window (`broadcast`) and to `onNewMail`, `onRead`
  * and `onBadge`. `withSplitMail` expands saved searches for the unread counts, `calendarNews(accountId)` fetches the
  * account's calendar (new mail may be an invitation), and `showWhatIsAllowed(account)` shows what else the account allows.
- * `synced` holds the accounts whose copy has been synced once; signing an account in again removes it, to sync again.
  */
 export function startArrivals({
   broadcast,
@@ -85,8 +92,6 @@ export function startArrivals({
 
   // Each account idles a connection in its inbox, which reports arriving mail and changes to the copy.
   // Muted conversations go straight to Done, on arrival and, once per account, for mail that came while Dispatch was not running.
-  const swept = new Set<string>()
-  const synced = new Set<string>()
   const watchAll = () =>
     listAccounts().forEach((account: Account) => {
       if (!synced.has(account.id)) (synced.add(account.id), sync.everything(account))
@@ -123,8 +128,5 @@ export function startArrivals({
         .catch((error) => log.warn('rules: could not run filters on mail that came while Dispatch was closed', { account: account.id, error }))
     })
 
-  // A removed account is watched and swept again if it comes back.
-  const forget = (accountId: string) => (synced.delete(accountId), swept.delete(accountId))
-
-  return { unreadCounts, lastUnread, recount, mailChanged, withdrawRead, watchAll, synced, forget }
+  return { unreadCounts, lastUnread, recount, mailChanged, withdrawRead, watchAll }
 }

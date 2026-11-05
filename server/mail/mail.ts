@@ -1,4 +1,5 @@
 import * as cache from './cache.ts'
+import { onForget, onSignedInAgain } from '../forget.ts'
 import * as log from '../log.ts'
 import * as reach from '../reach.ts'
 import * as scheduler from '../scheduler.ts'
@@ -75,6 +76,8 @@ export async function forget(id: string) {
   unwatch(id)
   await disconnect(id)
 }
+onForget(forget)
+onSignedInAgain(forget)
 
 /** How many messages the account's Drafts holds: from the cache once it has all of them, else the server's count; 0 with no Drafts folder. */
 export async function draftCount(account: MailAccount) {

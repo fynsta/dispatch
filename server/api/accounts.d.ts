@@ -1,5 +1,5 @@
 // Accounts' routes (server/routes/accounts.ts): adding, changing and removing accounts, server discovery, signing in.
-import type { App as AppOf } from './routes.js'
+import type { App as AppOf, Elsewhere } from './routes.js'
 
 /**
  * `label` and `color` (a hue) are what the user set in Dispatch. `calendar` is the address of its calendars once
@@ -77,5 +77,7 @@ export type Routes = {
   // `ask`: IDs of the permissions to sign in again for; a new account requests those requested at sign-in.
   'POST /api/oauth': { body: { provider: 'google' | 'microsoft'; email?: string; ask?: string[] }; answer: { state: string; url: string } }
   'GET /api/oauth/:state': { answer: SignIn }
+  // Where the provider sends the browser back to, without the token: a page that says whether it worked.
+  'GET /oauth/callback': { query: { state?: string; code?: string; error?: string }; answer: Elsewhere }
 }
 export type App = AppOf<Routes>

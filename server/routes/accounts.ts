@@ -1,19 +1,21 @@
 import { getAccount, listAccounts, saveAccountWithSecret, updateAccount } from '../accounts/accounts.ts'
 import { discover, loginError } from '../accounts/discover.ts'
 import * as identities from '../accounts/identities.ts'
+import { notice } from '../accounts/notice.ts'
+import { forgetAccount } from '../accounts/removing.ts'
+import { signedInAgain } from '../forget.ts'
 import * as log from '../log.ts'
 import * as mail from '../mail/mail.ts'
-import * as mailbox from '../mail/mailbox.ts'
-import { PERMISSIONS, permissions, signInStatus, startSignIn } from '../accounts/oauth.ts'
+import { finishSignIn, PERMISSIONS, permissions, signInStatus, startSignIn, type SignIn } from '../accounts/oauth.ts'
 import { addShared, onAccountsChanged } from '../accounts/shared.ts'
 import * as smtp from '../mail/send.ts'
-import * as sync from '../mail/sync.ts'
+import { t } from '../words.ts'
 import { misfit, servers, shown, type Context } from './shared.ts'
 import type { MailAccount } from '../mail/imap.ts'
 import type { App, NewAccount } from '../api/accounts.js'
 
 /** Routes for accounts: adding, changing and removing them, server discovery, and signing in to Google and Microsoft. */
-export function accountsRoutes(app: App, { broadcast, forgetAccount, listening, openExternal, synced, watchAll }: Context) {
+export function accountsRoutes(app: App, { broadcast, listening, openExternal, watchAll }: Context) {
   const accountsChanged = () => broadcast({ type: 'accounts' })
 
   // The UI re-requests the accounts after every change; this is when a newly added account starts being watched.
@@ -51,10 +53,7 @@ export function accountsRoutes(app: App, { broadcast, forgetAccount, listening, 
       return res.status(400).json({ error: refused.message, servers: refused.servers })
     }
     const saved = saveAccountWithSecret(account, password)
-    await mail.forget(saved.id)
-    await sync.stop(saved.id)
-    mailbox.forget(saved.id)
-    synced.delete(saved.id)
+    await signedInAgain(saved.id)
     log.info('accounts: added', servers(saved))
     accountsChanged()
     res.json(shown(saved))
@@ -74,9 +73,7 @@ export function accountsRoutes(app: App, { broadcast, forgetAccount, listening, 
   // Adds a Microsoft shared mailbox, opened through this account, as an account of its own (shared.ts).
   app.post('/api/accounts/:id/shared', async (req, res) => {
     const saved = await addShared(req.params.id, req.body.email, req.body.name)
-    await mail.forget(saved.id)
-    await sync.stop(saved.id)
-    synced.delete(saved.id)
+    await signedInAgain(saved.id)
     res.json(shown(saved))
   })
 
@@ -104,4 +101,40 @@ export function accountsRoutes(app: App, { broadcast, forgetAccount, listening, 
     const { status, error, accountId } = signInStatus(req.params.state)
     res.json({ status, error, accountId })
   })
+
+  app.get('/oauth/callback', async (req, res) => {
+    try {
+      const { next } = await finishSignIn(req.query as Parameters<typeof finishSignIn>[0])
+      if (next) return res.redirect(next)
+      // `finishSignIn` rejects unknown states, so the sign-in exists and has its account here.
+      const signIn = signInStatus(String(req.query.state)) as SignIn & { accountId: string }
+      signedInAgain(signIn.accountId).then(watchAll, (error) => log.warn('accounts: could not start anew after signing in', { account: signIn.accountId, error }))
+      const missing = await leftOut(signIn)
+      res.send(
+        notice({
+          title: t('You are signed in'),
+          text: missing.length ? t('Not everything Dispatch asked for was allowed. The account’s settings in Dispatch list what is missing, and ask for it again:') : '',
+          list: missing,
+          footer: t('Close this tab and go back to Dispatch.'),
+        }),
+      )
+    } catch (error) {
+      res.status(400).send(notice({ title: t('Not signed in'), text: (error as Error).message, failed: true }))
+    }
+  })
+}
+
+/**
+ * The permissions this sign-in asked for that the provider did not grant, named as in the account's settings. Those only
+ * an admin can grant are left out. Signing in again asks for `asked`; a new account asks for the permissions marked
+ * `atSignIn`, which omit some (e.g. Microsoft's calendars).
+ */
+async function leftOut({ accountId, again, asked }: { accountId: string; again: boolean; asked: string[] }) {
+  try {
+    const account = getAccount(accountId)
+    const wanted = new Set(again ? asked : PERMISSIONS[account.kind as keyof typeof PERMISSIONS].filter((permission) => permission.atSignIn).map((permission) => permission.id))
+    return (await permissions(account)).filter((permission) => !permission.granted && !permission.admin && wanted.has(permission.id)).map((permission) => permission.what)
+  } catch {
+    return []
+  }
 }

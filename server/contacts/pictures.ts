@@ -1,7 +1,7 @@
 import { listAccounts } from '../accounts/accounts.ts'
 import type { Account } from '../accounts/accounts.ts'
 import * as addressBooks from './addressbooks.ts'
-import { onForget } from '../forget.ts'
+import { onForget, onSignedInAgain } from '../forget.ts'
 import { askGoogle, askGraph, googlePages, graphPages, lacksScope } from '../accounts/apis.ts'
 import { CONTACTS_SCOPE, graphUser, notConsented, PHOTO_SCOPE, PROFILE_SCOPE } from '../accounts/graph.ts'
 import * as log from '../log.ts'
@@ -199,6 +199,7 @@ export function forget(accountId: string) {
   forgetChanges(accountId)
 }
 onForget(forget)
+onSignedInAgain(forget)
 
 /**
  * Caches what `work` finds for hours; if it fails, `fallback` stands in for ten minutes. An account's contact `list`

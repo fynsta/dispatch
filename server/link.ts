@@ -13,7 +13,7 @@ import { onMoved } from './mail/moving.ts'
 import { oauthClients } from './accounts/oauth.ts'
 import { refusal } from './refusal.ts'
 import { readData, writeData } from './files.ts'
-import { settings, updateSettings } from './settings.ts'
+import { calendarOn, settings, updateSettings } from './settings.ts'
 import * as log from './log.ts'
 import { during } from './stalls.ts'
 import * as scheduler from './scheduler.ts'
@@ -101,7 +101,7 @@ export function publicProblem(url: string) {
 export const publicAddress = () => (linked() ? (settings().server?.public ?? null) : null)
 
 /** Whether booking is available: linked to a server with a public address, and calendars on. */
-export const bookable = () => Boolean(publicAddress()) && settings().calendar !== false
+export const bookable = () => Boolean(publicAddress()) && calendarOn()
 
 /**
  * Sets the server's public address, or clears it with ''. Returns whether a Dispatch server answered there; that is all
