@@ -19,7 +19,8 @@ import { unsubscribe } from '../mail/unsubscribe.ts'
 import { t } from '../words.ts'
 import { perAccount } from '../accounts/peraccount.ts'
 import { refusal } from '../refusal.ts'
-import { byFolder, misfit, withRest, writtenTo, type Context } from './shared.ts'
+import { writtenTo } from '../mail/written.ts'
+import { byFolder, misfit, withRest, type Context } from './shared.ts'
 import type { App, Booked, Summary, View } from '../api/mail.js'
 
 export type Source = ReturnType<typeof sourceOf>

@@ -11,13 +11,11 @@ import * as calendars from './calendar/calendars.ts'
 import { BIRTHDAYS } from './calendar/birthdays.ts'
 import * as feeds from './feeds/feeds.ts'
 import * as kept from './mail/kept.ts'
-import { imip } from './calendar/invite.ts'
 import * as link from './link.ts'
 import * as log from './log.ts'
 import { setPlatform, type Platform } from './platform.ts'
 import * as mail from './mail/mail.ts'
 import * as mailbox from './mail/mailbox.ts'
-import { messageIdFor } from './mail/addresses.ts'
 import { moveMail } from './mail/moving.ts'
 import { snoozeUntil } from './notifications.ts'
 import * as outbox from './mail/outbox.ts'
@@ -31,7 +29,6 @@ import { reputation } from './trust/reputation.ts'
 import * as schedule from './mail/schedule.ts'
 import { startReminding } from './reminding.ts'
 import * as scheduler from './scheduler.ts'
-import * as smtp from './mail/send.ts'
 import { FEEDS, feedsOn } from './mail/sources.ts'
 import * as spotlight from './spotlight.ts'
 import * as stalls from './stalls.ts'
@@ -54,21 +51,18 @@ import { peopleRoutes } from './routes/people.ts'
 import { settingsRoutes } from './routes/settings.ts'
 import { aiRoutes } from './routes/ai.ts'
 import { voiceRoutes } from './routes/voice.ts'
-import { couldNotDiscard, newestCopy, saveDraft, servers, writtenChanged } from './routes/shared.ts'
+import { mailGuests, saveDraft, sendNow } from './mail/outgoing.ts'
+import { writtenChanged } from './mail/written.ts'
+import { servers } from './routes/shared.ts'
 import type { Context } from './routes/shared.ts'
 import type { MailAccount } from './mail/imap.ts'
-import type { CalendarAccount } from './calendar/caldav.ts'
 import type { SavedSearch } from './api/settings.js'
-import type { Draft, Sent } from './api/compose.js'
 import type { Broadcast, Item, ServerEvent, Tell, WindowEvent } from './events.js'
 import type { NextFunction as Next, Request as Req, Response as Res } from 'express'
 import type { Abilities } from './api/desktop.js'
 import type { App } from './api/session.js'
-import type { Mail } from './calendar/writing.ts'
 import type { AddressInfo } from 'node:net'
 
-/** The result of sending: recipients the server refused, or the error saving to Sent; undefined when all went through. */
-type Unsaved = Exclude<Awaited<ReturnType<typeof smtp.send>>, void> | undefined
 type Arrivals = Parameters<typeof startArrivals>[0]
 type Reminders = Parameters<typeof startReminding>[0]
 
@@ -305,7 +299,7 @@ export async function startServer({
       if (event.type === 'notice' && event.alert) onAlert?.(event.text)
       if (event.type === 'scheduled') link.soon()
     },
-    { leave: (job) => link.linked() && link.handable(job), send: (draft) => sendNow(draft) },
+    { leave: (job) => link.linked() && link.handable(job), send: sendNow },
   )
   // Events from the linked server (mail it sent or failed to send) are treated as if this Mac produced them. A booking
   // made or cancelled there refreshes the calendar at once.
@@ -440,22 +434,11 @@ export async function startServer({
     next()
   })
 
-  /** Sends the iMIP mail a calendar change needs (see calendars.js): invitations, cancellations or replies, from the calendar's account. */
-  async function mailGuests(account: CalendarAccount, mail: Mail[] = []) {
-    if (!account) return
-    for (const { method, ics, to, summary, from } of mail) {
-      const unsaved = (await smtp.send(account as unknown as MailAccount, imip({ method, ics, to, summary, name: account.name || account.email, from }))) as Unsaved
-      if (unsaved?.refused) log.warn('calendars: mailed guests, but the server refused some', { account: account.id, refused: unsaved.refused.length, error: unsaved })
-      else if (unsaved) log.warn('calendars: mailed guests, but could not save to Sent', { account: account.id, error: unsaved })
-      log.info('calendars: mailed guests', { account: account.id, method, guests: to.length })
-    }
-  }
-
   // Reads the page to print or save as PDF from a request body (made by print.ts in the UI).
   const page: Context['page'] = (body) => [String(body.html ?? ''), (Array.isArray(body.allowed) ? body.allowed : []).map(String)]
 
   // What the route files (routes/) share from this closure.
-  const ctx: Context = { broadcast, desktop, fetchCalendars, fetchFeeds, fetchReputation, fetchTasks, handed, held, host, listening: () => listeningPort, openExternal, page, recount, remindersShown, sendNow, speak, tell, unreadCounts, lastUnread, watchAll, withSplitMail, withTaskMail, withdrawRead }
+  const ctx: Context = { broadcast, desktop, fetchCalendars, fetchFeeds, fetchReputation, fetchTasks, handed, held, host, listening: () => listeningPort, openExternal, page, recount, remindersShown, speak, tell, unreadCounts, lastUnread, watchAll, withSplitMail, withTaskMail, withdrawRead }
   accountsRoutes(app, ctx)
   trustRoutes(app)
   composeRoutes(app, ctx)
@@ -507,50 +490,6 @@ export async function startServer({
     if (action === 'done') await tasks.change(id, { done: true })
     else await tasks.change(id, { due: !task.due || task.due.slice(0, 10) < today ? new Date(nextDay(Date.now())).toLocaleDateString('sv') : later(task.due), ...(task.remind && { remind: later(task.remind) }) })
     broadcast({ type: 'tasks' })
-  }
-
-  /** Sends a message now, like /api/send; if its server is unreachable, queues it for later. */
-  async function sendNow({ accountId, saved, remind, kept: keptAs, ...draft }: Draft): Promise<Sent> {
-    const account = getAccount(accountId)
-    // Once sent or queued, delete the draft it was saved as (even if its copy is missing from Sent) and the local copy.
-    const discard = async () => {
-      if (keptAs) kept.forget(keptAs)
-      const copy = await newestCopy(keptAs, saved)
-      if (copy) await outbox.discard(getAccount(copy.accountId), copy).catch(couldNotDiscard(copy))
-    }
-    // Queues the message with scheduled mail; it goes as soon as the server answers.
-    const later = async () => {
-      schedule.sendLater({ accountId, ...draft, ...(remind && { remind }) }, new Date().toISOString(), { soon: true })
-      await discard()
-      return { queued: true }
-    }
-    if (reach.isDown(account.id)) return later()
-    // The Message-ID is chosen here so replies can be matched to a message with a reminder, and so the open conversation
-    // can recognise its copy in Sent as the former draft.
-    const messageId = messageIdFor(account.email)
-    let unsaved: Unsaved
-    try {
-      unsaved = (await smtp.send(account, { ...draft, messageId })) as Unsaved
-    } catch (error) {
-      // If the server may have accepted it anyway (the connection broke mid-send), don't send it again.
-      if (schedule.mayHaveGone(error as Parameters<typeof schedule.mayHaveGone>[0])) throw new Error(t('It may or may not have been sent: the connection broke while it was ({error}). Look in Sent before sending it again.', { error: (error as Error).message }), { cause: error })
-      if (reach.unreachable(error)) return later()
-      throw error
-    }
-    if (remind) schedule.remind(account, { messageId, subject: draft.subject, to: draft.to }, remind)
-    if (draft.inReplyTo) await outbox.markOriginal(account, draft.inReplyTo)
-    if (draft.forwarding) await outbox.markOriginal(account, draft.forwarding, '$Forwarded')
-    await discard()
-    // Sync the Sent folder (All Mail on Gmail) soon so the open conversation shows the sent message.
-    mail
-      .folderFor(account, account.kind === 'google' ? 'all' : 'sent')
-      .then((path) => (path ? sync.soon(account, path) : undefined))
-      .catch(() => {})
-    // Warn about recipients the server refused, or a copy that couldn't be saved to Sent.
-    const warning = unsaved?.refused
-      ? t('Sent, but not to {addresses}: the server refused them ({error}).', { addresses: unsaved.refused.join(', '), error: unsaved.message })
-      : unsaved && t('Sent, but its copy could not be saved to Sent ({error}).', { error: unsaved.message })
-    return { messageId, ...(warning && { warning }) }
   }
 
   /** A mail notification button's action on its message: 'done' archives, 'delete' trashes, 'snooze' snoozes until later today or tomorrow morning (`snoozeUntil`). */

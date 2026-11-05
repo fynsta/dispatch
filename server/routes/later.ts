@@ -1,12 +1,11 @@
 import { getAccount } from '../accounts/accounts.ts'
 import { jobs } from '../mail/schedule.ts'
-import * as kept from '../mail/kept.ts'
 import * as link from '../link.ts'
-import * as outbox from '../mail/outbox.ts'
+import { discardCopies } from '../mail/outgoing.ts'
 import * as schedule from '../mail/schedule.ts'
 import { sourceOf } from '../mail/sources.ts'
 import { t } from '../words.ts'
-import { couldNotDiscard, isTime, misfit, newestCopy, withRest } from './shared.ts'
+import { isTime, misfit, withRest } from './shared.ts'
 import type { App } from '../api/later.js'
 import type { Restored } from '../api/mail.js'
 
@@ -31,9 +30,7 @@ export function laterRoutes(app: App) {
     const { saved, kept: keptAs, ...message } = draft
     getAccount(message.accountId)
     const id = schedule.sendLater(message, at)
-    if (keptAs) kept.forget(keptAs)
-    const copy = await newestCopy(keptAs, saved)
-    if (copy) await outbox.discard(getAccount(copy.accountId), copy).catch(couldNotDiscard(copy))
+    await discardCopies(keptAs, saved)
     res.json({ id })
   })
 

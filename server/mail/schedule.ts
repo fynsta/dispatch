@@ -10,6 +10,7 @@ import * as outbox from './outbox.ts'
 import * as reach from '../reach.ts'
 import * as scheduler from '../scheduler.ts'
 import * as smtp from './send.ts'
+import { afterSent, failureOf, nameOf, onSent, reason, sentNotice, type Failure } from './sending.ts'
 import { t } from '../words.ts'
 import type { Draft, Sent } from '../api/compose.js'
 import type { Action, Moved } from './outbox.ts'
@@ -55,7 +56,6 @@ export type Remind = Fields & { kind: 'remind'; accountId: string; messageId: st
 export type Job = Snooze | SnoozeHere | Send | Remind
 /** The outcome of a message held for Undo, as reported to the app that sent it. */
 type Waiting = { resolve: (answer: Sent) => void; reject: (error: unknown) => void }
-export type Failure = { message?: string; errors?: Failure[]; code?: string; cause?: Failure; responseCode?: number; originalCode?: string; timeoutType?: string }
 
 export const jobs = (): Job[] => readData('schedule.json', [])
 export const saveJobs = (list: Job[]) => writeData('schedule.json', list)
@@ -69,6 +69,7 @@ function saveTaken(list: { id: string; at: string }[]) {
 }
 
 const RETRY = 60_000
+const retryAt = () => new Date(Date.now() + RETRY).toISOString()
 let timer: Loop | null = null
 let emit: Broadcast = () => {}
 // How a held message is sent (the same as /api/send); its result is relayed to the app.
@@ -80,11 +81,7 @@ let elsewhere: (job: Job) => boolean = (): boolean => false
 
 const changed = () => emit({ type: 'scheduled' })
 const update = (change: (list: Job[]) => Job[]) => saveJobs(change(jobs()))
-// A connection refused on every address of a host surfaces as an AggregateError with an empty message.
-const reason = (e: unknown) => {
-  const { message, errors, code } = e as Failure
-  return message || errors?.[0]?.message || code || 'unknown error'
-}
+const setJob = (id: string, fields: Partial<Fields>) => update((list) => list.map((j) => (j.id === id ? { ...j, ...fields } : j)))
 const matches = (items: (Item & { uid?: number | null })[]) => (m: Item) => items.some((i) => (i.uid != null && i.uid === m.uid) || (i.messageId && i.messageId === m.messageId))
 
 /**
@@ -128,6 +125,7 @@ export function remind(account: Account, { messageId, subject = '', to = '' }: {
   update((list) => [...list, { id: randomUUID(), kind: 'remind', at, accountId: account.id, messageId, subject, to }])
   changed()
 }
+onSent(({ account, draft, messageId }) => draft.remind && remind(account, { messageId, subject: draft.subject, to: draft.to }, draft.remind))
 
 /** Removes a reminder; returns whether there was one. */
 export function unremind(id: string) {
@@ -385,7 +383,7 @@ async function wake(job: Snooze) {
     log.info('schedule: woke a snoozed conversation', { job: job.id, account: account.id, back: restored.filter((m) => m.uid).length, of: job.messages.length })
     emit({ type: 'mail', accountId: account.id })
   } catch (e) {
-    update((list) => list.map((j) => (j.id === job.id ? { ...j, retry: new Date(Date.now() + RETRY).toISOString(), error: reason(e) } : j)))
+    setJob(job.id, { retry: retryAt(), error: reason(e) })
     log.warn('schedule: could not wake a snoozed conversation', { job: job.id, account: account.id, retry: `${RETRY / 1000}s`, error: e })
   }
   changed()
@@ -419,30 +417,19 @@ async function followUp(job: Remind) {
     }
     remove()
   } catch (e) {
-    update((list) => list.map((j) => (j.id === job.id ? { ...j, retry: new Date(Date.now() + RETRY).toISOString(), error: reason(e) } : j)))
+    setJob(job.id, { retry: retryAt(), error: reason(e) })
   }
   changed()
 }
 
-/**
- * Whether a failed send may nevertheless have reached the server: the connection broke or timed out after being
- * established, possibly after the server had the whole message but before it acknowledged. Nodemailer reports any such
- * break as 'CONN'; failures before connecting and explicit server rejections are distinguished from it. fetch (used
- * for the Gmail and Microsoft APIs) only reports 'fetch failed', with the cause (socket closed, or no answer in time
- * once the request was sent) telling which.
- */
-export function mayHaveGone(error: Failure | null | undefined): boolean {
-  if (!error || error.responseCode) return false
-  if (error.errors?.length) return error.errors.some(mayHaveGone)
-  if (error.cause && error.cause !== error) return mayHaveGone(error.cause)
-  const code = error.originalCode ?? error.code
-  if (code && ['ECONNRESET', 'EPIPE', 'ECONNABORTED', 'UND_ERR_SOCKET', 'UND_ERR_HEADERS_TIMEOUT', 'UND_ERR_BODY_TIMEOUT'].includes(code)) return true
-  if (code === 'ETIMEDOUT' || error.code === 'ETIMEDOUT') return error.timeoutType === 'SOCKET_TIMEOUT'
-  return error.code === 'ECONNECTION' && !/^Cannot connect/.test(error.message ?? '')
-}
+/** Puts a message that didn't go back in its account's Drafts. */
+const backInDrafts = async (account: Account, draft: Draft) => mail.saveDraft(account, await smtp.compose(account, draft, { forDrafts: true }))
 
-/** How a notice refers to a message: its subject in quotes, or generic wording when it has none. */
-const nameOf = (draft: Draft) => (draft.subject ? t('“{subject}”', { subject: draft.subject }) : t('A message without a subject'))
+/** What to say of a message put back in Drafts after it failed with `error`, `gone` if it may have gone nonetheless. */
+const notSent = (draft: Draft, gone: boolean, error: string) =>
+  gone
+    ? t('{name} may or may not have been sent: the connection broke while it was ({error}). It is in Drafts; look in Sent before sending it again.', { name: nameOf(draft), error })
+    : t('{name} was not sent ({error}). It is in Drafts.', { name: nameOf(draft), error })
 
 /**
  * Sends a scheduled message. It is marked as sending first so nothing sends it twice, and leaves the schedule once sent.
@@ -457,47 +444,41 @@ async function send(job: Send) {
   if (!listAccounts().some((a: Account) => a.id === draft.accountId)) return orphaned(job, name)
   const account = getAccount(draft.accountId)
   const sending = new Date().toISOString()
-  const setAside = (fields: Partial<Fields>) => update((list) => list.map((j) => (j.id === job.id ? { ...j, ...fields } : j)))
+  const setAside = (fields: Partial<Fields>) => setJob(job.id, fields)
   const remove = () => update((list) => list.filter((j) => j.id !== job.id))
   setAside({ sending })
   sendingNow = job.id
   changed()
   try {
     const messageId = draft.remind ? messageIdFor(account.email) : undefined
-    let unsaved: Refused | undefined
+    let unsaved: Refused | void
     try {
-      unsaved = (await smtp.send(account, { ...draft, messageId })) as Refused | undefined
+      unsaved = await smtp.send(account, { ...draft, messageId })
     } catch (e) {
-      const gone = mayHaveGone(e as Failure)
+      const failure = failureOf(e)
+      const gone = failure === 'mayHaveGone'
       // Sent while offline, it waits for the server rather than going back to Drafts, which also live on the server.
-      if (job.soon && reach.unreachable(e) && !gone) {
-        setAside({ sending: undefined, retry: new Date(Date.now() + RETRY).toISOString(), error: reason(e) })
+      if (job.soon && failure === 'unreachable') {
+        setAside({ sending: undefined, retry: retryAt(), error: reason(e) })
         log.warn('schedule: not sent yet, the server cannot be reached', { job: job.id, account: account.id, retry: `${RETRY / 1000}s`, error: e })
         return changed()
       }
       try {
-        await mail.saveDraft(account, await smtp.compose(account, draft, { forDrafts: true }))
+        await backInDrafts(account, draft)
         remove()
         log.warn(gone ? 'schedule: may have been sent, put back in Drafts' : 'schedule: not sent, put back in Drafts', { job: job.id, account: account.id, error: e })
-        const text = gone
-          ? t('{name} may or may not have been sent: the connection broke while it was ({error}). It is in Drafts; look in Sent before sending it again.', { name, error: reason(e) })
-          : t('{name} was not sent ({error}). It is in Drafts.', { name, error: reason(e) })
-        emit({ type: 'notice', text, alert: true })
+        emit({ type: 'notice', text: notSent(draft, gone, reason(e)), alert: true })
       } catch (drafts) {
         // A message that may have gone stays marked as sending, so the next run puts it in Drafts instead of resending.
-        setAside({ sending: gone ? sending : undefined, retry: new Date(Date.now() + RETRY).toISOString(), error: reason(e) })
+        setAside({ sending: gone ? sending : undefined, retry: retryAt(), error: reason(e) })
         log.error('schedule: not sent, nor put back in Drafts', { job: job.id, account: account.id, retry: `${RETRY / 1000}s`, error: e, drafts })
       }
       return changed()
     }
     remove()
     log.info('schedule: sent', { job: job.id, account: account.id })
-    if (draft.remind) remind(account, { messageId, subject: draft.subject, to: draft.to }, draft.remind)
-    if (draft.inReplyTo) await outbox.markOriginal(account, draft.inReplyTo)
-    if (draft.forwarding) await outbox.markOriginal(account, draft.forwarding, '$Forwarded')
-    if (unsaved?.refused) emit({ type: 'notice', text: t('Sent {name}, but not to {addresses}: the server refused them ({error}).', { name, addresses: unsaved.refused.join(', '), error: reason(unsaved) }), alert: true })
-    else if (unsaved) emit({ type: 'notice', text: t('Sent {name}, but its copy could not be saved to Sent ({error}).', { name, error: reason(unsaved) }), alert: true })
-    else emit({ type: 'notice', text: t('Sent {name}', { name }) })
+    await afterSent(account, draft, messageId)
+    emit({ type: 'notice', text: sentNotice(draft, unsaved), ...(unsaved && { alert: true }) })
     changed()
   } finally {
     sendingNow = null
@@ -510,39 +491,32 @@ async function send(job: Send) {
  */
 async function sendHeld(job: Send) {
   const { draft } = job
-  const name = nameOf(draft)
   const asking = waiting.get(job.id)
   waiting.delete(job.id)
   const sending = new Date().toISOString()
   const remove = () => update((list) => list.filter((j) => j.id !== job.id))
-  update((list) => list.map((j) => (j.id === job.id ? { ...j, sending } : j)))
+  setJob(job.id, { sending })
   sendingNow = job.id
   try {
     const result = await deliver!(draft)
     remove()
     log.info('schedule: sent what was held for Undo', { job: job.id, account: draft.accountId, queued: Boolean(result?.queued) })
     if (asking) asking.resolve(result)
-    else if (!result?.queued) emit({ type: 'notice', text: result?.warning ? t('Sent {name}. {warning}', { name, warning: result.warning }) : t('Sent {name}', { name }) })
+    else if (!result?.queued) emit({ type: 'notice', text: result?.warning ?? sentNotice(draft) })
   } catch (e) {
     if (asking) {
       remove()
       return asking.reject(e)
     }
-    const gone = mayHaveGone(e as Failure)
+    const gone = failureOf(e) === 'mayHaveGone'
     try {
-      if (listAccounts().some((a: Account) => a.id === draft.accountId) && !draft.saved) {
-        const account = getAccount(draft.accountId)
-        await mail.saveDraft(account, await smtp.compose(account, draft, { forDrafts: true }))
-      }
+      if (listAccounts().some((a: Account) => a.id === draft.accountId) && !draft.saved) await backInDrafts(getAccount(draft.accountId), draft)
       remove()
       log.warn('schedule: what was held for Undo was not sent, it is in Drafts', { job: job.id, account: draft.accountId, error: e })
       // An immediate send reports itself that it may have gone, with the reason as its cause.
-      const text = gone
-        ? t('{name} may or may not have been sent: the connection broke while it was ({error}). It is in Drafts; look in Sent before sending it again.', { name, error: reason((e as Failure).cause ?? e) })
-        : t('{name} was not sent ({error}). It is in Drafts.', { name, error: reason(e) })
-      emit({ type: 'notice', text, alert: true })
+      emit({ type: 'notice', text: notSent(draft, gone, reason(gone ? ((e as Failure).cause ?? e) : e)), alert: true })
     } catch (drafts) {
-      update((list) => list.map((j) => (j.id === job.id ? { ...j, sending: gone ? sending : undefined, retry: new Date(Date.now() + RETRY).toISOString(), error: reason(e) } : j)))
+      setJob(job.id, { sending: gone ? sending : undefined, retry: retryAt(), error: reason(e) })
       log.error('schedule: what was held for Undo was not sent, nor put in Drafts', { job: job.id, account: draft.accountId, error: e, drafts })
     }
   } finally {
@@ -562,12 +536,12 @@ async function unsure(job: Send) {
   const account = getAccount(draft.accountId)
   try {
     // A message held for Undo still has its copy in Drafts.
-    if (!(job.held && draft.saved)) await mail.saveDraft(account, await smtp.compose(account, draft, { forDrafts: true }))
+    if (!(job.held && draft.saved)) await backInDrafts(account, draft)
     update((list) => list.filter((j) => j.id !== job.id))
     log.warn('schedule: was being sent when Dispatch stopped, put back in Drafts', { job: job.id, account: account.id, since: job.sending })
     emit({ type: 'notice', text: t('{name} may or may not have been sent: Dispatch stopped while sending it. It is in Drafts; look in Sent before sending it again.', { name }), alert: true })
   } catch (e) {
-    update((list) => list.map((j) => (j.id === job.id ? { ...j, retry: new Date(Date.now() + RETRY).toISOString(), error: reason(e) } : j)))
+    setJob(job.id, { retry: retryAt(), error: reason(e) })
     log.warn('schedule: could not put a message that was being sent back in Drafts', { job: job.id, account: account.id, retry: `${RETRY / 1000}s`, error: e })
   }
   changed()
@@ -575,13 +549,11 @@ async function unsure(job: Send) {
 
 /**
  * A message whose account was removed stays on the schedule; the user is told once, to take it off and send it from
- * another account. `orphaned` marks one already reported (earlier versions identified it by its English error text).
+ * another account. `orphaned` marks one already reported.
  */
 function orphaned(job: Send, name: string) {
-  const told = job.orphaned || job.error === 'its account was removed from Dispatch'
-  const error = t('its account was removed from Dispatch')
-  update((list) => list.map((j) => (j.id === job.id ? { ...j, retry: new Date(Date.now() + RETRY).toISOString(), error, orphaned: true } : j)))
-  if (!told) {
+  setJob(job.id, { retry: retryAt(), error: t('its account was removed from Dispatch'), orphaned: true })
+  if (!job.orphaned) {
     log.warn('schedule: not sent, its account was removed', { job: job.id, account: job.draft.accountId })
     emit({ type: 'notice', text: t('{name} was not sent: its account was removed from Dispatch. It is kept: edit it to send it from another account.', { name }), alert: true })
   }

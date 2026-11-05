@@ -449,13 +449,6 @@ describe('sending what is due', () => {
     expect(events.filter((e) => e.type === 'notice')).toEqual([told])
   })
 
-  // Kept by an earlier Dispatch, which knew it had told by the English of its error.
-  it('does not tell again of a message it told of before', async () => {
-    await begin([sendJob({ retry: iso(-1000), error: 'its account was removed from Dispatch' }, { accountId: 'removed' })])
-    expect(events.filter((e) => e.type === 'notice')).toEqual([])
-    expect(jobs()).toEqual([expect.objectContaining({ orphaned: true })])
-  })
-
   it('does not send again a message found being sent when Dispatch starts, but puts it in Drafts and says it may have gone', async () => {
     await begin([sendJob({ sending: iso(-30_000) })])
     expect(smtp.send).not.toHaveBeenCalled()
@@ -534,26 +527,6 @@ describe('sending what is due', () => {
     await begin([sendJob()])
     expect(takenOff).toBeNull()
     expect(jobs()).toEqual([])
-  })
-
-  it('tells a connection that broke once up from one that never came', () => {
-    expect(schedule.mayHaveGone(Object.assign(new Error('Connection closed unexpectedly'), { code: 'ECONNECTION' }))).toBe(true)
-    expect(schedule.mayHaveGone(Object.assign(new Error('read ECONNRESET'), { code: 'ESOCKET', originalCode: 'ECONNRESET' }))).toBe(true)
-    expect(schedule.mayHaveGone(Object.assign(new Error('Timeout'), { code: 'ETIMEDOUT', timeoutType: 'SOCKET_TIMEOUT' }))).toBe(true)
-    expect(schedule.mayHaveGone(Object.assign(new Error('Timeout'), { code: 'ETIMEDOUT', timeoutType: 'CONNECTION_TIMEOUT' }))).toBe(false)
-    expect(schedule.mayHaveGone(Object.assign(new Error('Greeting never received'), { code: 'ETIMEDOUT', timeoutType: 'GREETING_TIMEOUT' }))).toBe(false)
-    expect(schedule.mayHaveGone(Object.assign(new Error('getaddrinfo ENOTFOUND'), { code: 'ESOCKET', originalCode: 'ENOTFOUND' }))).toBe(false)
-    expect(schedule.mayHaveGone(Object.assign(new Error('connect ECONNREFUSED'), { code: 'ESOCKET', originalCode: 'ECONNREFUSED' }))).toBe(false)
-    expect(schedule.mayHaveGone(Object.assign(new Error('Message failed: 554 rejected'), { code: 'EMESSAGE', responseCode: 554, command: 'DATA' }))).toBe(false)
-    expect(schedule.mayHaveGone(new Error('Connection refused'))).toBe(false)
-    // fetch's, for Gmail's and Microsoft's APIs, with what happened as its cause.
-    const fetchFailed = (code) => new TypeError('fetch failed', { cause: Object.assign(new Error(code), { code }) })
-    expect(schedule.mayHaveGone(fetchFailed('UND_ERR_SOCKET'))).toBe(true)
-    expect(schedule.mayHaveGone(fetchFailed('ECONNRESET'))).toBe(true)
-    expect(schedule.mayHaveGone(fetchFailed('UND_ERR_HEADERS_TIMEOUT'))).toBe(true)
-    expect(schedule.mayHaveGone(fetchFailed('UND_ERR_CONNECT_TIMEOUT'))).toBe(false)
-    expect(schedule.mayHaveGone(fetchFailed('ENOTFOUND'))).toBe(false)
-    expect(schedule.mayHaveGone(fetchFailed('ECONNREFUSED'))).toBe(false)
   })
 
   it('does everything that is due in one go', async () => {
@@ -785,9 +758,10 @@ describe('held for Undo', () => {
         { id: 'h2', kind: 'send', at: iso(-1000), draft: { ...draft(), subject: '' }, held: true },
       ],
       undefined,
-      async (sent) => (sent.subject ? { warning: 'Die Kopie fehlt.' } : { messageId: '<sent@x>' }),
+      // Sending now says what went wrong itself, naming the message.
+      async (sent) => (sent.subject ? { warning: '„Hi“ gesendet, aber die Kopie fehlt.' } : { messageId: '<sent@x>' }),
     )
-    expect(events).toContainEqual({ type: 'notice', text: '„Hi“ gesendet. Die Kopie fehlt.' })
+    expect(events).toContainEqual({ type: 'notice', text: '„Hi“ gesendet, aber die Kopie fehlt.' })
     expect(events).toContainEqual({ type: 'notice', text: 'Eine E-Mail ohne Betreff gesendet' })
   })
 

@@ -1362,7 +1362,7 @@ describe('sending', () => {
     smtp.send.mockResolvedValue(Object.assign(new Error('550 5.1.1 No such mailbox'), { refused: ['bad@example.com'] }))
     const saved = { accountId: one.id, folder: 'Drafts', uid: 4 }
     const { body } = await api('send', { accountId: one.id, saved, to: 'a@example.com, bad@example.com', subject: 'Hi' })
-    expect(body).toEqual({ messageId: NEW_MESSAGE_ID, warning: 'Sent, but not to bad@example.com: the server refused them (550 5.1.1 No such mailbox).' })
+    expect(body).toEqual({ messageId: NEW_MESSAGE_ID, warning: 'Sent “Hi”, but not to bad@example.com: the server refused them (550 5.1.1 No such mailbox).' })
     expect(schedule.sendLater).not.toHaveBeenCalled()
     await settled()
     expect(mail.discardDraft).toHaveBeenCalledWith(expect.objectContaining({ id: one.id }), draftAt(saved))

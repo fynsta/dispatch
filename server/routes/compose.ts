@@ -13,12 +13,13 @@ import * as schedule from '../mail/schedule.ts'
 import * as sync from '../mail/sync.ts'
 import * as templates from '../mail/templates.ts'
 import { t } from '../words.ts'
-import { isTime, newestCopy, saveDraft, type Context } from './shared.ts'
+import { newestCopy, saveDraft, sendNow } from '../mail/outgoing.ts'
+import { isTime, type Context } from './shared.ts'
 import type { App, Saved } from '../api/compose.js'
 import type { AddressObject, EmailAddress } from 'mailparser'
 
 /** Routes for writing: drafts, kept drafts, templates, sending and the outbox, and the names and access of linked files. */
-export function composeRoutes(app: App, { broadcast, held, sendNow }: Context) {
+export function composeRoutes(app: App, { broadcast, held }: Context) {
   // The name of the shared document a link pasted into the composer points to, looked up through the message's account first, then the others.
   app.get('/api/links/name', async (req, res) => {
     const first = String(req.query.account ?? '')

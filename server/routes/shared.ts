@@ -1,17 +1,10 @@
-// Helpers shared by several route files and index.ts: accounts as the UI sees them, refusals, draft saving.
-import { getAccount, listAccounts } from '../accounts/accounts.ts'
+// Helpers shared by several route files and index.ts: accounts as the UI sees them, refusals, streamed answers.
+import { getAccount } from '../accounts/accounts.ts'
 import { pgpInfo, smimeInfo } from '../trust/own-keys.ts'
-import { messageIdFor } from '../mail/addresses.ts'
-import * as cache from '../mail/cache.ts'
-import * as log from '../log.ts'
 import * as mail from '../mail/mail.ts'
-import * as outbox from '../mail/outbox.ts'
-import * as smtp from '../mail/send.ts'
 import { attachmentName, restOf, sourceOf } from '../mail/sources.ts'
-import * as sync from '../mail/sync.ts'
 import { refusal } from '../refusal.ts'
 import { t } from '../words.ts'
-import type { Draft, Saved, Sent } from '../api/compose.js'
 import type { MailAccount } from '../mail/imap.ts'
 import type { Conversation } from '../api/mail.js'
 import type { SavedSearch } from '../api/settings.js'
@@ -40,7 +33,6 @@ export type Context = {
   host: string
   listening: () => number | undefined
   openExternal?: (url: string) => unknown
-  sendNow: (draft: Draft) => Promise<Sent>
   speak: (chosen: string | undefined) => unknown
   watchAll: () => void
   withSplitMail: (searches?: SavedSearch[]) => Promise<SavedSearch[]>
@@ -56,22 +48,6 @@ export const linesOf = <L>(res: Res<unknown, L>): (line: L) => void => (line) =>
  * nosniff and a sandboxing CSP, so it is never read as another type or run as a page that could call the API.
  */
 export const inert = <R extends { [more: string]: any }>(res: R): R => (res.set({ 'x-content-type-options': 'nosniff', 'content-security-policy': "default-src 'none'; sandbox" }), res)
-
-let written = { at: 0, addresses: (new Set() as Set<string>) }
-
-/** The addresses the user has written to, taken from every account's Sent folders in the copy; recomputed after a sync changes them. */
-export function writtenTo() {
-  if (!cache.isOpen()) return new Set<string>()
-  if (written.at) return written.addresses
-  const places = listAccounts().flatMap((account: MailAccount) => (cache.folderList(account.id) ?? []).filter((folder) => folder.role === 'sent').map((folder) => ({ account: account.id, path: folder.path })))
-  written = { at: Date.now(), addresses: cache.recipients(places) }
-  return written.addresses
-}
-
-/** Makes `writtenTo` recompute on its next call, after a sync that may have brought in mail the user sent. */
-export const writtenChanged = () => {
-  written.at = 0
-}
 
 /** The refusal for a request whose body isn't what the app sends: a 400 instead of a TypeError's 500. */
 export const misfit = () => refusal(400, t('That isn’t something Dispatch can use.'))
@@ -100,50 +76,6 @@ export async function attachmentAt({ account, folder, uid, index }: { account: s
 
 /** Whether `at` is a time Date can parse; an unparseable job time would never come due. */
 export const isTime = (at: unknown) => typeof at === 'string' && !Number.isNaN(Date.parse(at))
-
-/**
- * Saves a draft in its account's Drafts folder, replacing the previously saved version (`saved`), and returns where it
- * now is. A draft moved to another account via its From line is removed from the old account's Drafts once safely in
- * the new one's.
- */
-export async function saveToDrafts({ saved, kept, ...draft }: Draft): Promise<Saved> {
-  const account = getAccount(draft.accountId)
-  // Every version carries the same Message-ID, so a save can find copies of earlier versions the server stored unnoticed.
-  const messageId = kept ? messageIdFor(account.email, `draft.${String(kept).replace(/[^\w.-]/g, '')}`) : undefined
-  const raw = await smtp.compose(account, { ...draft, ...(messageId && { messageId }) }, { forDrafts: true })
-  const location = await mail.saveDraft(account, raw, saved?.accountId === account.id ? saved : null)
-  if (saved && saved.accountId !== account.id) await outbox.discard(getAccount(saved.accountId), saved).catch(couldNotDiscard(saved))
-  // mail.saveDraft already put it in the Drafts copy; the sync brings in its text.
-  sync.soon(account, location.folder)
-  return { accountId: account.id, ...location }
-}
-
-// Saves of one draft (by its kept ID) run one after another, each replacing the copy the previous one made, even if the
-// composer or window that requested it closed before learning where that copy is.
-const drafting: Map<string, Promise<Saved | null>> = new Map() // kept ID → the newest save, resolving to its copy's location, or null if it failed
-
-/** Saves `draft` to Drafts after earlier saves of it finish, replacing the newest copy they made. */
-export function saveDraft(draft: Draft) {
-  const id = draft.kept
-  if (!id) return saveToDrafts(draft)
-  const before = drafting.get(id)
-  const save = (before ?? Promise.resolve(null)).then((newest) => saveToDrafts({ ...draft, saved: newest ?? draft.saved }))
-  drafting.set(
-    id,
-    save.catch(() => before ?? null),
-  )
-  return save
-}
-
-/** Where the draft's newest copy is once its pending saves finish: `saved`, unless a pending save made a newer one. */
-export async function newestCopy(id: string | undefined, saved: Saved | null | undefined) {
-  const newest = id && (await drafting.get(id))
-  if (id) drafting.delete(id)
-  return newest ?? saved ?? null
-}
-
-/** Logs a saved draft that could not be deleted, leaving a stale copy in Drafts. */
-export const couldNotDiscard = (saved: Saved) => (error: unknown) => log.warn('drafts: could not delete the saved draft', { account: saved.accountId, folder: saved.folder, error })
 
 /** An account as the UI sees it, without its servers. */
 // `calendar` is the account's calendar address once calendars are shown; `tasks` is present once a Google or Microsoft

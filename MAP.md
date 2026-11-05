@@ -42,7 +42,9 @@ Server and UI have a folder per area, under `server/` and `ui/src/`:
 
 - `mail/`: IMAP, sending, sync, search, the outbox, later, filters, splits, templates, unread counts; in the UI the list, the reader,
   the sidebar and toolbar. `moving.ts` is the one way mail moves, whoever moves it, and what follows a move (a snooze
-  ending, a notification taken back) is registered there by the module it is about (`onMoved`). The window shows the bookings mail carries (below) as flight stubs (`ui/src/mail/Flights.tsx`)
+  ending, a notification taken back) is registered there by the module it is about (`onMoved`). `sending.ts` is what every
+  way of sending shares (what a failed send means, the notice of a sent one, `afterSent`), `outgoing.ts` saves drafts
+  and sends now, and `schedule.ts` sends later; `written.ts` is whom the user has written to. The window shows the bookings mail carries (below) as flight stubs (`ui/src/mail/Flights.tsx`)
   and the one card of `Booked.tsx`. `booked.ts` goes the other way: the mail
   that booked an event, which the event shows as `MailCard` (`ui/src/components/`), as a task shows its mail; which
   message booked which event is kept once found, in `calendar/links.ts`, with a stay's times to check in and out, which

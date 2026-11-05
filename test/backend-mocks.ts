@@ -110,10 +110,10 @@ onSignedInAgain((id) => mocks.identities.forget(id))
 
 vi.mock('../server/mail/mail.ts', () => mocks.mail)
 vi.mock('../server/mail/send.ts', () => mocks.smtp)
-// Which failed sends may have gone stays as it is.
+// The jobs as they are kept stay as they are.
 vi.mock('../server/mail/schedule.ts', async (importOriginal) => {
-  const { mayHaveGone, jobs, saveJobs } = await importOriginal()
-  return { mayHaveGone, jobs, saveJobs, ...mocks.schedule }
+  const { jobs, saveJobs } = await importOriginal()
+  return { jobs, saveJobs, ...mocks.schedule }
 })
 vi.mock('../server/accounts/oauth.ts', () => mocks.oauth)
 // Only looking an address up is mocked; what a refused sign-in is called stays as it is.
