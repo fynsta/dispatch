@@ -191,8 +191,11 @@ describe('writing', () => {
   })
 
   it('quotes the images the reader shows, and leaves the others off', async () => {
+    // Someone outside the user's organisation, whose images don't show unless allowed.
+    const outsider = { name: 'Ben Okafor', address: 'ben@northwind.example' }
     const quoted = async (imagesFrom: string[], show = false) => {
       const server = inbox()
+      server.mail.find((m) => m.messageId === '<numbers@test>')!.from = outsider
       server.settings = { imagesFrom }
       server.bodies.set('<numbers@test>', { html: '<p>The chart:</p><img src="https://charts.example.com/q3.png">' })
       await start(server)
@@ -206,7 +209,7 @@ describe('writing', () => {
       return frame
     }
     expect(await quoted([])).toMatch(/data-blocked-src="https:\/\/charts\.example\.com\/q3\.png"/)
-    expect(await quoted(['ben@example.com'])).toMatch(/<img src="https:\/\/charts\.example\.com\/q3\.png"/)
+    expect(await quoted([outsider.address])).toMatch(/<img src="https:\/\/charts\.example\.com\/q3\.png"/)
     expect(await quoted([], true)).toMatch(/<img src="https:\/\/charts\.example\.com\/q3\.png"/)
   })
 
