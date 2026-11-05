@@ -7,7 +7,7 @@ import { calendarOf, first, readEvent, text } from './ical.ts'
 import { onForget } from '../forget.ts'
 import * as log from '../log.ts'
 import { standsIn } from '../queue.ts'
-import { dueAgain, fetchInto, keepRows, listEach, occasionally, rounds } from '../syncing.ts'
+import { dueAgain, fetchInto, fetchRounds, keepRows, listEach } from '../syncing.ts'
 import { t } from '../words.ts'
 import { addressOf, fromFile, get, hostOf, subscriptionCalendars, type Fetched } from './subscriptions.ts'
 import { apply, CALENDARS, calendarRow, data, forgetOwners, idOf, inTransaction, kept, list, msOf, occurrencesIn, ownReminders, ownersOf, shape, UNFOLDED, type CalendarRow, type OccurrenceRow, type ResourceRow } from './copy.ts'
@@ -242,15 +242,13 @@ let unheard = () => {}
 /** Fetches each calendar when it is due, one at a time, and calls `onChange` when any changed. */
 export function start(onChange: () => void) {
   if (timer?.running) return
-  const listAgain = occasionally(LONGEST / 4, () => discover())
-  timer = rounds('calendars', async () => {
-    let changed = await listAgain()
-    const calendars = (data().prepare('SELECT id, source, checked, failures FROM calendars').all() as Pick<CalendarRow, 'id' | 'source' | 'checked' | 'failures'>[])
-    for (const calendar of calendars) {
-      const every = (hurried.get(calendar.source) ?? 0) > Date.now() ? 0 : EVERY[calendar.source === SUBSCRIPTION ? SUBSCRIPTION : 'account']
-      if (waitsIn(calendar.id) || dueAgain(calendar, every, LONGEST)) changed = (await refresh(calendar.id)) || changed
-    }
-    if (changed) onChange()
+  timer = fetchRounds(CALENDARS, {
+    list: () => discover(),
+    longest: LONGEST,
+    rows: () => data().prepare('SELECT id, source, checked, failures FROM calendars').all() as Pick<CalendarRow, 'id' | 'source' | 'checked' | 'failures'>[],
+    due: (calendar) => waitsIn(calendar.id) || dueAgain(calendar, (hurried.get(calendar.source) ?? 0) > Date.now() ? 0 : EVERY[calendar.source === SUBSCRIPTION ? SUBSCRIPTION : 'account'], LONGEST),
+    refresh: (id) => refresh(id),
+    changed: onChange,
   })
   // When an account's mail server is reachable again, its calendar server likely is too: retry queued changes at once.
   unheard = onReach((accountId: string, up: boolean) => {

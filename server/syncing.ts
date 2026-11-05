@@ -136,6 +136,24 @@ export function occasionally(ms: number, fn: () => Promise<boolean>) {
 }
 
 /**
+ * Runs `kind`'s rounds every minute: what `send` sends first, then its rows listed again (by `list`) once every quarter
+ * of `longest`, then each row `rows` gives fetched (by `refresh`) when `due` says, one at a time; `changed` is called
+ * when anything did.
+ */
+export function fetchRounds<R extends { id: string }>(
+  kind: Kind,
+  { send = async () => false, list, longest, rows, due, refresh, changed }: { send?: () => Promise<boolean>; list: () => Promise<boolean>; longest: number; rows: () => R[]; due: (row: R) => boolean; refresh: (id: string) => Promise<boolean>; changed: () => void },
+) {
+  const listAgain = occasionally(longest / 4, list)
+  return rounds(kind.area, async () => {
+    let anything = await send()
+    anything = (await listAgain()) || anything
+    for (const row of rows()) if (due(row)) anything = (await refresh(row.id)) || anything
+    if (anything) changed()
+  })
+}
+
+/**
  * Runs `round` as the job `area` every `every` ms, the first time at once or `firstAfter` ms from now: one under way is not
  * begun again, and one that throws is logged.
  */

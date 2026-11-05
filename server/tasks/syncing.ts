@@ -1,8 +1,8 @@
 // Syncs task lists with account servers and Reminders: queued changes are sent first, then lists are fetched
 // (fetching.ts), on schedule or on demand.
 import * as log from '../log.ts'
-import { dueAgain, occasionally, rounds } from '../syncing.ts'
-import { LOCAL, data, type ListRow } from './db.ts'
+import { dueAgain, fetchRounds } from '../syncing.ts'
+import { LISTS, LOCAL, data, type ListRow } from './db.ts'
 import { discover, refresh } from './fetching.ts'
 import * as reminders from './reminders.ts'
 import { REMINDERS, remindersAccount, setRemindersShown } from './sources.ts'
@@ -13,10 +13,16 @@ import type { Loop } from '../scheduler.ts'
 const EVERY = 5 * 60_000
 const LONGEST = 24 * 3600_000
 
+/** Sends the changes queued for one account (`source`) or all; returns whether any were sent. */
+async function flushAll(source?: string) {
+  let sent = false
+  for (const waiting of sourcesWaiting().filter((s) => !source || s === source)) sent = (await flush(waiting)) || sent
+  return sent
+}
+
 /** Sends queued changes, rediscovers lists, and fetches them now, for one account (`source`) or all; returns whether anything changed. */
 export async function refreshNow(source?: string) {
-  let changed = false
-  for (const waiting of sourcesWaiting().filter((s) => !source || s === source)) changed = (await flush(waiting)) || changed
+  let changed = await flushAll(source)
   changed = (await discover(source)) || changed
   const rows = (data().prepare(`SELECT id FROM lists WHERE source != ?${source ? ' AND source = ?' : ''}`).all(LOCAL, ...(source ? [source] : [])) as Pick<ListRow, 'id'>[])
   for (const { id } of rows) changed = (await refresh(id)) || changed
@@ -51,14 +57,14 @@ function watchReminders() {
 export function start(onChange: (renamed?: Record<string, string>) => void) {
   onWrite({ changed: onChange })
   if (timer?.running) return
-  const listAgain = occasionally(LONGEST / 4, () => discover())
-  timer = rounds('tasks', async () => {
-    let changed = false
-    for (const source of sourcesWaiting()) changed = (await flush(source)) || changed
-    changed = (await listAgain()) || changed
-    for (const list of (data().prepare('SELECT id, checked, failures FROM lists WHERE source != ?').all(LOCAL) as Pick<ListRow, 'id' | 'checked' | 'failures'>[]))
-      if (dueAgain(list, EVERY, LONGEST)) changed = (await refresh(list.id)) || changed
-    if (changed) onChange()
+  timer = fetchRounds(LISTS, {
+    send: flushAll,
+    list: () => discover(),
+    longest: LONGEST,
+    rows: () => data().prepare('SELECT id, checked, failures FROM lists WHERE source != ?').all(LOCAL) as Pick<ListRow, 'id' | 'checked' | 'failures'>[],
+    due: (list) => dueAgain(list, EVERY, LONGEST),
+    refresh,
+    changed: () => onChange(),
   })
   watchReminders()
 }
