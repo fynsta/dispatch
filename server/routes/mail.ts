@@ -6,6 +6,7 @@ import * as identities from '../accounts/identities.ts'
 import * as log from '../log.ts'
 import * as mail from '../mail/mail.ts'
 import * as mailbox from '../mail/mailbox.ts'
+import { moveMail } from '../mail/moving.ts'
 import * as mute from '../mail/mute.ts'
 import * as outbox from '../mail/outbox.ts'
 import * as schedule from '../mail/schedule.ts'
@@ -24,7 +25,7 @@ import type { App, Booked, Summary, View } from '../api/mail.js'
 export type Source = ReturnType<typeof sourceOf>
 
 /** Routes for mail: folders, the mailbox's own settings, lists, reading, and message actions (flags, moves, labels, mute). */
-export function mailRoutes(app: App, { broadcast, move, page, withSplitMail, withTaskMail, withdrawRead }: Context) {
+export function mailRoutes(app: App, { broadcast, page, withSplitMail, withTaskMail, withdrawRead }: Context) {
   // The folders of every source: each account's, with its color (set in Gmail, or pending there, or in Dispatch), and the
   // feeds' once one is followed (sources.ts).
   app.get('/api/folders', async (req, res) => {
@@ -270,7 +271,7 @@ export function mailRoutes(app: App, { broadcast, move, page, withSplitMail, wit
     res.json({})
   })
   // With `conversations` ({ items, ids, threadId } each), their messages the list hasn't loaded move too.
-  app.post('/api/move', async (req, res) => res.json({ undo: await move([...req.body.items, ...(await restOf(req.body.conversations ?? []))], req.body.to) }))
+  app.post('/api/move', async (req, res) => res.json({ undo: await moveMail([...req.body.items, ...(await restOf(req.body.conversations ?? []))], req.body.to) }))
 
   // Adds and removes Gmail labels (given as folder paths) on conversations ({ threadId, ids, subject } each).
   app.post('/api/labels', async (req, res) => {

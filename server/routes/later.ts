@@ -6,12 +6,12 @@ import * as outbox from '../mail/outbox.ts'
 import * as schedule from '../mail/schedule.ts'
 import { sourceOf } from '../mail/sources.ts'
 import { t } from '../words.ts'
-import { couldNotDiscard, isTime, misfit, newestCopy, withRest, type Context } from './shared.ts'
+import { couldNotDiscard, isTime, misfit, newestCopy, withRest } from './shared.ts'
 import type { App } from '../api/later.js'
 import type { Restored } from '../api/mail.js'
 
 /** Routes for deferred actions: snoozing, sending later, reminders, and undoing moves. */
-export function laterRoutes(app: App, { move }: Context) {
+export function laterRoutes(app: App) {
   // This Mac's jobs plus those of the linked Dispatch server.
   const allJobs = () => [...link.remoteJobs(), ...jobs()]
   app.get('/api/scheduled', (req, res) => res.json(schedule.list(allJobs())))

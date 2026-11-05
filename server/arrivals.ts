@@ -5,6 +5,7 @@ import * as cache from './mail/cache.ts'
 import * as link from './link.ts'
 import * as log from './log.ts'
 import * as mail from './mail/mail.ts'
+import { intoInbox, onMoved } from './mail/moving.ts'
 import * as mute from './mail/mute.ts'
 import { isVip, previewOf, toNotify } from './notifications.ts'
 import * as notifiedMail from './notified.ts'
@@ -20,6 +21,10 @@ import type { Named } from './notified.ts'
 
 /** Mail that arrived while the inbox was not watched counts as news only if it is younger than this (ten minutes). */
 const LATE_NEWS = 10 * 60_000
+
+// Mail moved anywhere but the inbox takes its notification with it, through the running server's withdrawRead.
+let withdraw: (items: Named[]) => void = () => {}
+onMoved(({ items, to }) => intoInbox(to) || withdraw(items))
 
 /**
  * Watches every account's inbox for new mail and announces it to the window (`broadcast`) and to `onNewMail`, `onRead`
@@ -60,6 +65,7 @@ export function startArrivals({
     const done = (notification: { accountId: string; uid: number; at: number }) => cache.isOpen() && (cache.seen(notification.accountId, 'INBOX', notification.uid) ?? Date.now() - notification.at > 120_000)
     for (const notification of notifiedMail.withdraw({ items, done })) onRead(notification.accountId, notification.uid)
   }
+  withdraw = withdrawRead
 
   // Announces new inbox mail (after muted and filtered mail has left it) to the window and as notifications.
   // `late` mail arrived while the connection was down and is announced only if recent.

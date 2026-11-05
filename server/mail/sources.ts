@@ -50,7 +50,6 @@ import type { Conversation, Item, Message, Moved, Person, Summary } from '../api
 import type { Split } from './splits.ts'
 import type { Parsed } from './messages.ts'
 import type { Invite, Rsvp } from '../api/calendar.js'
-import type { To } from './outbox.ts'
 import type { AddressObject, Attachment } from 'mailparser'
 
 /** The people named in an address header: a group (`Board: anna@x, ben@x;`) expands to its members, and `undisclosed-recipients:;` to nobody. */
@@ -74,17 +73,16 @@ function checked<T, N>(what: string, check: () => T, none: N): T | N {
 
 /*
  * Message sources: each mail account (via mail.ts and the local cache in cache.ts) and the feeds (feeds.ts). Routes that
- * list, read, flag and move messages talk to a source whatever its kind; mail-only features (reply, drafts, snooze,
- * mute) stay in mail.ts and the accounts.
+ * list, read and flag messages talk to a source whatever its kind, and move them through moving.ts; mail-only features
+ * (reply, drafts, snooze, mute) stay in mail.ts and the accounts.
  *
  * A source: { id, email (how errors name it), kind, folders(), page(path, at, split, oldest, size),
  * search(path, q, deep, at, most), message(path, uid, { peek, writtenTo }), conversation(path, { threadId, ids }),
- * setFlag(path, uids, 'seen' | 'starred', value), move(path, items, to), restore(move), unread() }.
+ * setFlag(path, uids, 'seen' | 'starred', value), restore(move), unread() }.
  */
 
 type Bounce = Awaited<ReturnType<typeof bounceOf>>
 type ConversationOf = { threadId?: string | null; ids?: string[] }
-type Moving = { uid: number; messageId?: string | null }
 type Field = AddressObject | AddressObject[] | undefined
 
 export type MessageOptions ={ peek?: boolean; whole?: boolean; writtenTo?: () => Set<string> }
@@ -386,7 +384,6 @@ function mailSource(account: MailAccount) {
     },
     // Changes the server can't receive yet are queued in the outbox and shown as done in the cache.
     setFlag: (path: string, uids: (number | string)[], flag: keyof typeof FLAGS, value: boolean) => outbox.flag(account, path, uids, FLAGS[flag], value),
-    move: (path: string, items: Moving[], to: To) => outbox.move(account, path, items, to),
     restore: (move: Moved) => outbox.restore(account, move),
     unread: () => mail.unread(account),
   }
@@ -408,7 +405,6 @@ const feedSource = {
   conversation: async () => [],
   inFolder: async () => [],
   setFlag: async (path: string, uids: (number | string)[], flag: string, value: boolean) => feeds.setFlag(uids, flag, value),
-  move: async (path: string, items: Moving[], to: To) => feeds.move(path, items, to),
   restore: async (move: Moved) => feeds.restore(move),
   unread: async () => feeds.unread().INBOX,
 }

@@ -25,7 +25,6 @@ export let port
 export let server
 export let broadcast
 export let tell
-export let move
 export let mailAction
 export let taskAction
 export let scheduleEvents
@@ -43,7 +42,6 @@ beforeAll(async () => {
   port = Number(new URL(started.url).port)
   broadcast = started.broadcast
   tell = started.tell
-  move = started.move
   mailAction = started.mailAction
   taskAction = started.taskAction
   shortcutsKey = started.shortcutsKey

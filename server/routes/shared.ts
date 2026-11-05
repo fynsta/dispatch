@@ -13,7 +13,7 @@ import { refusal } from '../refusal.ts'
 import { t } from '../words.ts'
 import type { Draft, Saved, Sent } from '../api/compose.js'
 import type { MailAccount } from '../mail/imap.ts'
-import type { Conversation, Item as MailItem, Moved, MoveTo } from '../api/mail.js'
+import type { Conversation } from '../api/mail.js'
 import type { SavedSearch } from '../api/settings.js'
 import type { Broadcast, ServerEvent, Tell } from '../events.js'
 import type { Abilities, Unread } from '../api/desktop.js'
@@ -42,7 +42,6 @@ export type Context = {
   held: ServerEvent[]
   host: string
   listening: () => number | undefined
-  move: (items: MailItem[], to: MoveTo) => Promise<Moved[]>
   openExternal?: (url: string) => unknown
   sendNow: (draft: Draft) => Promise<Sent>
   showCalendars: (account: MailAccount, url?: string, options?: { quietly?: boolean }) => Promise<MailAccount>

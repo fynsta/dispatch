@@ -4,9 +4,12 @@ import { readData, writeData } from '../files.ts'
 import { onForget } from '../forget.ts'
 import * as cache from './cache.ts'
 import * as mail from './mail.ts'
+import { intoInbox, moveFrom, onMoved } from './moving.ts'
 import * as outbox from './outbox.ts'
 import type { Conversation, Item } from '../api/mail.js'
 import type { Moved } from './outbox.ts'
+
+const DONE = { role: 'archive' }
 
 /*
  * Muted conversations in muted.json: { id, accountId, threadId, ids, subject }. `ids` are the Message-IDs of the
@@ -54,7 +57,7 @@ export async function mute(threads: (Conversation & { subject?: string })[], lis
     const before = muted()
     saveMuted([...before.filter((e) => e.accountId !== account.id || !matches(e, conversation)), entry])
     // If the move fails the conversation isn't done, so roll back the mute too.
-    const moved = await outbox.move(account, items[0].folder, items, { role: 'archive' }).catch((error) => (saveMuted(before), Promise.reject(error)))
+    const moved = await moveFrom(account, items[0].folder, items, DONE).catch((error) => (saveMuted(before), Promise.reject(error)))
     if (moved) (undo.push(moved), waiting(entry.id, moved))
   }
   return undo
@@ -76,7 +79,7 @@ async function muteList(threads: Conversation[], { accountId, id, name }: { acco
   const undo: Moved[] = []
   try {
     for (const { items } of threads) {
-      const moved = await outbox.move(account, items[0].folder, items, { role: 'archive' })
+      const moved = await moveFrom(account, items[0].folder, items, DONE)
       if (moved) (undo.push(moved), waiting(entry.id, moved))
     }
   } catch (error) {
@@ -90,7 +93,7 @@ async function muteList(threads: Conversation[], { accountId, id, name }: { acco
   const rest = kept.whole ? kept.messages : await mail.inList(account, 'INBOX', id).catch(() => kept.messages)
   const more = rest.filter((m) => !taken.has(m.messageId)).map((m) => ({ accountId: account.id, folder: 'INBOX', uid: m.uid, messageId: m.messageId }))
   if (more.length) {
-    const moved = await outbox.move(account, 'INBOX', more, { role: 'archive' })
+    const moved = await moveFrom(account, 'INBOX', more, DONE)
     if (moved) (undo.push(moved), waiting(entry.id, moved))
   }
   return undo
@@ -108,6 +111,7 @@ export function forget(items: Item[]) {
   const after = before.filter((e) => !items.some((i) => i.accountId === e.accountId && i.messageId && e.ids.includes(i.messageId)))
   if (after.length !== before.length) saveMuted(after)
 }
+onMoved(({ items, to }) => intoInbox(to) && forget(items))
 
 /**
  * Moves the new inbox `messages` that belong to muted conversations to Done, marked read, and returns the rest. Their

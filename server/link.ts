@@ -9,6 +9,7 @@ import { addWoken } from './mail/woken.ts'
 import { listAccounts, type Account } from './accounts/accounts.ts'
 import { localRules } from './mail/rules.ts'
 import { muted } from './mail/mute.ts'
+import { onMoved } from './mail/moving.ts'
 import { oauthClients } from './accounts/oauth.ts'
 import { refusal } from './refusal.ts'
 import { readData, writeData } from './files.ts'
@@ -318,6 +319,7 @@ export function forget(accountId: string, folder: string, items: { uid?: number 
     .then(() => fetchJobs())
     .catch((error) => log.warn('link: could not tell the server that snoozed mail moved', { account: accountId, error }))
 }
+onMoved(({ accountId, folder, items }) => forget(accountId, folder, items))
 
 /** Starts handing over every 20 seconds and whenever `soon` is called; `onEvent` receives the server's news. */
 export function start(onEvent: Broadcast) {

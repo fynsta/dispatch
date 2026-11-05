@@ -5,6 +5,7 @@ import { getAccount, listAccounts, type Account } from '../accounts/accounts.ts'
 import { readData, writeData } from '../files.ts'
 import * as log from '../log.ts'
 import * as mail from './mail.ts'
+import { moveFrom, onMoved } from './moving.ts'
 import * as outbox from './outbox.ts'
 import * as reach from '../reach.ts'
 import * as scheduler from '../scheduler.ts'
@@ -166,7 +167,7 @@ export async function snooze(threads: Conversation[], at: string) {
       forget(account.id, folder, items)
       record = { accountId: account.id, from: folder, messages: items.map((m) => ({ was: m.uid, uid: m.uid, messageId: m.messageId ?? null })) }
     } else {
-      const moved = (await outbox.move(account, items[0].folder, items, { path: folder })) as Moved
+      const moved = (await moveFrom(account, items[0].folder, items, { path: folder })) as Moved
       undo.push(moved)
       record = moved
     }
@@ -224,6 +225,7 @@ export function forget(accountId: string, folder: string, items: Item[]) {
     changed()
   }
 }
+onMoved(({ accountId, folder, items }) => forget(accountId, folder, items))
 
 /** A new reply to a snoozed conversation wakes it immediately; a reply to a message with a reminder cancels the reminder. */
 export function answered(account: Account, messages: Summary[]) {

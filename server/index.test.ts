@@ -1,6 +1,6 @@
 // The backend over HTTP: who may ask it, signing in, accounts, mail, drafts and sending, triage, events, feeds,
 // calendars and booking, tasks, the Mac app's abilities, AI and dictation.
-import { mail, smtp, oauth, pictures, identities, caller, token, base, port, shortcutsKey, api, events, withHost, account, summary, mocks, schedule, staticDir, server, broadcast, tell, move, close, settled, draftAt, calendarAccess, taskAction, mailAction, scheduleEvents, sendHeld } from '../test/backend.ts'
+import { mail, smtp, oauth, pictures, identities, caller, token, base, port, shortcutsKey, api, events, withHost, account, summary, mocks, schedule, staticDir, server, broadcast, tell, close, settled, draftAt, calendarAccess, taskAction, mailAction, scheduleEvents, sendHeld } from '../test/backend.ts'
 import { mkdtempSync, chmodSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, basename } from 'node:path'
@@ -10,7 +10,7 @@ import { getSecret, setSecret } from './secrets.ts'
 import { listAccounts, saveAccount } from './accounts/accounts.ts'
 import { settings } from './settings.ts'
 import { saveAddressBooks } from './contacts/addressbooks.ts'
-import { saveJobs } from './mail/schedule.ts'
+import { jobs, saveJobs } from './mail/schedule.ts'
 import { saveMuted } from './mail/mute.ts'
 import { startServer } from './index.ts'
 import * as cache from './mail/cache.ts'
@@ -1504,6 +1504,8 @@ describe('triage', () => {
       { accountId: one.id, folder: 'INBOX', uid: 1, messageId: '<1@x>' },
       { accountId: two.id, folder: 'Trash', uid: 2, messageId: '<2@x>' },
     ]
+    const snoozed = (accountId, from, uid) => ({ id: `${accountId}-${from}`, kind: 'snooze', at: '2026-10-22T08:00:00.000Z', accountId, from, to: 'INBOX', messages: [{ was: uid, uid, messageId: `<${uid}@x>` }], ids: [], threadId: null })
+    saveJobs([snoozed(one.id, 'INBOX', 1), snoozed(two.id, 'Trash', 2), snoozed(two.id, 'Trash', 3)])
     const { body } = await api('move', { items, to: 'archive' })
     // Under stand-in UIDs until the servers give theirs, and called off while they wait.
     const waiting = (accountId, to, was, messageId) => ({ accountId, from: 'Archive', to, messages: [{ was, uid: expect.any(Number), messageId }], queued: expect.any(String) })
@@ -1513,10 +1515,8 @@ describe('triage', () => {
       [one.id, 'INBOX', [{ uid: 1, messageId: '<1@x>' }], { path: 'Archive' }],
       [two.id, 'Trash', [{ uid: 2, messageId: '<2@x>' }], { path: 'Archive' }],
     ])
-    expect(schedule.forget.mock.calls).toEqual([
-      [one.id, 'INBOX', [items[0]]],
-      [two.id, 'Trash', [items[1]]],
-    ])
+    // What left a folder is no longer snoozed there.
+    expect(jobs().map((job) => job.messages[0].uid)).toEqual([3])
   })
 
   it('moves the messages of a conversation the list has not loaded with the ones it has', async () => {
@@ -1827,6 +1827,17 @@ describe('events', () => {
     expect(schedule.snooze).toHaveBeenCalledWith([{ items: [item(8)], ids: ['<8@x>'], threadId: 't8' }], expect.stringMatching(/^\d{4}-\d\d-\d\dT\d\d:00:00\.000Z$/))
     expect(caller.onRead).toHaveBeenLastCalledWith(one.id, 8)
     expect(caller.onRead).toHaveBeenCalledTimes(4)
+  })
+
+  it('takes a notification back once muting moves its conversation out of the inbox', async () => {
+    const one = account('one@example.com')
+    mail.unread.mockResolvedValue(1)
+    await api('accounts')
+    const [[watched, onNew]] = mail.watch.mock.calls
+    const item = { accountId: one.id, folder: 'INBOX', uid: 5, messageId: '<5@x>' }
+    await onNew(watched, [{ id: `${one.id}:INBOX:5`, ...item, from: { address: 'anna@example.com' }, parents: [] }])
+    await api('mute', { threads: [{ items: [item], ids: ['<5@x>'], threadId: null, subject: 'Hi' }] })
+    expect(caller.onRead).toHaveBeenCalledWith(one.id, 5)
   })
 
   it('passes on the schedule’s news, and its alerts to the caller', async () => {
@@ -2471,28 +2482,6 @@ describe('the Mac app', () => {
       status: 404,
       body: { error: 'Drafts open in windows of their own only in the app.' },
     })
-  })
-
-  it('moves messages for the caller as /api/move does', async () => {
-    const one = account('one@example.com')
-    const items = [{ accountId: one.id, folder: 'INBOX', uid: 1, messageId: '<1@test>' }]
-    expect(await move(items, 'archive')).toEqual([
-      {
-        accountId: one.id,
-        from: 'Archive',
-        to: 'INBOX',
-        messages: [{ was: 1, uid: expect.any(Number), messageId: '<1@test>' }],
-        queued: expect.any(String),
-      },
-    ])
-    await settled()
-    expect(mail.move).toHaveBeenCalledWith(
-      expect.objectContaining({ id: one.id }),
-      'INBOX',
-      [{ uid: 1, messageId: '<1@test>' }],
-      { path: 'Archive' },
-    )
-    expect(schedule.forget).toHaveBeenCalledWith(one.id, 'INBOX', items)
   })
 
   describe('with it', () => {

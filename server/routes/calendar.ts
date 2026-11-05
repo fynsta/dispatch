@@ -11,6 +11,7 @@ import { counterTo, declineCounterTo, imip, inviteText, replyTo } from '../calen
 import { keyOf, timesFor } from '../calendar/proposals.ts'
 import * as log from '../log.ts'
 import * as mail from '../mail/mail.ts'
+import { moveMail } from '../mail/moving.ts'
 import * as smtp from '../mail/send.ts'
 import { callingOff, inviteOf, meetingIn, meetingOfMail } from '../mail/sources.ts'
 import * as tasks from '../tasks/tasks.ts'
@@ -23,7 +24,7 @@ import type { Person } from '../api/mail.js'
 import type { App, Invite, Rsvp } from '../api/calendar.js'
 
 /** Routes for calendars and events: showing, creating and changing them, and answering invitations. */
-export function calendarRoutes(app: App, { broadcast, calendarOn, move, openExternal, showCalendars }: Context) {
+export function calendarRoutes(app: App, { broadcast, calendarOn, openExternal, showCalendars }: Context) {
   // Answers (accepted, tentative, declined) an invitation in a message by mailing the organizer, whose calendar reads the
   // reply; or, for an Outlook mail inviting to a meeting without an iCalendar attachment, answers in the calendar
   // Exchange put it in.
@@ -269,7 +270,7 @@ export function calendarRoutes(app: App, { broadcast, calendarOn, move, openExte
     const calling = done ? await callingOff(String(id)) : null
     await calendars.remove(String(id), { which: which && WHICH.includes(which) ? which : 'all' })
     if (calling) {
-      await move([calling], 'archive')
+      await moveMail([calling], 'archive')
       broadcast({ type: 'mail', accountId: calling.accountId })
     }
     res.json({})

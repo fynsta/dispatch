@@ -24,7 +24,7 @@ import { setPlatform, type Platform } from './platform.ts'
 import * as mail from './mail/mail.ts'
 import * as mailbox from './mail/mailbox.ts'
 import { messageIdFor } from './mail/addresses.ts'
-import * as mute from './mail/mute.ts'
+import { moveMail } from './mail/moving.ts'
 import { notice } from './accounts/notice.ts'
 import { snoozeUntil } from './notifications.ts'
 import * as outbox from './mail/outbox.ts'
@@ -65,12 +65,11 @@ import { peopleRoutes } from './routes/people.ts'
 import { settingsRoutes } from './routes/settings.ts'
 import { aiRoutes } from './routes/ai.ts'
 import { voiceRoutes } from './routes/voice.ts'
-import { byFolder, couldNotDiscard, newestCopy, saveDraft, servers, writtenChanged } from './routes/shared.ts'
+import { couldNotDiscard, newestCopy, saveDraft, servers, writtenChanged } from './routes/shared.ts'
 import { refusal } from './refusal.ts'
 import type { Context } from './routes/shared.ts'
 import type { MailAccount } from './mail/imap.ts'
 import type { CalendarAccount } from './calendar/caldav.ts'
-import type { Item as MailItem, MoveTo } from './api/mail.js'
 import type { SavedSearch } from './api/settings.js'
 import type { Draft, Sent } from './api/compose.js'
 import type { Broadcast, Item, ServerEvent, Tell, WindowEvent } from './events.js'
@@ -123,8 +122,7 @@ type Options = {
  *   tasks due today (see tasks.js `due` and `morningDue`).
  *
  * Returned: `broadcast` sends an event to every window, `tell` to one main window and holds it until one listens;
- * `mailAction(item, action)` does what a mail notification's buttons do; `move(items, to)` moves messages like /api/move;
- * `snoozeReminder(occurrence)` repeats an event's reminder after five minutes.
+ * `mailAction(item, action)` does what a mail notification's buttons do; `snoozeReminder(occurrence)` repeats an event's reminder after five minutes.
  *
  * `keepLog` writes the log in the app data folder (log.js); `keepCache` keeps the mail copy that lists, conversations
  * and search read first (CACHE.md). Most tests leave both off.
@@ -559,20 +557,6 @@ export async function startServer({
     })()
   }
 
-  // Moves messages to the folder with a role ('archive', 'trash', 'spam', 'inbox') or to { path }; returns the undo information.
-  async function move(items: MailItem[], given: MoveTo) {
-    const to = typeof given === 'string' ? { role: given } : given
-    const moves = await byFolder(items, async (source, folder, items) => {
-      const moved = await source.move(folder, items, to)
-      schedule.forget(source.id, folder, items)
-      link.forget(source.id, folder, items)
-      return moved
-    })
-    if (('role' in to && to.role === 'inbox') || ('path' in to && to.path.toUpperCase() === 'INBOX')) mute.forget(items)
-    else withdrawRead(items)
-    return moves.filter((moved) => moved !== null)
-  }
-
   /** Sends the iMIP mail a calendar change needs (see calendars.js): invitations, cancellations or replies, from the calendar's account. */
   async function mailGuests(account: CalendarAccount, mail: Mail[] = []) {
     if (!account) return
@@ -588,7 +572,7 @@ export async function startServer({
   const page: Context['page'] = (body) => [String(body.html ?? ''), (Array.isArray(body.allowed) ? body.allowed : []).map(String)]
 
   // What the route files (routes/) share from this closure.
-  const ctx: Context = { broadcast, calendarOn, desktop, fetchCalendars, fetchFeeds, fetchReputation, fetchTasks, forgetAccount, handed, held, host, listening: () => listeningPort, move, openExternal, page, recount, remindersShown, sendNow, showCalendars, showTasks, speak, synced, tasksOn, tell, tried, unreadCounts, lastUnread, watchAll, withSplitMail, withTaskMail, withdrawRead }
+  const ctx: Context = { broadcast, calendarOn, desktop, fetchCalendars, fetchFeeds, fetchReputation, fetchTasks, forgetAccount, handed, held, host, listening: () => listeningPort, openExternal, page, recount, remindersShown, sendNow, showCalendars, showTasks, speak, synced, tasksOn, tell, tried, unreadCounts, lastUnread, watchAll, withSplitMail, withTaskMail, withdrawRead }
   accountsRoutes(app, ctx)
   trustRoutes(app)
   composeRoutes(app, ctx)
@@ -596,7 +580,7 @@ export async function startServer({
   filesRoutes(app, ctx)
   calendarRoutes(app, ctx)
   desktopRoutes(app, ctx)
-  laterRoutes(app, ctx)
+  laterRoutes(app)
   linkRoutes(app, ctx)
   feedsRoutes(app, ctx)
   tasksRoutes(app, ctx)
@@ -692,7 +676,7 @@ export async function startServer({
       const { threadId = null, ...message } = item
       await schedule.snooze([{ items: [message], ids: message.messageId ? [message.messageId] : [], threadId }], snoozeUntil().toISOString())
       withdrawRead([message])
-    } else await move([item], action === 'delete' ? 'trash' : 'archive')
+    } else await moveMail([item], action === 'delete' ? 'trash' : 'archive')
     mailChanged(item.accountId)
   }
 
@@ -704,7 +688,7 @@ export async function startServer({
     await schedule.leaving().catch((error) => log.error('schedule: could not send what was held, as Dispatch quit', { error }))
     await Promise.all([sync.stopAll(), mail.closeAll()])
   }
-  return { url: `http://127.0.0.1:${listeningPort}/?token=${token}`, shortcutsKey, broadcast, tell, toWindow, move, mailAction, snoozeReminder, taskAction, close, holding: schedule.holding }
+  return { url: `http://127.0.0.1:${listeningPort}/?token=${token}`, shortcutsKey, broadcast, tell, toWindow, mailAction, snoozeReminder, taskAction, close, holding: schedule.holding }
 }
 
 /**
