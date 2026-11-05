@@ -12,6 +12,7 @@ import { link, linked, linkedWith, linksNow, putBack, syncLinks, unlink } from '
 import type { Link } from './links.ts'
 import { callOff, told, wait, waitingOf } from './writing.ts'
 import { t } from '../words.ts'
+import * as log from '../log.ts'
 
 // Merges duplicate contacts: the same person saved twice, in one account or address book or in several. Copies within
 // one account or book are merged into one and the others deleted, with their groups handed over. The survivor in each
@@ -70,7 +71,7 @@ export async function mergeContacts(keep: string, others: string[], hold = HOLD)
   // Fetched now, because the contact holding the picture may be deleted before another account receives it.
   const lacking = plan.some((p) => !p.stays.photo)
   const from = chosen.find((r) => r.photo)
-  const picture = lacking && from ? await contactPicture(from.place) : null
+  const picture = lacking && from ? await contactPicture(from.place).catch((error) => (log.warn('contacts: merging without the picture', { error }), null)) : null
   const merge = randomUUID()
   const after = Date.now() + hold
   // Survivors in several accounts are linked, unless Undo cancels the merge.

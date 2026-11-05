@@ -152,6 +152,14 @@ describe('duplicate contacts in Google, Outlook and an iCloud address book', () 
     expect(notices).toEqual(['Could not merge Anna Weber in me@gmail.com: Contact changed meanwhile.'])
   })
 
+  it('merges without the picture when it can’t be fetched', async () => {
+    books.cardPicture.mockRejectedValueOnce(new Error('dav.example answered 500.'))
+    await mergeAll(0)
+    await done()
+    expect(sent('people.googleapis.com')).not.toContain('PATCH /v1/people/c1:updateContactPhoto')
+    expect(sent('people.googleapis.com')).toContain('DELETE /v1/people/c2:deleteContact')
+  })
+
   it('doesn’t list copies in different accounts that hold the same, nor people said to be different', async () => {
     const same = record({ account: outlook.id, contact: 'AAMk2' }, { name: 'Ben Fischer', addresses: ['ben@acme.example'] })
     pictures.savedRecords.mockResolvedValue([...(await pictures.savedRecords()), same])
