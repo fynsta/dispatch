@@ -933,6 +933,7 @@ describe('making and changing events', () => {
   it('reminds of an all-day event on the clock, and says when Google keeps a reminder only in Dispatch', async () => {
     const server = withHome()
     server.accounts[0].kind = 'google'
+    for (const calendar of server.calendars) calendar.reminders = 5
     await start(server)
     press('b')
     const input = await screen.findByRole('textbox', { name: 'New event' })

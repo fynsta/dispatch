@@ -10,7 +10,7 @@ import { lazyStore, openStore } from '../store.ts'
 import { applyChanges, fetched, type Changes, type Kind } from '../syncing.ts'
 import { expand } from './recur.ts'
 import { BIRTHDAYS } from './birthdays.ts'
-import { SUBSCRIPTION, type Writer } from './sources.ts'
+import { kindOf, SUBSCRIPTION, writerOf } from './sources.ts'
 import type { DatabaseSync } from 'node:sqlite'
 import type { CalendarInfo, Occurrence } from '../api/calendar.js'
 
@@ -101,8 +101,9 @@ export const UNFOLDED = "replace(replace(ics, char(13, 10, 32), ''), char(13, 10
 // --- The calendars
 
 /**
- * The calendars sorted by name as { id, source, name, color, writable, hidden, error, checked, url }. `color` is a CSS
- * color set in Dispatch or by the server, else null; `url` is only for subscriptions.
+ * The calendars sorted by name as { id, source, name, color, writable, reminders, hidden, error, checked, url }. `color`
+ * is a CSS color set in Dispatch or by the server, else null; `reminders` is how many its provider keeps; `url` is only
+ * for subscriptions.
  */
 export function list(): CalendarInfo[] {
   const { names, colors, hidden, subscriptions } = calendarChoices()
@@ -115,6 +116,7 @@ export function list(): CalendarInfo[] {
       name: names[c.id] || c.name,
       color: colors[c.id] ?? c.color ?? null,
       writable: Boolean(c.writable),
+      reminders: writerOf(kindOf(c.source))?.REMINDERS,
       hidden: hidden.includes(c.id),
       error: c.error,
       checked: c.checked,
@@ -249,18 +251,7 @@ export function alarmsOf(event: Component, subscribed = false): number[] | null 
   return alarms.length ? alarms.sort((a, b) => b - a) : subscribed ? [] : null
 }
 
-/**
- * Splits reminders (minutes before the start) into those the writer's provider stores (`theirs`, see its REMINDERS)
- * and the rest, which Dispatch keeps itself (`ours`, stored as `reminders` in calendars.json by calendar and UID) and
- * fires (calendars.ts `due`).
- */
-export function keptBy(writer: Pick<Writer, 'REMINDERS'> | null, reminders: number[]) {
-  const most = writer?.REMINDERS
-  const theirs = most == null ? reminders : reminders.filter((m) => m >= 0).sort((a, b) => a - b).slice(0, most)
-  return { theirs, ours: reminders.filter((m) => !theirs.includes(m)) }
-}
-
-/** The reminders (minutes) Dispatch keeps itself for an event: the `ours` part of `keptBy`. */
+/** The reminders (minutes) Dispatch keeps itself for an event, stored in calendars.json: the `ours` part of reminders.ts's `keptBy`. */
 export const ownReminders = (calendar: string, uid: string) => calendarChoices().reminders?.[calendar]?.[uid] ?? []
 
 export function keepReminders(calendar: string, uid: string, minutes: number[]) {

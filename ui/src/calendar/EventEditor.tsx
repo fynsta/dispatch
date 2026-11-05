@@ -16,6 +16,7 @@ import { useGuestClocks } from './GuestClocks'
 import { GuestTimes } from './GuestTimes'
 import { PlaceInput } from './PlaceInput'
 import { ZonePicker } from './ZonePicker'
+import { keptBy } from '../../../server/calendar/reminders.ts'
 
 const REMINDERS: [number, string][] = [
   [0, phrase('When it starts')],
@@ -36,12 +37,6 @@ const DAY_REMINDERS: [number, string][] = [
   [9540, phrase('A week before at 9:00')],
 ]
 const MOST_REMINDERS = 5
-
-/** Whether the provider stores every reminder (the server's `keptBy`): Google keeps five before the start, Microsoft one; Dispatch stores and fires the rest. */
-const keepsAll = (kind: string | undefined, reminders: number[]) => {
-  const before = reminders.filter((m) => m >= 0).length
-  return kind === 'google' ? before === reminders.length : kind === 'microsoft' ? reminders.length <= 1 && before === reminders.length : true
-}
 
 /** Full event editor for a new event (`draft`) or an existing one (`event`): title, time and zone, place, guests, reminders, and a Meet or Teams link where the provider can create one. ⌘↵ saves. */
 export function EventEditor({
@@ -301,7 +296,7 @@ export function EventEditor({
               {fields.reminders.length ? t('Add another') : t('Add a reminder')}
             </button>
           )}
-          {!keepsAll(kind, fields.reminders) && (
+          {keptBy(calendar?.reminders, fields.reminders).ours.length > 0 && (
             <p className="muted small event-reminders-note">
               {kind === 'google' ? t('Google keeps only reminders before an event starts.') : t('Outlook keeps only one reminder.')}
             </p>

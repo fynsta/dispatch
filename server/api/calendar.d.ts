@@ -9,7 +9,8 @@ import type { TaskMail } from './tasks.js'
  * address), or the contacts' birthdays ('birthdays'). `color` is a CSS color set in Dispatch or by the server; `hidden`
  * calendars are left out of the views.
  */
-export type CalendarInfo = { id: string; source: string; name: string; color: string | null; writable: boolean; hidden: boolean; error: string | null; checked: string | null; url?: string }
+/** `reminders`: how many reminders before the start its provider keeps (reminders.ts `keptBy`); every one when absent. */
+export type CalendarInfo = { id: string; source: string; name: string; color: string | null; writable: boolean; reminders?: number; hidden: boolean; error: string | null; checked: string | null; url?: string }
 /** One occurrence of an event, as the views list it. */
 export type Occurrence = {
   id: string

@@ -10,7 +10,8 @@ import { addressesOf } from '../accounts/identities.ts'
 import * as log from '../log.ts'
 import { hookable, queue, REFUSED, SAID, standIn, standsIn, waitingTable, type Ran } from '../queue.ts'
 import { phrase, t } from '../words.ts'
-import { calendarRow, current, data, fetchWhole, fromId, idOf, keepReminders, keptBy, list, ownReminders, putInCopy, rename, UNFOLDED } from './copy.ts'
+import { calendarRow, current, data, fetchWhole, fromId, idOf, keepReminders, list, ownReminders, putInCopy, rename, UNFOLDED } from './copy.ts'
+import { keptBy } from './reminders.ts'
 import { meOf, type Mail } from './davWriting.ts'
 import { answerIn, changeEvent, endingBefore, newEvent, splitEvent, untilFor, withoutOccurrence } from './events.ts'
 import { calendarOf, day, text } from './ical.ts'
@@ -146,7 +147,7 @@ function movedAlong(s: { start: string }, was: { start: string }, shown: { start
  */
 export async function create(calendarId: string, draft: Draft) {
   const { calendar, account, writer } = writerFor(calendarId)
-  const kept = Array.isArray(draft.reminders) ? keptBy(writer, draft.reminders) : null
+  const kept = Array.isArray(draft.reminders) ? keptBy(writer?.REMINDERS, draft.reminders) : null
   const uid = `${randomUUID()}@dispatch`
   const href = standIn()
   guess(calendarId, () => ({ set: [{ href, ics: newEvent(ruled(draft, draft), { organizer: meOf(account), uid }).ics }] }))
@@ -167,7 +168,7 @@ export async function change(id: string, patch: Draft, { which = 'all' }: { whic
   if (read.fromGmail && Object.keys(patch).some((k) => k !== 'reminders')) throw new Error(t('Gmail made this event, so only its reminders can change. Edit makes it an event of your own.'))
   const { calendar, account, writer } = writerFor(resource.calendar)
   if (!resource.repeats) which = 'all'
-  const kept = Array.isArray(patch.reminders) ? keptBy(writer, patch.reminders) : null
+  const kept = Array.isArray(patch.reminders) ? keptBy(writer?.REMINDERS, patch.reminders) : null
   // Dispatch-kept reminders belong to the event that remains after the change: the new event for "this and following".
   if (kept && which !== 'following') keepReminders(calendar.id, resource.uid, kept.ours)
   const organizer = meOf(account)

@@ -11,6 +11,7 @@ import { updateSettings } from '../settings.ts'
 import * as calendars from './calendars.ts'
 import * as inCalendar from '../bookings/inCalendar.ts'
 import { writerOf } from './sources.ts'
+import { keptBy } from './reminders.ts'
 import { invitationOf, inviteOf, meetingAsk, meetingIn } from '../mail/invitations.ts'
 
 // What Exchange says of a message, by its Message-ID (meetingmail.js); null where it can't say.
@@ -1324,12 +1325,12 @@ describe('writing to an account’s calendar', () => {
 
 describe('reminders', () => {
   it('are kept by Google five before it starts, by Microsoft one, and by CalDAV all; Dispatch keeps the rest', () => {
-    expect(calendars.keptBy(writerOf('google'), [-540, 900, 10, 0, 5, 15, 30])).toEqual({
+    expect(keptBy(writerOf('google')?.REMINDERS, [-540, 900, 10, 0, 5, 15, 30])).toEqual({
       theirs: [0, 5, 10, 15, 30],
       ours: [-540, 900],
     })
-    expect(calendars.keptBy(writerOf('microsoft'), [1440, 10, -540])).toEqual({ theirs: [10], ours: [1440, -540] })
-    expect(calendars.keptBy(writerOf('caldav'), [-540, 10])).toEqual({ theirs: [-540, 10], ours: [] })
+    expect(keptBy(writerOf('microsoft')?.REMINDERS, [1440, 10, -540])).toEqual({ theirs: [10], ours: [1440, -540] })
+    expect(keptBy(writerOf('caldav')?.REMINDERS, [-540, 10])).toEqual({ theirs: [-540, 10], ours: [] })
   })
 
   const at = (minutes) => soon + minutes * 60_000

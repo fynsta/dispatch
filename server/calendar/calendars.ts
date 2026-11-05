@@ -21,7 +21,7 @@ import type { Loop } from '../scheduler.ts'
 import * as birthdays from './birthdays.ts'
 import type { CalendarInfo, Occurrence, Routes } from '../api/calendar.js'
 
-export { close, data, idOf, keptBy, list, open } from './copy.ts'
+export { close, data, idOf, list, open } from './copy.ts'
 export { addSource, kindOf } from './sources.ts'
 export { change, create, onWrite, remove, respond, settled, writable } from './writing.ts'
 export { answerOf, event, meetingLink, search } from './reading.ts'
