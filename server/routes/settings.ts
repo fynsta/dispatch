@@ -16,7 +16,7 @@ import type { App, Settings } from '../api/settings.js'
 import type { Context } from './shared.ts'
 
 /** Routes for reading and changing settings, and for exporting and importing them as a file. */
-export function settingsRoutes(app: App, { broadcast, calendarOn, desktop, fetchCalendars, fetchFeeds, fetchReputation, fetchTasks, speak, unreadCounts }: Context) {
+export function settingsRoutes(app: App, { broadcast, calendarOn, desktop, fetchCalendars, fetchFeeds, fetchReputation, fetchTasks, recount, speak }: Context) {
   // `feeds` is feedsOn(), which also covers it never having been set.
   // `calendar`, `tasks` and `people` are on unless turned off.
   // `ai` is Settings → AI from ai.ts, without the key.
@@ -39,7 +39,7 @@ export function settingsRoutes(app: App, { broadcast, calendarOn, desktop, fetch
     if ('calendar' in changes) fetchCalendars()
     if ('tasks' in changes || 'reminders' in changes) fetchTasks()
     // Inbox splits are saved searches and are counted separately; the Dock count leaves out the quiet ones.
-    if ('badge' in changes || 'searches' in changes) unreadCounts().catch((error) => log.warn('unread: could not count', { error }))
+    if ('badge' in changes || 'searches' in changes) recount()
   }
 
   // Exports settings as a file for another Mac, and imports one given as { text } (settings-file.ts). Feeds in the file

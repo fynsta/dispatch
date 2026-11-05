@@ -27,6 +27,7 @@ export type Context = {
   unreadCounts: () => Promise<Unread>
   /** The previous count (the server recounts whenever something changes it); counts only if there is none yet. */
   lastUnread: () => Promise<Unread>
+  recount: () => void
   desktop: Abilities | undefined
   handed: Map<string, { accountId: string; folder: string; uid: number }[]>
   page: (body: { html?: unknown; allowed?: unknown }) => [html: string, allowed: string[]]

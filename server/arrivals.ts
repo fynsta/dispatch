@@ -48,6 +48,10 @@ export function startArrivals({
   let counted: ReturnType<typeof unread.unreadCounts> | null = null
   const unreadCounts = () => (counted = unread.unreadCounts({ withSplitMail, onBadge, withdrawRead }))
   const lastUnread = () => counted?.catch(unreadCounts) ?? unreadCounts()
+  /** Counts unread mail again, for the badge, the menu bar and the window, once something changed it. */
+  const recount = () => void unreadCounts().catch((error) => log.warn('unread: could not count', { error }))
+  /** Tells the windows that an account's mail changed, and counts what is unread again. */
+  const mailChanged = (accountId: string) => (broadcast({ type: 'mail', accountId }), recount())
 
   // Withdraws the notification of a message once it is read or has left the inbox: the given `items`, plus those the
   // copy shows as read, or no longer holds after two minutes (read or moved by another app).
@@ -60,9 +64,8 @@ export function startArrivals({
   // Announces new inbox mail (after muted and filtered mail has left it) to the window and as notifications.
   // `late` mail arrived while the connection was down and is announced only if recent.
   function announce(account: Account, messages: Listed[], { late = false }: { late?: boolean } = {}) {
-    unreadCounts().catch((error) => log.warn('unread: could not count', { error }))
-    if (!messages.length) return
-    broadcast({ type: 'mail', accountId: account.id })
+    if (!messages.length) return recount()
+    mailChanged(account.id)
     calendarNews(account.id)
     // Mail already read (on another device) is not news.
     const news = messages.filter((m) => !m.seen && (!late || Date.now() - Date.parse(m.date) < LATE_NEWS))
@@ -106,16 +109,16 @@ export function startArrivals({
       swept.add(account.id)
       mute
         .sweep(account)
-        .then((count) => count ? (log.info('mute: moved muted mail to Done', { account: account.id, count }), broadcast({ type: 'mail', accountId: account.id }), unreadCounts()) : undefined)
+        .then((count) => count && (log.info('mute: moved muted mail to Done', { account: account.id, count }), mailChanged(account.id)))
         .catch((error) => (log.warn('mute: could not look for muted mail', { account: account.id, error }), swept.delete(account.id)))
       rules
         .sweep(account)
-        .then((count) => (count ? (broadcast({ type: 'mail', accountId: account.id }), unreadCounts()) : undefined))
+        .then((count) => count && mailChanged(account.id))
         .catch((error) => log.warn('rules: could not run filters on mail that came while Dispatch was closed', { account: account.id, error }))
     })
 
   // A removed account is watched and swept again if it comes back.
   const forget = (accountId: string) => (synced.delete(accountId), swept.delete(accountId))
 
-  return { unreadCounts, lastUnread, withdrawRead, watchAll, synced, forget }
+  return { unreadCounts, lastUnread, recount, mailChanged, withdrawRead, watchAll, synced, forget }
 }

@@ -29,7 +29,7 @@ import { notice } from './accounts/notice.ts'
 import { snoozeUntil } from './notifications.ts'
 import * as outbox from './mail/outbox.ts'
 import { finishSignIn, PERMISSIONS, permissions, signInStatus, type SignIn } from './accounts/oauth.ts'
-import { contactGroups, forgetGroupAddresses, mailChanged } from './contacts/groups.ts'
+import { contactGroups, forgetGroupAddresses, mailChanged as groupsLearntAgain } from './contacts/groups.ts'
 import { sharedOf } from './accounts/shared.ts'
 import * as pictures from './contacts/pictures.ts'
 import * as peopleWriting from './contacts/writing.ts'
@@ -220,7 +220,7 @@ export async function startServer({
   }
 
   // The callbacks are arrow wrappers because these helpers are defined further down.
-  const { unreadCounts, lastUnread, withdrawRead, watchAll, synced, forget: forgetWatched } = startArrivals({
+  const { unreadCounts, lastUnread, recount, mailChanged, withdrawRead, watchAll, synced, forget: forgetWatched } = startArrivals({
     broadcast,
     onNewMail,
     onRead,
@@ -294,9 +294,8 @@ export async function startServer({
   if (keepCache) {
     sync.start((accountId) => {
       writtenChanged()
-      mailChanged()
-      broadcast({ type: 'mail', accountId })
-      unreadCounts().catch((error) => log.warn('unread: could not count', { error }))
+      groupsLearntAgain()
+      mailChanged(accountId)
       spotlight.soon()
     })
     spotlight.soon(5_000)
@@ -373,8 +372,8 @@ export async function startServer({
   // When linked to a Dispatch server, jobs it can run wait here until handed over (link.ts).
   schedule.start(
     (event) => {
-      broadcast(event)
-      if (event.type === 'mail') unreadCounts().catch((error) => log.warn('unread: could not count', { error }))
+      if (event.type === 'mail') mailChanged(event.accountId)
+      else broadcast(event)
       if (event.type === 'notice' && event.alert) onAlert?.(event.text)
       if (event.type === 'scheduled') link.soon()
     },
@@ -410,8 +409,8 @@ export async function startServer({
       for (const path of event.folders) sync.soon(account, path, { heard: true })
       return
     }
-    broadcast(event)
-    if (event.type === 'mail') unreadCounts().catch((error) => log.warn('unread: could not count', { error }))
+    if (event.type === 'mail') mailChanged(event.accountId)
+    else broadcast(event)
     if (event.type === 'notice' && event.alert) onAlert?.(event.text)
   })
   // When an account is reachable again, send its scheduled mail and pending blocks.
@@ -589,7 +588,7 @@ export async function startServer({
   const page: Context['page'] = (body) => [String(body.html ?? ''), (Array.isArray(body.allowed) ? body.allowed : []).map(String)]
 
   // What the route files (routes/) share from this closure.
-  const ctx: Context = { broadcast, calendarOn, desktop, fetchCalendars, fetchFeeds, fetchReputation, fetchTasks, forgetAccount, handed, held, host, listening: () => listeningPort, move, openExternal, page, remindersShown, sendNow, showCalendars, showTasks, speak, synced, tasksOn, tell, tried, unreadCounts, lastUnread, watchAll, withSplitMail, withTaskMail, withdrawRead }
+  const ctx: Context = { broadcast, calendarOn, desktop, fetchCalendars, fetchFeeds, fetchReputation, fetchTasks, forgetAccount, handed, held, host, listening: () => listeningPort, move, openExternal, page, recount, remindersShown, sendNow, showCalendars, showTasks, speak, synced, tasksOn, tell, tried, unreadCounts, lastUnread, watchAll, withSplitMail, withTaskMail, withdrawRead }
   accountsRoutes(app, ctx)
   trustRoutes(app)
   composeRoutes(app, ctx)
@@ -694,8 +693,7 @@ export async function startServer({
       await schedule.snooze([{ items: [message], ids: message.messageId ? [message.messageId] : [], threadId }], snoozeUntil().toISOString())
       withdrawRead([message])
     } else await move([item], action === 'delete' ? 'trash' : 'archive')
-    broadcast({ type: 'mail', accountId: item.accountId })
-    unreadCounts().catch((error) => log.warn('unread: could not count', { error }))
+    mailChanged(item.accountId)
   }
 
   // On quit, send mail held for undo, then log out of every mail server; a dropped connection would count against the
