@@ -8,6 +8,7 @@ import { groupOf, loadGroupAddresses } from '../people/groups'
 import { computer } from '../platform'
 import { plainAsMarkdown } from '../compose/rich'
 import type { Images } from '../mail/reading'
+import { isFeed } from '../mail/threadFacts'
 import type { Thread } from '../mail/threads'
 import { useData } from './data'
 import { useList } from './listing'
@@ -38,12 +39,10 @@ type Outgoing = { key: string; thread?: string; ids: string[]; shown?: Summary; 
 export function useCompose({
   images,
   writingAccount,
-  feedsCannot,
 }: {
   images: Images
   /** The account a new message would be written from: the shown one, else the first. */
   writingAccount: () => string | undefined
-  feedsCannot: (list: Thread[], saying: string) => boolean
 }) {
   const { current, openThread, openConversation, latestLoad, load, setMessages, setConversationAsked, askSizes } = useList()
   /** Refetches the open conversation, e.g. after a draft in it was sent. */
@@ -87,7 +86,7 @@ export function useCompose({
    */
   async function reply(kind: ReplyKind, listen = false, to?: Answering) {
     const thread = current
-    if (thread && feedsCannot([thread], kind === 'forward' ? t('Feed items can’t be forwarded.') : t('Feed items can’t be answered.'))) return
+    if (thread && isFeed(thread)) return notify(kind === 'forward' ? t('Feed items can’t be forwarded.') : t('Feed items can’t be answered.'))
     const account = accounts?.find((a) => a.id === thread?.accountId)
     if (!thread || !account) return
     // Replies go to the newest non-draft message unless one was chosen (Gmail does the same).
@@ -152,7 +151,7 @@ export function useCompose({
   /** ⇧F: forwards the whole open conversation (all messages except drafts) with all their attachments. */
   async function forwardAll() {
     const thread = current
-    if (thread && feedsCannot([thread], t('Feed items can’t be forwarded.'))) return
+    if (thread && isFeed(thread)) return notify(t('Feed items can’t be forwarded.'))
     const account = accounts?.find((a) => a.id === thread?.accountId)
     if (!thread || !account) return
     const list = (openConversation ?? thread.messages).filter((m) => !m.draft)

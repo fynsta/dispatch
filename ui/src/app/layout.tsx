@@ -78,7 +78,7 @@ function railPane(scope: AppLayoutScope) {
   const { k, desktop } = scope.data
   const { openSettings, overlay } = scope.screen
   const { openSection } = scope.nav
-  const { draggedOne } = scope.triage
+  const { draggedOne, markDone } = scope.triage
   const { linkOf, newWindow } = scope.windows
   const { tasks, sections, section } = scope
   if (focusedWindow) return null
@@ -98,7 +98,7 @@ function railPane(scope: AppLayoutScope) {
           open: () => openSection(s),
           inWindow: link ? () => newWindow(link) : undefined,
           // Dropping a conversation on Tasks makes a task.
-          takes: s.id === 'tasks' ? { fits: () => Boolean(draggedOne()), onDrop: () => tasks.taskFrom(draggedOne() ?? undefined) } : undefined,
+          takes: s.id === 'tasks' ? { fits: () => Boolean(draggedOne()), onDrop: () => tasks.taskFrom(draggedOne() ?? undefined, markDone) } : undefined,
         }
       })}
       settings={{ icon: Settings, keys: k('settings'), current: settingsOpen, open: () => openSettings('general') }}
@@ -166,7 +166,7 @@ function threadActions(scope: AppLayoutScope, openThread: Thread) {
               <Action icon={<Trash2 size={18} />} label={t('Delete')} keys={k('delete')} disabled={!mayMove([openThread])} onClick={() => remove([openThread], t('Deleted'))} />
               {mailOnly && <Action icon={<Clock size={18} />} label={t('Snooze')} keys={k('snooze')} disabled={!mayMove([openThread]) && !snoozesHere([openThread])} onClick={() => snooze([openThread])} />}
               <Action icon={<Star size={18} className={openThread.starred ? 'star' : undefined} />} label={t('Star')} keys={k('star')} disabled={!mayMark([openThread], 'starred')} onClick={() => star([openThread])} />
-              {mailOnly && tasksOn && <Action icon={<CircleCheck size={18} />} label={t('Task')} keys={k('task')} onClick={() => tasks.taskFrom(openThread)} />}
+              {mailOnly && tasksOn && <Action icon={<CircleCheck size={18} />} label={t('Task')} keys={k('task')} onClick={() => tasks.taskFrom(openThread, markDone)} />}
               <Action icon={<Mail size={18} />} label={t('Mark unread')} keys={k('read')} disabled={!mayMark([openThread], 'seen')} onClick={() => toggleRead([{ ...openThread, seen: true }])} />
               {mailOnly && (
                 <span className="group occasional">

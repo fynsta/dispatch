@@ -26,13 +26,7 @@ export function mailOf(thread: Thread): TaskMail | undefined {
  * reports a change), the actions that change them (from Tasks, the reader and the palette), and the local task lists
  * (created, renamed, colored and deleted like folders).
  */
-export function useTasks({
-  openMail,
-  markDone,
-}: {
-  openMail: (messageId: string, accountId?: string) => void
-  markDone: (list: Thread[]) => void
-}) {
+export function useTasks({ openMail }: { openMail: (messageId: string, accountId?: string) => void }) {
   const { accounts, settings, notify } = useData()
   const { setOverlay, openSettings, remember } = useScreen()
   const { section, showApart, closeApart } = useView()
@@ -244,8 +238,8 @@ export function useTasks({
   /** Opens a task's conversation, found by Message-ID among all mail, so U goes back to it. */
   const openTaskMail = (mail: TaskMail) => openMail(mail.messageId, mail.accountId ?? undefined)
 
-  /** T: new task from a conversation, linked to its newest message; ⌘↵ also marks the conversation Done. */
-  function taskFrom(thread: Thread | undefined) {
+  /** T: new task from a conversation, linked to its newest message; ⌘↵ also marks the conversation Done with `markDone`. */
+  function taskFrom(thread: Thread | undefined, markDone: (list: Thread[]) => void) {
     if (!tasksOn || !thread || thread.accountId === FEEDS) return false
     const mail = mailOf(thread)
     if (!mail) return notify(t('That message has no Message-ID to link a task to.')), true

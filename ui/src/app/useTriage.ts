@@ -32,7 +32,7 @@ export function useTriage({
   /** Opens the conversation at an index in the list. */
   open: (i: number) => void
   /** T: makes a task from a conversation, when Tasks are on. */
-  taskFrom?: (thread: Thread) => void
+  taskFrom?: (thread: Thread, markDone: (list: Thread[]) => void) => void
   unfollow: (ids: string[]) => void
 }) {
   const { accounts, settings, notify, k, bodies, folders, refreshFolders, refreshUnread, countUnread, setDraftCounts, setDraftReplies, refreshMuted, muted, draftReplies, scheduled, isOwn, roleOf, nameOf, desktop } = useData()
@@ -524,7 +524,7 @@ export function useTriage({
             ...(one && mailingListOf(list[0]) && !isShared(list)
               ? [{ id: 'row-mute-list', ...muteListLabel(list[0]), ...group('file'), run: () => toggleMuteList(list[0]) }]
               : []),
-            ...(taskFrom && one ? [{ id: 'row-task', label: t('Task from this conversation'), ...group('file'), keys: k('task'), run: () => taskFrom(list[0]) }] : []),
+            ...(taskFrom && one ? [{ id: 'row-task', label: t('Task from this conversation'), ...group('file'), keys: k('task'), run: () => taskFrom(list[0], markDone) }] : []),
           ]
         : []),
       ...(pages ? [{ id: 'row-browser', label: t('Open in the browser'), ...group('other'), keys: k('browser'), run: () => openInBrowser(list) }] : []),

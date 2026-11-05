@@ -120,7 +120,7 @@ const ACTION_BY_ID: Record<string, Action> = {
     label: () => t('Task from this conversation'),
     available: (s) => s.tasks.tasksOn && s.section !== 'calendar' && s.section !== 'tasks' && mailOn(s),
     pressable: always,
-    run: (s) => s.tasks.taskFrom(targets(s)[0]),
+    run: (s) => s.tasks.taskFrom(targets(s)[0], s.triage.markDone),
   },
   'tasks-today': tasksMode('today'),
   'tasks-upcoming': tasksMode('upcoming'),

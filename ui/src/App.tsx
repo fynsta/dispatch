@@ -170,7 +170,7 @@ function Main() {
   })
 
   const calendar = useCalendar()
-  const tasks = useTasks({ openMail, markDone: (list) => markDone(list) })
+  const tasks = useTasks({ openMail })
   const booking = useBooking()
   const { calendarOn, dayShown } = calendar
   const { tasksOn } = tasks
@@ -205,34 +205,8 @@ function Main() {
   /** The account new mail is written from: the account shown, else the first. */
   const writingAccount = () => (view.account && !inFeeds && !inContacts ? view.account : accounts?.[0]?.id)
 
-  // When the list stays visible beside the person panel, the panel shows the people of the selected conversation;
-  // a feed item has nobody to show.
-  const listThread = !openThread && !elsewhere && !inContacts && !besideList && threads[index] && !isFeed(threads[index]) ? threads[index] : null
-  // What a search finds besides mail (not in feeds or People).
-  const searchedElsewhere = search && !leavingSearch && !inFeeds && !inContacts ? search : ''
-  const people = usePeople({
-    inContacts,
-    everyoneWanted: peopleOn && Boolean(plainWords(searchedElsewhere)),
-    elsewhere,
-    listThread,
-    dayShown,
-    roomForPerson,
-    writingAccount,
-    showDraft: (shown) => showDraft(shown),
-    searchFor,
-    showView: () => setView({}),
-    showPeople: () => (closeApart(), setView({ account: CONTACTS })),
-    openFrom,
-    quickLook: (summary, index) => quickLook(summary, index),
-    trust,
-  })
-
   // Composing and sending.
-  const composer = useCompose({
-    images,
-    writingAccount,
-    feedsCannot: (list, saying) => feedsCannot(list, saying),
-  })
+  const composer = useCompose({ images, writingAccount })
   const {
     composing,
     closed,
@@ -250,6 +224,32 @@ function Main() {
     sendLater,
     editScheduled,
   } = composer
+
+  // Mail as files: print, save and import.
+  const files = useMailFiles({ reader, images, show })
+  const { quickLook, download, importFolder, importFiles, importInput } = files
+
+  // When the list stays visible beside the person panel, the panel shows the people of the selected conversation;
+  // a feed item has nobody to show.
+  const listThread = !openThread && !elsewhere && !inContacts && !besideList && threads[index] && !isFeed(threads[index]) ? threads[index] : null
+  // What a search finds besides mail (not in feeds or People).
+  const searchedElsewhere = search && !leavingSearch && !inFeeds && !inContacts ? search : ''
+  const people = usePeople({
+    inContacts,
+    everyoneWanted: peopleOn && Boolean(plainWords(searchedElsewhere)),
+    elsewhere,
+    listThread,
+    dayShown,
+    roomForPerson,
+    writingAccount,
+    showDraft,
+    searchFor,
+    showView: () => setView({}),
+    showPeople: () => (closeApart(), setView({ account: CONTACTS })),
+    openFrom,
+    quickLook,
+    trust,
+  })
 
   useHandoff(desktop.handoff ? shownConversation : undefined)
 
@@ -443,14 +443,6 @@ function Main() {
     else if (when === 'later') readLater.current.push(setTimeout(() => flag([summary], 'seen', true), 3000))
   }
 
-  // Mail as files: print, save and import.
-  const files = useMailFiles({
-    reader,
-    images,
-    show,
-  })
-  const { quickLook, download, importFolder, importFiles, importInput } = files
-
   // Record a taken tour so Settings stops offering it; ⌘K still lists it.
   useEffect(() => {
     if (touring && !settings.toursTaken?.includes(touring)) saveSettings({ toursTaken: [...(settings.toursTaken ?? []), touring] })
@@ -460,11 +452,29 @@ function Main() {
     setDesktop, notify, saveSettings, setSettings, refreshIdentities, settings, setAccounts, refreshAccounts,
   })
 
+  // A window opened at one place starts with the sidebar as the main window has it, and hides or shows it on its own.
+  const [hiddenHere, setHiddenHere] = useState<boolean>()
+  const sidebar = { ...settings.sidebar, hidden: lone || !arrived || (hiddenHere ?? settings.sidebar?.hidden) }
+  function saveSidebar(changes: NonNullable<Settings['sidebar']>) {
+    const next = { ...settings.sidebar, ...changes }
+    setSettings((s) => ({ ...s, sidebar: next }))
+    call('POST /api/settings', { sidebar: next }).catch((e) => notify(e.message))
+  }
+  const hideSidebar = (hidden: boolean) => (focusedWindow ? setHiddenHere(hidden) : saveSidebar({ hidden }))
+  const toggleSidebar = () => hideSidebar(!sidebar.hidden)
+  const collapse = (id: string) => {
+    const collapsed = sidebar.collapsed ?? []
+    saveSidebar({ collapsed: collapsed.includes(id) ? collapsed.filter((c) => c !== id) : [...collapsed, id] })
+  }
+
+  // Following, unfollowing and arranging feeds from ⌘K and the sidebar menus.
+  const feedOps = feedActions({ ...shared, folders, refreshFolders, refreshUnread, sidebar, saveSidebar, view, setView, show, load, bodies })
+
   // Actions on conversations, from keys, the toolbar, the right-click menu and dragging.
   const triage = useTriage({
     open,
-    taskFrom: tasksOn ? (thread) => void tasks.taskFrom(thread) : undefined,
-    unfollow: (ids) => feedOps.confirmUnfollow(ids),
+    taskFrom: tasksOn ? (thread, markDone) => void tasks.taskFrom(thread, markDone) : undefined,
+    unfollow: feedOps.confirmUnfollow,
   })
   const {
     remove,
@@ -515,21 +525,6 @@ function Main() {
     load(reading ? 'merge' : 'replace')
     refreshUnread()
     if (inFeeds) refreshFolders().catch(() => {})
-  }
-
-  // A window opened at one place starts with the sidebar as the main window has it, and hides or shows it on its own.
-  const [hiddenHere, setHiddenHere] = useState<boolean>()
-  const sidebar = { ...settings.sidebar, hidden: lone || !arrived || (hiddenHere ?? settings.sidebar?.hidden) }
-  function saveSidebar(changes: NonNullable<Settings['sidebar']>) {
-    const next = { ...settings.sidebar, ...changes }
-    setSettings((s) => ({ ...s, sidebar: next }))
-    call('POST /api/settings', { sidebar: next }).catch((e) => notify(e.message))
-  }
-  const hideSidebar = (hidden: boolean) => (focusedWindow ? setHiddenHere(hidden) : saveSidebar({ hidden }))
-  const toggleSidebar = () => hideSidebar(!sidebar.hidden)
-  const collapse = (id: string) => {
-    const collapsed = sidebar.collapsed ?? []
-    saveSidebar({ collapsed: collapsed.includes(id) ? collapsed.filter((c) => c !== id) : [...collapsed, id] })
   }
 
   /**
@@ -605,9 +600,8 @@ function Main() {
   const windows = windowLinks({ ...shared, view, search, current, section, sections })
   const outboxOps = outboxActions({ ...shared, outbox, scheduled, refreshOutbox, refreshScheduled, editScheduled, reload: () => load('merge') })
 
-  // Creating, changing and deleting the user's folders and feeds from ⌘K and the sidebar menus.
+  // Creating, changing and deleting the user's folders from ⌘K and the sidebar menus.
   const folderOps = folderActions({ ...shared, folders, refreshFolders, refreshSettings: data.refreshSettings, view, setView, show, load, importFolder, importInput, download })
-  const feedOps = feedActions({ ...shared, folders, refreshFolders, refreshUnread, sidebar, saveSidebar, view, setView, show, load, bodies })
 
   useKeyboard({ runShortcut, besideList, composing, cycleInbox, calendar, tasks, people })
 
