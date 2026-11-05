@@ -9,7 +9,7 @@ describe('an account without a folder', () => {
 
   it('names the folder as the sidebar does', () => {
     expect(noFolder(account, 'archive').message).toBe('anna@example.com has no Done folder.')
-    expect(noFolder(account, 'all').message).toBe('anna@example.com has no All mail folder.')
+    expect(noFolder(account, 'all').message).toBe('anna@example.com has no All Mail folder.')
     setLanguage('de')
     expect(noFolder(account, 'archive').message).toBe('anna@example.com hat keinen Ordner „Erledigt“.')
   })

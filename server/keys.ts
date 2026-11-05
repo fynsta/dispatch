@@ -124,7 +124,7 @@ export const SHORTCUTS: Shortcut[] = [
   goTo('go-drafts', phrase('Drafts'), 'G D'),
   goTo('go-snoozed', phrase('Snoozed'), 'G H'),
   goTo('go-archive', phrase('Done'), 'G E'),
-  goTo('go-all', phrase('All mail'), 'G A'),
+  goTo('go-all', phrase('All Mail'), 'G A'),
   goTo('go-spam', phrase('Spam'), 'G !'),
   goTo('go-trash', phrase('Trash'), 'G #'),
 

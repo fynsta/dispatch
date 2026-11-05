@@ -280,7 +280,7 @@ export function useTriage({
     if (list.length && list.every(isDraft)) return notify(t('Drafts aren’t marked done: send them or delete them.'))
     if (list.length && !list.some(isFeed) && !mayMove(list)) return readOnly(list)
     // Mail in Done is already done, sent mail is done as it goes, and Spam or Trash mail is on its way out.
-    if (list.length && list.every(isDoneless)) return notify(viewRole === 'archive' ? t('That’s done already.') : t('Mail in Sent, All mail, Spam or Trash isn’t marked done.'))
+    if (list.length && list.every(isDoneless)) return notify(viewRole === 'archive' ? t('That’s done already.') : t('Mail in Sent, All Mail, Spam or Trash isn’t marked done.'))
     if (asksFirst(list, ...moveQuestion(list, 'archive'), () => markDone(list, undoneBy))) return
     list = list.filter((t) => !isDoneless(t))
     if (!list.some(isFeed)) return move(list, 'archive', tn(list.length, 'Marked done', '{n} marked done'), undoneBy)

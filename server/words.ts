@@ -591,7 +591,7 @@ export const GERMAN = {
   Drafts: 'Entwürfe',
   Snoozed: 'Zurückgestellt',
   Important: 'Wichtig',
-  'All mail': 'Alle Nachrichten',
+  'All Mail': 'Alle Nachrichten',
   Spam: 'Spam',
   Trash: 'Papierkorb',
   'Conversation History': 'Unterhaltungsverlauf',

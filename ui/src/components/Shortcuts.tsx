@@ -173,7 +173,7 @@ export const GROUPS: [string, Line[], 'typed'?][] = [
       [['go-drafts'], phrase('Drafts')],
       [['go-snoozed'], phrase('Snoozed')],
       [['go-archive'], phrase('Done')],
-      [['go-all'], phrase('All mail')],
+      [['go-all'], phrase('All Mail')],
       [['go-spam'], phrase('Spam')],
       [['go-trash'], phrase('Trash')],
       [['contacts'], phrase('People')],

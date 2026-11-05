@@ -27,7 +27,7 @@ const whatGoes = (account: Account, { messages }: FolderSize) =>
   !messages
     ? t('It holds no messages.')
     : account.kind === 'google'
-      ? tn(messages, 'Its {n} message stays in All mail.', 'Its {n} messages stay in All mail.')
+      ? tn(messages, 'Its {n} message stays in All Mail.', 'Its {n} messages stay in All Mail.')
       : tn(messages, '{n} message will be deleted.', '{n} messages will be deleted.')
 
 /**

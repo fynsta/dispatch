@@ -1116,7 +1116,7 @@ describe('folders', () => {
       ['d', 'Drafts', 'Drafts'],
       ['h', 'Snoozed', 'Snoozed'],
       ['e', 'Done', 'Archive'],
-      ['a', 'All mail', 'All Mail'],
+      ['a', 'All Mail', 'All Mail'],
       ['!', 'Spam', 'Junk'],
       ['#', 'Trash', 'Trash'],
       ['i', 'Inbox', null],
@@ -1207,7 +1207,7 @@ describe('folders', () => {
   it('says when there is no such folder', async () => {
     await start()
     go('a')
-    await toasted('There is no All mail folder.')
+    await toasted('There is no All Mail folder.')
     expect(title()).toBe('Inbox')
   })
 

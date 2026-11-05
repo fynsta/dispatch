@@ -469,11 +469,11 @@ describe('writing', () => {
   })
 
   it.each([
-    ['Sent', 't', 'Sent', 'Mail in Sent, All mail, Spam or Trash isn’t marked done.'],
+    ['Sent', 't', 'Sent', 'Mail in Sent, All Mail, Spam or Trash isn’t marked done.'],
     ['Done', 'e', 'Archive', 'That’s done already.'],
-    ['Spam', '!', 'Junk', 'Mail in Sent, All mail, Spam or Trash isn’t marked done.'],
-    ['Trash', '#', 'Trash', 'Mail in Sent, All mail, Spam or Trash isn’t marked done.'],
-    ['All mail', 'a', 'All Mail', 'Mail in Sent, All mail, Spam or Trash isn’t marked done.'],
+    ['Spam', '!', 'Junk', 'Mail in Sent, All Mail, Spam or Trash isn’t marked done.'],
+    ['Trash', '#', 'Trash', 'Mail in Sent, All Mail, Spam or Trash isn’t marked done.'],
+    ['All Mail', 'a', 'All Mail', 'Mail in Sent, All Mail, Spam or Trash isn’t marked done.'],
   ])('marks nothing in %s done', async (name, key, folder, said) => {
     const server = inbox()
     if (folder === 'All Mail') server.folders.a1 = [...FOLDERS, { path: 'All Mail', name: 'All Mail', role: 'all' }]

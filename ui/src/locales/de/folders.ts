@@ -6,7 +6,7 @@ export default {
   Snoozed: 'Zurückgestellt',
   Important: 'Wichtig',
   Done: 'Erledigt',
-  'All mail': 'Alle Nachrichten',
+  'All Mail': 'Alle Nachrichten',
   Spam: 'Spam',
   Trash: 'Papierkorb',
   'Conversation History': 'Unterhaltungsverlauf',

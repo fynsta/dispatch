@@ -28,7 +28,7 @@ export const ROLE_NAMES: Record<string, string> = {
   // Gmail's automatic importance sorting.
   important: phrase('Important'),
   archive: phrase('Done'),
-  all: phrase('All mail'),
+  all: phrase('All Mail'),
   spam: phrase('Spam'),
   trash: phrase('Trash'),
   // Outlook's folder where Teams keeps chats; listed among the user's own folders but not changeable.
