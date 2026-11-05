@@ -1,21 +1,17 @@
 // Queue of task changes waiting for an account's server: stored in order and sent in the background (see queue.ts).
-import * as caldav from '../calendar/caldav.ts'
 import * as log from '../log.ts'
 import { hookable, queue, REFUSED, SAID, standIns, type Ran } from '../queue.ts'
 import { phrase, t } from '../words.ts'
-import { data, deleteRow, inTransaction, listRow, waiting, waitsFor, type FileRow, type ListRow, type ResourceRow, type TaskRow, type WaitingRow } from './db.ts'
-import { refresh, setFiles, store, taskIdFor, unstore } from './fetching.ts'
-import { REMINDERS, SOURCES, accountOf, kindOf, type Account, type Source, type SourceFields, type TaskAccount } from './sources.ts'
-import { changeTodo, type Patch } from './todos.ts'
+import { data, deleteRow, inTransaction, listRow, waiting, waitsFor, type FileRow, type ListRow, type TaskRow, type WaitingRow } from './db.ts'
+import { refresh, setFiles, taskIdFor } from './fetching.ts'
+import { REMINDERS, accountOf, sourceOf, type Account, type Source, type SourceFields, type TaskAccount } from './sources.ts'
 
 /** A queued change (see WAITING in db.ts) with its task's `title`. The optional fields let callers read them from any action. */
-export type Action = ({ kind: 'put'; href: string; ics: string; etag: string|null; create: boolean} |
-{ kind: 'delete'; href: string; etag: string|null} |
-{ kind: 'create'; task: string; fields: SourceFields; parent: string|null; mail: { messageId: string; subject: string|null} |null} |
+export type Action = ({ kind: 'create'; task: string; fields: SourceFields; parent: string|null; mail: { messageId: string; subject: string|null} |null} |
 { kind: 'update'; task: string; was: string|null; patch: SourceFields} |
 { kind: 'remove'; task: string; remote: string|null; parent: string|null} |
 { kind: 'attach'; task: string; file: string; name: string} |
-{ kind: 'detach'; task: string; file: string; remote: string|null; name: string} )&{ title: string; href?: string; etag?: string|null; create?: boolean; name?: string; ics?: string; remote?: string|null} 
+{ kind: 'detach'; task: string; file: string; remote: string|null; name: string} )&{ title: string; name?: string; remote?: string|null}
 export type Waiting = { seq: number; action: Action }
 
 const written = hookable<{ changed: (renamed?: Record<string, string>) => void; notice: (text: string, alert?: boolean) => void }>({ changed: () => {}, notice: () => {} })
@@ -85,32 +81,6 @@ export const soon = (source: string) => lines.soon(source)
 /** Whether queued changes are waiting because the server can't be reached, not just because they haven't been sent yet. */
 export const waitsUnreached = (source: string) => lines.isDown(source) && waitsFor(source)
 
-/** Queues a changed CalDAV resource for upload, folding it into an already queued put for the same href. */
-export function putLater(list: ListRow, href: string, ics: string, { etag = null, create = false, title }: { etag?: string | null; create?: boolean; title: string }) {
-  inTransaction(() => store(list, { href, etag, ics }))
-  const waiting = waitingIn(list).find((w) => w.action.href === href)
-  if (waiting) setWaiting(waiting.seq, { ...waiting.action, ics })
-  else wait(list, { kind: 'put', href, ics, etag, create, title })
-}
-
-/** Queues a CalDAV resource delete; a resource whose create is still queued was never on the server, so both are dropped. */
-export function deleteLater(list: ListRow, href: string, etag: string | null, title: string) {
-  inTransaction(() => unstore(list, href))
-  const waiting = waitingIn(list).find((w) => w.action.href === href)
-  if (waiting?.action.create) unwait(waiting.seq)
-  else if (waiting) setWaiting(waiting.seq, { kind: 'delete', href, etag: (waiting.action.etag as string | null), title })
-  else wait(list, { kind: 'delete', href, etag, title })
-}
-
-/** Applies `patch` (see todos.ts) to a CalDAV task's resource locally and queues the upload; the server rejects it if the resource changed elsewhere (ETag). */
-export function writeTodo(list: ListRow, before: TaskRow, patch: Patch) {
-  const href = (before.href as string)
-  const resource = (data().prepare('SELECT etag, ics FROM resources WHERE list = ? AND href = ?').get(list.id, href) as Pick<ResourceRow, 'etag' | 'ics'> | undefined)
-  if (!resource?.ics) throw new Error(t('That task is no longer there.'))
-  putLater(list, href, changeTodo(resource.ics, (before.uid as string), patch), { etag: resource.etag, title: before.title })
-  soon(list.source)
-}
-
 /**
  * Processes each account's queued changes in order (see queue.ts). A change the server refuses is dropped and reported;
  * an unreachable server pauses the queue until a later retry, and says so once. Afterwards the lists are refetched, in
@@ -166,18 +136,7 @@ export const settled = lines.settled
 
 /** Sends a queued change to its server; returns the new remote ID for a create. */
 export async function replay(list: ListRow, account: TaskAccount, action: Action): Promise<string | undefined> {
-  const url = action.href && new URL(action.href, (list.remote as string)).href
-  // Only CalDAV puts and deletes resources at a URL.
-  const dav = (account as Account)
-  if (action.kind === 'put') {
-    const { etag } = await caldav.put(dav, (url as string), action.ics, action.create ? {} : { etag: action.etag, create: false })
-    // Later queued puts for this resource must use the new ETag.
-    for (const w of waitingIn(list).filter((w) => w.action.href === action.href)) setWaiting(w.seq, { ...w.action, etag })
-    data().prepare('UPDATE resources SET etag = ? WHERE list = ? AND href = ?').run(etag, list.id, action.href)
-    return
-  }
-  if (action.kind === 'delete') return void (await caldav.remove(dav, (url as string), { etag: action.etag }))
-  const source = SOURCES[(kindOf(list) as string)]
+  const source = sourceOf(account)?.source
   if (!source) throw new Error(t('{name} cannot be changed from Dispatch', { name: list.name }))
   if (action.kind === 'create') {
     const parent = action.parent ? remoteOf(action.parent) : null
@@ -251,7 +210,6 @@ export function renamed(made: string, listId: string, remote: string) {
 
 /** A queued change described for a notice. */
 export const what = (action: Action) => {
-  const kind = action.kind === 'put' ? (action.create ? 'create' : 'update') : action.kind
-  const said = { ...SAID, delete: SAID.remove, attach: phrase('Add {file} to “{title}”'), detach: phrase('Take {file} away from “{title}”') }[kind]
+  const said = { ...SAID, attach: phrase('Add {file} to “{title}”'), detach: phrase('Take {file} away from “{title}”') }[action.kind]
   return t(said, { title: action.title, file: action.name })
 }

@@ -83,7 +83,7 @@ describe('an account’s task lists on its CalDAV server', () => {
     expect(ics).toContain('URL:mid:q4%40acme.de')
 
     const step = await tasks.create(listId, { title: 'Ask Lea for the figures', parent: made.id })
-    expect(step.parent).toBe(made.id)
+    expect(step.parent).toBe(tasks.all().find((t) => t.title === 'Check the cost estimate').id)
 
     const done = await tasks.change(made.id, { done: true, title: 'Check the cost estimate in the sheet' })
     expect(done).toMatchObject({ title: 'Check the cost estimate in the sheet', done: expect.any(String), mail })

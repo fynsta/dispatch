@@ -1,16 +1,14 @@
 import { randomUUID } from 'node:crypto'
-import * as caldav from '../calendar/caldav.ts'
 import { isDay, repeatOf } from '../calendar/ical.ts'
 import * as log from '../log.ts'
-import { newTodo } from './todos.ts'
 import { computer } from '../system.ts'
 import { t } from '../words.ts'
-import { LOCAL, data, deleteRow, dropList, inTransaction, listRow, row, type FileRow, type ListRow, type PositionRow, type ResourceRow, type TaskRow } from './db.ts'
+import { LOCAL, data, deleteRow, dropList, inTransaction, listRow, row, type FileRow, type ListRow, type PositionRow, type TaskRow } from './db.ts'
 import { refresh, taskIdFor } from './fetching.ts'
 import { attach, attachCopy, file, type Opened } from './files.ts'
 import { lists, task } from './reading.ts'
 import { kindOf, writerFor, type Source } from './sources.ts'
-import { current, deleteLater, making, putLater, reaching, remoteOf, soon, unwaitTask, wait, writeTodo } from './waiting.ts'
+import { current, making, reaching, remoteOf, unwaitTask, wait } from './waiting.ts'
 import { dayKey } from './due.ts'
 import { nextOf } from './when.ts'
 import type { GoneTask, ListFields, Task, TaskFields, TaskMail, TaskUpload } from '../api/tasks.js'
@@ -26,17 +24,17 @@ export { due, dueToday, morningDue, nextDue, nextRepeat, remindAt } from './when
 /*
  * Tasks (see TASKS.md), stored in tasks.db (db.ts) beside the settings. Two kinds of list live there:
  * - Local lists exist only in Dispatch, so the file is backed up and never recreated.
- * - Account lists are a local copy of data that can be fetched again: CalDAV lists on an IMAP account's server (iCalendar,
- *   see caldav.ts), Google Tasks (gtasks.ts) and Microsoft To Do (mstodo.ts) as per-task fields, and on a Mac Apple's
+ * - Account lists are a local copy of data that can be fetched again: CalDAV lists on an IMAP account's server
+ *   (iCalendar, see davtasks.ts), Google Tasks (gtasks.ts) and Microsoft To Do (mstodo.ts), and on a Mac Apple's
  *   Reminders (reminders.ts), once shown, as an account of kind 'reminders'.
  *
- * Google, Microsoft and Reminders are sources with one shape: lists(account), changes(account, list) → { cursor,
+ * They are sources with one shape (Source in sources.ts): lists(account), changes(account, list) → { cursor,
  * all | changed, removed } with tasks { remote, parent, title, notes, due, important, done, created, messageId, subject,
  * steps? }, plus create, update, remove and KEEPS (the features a list supports beyond title, notes and done).
  *
  * A change to an account's list is applied to the local copy at once and queued in `waiting`, in order, to be sent to
  * the server (see `flush` and COPY-FIRST.md). The list isn't fetched while changes are queued, since the fetch would
- * overwrite them. Until then a task created in Google or Microsoft, and a file added in To Do, has a local placeholder ID.
+ * overwrite them. Until then a task created in an account's list, and a file added to one, has a local placeholder ID.
  * Reminders is local to the Mac and changed there directly.
  *
  * A task as the UI has it: { id, list, title, notes, due, important, done, parent, created, mail }. `due` is a day
@@ -146,7 +144,7 @@ function fieldsOf(given: TaskFields) {
   if ('repeat' in given) fields.repeat = given.repeat == null || given.repeat === '' ? null : ruleOf(given.repeat)
   if (typeof given.important === 'boolean') fields.important = given.important
   if (typeof given.done === 'boolean') fields.done = given.done
-  if ('parent' in given) fields.parent = given.parent ? String(given.parent) : null
+  if ('parent' in given) fields.parent = given.parent ? current(String(given.parent)) : null
   return fields
 }
 
@@ -175,14 +173,9 @@ export async function create(listId: string, given: TaskFields, { mail }: { mail
         return made
       },
     )
-  } else if (!account) {
+  } else {
     id = randomUUID()
     insertRow(id, list.id, parent?.id ?? null, fields)
-  } else {
-    const { uid, ics } = newTodo({ ...fields, parent: parent?.uid ?? null, messageId: mail?.messageId ?? null })
-    putLater(list, new URL(caldav.hrefFor((list.remote as string), uid)).pathname, ics, { create: true, title: fields.title })
-    soon(list.source)
-    id = taskIdFor(list.id, uid)
   }
   if (mail?.messageId) link(id, mail)
   log.info('tasks: made', { list: list.id })
@@ -255,15 +248,7 @@ async function changeFields(id: string, before: TaskRow, fields: Fields) {
     )
     return task(id)
   }
-  if (!account) {
-    setRow(id, before, fields)
-  } else {
-    const patch = { ...fields }
-    if ('parent' in fields) patch.parent = fields.parent ? row(fields.parent).uid : null
-    // Ticking an already done task keeps its original completion time.
-    if (fields.done && before.done) delete patch.done
-    writeTodo(list, before, patch)
-  }
+  setRow(id, before, fields)
   log.info('tasks: changed', { list: list.id })
   return task(id)
 }
@@ -353,14 +338,7 @@ async function removeRows(rows: TaskRow[]) {
       )
       continue
     }
-    if (!account) {
-      deleteRow(item.id)
-      continue
-    }
-    const href = (item.href as string)
-    const resource = (data().prepare('SELECT etag FROM resources WHERE list = ? AND href = ?').get(list.id, href) as Pick<ResourceRow, 'etag'> | undefined)
-    deleteLater(list, href, resource?.etag ?? null, item.title)
-    soon(list.source)
+    deleteRow(item.id)
   }
   for (const listId of new Set(rows.map((item) => item.list))) if (listRow(listId)?.source !== LOCAL) await refresh(listId)
 }

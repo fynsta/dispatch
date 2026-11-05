@@ -7,7 +7,7 @@ import type { Task, TaskFile, TaskList } from '../api/tasks.js'
 
 // Tasks done longer ago than this are kept but not listed.
 const DONE_SHOWN = 30 * 86_400_000
-// Features of a list with no source limits (local and CalDAV lists).
+// Features of a local list.
 const ALL = { time: true, important: true, steps: true, reminder: true, repeat: true, files: true }
 
 /** A task row joined with its source-mail link (`links`) and manual position, where they exist. */
@@ -35,7 +35,7 @@ export function lists(): TaskList[] {
           color: l.color ?? null,
           writable: Boolean(l.writable),
           hidden: Boolean(l.hidden),
-          keeps: SOURCES[kind]?.KEEPS ?? ALL,
+          keeps: kind === LOCAL ? ALL : SOURCES[kind].KEEPS,
           error: l.error ?? null,
           waiting: waitsUnreached(l.source),
         },

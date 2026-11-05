@@ -1,7 +1,7 @@
 // Resolves where a list's tasks come from: its account, the source that reads and writes it, and whether it is writable.
 import { listAccounts } from '../accounts/accounts.ts'
-import * as caldav from '../calendar/caldav.ts'
 import { t } from '../words.ts'
+import * as davtasks from './davtasks.ts'
 import { LOCAL, listRow, type ListRow } from './db.ts'
 import * as gtasks from './gtasks.ts'
 import * as mstodo from './mstodo.ts'
@@ -20,11 +20,12 @@ export type FoundList = { remote: string; name: string; color: string | null; wr
 /** A file as a source lists it; `content` is base64 when the source includes the bytes. */
 export type FoundFile = { remote?: string | null; name: string; type: string; size: number; content?: string }
 export type FoundTask = { remote: string; parent: string | null; title: string; notes?: string; due?: string | null; important?: boolean; done?: string | null; created?: string; remind?: string | null; repeat?: string | null; messageId?: string | null; subject?: string | null; assigned?: boolean; attachments?: FoundFile[]; steps?: FoundTask[] }
-export type Changes = { cursor?: string | null; all?: FoundTask[]; changed?: FoundTask[]; removed?: string[] }
+/** What changed in a list; `store` keeps the source's own record of what it fetched, with the tasks. */
+export type Changes = { cursor?: string | null; all?: FoundTask[]; changed?: FoundTask[]; removed?: string[]; store?: () => void }
 /** Fields a source creates or updates a task from; `parent` is the parent's remote ID. */
 export type SourceFields = Fields & { messageId?: string | null; subject?: string | null }
 export type SourceTask = { remote: string; parent?: string | null }
-/** The interface of the Google, Microsoft and Reminders task sources; only To Do keeps files. */
+/** The interface of the CalDAV, Google, Microsoft and Reminders task sources; `files` and on are for those that keep files. */
 export type Source = {
 KEEPS: TaskList['keeps']
 LARGEST?: number
@@ -41,8 +42,16 @@ detach?(account: TaskAccount,list: ListRow,task: SourceTask,remote: string): Pro
 download?(account: TaskAccount,list: ListRow,task: SourceTask,remote: string): Promise<string>
 }
 
-/** Sources by account kind. */
-export const SOURCES: Record<string, Source> = { google: gtasks, microsoft: mstodo, reminders }
+/** Sources by the kind of list they keep. */
+export const SOURCES: Record<Exclude<TaskList['kind'], typeof LOCAL>, Source> = { caldav: davtasks, google: gtasks, microsoft: mstodo, reminders }
+
+const kindsOf = Object.entries(SOURCES) as [keyof typeof SOURCES, Source][]
+
+/** The kind of list the account keeps tasks in, and its source; null when it shows no tasks. */
+export function sourceOf(account: TaskAccount | null) {
+  const found = kindsOf.find(([, source]) => source.of(account))
+  return found ? { kind: found[0], source: found[1] } : null
+}
 
 let remindersShown = false
 /** Sets whether Reminders' tasks are shown (see showReminders in syncing.ts). */
@@ -52,24 +61,18 @@ export const remindersAccount = (): RemindersAccount => ({ id: REMINDERS, kind: 
 export const accountOf = (source: string): TaskAccount | null => (source === REMINDERS ? remindersAccount() : (listAccounts().find((a: Account) => a.id === source) ?? null))
 
 /** A list's kind: 'local', 'caldav', 'google', 'microsoft' or 'reminders'; null when its account no longer shows tasks. */
-export function kindOf(list: Pick<ListRow, 'source'>): TaskList['kind'] | null {
-  if (list.source === LOCAL) return LOCAL
-  const account = accountOf(list.source)
-  if (!account) return null
-  if (account.kind === 'password' && caldav.of(account)) return 'caldav'
-  return SOURCES[account.kind]?.of(account) ? (account.kind as 'google' | 'microsoft' | 'reminders') : null
-}
+export const kindOf = (list: Pick<ListRow, 'source'>): TaskList['kind'] | null => (list.source === LOCAL ? LOCAL : (sourceOf(accountOf(list.source))?.kind ?? null))
 
 /**
- * A writable list with its account and the source that writes it (source is null for local and CalDAV lists, which
- * tasks.ts writes itself). Throws when the list is missing or not writable.
+ * A writable list with its account and the source that writes it (both null for a local list, which tasks.ts writes
+ * itself). Throws when the list is missing or not writable.
  */
-export function writerFor(id: string): { list: ListRow; account: null; source: null } | { list: ListRow; account: TaskAccount; source: Source | null } {
+export function writerFor(id: string): { list: ListRow; account: null; source: null } | { list: ListRow; account: TaskAccount; source: Source } {
   const list = listRow(id)
   if (!list) throw new Error(t('That list no longer exists.'))
-  const kind = kindOf(list)
-  if (kind === LOCAL) return { list, account: null, source: null }
+  if (list.source === LOCAL) return { list, account: null, source: null }
   const account = accountOf(list.source)
-  if (!kind || !account || !list.writable) throw new Error(t('{name} cannot be changed from Dispatch.', { name: list.name }))
-  return { list, account, source: SOURCES[kind] ?? null }
+  const found = sourceOf(account)
+  if (!found || !account || !list.writable) throw new Error(t('{name} cannot be changed from Dispatch.', { name: list.name }))
+  return { list, account, source: found.source }
 }

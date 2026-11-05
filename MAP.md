@@ -89,7 +89,8 @@ Server and UI have a folder per area, under `server/` and `ui/src/`:
   `EventFiles.tsx` the Drive and OneDrive files an event links to, and `eventDrafts.ts` what they share; `Invite.tsx` the cards above a message about a meeting, `NewTime.tsx` proposing
   another time from one, picked with the editor's `DatePicker` and `TimePicker`, and `meetingTimes.ts` how they say a meeting's time.
 - `tasks/`: tasks, their providers and Apple's Reminders; `tasks.ts` is the area's face and writes tasks, below it
-  `db.ts` holds tasks.db and its rows, `sources.ts` which account and source a list is in, `fetching.ts` takes an
+  `db.ts` holds tasks.db and its rows, `sources.ts` which account and source a list is in (`davtasks.ts` CalDAV's,
+  `gtasks.ts` Google's, `mstodo.ts` To Do's, `reminders.ts` Apple's Reminders), `fetching.ts` takes an
   account's lists into the copy, `waiting.ts` queues changes for their servers, `reading.ts` gives the lists and tasks as
   the windows have them, `files.ts` holds a task's files, `when.ts` when tasks are due (with `due.ts`, what counts as due today, which the
   window's count of Today shares), and `syncing.ts` does what waits

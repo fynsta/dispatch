@@ -24,8 +24,8 @@ const SCHEMA = `
   CREATE TABLE resources (list TEXT NOT NULL, href TEXT NOT NULL, etag TEXT, ics TEXT, PRIMARY KEY (list, href));
   CREATE TABLE tasks (
     id TEXT PRIMARY KEY, list TEXT NOT NULL,
-    -- Where a CalDAV task is, and its UID; a Google or Microsoft task's ID there; null for the Mac's own.
-    href TEXT, uid TEXT, remote TEXT,
+    -- The task's ID where its source keeps it (a CalDAV task's UID); null for the Mac's own.
+    remote TEXT,
     parent TEXT, title TEXT NOT NULL, notes TEXT NOT NULL DEFAULT '', due TEXT, important INTEGER NOT NULL DEFAULT 0,
     done TEXT, created TEXT NOT NULL,
     -- When to remind of it, an instant; a task due at a time without one reminds then.
@@ -34,7 +34,7 @@ const SCHEMA = `
     repeat TEXT
   );
   CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
-  CREATE INDEX tasks_by_list ON tasks (list, href);
+  CREATE INDEX tasks_by_list ON tasks (list);
   -- The conversation a task was made from, by its Message-ID, with what the task shows of it.
   CREATE TABLE links (task TEXT PRIMARY KEY, message_id TEXT NOT NULL, account TEXT, subject TEXT, sender TEXT, date TEXT, address TEXT);
   CREATE INDEX links_by_message ON links (message_id);
@@ -50,10 +50,9 @@ const FILES = `
   CREATE TRIGGER IF NOT EXISTS files_gone AFTER DELETE ON tasks BEGIN DELETE FROM files WHERE task = old.id; END;
 `
 // Changes queued for an account's server, in the order they were made. `action` is JSON, one of:
-//   CalDAV resource: { kind: 'put', href, ics, etag, create } | { kind: 'delete', href, etag }
-//   Google/Microsoft task (tasks named by local ID): { kind: 'create', task, fields, parent, mail }
+//   A task (named by local ID): { kind: 'create', task, fields, parent, mail }
 //     | { kind: 'update', task, was, patch } | { kind: 'remove', task, remote, parent }
-//   To Do file: { kind: 'attach', task, file } | { kind: 'detach', task, file, remote }
+//   A file: { kind: 'attach', task, file } | { kind: 'detach', task, file, remote }
 // Each also carries the `title` of its task.
 const WAITING = `
   CREATE TABLE IF NOT EXISTS waiting (seq INTEGER PRIMARY KEY AUTOINCREMENT, source TEXT NOT NULL, list TEXT NOT NULL, action TEXT NOT NULL);
@@ -87,7 +86,7 @@ export const LISTS: Kind = { area: 'tasks', table: 'lists', one: 'list', many: '
 export type Database = DatabaseSync
 export type ListRow = { id: string; source: string; remote: string | null; name: string; color: string | null; writable: number; cursor: string | null; checked: string | null; failures: number; error: string | null; hidden: number }
 export type ResourceRow = { list: string; href: string; etag: string | null; ics: string | null }
-export type TaskRow = { id: string; list: string; href: string | null; uid: string | null; remote: string | null; parent: string | null; title: string; notes: string; due: string | null; important: number; done: string | null; created: string; remind: string | null; repeat: string | null; assigned: number }
+export type TaskRow = { id: string; list: string; remote: string | null; parent: string | null; title: string; notes: string; due: string | null; important: number; done: string | null; created: string; remind: string | null; repeat: string | null; assigned: number }
 export type LinkRow = { task: string; message_id: string; account: string | null; subject: string | null; sender: string | null; date: string | null; address: string | null }
 export type FileRow = { id: string; task: string; remote: string | null; name: string; type: string; size: number; content: Uint8Array | null }
 export type WaitingRow = { seq: number; source: string; list: string; action: string }
