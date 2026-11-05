@@ -4,6 +4,7 @@ import { listAccounts, type Account } from './accounts/accounts.ts'
 import { settings } from './settings.ts'
 import * as cache from './mail/cache.ts'
 import * as log from './log.ts'
+import * as scheduler from './scheduler.ts'
 import { dataDir } from './platform.ts'
 import { helper } from './helper.ts'
 import { during } from './stalls.ts'
@@ -133,19 +134,18 @@ export function update() {
   return running
 }
 
-let timer: NodeJS.Timeout | undefined
+let waiting: scheduler.Loop | undefined
 
 /** Schedules an update after a sync changed the copy, waiting `wait` ms for following syncs to settle. */
 export function soon(wait = 20_000) {
   if (!on() && !indexed().size) return
-  clearTimeout(timer)
-  timer = setTimeout(update, wait)
-  timer.unref?.()
+  waiting?.stop()
+  waiting = scheduler.after(wait, update)
 }
 
 /** Removes everything Dispatch indexed in Spotlight, e.g. when the mail copy is removed. */
 export async function clear() {
-  clearTimeout(timer)
+  waiting?.stop()
   if (indexed().size && available()) await run('clear').catch((error) => log.warn('spotlight: could not clear', { error }))
   save(new Map())
 }

@@ -3,6 +3,7 @@
 import { DatabaseSync } from 'node:sqlite'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { TRIES, hookable, queue, standIn, standIns, standsIn, waitingTable } from './queue.ts'
+import { stopAll } from './scheduler.ts'
 
 const unreachable = () => Object.assign(new Error('connect ECONNREFUSED'), { code: 'ECONNREFUSED' })
 const busy = () => Object.assign(new Error('Too many simultaneous connections'), { serverResponseCode: 'UNAVAILABLE' })
@@ -122,6 +123,24 @@ describe('a server that can’t be reached', () => {
       await vi.advanceTimersByTimeAsync(30_000)
       await made.q.settled()
       expect(made.waiting()).toEqual([])
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('isn’t tried again once the server closes', async () => {
+    vi.useFakeTimers()
+    try {
+      let asked = 0
+      made = make({ server: async () => {
+        asked++
+        throw unreachable()
+      } })
+      made.wait('a', 'one')
+      await made.q.start('a')
+      stopAll()
+      await vi.advanceTimersByTimeAsync(30_000)
+      expect(asked).toBe(1)
     } finally {
       vi.useRealTimers()
     }

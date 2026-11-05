@@ -11,6 +11,7 @@ import { randomUUID } from 'node:crypto'
 import type { DatabaseSync } from 'node:sqlite'
 import * as log from './log.ts'
 import { passing, unreachable } from './reach.ts'
+import * as scheduler from './scheduler.ts'
 import { phrase, t } from './words.ts'
 
 /** Attempts in total before an action the server keeps failing "just now" counts as refused. */
@@ -68,7 +69,7 @@ export function queue<E extends Entry, R>(area: Area<E, R>) {
   const stopped: Set<string> = new Set() // lines whose last run stopped early, until the next run
   const doing: Map<string, E['id']> = new Map() // line → ID of the entry being applied
   const tried: Map<E['id'], number> = new Map() // entry ID → times the server couldn't do it just now
-  const timers: Map<string, NodeJS.Timeout> = new Map() // line → pending retry timer
+  const retries: Map<string, scheduler.Loop> = new Map() // line → its pending retry
   const named: Map<string, string | null | undefined> = new Map() // line → owner named when it went down, reused when it is back
   const downs: Set<string> = new Set()
   const reach: Reach = area.reach ?? { isDown: (line) => downs.has(line), wentDown: (line) => downs.add(line), cameBack: (line) => downs.delete(line) }
@@ -174,13 +175,11 @@ export function queue<E extends Entry, R>(area: Area<E, R>) {
   }
 
   function later(line: string) {
-    if (timers.has(line)) return
-    const timer = setTimeout(() => {
-      timers.delete(line)
+    if (retries.get(line)?.running) return
+    retries.set(line, scheduler.after(area.retry ?? RETRY, () => {
+      retries.delete(line)
       if (next(line)) start(line)
-    }, area.retry ?? RETRY)
-    timer.unref?.()
-    timers.set(line, timer)
+    }))
   }
 
   return {
@@ -202,10 +201,10 @@ export function queue<E extends Entry, R>(area: Area<E, R>) {
     resume: () => {
       for (const line of new Set(lines())) start(line)
     },
-    /** For tests: clears down lines, retry counts and timers. */
+    /** For tests: clears down lines, retry counts and retries. */
     reset() {
-      for (const timer of timers.values()) clearTimeout(timer)
-      timers.clear()
+      for (const retry of retries.values()) retry.stop()
+      retries.clear()
       tried.clear()
       named.clear()
       downs.clear()

@@ -22,7 +22,7 @@ const AT_START = 30_000
  */
 export function createUpdates({ autoUpdater, version, automatic = () => true, onChange = () => {}, log = { info() {}, warn() {} } }: { autoUpdater: any; version: string; automatic?: () => boolean; onChange?: (state: Updates) => void; log?: { info: (...args: any[]) => void; warn: (...args: any[]) => void } }) {
   let state: Updates = { status: 'idle', version }
-  let timer: scheduler.Loop | undefined
+  let loops: scheduler.Loop[] = []
   // Whether the user requested the current check; only then are failures and "nothing new" shown.
   let asked = false
 
@@ -80,10 +80,11 @@ export function createUpdates({ autoUpdater, version, automatic = () => true, on
 
   /** Checks 30 seconds after Dispatch opens and every six hours while it runs. */
   function start() {
-    setTimeout(() => check(), AT_START).unref?.()
-    timer?.stop()
-    timer = scheduler.every(SIX_HOURS, () => check())
+    stop()
+    loops = [scheduler.after(AT_START, () => check()), scheduler.every(SIX_HOURS, () => check())]
   }
 
-  return { state: () => state, check, install, start, stop: () => timer?.stop() }
+  const stop = () => loops.forEach((loop) => loop.stop())
+
+  return { state: () => state, check, install, start, stop }
 }
