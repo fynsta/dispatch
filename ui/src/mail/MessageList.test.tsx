@@ -214,6 +214,24 @@ describe('MessageList', () => {
     expect(within(rows()[0]).getByText('Draft')).toHaveClass('draft-tag')
   })
 
+  it('shows mail the user sent by whom it went to, in Sent', () => {
+    const { rows } = setup(threadsOf([message({ from: me, to: [anna] })]), { sent: true })
+    expect(rows()[0].querySelector('.sender')?.textContent).toBe('To Anna Schmidt')
+    expect(rows()[0]).toHaveAccessibleName(expect.stringContaining('To Anna Schmidt'))
+  })
+
+  it('shows a conversation in Sent by everyone the user wrote to, each once, by first name', () => {
+    const first = message({ from: me, to: [anna, ben] })
+    const answer = message({ from: me, to: [anna], parents: [first.messageId!] })
+    const { rows } = setup(threadsOf([first, answer]), { sent: true })
+    expect(rows()[0].querySelector('.sender')?.textContent).toBe('To Anna, Ben2')
+  })
+
+  it('shows mail the user sent only to themself as theirs, in Sent', () => {
+    const { rows } = setup(threadsOf([message({ from: me, to: [me] })]), { sent: true })
+    expect(rows()[0].querySelector('.sender')?.textContent).toBe('me')
+  })
+
   it('marks a conversation one of the user’s drafts answers with Draft after who is in it', () => {
     const [first, second] = [message({ from: ben }), message({ from: carla })]
     const { rows } = setup(threadsOf([first, second]), { drafted: (thread) => thread.latest.id === first.id })

@@ -98,7 +98,7 @@ export function usePeople({
   }
   /** Reloads the list, keeping the pages below the newest. */
   const reload = () => latestLoad.current('merge')
-  const { accounts, settings, setSettings, saveSettings, notify, ownAddresses, desktop, bodies } = useData()
+  const { accounts, settings, setSettings, saveSettings, notify, ownAddresses, isOwn, desktop, bodies } = useData()
   const { setOverlay, remember } = useScreen()
   /** The account IDs as one string, which changes when accounts are added or removed; null until loaded. */
   const accountIds = accounts?.map((a) => a.id).join(' ') ?? null
@@ -175,18 +175,17 @@ export function usePeople({
   }
 
   const personSettings = settings.person ?? {}
-  const isMe = (p: Person) => ownAddresses.includes(p.address?.toLowerCase() ?? '')
   // In the mail list the panel shows the selected conversation's people, when the list leaves room for it. Feed items have nobody to show.
   const personThread = openThread ? (openThread.accountId === FEEDS ? null : openThread) : listThread
   const readList = openThread && openThread.accountId !== FEEDS ? (openConversation ?? openThread.messages) : (listThread?.messages ?? [])
   /** The person a message is about: its sender, or for the user's own message the first other recipient. */
-  const personOfMessage = (m?: Summary | null) => (m ? (isMe(m.from) ? m.to.find((p) => p.address && !isMe(p)) : m.from) : undefined)
+  const personOfMessage = (m?: Summary | null) => (m ? (isOwn(m.from) ? m.to.find((p) => p.address && !isOwn(p)) : m.from) : undefined)
   const peopleHere = [
     ...new Map(
       readList
         .flatMap((m) => [m.from, ...m.to, ...(copiedTo[m.id] ?? [])])
         .concat(clickedIn && clickedIn.threadId === openThread?.id ? [clickedIn.person] : [])
-        .filter((p) => p.address && !isMe(p))
+        .filter((p) => p.address && !isOwn(p))
         .map((p) => [p.address!.toLowerCase(), p]),
     ).values(),
   ]
@@ -220,7 +219,7 @@ export function usePeople({
     ? { name: pickedContact.name, address: pickedContact.address }
     : (peopleHere.find((p) => p.address!.toLowerCase() === personPicked) ??
       personOfMessage(focusedHere) ??
-      personOfMessage(readList.findLast((m) => !m.draft && !isMe(m.from)) ?? readList.at(-1)))
+      personOfMessage(readList.findLast((m) => !m.draft && !isOwn(m.from)) ?? readList.at(-1)))
   const shownAddress = shownPerson?.address?.toLowerCase() ?? null
   const personInfo = shownAddress ? (people[shownAddress] ?? null) : null
   // The day panel takes the person panel's place. In People the panel always shows the picked contact; elsewhere it
@@ -774,7 +773,7 @@ export function usePeople({
   }
 
   return {
-    isMe,
+    isOwn,
     personThread,
     peopleHere,
     shownPerson,
@@ -789,7 +788,7 @@ export function usePeople({
     /** Reader hooks: `focus` sets the message N and P are on (whose people the panel shows); `clicked` handles a person clicked in the message. */
     focus: (m: Summary) => (setFocusedMessage(m), setPersonPicked(null)),
     clicked: (p: Person) => {
-      if (!p.address || isMe(p)) return
+      if (!p.address || isOwn(p)) return
       setPersonPicked(p.address.toLowerCase())
       if (openThread) setClickedIn({ person: p, threadId: openThread.id })
       if (!personVisible) setPersonOver(true)

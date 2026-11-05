@@ -14,6 +14,7 @@ export default {
   Forwarded: 'Weitergeleitet',
   'Forwarded from {name}': 'Weitergeleitet von {name}',
   me: 'ich',
+  'To {names}': 'An {names}',
   'Show {name}': '{name} einblenden',
   Conversations: 'Unterhaltungen',
   Unread: 'Ungelesen',

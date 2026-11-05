@@ -73,6 +73,8 @@ type Props = {
   onDone: (thread: Thread) => void
   /** Whether a conversation can never be marked done (a draft, or in Sent, Done, Spam or Trash); its row then has no Done button. */
   doneless?: (thread: Thread) => boolean
+  /** Whether this is Sent, where a row names whom the user's mail went to rather than who wrote it. */
+  sent?: boolean
   onStar: (thread: Thread) => void
   onDelete: (thread: Thread) => void
 }
@@ -80,7 +82,7 @@ type Props = {
 /** The action (page link) named by the newest message that has one; shown beside the row like Gmail's. */
 export const actionOf = (thread: Thread) => [...thread.messages].reverse().find((m) => m.action)?.action ?? null
 
-export function MessageList({ threads, index, checked, selecting, isOwn, accountTag, folderLabel, labels, onLabel, feedIcon, wake, drafted, answered, forwarded, size, task, openedOut, loading, hasMore, empty, emptyKind = 'folder', banner, found, onOpen, onMenu, onHover, onCheck, onDrag, onDragEnd, onMore, onDone, doneless, onStar, onDelete }: Props) {
+export function MessageList({ threads, index, checked, selecting, isOwn, accountTag, folderLabel, labels, onLabel, feedIcon, wake, drafted, answered, forwarded, size, task, openedOut, loading, hasMore, empty, emptyKind = 'folder', banner, found, onOpen, onMenu, onHover, onCheck, onDrag, onDragEnd, onMore, onDone, doneless, sent, onStar, onDelete }: Props) {
   const key = useKey()
   const groups = useGroupAddresses()
   // Comfortable rows show the sender's picture, with the subject and snippet of the newest message.
@@ -116,6 +118,7 @@ export function MessageList({ threads, index, checked, selecting, isOwn, account
   const spokenOf = (thread: Thread) =>
     spoken(thread, {
       isOwn,
+      sent,
       size: size?.(thread),
       drafted: drafted?.(thread),
       answered: answered?.(thread),
@@ -164,7 +167,7 @@ export function MessageList({ threads, index, checked, selecting, isOwn, account
                 <span className="dot" />
                 <span className="box">{checked(thread) && <Check size={11} strokeWidth={3} />}</span>
               </button>
-              {roomy && <SenderAvatar person={face(thread, isOwn)} feed={thread.latest.feed} icon={feedIcon?.(thread)} small />}
+              {roomy && <SenderAvatar person={face(thread, isOwn, sent)} feed={thread.latest.feed} icon={feedIcon?.(thread)} small />}
               <span className="sender">
                 {answered?.(thread) && (
                   <Reply className="answered" size={12} aria-label={t('Answered')}>
@@ -187,7 +190,7 @@ export function MessageList({ threads, index, checked, selecting, isOwn, account
                     <ChevronRight size={14} />
                   </button>
                 )}
-                <People thread={thread} isOwn={isOwn} size={size?.(thread)} groups={groups} />
+                <People thread={thread} isOwn={isOwn} sent={sent} size={size?.(thread)} groups={groups} />
                 {drafted?.(thread) && <span className="draft-tag">{t('Draft')}</span>}
               </span>
               <span className="line">
@@ -318,14 +321,28 @@ function namesOf(thread: Thread, isOwn: (person: Person) => boolean) {
   return names
 }
 
-type Marks = { isOwn: (person: Person) => boolean; size?: number; drafted?: boolean; answered?: boolean; forwarded?: boolean; wakes?: string; task?: string }
+/** Whom the user's own messages in a conversation went to, besides the user, each once, by first name when there are several. */
+function recipientsOf(thread: Thread, isOwn: (person: Person) => boolean) {
+  const people = new Map<string, Person>()
+  for (const m of thread.messages) if (isOwn(m.from)) for (const p of m.to) if (!isOwn(p)) people.set(p.address?.toLowerCase() ?? p.name ?? '', p)
+  return [...people.values()].map((p) => (people.size > 1 ? displayName(p).split(/[\s@]/)[0] : displayName(p)))
+}
+
+/** The names a row gives: in Sent whom the user's mail went to ("To Anna"), otherwise, or when it went to no one else, who wrote. */
+function whoOf(thread: Thread, isOwn: (person: Person) => boolean, sent?: boolean) {
+  const to = sent ? recipientsOf(thread, isOwn) : []
+  return to.length ? { to: true, names: to } : { to: false, names: namesOf(thread, isOwn) }
+}
+
+type Marks = { isOwn: (person: Person) => boolean; sent?: boolean; size?: number; drafted?: boolean; answered?: boolean; forwarded?: boolean; wakes?: string; task?: string }
 
 /** A row's screen-reader text: unread, all the senders (an ellipsis isn't read aloud), message count, subject, marks, and date. */
-export function spoken(thread: Thread, { isOwn, size, drafted, answered, forwarded, wakes, task }: Marks) {
+export function spoken(thread: Thread, { isOwn, sent, size, drafted, answered, forwarded, wakes, task }: Marks) {
   const count = Math.max(size ?? 0, thread.messages.length)
+  const who = whoOf(thread, isOwn, sent)
   return [
     !thread.seen && t('Unread'),
-    thread.latest.draft ? `${t('Draft')} ${thread.latest.to.map(displayName).join(', ')}` : namesOf(thread, isOwn).join(', '),
+    thread.latest.draft ? `${t('Draft')} ${thread.latest.to.map(displayName).join(', ')}` : who.to ? t('To {names}', { names: who.names.join(', ') }) : who.names.join(', '),
     !thread.latest.draft && count > 1 && t('{n} messages', { n: count }),
     drafted && t('Draft'),
     thread.subject || t('(no subject)'),
@@ -341,8 +358,8 @@ export function spoken(thread: Thread, { isOwn, size, drafted, answered, forward
     .join(', ')
 }
 
-/** The names shown for a conversation: one, two, or the first and last with the message count; a draft shows its recipients. */
-function People({ thread, isOwn, size, groups }: { thread: Thread; isOwn: (person: Person) => boolean; size?: number; groups: Map<string, GroupAddress> }) {
+/** The names shown for a conversation: one, two, or the first and last with the message count; a draft, and in Sent the user's mail, shows its recipients. */
+function People({ thread, isOwn, sent, size, groups }: { thread: Thread; isOwn: (person: Person) => boolean; sent?: boolean; size?: number; groups: Map<string, GroupAddress> }) {
   if (thread.latest.draft) {
     return (
       <>
@@ -351,22 +368,24 @@ function People({ thread, isOwn, size, groups }: { thread: Thread; isOwn: (perso
     )
   }
   const count = Math.max(size ?? 0, thread.messages.length)
-  const names = namesOf(thread, isOwn)
+  const { to, names } = whoOf(thread, isOwn, sent)
   const shown = names.length > 2 ? `${names[0]} … ${names.at(-1)}` : names.join(', ')
   // Mail received through a group says which group.
-  const group = groupOf(thread.latest.to, isOwn, groups)
+  const group = !to && groupOf(thread.latest.to, isOwn, groups)
   return (
     <>
-      {shown}
+      {to ? t('To {names}', { names: shown }) : shown}
       {group && <span className="muted to-group">{t('to {group}', { group: group.name || group.address })}</span>}
       {count > 1 && <span className="number">{count}</span>}
     </>
   )
 }
 
-/** The person a row's picture shows: the last sender who isn't the user, or a draft's first recipient. */
-function face(thread: Thread, isOwn: (person: Person) => boolean): Person {
+/** The person a row's picture shows: the last sender who isn't the user, or a draft's first recipient, or in Sent whom the user last wrote to. */
+function face(thread: Thread, isOwn: (person: Person) => boolean, sent?: boolean): Person {
   if (thread.latest.draft) return thread.latest.to[0] ?? thread.latest.from
+  const wroteTo = sent && thread.messages.findLast((m) => isOwn(m.from))?.to.find((p) => !isOwn(p))
+  if (wroteTo) return wroteTo
   return thread.messages.findLast((m) => !isOwn(m.from))?.from ?? thread.latest.from
 }
 

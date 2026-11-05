@@ -150,8 +150,8 @@ export function DataProvider({ children }: { children: ReactNode }) {
     const folder = folders[accountId]?.find((f) => f.path === path)
     return folder ? folderName(folder) : path
   }
-  const isOwn = (p: Person) => Boolean(accounts?.some((a) => a.email === p.address?.toLowerCase()))
   const ownAddresses = [...new Set([...(accounts ?? []).map((a) => a.email), ...Object.values(identities).flat().map((i) => i.email)].map((a) => a.toLowerCase()))]
+  const isOwn = (p: Person) => ownAddresses.includes(p.address?.toLowerCase() ?? '')
 
   const saveSettings = (changes: Partial<Settings>) => {
     setSettings((s) => ({ ...s, ...changes }))

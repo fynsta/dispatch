@@ -349,7 +349,7 @@ function mainPane(scope: AppLayoutScope) {
   const { dismissWarning, showLabel, searchAll } = scope.nav
   const { calendarOn, calendarOpen, calendarView } = calendar
   const { tasksOn, tasksOpen, taskData, tasksView } = tasks
-  const { isMe } = people
+  const { isOwn } = people
   const { accounts, inContacts, besideList, arrived, lone, kb, sash, measured, room, messageList, startAt, safetyVersion, isFeed, reader, readOnOpen, images, removeInvite, answeredInvite, openMail } = scope
   return (
         <main>
@@ -419,7 +419,7 @@ function mainPane(scope: AppLayoutScope) {
               onSaveAll={saveAttachments}
               onFocused={people.focus}
               onPerson={people.clicked}
-              onPersonMenu={isFeed(openThread) ? undefined : (p, at) => !isMe(p) && people.openPersonMenu(p, at)}
+              onPersonMenu={isFeed(openThread) ? undefined : (p, at) => !isOwn(p) && people.openPersonMenu(p, at)}
               onShowInvite={calendarOn ? calendar.showInvite : undefined}
               onInvite={(invite) => calendar.inviteRead(openThread.id, invite)}
               onRemoveInvite={calendarOn ? removeInvite : undefined}
@@ -492,7 +492,7 @@ function sidePanels(scope: AppLayoutScope) {
   const { desktop } = scope.data
   const { openThread } = scope.list
   const { dayShown, setDayShown } = calendar
-  const { personVisible, isMe, shownPerson } = people
+  const { personVisible, isOwn, shownPerson } = people
   const { accounts, inContacts, elsewhere, squeezed, cramped, measured, sash, panelMax, setDragged } = scope
   return (
     <>
@@ -521,7 +521,7 @@ function sidePanels(scope: AppLayoutScope) {
             info={people.personInfo}
             rows={people.personRows}
             accounts={accounts}
-            isOwn={isMe}
+            isOwn={isOwn}
             selected={people.personRow}
             over={people.personOver}
             always={inContacts}

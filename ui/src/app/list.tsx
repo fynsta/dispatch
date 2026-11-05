@@ -61,6 +61,7 @@ export function appList(scope: AppListScope) {
       wake={viewRole === 'snoozed' ? wakeOf : undefined}
       drafted={hasDraft}
       doneless={isDoneless}
+      sent={viewRole === 'sent' && !search}
       answered={hasAnswer}
       forwarded={hasForward}
       size={(thread) => sizes[sizeKey(thread)]}
