@@ -10,6 +10,7 @@ import { about, clients, connection, disconnect, imap, inMailbox, logOut, opened
 import { providerOf } from './providers.ts'
 import { BODY_MOST, bodyText, htmlOf, references, summaries } from './messages.ts'
 import { isRobot } from './addresses.ts'
+import { wokenElsewhere } from './woken.ts'
 import type { FetchMessageObject, ImapFlow, MessageAddressObject, SearchObject, StatusObject } from 'imapflow'
 import type { FileMessage } from './mailfiles.ts'
 import type { Moved } from '../api/mail.js'
@@ -826,6 +827,7 @@ async function keepArrived(account: MailAccount, client: ImapFlow, arrived: Awai
   if (!arrived.length || cache.folder(account.id, 'INBOX')?.uidvalidity !== String(opened(client).uidValidity)) return
   try {
     cache.put(account.id, 'INBOX', arrived)
+    wokenElsewhere(account.id, arrived.map((m) => m.messageId))
     const uids = arrived.map((m) => m.uid)
     const bodies = new Map<number, string>(uids.map((uid) => [uid, '']))
     for (const m of await client.fetchAll(pack(uids), BODY, { uid: true })) bodies.set(m.uid, (await bodyText(m)).slice(0, BODY_MOST))

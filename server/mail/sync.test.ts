@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { resetData } from '../../test/platform.ts'
-import { FakeHost, GMAIL_FOLDERS, ImapFlow } from '../../test/fake-imap.ts'
+import { FakeHost, GMAIL_FOLDERS, IMAP_FOLDERS, ImapFlow } from '../../test/fake-imap.ts'
 import { saveAccount } from '../accounts/accounts.ts'
 import { setSecret } from '../secrets.ts'
 import { updateSettings } from '../settings.ts'
@@ -113,6 +113,20 @@ describe('a change the server announces, on a host without CONDSTORE', () => {
     // Told of a change by the connection idling in it, it is looked at.
     await sync.soon(account, 'INBOX', { heard: true })
     expect(seen(1)).toBe(true)
+  })
+})
+
+describe('mail another app woke from Snoozed', () => {
+  it('comes to the top of the inbox, by when it came back, though Dispatch wasn’t watching when it did', async () => {
+    host = new FakeHost('outlook.example.com', { folders: [...IMAP_FOLDERS, { path: 'Scheduled' }] })
+    host.add('INBOX', [{ subject: 'Newer', date: new Date() }])
+    await sync.soon(account, 'INBOX')
+    cache.saveFolderList(account.id, [{ path: 'INBOX', name: 'Inbox', role: 'inbox' }, { path: 'Scheduled', name: 'Scheduled', role: 'snoozed' }])
+    host.add('Scheduled', [{ subject: 'Updates', messageId: '<updates@notion.so>', date: new Date(Date.now() - 40 * DAY) }])
+    await sync.soon(account, 'Scheduled')
+    host.add('INBOX', [{ subject: 'Updates', messageId: '<updates@notion.so>', date: new Date(Date.now() - 40 * DAY) }])
+    await sync.soon(account, 'INBOX', { heard: true })
+    expect(cache.pageAfter(account.id, 'INBOX', null, 50).messages.map((m) => m.subject)).toEqual(['Updates', 'Newer'])
   })
 })
 

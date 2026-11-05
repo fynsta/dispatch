@@ -1084,6 +1084,27 @@ describe('watch', () => {
     }
   })
 
+  it('lists mail another app wakes from Snoozed at the top, by when it came back', async () => {
+    const account = imapAccount()
+    cache.open(mkdtempSync(join(tmpdir(), 'dispatch-mail-')))
+    try {
+      cache.saveFolder(account.id, 'INBOX', { uidvalidity: '1' })
+      cache.saveFolderList(account.id, [{ path: 'INBOX', name: 'Inbox', role: 'inbox' }, { path: 'Scheduled', name: 'Scheduled', role: 'snoozed' }])
+      const fields = { parents: [], threadId: null, from: { name: 'Notion', address: 'notify@notion.so' }, to: [], cc: [], bcc: [], seen: false, starred: false, draft: false, bulk: false, attachment: false, snippet: '' }
+      cache.put(account.id, 'Scheduled', [{ ...fields, uid: 7, messageId: '<updates@notion.so>', subject: 'Updates', date: day(1).toISOString() }])
+      host.add('INBOX', [{ subject: 'Newer', messageId: '<newer@x>', date: day(20) }])
+      cache.put(account.id, 'INBOX', [{ ...fields, uid: 1, messageId: '<newer@x>', subject: 'Newer', date: day(20).toISOString(), seen: true }])
+      mail.watch(account, async (a, messages) => messages)
+      await settle()
+      // As Outlook moves it back at the time it was snoozed until.
+      host.add('INBOX', [{ subject: 'Updates', messageId: '<updates@notion.so>', date: day(1) }])
+      await vi.waitFor(() => expect(cache.kept(account.id, 'INBOX', 2)).toBeTruthy())
+      expect(cache.pageAfter(account.id, 'INBOX', null, 50).messages.map((m) => m.subject)).toEqual(['Updates', 'Newer'])
+    } finally {
+      cache.close()
+    }
+  })
+
   it('watches each account once', async () => {
     const account = imapAccount()
     mail.watch(account, () => {})
