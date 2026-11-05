@@ -30,6 +30,8 @@ export type Source = {
 KEEPS: TaskList['keeps']
 LARGEST?: number
 reparents?: boolean
+/** Makes the next of a repeating task itself when one is ticked off. */
+repeatsItself?: boolean
 of(account: TaskAccount|null): boolean
 lists(account: TaskAccount): Promise<FoundList[]>
 changes(account: TaskAccount,list: ListRow): Promise<Changes>
@@ -62,6 +64,9 @@ export const accountOf = (source: string): TaskAccount | null => (source === REM
 
 /** A list's kind: 'local', 'caldav', 'google', 'microsoft' or 'reminders'; null when its account no longer shows tasks. */
 export const kindOf = (list: Pick<ListRow, 'source'>): TaskList['kind'] | null => (list.source === LOCAL ? LOCAL : (sourceOf(accountOf(list.source))?.kind ?? null))
+
+/** The source a list is kept in; null for a local list, or one whose account no longer shows tasks. */
+export const listSource = (list: Pick<ListRow, 'source'>) => (list.source === LOCAL ? null : (sourceOf(accountOf(list.source))?.source ?? null))
 
 /**
  * A writable list with its account and the source that writes it (both null for a local list, which tasks.ts writes

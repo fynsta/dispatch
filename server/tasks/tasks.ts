@@ -7,7 +7,7 @@ import { LOCAL, data, deleteRow, dropList, inTransaction, listRow, row, type Fil
 import { refresh, taskIdFor } from './fetching.ts'
 import { attach, attachCopy, file, type Opened } from './files.ts'
 import { lists, task } from './reading.ts'
-import { kindOf, writerFor, type Source } from './sources.ts'
+import { listSource, writerFor, type Source } from './sources.ts'
 import { current, making, reaching, remoteOf, unwaitTask, wait } from './waiting.ts'
 import { dayKey } from './due.ts'
 import { nextOf } from './when.ts'
@@ -203,9 +203,9 @@ export async function change(id: string, given: TaskFields) {
   const before = row(id)
   if (given.list && given.list !== before.list) return move(before, String(given.list))
   const fields = fieldsOf(given)
-  // Ticking off a repeating task creates the next one here, except in To Do (which does it itself) and once the rule has
+  // Ticking off a repeating task creates the next one here, except where its source does it itself and once the rule has
   // run out (UNTIL or COUNT). The completed task then stops repeating.
-  const repeats = fields.done === true && !before.done && before.repeat && !before.parent && kindOf((listRow(before.list) as ListRow)) !== 'microsoft'
+  const repeats = fields.done === true && !before.done && before.repeat && !before.parent && !listSource((listRow(before.list) as ListRow))?.repeatsItself
   const following = repeats && nextOf((task(id) as Task), before.repeat as string)
   if (following) fields.repeat = null
   const changed = await changeFields(id, before, fields)

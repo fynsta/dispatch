@@ -256,6 +256,8 @@ export async function create(account: Account, list: ListRow, fields: SourceFiel
 /** To Do can't move a task under another; tasks.ts recreates it there instead. */
 export const reparents = false
 
+export const repeatsItself = true
+
 /** Updates a task, or a step's title and checked state. */
 export async function update(account: Account, list: ListRow, task: SourceTask, patch: SourceFields) {
   if (task.parent) {
