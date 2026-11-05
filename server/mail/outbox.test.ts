@@ -6,6 +6,7 @@ import { resetData, userData } from '../../test/platform.ts'
 import { jobs } from './schedule.ts'
 import { removeAccount, saveAccount } from '../accounts/accounts.ts'
 import * as cache from './cache.ts'
+import { database } from './cacheDb.ts'
 
 const { mail, mailbox } = vi.hoisted(() => ({
   mail: {
@@ -84,11 +85,13 @@ async function goOffline() {
 /** Lets the server do what waits for the account, as it starts to at once. */
 const done = () => outbox.flush(account.id)
 
+let copy
 beforeEach(() => {
   vi.clearAllMocks()
   resetData()
   reach.reset()
-  cache.open(mkdtempSync(join(tmpdir(), 'dispatch-outbox-')))
+  copy = mkdtempSync(join(tmpdir(), 'dispatch-outbox-'))
+  cache.open(copy)
   account = saveAccount({ kind: 'password', name: 'Me', email: 'me@example.com', username: '', imap: {}, smtp: {} })
   cache.put(account.id, 'INBOX', [record(1, 'Lunch on Friday'), record(2, 'Invoice')])
   mail.folderFor.mockImplementation(async (a, role) => ({ archive: 'Archive', trash: 'Trash', all: null })[role])
@@ -98,6 +101,45 @@ beforeEach(() => {
 })
 
 afterEach(() => cache.close())
+
+describe('what waits, kept with the copy', () => {
+  // What SQLite says once the disk takes no more, of the table `table` alone.
+  const full = (table, on = 'INSERT') => database().exec(`CREATE TEMP TRIGGER full BEFORE ${on} ON ${table} BEGIN SELECT RAISE(ABORT, 'database or disk is full'); END`)
+  const unchanged = [{ uid: 2, subject: 'Invoice', seen: false }, { uid: 1, subject: 'Lunch on Friday', seen: false }]
+
+  it('changes the copy only along with keeping what the server is to do', async () => {
+    full('waiting')
+    await expect(outbox.flag(account, 'INBOX', [1], '\\Seen', true)).rejects.toThrow('disk is full')
+    await expect(outbox.move(account, 'INBOX', [{ uid: 2, messageId: '<m2@example.com>' }], { role: 'archive' })).rejects.toThrow('disk is full')
+    expect(() => outbox.empty(account, 'INBOX')).toThrow('disk is full')
+    expect(inFolder('INBOX')).toEqual(unchanged)
+    expect(inFolder('Archive')).toEqual([])
+    expect(outbox.list().waiting).toEqual([])
+    expect(events).toEqual([])
+  })
+
+  it('keeps nothing when the copy could not be changed', async () => {
+    full('messages', 'UPDATE')
+    await expect(outbox.flag(account, 'INBOX', [1], '\\Seen', true)).rejects.toThrow('disk is full')
+    expect(outbox.list().waiting).toEqual([])
+  })
+
+  it('calls off what waits only along with putting the copy back', async () => {
+    await outbox.flag(account, 'INBOX', [1], '\\Seen', true)
+    const [{ id }] = outbox.list().waiting
+    full('messages', 'UPDATE')
+    expect(() => outbox.cancel(id)).toThrow('disk is full')
+    expect(outbox.list().waiting.map((w) => w.id)).toEqual([id])
+    expect(inFolder('INBOX')[1]).toEqual({ uid: 1, subject: 'Lunch on Friday', seen: true })
+  })
+
+  it('still has what waits once Dispatch starts again', async () => {
+    await outbox.flag(account, 'INBOX', [1], '\\Seen', true)
+    cache.close()
+    cache.open(copy)
+    expect(outbox.list().waiting.map((w) => w.what)).toEqual(['Mark “Lunch on Friday” read'])
+  })
+})
 
 describe('while the server answers', () => {
   beforeEach(() => mail.reconnect.mockResolvedValue())

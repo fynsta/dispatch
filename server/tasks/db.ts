@@ -129,7 +129,7 @@ export function dropList(id: string) {
 /** Drops the lists and queued changes of an account that was removed or no longer shows tasks. */
 export function forget(accountId: string) {
   for (const { id } of (data().prepare('SELECT id FROM lists WHERE source = ?').all(accountId) as Pick<ListRow, 'id'>[])) dropList(id)
-  data().prepare('DELETE FROM waiting WHERE source = ?').run(accountId)
+  waiting.forget(accountId)
 }
 onForget(forget)
 

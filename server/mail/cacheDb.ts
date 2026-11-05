@@ -1,4 +1,5 @@
-// The open cache database (opened and closed by cache.ts), shared with cacheGmail.ts and cachePages.ts; null while closed.
+// The open cache database (opened and closed by cache.ts), shared with cacheGmail.ts, cachePages.ts and outbox.ts; null
+// while closed.
 import { transaction } from '../store.ts'
 import type { DatabaseSync } from 'node:sqlite'
 
@@ -12,8 +13,11 @@ export const uidsOf = (rows: unknown[]) => (rows as { uid: number }[]).map((row)
 /** Reads `n` from a `COUNT(*) AS n` row; 0 when there is no row. */
 export const counted = (row: unknown) => (row as { n: number } | undefined)?.n ?? 0
 
-/** Runs `work` with the open database inside one transaction; rolls back if it throws. */
-export function inTransaction<T>(work: (db: DatabaseSync) => T) {
+/** The open database; throws while it is closed. */
+export function data() {
   if (!db) throw new Error('The copy of mail is closed')
-  return transaction(db, work)
+  return db
 }
+
+/** Runs `work` with the open database inside one transaction, or the one already open; rolls back if it throws. */
+export const inTransaction = <T>(work: (db: DatabaseSync) => T) => transaction(data(), work)

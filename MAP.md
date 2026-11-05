@@ -142,12 +142,14 @@ Server and UI have a folder per area, under `server/` and `ui/src/`:
   `listKeys.ts` moves ↑ and ↓ through a list; `stored.ts` keeps a window's conveniences in the browser.
 
 What the app as a whole runs on stays at the top of `server/` and `ui/src/`, such as `server/store.ts`, which opens
-every SQLite file and brings it to its version (`lazyStore` holds one open, with its `inTransaction`), and `server/files.ts`, which reads and writes the app data's JSON files
+every SQLite file and brings it to its version (`lazyStore` holds one open, with its `inTransaction`, which a transaction
+begun inside joins), and `server/files.ts`, which reads and writes the app data's JSON files
 (`settings.json`, `accounts.json`, …), each kept by the module it is about: `settings.ts` the settings, `secrets.ts` the
 passwords and keys, `accounts/accounts.ts` the accounts, `mail/mute.ts` the muted conversations, and so on. What a module
 keeps by an account's ID goes when the account does through `forget.ts`'s `onForget`, and starts anew when it is signed in
 again through its `onSignedInAgain`. `server/queue.ts` is the one queue every area's copy-first changes wait
-in for their server (docs/COPY-FIRST.md); each area keeps what waits beside its copy, in a `waitingTable`. `server/scheduler.ts` starts every
+in for their server (docs/COPY-FIRST.md); each area keeps what waits beside its copy, in a `waitingTable` of the copy's
+store, written in one transaction with the copy's change (mail's in mail.db, through `mail/cacheDb.ts`). `server/scheduler.ts` starts every
 loop that runs while the server does (`every`, `after` for once, `retrying` for one that waits longer each time, and `pause`
 to wait in the middle of work), so closing it is one `stopAll`; use it in place of `setInterval` or `setTimeout`. `server/syncing.ts` is what calendars, task lists and feeds share in
 being fetched: their rows kept, what a fetch brought taken in, a row marked fetched or failing (or left alone, as its site asks), and the `rounds` that fetch each when it is due.

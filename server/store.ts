@@ -15,8 +15,9 @@ import { watch } from './stalls.ts'
 
 export type Migration = string | ((db: DatabaseSync) => void)
 
-/** Runs `work(db)` in one transaction, rolled back if it throws. */
+/** Runs `work(db)` in one transaction, rolled back if it throws; inside one already open, it is part of that one. */
 export function transaction<T>(db: DatabaseSync, work: (db: DatabaseSync) => T): T {
+  if (db.isTransaction) return work(db)
   db.exec('BEGIN')
   try {
     const result = work(db)

@@ -117,4 +117,19 @@ describe('lazyStore', () => {
     db = store.data()
     expect(rows('things')).toEqual([{ name: 'kept' }])
   })
+
+  it('makes a transaction begun inside another part of it, undone with it', () => {
+    const store = lazyStore(() => openStore(file, { version: 1, schema: 'CREATE TABLE things (name TEXT)' }))
+    const inner = (name) => store.inTransaction((d) => d.prepare('INSERT INTO things VALUES (?)').run(name))
+    expect(() =>
+      store.inTransaction(() => {
+        inner('undone')
+        throw new Error('no')
+      }),
+    ).toThrow('no')
+    store.inTransaction(() => (inner('one'), inner('two')))
+    db = store.data()
+    expect(rows('things')).toEqual([{ name: 'one' }, { name: 'two' }])
+    expect(db.isTransaction).toBe(false)
+  })
 })

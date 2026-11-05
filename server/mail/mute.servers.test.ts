@@ -1,5 +1,9 @@
+import { mkdtempSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { raw, seeder, serversReady, testAccount } from '../../test/mail-servers.ts'
+import * as cache from './cache.ts'
 import * as mail from './mail.ts'
 import * as mute from './mute.ts'
 import * as outbox from './outbox.ts'
@@ -9,6 +13,8 @@ let client
 
 beforeAll(async () => {
   await serversReady()
+  // The copy of mail, which keeps what the outbox is to do.
+  cache.open(mkdtempSync(join(tmpdir(), 'dispatch-mute-')))
   account = testAccount()
   client = await seeder(account)
 })
@@ -16,6 +22,7 @@ beforeAll(async () => {
 afterAll(async () => {
   await mail.forget(account.id)
   await client.logout()
+  cache.close()
 })
 
 const put = async (subject, fields = {}, flags = []) => {

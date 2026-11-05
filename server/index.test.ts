@@ -178,28 +178,21 @@ describe('who may ask', () => {
 
   it('saves a message as .eml from the copy while its server can’t be reached, as it came', async () => {
     const { id } = account('offline@example.com')
-    const dir = mkdtempSync(join(tmpdir(), 'dispatch-eml-'))
-    cache.open(dir)
-    try {
-      const summary = (uid, subject, date) => ({ uid, messageId: `<${uid}@trip.com>`, parents: [], threadId: null, from: { name: 'Trip.com', address: 'noreply@trip.com' }, to: [], cc: [], bcc: [], subject, date, seen: true, starred: false, draft: false, bulk: false, attachment: false, snippet: subject })
-      cache.put(id, 'INBOX', [summary(7, '[Buchungsbestätigung] Beco do Porto', '2026-10-25T10:00:00.000Z'), summary(10, 'Old', '2024-01-01T00:00:00.000Z')])
-      const original = Buffer.from('Subject: =?UTF-8?Q?[Buchungsbest=C3=A4tigung]_Harbour_Lane?=\r\nDKIM-Signature: v=1; d=trip.com\r\nContent-Type: multipart/mixed; boundary=b\r\n\r\n--b\r\n\r\nBooking 42\r\n--b--\r\n')
-      cache.putSources(id, 'INBOX', new Map([[7, original]]))
-      // Older mail keeps its text, but not as it came.
-      cache.putBodies(id, 'INBOX', new Map([[10, 'Old booking']]))
-      mail.original.mockRejectedValue(Object.assign(new Error('getaddrinfo ENOTFOUND imap.example.com'), { code: 'ENOTFOUND' }))
-      const eml = await fetch(`${base}/api/eml?account=${id}&folder=INBOX&uid=7`, { headers: { 'x-dispatch-token': token } })
-      expect(eml.status).toBe(200)
-      expect(eml.headers.get('content-disposition')).toContain(`filename*=UTF-8''%5BBuchungsbest%C3%A4tigung%5D%20Harbour%20Lane.eml`)
-      expect(Buffer.from(await eml.arrayBuffer()).equals(original)).toBe(true)
-      // Not kept as it came, it says why.
-      for (const uid of [8, 10]) {
-        const gone = await fetch(`${base}/api/eml?account=${id}&folder=INBOX&uid=${uid}`, { headers: { 'x-dispatch-token': token } })
-        expect([gone.status, (await gone.json()).error]).toEqual([500, 'getaddrinfo ENOTFOUND imap.example.com'])
-      }
-    } finally {
-      cache.close()
-      mail.original.mockReset()
+    const summary = (uid, subject, date) => ({ uid, messageId: `<${uid}@trip.com>`, parents: [], threadId: null, from: { name: 'Trip.com', address: 'noreply@trip.com' }, to: [], cc: [], bcc: [], subject, date, seen: true, starred: false, draft: false, bulk: false, attachment: false, snippet: subject })
+    cache.put(id, 'INBOX', [summary(7, '[Buchungsbestätigung] Beco do Porto', '2026-10-25T10:00:00.000Z'), summary(10, 'Old', '2024-01-01T00:00:00.000Z')])
+    const original = Buffer.from('Subject: =?UTF-8?Q?[Buchungsbest=C3=A4tigung]_Harbour_Lane?=\r\nDKIM-Signature: v=1; d=trip.com\r\nContent-Type: multipart/mixed; boundary=b\r\n\r\n--b\r\n\r\nBooking 42\r\n--b--\r\n')
+    cache.putSources(id, 'INBOX', new Map([[7, original]]))
+    // Older mail keeps its text, but not as it came.
+    cache.putBodies(id, 'INBOX', new Map([[10, 'Old booking']]))
+    mail.original.mockRejectedValue(Object.assign(new Error('getaddrinfo ENOTFOUND imap.example.com'), { code: 'ENOTFOUND' }))
+    const eml = await fetch(`${base}/api/eml?account=${id}&folder=INBOX&uid=7`, { headers: { 'x-dispatch-token': token } })
+    expect(eml.status).toBe(200)
+    expect(eml.headers.get('content-disposition')).toContain(`filename*=UTF-8''%5BBuchungsbest%C3%A4tigung%5D%20Harbour%20Lane.eml`)
+    expect(Buffer.from(await eml.arrayBuffer()).equals(original)).toBe(true)
+    // Not kept as it came, it says why.
+    for (const uid of [8, 10]) {
+      const gone = await fetch(`${base}/api/eml?account=${id}&folder=INBOX&uid=${uid}`, { headers: { 'x-dispatch-token': token } })
+      expect([gone.status, (await gone.json()).error]).toEqual([500, 'getaddrinfo ENOTFOUND imap.example.com'])
     }
   })
 
@@ -458,24 +451,18 @@ describe('accounts', () => {
 
   it('removes an account at once, and its mail from this Mac once its connections have closed', async () => {
     const one = account('one@example.com')
-    const dir = mkdtempSync(join(tmpdir(), 'dispatch-remove-'))
-    cache.open(dir)
-    try {
-      cache.put(one.id, 'INBOX', [{ uid: 1, messageId: '<1@x>', parents: [], threadId: null, from: { name: '', address: 'a@x.de' }, to: [], cc: [], bcc: [], subject: 'Hi', date: '2026-10-25T10:00:00.000Z', seen: true, starred: false, draft: false, bulk: false, attachment: false, snippet: 'Hi' }])
-      let closed
-      mail.forget.mockReturnValueOnce(new Promise((resolve) => (closed = resolve)))
-      const stream = await events()
-      expect((await api(`accounts/${one.id}`, undefined, 'DELETE')).body).toEqual({})
-      expect(await stream.next()).toEqual({ type: 'accounts' })
-      stream.close()
-      expect(listAccounts()).toEqual([])
-      // A sync under way would put it back.
-      expect(cache.keptAccounts()).toEqual([one.id])
-      closed()
-      await vi.waitFor(() => expect(cache.keptAccounts()).toEqual([]))
-    } finally {
-      cache.close()
-    }
+    cache.put(one.id, 'INBOX', [{ uid: 1, messageId: '<1@x>', parents: [], threadId: null, from: { name: '', address: 'a@x.de' }, to: [], cc: [], bcc: [], subject: 'Hi', date: '2026-10-25T10:00:00.000Z', seen: true, starred: false, draft: false, bulk: false, attachment: false, snippet: 'Hi' }])
+    let closed
+    mail.forget.mockReturnValueOnce(new Promise((resolve) => (closed = resolve)))
+    const stream = await events()
+    expect((await api(`accounts/${one.id}`, undefined, 'DELETE')).body).toEqual({})
+    expect(await stream.next()).toEqual({ type: 'accounts' })
+    stream.close()
+    expect(listAccounts()).toEqual([])
+    // A sync under way would put it back.
+    expect(cache.keptAccounts()).toEqual([one.id])
+    closed()
+    await vi.waitFor(() => expect(cache.keptAccounts()).toEqual([]))
   })
 })
 
@@ -701,6 +688,7 @@ describe('folders and messages', () => {
 
   it('says no conversation’s size without the copy on this Mac, rather than ask the server for each', async () => {
     const one = account('one@example.com')
+    cache.close()
     expect((await api('sizes', { conversations: [{ key: 'k', accountId: one.id, folder: 'INBOX', ids: ['<1@x>'] }] })).body).toEqual({ sizes: {} })
     expect(mail.conversation).not.toHaveBeenCalled()
   })
@@ -761,8 +749,10 @@ describe('folders of the user’s own', () => {
 
   it('clears Trash after what waits for the account before it, so that nothing on its way out goes with it', async () => {
     const one = gmailOf('one@gmail.com')
-    const { saveOutbox } = await import('./mail/outbox.ts')
-    saveOutbox([{ id: 'w1', at: new Date().toISOString(), kind: 'flag', accountId: one.id, folder: 'Trash', uids: [5], flag: '\\Seen', value: true }])
+    const reach = await import('./reach.ts')
+    reach.wentDown(one.id)
+    await api('flag', { items: [{ accountId: one.id, folder: 'Trash', uid: 5 }], flag: 'seen', value: true })
+    expect(mail.setFlag).not.toHaveBeenCalled()
     expect((await api('folders/empty', { accountId: one.id, path: 'Trash' })).status).toBe(200)
     await settled()
     expect(mail.setFlag).toHaveBeenCalledWith(expect.objectContaining({ id: one.id }), 'Trash', [5], '\\Seen', true)
@@ -3309,8 +3299,6 @@ describe('AI', () => {
     await api('settings', { searches: [{ id: 's1', name: 'Bills', query: 'from:stadtwerke OR from:telekom' }] })
     // The copy of mail on this Mac, whom the user has mail with: the power company twice, Anna once, and Ben written to
     // once, later, which puts him before her.
-    const dir = mkdtempSync(join(tmpdir(), 'dispatch-ai-search-'))
-    cache.open(dir)
     const kept = (uid, from, to = [{ name: 'Me', address: 'me@example.com' }]) => ({
       uid,
       messageId: `<k${uid}@x>`,
@@ -3352,14 +3340,10 @@ describe('AI', () => {
       body.messages[1].content.includes('<tried>')
         ? 'from:stadtwerke.de has:attachment'
         : 'subject:"power bill"\nfrom:stadtwerke rechnung'
-    try {
-      expect((await api('ai/query', { text: 'the power bill with the PDF' })).body).toEqual({
-        query: 'from:stadtwerke.de has:attachment',
-        by: 'ai',
-      })
-    } finally {
-      cache.close()
-    }
+    expect((await api('ai/query', { text: 'the power bill with the PDF' })).body).toEqual({
+      query: 'from:stadtwerke.de has:attachment',
+      by: 'ai',
+    })
     const [trying, keeping] = stub.requests.map((r) => r.body)
     expect([trying.model, keeping.model]).toEqual(['small-1', 'small-1'])
     const context =
@@ -3410,8 +3394,6 @@ describe('AI', () => {
     const me = account('me@example.com', { name: 'Me' })
     const work = account('me@work.org')
     await api('ai', { on: true, provider: 'other', model: 'llama3', url: stub.url, left: [work.id] }, 'PUT')
-    const dir = mkdtempSync(join(tmpdir(), 'dispatch-ai-write-'))
-    cache.open(dir)
     const kept = (uid, messageId) => ({
       uid,
       messageId,
@@ -3430,36 +3412,30 @@ describe('AI', () => {
       attachment: false,
       snippet: '',
     })
-    try {
-      cache.put(work.id, 'INBOX', [kept(1, '<only-work@x>'), kept(2, '<both@x>')])
-      cache.put(me.id, 'INBOX', [kept(3, '<both@x>')])
-      stub.requests = []
-      // Replying to, or forwarding, mail that is in an account left out, from another account, sends none of it.
-      for (const field of ['inReplyTo', 'forwarding']) {
-        expect(
-          await write({
-            accountId: me.id,
-            instruction: 'hi',
-            quote: '<p>The budget is 5 million</p>',
-            [field]: '<only-work@x>',
-          }),
-        ).toEqual({ status: 409, lines: { error: 'me@work.org is left out of AI in Settings → AI.' } })
-      }
-      expect(stub.requests).toEqual([])
-      // Mail an allowed account holds too is the allowed account's.
-      expect((await write({ accountId: me.id, instruction: 'hi', inReplyTo: '<both@x>' })).status).toBe(200)
-      expect((await write({ accountId: me.id, instruction: 'hi', inReplyTo: '<unknown@x>' })).status).toBe(200)
-    } finally {
-      cache.close()
+    cache.put(work.id, 'INBOX', [kept(1, '<only-work@x>'), kept(2, '<both@x>')])
+    cache.put(me.id, 'INBOX', [kept(3, '<both@x>')])
+    stub.requests = []
+    // Replying to, or forwarding, mail that is in an account left out, from another account, sends none of it.
+    for (const field of ['inReplyTo', 'forwarding']) {
+      expect(
+        await write({
+          accountId: me.id,
+          instruction: 'hi',
+          quote: '<p>The budget is 5 million</p>',
+          [field]: '<only-work@x>',
+        }),
+      ).toEqual({ status: 409, lines: { error: 'me@work.org is left out of AI in Settings → AI.' } })
     }
+    expect(stub.requests).toEqual([])
+    // Mail an allowed account holds too is the allowed account's.
+    expect((await write({ accountId: me.id, instruction: 'hi', inReplyTo: '<both@x>' })).status).toBe(200)
+    expect((await write({ accountId: me.id, instruction: 'hi', inReplyTo: '<unknown@x>' })).status).toBe(200)
   })
 
   it('gives a reply the mail it answers from the copy on this Mac, where the draft carries no quote of it', async () => {
     const me = account('me@example.com', { name: 'Me' })
     const work = account('me@work.org')
     await api('ai', { on: true, provider: 'other', model: 'llama3', url: stub.url, left: [work.id] }, 'PUT')
-    const dir = mkdtempSync(join(tmpdir(), 'dispatch-ai-original-'))
-    cache.open(dir)
     const kept = (uid, messageId) => ({
       uid,
       messageId,
@@ -3478,26 +3454,22 @@ describe('AI', () => {
       attachment: false,
       snippet: '',
     })
-    try {
-      cache.put(me.id, 'INBOX', [kept(7, '<lunch@x>')])
-      cache.put(work.id, 'INBOX', [kept(8, '<secret@x>')])
-      mail.message.mockResolvedValue(
-        await mailFrom('Anna <anna@example.com>', 'Can we meet on Thursday?\r\n\r\nOn Mon, Me wrote:\r\n> Lunch?'),
-      )
-      stub.requests = []
-      expect((await write({ accountId: me.id, instruction: '', replying: true, inReplyTo: '<lunch@x>' })).status).toBe(
-        200,
-      )
-      const prompt = stub.requests[0].body.messages[1].content
-      expect(prompt).toContain('<mail>\nCan we meet on Thursday?\n</mail>')
-      expect(prompt).toContain('Write a reply to the last message in <mail>.')
-      // Mail only an account left out holds is refused above, never looked up here.
-      expect((await write({ accountId: me.id, instruction: '', replying: true, inReplyTo: '<secret@x>' })).status).toBe(
-        409,
-      )
-    } finally {
-      cache.close()
-    }
+    cache.put(me.id, 'INBOX', [kept(7, '<lunch@x>')])
+    cache.put(work.id, 'INBOX', [kept(8, '<secret@x>')])
+    mail.message.mockResolvedValue(
+      await mailFrom('Anna <anna@example.com>', 'Can we meet on Thursday?\r\n\r\nOn Mon, Me wrote:\r\n> Lunch?'),
+    )
+    stub.requests = []
+    expect((await write({ accountId: me.id, instruction: '', replying: true, inReplyTo: '<lunch@x>' })).status).toBe(
+      200,
+    )
+    const prompt = stub.requests[0].body.messages[1].content
+    expect(prompt).toContain('<mail>\nCan we meet on Thursday?\n</mail>')
+    expect(prompt).toContain('Write a reply to the last message in <mail>.')
+    // Mail only an account left out holds is refused above, never looked up here.
+    expect((await write({ accountId: me.id, instruction: '', replying: true, inReplyTo: '<secret@x>' })).status).toBe(
+      409,
+    )
   })
 
   it('searches no calendar of an account left out, nor names one to the model', async () => {
@@ -3702,7 +3674,8 @@ describe('dictation', () => {
 // Last, as a server started here takes over what the modules tell, and leaves the copy of mail open.
 describe('starting', () => {
   it('drops at start the mail of an account removed as Dispatch quit', async () => {
-    // Where startServer opens it.
+    // Where startServer opens it, not the test's own.
+    cache.close()
     cache.open()
     cache.put('gone', 'INBOX', [{ uid: 1, messageId: '<1@x>', parents: [], threadId: null, from: { name: '', address: 'a@x.de' }, to: [], cc: [], bcc: [], subject: 'Hi', date: '2026-10-25T10:00:00.000Z', seen: true, starred: false, draft: false, bulk: false, attachment: false, snippet: 'Hi' }])
     cache.close()

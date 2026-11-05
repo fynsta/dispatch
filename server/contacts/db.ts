@@ -22,4 +22,4 @@ export const { open, close, data } = lazyStore((dir: string = dataDir()) => open
 export const waiting = waitingTable<NewAction, WaitingRow>(data, 'line')
 
 /** Queues `action` on its line; returns its seq. */
-export const add = (action: NewAction) => Number(data().prepare('INSERT INTO waiting (line, action) VALUES (?, ?)').run(action.line, JSON.stringify(action)).lastInsertRowid)
+export const add = (action: NewAction) => waiting.add(action.line, action)

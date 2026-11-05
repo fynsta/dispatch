@@ -1,7 +1,7 @@
 import { randomInt, randomUUID } from 'node:crypto'
 import { getAccount, listAccounts, type Account } from '../accounts/accounts.ts'
 import * as cache from './cache.ts'
-import { readData, writeData } from '../files.ts'
+import { data, inTransaction } from './cacheDb.ts'
 import { onForget } from '../forget.ts'
 import { holdFolders, type AccountFolder, type Tree } from './folders.ts'
 import { logOut } from './imap.ts'
@@ -12,7 +12,7 @@ import * as log from '../log.ts'
 import * as mail from './mail.ts'
 import * as mailbox from './mailbox.ts'
 import * as reach from '../reach.ts'
-import { queue } from '../queue.ts'
+import { queue, waitingTable } from '../queue.ts'
 import * as scheduler from '../scheduler.ts'
 import { phrase, t, tn } from '../words.ts'
 import type { Roles, State, Taken } from './gmail-copy.ts'
@@ -22,9 +22,9 @@ import type { ImapFlow } from 'imapflow'
 
 /*
  * User actions on mail (copy-first, see docs/COPY-FIRST.md): the cache changes immediately, every window is told, and
- * the action is stored in outbox.json as an Action (below) to run against the server in order, right away or, while the
- * server is unreachable, once it is back. `offline` marks an action stored (or found waiting) while the server couldn't
- * be reached.
+ * the action is kept as an Action (below) in the cache's `waiting` table, in the same transaction as the cache's
+ * change, to run against the server in order, right away or, while the server is unreachable, once it is back.
+ * `offline` marks an action stored (or found waiting) while the server couldn't be reached.
  * Actions that name messages by UID ('flag', 'move', 'restore', 'discard') store `uidvalidity`, the folder's
  * UIDVALIDITY in the cache at that time; if the server's value has changed by the time they run, the UIDs refer to
  * other messages and the action is refused.
@@ -82,8 +82,8 @@ export type RenameAction = Kept & { kind: 'rename'; from: string; to: string; mo
 
 export type DeleteAction = Kept & { kind: 'delete'; paths: string[]; folders: Folder[] }
 export type Action = FlagAction | MoveAction | RestoreAction | DiscardAction | EmptyAction | ColorAction | LabelAction | MakeAction | RenameAction | DeleteAction
-/** An action as passed in for storing: without its timestamp, and with an optional ID (generated if absent). */
-export type Unkept<A extends Action = Action> = A extends Action ? Omit<A, 'id' | 'at'> & { id?: string } : never
+/** An action as passed in for storing: without its ID and timestamp, which keeping gives it. */
+export type Unkept<A extends Action = Action> = A extends Action ? Omit<A, 'id' | 'at'> : never
 
 const PROBE = 30_000 // how often an offline account, or one with queued actions, is retried
 const FLAG_NAMES: Record<Flag, [ string, string ]> = {
@@ -106,9 +106,18 @@ const discarding: Set<(id: string, raw: Buffer) => void> = new Set() // listener
 const replaced: Map<string, number | null> = new Map()
 const watchers: Set<{ accountId: string; path: string; kept: Action[]; settled: Set<number> }> = new Set() // syncs in progress, told of actions stored and settled meanwhile (see watch)
 
-const kept = (): Action[] => readData('outbox.json', [])
-export const saveOutbox = (list: Action[]) => writeData('outbox.json', list)
-const update = (change: (list: Action[]) => Action[]) => saveOutbox(change(kept()))
+const waiting = waitingTable<Action, { seq: number; account: string; action: string }>(data, 'account')
+const keptFor = (accountId: string): Action[] => waiting.of(accountId).map((row) => row.action)
+const keptAs = (id: string) => waiting.all().find((row) => row.action.id === id)
+/** Changes what waits for an account by `change`, which gives an action unchanged or anew. */
+function rewrite(accountId: string, change: (action: Action) => Action) {
+  inTransaction(() => {
+    for (const { seq, action } of waiting.of(accountId)) {
+      const after = change(action)
+      if (after !== action) waiting.set(seq, after)
+    }
+  })
+}
 const changed = () => emit({ type: 'outbox' })
 const key = (accountId: string, folder: string, uid: number) => `${accountId}\n${folder}\n${uid}`
 // Placeholder UID: negative so it never matches a server UID; random so placeholders from before a restart don't collide.
@@ -145,7 +154,7 @@ export function onDiscarded(listener: (id: string, raw: Buffer) => void) {
 }
 
 /** Whether any action is queued for the account. */
-export const waits = (accountId: string) => kept().some((a) => a.accountId === accountId)
+export const waits = waiting.has
 
 /** Whether a new action on the account's mail would be queued rather than run: the account is offline or has earlier queued actions. */
 export const holding = (accountId: string) => reach.isDown(accountId) || waits(accountId)
@@ -172,12 +181,12 @@ export function start(onEvent: (event: OutboxEvent) => void) {
 
 /** For the UI: which accounts are offline and the queued actions, oldest first, each described briefly; `wakes` ones can't be cancelled. */
 export function list() {
-  return { offline: reach.downList(), waiting: kept().map((a) => ({ id: a.id, accountId: a.accountId, at: a.at, what: describe(a), ...(a.wake && { wakes: true }) })) }
+  return { offline: reach.downList(), waiting: waiting.all().map(({ action: a }) => ({ id: a.id, accountId: a.accountId, at: a.at, what: describe(a), ...(a.wake && { wakes: true }) })) }
 }
 
 /** Queued Gmail label colors by path; null means the color is being removed. */
 export function colors(accountId: string) {
-  return Object.fromEntries(kept().flatMap((a) => (a.kind === 'color' && a.accountId === accountId ? [[a.path, a.color]] : [])))
+  return Object.fromEntries(keptFor(accountId).flatMap((a) => (a.kind === 'color' ? [[a.path, a.color]] : [])))
 }
 
 export async function flag(account: Account, path: string, uids: (number | string)[], flag: Flag, value: boolean) {
@@ -185,8 +194,10 @@ export async function flag(account: Account, path: string, uids: (number | strin
   const numbers = uids.map(Number)
   const subjects = subjectsOf(account, path, numbers)
   const gmail = await onGmail(account, cache.emailIdsOf(account.id, { folder: path, uids: numbers }), (state) => gmailCopy.flagged(state, flag, value))
-  cache.setFlag(account.id, path, numbers, flag, value)
-  keep({ kind: 'flag', accountId: account.id, folder: path, uids: numbers, flag, value, subjects, uidvalidity: validity(account.id, path), ...gmail() })
+  keep(() => {
+    cache.setFlag(account.id, path, numbers, flag, value)
+    return { kind: 'flag', accountId: account.id, folder: path, uids: numbers, flag, value, subjects, uidvalidity: validity(account.id, path), ...gmail() }
+  })
 }
 
 /**
@@ -218,23 +229,26 @@ export async function move(account: Account, path: string, messages: { uid: numb
   if (!destination) throw mail.noFolder(account, to.role as string)
   const uids = messages.map((m) => m.uid)
   const subjects = subjectsOf(account, path, uids)
-  const id = randomUUID()
   const uidvalidity = validity(account.id, path)
   const gmail = await onGmail(account, cache.emailIdsOf(account.id, { folder: path, uids }), (state, roles) => gmailCopy.moved(state, roles, path, destination))
   if (destination === path) {
     if (to.role !== 'trash') return null
-    cache.remove(account.id, path, uids)
     const gone = messages.map((m) => ({ was: m.uid, uid: m.uid, messageId: m.messageId ?? null }))
-    keep({ id, kind: 'move', accountId: account.id, folder: path, to, destination, messages: gone, subjects, uidvalidity, ...gmail() })
+    keep(() => {
+      cache.remove(account.id, path, uids)
+      return { kind: 'move', accountId: account.id, folder: path, to, destination, messages: gone, subjects, uidvalidity, ...gmail() }
+    })
     return null
   }
   const moved = messages.map((m) => {
     const there = cache.uidWith(account.id, destination, m.messageId)
     return { was: m.uid, uid: there ?? standIn(), messageId: m.messageId ?? null, kept: there != null }
   })
-  cache.copy(account.id, path, destination, moved.filter((m) => !m.kept).map((m) => ({ from: m.was, to: m.uid })))
-  cache.remove(account.id, path, moved.filter((m) => m.kept).map((m) => m.was))
-  keep({ id, kind: 'move', accountId: account.id, folder: path, to, destination, messages: moved, subjects, uidvalidity, ...gmail() })
+  const id = keep(() => {
+    cache.copy(account.id, path, destination, moved.filter((m) => !m.kept).map((m) => ({ from: m.was, to: m.uid })))
+    cache.remove(account.id, path, moved.filter((m) => m.kept).map((m) => m.was))
+    return { kind: 'move', accountId: account.id, folder: path, to, destination, messages: moved, subjects, uidvalidity, ...gmail() }
+  })
   return { accountId: account.id, from: destination, to: path, messages: moved.map(({ was, uid, messageId }) => ({ was, uid, messageId })), queued: id }
 }
 
@@ -244,10 +258,10 @@ export async function move(account: Account, path: string, messages: { uid: numb
  * waking (`wake`) can't be cancelled: it would stay in Snoozed with nothing left to wake it.
  */
 export async function restore(account: Account, move: Moved, { wake = false } = {}): Promise<Back[] | null> {
-  const waiting = move.queued && kept().find((a) => a.id === move.queued)
+  const queued = move.queued && keptAs(move.queued)
   // A move the server is running right now is allowed to finish so its placeholders get their real UIDs.
-  if (waiting && accounts.doing(account.id) === waiting.id) await doneWith(account.id, waiting.id)
-  if (waiting && kept().some((a) => a.id === waiting.id)) return cancel(waiting.id)
+  if (queued && accounts.doing(account.id) === queued.seq) await doneWith(account.id, queued.action.id)
+  if (queued && keptAs(queued.action.id)) return cancel(queued.action.id)
   // A move completed since: its placeholders now have UIDs, or are found by Message-ID. One still queued (a snooze's
   // wake may be) keeps its placeholder, which gets the real UID when that move completes.
   const resolved: { from: string; to: string; messages: { was: number; uid?: number | null; messageId: string | null }[] } = { ...move, messages: move.messages.map((m) => (m.uid != null && m.uid < 0 && replaced.has(key(account.id, move.from, m.uid)) ? { ...m, uid: replaced.get(key(account.id, move.from, m.uid)) } : m)) }
@@ -268,8 +282,10 @@ export async function restore(account: Account, move: Moved, { wake = false } = 
   const uids = (back.map((m) => m.uid).filter(Boolean) as number[])
   const subjects = subjectsOf(account, resolved.from, uids)
   const gmail = await onGmail(account, cache.emailIdsOf(account.id, { folder: resolved.from, uids }), (state, roles) => gmailCopy.moved(state, roles, resolved.from, resolved.to))
-  cache.copy(account.id, resolved.from, resolved.to, back.flatMap((m) => (m.uid ? [{ from: m.uid, to: m.stand }] : [])), { keep: keepThere })
-  keep({ kind: 'restore', accountId: account.id, move: { from: resolved.from, to: resolved.to, messages: back }, keep: keepThere, subjects, uidvalidity: validity(account.id, resolved.from), ...(wake && { wake }), ...gmail() })
+  keep(() => {
+    cache.copy(account.id, resolved.from, resolved.to, back.flatMap((m) => (m.uid ? [{ from: m.uid, to: m.stand }] : [])), { keep: keepThere })
+    return { kind: 'restore', accountId: account.id, move: { from: resolved.from, to: resolved.to, messages: back }, keep: keepThere, subjects, uidvalidity: validity(account.id, resolved.from), ...(wake && { wake }), ...gmail() }
+  })
   return back.map((m) => ({ was: m.was, uid: m.uid ? m.stand : null }))
 }
 
@@ -277,8 +293,10 @@ export async function restore(account: Account, move: Moved, { wake = false } = 
 export async function label(account: Account, conversations: Thread[], { add = [], remove = [] }: { add?: string[]; remove?: string[] }, subjects: string[] = []) {
   if (!conversations.length || (!add.length && !remove.length)) return
   const gmail = await onGmail(account, cache.emailIdsOf(account.id, { conversations }), (state, roles) => gmailCopy.labelled(state, roles, { add, remove }))
-  cache.label(account.id, conversations, { add, remove })
-  keep({ kind: 'label', accountId: account.id, conversations, add, remove, subjects, ...gmail() })
+  keep(() => {
+    cache.label(account.id, conversations, { add, remove })
+    return { kind: 'label', accountId: account.id, conversations, add, remove, subjects, ...gmail() }
+  })
 }
 
 /** Deletes a saved draft ({ folder, uid }) and returns the queued action, which can be cancelled. With `read` the draft is read from the server just before deletion, for onDiscarded listeners. */
@@ -286,21 +304,26 @@ export async function discard(account: Account, saved: { folder: string; uid: nu
   if (!saved?.uid) return null
   const uid = Number(saved.uid)
   const gmail = await onGmail(account, cache.emailIdsOf(account.id, { folder: saved.folder, uids: [uid] }), gmailCopy.gone)
-  cache.remove(account.id, saved.folder, [uid])
-  return keep({ kind: 'discard', accountId: account.id, folder: saved.folder, uid, uidvalidity: saved.uidvalidity ?? validity(account.id, saved.folder), ...(read && { read }), ...gmail() })
+  const uidvalidity = saved.uidvalidity ?? validity(account.id, saved.folder)
+  return keep(() => {
+    cache.remove(account.id, saved.folder, [uid])
+    return { kind: 'discard', accountId: account.id, folder: saved.folder, uid, uidvalidity, ...(read && { read }), ...gmail() }
+  })
 }
 
 /** Permanently clears an account's Trash folder `path`; returns how many messages the cache had in it. */
 export function empty(account: Account, path: string) {
   const uids = cache.uids(account.id, path)
-  cache.remove(account.id, path, uids)
-  keep({ kind: 'empty', accountId: account.id, folder: path })
+  keep(() => {
+    cache.remove(account.id, path, uids)
+    return { kind: 'empty', accountId: account.id, folder: path }
+  })
   return uids.length
 }
 
 /** Sets a Gmail label's color (one of mailbox.ts's FOLDER_COLORS, or null for none). */
 export function color(account: Account, path: string, color: string | null) {
-  keep({ kind: 'color', accountId: account.id, path, color })
+  keep(() => ({ kind: 'color', accountId: account.id, path, color }))
 }
 
 /** The account's Snoozed folder as mail.snoozeFolder finds or creates it; a missing folder is created on the server afterwards. */
@@ -315,8 +338,10 @@ export const makeFolder = (account: Account, name: string, parent: string | null
 async function make(account: Account, folderIn: (tree: Tree) => AccountFolder) {
   const tree = await mail.folderTree(account)
   const made = folderIn(tree)
-  mail.keepFolders(account, [...tree.list, made])
-  keep({ kind: 'make', accountId: account.id, path: made.path })
+  keep(() => {
+    mail.keepFolders(account, [...tree.list, made])
+    return { kind: 'make', accountId: account.id, path: made.path }
+  })
   return made.path
 }
 
@@ -325,9 +350,11 @@ export async function renameFolder(account: Account, path: string, change: { nam
   const tree = await mail.folderTree(account)
   const renamed = mail.renamedFolder(account, tree, path, change)
   if (renamed.path === path) return { path, moved: [] }
-  cache.renameFolder(account.id, path, renamed.path, tree.delimiter)
-  mail.keepFolders(account, renameIn(tree.list, renamed.moved, path, renamed))
-  keep({ kind: 'rename', accountId: account.id, from: path, to: renamed.path, moved: renamed.moved })
+  keep(() => {
+    cache.renameFolder(account.id, path, renamed.path, tree.delimiter)
+    mail.keepFolders(account, renameIn(tree.list, renamed.moved, path, renamed))
+    return { kind: 'rename', accountId: account.id, from: path, to: renamed.path, moved: renamed.moved }
+  })
   return { path: renamed.path, moved: renamed.moved }
 }
 
@@ -335,9 +362,11 @@ export async function renameFolder(account: Account, path: string, change: { nam
 export async function deleteFolder(account: Account, path: string) {
   const tree = await mail.folderTree(account)
   const paths: string[] = mail.doomedFolders(account, tree, path)
-  for (const p of paths) cache.dropFolder(account.id, p)
-  mail.keepFolders(account, tree.list.filter((f: Folder) => !paths.includes(f.path)))
-  keep({ kind: 'delete', accountId: account.id, paths, folders: tree.list.filter((f: Folder) => paths.includes(f.path)) })
+  keep(() => {
+    for (const p of paths) cache.dropFolder(account.id, p)
+    mail.keepFolders(account, tree.list.filter((f: Folder) => !paths.includes(f.path)))
+    return { kind: 'delete', accountId: account.id, paths, folders: tree.list.filter((f: Folder) => paths.includes(f.path)) }
+  })
   return paths
 }
 
@@ -359,10 +388,10 @@ function renameIn(list: Folder[], moved: { from: string; to: string }[], path: s
  * as mail.restore does; null if the action is no longer queued (done or in progress).
  */
 export function cancel(id: string) {
-  const action = kept().find((a) => a.id === id)
-  if (!action || action.wake || accounts.doing(action.accountId) === id) return null
-  update((list) => list.filter((a) => a.id !== id))
-  const back = putBackInCopy(action)
+  const queued = keptAs(id)
+  if (!queued || queued.action.wake || accounts.doing(queued.action.accountId) === queued.seq) return null
+  const { action } = queued
+  const back = inTransaction(() => (waiting.drop(queued.seq), putBackInCopy(action)))
   const folders = takenOut(action)
   if (folders.length) emit({ type: 'refused', accountId: action.accountId, folders })
   log.info('outbox: called off', { account: action.accountId, kind: action.kind })
@@ -382,7 +411,7 @@ function told(action: Action) {
 const FOLDER_KINDS = ['make', 'rename', 'delete', 'color']
 
 /** Whether queued folder changes are waiting for an account's server, which lists the old folders until it has them. */
-export const foldersWait = (accountId: string) => kept().some((a) => a.accountId === accountId && ['make', 'rename', 'delete'].includes(a.kind))
+export const foldersWait = (accountId: string) => keptFor(accountId).some((a) => ['make', 'rename', 'delete'].includes(a.kind))
 holdFolders(foldersWait)
 
 /** Restores the cache to its state before an action that will not run (cancelled or refused). For a move, returns each message's restored UID. */
@@ -391,8 +420,8 @@ function putBackInCopy(action: Action) {
   let back: Back[] = []
   if (action.kind === 'flag') {
     // The cache shows the value from the last queued flag action for the message; with none left it reverts to the original.
-    const waiting = (kept().filter((a) => a.kind === 'flag' && a.accountId === accountId && a.folder === action.folder && a.flag === action.flag) as FlagAction[])
-    for (const uid of action.uids.filter((u): u is number => u != null)) cache.setFlag(accountId, action.folder, [uid], action.flag, waiting.findLast((a) => a.uids.includes(uid))?.value ?? !action.value)
+    const flags = (keptFor(accountId).filter((a) => a.kind === 'flag' && a.folder === action.folder && a.flag === action.flag) as FlagAction[])
+    for (const uid of action.uids.filter((u): u is number => u != null)) cache.setFlag(accountId, action.folder, [uid], action.flag, flags.findLast((a) => a.uids.includes(uid))?.value ?? !action.value)
   }
   if (action.kind === 'label') cache.label(accountId, action.conversations, { add: action.remove, remove: action.add })
   if (action.kind === 'move' && action.destination !== action.folder) {
@@ -427,7 +456,7 @@ function putBackInCopy(action: Action) {
 /** Drops the queued actions of a removed account. */
 export function forget(accountId: string) {
   if (!waits(accountId)) return
-  update((list) => list.filter((a) => a.accountId !== accountId))
+  waiting.forget(accountId)
   changed()
 }
 onForget(forget)
@@ -444,9 +473,9 @@ export async function ready(accountId: string) {
  * `whole()` says whether such an action affects the whole folder (clear, rename or delete). `stop` ends the watch.
  */
 export function watch(accountId: string, path: string) {
-  const watcher = { accountId, path, kept: kept().filter((a) => a.accountId === accountId), settled: (new Set() as Set<number>) }
+  const watcher = { accountId, path, kept: keptFor(accountId), settled: (new Set() as Set<number>) }
   watchers.add(watcher)
-  const actions = () => [...watcher.kept, ...kept().filter((a) => a.accountId === accountId)]
+  const actions = () => [...watcher.kept, ...keptFor(accountId)]
   return {
     untouched(uids: number[]) {
       const all = actions()
@@ -471,11 +500,11 @@ function uidsIn(action: Action, path: string) {
 
 /** Resolves once action `id` is no longer queued (done or refused), while the running flush continues. */
 async function doneWith(accountId: string, id: string) {
-  while (kept().some((a) => a.id === id) && accounts.running(accountId)) await accounts.running(accountId)!.catch(() => {})
+  while (keptAs(id) && accounts.running(accountId)) await accounts.running(accountId)!.catch(() => {})
 }
 
 /** Whether the account is offline, or has queued actions that were stored while it was. */
-const wasOffline = (accountId: string) => reach.isDown(accountId) || kept().some((a) => a.accountId === accountId && a.offline)
+const wasOffline = (accountId: string) => reach.isDown(accountId) || keptFor(accountId).some((a) => a.offline)
 
 /**
  * The queued actions per account, run in order by queue.ts once the server is reachable. An action the server refuses
@@ -483,16 +512,16 @@ const wasOffline = (accountId: string) => reach.isDown(accountId) || kept().some
  * refuses to create or rename a folder, queued actions on the folder's new path are refused with it, since that folder
  * doesn't exist.
  */
-export type Entry = { id: string; action: Action }
+export type Entry = { id: number; action: Action }
 export type Run = { account: Account; check: ReturnType<typeof validities>; missing: string[] }
 const accounts = queue({
   name: 'outbox',
   next(accountId: string) {
-    const action = kept().find((a) => a.accountId === accountId)
-    return action && { id: action.id, action }
+    const first = waiting.first(accountId)
+    return first && { id: first.seq, action: first.action }
   },
-  lines: () => kept().map((a) => a.accountId),
-  drop: (id: string) => update((list) => list.filter((a) => a.id !== id)),
+  lines: waiting.lines,
+  drop: waiting.drop,
   async begin(accountId: string): Promise<Run | null> {
     let account
     try {
@@ -546,7 +575,7 @@ const accounts = queue({
   reach: {
     isDown: wasOffline,
     wentDown(accountId: string) {
-      update((list) => list.map((a) => (a.accountId === accountId ? { ...a, offline: true } : a)))
+      rewrite(accountId, (a) => (a.offline ? a : { ...a, offline: true }))
       reach.wentDown(accountId)
     },
     cameBack: (accountId: string) => reach.cameBack(accountId),
@@ -584,21 +613,27 @@ function refuse(account: Account, action: Action) {
   told(action)
 }
 
-/** Queues an action (whose cache change is already made) to run against the server; returns its ID. */
-function keep(action: Unkept<Action>) {
-  const down = reach.isDown(action.accountId)
-  const first = down && !kept().some((a) => a.accountId === action.accountId && a.offline)
-  const id = action.id ?? randomUUID()
-  const waiting = ({ ...action, id, at: new Date().toISOString(), ...(down && { offline: true }) } as Action)
-  update((list) => [...list, waiting])
-  for (const watcher of watchers) if (watcher.accountId === action.accountId) watcher.kept.push(waiting)
+/**
+ * Changes the cache by `change` and queues the action it gives to run against the server, in one transaction, so that
+ * neither is kept without the other; returns the action's ID.
+ */
+function keep(change: () => Unkept<Action>) {
+  const { action, down, first } = inTransaction(() => {
+    const unkept = change()
+    const down = reach.isDown(unkept.accountId)
+    const first = down && !keptFor(unkept.accountId).some((a) => a.offline)
+    const action = ({ ...unkept, id: randomUUID(), at: new Date().toISOString(), ...(down && { offline: true }) } as Action)
+    waiting.add(action.accountId, action)
+    return { action, down, first }
+  })
+  for (const watcher of watchers) if (watcher.accountId === action.accountId) watcher.kept.push(action)
   log.info('outbox: kept', { account: action.accountId, kind: action.kind, offline: down })
   if (first) emit({ type: 'notice', text: t('{account} can’t be reached. Dispatch does what you do once it can.', { account: getAccount(action.accountId).email }) })
   changed()
   emit({ type: 'mail', accountId: action.accountId })
   if (FOLDER_KINDS.includes(action.kind)) emit({ type: 'folders', accountId: action.accountId })
   if (!down) flush(action.accountId).catch(() => {})
-  return id
+  return action.id
 }
 
 /** Whether a UID is a real server UID: not a placeholder and not the null of one that never got a UID. */
@@ -726,22 +761,21 @@ function within(accountId: string, path: string, folder: string) {
  */
 function settle(accountId: string, folder: string, stand: number, uid: number | null) {
   if (!(stand < 0)) return
-  if (uid) cache.copy(accountId, folder, folder, [{ from: stand, to: uid }])
-  else cache.remove(accountId, folder, [stand])
-  replaced.set(key(accountId, folder, stand), uid)
-  for (const watcher of watchers) if (uid && watcher.accountId === accountId && watcher.path === folder) watcher.settled.add(uid)
-  for (const listener of settling) listener(accountId, folder, stand, uid)
   const swap = <U>(u: U) => (u === stand ? uid : u)
-  update((list) =>
-    list.map((a) => {
-      if (a.accountId !== accountId) return a
+  inTransaction(() => {
+    if (uid) cache.copy(accountId, folder, folder, [{ from: stand, to: uid }])
+    else cache.remove(accountId, folder, [stand])
+    rewrite(accountId, (a) => {
       if (a.kind === 'flag' && a.folder === folder) return { ...a, uids: a.uids.map(swap) }
       if (a.kind === 'discard' && a.folder === folder) return { ...a, uid: swap(a.uid) }
       if (a.kind === 'move' && a.folder === folder) return { ...a, messages: a.messages.map((m) => ({ ...m, was: swap(m.was) })) }
       if (a.kind === 'restore' && a.move.from === folder) return { ...a, move: { ...a.move, messages: a.move.messages.map((m) => ({ ...m, uid: swap(m.uid) })) } }
       return a
-    }),
-  )
+    })
+  })
+  replaced.set(key(accountId, folder, stand), uid)
+  for (const watcher of watchers) if (uid && watcher.accountId === accountId && watcher.path === folder) watcher.settled.add(uid)
+  for (const listener of settling) listener(accountId, folder, stand, uid)
 }
 
 const counted = (n: number) => tn(n, 'a conversation', '{n} conversations')

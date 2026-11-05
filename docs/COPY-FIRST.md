@@ -67,7 +67,7 @@ Every area does what waits through [queue.js](../server/queue.ts), so the rules 
 can't be reached stops, says so once and once it is back, and is tried again 30 seconds later as well as when its area
 asks (a sync, a round of fetches); a server that can't do it just now is asked again up to ten times; refusals are said
 together, once a run ends (people's each by its own, as each says what it lost); a run asked for while one goes is that run. Each area keeps what waits beside its copy
-(`outbox.json`, the `waiting` tables) and gives the queue how to do one, put back one refused,
+(a `waiting` table in its store, written in one transaction with the copy's change) and gives the queue how to do one, put back one refused,
 and what to do once a run ends. The stand-ins' IDs (`standIn`, `standIns`) are the queue's too.
 
 ### Undo
@@ -77,7 +77,7 @@ with `queued`). What the server did already is undone by a new action, through t
 
 ### Quitting meanwhile
 
-The queues are on disk (`outbox.json`, tasks' `waiting`, a `waiting` table for calendars), and are done at the next start,
+The queues are on disk (a `waiting` table in mail.db, calendars.db, tasks.db and contacts.db), and are done at the next start,
 as offline's are. Quitting asks nothing: a few seconds of waiting changes are as safe as a day of offline ones.
 
 ### Telling the windows, in one place

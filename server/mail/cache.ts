@@ -20,13 +20,13 @@ export { conversation, page, pageAfter, search, searchPage, unseen, withAddress 
 /*
  * The local mail cache, cache/mail.db in the app data folder (see CACHE.md). Per account, folder and UID it holds what
  * the list shows of a message, its plain text where recent, its HTML where newer still, and a full-text index of the
- * text. sync.ts fills it from the servers and mail.ts changes it whenever it changes the servers; until `open` (as in
- * most tests) nothing is stored.
+ * text. sync.ts fills it from the servers and mail.ts changes it whenever it changes the servers; until `open` nothing is
+ * stored, and the outbox, which keeps what waits beside it, can do nothing.
  */
 
 // A cache of a different version is dropped and re-synced rather than migrated; everything comes back from the servers.
 // Bump this whenever what is stored, or how it is derived, changes.
-const VERSION = 22
+const VERSION = 23
 // Additive changes, keyed by the version each produces, applied in place so everything needn't be synced again.
 const ADDED = {
   16: "ALTER TABLE messages ADD COLUMN email_id TEXT; CREATE INDEX messages_by_email ON messages (account, email_id) WHERE email_id <> ''",
@@ -46,7 +46,11 @@ const ADDED = {
   20: 'ALTER TABLE messages ADD COLUMN meeting INTEGER',
   21: 'ALTER TABLE messages ADD COLUMN list TEXT',
   22: (db: DatabaseSync) => db.exec(INVITES),
+  23: (db: DatabaseSync) => db.exec(WAITING),
 }
+// What the outbox keeps to do at the servers (outbox.ts), in the order it was done, by account; `action` is JSON. It is
+// the user's own, so it stays when the rest is dropped and fetched again.
+const WAITING = 'CREATE TABLE IF NOT EXISTS waiting (seq INTEGER PRIMARY KEY AUTOINCREMENT, account TEXT NOT NULL, action TEXT NOT NULL)'
 // Flight data per message (parsed by flights.ts, stored by cacheBookings.ts): flights booked and cancelled, booking
 // codes and flights named, as JSON.
 const FLIGHTS = 'CREATE TABLE IF NOT EXISTS flights (account TEXT NOT NULL, message_id TEXT NOT NULL, sent TEXT NOT NULL, booked TEXT NOT NULL, cancelled TEXT NOT NULL, codes TEXT NOT NULL, named TEXT NOT NULL, PRIMARY KEY (account, message_id))'
@@ -141,6 +145,7 @@ const SCHEMA = `
   ${FLIGHTS};
   ${STAYS};
   ${INVITES};
+  ${WAITING};
   ${TEXT_INDEX}
 `
 
@@ -153,7 +158,7 @@ let db: DatabaseSync | null = null
 /** Opens the cache in `dir` (default: the app data folder), creating it on first use. */
 export function open(dir = join(dataDir(), 'cache')) {
   if (db) return
-  db = openStore(join(dir, 'mail.db'), { version: VERSION, schema: SCHEMA, migrations: ADDED, rebuildable: true, fold: true })
+  db = openStore(join(dir, 'mail.db'), { version: VERSION, schema: SCHEMA, migrations: ADDED, rebuildable: true, keep: ['waiting'], fold: true })
   setDatabase(db)
   openSources(dir)
   sweep()

@@ -246,7 +246,8 @@ export function hookable<H extends object>(defaults: H) {
 /**
  * The table of what waits in an area's store, `waiting`, by `seq`, the column of the `line` it waits on, and its `action`
  * as JSON: `all()`, everything that waits, in order; `of(line)`, what waits on a line in order, and its `first`;
- * `has(line)`; `lines()`, those something waits on, by what waited longest; `set(seq, action)` and `drop(seq)`.
+ * `has(line)`; `lines()`, those something waits on, by what waited longest; `add(line, action)`, which gives its seq;
+ * `set(seq, action)`, `drop(seq)` and `forget(line)`, which drops all a line waits for.
  */
 export function waitingTable<A, Row extends { seq: number; action: string }>(data: () => DatabaseSync, line: string) {
   const parsed = (row: Row) => ({ ...row, action: JSON.parse(row.action) as A })
@@ -259,8 +260,10 @@ export function waitingTable<A, Row extends { seq: number; action: string }>(dat
     },
     has: (value: string) => Boolean(data().prepare(`SELECT 1 FROM waiting WHERE ${line} = ?`).get(value)),
     lines: () => (data().prepare(`SELECT ${line} AS line FROM waiting GROUP BY ${line} ORDER BY min(seq)`).all() as { line: string }[]).map((w) => w.line),
+    add: (value: string, action: A) => Number(data().prepare(`INSERT INTO waiting (${line}, action) VALUES (?, ?)`).run(value, JSON.stringify(action)).lastInsertRowid),
     set: (seq: number, action: A) => data().prepare('UPDATE waiting SET action = ? WHERE seq = ?').run(JSON.stringify(action), seq),
     drop: (seq: number) => data().prepare('DELETE FROM waiting WHERE seq = ?').run(seq),
+    forget: (value: string) => data().prepare(`DELETE FROM waiting WHERE ${line} = ?`).run(value),
   }
 }
 

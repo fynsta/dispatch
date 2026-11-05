@@ -1,5 +1,9 @@
+import { mkdtempSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { dataFile, resetData } from '../../test/platform.ts'
+import * as cache from './cache.ts'
 import { jobs, saveJobs } from './schedule.ts'
 import { saveAccount } from '../accounts/accounts.ts'
 
@@ -62,6 +66,8 @@ beforeEach(() => {
   vi.useFakeTimers({ now: NOW, toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'] })
   vi.clearAllMocks()
   reach.reset()
+  // The copy of mail, which keeps what the outbox is to do.
+  cache.open(mkdtempSync(join(tmpdir(), 'dispatch-schedule-')))
   events = []
   account = saveAccount({ kind: 'password', name: 'Me', email: 'me@example.com', username: '', imap: {}, smtp: {} })
   mail.folderFor.mockImplementation(async (a, role) => (role === 'snoozed' ? 'Snoozed' : null))
@@ -78,6 +84,7 @@ afterEach(async () => {
   await settle()
   vi.clearAllTimers()
   vi.useRealTimers()
+  cache.close()
   resetData()
   setLanguage('en')
 })

@@ -332,8 +332,8 @@ export const settled = calendars.settled
 
 /** Stores an action for the calendar's server, notifies the windows and starts the queue. Resolves like `create`'s `done`. */
 function wait(calendar: CalendarRow, action: Action) {
-  const { lastInsertRowid } = data().prepare('INSERT INTO waiting (calendar, action) VALUES (?, ?)').run(calendar.id, JSON.stringify(action))
-  const done: Promise<Done> = new Promise((resolve, reject) => promised.set(Number(lastInsertRowid), { resolve, reject }))
+  const seq = waiting.add(calendar.id, action)
+  const done: Promise<Done> = new Promise((resolve, reject) => promised.set(seq, { resolve, reject }))
   // Callers that don't await it still learn of a refusal from its notice.
   done.catch(() => {})
   hooks.changed({ type: 'calendar' })

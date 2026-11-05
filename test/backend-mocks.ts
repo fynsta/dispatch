@@ -18,6 +18,7 @@ export const mocks = (() => {
       searchPage: fn(async (account, path, query, at, own, most) => ({ messages: await search(account, path, query, own, most), next: null, left: 0 })),
       message: fn(),
       conversation: fn(async () => []),
+      conversationFolders: fn(async () => []),
       inConversation: fn(async () => []),
       discardDraft: fn(async () => {}),
       saveDraft: fn(async () => ({ folder: 'Drafts', uid: 1 })),

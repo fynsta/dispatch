@@ -6,6 +6,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { CALDAV, delivered, deliveredRaw, eventually, IMAP, PASSWORD, raw, seeder, serversReady, SMTP } from '../test/mail-servers.ts'
 import { updateSettings } from './settings.ts'
 import { startServer } from './index.ts'
+import * as cache from './mail/cache.ts'
 
 const TOKEN = 'test-token'
 let base
@@ -35,6 +36,8 @@ beforeAll(async () => {
   await serversReady()
   const staticDir = mkdtempSync(join(tmpdir(), 'dispatch-ui-'))
   writeFileSync(join(staticDir, 'index.html'), '<!doctype html><title>Dispatch</title>')
+  // As the app does, the server has a copy of mail, which keeps what waits in the outbox.
+  cache.open(mkdtempSync(join(tmpdir(), 'dispatch-copy-')))
   const { url } = await startServer({ port: 0, token: TOKEN, staticDir, openExternal() {} })
   base = new URL(url).origin
   // The server's news, as the window hears it.
@@ -54,6 +57,7 @@ afterAll(async () => {
   await stream?.cancel().catch(() => {})
   if (account) await api(`accounts/${account.id}`, undefined, 'DELETE')
   await client?.logout()
+  cache.close()
 })
 
 describe('the backend against Dovecot and Mailpit', () => {

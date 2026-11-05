@@ -11,6 +11,7 @@ import { listAccounts, saveAccount } from '../server/accounts/accounts.ts'
 import * as calendars from '../server/calendar/calendars.ts'
 import * as feeds from '../server/feeds/feeds.ts'
 import { startServer } from '../server/index.ts'
+import * as cache from '../server/mail/cache.ts'
 import * as outbox from '../server/mail/outbox.ts'
 import * as reach from '../server/reach.ts'
 import * as tasks from '../server/tasks/tasks.ts'
@@ -62,7 +63,11 @@ beforeEach(() => {
   tasks.close()
   calendars.close()
   feeds.close()
+  cache.close()
   resetData()
+  // As the app does, the server has a copy of mail, which keeps what waits in the outbox. It is a folder of its own, as
+  // macOS writes into it once cache.open has Time Machine leave it out, and would keep resetData from emptying it.
+  cache.open(mkdtempSync(join(tmpdir(), 'dispatch-copy-')))
   reach.reset()
   vi.resetAllMocks()
   for (const ask of Object.values(calendarAccess)) ask.mockRejectedValue(new Error('There is no calendar server for this account.'))
