@@ -106,7 +106,7 @@ export function unmute(threads: Conversation[], list?: { accountId: string; id: 
 }
 
 /** Unmutes the conversations of messages the user moved back to the inbox by hand. */
-export function forget(items: Item[]) {
+export function forget(items: Pick<Item, 'accountId' | 'messageId'>[]) {
   const before = muted()
   const after = before.filter((e) => !items.some((i) => i.accountId === e.accountId && i.messageId && e.ids.includes(i.messageId)))
   if (after.length !== before.length) saveMuted(after)

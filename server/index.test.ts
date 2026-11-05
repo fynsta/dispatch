@@ -11,7 +11,7 @@ import { listAccounts, saveAccount } from './accounts/accounts.ts'
 import { settings } from './settings.ts'
 import { saveAddressBooks } from './contacts/addressbooks.ts'
 import { jobs, saveJobs } from './mail/schedule.ts'
-import { saveMuted } from './mail/mute.ts'
+import { muted, saveMuted } from './mail/mute.ts'
 import { startServer } from './index.ts'
 import * as cache from './mail/cache.ts'
 import { request, Server, createServer } from 'node:http'
@@ -1565,7 +1565,14 @@ describe('triage', () => {
       { accountId: one.id, from: 'Archive', to: 'INBOX', messages: [{ was: 1, uid: 9, messageId: '<1@x>' }] },
       { accountId: two.id, from: 'Snoozed', to: 'Projects', messages: [{ was: 5, uid: 3, messageId: '<5@x>' }] },
     ]
+    const snoozed = (accountId, from, uid) => ({ id: `${accountId}-${uid}`, kind: 'snooze', at: '2026-10-22T08:00:00.000Z', accountId, from, to: 'INBOX', messages: [{ was: uid, uid, messageId: `<${uid}@x>` }], ids: [], threadId: null })
+    saveJobs([snoozed(two.id, 'Snoozed', 3), snoozed(two.id, 'Snoozed', 4)])
+    // Undone back into the inbox, a muted conversation is muted no more, as when it is moved there.
+    saveMuted([{ id: 'm1', accountId: one.id, threadId: null, ids: ['<1@x>'], subject: 'Offsite' }])
     const { body } = await api('restore', { moves })
+    expect(muted()).toEqual([])
+    // What left Snoozed is no longer snoozed.
+    expect(jobs().map((job) => job.messages[0].uid)).toEqual([4])
     expect(body).toEqual({
       restored: [
         { accountId: one.id, folder: 'INBOX', was: 1, uid: expect.any(Number) },
@@ -1576,10 +1583,6 @@ describe('triage', () => {
     expect(mail.restore.mock.calls.map(([a, move]) => [a.id, move])).toEqual([
       [one.id, { from: 'Archive', to: 'INBOX', messages: moves[0].messages }],
       [two.id, { from: 'Snoozed', to: 'Projects', messages: moves[1].messages }],
-    ])
-    expect(schedule.forget.mock.calls).toEqual([
-      [one.id, 'Archive', moves[0].messages],
-      [two.id, 'Snoozed', moves[1].messages],
     ])
   })
 

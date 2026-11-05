@@ -13,8 +13,7 @@ import { roleSearch } from './foldernames.ts'
 import { serversOnly, tokens } from './query.ts'
 import * as sync from './sync.ts'
 import type { MailAccount } from './imap.ts'
-import type { Back } from './outbox.ts'
-import type { Conversation, Folder, Item, Message, Moved, Summary } from '../api/mail.js'
+import type { Conversation, Folder, Item, Message, Summary } from '../api/mail.js'
 import type { Split } from './splits.ts'
 import type { Parsed } from './messages.ts'
 
@@ -38,7 +37,6 @@ export type Source = {
   conversation(path: string, of: ConversationOf): Promise<Summary[]>
   inFolder(path: string, of: ConversationOf): Promise<Summary[]>
   setFlag(path: string, uids: (number | string)[], flag: keyof typeof FLAGS, value: boolean): Promise<unknown>
-  restore(move: Moved): Promise<Back[] | null>
   unread(): Promise<number>
 } & ({ kind: 'mail'; account: MailAccount } | { kind: 'feeds' })
 
@@ -152,7 +150,6 @@ function mailSource(account: MailAccount): Source {
     },
     // Changes the server can't receive yet are queued in the outbox and shown as done in the cache.
     setFlag: (path: string, uids: (number | string)[], flag: keyof typeof FLAGS, value: boolean) => outbox.flag(account, path, uids, FLAGS[flag], value),
-    restore: (move: Moved) => outbox.restore(account, move),
     unread: () => mail.unread(account),
   }
 }
@@ -173,7 +170,6 @@ const feedSource = {
   conversation: async () => [],
   inFolder: async () => [],
   setFlag: async (path: string, uids: (number | string)[], flag: string, value: boolean) => feeds.setFlag(uids, flag, value),
-  restore: async (move: Moved) => feeds.restore(move),
   unread: async () => feeds.unread().INBOX,
 }
 

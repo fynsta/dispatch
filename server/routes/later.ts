@@ -3,7 +3,7 @@ import { jobs } from '../mail/schedule.ts'
 import * as link from '../link.ts'
 import { discardCopies } from '../mail/outgoing.ts'
 import * as schedule from '../mail/schedule.ts'
-import { sourceOf } from '../mail/sources.ts'
+import { undoMove } from '../mail/moving.ts'
 import { t } from '../words.ts'
 import { isTime, misfit, withRest } from './shared.ts'
 import type { App } from '../api/later.js'
@@ -52,9 +52,7 @@ export function laterRoutes(app: App) {
         restored.push(...move.messages.map((message) => ({ accountId: move.accountId, folder: move.to, was: message.was, uid: message.uid })))
         continue
       }
-      const messages = await sourceOf(move.accountId).restore(move)
-      schedule.forget(move.accountId, move.from, move.messages)
-      link.forget(move.accountId, move.from, move.messages)
+      const messages = await undoMove(move)
       restored.push(...(messages ?? []).map((message) => ({ accountId: move.accountId, folder: move.to, ...message })))
     }
     res.json({ restored })
