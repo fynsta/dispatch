@@ -119,7 +119,7 @@ vi.mock('../server/accounts/oauth.ts', () => mocks.oauth)
 // Only looking an address up is mocked; what a refused sign-in is called stays as it is.
 vi.mock('../server/accounts/discover.ts', async (importOriginal) => ({ ...(await importOriginal()), ...mocks.discover }))
 vi.mock('../server/contacts/pictures.ts', () => mocks.pictures)
-vi.mock('../server/accounts/identities.ts', () => mocks.identities)
+vi.mock('../server/accounts/identities.ts', async (importOriginal) => ({ ...(await importOriginal()), ...mocks.identities }))
 vi.mock('../server/mail/unsubscribe.ts', () => mocks.unsubscribe)
 vi.mock('../server/calendar/caldav.ts', async (importOriginal) => ({ ...(await importOriginal()), find: mocks.calendarAccess.find }))
 vi.mock('../server/calendar/gcal.ts', async (importOriginal) => ({ ...(await importOriginal()), checkAccess: mocks.calendarAccess.google }))

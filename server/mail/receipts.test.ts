@@ -4,7 +4,7 @@ import { resetData } from '../../test/platform.ts'
 import { saveReceipt } from './receipts.ts'
 import { updateSettings } from '../settings.ts'
 import { receiptAsked, receiptFor, receiptOf } from './receipts.ts'
-import { filesOf } from './sources.ts'
+import { filesOf } from './reading.ts'
 
 afterEach(() => resetData())
 

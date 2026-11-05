@@ -952,7 +952,7 @@ describe('a message', () => {
   it('gives a forward the files the reader lists, with their content', async () => {
     mail.message.mockResolvedValue(await simpleParser(report))
     const { body } = await api(`attachments?account=${one.id}&folder=INBOX&uid=7`)
-    expect(mail.message).toHaveBeenCalledWith(expect.objectContaining({ id: one.id }), 'INBOX', '7')
+    expect(mail.message).toHaveBeenCalledWith(expect.objectContaining({ id: one.id }), 'INBOX', '7', { peek: false })
     expect(body).toEqual([
       { filename: 'report.pdf', contentType: 'application/pdf', size: 8, content: Buffer.from('%PDF-1.4').toString('base64') },
       { filename: 'attachment-2', contentType: 'application/octet-stream', size: 3, content: Buffer.from([0, 1, 2]).toString('base64') },
@@ -2737,7 +2737,7 @@ describe('the Mac app', () => {
           folder: basename(folder),
           files: ['q3 2.pdf', 'q3.csv'],
         })
-        expect(mail.message).toHaveBeenCalledWith(expect.objectContaining({ id: one.id }), 'INBOX', 7)
+        expect(mail.message).toHaveBeenCalledWith(expect.objectContaining({ id: one.id }), 'INBOX', 7, { peek: false })
         expect(readFileSync(join(folder, 'q3.pdf'), 'utf8')).toBe('mine')
         desktop.chooseFolder.mockResolvedValueOnce(undefined)
         expect((await call('attachments/save', { account: one.id, folder: 'INBOX', uid: 7 })).body).toEqual({
@@ -2909,7 +2909,7 @@ describe('the Mac app', () => {
         status: 200,
         body: {},
       })
-      expect(mail.message).toHaveBeenCalledWith(expect.objectContaining({ id: one.id }), 'INBOX', 4)
+      expect(mail.message).toHaveBeenCalledWith(expect.objectContaining({ id: one.id }), 'INBOX', 4, { peek: false })
       expect(desktop.quickLook).toHaveBeenCalledWith('q3.pdf', content)
       await call('quicklook', { account: one.id, folder: 'INBOX', uid: 4, index: 1 })
       expect(desktop.quickLook).toHaveBeenLastCalledWith('attachment-2', Buffer.from('x'))

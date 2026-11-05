@@ -6,7 +6,7 @@ import * as cache from '../mail/cache.ts'
 import { htmlToMarkdown, markdownToHtml } from '../mail/format.ts'
 import * as log from '../log.ts'
 import { t } from '../words.ts'
-import type { Account } from './accounts.ts'
+import { listAccounts, type Account } from './accounts.ts'
 import type { Identity } from '../api/accounts.js'
 
 // An identity is a name and address an account sends from: { name, email, source: 'account' | 'google' | 'manual' }.
@@ -49,6 +49,12 @@ export function addressesOf(account: Pick<Account, 'id' | 'email'>) {
   const all = [account.email, ...typedIn(account.id).map((identity) => identity.email), ...(sendAsLists.get(account.id)?.list ?? []).map((identity) => identity.email)]
   return [...new Set(all.filter(Boolean).map((address) => address.trim().toLowerCase()))]
 }
+
+/** Every address the user sends from: the accounts' own addresses plus identities added for sending. */
+export const ownAddresses = () => [
+  ...listAccounts().map((account) => account.email),
+  ...Object.keys(settings().identities ?? {}).flatMap((accountId) => typedIn(accountId).map((identity) => identity.email)),
+]
 
 /** The name and address to send from: the identity with `address`, or the account's own when none is given. */
 export async function sender(account: Account, address?: string) {

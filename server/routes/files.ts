@@ -9,7 +9,7 @@ import * as cache from '../mail/cache.ts'
 import { fileName, mboxEntry, messagesIn } from '../mail/mailfiles.ts'
 import * as reach from '../reach.ts'
 import { saveFiles } from '../mail/save-files.ts'
-import { listedFiles } from '../mail/sources.ts'
+import { listedFiles, readMessage } from '../mail/reading.ts'
 import { language, t } from '../words.ts'
 import { attachmentAt, inert, linesOf, misfit, needsApp, type Context } from './shared.ts'
 import type { App, MessageAt } from '../api/files.js'
@@ -22,8 +22,7 @@ export function filesRoutes(app: App, { broadcast, desktop, handed }: Context) {
   // The files a message lists, with their content, for a forward to carry.
   app.get('/api/attachments', async (req, res) => {
     const { account, folder, uid } = req.query
-    const parsed = await mail.message(getAccount(account), folder, uid)
-    const files = await listedFiles(getAccount(account), parsed)
+    const files = await listedFiles(getAccount(account), await readMessage(getAccount(account), folder, uid))
     res.json(files.map((file) => ({ filename: file.filename, contentType: file.contentType, size: file.size, content: file.content.toString('base64') })))
   })
 
@@ -160,7 +159,7 @@ export function filesRoutes(app: App, { broadcast, desktop, handed }: Context) {
     const desk = needsApp(desktop, 'chooseFolder', t('Saving all attachments at once is only in the app.'))
     const { account, folder, uid } = req.body
     // The files the reader lists, not inline HTML images or an invitation's or report's own parts.
-    const attachments = await listedFiles(getAccount(account), await mail.message(getAccount(account), folder, uid))
+    const attachments = await listedFiles(getAccount(account), await readMessage(getAccount(account), folder, uid))
     if (!attachments.length) return res.status(404).json({ error: t('This message has no attachments.') })
     const into = await desk.chooseFolder(t('Save All Attachments'))
     if (!into) return res.json({ files: [] })

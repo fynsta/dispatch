@@ -1,8 +1,8 @@
 // Helpers shared by several route files and index.ts: accounts as the UI sees them, refusals, streamed answers.
 import { getAccount } from '../accounts/accounts.ts'
 import { pgpInfo, smimeInfo } from '../trust/own-keys.ts'
-import * as mail from '../mail/mail.ts'
-import { attachmentName, restOf, sourceOf } from '../mail/sources.ts'
+import { restOf, sourceOf } from '../mail/sources.ts'
+import { attachmentName, readMessage } from '../mail/reading.ts'
 import { refusal } from '../refusal.ts'
 import { t } from '../words.ts'
 import type { MailAccount } from '../mail/imap.ts'
@@ -68,7 +68,7 @@ export function needsApp<K extends keyof Abilities>(desktop: Abilities | undefin
 
 /** A message's attachment by its index, with the file name it saves under; refuses with a 404 when there is none. */
 export async function attachmentAt({ account, folder, uid, index }: { account: string; folder: string; uid: number | string; index: number | string }) {
-  const attachment = (await mail.message(getAccount(account), folder, uid)).attachments[Number(index)]
+  const attachment = (await readMessage(getAccount(account), folder, uid)).attachments[Number(index)]
   if (!attachment) throw refusal(404, t('No such attachment.'))
   return { attachment, name: attachmentName(attachment, Number(index)) }
 }

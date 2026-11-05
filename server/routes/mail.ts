@@ -11,7 +11,8 @@ import * as mute from '../mail/mute.ts'
 import * as outbox from '../mail/outbox.ts'
 import * as schedule from '../mail/schedule.ts'
 import * as smtp from '../mail/send.ts'
-import { all as allSources, BOOKED, FEEDS, ownAddresses, restOf, roleView, sourceOf } from '../mail/sources.ts'
+import { all as allSources, FEEDS, restOf, roleView, sourceOf, type Source } from '../mail/sources.ts'
+import { BOOKED, readMessage } from '../mail/reading.ts'
 import { askedBy, receiptFor } from '../mail/receipts.ts'
 import { inboxOf } from '../mail/splits.ts'
 import * as sync from '../mail/sync.ts'
@@ -22,8 +23,6 @@ import { refusal } from '../refusal.ts'
 import { writtenTo } from '../mail/written.ts'
 import { byFolder, misfit, withRest, type Context } from './shared.ts'
 import type { App, Booked, Summary, View } from '../api/mail.js'
-
-export type Source = ReturnType<typeof sourceOf>
 
 /** Routes for mail: folders, the mailbox's own settings, lists, reading, and message actions (flags, moves, labels, mute). */
 export function mailRoutes(app: App, { broadcast, withSplitMail, withTaskMail, withdrawRead }: Context) {
@@ -219,11 +218,11 @@ export function mailRoutes(app: App, { broadcast, withSplitMail, withTaskMail, w
   app.post('/api/receipt', async (req, res) => {
     const { accountId, folder, uid, send, automatically = false } = req.body
     const account = getAccount(accountId)
-    const parsed = await mail.message(account, folder, uid, { peek: true })
+    const parsed = await readMessage(account, folder, uid, { peek: true })
     const asked = askedBy(parsed)
     if (!asked) return res.status(400).json({ error: t('This message asks for no read receipt.') })
     if (send) {
-      const own = new Set(ownAddresses().map((a) => a.toLowerCase()))
+      const own = new Set(identities.ownAddresses().map((a) => a.toLowerCase()))
       const to = [parsed.to, parsed.cc].flat().flatMap((a) => a?.value ?? []).find((p) => own.has(p.address?.toLowerCase() ?? ''))?.address?.toLowerCase()
       const from = await identities.sender(account, to).catch(() => ({ name: account.name, address: account.email }))
       const raw = await receiptFor(parsed, from, { automatically })

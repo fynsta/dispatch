@@ -6,6 +6,7 @@ import { draftOfHtml, quoteOf } from '../mail/format.ts'
 import * as kept from '../mail/kept.ts'
 import * as log from '../log.ts'
 import * as mail from '../mail/mail.ts'
+import { readMessage } from '../mail/reading.ts'
 import * as outbox from '../mail/outbox.ts'
 import { upload } from '../mail/cloudfiles.ts'
 import { closedTo, documentName } from '../mail/doclinks.ts'
@@ -45,7 +46,7 @@ export function composeRoutes(app: App, { broadcast, held }: Context) {
   // A saved draft, to continue writing it.
   app.get('/api/draft', async (req, res) => {
     const { account, folder, uid } = req.query
-    const parsed = await mail.message(getAccount(account), folder, uid)
+    const parsed = await readMessage(getAccount(account), folder, uid)
     // The UID belongs to the copy of the folder at that time; in a recreated folder it is another message's.
     const uidvalidity = cache.folder(account, folder)?.uidvalidity
     // Formats an address as typed: Carla <carla@example.com>, quoting the name only when needed ("Weber, Jonas").

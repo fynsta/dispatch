@@ -9,7 +9,7 @@ import { saveAnswer } from './answers.ts'
 import { setSecret } from '../secrets.ts'
 import { updateSettings } from '../settings.ts'
 import * as calendars from './calendars.ts'
-import { invitationOf, inviteOf, meetingAsk, meetingIn } from '../mail/sources.ts'
+import { invitationOf, inviteOf, meetingAsk, meetingIn } from '../mail/invitations.ts'
 
 // What Exchange says of a message, by its Message-ID (meetingmail.js); null where it can't say.
 const exchange = vi.hoisted(() => ({ meetings: {} }))

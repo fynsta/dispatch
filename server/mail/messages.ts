@@ -393,12 +393,16 @@ async function alternatives(source: Buffer) {
 
 /**
  * The result of `fromServer()`, or, while the server can't be reached, `fromKept(bytes)` applied to the cached source if
- * there is one; the server isn't tried while it is known to be down.
+ * there is one. The server isn't tried while it is known to be down, nor for a placeholder UID (a negative one, of a
+ * message moved offline), which it doesn't know yet.
  */
 async function orKept<T>(account: MailAccount, path: string, uid: number | string, fromKept: (bytes: Buffer) => T | Promise<T>, fromServer: () => Promise<T>): Promise<T> {
   const kept = () => cache.keptSource(account.id, path, Number(uid))
-  const known = reach.isDown(account.id) && kept()
-  if (known) return fromKept(known)
+  if (Number(uid) < 0 || reach.isDown(account.id)) {
+    const known = kept()
+    if (known) return fromKept(known)
+    throw Object.assign(new Error(t('{account} can’t be reached.', { account: account.email })), { code: 'ENOTFOUND' })
+  }
   try {
     return await fromServer()
   } catch (error) {

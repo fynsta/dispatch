@@ -12,10 +12,11 @@ import { keyOf, timesFor } from '../calendar/proposals.ts'
 import { showCalendars } from '../accounts/allowed.ts'
 import * as log from '../log.ts'
 import { calendarOn } from '../settings.ts'
-import * as mail from '../mail/mail.ts'
 import { moveMail } from '../mail/moving.ts'
 import * as smtp from '../mail/send.ts'
-import { callingOff, inviteOf, meetingIn, meetingOfMail } from '../mail/sources.ts'
+import { callingOff } from '../mail/sources.ts'
+import { inviteOf, meetingIn, meetingOfMail } from '../mail/invitations.ts'
+import { readMessage } from '../mail/reading.ts'
 import * as tasks from '../tasks/tasks.ts'
 import { t } from '../words.ts'
 import { writtenTo } from '../mail/written.ts'
@@ -34,7 +35,7 @@ export function calendarRoutes(app: App, { broadcast, openExternal }: Context) {
   app.post('/api/rsvp', async (req, res) => {
     const { accountId, folder, uid, answer, tell = true } = req.body
     const account = getAccount(accountId)
-    const parsed = await mail.message(account, folder, uid)
+    const parsed = await readMessage(account, folder, uid)
     const ics = inviteText(parsed.attachments)
     const invite = await meetingOfMail(account, parsed)
     const organizer = invite?.organizer
@@ -66,7 +67,7 @@ export function calendarRoutes(app: App, { broadcast, openExternal }: Context) {
     const { accountId, folder, uid, start, end, comment = '' } = req.body
     if (!isTime(start) || !isTime(end) || Date.parse(end) <= Date.parse(start) || typeof comment !== 'string') throw misfit()
     const account = getAccount(accountId)
-    const parsed = await mail.message(account, folder, uid)
+    const parsed = await readMessage(account, folder, uid)
     const ics = inviteText(parsed.attachments)
     const invite = ics ? inviteOf(account, parsed) : null
     if (!ics || invite?.method !== 'REQUEST' || !invite.organizer?.address || invite.cancelled) return res.status(400).json({ error: t('There is no invitation to answer here.') })
@@ -103,7 +104,7 @@ export function calendarRoutes(app: App, { broadcast, openExternal }: Context) {
   app.post('/api/proposal', async (req, res) => {
     const { accountId, folder, uid, move } = req.body
     const account = getAccount(accountId)
-    const parsed = await mail.message(account, folder, uid)
+    const parsed = await readMessage(account, folder, uid)
     const ics = inviteText(parsed.attachments)
     const proposal = ics ? inviteOf(account, parsed) : null
     if (!ics || proposal?.method !== 'COUNTER' || !proposal.proposer) return res.status(400).json({ error: t('There is no proposal to answer here.') })

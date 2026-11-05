@@ -15,7 +15,8 @@ import * as mail from './mail.ts'
 import * as reach from '../reach.ts'
 import * as calendars from '../calendar/calendars.ts'
 import { parse } from './messages.ts'
-import { filesOf, gmailAddsUntil, restOf, sourceOf } from './sources.ts'
+import { restOf, sourceOf } from './sources.ts'
+import { filesOf, gmailAddsUntil, readMessage } from './reading.ts'
 import * as sync from './sync.ts'
 
 vi.mock('imapflow', () => import('../../test/fake-imap.ts'))
@@ -62,14 +63,12 @@ describe('a message in another language', () => {
 })
 
 describe('a booking Gmail may still put in the calendar', () => {
-  it('says so for a few minutes after a Google account’s mail comes, and fetches its calendars more often until then', () => {
-    const hurry = vi.spyOn(calendars, 'hurry').mockImplementation(() => {})
+  it('says so for a few minutes after a Google account’s mail comes', () => {
     const makes = vi.spyOn(calendars, 'gmailMakesEvents').mockReturnValue(true)
     const google = { id: 'g1', kind: 'google' }
     const came = new Date(Date.now() - 2 * 60_000)
     const until = new Date(came.getTime() + 10 * 60_000).toISOString()
     expect(gmailAddsUntil(google, came, [{ name: 'Bellavista' }])).toBe(until)
-    expect(hurry).toHaveBeenCalledWith('g1', Date.parse(until))
     // Not once it has its event, nor for older mail, nor where nobody but the user puts bookings in the calendar.
     expect(gmailAddsUntil(google, came, [{ name: 'Bellavista', event: {} }])).toBeNull()
     expect(gmailAddsUntil(google, new Date(Date.now() - 11 * 60_000), [{ name: 'Bellavista' }])).toBeNull()
@@ -78,8 +77,6 @@ describe('a booking Gmail may still put in the calendar', () => {
     makes.mockReturnValue(false)
     expect(gmailAddsUntil(google, came, [{ name: 'Bellavista' }])).toBeNull()
     expect(makes).toHaveBeenLastCalledWith('g1')
-    expect(hurry).toHaveBeenCalledTimes(1)
-    hurry.mockRestore()
     makes.mockRestore()
   })
 })
@@ -183,6 +180,15 @@ describe('recent mail with attachments, offline', () => {
     } finally {
       reach.reset()
     }
+  })
+
+  it('opens in full from the copy while a move made offline waits, for the reader and for what answers or forwards it', async () => {
+    host.add('INBOX', { source: ticket('Ticket') })
+    await synced()
+    // The server is back, but the move hasn't reached it: the message is in Archive under a placeholder UID.
+    cache.copy(account.id, 'INBOX', 'Archive', [{ from: 1, to: -7 }])
+    expect(await sourceOf(account.id).message('Archive', -7, { peek: true })).toMatchObject({ subject: 'Ticket', offline: true, attachments: [{ filename: 'ticket.pdf' }] })
+    expect((await readMessage(account, 'Archive', -7, { peek: true })).attachments[0].content.toString()).toBe('%PDF-1.4 ticket')
   })
 
   it('isn’t kept where Settings → Advanced keeps none', async () => {

@@ -41,7 +41,10 @@ name, as `'PATCH /api/tasks/:id'`, is written the same in all three: grep for it
 Server and UI have a folder per area, under `server/` and `ui/src/`:
 
 - `mail/`: IMAP, sending, sync, search, the outbox, later, filters, splits, templates, unread counts; in the UI the list, the reader,
-  the sidebar and toolbar. `moving.ts` is the one way mail moves, whoever moves it, and what follows a move (a snooze
+  the sidebar and toolbar. `sources.ts` is where messages come from, each account and the feeds (a `Source`);
+  `reading.ts` reads a message in full (`readMessage`, which every route that reads one goes through, from the copy
+  while its server can't be reached) and finds what the reader shows besides what it says (`enrich`), and
+  `invitations.ts` the invitation or meeting a message is about. `moving.ts` is the one way mail moves, whoever moves it, and what follows a move (a snooze
   ending, a notification taken back) is registered there by the module it is about (`onMoved`). `sending.ts` is what every
   way of sending shares (what a failed send means, the notice of a sent one, `afterSent`), `outgoing.ts` saves drafts
   and sends now, and `schedule.ts` sends later; `written.ts` is whom the user has written to. The window shows the bookings mail carries (below) as flight stubs (`ui/src/mail/Flights.tsx`)
