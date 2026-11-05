@@ -1290,7 +1290,7 @@ describe('on Windows and Linux', () => {
     expect(popover.options).toMatchObject({ width: 380, height: 440, frame: false, skipTaskbar: true, alwaysOnTop: true, show: false })
     expect(popover.options.webPreferences).toEqual({ sandbox: true, contextIsolation: true })
     expect(popover.loadURL).toHaveBeenCalledWith('http://127.0.0.1:5555/?token=t&menubar=1')
-    expect(popover.setPosition).toHaveBeenCalledWith(1212 - 190, 29)
+    expect(popover.setBounds).toHaveBeenCalledWith({ x: 1212 - 190, y: 29, width: 380, height: 440 })
     expect(popover.visible).toBe(true)
     // Clicked again, or away, it goes; the same window comes back.
     fake.tray.handlers.click()

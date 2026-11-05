@@ -122,7 +122,7 @@ vi.mock('electron', () => {
       this.focus = vi.fn()
       this.previewFile = vi.fn()
       this.setOverlayIcon = vi.fn()
-      this.setPosition = vi.fn()
+      this.setBounds = vi.fn()
       fake.windows.push(this)
     }
   }
