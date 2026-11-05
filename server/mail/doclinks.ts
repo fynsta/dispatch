@@ -5,7 +5,7 @@
  * can see, the link stays as pasted. The same permission gives who may open a document, so sending a link to people
  * who can't open it can ask first.
  */
-import { FILES_SCOPE } from '../accounts/graph.ts'
+import { FILES_SCOPE, GRAPH } from '../accounts/graph.ts'
 import * as log from '../log.ts'
 import { domainOf } from './addresses.ts'
 import { accessToken, GOOGLE_DRIVE_SCOPE, hasScope } from '../accounts/oauth.ts'
@@ -55,7 +55,7 @@ async function nameAs(account: Account, document: Document, link: string) {
   }
   // Microsoft refuses to issue a token for a scope the account hasn't granted.
   const token = await accessToken(account, FILES_SCOPE).catch(() => null)
-  return token && ask(`https://graph.microsoft.com/v1.0/shares/${shareId(link)}/driveItem?$select=name`, token)
+  return token && ask(`${GRAPH}shares/${shareId(link)}/driveItem?$select=name`, token)
 }
 
 /**
@@ -108,7 +108,7 @@ async function openersAs(account: Account, document: Document, link: string): Pr
   const token = await accessToken(account, FILES_SCOPE).catch(() => null)
   if (!token) return null
   const get = async (path: string) => {
-    const response = await fetch(`https://graph.microsoft.com/v1.0/${path}`, { headers: { authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(TIMEOUT) })
+    const response = await fetch(`${GRAPH}${path}`, { headers: { authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(TIMEOUT) })
     return response.ok ? response.json() : null
   }
   const item = await get(`shares/${shareId(link)}/driveItem?$select=id,name,parentReference`)

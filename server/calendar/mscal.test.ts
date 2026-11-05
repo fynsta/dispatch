@@ -14,7 +14,7 @@ const mscal = await import('./mscal.ts')
 const { fold } = await import('./ical.ts')
 const { CALENDAR_SCOPE } = await import('../accounts/graph.ts')
 const { unreachable } = await import('../reach.ts')
-const { useGraph } = await import('../accounts/apis.ts')
+const { useGraph } = await import('../accounts/graph.ts')
 
 // Graph as the tests have it: the calendars, and each one's occurrences in two pages, then a delta link that lists what
 // `changes` says came since it; a link in `gone` is one Graph no longer knows.

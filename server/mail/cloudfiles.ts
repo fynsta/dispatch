@@ -7,7 +7,7 @@
 import { graphToken, needsAccess } from '../accounts/apis.ts'
 import { domainOf, organisationOf } from './addresses.ts'
 import { isPersonalMicrosoft } from '../accounts/discover.ts'
-import { UPLOAD_SCOPE } from '../accounts/graph.ts'
+import { GRAPH, UPLOAD_SCOPE } from '../accounts/graph.ts'
 import * as log from '../log.ts'
 import { accessToken, GOOGLE_UPLOAD_SCOPE, hasScope } from '../accounts/oauth.ts'
 import { refusal } from '../refusal.ts'
@@ -17,7 +17,6 @@ import type { Shared } from '../api/compose.js'
 
 const FOLDER = 'Dispatch'
 const DRIVE = 'https://www.googleapis.com/drive/v3/'
-const GRAPH = 'https://graph.microsoft.com/v1.0/'
 // OneDrive upload sessions take chunks that are a multiple of 320 KiB, at most 60 MiB.
 export const PIECE = 320 * 1024 * 32
 

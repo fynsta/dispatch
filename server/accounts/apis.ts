@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import type { Account } from './accounts.ts'
-import { graphUser, MAILBOX_SCOPES, notConsented, SHARED_READ_SCOPE } from './graph.ts'
+import { betaOf, GRAPH, graphUser, MAILBOX_SCOPES, notConsented, SHARED_READ_SCOPE } from './graph.ts'
 import { OUTLOOK_ROLES } from '../mail/foldernames.ts'
 import { accessToken, GMAIL_SETTINGS_SCOPE, hasScope } from './oauth.ts'
 import { notReached } from '../reach.ts'
@@ -10,15 +10,6 @@ import { phrase, t } from '../words.ts'
 // Gmail labels and send-as addresses, and Gmail sending (over HTTPS rather than SMTP).
 const GMAIL = 'https://gmail.googleapis.com/gmail/v1/users/me/'
 const TIMEOUT = 30_000
-
-/** Microsoft Graph's v1.0 API, which a path given to askGraph is asked of. */
-export let GRAPH = 'https://graph.microsoft.com/v1.0/'
-
-/** Points Graph, its v1.0 API at `url` (ending in /) and its beta beside it, at a stand-in server (tests and demos). */
-export const useGraph = (url: string) => (GRAPH = url)
-
-/** The URL of `path` in Graph's beta API, which has what v1.0 lacks. */
-export const betaOf = (path: string) => `${GRAPH.replace(/v1\.0\/$/, '')}beta/${path}`
 
 /**
  * An error for something the provider hasn't allowed the account; the UI offers to sign in again for `permission`

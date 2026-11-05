@@ -1,5 +1,14 @@
 import { t } from '../words.ts'
 
+/** Microsoft Graph's v1.0 API, which a path given to askGraph is asked of. */
+export let GRAPH = 'https://graph.microsoft.com/v1.0/'
+
+/** Points Graph, its v1.0 API at `url` (ending in /) and its beta beside it, at a stand-in server (tests and demos). */
+export const useGraph = (url: string) => (GRAPH = url)
+
+/** The URL of `path` in Graph's beta API, which has what v1.0 lacks. */
+export const betaOf = (path: string) => `${GRAPH.replace(/v1\.0\/$/, '')}beta/${path}`
+
 // Microsoft accounts send through Graph, which works without SMTP AUTH enabled on the mailbox (unlike SMTP).
 export const GRAPH_SEND_SCOPE = 'https://graph.microsoft.com/Mail.Send'
 // The auto-reply and inbox rules. Rules reference folders by Graph ID, which only reading the folders provides.
@@ -55,7 +64,7 @@ export const graphUser = (address: string) => `users/${encodeURIComponent(addres
  */
 export async function sendMime(token: string, raw: Buffer, shared?: string) {
   const from = shared ? graphUser(shared) : 'me'
-  const response = await fetch(`https://graph.microsoft.com/v1.0/${from}/sendMail`, {
+  const response = await fetch(`${GRAPH}${from}/sendMail`, {
     method: 'POST',
     headers: { authorization: `Bearer ${token}`, 'content-type': 'text/plain' },
     body: raw.toString('base64'),
