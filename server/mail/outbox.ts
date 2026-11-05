@@ -1,7 +1,7 @@
 import { randomInt, randomUUID } from 'node:crypto'
 import { getAccount, listAccounts, type Account } from '../accounts/accounts.ts'
 import * as cache from './cache.ts'
-import { data, inTransaction } from './cacheDb.ts'
+import { data, database, inTransaction } from './cacheDb.ts'
 import { onForget } from '../forget.ts'
 import { holdFolders, type AccountFolder, type Tree } from './folders.ts'
 import { logOut } from './imap.ts'
@@ -453,9 +453,9 @@ function putBackInCopy(action: Action) {
   return back
 }
 
-/** Drops the queued actions of a removed account. */
+/** Drops the queued actions of a removed account; with the copy closed there are none to drop, as for the copy itself. */
 export function forget(accountId: string) {
-  if (!waits(accountId)) return
+  if (!database() || !waits(accountId)) return
   waiting.forget(accountId)
   changed()
 }
