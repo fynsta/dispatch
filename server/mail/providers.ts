@@ -1,0 +1,80 @@
+import type { Audience } from '../api/mail.js'
+import type { Account } from '../accounts/accounts.ts'
+
+/** Largest message the Gmail API takes (also Exchange Online's default), measured as encoded for sending. */
+export const PROVIDER_LARGEST = 35 * 1024 * 1024
+
+/*
+ * What sets one kind of mail account apart from another: Gmail, Microsoft (a shared mailbox of it apart), or any other
+ * IMAP host. `providerOf` chooses it once for an account; a module that works differently by provider keeps its ways in
+ * a table keyed by what the provider says (`sends`, `keeper.where`), as calendar/sources.ts does for calendars.
+ */
+export type MailProvider = {
+  /** How Dispatch names the host to the user; null names it by its server's address. */
+  host: string | null
+  /**
+   * Gmail's labels in place of folders: every message is in All Mail and under any number of labels, Done takes a
+   * label off, labels have colours, and its IMAP has message and thread IDs of its own.
+   */
+  labels: boolean
+  /** The role of the folder that holds mail of `role`: All Mail where there are labels, else that role's own. */
+  keptIn: (role: 'sent' | 'archive' | 'drafts') => string
+  /** Whether the copy keeps the folder with `role`; under labels, only those a message can't also be elsewhere. */
+  syncs: (role: string | null) => boolean
+  /** How mail goes out: through Gmail's API, Graph (`shared`, a shared mailbox's), or SMTP. The APIs file the Sent copy themselves. */
+  sends: 'gmail' | 'graph' | 'shared' | 'smtp'
+  /** The largest message, as sent, it takes; null where its server says (SMTP's SIZE). */
+  largest: number | null
+  /**
+   * Who keeps the auto-reply and filters: the provider itself, with whom an auto-reply may answer and whether a filter
+   * can star; a Sieve script where the server takes one; or Dispatch, as for a Microsoft shared mailbox, whose rules
+   * only an admin may change.
+   */
+  keeper: { where: 'google' | 'microsoft'; audiences: Audience[]; stars: boolean } | 'sieve' | 'dispatch'
+  /** Gmail puts what mail books in the calendar itself, a few minutes after it comes. */
+  addsBookings: boolean
+  /** Exchange knows which meeting a mail is about by the mail's Message-ID, though it carries no invitation. */
+  meetingsByMail: boolean
+}
+
+// The folders the copy keeps on Gmail, where labels appear as folders and All Mail holds everything.
+const GMAIL_SYNCED = ['inbox', 'all', 'sent', 'drafts', 'spam', 'trash', 'snoozed']
+
+const imap: MailProvider = {
+  host: null,
+  labels: false,
+  keptIn: (role) => role,
+  syncs: (role) => role !== 'starred',
+  sends: 'smtp',
+  largest: null,
+  keeper: 'sieve',
+  addsBookings: false,
+  meetingsByMail: false,
+}
+
+const google: MailProvider = {
+  ...imap,
+  host: 'Gmail',
+  labels: true,
+  keptIn: () => 'all',
+  syncs: (role) => GMAIL_SYNCED.includes(role as string),
+  sends: 'gmail',
+  largest: PROVIDER_LARGEST,
+  keeper: { where: 'google', audiences: ['all', 'contacts', 'organisation'], stars: true },
+  addsBookings: true,
+}
+
+const microsoft: MailProvider = {
+  ...imap,
+  host: 'Outlook',
+  sends: 'graph',
+  largest: PROVIDER_LARGEST,
+  keeper: { where: 'microsoft', audiences: ['all', 'contacts', 'organisation'], stars: false },
+  meetingsByMail: true,
+}
+
+const shared: MailProvider = { ...microsoft, sends: 'shared', keeper: 'dispatch' }
+
+/** The provider of an account's mail. */
+export const providerOf = (account: Pick<Account, 'kind' | 'via'>): MailProvider =>
+  account.kind === 'google' ? google : account.kind === 'microsoft' ? (account.via ? shared : microsoft) : imap

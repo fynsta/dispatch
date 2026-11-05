@@ -5,6 +5,7 @@ import { readData, writeData } from '../files.ts'
 import { onForget } from '../forget.ts'
 import { holdFolders, type AccountFolder, type Tree } from './folders.ts'
 import { logOut } from './imap.ts'
+import { providerOf } from './providers.ts'
 import * as gmailCopy from './gmail-copy.ts'
 import * as junkReport from './junkreport.ts'
 import * as log from '../log.ts'
@@ -262,7 +263,7 @@ export async function restore(account: Account, move: Moved, { wake = false } = 
     }
   }
   // On Gmail, mail archived to All Mail is still there once it has its label back.
-  const keepThere = account.kind === 'google' && resolved.from === (await mail.folderFor(account, 'all'))
+  const keepThere = providerOf(account).labels && resolved.from === (await mail.folderFor(account, 'all'))
   const back = resolved.messages.map((m) => ({ ...m, stand: standIn() }))
   const uids = (back.map((m) => m.uid).filter(Boolean) as number[])
   const subjects = subjectsOf(account, resolved.from, uids)

@@ -9,6 +9,7 @@ import { checked, enrich, fromCopy, messageOf, readMessage } from './reading.ts'
 import { learnOrganizer, meetingOfMail } from './invitations.ts'
 import * as mail from './mail.ts'
 import * as outbox from './outbox.ts'
+import { providerOf } from './providers.ts'
 import { roleSearch } from './foldernames.ts'
 import { serversOnly, tokens } from './query.ts'
 import * as sync from './sync.ts'
@@ -179,7 +180,7 @@ const feedSource = {
  * left as written those terms would match nothing. Only the newest of them (SPLIT_MOST).
  */
 async function onServer(account: MailAccount, split?: Split | null) {
-  const labels = account.kind === 'google'
+  const { labels } = providerOf(account)
   if (!split?.queries.some((q) => serversOnly(q, { labels }))) return split
   const queries = await Promise.all(
     split.queries.map(async (q) => {
@@ -225,7 +226,7 @@ async function find(account: MailAccount, path: string, q: string, deep?: boolea
   const server = () => mail.searchPage(account, path, q, at, own, most)
   if (
     !cache.folder(account.id, 'INBOX')?.complete ||
-    serversOnly(q, { labels: account.kind === 'google' }) ||
+    serversOnly(q, providerOf(account)) ||
     (!deep && String(at ?? '').startsWith('imap:'))
   )
     return server()

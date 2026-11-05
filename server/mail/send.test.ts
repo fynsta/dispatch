@@ -21,7 +21,8 @@ vi.mock('./mail.ts', async (importOriginal) => ({ ...(await importOriginal()), s
 vi.mock('../accounts/oauth.ts', () => ({ accessToken }))
 vi.mock('../accounts/graph.ts', async (importOriginal) => ({ ...(await importOriginal()), sendMime }))
 
-import { compose, deliver, largest, PROVIDER_LARGEST, send, verify } from './send.ts'
+import { compose, deliver, largest, send, verify } from './send.ts'
+import { PROVIDER_LARGEST } from './providers.ts'
 
 const draft = (fields = {}) => ({ to: 'Anna <anna@example.com>', cc: '', bcc: '', subject: 'Hello', text: 'Hi Anna', attachments: [], ...fields })
 

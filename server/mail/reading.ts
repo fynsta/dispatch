@@ -25,6 +25,7 @@ import { ownOf } from './own.ts'
 import { fileName } from './mailfiles.ts'
 import * as mail from './mail.ts'
 import * as outbox from './outbox.ts'
+import { providerOf } from './providers.ts'
 import { deceptiveLinks, hintsOf, validatedMark } from '../trust/phishing.ts'
 import { listedLinks } from '../trust/reputation.ts'
 import { standingWarnings } from '../trust/warnings.ts'
@@ -123,7 +124,7 @@ export const BOOKED = ['flights', 'hotels', ...(Object.keys(READERS) as (keyof t
  */
 export function gmailAddsUntil(account: MailAccount, date: string | Date | undefined, bookings: { event?: unknown }[]) {
   const until = new Date(date ?? NaN).getTime() + GMAIL_ADDS
-  if (account.kind !== 'google' || !(until > Date.now()) || !bookings.some((b) => !b.event)) return null
+  if (!providerOf(account).addsBookings || !(until > Date.now()) || !bookings.some((b) => !b.event)) return null
   // If Gmail has created no events, "Events from Gmail" is off in Google Calendar or the mail books nothing Gmail reads.
   if (!calendars.gmailMakesEvents(account.id)) return null
   return new Date(until).toISOString()

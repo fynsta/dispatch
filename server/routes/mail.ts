@@ -13,6 +13,7 @@ import * as schedule from '../mail/schedule.ts'
 import * as smtp from '../mail/send.ts'
 import { all as allSources, FEEDS, restOf, roleView, sourceOf, type Source } from '../mail/sources.ts'
 import { BOOKED, readMessage } from '../mail/reading.ts'
+import { providerOf } from '../mail/providers.ts'
 import { askedBy, receiptFor } from '../mail/receipts.ts'
 import { inboxOf } from '../mail/splits.ts'
 import * as sync from '../mail/sync.ts'
@@ -42,7 +43,7 @@ export function mailRoutes(app: App, { broadcast, withSplitMail, withTaskMail, w
   app.post('/api/folders/color', async (req, res) => {
     const account = getAccount(req.body.accountId)
     const color = mailbox.folderColor(req.body.color ?? null)
-    if (account.kind === 'google') outbox.color(account, req.body.path, color)
+    if (providerOf(account).labels) outbox.color(account, req.body.path, color)
     else {
       await mailbox.setFolderColor(account, req.body.path, color)
       broadcast({ type: 'folders', accountId: account.id })

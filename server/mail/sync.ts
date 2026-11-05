@@ -3,6 +3,7 @@ import { settings } from '../settings.ts'
 import * as cache from './cache.ts'
 import { onForget, onSignedInAgain } from '../forget.ts'
 import { logOut } from './imap.ts'
+import { providerOf } from './providers.ts'
 import * as log from '../log.ts'
 import * as mail from './mail.ts'
 import * as outbox from './outbox.ts'
@@ -40,8 +41,6 @@ const ALL_FLAGS_EVERY = 24 * 3600_000 // how often the flags of all messages are
 const EVERY = 5 * 60_000
 // Without CONDSTORE, STATUS can't report changed flags, so those folders sync at least this often regardless.
 const FLAGS_EVERY = 60 * 60_000
-// The folders cached on Gmail, where labels appear as folders and All Mail holds everything.
-const GMAIL = ['inbox', 'all', 'sent', 'drafts', 'spam', 'trash', 'snoozed']
 // The order folders sync in the first time, most visible first.
 const FIRST_ROLES = ['inbox', 'sent', 'archive', 'all', 'drafts', 'snoozed']
 
@@ -115,7 +114,7 @@ onSignedInAgain(stop)
 export async function everything(account: Account) {
   if (!onChange) return
   try {
-    const list = (await mail.folders(account)).filter((f) => (account.kind === 'google' ? GMAIL.includes(f.role as string) : f.role !== 'starred'))
+    const list = (await mail.folders(account)).filter((f) => providerOf(account).syncs(f.role))
     const rank = (f: { role: string | null }) => (FIRST_ROLES.includes(f.role as string) ? FIRST_ROLES.indexOf(f.role as string) : FIRST_ROLES.length)
     await Promise.all(list.toSorted((a, b) => rank(a) - rank(b)).map((f) => soon(account, f.path)))
   } catch (error) {
@@ -499,7 +498,7 @@ const allFlagsDue = (state: State | null) => !state?.flagsChecked || Date.parse(
  */
 async function changedFlags(account: Account, client: ImapFlow, path: string, state: State, modseq: string | null, uids: number[], live: () => void, touched: Watch) {
   if (!uids.length) return { flags: 0, all: false }
-  const query = { uid: true, flags: true, labels: account.kind === 'google' }
+  const query = { uid: true, flags: true, labels: providerOf(account).labels }
   let fetched: Fetched[]
   let all = false
   if (modseq && state.modseq && client.enabled.has('CONDSTORE')) {

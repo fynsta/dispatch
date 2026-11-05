@@ -19,6 +19,7 @@ import { coverNote, protect } from '../trust/protect.ts'
 import { sendRefused } from '../accounts/shared.ts'
 import * as smime from '../trust/smime.ts'
 import { phrase, t } from '../words.ts'
+import { providerOf, type MailProvider } from './providers.ts'
 import type { MailAccount } from './imap.ts'
 import type { Draft } from '../api/compose.js'
 import type { Server } from '../api/accounts.js'
@@ -44,8 +45,6 @@ function reaching(account: MailAccount) {
 
 const transport = (account: MailAccount, auth: { user: string; pass: string }) => nodemailer.createTransport({ ...reaching(account), auth })
 
-/** Largest message the Gmail API takes (also Exchange Online's default), measured as encoded for sending. */
-export const PROVIDER_LARGEST = 35 * 1024 * 1024
 const KEPT_LARGEST = 24 * 60 * 60_000
 const largestKnown: Map<string, { largest: number | null; at: number }> = new Map() // account id → { largest, at }
 
@@ -55,7 +54,8 @@ const largestKnown: Map<string, { largest: number | null; at: number }> = new Ma
  * unreachable.
  */
 export async function largest(account: MailAccount): Promise<number | null> {
-  if (account.kind === 'google' || account.kind === 'microsoft') return PROVIDER_LARGEST
+  const known = providerOf(account).largest
+  if (known) return known
   if (!account.smtp?.host) return null
   const kept = largestKnown.get(account.id)
   if (kept && kept.at > Date.now() - KEPT_LARGEST) return kept.largest
@@ -239,7 +239,7 @@ export async function send(account: MailAccount, draft: Outgoing): Promise<Refus
   const recipients = [draft.to, draft.cc, draft.bcc].flatMap(addresses)
   if (!recipients.length) throw new Error(t('Add at least one recipient.'))
   // The Graph and Gmail APIs read the recipients, Bcc included, from the message itself.
-  const apis = account.kind === 'microsoft' || account.kind === 'google'
+  const apis = providerOf(account).sends !== 'smtp'
   // Bounces go to the From address (the SMTP envelope sender).
   const { address } = await sender(account, draft.from)
   const hidden = draft.encrypt ? addresses(draft.bcc) : []
@@ -273,40 +273,50 @@ export async function send(account: MailAccount, draft: Outgoing): Promise<Refus
  * file the Sent copy themselves), others over SMTP, saving the copy to Sent unless `toSent` is false; the saved copy
  * shows `bcc`, like the APIs' copies. Like `send`, resolves to the error that kept the copy from Sent.
  */
-export async function deliver(account: MailAccount, raw: Buffer,{ from, recipients, inReplyTo, toSent = true, bcc }: { from: string; recipients: string[]; inReplyTo?: string; toSent?: boolean; bcc?: string }): Promise<Refused | void> {
-  if (account.kind === 'microsoft' && account.via) {
-    // A shared mailbox sends as itself through the account it was added through, and keeps the copy in its own Sent Items.
-    const token = await graphToken(account, SHARED_SEND_SCOPE, () => needsAccess('microsoft', `Microsoft hasn’t allowed Dispatch to send from shared mailboxes such as ${account.email}.`, 'shared'))
-    try {
-      await sendMime(token, raw, account.email)
-      sendRefused(account, false)
-      return log.info('send: sent', { account: account.id, via: 'graph', shared: true, recipients: recipients.length })
-    } catch (error) {
-      if ((error as { code?: string }).code !== 'ErrorSendAsDenied') throw error
-    }
-    // Without Send As permission, Send on Behalf is used: the message is sent from the member's own mailbox with the shared
-    // address as From, which Exchange sends with the member as Sender, keeping the copy in the member's Sent Items.
-    // Sending from another mailbox needs Mail.Send.Shared this way too, and the token for the shared mailbox is the member's.
-    try {
-      await sendMime(token, raw)
-    } catch (caught) {
-      const error = (caught as Error & { code?: string })
-      if (error.code === 'ErrorSendAsDenied') sendRefused(account, true)
-      throw error.code === 'ErrorSendAsDenied' ? Object.assign(new Error(t('Your organisation hasn’t let you send from {address}, as it or on its behalf. An Exchange admin can give you Send As or Send on Behalf rights to it.', { address: account.email })), { code: error.code }) : error
-    }
-    sendRefused(account, false, { onBehalf: true })
-    return log.info('send: sent', { account: account.id, via: 'graph', shared: true, onBehalf: true, recipients: recipients.length })
-  }
-  if (account.kind === 'microsoft') {
+export const deliver = (account: MailAccount, raw: Buffer, how: Delivery): Promise<Refused | void> => delivering[providerOf(account).sends](account, raw, how)
+
+type Delivery = { from: string; recipients: string[]; inReplyTo?: string; toSent?: boolean; bcc?: string }
+
+const delivering: Record<MailProvider['sends'], (account: MailAccount, raw: Buffer, how: Delivery) => Promise<Refused | void>> = {
+  gmail: async (account, raw, { recipients, inReplyTo }) => {
+    await sendGmail(account, raw, { inReplyTo })
+    log.info('send: sent', { account: account.id, via: 'gmail', recipients: recipients.length })
+  },
+  graph: async (account, raw, { recipients }) => {
     // Refused when the organization's admin approved reading mail but not sending it.
     const token = await graphToken(account, GRAPH_SEND_SCOPE, () => needsAccess('microsoft', phrase('Microsoft hasn’t allowed Dispatch to send from this account. Its settings in Dispatch ask again.'), 'send'))
     await sendMime(token, raw)
-    return log.info('send: sent', { account: account.id, via: 'graph', recipients: recipients.length })
+    log.info('send: sent', { account: account.id, via: 'graph', recipients: recipients.length })
+  },
+  shared: sendShared,
+  smtp: sendSmtp,
+}
+
+/** A shared mailbox sends as itself through the account it was added through, and keeps the copy in its own Sent Items. */
+async function sendShared(account: MailAccount, raw: Buffer, { recipients }: Delivery) {
+  const token = await graphToken(account, SHARED_SEND_SCOPE, () => needsAccess('microsoft', `Microsoft hasn’t allowed Dispatch to send from shared mailboxes such as ${account.email}.`, 'shared'))
+  try {
+    await sendMime(token, raw, account.email)
+    sendRefused(account, false)
+    return log.info('send: sent', { account: account.id, via: 'graph', shared: true, recipients: recipients.length })
+  } catch (error) {
+    if ((error as { code?: string }).code !== 'ErrorSendAsDenied') throw error
   }
-  if (account.kind === 'google') {
-    await sendGmail(account, raw, { inReplyTo })
-    return log.info('send: sent', { account: account.id, via: 'gmail', recipients: recipients.length })
+  // Without Send As permission, Send on Behalf is used: the message is sent from the member's own mailbox with the shared
+  // address as From, which Exchange sends with the member as Sender, keeping the copy in the member's Sent Items.
+  // Sending from another mailbox needs Mail.Send.Shared this way too, and the token for the shared mailbox is the member's.
+  try {
+    await sendMime(token, raw)
+  } catch (caught) {
+    const error = (caught as Error & { code?: string })
+    if (error.code === 'ErrorSendAsDenied') sendRefused(account, true)
+    throw error.code === 'ErrorSendAsDenied' ? Object.assign(new Error(t('Your organisation hasn’t let you send from {address}, as it or on its behalf. An Exchange admin can give you Send As or Send on Behalf rights to it.', { address: account.email })), { code: error.code }) : error
   }
+  sendRefused(account, false, { onBehalf: true })
+  log.info('send: sent', { account: account.id, via: 'graph', shared: true, onBehalf: true, recipients: recipients.length })
+}
+
+async function sendSmtp(account: MailAccount, raw: Buffer, { from, recipients, toSent = true, bcc }: Delivery) {
   const { rejected = [], rejectedErrors = [] } = await transport(account, { user: account.username || account.email, pass: getSecret(account.id) }).sendMail({ envelope: { from, to: recipients }, raw })
   log.info('send: sent', { account: account.id, via: account.smtp?.host, recipients: recipients.length, refused: rejected.length })
   // Nodemailer sends as soon as the server accepts any recipient; the ones it refused did not get the message, and that is reported.

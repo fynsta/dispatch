@@ -15,6 +15,7 @@ import * as reach from '../reach.ts'
 import * as smime from '../trust/smime.ts'
 import { t } from '../words.ts'
 import { connection, inMailbox, logOut, pack, type MailAccount } from './imap.ts'
+import { providerOf } from './providers.ts'
 import type { FetchMessageObject, ImapFlow, MessageStructureObject } from 'imapflow'
 import type { Security } from '../api/trust.js'
 import type { Folder } from '../api/mail.js'
@@ -456,7 +457,7 @@ export async function* sources(account: MailAccount, path: string, uids?: number
     const lock = await client.getMailboxLock(path, { readOnly: true })
     try {
       if (!client.mailbox || !client.mailbox.exists || uids?.length === 0) return
-      yield* client.fetch(uids ? pack(uids) : '1:*', { uid: true, source: true, internalDate: true, flags: true, labels: labels && account.kind === 'google' }, { uid: Boolean(uids) })
+      yield* client.fetch(uids ? pack(uids) : '1:*', { uid: true, source: true, internalDate: true, flags: true, labels: labels && providerOf(account).labels }, { uid: Boolean(uids) })
     } finally {
       lock.release()
     }

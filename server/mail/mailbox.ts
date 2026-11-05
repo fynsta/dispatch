@@ -9,6 +9,7 @@ import { identities } from '../accounts/identities.ts'
 import * as log from '../log.ts'
 import * as mail from './mail.ts'
 import * as sieve from './sieve.ts'
+import { providerOf } from './providers.ts'
 import { t } from '../words.ts'
 import { foldKey } from './foldernames.ts'
 import type { Audience, AutoReply, AutoReplyState, Filter, Filters, FilterThen, FilterWhen, Keeper } from '../api/mail.js'
@@ -55,15 +56,14 @@ const REPLY_DAYS = 4
  * or 'dispatch' for filters on other hosts; no `autoReply` where the host has none.
  */
 export async function capabilities(account: Account): Promise<{ autoReply: ReplyCan | null; filters: FilterCan }> {
-  if (account.kind === 'google') {
-    const audiences: Audience[] = ['all', 'contacts']
-    if (organisationOf(account.email)) audiences.push('organisation')
-    return { autoReply: { where: 'google', audiences, schedule: true }, filters: { where: 'google', when: WHEN, then: THEN } }
-  }
-  // A shared mailbox's settings and rules belong to the mailbox and only an admin may change them in Microsoft, so Dispatch runs the filters itself.
-  if (account.via) return { autoReply: null, filters: { where: 'dispatch', when: WHEN, then: THEN } }
-  if (account.kind === 'microsoft') {
-    return { autoReply: { where: 'microsoft', audiences: ['all', 'contacts', 'organisation'], schedule: true }, filters: { where: 'microsoft', when: WHEN, then: ['folder', 'archive', 'read', 'trash'] } }
+  const { keeper } = providerOf(account)
+  if (keeper === 'dispatch') return { autoReply: null, filters: { where: 'dispatch', when: WHEN, then: THEN } }
+  if (keeper !== 'sieve') {
+    const { where, audiences, stars } = keeper
+    return {
+      autoReply: { where, audiences: audiences.filter((a) => a !== 'organisation' || organisationOf(account.email)), schedule: true },
+      filters: { where, when: WHEN, then: THEN.filter((t) => t !== 'star' || stars) },
+    }
   }
   const found = await sieve.available(account)
   if (!found) return { autoReply: null, filters: { where: 'dispatch', when: WHEN, then: THEN } }
@@ -668,7 +668,7 @@ export const FOLDER_COLORS = [
 
 /** The account's folder colors by path: Gmail's label colors, otherwise those set in Dispatch. */
 export async function folderColors(account: Account): Promise<Record<string, string>> {
-  if (account.kind === 'google') {
+  if (providerOf(account).labels) {
     try {
       return Object.fromEntries((await labels(account)).flatMap((l) => (l.type === 'user' && l.color?.backgroundColor ? [[l.name, l.color.backgroundColor]] : [])))
     } catch (error) {
@@ -688,7 +688,7 @@ export function folderColor(color: unknown) {
 /** Sets a folder's color (one of FOLDER_COLORS, or null for none): in Gmail for a label, otherwise in Dispatch. */
 export async function setFolderColor(account: Account, path: string, color: string | null) {
   const choice = FOLDER_COLORS.find((c) => c.color === folderColor(color))
-  if (account.kind === 'google') {
+  if (providerOf(account).labels) {
     const label = (await labels(account, { fresh: true })).find((l) => l.name === path && l.type === 'user')
     if (!label) throw new Error(t('Only labels of your own have colors in Gmail.'))
     // Gmail removes a label's color when it is sent without one.
@@ -729,7 +729,7 @@ export function pathsChanged(account: Account, moved: Moved) {
     return to ? [foldKey(account.id, to)] : []
   })
   updateSettings({
-    ...(account.kind !== 'google' && folderColors[account.id] && { folderColors: { ...folderColors, [account.id]: Object.fromEntries(colors) } }),
+    ...(!providerOf(account).labels && folderColors[account.id] && { folderColors: { ...folderColors, [account.id]: Object.fromEntries(colors) } }),
     ...((order || collapsed) && { sidebar: { ...sidebar, ...(order && { folders: { ...sidebar.folders, [account.id]: order } }), ...(collapsed && { collapsed }) } }),
   })
 }
@@ -741,7 +741,7 @@ export function pathsChanged(account: Account, moved: Moved) {
 export async function foldersChanged(account: Account, moved: Moved) {
   pathsChanged(account, moved)
   const after = pathAfter(moved)
-  if (!moved.some((m) => m.to) || account.kind !== 'password') return
+  if (!moved.some((m) => m.to) || typeof providerOf(account).keeper === 'object') return
   try {
     const { where, rules } = await filters(account)
     if (where !== 'sieve' && where !== 'dispatch') return

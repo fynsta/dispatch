@@ -72,10 +72,11 @@ describe('capabilities', () => {
     })
   })
 
-  it('offers personal Gmail no organisation to reply to alone, and Outlook no stars', async () => {
+  it('offers personal Gmail and Outlook no organisation to reply to alone, and Outlook no stars', async () => {
     const google = await mailbox.capabilities(account('google', 'me@gmail.com'))
     expect(google.autoReply.audiences).toEqual(['all', 'contacts'])
     expect((await mailbox.capabilities(account('google', 'me@company.com'))).autoReply.audiences).toEqual(['all', 'contacts', 'organisation'])
+    expect((await mailbox.capabilities(account('microsoft', 'me@outlook.com'))).autoReply.audiences).toEqual(['all', 'contacts'])
     expect((await mailbox.capabilities(account('microsoft', 'me@company.com'))).filters.then).toEqual(['folder', 'archive', 'read', 'trash'])
   })
 })
@@ -490,6 +491,14 @@ describe('folders renamed or deleted', () => {
     expect(await mailbox.folderColors(a)).toEqual({ 'Job/Projects': '#4a86e8' })
     expect(settings().sidebar.folders[a.id]).toEqual(['Job', 'Job/Projects'])
     expect(settings().sidebar.collapsed).toEqual([other.id, `${a.id}:Job`, `${other.id}:Work`, 'feeds:folder:Work'])
+  })
+
+  it('keep the filters Dispatch runs for a Microsoft shared mailbox', async () => {
+    const shared = account('microsoft', 'team@company.com', { via: 'me@company.com' })
+    const { rules } = await mailbox.saveFilter(shared, { when: { from: 'boss' }, then: { folder: 'Receipts' } })
+    mocks.mail.folders.mockResolvedValueOnce([{ path: 'Bills', role: null }])
+    await mailbox.foldersChanged(shared, [{ from: 'Receipts', to: 'Bills' }])
+    expect(localRules()[shared.id]).toEqual([{ id: rules[0].id, when: { from: 'boss' }, then: { folder: 'Bills' } }])
   })
 
   it('leave Gmail’s label colors to Gmail, which keeps them with the label', async () => {

@@ -7,6 +7,7 @@ import { forGmail, criteria as toCriteria, scope } from './query.ts'
 import { t } from '../words.ts'
 import { SNOOZED, destinationFor, folderCache, folderFor, folders, graphMissing, knownFolders, noFolder, notMail, roleOf } from './folders.ts'
 import { about, clients, connection, disconnect, imap, inMailbox, logOut, opened, pack, withConnection, type MailAccount } from './imap.ts'
+import { providerOf } from './providers.ts'
 import { BODY_MOST, bodyText, htmlOf, references, summaries } from './messages.ts'
 import { isRobot } from './addresses.ts'
 import type { FetchMessageObject, ImapFlow, MessageAddressObject, SearchObject, StatusObject } from 'imapflow'
@@ -42,7 +43,7 @@ export const BODY = { uid: true, headers: ['content-type', 'content-transfer-enc
 
 /** The server's own explanation for a failed command in place of ImapFlow's generic "Command failed"; the original error if the server said nothing more. */
 export function failedWhy(account: MailAccount, error: Error & { code?: string; responseText?: string }) {
-  const who = ({ google: 'Gmail', microsoft: 'Outlook' } as Record<string, string>)[account.kind] ?? account.imap?.host
+  const who = providerOf(account).host ?? account.imap?.host
   const said = String(error.responseText ?? '')
     .replace(/\[[A-Z-]+\]\s*|\s*\((?:Failure|Success)\)\s*$/g, '')
     .trim()
@@ -96,10 +97,10 @@ export async function draftCount(account: MailAccount) {
 export async function draftReplies(account: MailAccount) {
   const path = await folderFor(account, 'drafts')
   if (!path) return []
-  const google = account.kind === 'google'
+  const { labels } = providerOf(account)
   return cache
     .page(account.id, path, 0, 500)
-    .filter((m) => m.parents.length || (google && m.threadId))
+    .filter((m) => m.parents.length || (labels && m.threadId))
     .map((m) => ({ threadId: m.threadId, ids: m.parents }))
 }
 
@@ -150,14 +151,14 @@ export async function search(account: MailAccount, path: string, query: string, 
  * one page. Also returns the next cursor and how many results follow this page.
  */
 export async function searchPage(account: MailAccount, path: string, query: string, at: string | null = null, own: string[] = [], most = PAGE) {
-  const google = account.kind === 'google'
+  const { labels } = providerOf(account)
   const { text } = scope(query)
   const below: Record<string, number | null> | null = at ? JSON.parse(String(at).slice('imap:'.length)) : null
   const pages = []
   for (const { path: folder, also } of await searchFolders(account, path, query)) {
     if (below && !(folder in below)) continue
     const raw = [forGmail(text), also].filter(Boolean).join(' ')
-    const page = await findIn(account, folder, google ? (raw ? { gmraw: raw } : { all: true }) : toCriteria(text, new Date(), own), below?.[folder], most)
+    const page = await findIn(account, folder, labels ? (raw ? { gmraw: raw } : { all: true }) : toCriteria(text, new Date(), own), below?.[folder], most)
     pages.push({ folder, ...page })
   }
   const newest = (a: Listed, b: Listed) => b.date.localeCompare(a.date) || b.uid - a.uid
@@ -190,18 +191,18 @@ export async function searchPage(account: MailAccount, path: string, query: stri
  * Mail that is not also in the folder `outOf`.
  */
 export async function searchFolders(account: MailAccount, path: string, query: string, { wide = false } = {}) {
-  const google = account.kind === 'google'
+  const { labels } = providerOf(account)
   const list = await knownFolders(account)
   const { places, without } = scope(query)
   const named = (place: string) =>
     list.find((f) => f.role === place) ?? list.find((f) => [f.name, f.path].some((n) => n.toLowerCase() === place.toLowerCase()))
   // On Gmail, All Mail has everything except Spam and Trash; on other hosts Starred is a view of other folders.
-  const kept = list.filter((f) => (google ? f.role === 'all' : !['starred', 'spam', 'trash'].includes(f.role ?? '')))
+  const kept = list.filter((f) => (labels ? f.role === 'all' : !['starred', 'spam', 'trash'].includes(f.role ?? '')))
   const binned = list.filter((f) => ['spam', 'trash'].includes(f.role ?? ''))
   const where: { path: string | undefined; also?: string; outOf?: string }[] = (places ?? [null]).flatMap((place) => {
     if (!place && wide) return [{ path }, ...kept.map((f) => ({ path: f.path }))]
-    if (!place) return [path, ...(google ? ['all'] : ['inbox', 'archive', 'sent']).map((role) => named(role)?.path)].map((p) => ({ path: p }))
-    if (google && place === 'archive') return [{ path: named('all')?.path, also: '-in:inbox', outOf: 'INBOX' }]
+    if (!place) return [path, ...(labels ? ['all'] : ['inbox', 'archive', 'sent']).map((role) => named(role)?.path)].map((p) => ({ path: p }))
+    if (labels && place === 'archive') return [{ path: named('all')?.path, also: '-in:inbox', outOf: 'INBOX' }]
     if (place === 'anywhere') return [...kept, ...binned].map((f) => ({ path: f.path }))
     const folder = named(place)
     if (!folder) throw new Error(t('{account} has no folder “{folder}”.', { account: account.email, folder: place }))
@@ -228,8 +229,8 @@ export async function conversation(account: MailAccount, path: string, { threadI
 
 /** The folders searched for a conversation in `path`: that folder, plus All Mail on Gmail or Sent, Archive and Drafts elsewhere. */
 export async function conversationFolders(account: MailAccount, path: string) {
-  const others = account.kind === 'google' ? ['all'] : ['sent', 'archive', 'drafts']
-  return [...new Set([path, ...(await Promise.all(others.map((role) => folderFor(account, role))))].filter((p) => p !== undefined))]
+  const others = new Set((['sent', 'archive', 'drafts'] as const).map(providerOf(account).keptIn))
+  return [...new Set([path, ...(await Promise.all([...others].map((role) => folderFor(account, role))))].filter((p) => p !== undefined))]
 }
 
 /** The messages of a conversation in `folder`, found by thread ID or by the Message-IDs `ids` that its messages have or answer. */
@@ -419,7 +420,7 @@ export async function move(account: MailAccount, path: string, messages: { uid: 
 }
 
 /** Whether a move is Done on Gmail from somewhere other than the inbox (a label's folder, Starred or Important). Snoozed mail is already out of the inbox and is done by leaving Snoozed. */
-export const isGmailDone = (account: MailAccount, path: string, to: { role?: string; path?: string }) => account.kind === 'google' && to.role === 'archive' && !to.path && path !== 'INBOX'
+export const isGmailDone = (account: MailAccount, path: string, to: { role?: string; path?: string }) => providerOf(account).labels && to.role === 'archive' && !to.path && path !== 'INBOX'
 
 /** Permanently deletes every message in `path` (Clear Trash); returns how many were deleted. */
 export async function emptyFolder(account: MailAccount, path: string) {
@@ -437,7 +438,7 @@ export async function emptyFolder(account: MailAccount, path: string) {
  * it gets the label, as Gmail labels a conversation. Removing a label takes the conversation out of that label's folder.
  */
 export async function label(account: MailAccount, conversations: { threadId?: string | null; ids?: string[] }[], { add = [], remove = [] }: { add?: string[]; remove?: string[] }) {
-  if (account.kind !== 'google') throw new Error(t('{account} has folders, not labels.', { account: account.email }))
+  if (!providerOf(account).labels) throw new Error(t('{account} has folders, not labels.', { account: account.email }))
   const all = await folderFor(account, 'all')
   if (!all) throw new Error(t('{account} has no All Mail.', { account: account.email }))
   await inMailbox(account, all, async (client) => {
@@ -462,7 +463,7 @@ export async function label(account: MailAccount, conversations: { threadId?: st
 export async function restore(account: MailAccount, { from, to, messages }: Omit<Moved, 'accountId'>) {
   // On Gmail archived mail is still in All Mail, so it goes back by regaining its label rather than by leaving All Mail.
   const role = await roleOf(account, to)
-  const label = account.kind === 'google' && from === (await folderFor(account, 'all')) && (role === 'inbox' || role === null) ? (role === 'inbox' ? '\\Inbox' : to) : null
+  const label = providerOf(account).labels && from === (await folderFor(account, 'all')) && (role === 'inbox' || role === null) ? (role === 'inbox' ? '\\Inbox' : to) : null
   const restored = await inMailbox(account, from, async (client): Promise<{ was: number; from: number; uid?: number; messageId: string | null }[]> => {
     const located = await Promise.all(messages.map(async (m) => ({ ...m, uid: m.uid ?? (await uidOf(client, m.messageId, gmailIdOf(account, m))) })))
     const present = located.filter((m): m is typeof m & { uid: number } => Boolean(m.uid))
@@ -494,7 +495,7 @@ export async function restore(account: MailAccount, { from, to, messages }: Omit
  * saying which UIDs), so the folder is selected again, which reveals everything.
  */
 async function toldOf(account: MailAccount, client: ImapFlow, path: string, uids: (number | string)[]) {
-  if (account.kind !== 'google' || !uids.length) return
+  if (!providerOf(account).labels || !uids.length) return
   if (Math.max(...uids.map(Number)) < opened(client).uidNext) return
   await client.mailboxClose()
   await client.mailboxOpen(path)
@@ -564,7 +565,7 @@ export const uidFor = (account: MailAccount, path: string, messageId: string) =>
 
 /** Gmail's ID of a message ({ uid, messageId, emailId }, with `folder` if given by UID), taken from the message itself or else the cache; undefined off Gmail or when unknown. */
 function gmailIdOf(account: MailAccount, { uid, messageId, emailId }: Moving & { emailId?: string }, folder: string | undefined = undefined) {
-  if (account.kind !== 'google') return undefined
+  if (!providerOf(account).labels) return undefined
   return emailId ?? cache.emailIdOf(account.id, { folder, uid, messageId }) ?? undefined
 }
 
@@ -595,7 +596,7 @@ export async function sentToInbox(account: MailAccount, messageId: string | null
   const found = await inMailbox(account, sent, async (client) => {
     const uid = await uidOf(client, messageId, gmailIdOf(account, { messageId }))
     if (!uid) return false
-    if (account.kind === 'google') await client.messageFlagsAdd(String(uid), ['\\Inbox'], { uid: true, useLabels: true })
+    if (providerOf(account).labels) await client.messageFlagsAdd(String(uid), ['\\Inbox'], { uid: true, useLabels: true })
     else await client.messageCopy(String(uid), 'INBOX', { uid: true })
     return true
   })
@@ -610,7 +611,7 @@ export async function sentToInbox(account: MailAccount, messageId: string | null
 
 /** Whether someone has replied to the message with `messageId`, in the inbox or wherever mail goes once done. */
 export async function answeredBySomeone(account: MailAccount, messageId: string) {
-  const places = ['INBOX', await folderFor(account, account.kind === 'google' ? 'all' : 'archive')].filter((p) => p !== undefined)
+  const places = ['INBOX', await folderFor(account, providerOf(account).keptIn('archive'))].filter((p) => p !== undefined)
   for (const folder of new Set(places)) {
     const found = await inConversation(account, folder, { ids: [messageId] })
     if (found.some((m) => m.messageId !== messageId && m.parents.includes(messageId) && m.from.address?.toLowerCase() !== account.email)) return true
@@ -674,7 +675,7 @@ function messageIdOf(raw: Buffer) {
  */
 export async function discardDraft(account: MailAccount, { folder, uid, uidvalidity }: { folder: string; uid: number | null; uidvalidity?: number | string }) {
   if (!uid) return
-  const trash = account.kind === 'google' ? await folderFor(account, 'trash') : null
+  const trash = providerOf(account).labels ? await folderFor(account, 'trash') : null
   let anew = false
   const moved = await inMailbox(account, folder, async (client) => {
     if ((anew = Boolean(uidvalidity) && String(opened(client).uidValidity) !== String(uidvalidity))) return

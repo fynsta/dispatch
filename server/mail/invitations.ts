@@ -8,6 +8,7 @@ import { organizerZone } from '../calendar/zones.ts'
 import { calendarOf } from '../calendar/ical.ts'
 import { learnZone } from '../contacts/learnt-zones.ts'
 import { meetingOf } from './meetingmail.ts'
+import { providerOf } from './providers.ts'
 import { publicAddress } from '../link.ts'
 import type { MailAccount } from './imap.ts'
 import type { Message } from '../api/mail.js'
@@ -86,8 +87,9 @@ export function meetingAsk(parsed: Pick<Parsed, 'text' | 'from' | 'subject' | 'h
  */
 export async function meetingIn(account: MailAccount, { uid, start, subject, topic, organizer, name, messageId }: Message['meeting'] = {}): Promise<Invite | null> {
   if (uid) return fromCalendar(calendars.cancelledIn(account.id, { uid, start }), topic)
-  const meeting = account.kind === 'microsoft' && messageId ? await meetingOf(account, messageId) : null
-  if (!meeting) return account.kind === 'microsoft' && messageId ? null : fromCalendar(calendars.cancelledIn(account.id, { titles: [subject, topic].filter((t) => t !== undefined), organizer }), topic)
+  const byMail = providerOf(account).meetingsByMail && messageId
+  const meeting = byMail ? await meetingOf(account, messageId) : null
+  if (!meeting) return byMail ? null : fromCalendar(calendars.cancelledIn(account.id, { titles: [subject, topic].filter((t) => t !== undefined), organizer }), topic)
   if (meeting.type === 'meetingRequest') return invited(calendars.invitedIn(account.id, meeting.eventId, meeting.start), meeting.alone)
   if (meeting.type !== 'meetingCancelled' || !meeting.start) return null
   const found = calendars.cancelledIn(account.id, {

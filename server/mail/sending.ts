@@ -1,5 +1,6 @@
 import * as mail from './mail.ts'
 import * as outbox from './outbox.ts'
+import { providerOf } from './providers.ts'
 import * as reach from '../reach.ts'
 import * as sync from './sync.ts'
 import { t } from '../words.ts'
@@ -69,7 +70,7 @@ export async function afterSent(account: Account, draft: Draft, messageId?: stri
   if (draft.inReplyTo) await outbox.markOriginal(account, draft.inReplyTo)
   if (draft.forwarding) await outbox.markOriginal(account, draft.forwarding, '$Forwarded')
   mail
-    .folderFor(account, account.kind === 'google' ? 'all' : 'sent')
+    .folderFor(account, providerOf(account).keptIn('sent'))
     .then((path) => (path ? sync.soon(account, path) : undefined))
     .catch(() => {})
 }
