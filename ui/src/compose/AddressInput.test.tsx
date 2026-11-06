@@ -52,6 +52,39 @@ function setup(initial = '') {
   return { input, chips, container, options, selected, changes, user: userEvent.setup() }
 }
 
+const nameOf = (chip: Element | null | undefined) => chip?.querySelector('.recipient-name')?.textContent
+
+/** The chip that has focus, by its name. */
+const selectedChip = () => nameOf(document.activeElement?.closest('.recipient'))
+
+/** To and Cc, each able to move a chip to the other, as the composer has them. */
+function pair(to: string, cc: string) {
+  const { AddressInput } = module
+  function Fields() {
+    const [values, setValues] = useState({ To: to, Cc: cc })
+    const field = (label: 'To' | 'Cc', other: 'To' | 'Cc', place: 'above' | 'below') => (
+      <div data-field={label}>
+        <AddressInput
+          label={label}
+          value={values[label]}
+          onChange={(v) => setValues((all) => ({ ...all, [label]: v }))}
+          others={[{ label: other, place, value: values[other], onChange: (v) => setValues((all) => ({ ...all, [other]: v })) }]}
+        />
+      </div>
+    )
+    return (
+      <>
+        {field('To', 'Cc', 'below')}
+        {field('Cc', 'To', 'above')}
+      </>
+    )
+  }
+  render(<Fields />)
+  return { field: (label: string) => screen.getByRole('textbox', { name: label }), user: userEvent.setup() }
+}
+
+const chipsIn = (label: string) => [...document.querySelectorAll(`[data-field="${label}"] .recipient`)].map(nameOf)
+
 beforeEach(async () => {
   serve(people)
   // The module keeps the people it fetched for ten minutes; each test starts without them.
@@ -148,12 +181,22 @@ describe('AddressInput', () => {
     expect(options()).toEqual([])
   })
 
-  it('picks after the addresses already there', async () => {
+  it('picks after the addresses already there with Tab, staying in the field for the next', async () => {
     const { input, chips, changes, user } = setup('x@example.com,')
     await user.type(input, 'car{Tab}')
     expect(chips()).toEqual(['x@example.com', 'Carla'])
     expect(changes.at(-1)).toBe('x@example.com, Carla <carla@example.com>, ')
     expect(input).toHaveValue('')
+    expect(input).toHaveFocus()
+  })
+
+  it('makes a chip of what is typed on Tab with nobody suggested, staying in the field, and leaves it on Tab once empty', async () => {
+    const { input, chips, user } = setup()
+    await user.type(input, 'x@example.com{Tab}')
+    expect(chips()).toEqual(['x@example.com'])
+    expect(input).toHaveFocus()
+    await user.keyboard('{Tab}')
+    expect(input).not.toHaveFocus()
   })
 
   it('writes a person without a name as the address alone', async () => {
@@ -261,22 +304,117 @@ describe('AddressInput', () => {
     expect([...container.querySelectorAll('.recipient')].map((c) => c.getAttribute('aria-invalid'))).toEqual(['true', null])
   })
 
-  it('takes the last chip away with Backspace in the empty field, and any with its ×', async () => {
+  it('selects the last chip with Backspace in the empty field, takes it away with another, and any with its ×', async () => {
     const { input, chips, changes, user } = setup('anna@example.com, Ben <ben@example.com>, carla@example.com, ')
     await user.click(input)
     await user.keyboard('{Backspace}')
+    expect(selectedChip()).toBe('carla@example.com')
+    await user.keyboard('{Backspace}')
     expect(chips()).toEqual(['anna@example.com', 'Ben'])
+    expect(selectedChip()).toBe('Ben')
     await user.click(screen.getByRole('button', { name: 'Remove anna@example.com' }))
     expect(chips()).toEqual(['Ben'])
     expect(changes.at(-1)).toBe('Ben <ben@example.com>, ')
   })
 
-  it('takes a chip back into the field to change it when it is double-clicked', async () => {
-    const { input, chips, user } = setup('anna@example.com, ben@exmaple.com, ')
-    await user.dblClick(screen.getByText('ben@exmaple.com'))
-    expect(chips()).toEqual(['anna@example.com'])
-    expect(input).toHaveValue('ben@exmaple.com')
-    expect(input).toHaveFocus()
+  describe('chips', () => {
+    const value = 'anna@example.com, Ben <ben@example.com>, Carla <carla@example.com>, '
+
+    it('selects chips with ← and → from the start of the field, and goes back to it past the last or on typing', async () => {
+      const { input, user } = setup(value)
+      await user.click(input)
+      await user.keyboard('{ArrowLeft}')
+      expect(selectedChip()).toBe('Carla')
+      await user.keyboard('{ArrowLeft}{ArrowLeft}{ArrowLeft}')
+      expect(selectedChip()).toBe('anna@example.com')
+      await user.keyboard('{ArrowRight}{ArrowRight}{ArrowRight}')
+      expect(input).toHaveFocus()
+      await user.keyboard('{ArrowLeft}')
+      await user.keyboard('d')
+      expect(input).toHaveFocus()
+      expect(input).toHaveValue('d')
+    })
+
+    it('moves the selected chip along with ⌥← and ⌥→', async () => {
+      const { input, chips, changes, user } = setup(value)
+      await user.click(input)
+      await user.keyboard('{ArrowLeft}{Alt>}{ArrowLeft}{ArrowLeft}{/Alt}')
+      expect(chips()).toEqual(['Carla', 'anna@example.com', 'Ben'])
+      expect(changes.at(-1)).toBe('Carla <carla@example.com>, anna@example.com, Ben <ben@example.com>, ')
+      expect(selectedChip()).toBe('Carla')
+      await user.keyboard('{Alt>}{ArrowRight}{/Alt}')
+      expect(chips()).toEqual(['anna@example.com', 'Carla', 'Ben'])
+    })
+
+    it('takes away the selected chip with ⌦, selecting the next', async () => {
+      const { input, chips, user } = setup(value)
+      await user.click(input)
+      await user.keyboard('{ArrowLeft}{ArrowLeft}{Delete}')
+      expect(chips()).toEqual(['anna@example.com', 'Carla'])
+      expect(selectedChip()).toBe('Carla')
+    })
+
+    it('edits a chip’s name and address in place when it is double-clicked, Tab going between them and ↵ keeping them', async () => {
+      const { chips, changes, user } = setup(value)
+      await user.dblClick(screen.getByText('Ben'))
+      const name = screen.getByRole('textbox', { name: 'Name' })
+      expect(name).toHaveFocus()
+      expect(name).toHaveValue('Ben')
+      await user.keyboard('Ben Anders{Tab}')
+      const address = screen.getByRole('textbox', { name: 'Address' })
+      expect(address).toHaveFocus()
+      await user.keyboard('{Control>}a{/Control}ben@example.org{Enter}')
+      expect(chips()).toEqual(['anna@example.com', 'Ben Anders', 'Carla'])
+      expect(changes.at(-1)).toBe('anna@example.com, Ben Anders <ben@example.org>, Carla <carla@example.com>, ')
+      expect(selectedChip()).toBe('Ben Anders')
+    })
+
+    it('edits the selected chip’s name with ↵ and its address with ⇧↵, leaving it as it was on Esc', async () => {
+      const { input, chips, changes, user } = setup(value)
+      await user.click(input)
+      await user.keyboard('{ArrowLeft}{Enter}')
+      expect(screen.getByRole('textbox', { name: 'Name' })).toHaveFocus()
+      await user.keyboard('Someone{Escape}')
+      expect(chips()).toEqual(['anna@example.com', 'Ben', 'Carla'])
+      expect(changes).toEqual([])
+      expect(selectedChip()).toBe('Carla')
+      await user.keyboard('{Shift>}{Enter}{/Shift}')
+      expect(screen.getByRole('textbox', { name: 'Address' })).toHaveFocus()
+    })
+
+    it('takes a chip away when its address is emptied', async () => {
+      const { input, chips, user } = setup(value)
+      await user.click(input)
+      await user.keyboard('{ArrowLeft}{Shift>}{Enter}{/Shift}{Control>}a{/Control}{Backspace}{Enter}')
+      expect(chips()).toEqual(['anna@example.com', 'Ben'])
+    })
+
+    it('moves the selected chip to the field below with ⌥↓ and back up with ⌥↑, and to any with its menu', async () => {
+      const { field, user } = pair('Anna <anna@example.com>, Ben <ben@example.com>, ', '')
+      await user.click(field('To'))
+      await user.keyboard('{ArrowLeft}{Alt>}{ArrowDown}{/Alt}')
+      expect(chipsIn('To')).toEqual(['Anna'])
+      expect(chipsIn('Cc')).toEqual(['Ben'])
+      expect(selectedChip()).toBe('Anna')
+      await user.keyboard('{Alt>}{ArrowUp}{/Alt}')
+      expect(chipsIn('To')).toEqual(['Anna'])
+      await user.click(field('Cc'))
+      await user.keyboard('{ArrowLeft}{Alt>}{ArrowUp}{/Alt}')
+      expect(chipsIn('To')).toEqual(['Anna', 'Ben'])
+      expect(chipsIn('Cc')).toEqual([])
+      fireEvent.contextMenu(screen.getByText('Anna'))
+      await user.click(screen.getByRole('menuitem', { name: /^Move to Cc/ }))
+      expect(chipsIn('To')).toEqual(['Ben'])
+      expect(chipsIn('Cc')).toEqual(['Anna'])
+    })
+
+    it('offers to edit, copy and take away a chip from its menu', async () => {
+      const { chips, user } = setup(value)
+      fireEvent.contextMenu(screen.getByText('Ben'))
+      expect(screen.getAllByRole('menuitem').map((m) => m.textContent)).toEqual(['Edit name↵', 'Edit address⇧↵', 'Copy⌘C', 'Remove⌫'])
+      await user.click(screen.getByRole('menuitem', { name: /^Remove/ }))
+      expect(chips()).toEqual(['anna@example.com', 'Carla'])
+    })
   })
 
   it('suggests nobody when the people cannot be fetched', async () => {

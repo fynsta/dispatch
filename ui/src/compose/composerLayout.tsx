@@ -60,6 +60,18 @@ export function composerLayout(scope: ComposerLayoutScope) {
     sendLater, sharing, shareIn, discarding, discarded, setDiscarding
   } = scope
 
+  // Moving a chip into Cc or Bcc shows them.
+  const recipientFields = [
+    { field: 'to', label: t('To'), value: draft.to, onChange: setAddress('to') },
+    { field: 'cc', label: t('Cc'), value: draft.cc, onChange: (v: string) => (setAddress('cc')(v), setCopies(true)) },
+    { field: 'bcc', label: t('Bcc'), value: draft.bcc, onChange: (v: string) => (setAddress('bcc')(v), setCopies(true)) },
+  ] as const
+  /** The recipient fields other than `field`, which a chip can move to. */
+  const othersThan = (field: 'to' | 'cc' | 'bcc') => {
+    const at = recipientFields.findIndex((f) => f.field === field)
+    return recipientFields.filter((_, i) => i !== at).map((f, i) => ({ ...f, place: i < at ? ('above' as const) : ('below' as const) }))
+  }
+
   /** The ask bar's content for pre-send questions other than recipients, with the buttons that fix them. */
   const askedAbout = (about: Asking['about']): { label: string; icon: ReactNode; text: ReactNode; children?: ReactNode } =>
     about === 'refused'
@@ -162,7 +174,7 @@ export function composerLayout(scope: ComposerLayoutScope) {
         )}
         <label className="field">
           <span>{t('To')}</span>
-          <AddressInput label={t('To')} value={draft.to} onChange={setAddress('to')} autoFocus={!initial.to} />
+          <AddressInput label={t('To')} value={draft.to} onChange={setAddress('to')} others={othersThan('to')} autoFocus={!initial.to} />
           {!copies && (
             <button className="link" onClick={() => setCopies(true)}>
               {t('Cc Bcc')}
@@ -173,11 +185,11 @@ export function composerLayout(scope: ComposerLayoutScope) {
           <>
             <label className="field">
               <span>{t('Cc')}</span>
-              <AddressInput label={t('Cc')} value={draft.cc} onChange={setAddress('cc')} />
+              <AddressInput label={t('Cc')} value={draft.cc} onChange={setAddress('cc')} others={othersThan('cc')} />
             </label>
             <label className="field">
               <span>{t('Bcc')}</span>
-              <AddressInput label={t('Bcc')} value={draft.bcc} onChange={setAddress('bcc')} />
+              <AddressInput label={t('Bcc')} value={draft.bcc} onChange={setAddress('bcc')} others={othersThan('bcc')} />
             </label>
           </>
         )}

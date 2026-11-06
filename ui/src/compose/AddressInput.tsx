@@ -1,13 +1,17 @@
-import { useEffect, useRef, useState, type ClipboardEvent, type KeyboardEvent, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type ClipboardEvent, type DragEvent, type KeyboardEvent, type ReactNode } from 'react'
 import { fold, variants } from '../../../server/fold.ts'
 import { call, formatPerson, type Contact, type ContactGroup, type GroupAddress } from '../api'
 import { addressIn } from '../../../server/mail/addresses.ts'
 import { isRecipient, recipients } from './drafts'
 import { groupKind, loadGroupAddresses } from '../people/groups'
 import { t, tn } from '../i18n'
-import { composingKey } from '../keys'
+import { composingKey, keyOf } from '../keys'
 import { useListKeys } from '../listKeys'
 import { useDirectory } from '../useCalled'
+import { Avatar } from '../components/Avatar'
+import { ContextMenu } from '../components/ContextMenu'
+import type { Command } from '../components/Palette'
+import { personOf, RecipientEditor, type Part } from './RecipientEditor'
 
 /** Offset where the chip part of the field ends: just after the last comma, semicolon or line break outside quotes and <…>. */
 function chipsEnd(line: string) {
@@ -28,11 +32,17 @@ function chipsEnd(line: string) {
 /** Joins recipients into the field's value, each followed by a comma. */
 const listed = (entries: string[]) => entries.map((e) => `${e}, `).join('')
 
-/** A chip's label (the name, or the address when there is none) and its address, shown on hover. */
-function chipOf(entry: string) {
-  const named = entry.match(/^\s*"?([^"<]*?)"?\s*<([^>]*)>\s*$/)
-  return named?.[1] ? { name: named[1], address: named[2].trim() } : { name: entry, address: named?.[2].trim() ?? entry }
+/** A field's value with `entries` added after its chips, before what is being typed. */
+function withRecipients(value: string, entries: string[]) {
+  const cut = chipsEnd(value)
+  return listed([...recipients(value.slice(0, cut)), ...entries]) + value.slice(cut)
 }
+
+/** Another recipients field a chip can be moved to. */
+export type OtherField = { label: string; place: 'above' | 'below'; value: string; onChange: (value: string) => void }
+
+// The chip being dragged, from whichever field: dropped in another, it leaves its own.
+let dragged: { entry: string; index: number; field: HTMLElement; leave: () => void } | null = null
 
 // Contacts and contact groups are cached and refetched after ten minutes.
 let contacts: { at: number; list: Promise<Contact[]> } | null = null
@@ -99,12 +109,13 @@ export function suggestGroups(list: ContactGroup[], text: string, taken: Set<str
 }
 
 type Suggestion = { kind: 'person'; person: Contact } | { kind: 'group'; group: ContactGroup }
-const keyOf = (s: Suggestion) => (s.kind === 'person' ? s.person.address : `group ${s.group.id}`)
+const suggestionKey = (s: Suggestion) => (s.kind === 'person' ? s.person.address : `group ${s.group.id}`)
 
 /**
  * A recipients field: comma-separated addresses shown as chips, with suggestions from contacts, contact groups and
  * company directories. Picking a contact group adds each member not yet in; a group address (such as a distribution
- * list) is added as itself. A semicolon or pasted line break separates recipients like a comma.
+ * list) is added as itself. A semicolon or pasted line break separates recipients like a comma. Chips are selected
+ * with ← and → from the start of the field, edited in place, reordered, and moved to the `others` fields.
  */
 export function AddressInput({
   value,
@@ -113,6 +124,7 @@ export function AddressInput({
   label,
   placeholder,
   aside,
+  others = [],
 }: {
   value: string
   onChange: (value: string) => void
@@ -121,6 +133,8 @@ export function AddressInput({
   placeholder?: string
   /** Extra content shown after a chip's name, looked up by address (e.g. a guest's time). */
   aside?: (address: string) => ReactNode
+  /** The fields a chip can move to: ⌥↑ to the nearest above, ⌥↓ to the nearest below, any from its menu. */
+  others?: OtherField[]
 }) {
   const [people, setPeople] = useState<Contact[]>([])
   const [groupList, setGroupList] = useState<ContactGroup[]>([])
@@ -130,7 +144,20 @@ export function AddressInput({
   // Whether the user navigated to a suggestion since the text last changed, rather than it being the default first one.
   const [moved, setMoved] = useState(false)
   const input = useRef<HTMLInputElement>(null)
+  const box = useRef<HTMLSpanElement>(null)
   const [focused, setFocused] = useState(Boolean(autoFocus))
+  const [editing, setEditing] = useState<{ index: number; part: Part } | null>(null)
+  const [menu, setMenu] = useState<{ x: number; y: number; index: number } | null>(null)
+  const [dropAt, setDropAt] = useState<number | null>(null)
+  // Where focus goes once a change to the chips has rendered.
+  const focusNext = useRef<number | 'input' | null>(null)
+  const chipAt = (i: number) => box.current?.querySelector<HTMLElement>(`.recipient[data-index="${i}"]`)
+  useLayoutEffect(() => {
+    const next = focusNext.current
+    if (next === null) return
+    focusNext.current = null
+    ;(next === 'input' ? input.current : chipAt(next))?.focus()
+  })
 
   useEffect(() => {
     // Group addresses not yet among the contacts are suggested too, after the people.
@@ -193,30 +220,118 @@ export function AddressInput({
     type(`${typed.slice(0, field.selectionStart ?? typed.length)}${text.trim()}${typed.slice(field.selectionEnd ?? typed.length)}\n`)
   }
 
-  function remove(i: number) {
-    onChange(listed(shown.filter((_, n) => n !== i)) + left)
+  const setList = (list: string[]) => onChange(listed(list) + left)
+
+  const remove = (i: number) => setList(shown.filter((_, n) => n !== i))
+
+  /** Takes chip `i` away, then selects the chip at `next` among those left, or the field when none are. */
+  function removeSelecting(i: number, next: number) {
+    remove(i)
+    focusNext.current = shown.length > 1 ? Math.max(0, Math.min(next, shown.length - 2)) : 'input'
   }
 
-  /** Moves a chip back into the field for editing; any typed text becomes a chip. */
-  function edit(i: number) {
-    onChange(listed([...shown.filter((_, n) => n !== i), ...(focused && term ? [term] : [])]) + shown[i])
-    input.current?.focus()
+  /** Moves chip `from` to stand at `to` among the others. */
+  function reorder(from: number, to: number) {
+    const list = shown.filter((_, n) => n !== from)
+    list.splice(to, 0, shown[from])
+    setList(list)
+  }
+
+  function sendTo(other: OtherField, i: number) {
+    other.onChange(withRecipients(other.value, [shown[i]]))
+    removeSelecting(i, i)
+  }
+
+  const nearest = (place: OtherField['place']) => (place === 'above' ? others.filter((o) => o.place === 'above').at(-1) : others.find((o) => o.place === 'below'))
+
+  const copy = (i: number) => void navigator.clipboard?.writeText(shown[i])
+
+  function edited(i: number, entry: string | undefined, back: boolean) {
+    setEditing(null)
+    if (back) focusNext.current = i
+    if (entry === '') removeSelecting(i, i)
+    else if (entry !== undefined && entry !== shown[i]) setList(shown.map((e, n) => (n === i ? entry : e)))
+  }
+
+  function onChipKeyDown(e: KeyboardEvent<HTMLElement>, i: number) {
+    const last = shown.length - 1
+    const key = keyOf(e)
+    const other = key === '⌥↑' ? nearest('above') : key === '⌥↓' ? nearest('below') : undefined
+    if (key === '←') chipAt(i - 1)?.focus()
+    else if (key === '→') (i < last ? chipAt(i + 1) : input.current)?.focus()
+    else if ((key === '⌥←' && i > 0) || (key === '⌥→' && i < last)) {
+      focusNext.current = key === '⌥←' ? i - 1 : i + 1
+      reorder(i, focusNext.current)
+    } else if (other) sendTo(other, i)
+    else if (key === '⌫' || key === '⌦') removeSelecting(i, key === '⌫' ? i - 1 : i)
+    else if (key === '↵' || key === '⇧↵' || key === 'F2') setEditing({ index: i, part: key === '⇧↵' ? 'address' : 'name' })
+    else if (key === '⌘C') copy(i)
+    else if (key === 'Esc') input.current?.focus()
+    // A character typed on a chip goes on into the field.
+    else if (e.key.length === 1 && !e.metaKey && !e.ctrlKey) return (input.current?.focus(), e.stopPropagation())
+    else return
+    e.preventDefault()
+    e.stopPropagation()
+  }
+
+  function menuFor(i: number): Command[] {
+    const edit = (part: Part) => () => setEditing({ index: i, part })
+    return [
+      { id: 'recipient-edit-name', label: t('Edit name'), keys: '↵', group: 'edit', run: edit('name') },
+      { id: 'recipient-edit-address', label: t('Edit address'), keys: '⇧↵', group: 'edit', run: edit('address') },
+      { id: 'recipient-copy', label: t('Copy'), keys: '⌘C', group: 'edit', run: () => copy(i) },
+      ...others.map((o) => ({
+        id: `recipient-move-${o.label}`,
+        label: t('Move to {field}', { field: o.label }),
+        keys: o === nearest('above') ? '⌥↑' : o === nearest('below') ? '⌥↓' : undefined,
+        group: 'move',
+        run: () => sendTo(o, i),
+      })),
+      { id: 'recipient-remove', label: t('Remove'), keys: '⌫', group: 'remove', danger: true, run: () => removeSelecting(i, i - 1) },
+    ]
+  }
+
+  function startDrag(e: DragEvent, i: number) {
+    dragged = { entry: shown[i], index: i, field: box.current!, leave: () => remove(i) }
+    e.dataTransfer.effectAllowed = 'move'
+    e.dataTransfer.setData('text/plain', shown[i])
+  }
+
+  /** Shows where a dragged chip would land: before chip `at`, or after the last. */
+  function dragOver(e: DragEvent, at: number) {
+    if (!dragged) return
+    e.preventDefault()
+    e.stopPropagation()
+    setDropAt(at)
+  }
+
+  function drop(e: DragEvent) {
+    if (!dragged || dropAt === null) return
+    e.preventDefault()
+    if (dragged.field === box.current) reorder(dragged.index, dropAt > dragged.index ? dropAt - 1 : dropAt)
+    else {
+      setList(shown.toSpliced(dropAt, 0, dragged.entry))
+      dragged.leave()
+    }
+    dragged = null
+    setDropAt(null)
   }
 
   function onKeyDown(e: KeyboardEvent<HTMLInputElement>) {
     if (composingKey(e)) return
     const field = e.currentTarget
+    const atStart = field.selectionStart === 0 && field.selectionEnd === 0
+    const taking = (e.key === 'Enter' && !e.metaKey && !e.ctrlKey) || (e.key === 'Tab' && !e.shiftKey)
     if (!matches.length) {
-      if (e.key === 'Enter' && !e.metaKey && !e.ctrlKey && term) settle()
-      else if (e.key === 'Backspace' && chips.length && field.selectionStart === 0 && field.selectionEnd === 0) remove(chips.length - 1)
+      if (taking && term) settle()
+      else if ((e.key === 'Backspace' || e.key === 'ArrowLeft') && chips.length && atStart) chipAt(chips.length - 1)?.focus()
       else return
     } else if (move(e)) setMoved(true)
-    else if ((e.key === 'Enter' && !e.metaKey && !e.ctrlKey) || e.key === 'Tab') {
+    else if (taking) {
       // A fully typed address is taken as is, not completed to a longer one, unless the user navigated to a suggestion.
       const whole = !moved && isRecipient(term) && !matches.some((m) => m.kind === 'person' && m.person.address.toLowerCase() === term.toLowerCase())
-      if (!whole) pick(matches[index])
-      else if (e.key === 'Enter') settle()
-      else return
+      if (whole) settle()
+      else pick(matches[index])
     }
     else if (e.key === 'Escape') setOpen(false)
     else return
@@ -225,26 +340,54 @@ export function AddressInput({
   }
 
   return (
-    <span className="address">
+    <span
+      ref={box}
+      className="address"
+      onDragOver={(e) => dragOver(e, shown.length)}
+      onDragLeave={(e) => !e.currentTarget.contains(e.relatedTarget as Node) && setDropAt(null)}
+      onDrop={drop}
+    >
       {shown.map((entry, i) => {
-        const chip = chipOf(entry)
+        const person = personOf(entry)
+        const valid = isRecipient(entry)
+        if (editing?.index === i) return <RecipientEditor key={`${i} ${entry}`} entry={entry} part={editing.part} onDone={(changed, back) => edited(i, changed, back)} />
         return (
-          <span key={`${i} ${entry}`} className="recipient" title={chip.address} aria-invalid={!isRecipient(entry) || undefined} onDoubleClick={() => edit(i)}>
-            <span className="recipient-name">{chip.name}</span>
-            {aside && isRecipient(entry) && aside(chip.address)}
+          // A click is kept from the field's <label>, which would move focus on into the field.
+          <span
+            key={`${i} ${entry}`}
+            className="recipient"
+            data-index={i}
+            data-drop={dropAt === i || undefined}
+            tabIndex={-1}
+            draggable
+            title={person.address}
+            aria-invalid={!valid || undefined}
+            onClick={(e) => e.preventDefault()}
+            onDoubleClick={() => setEditing({ index: i, part: person.name ? 'name' : 'address' })}
+            onKeyDown={(e) => onChipKeyDown(e, i)}
+            onContextMenu={(e) => (e.preventDefault(), e.currentTarget.focus(), setMenu({ x: e.clientX, y: e.clientY, index: i }))}
+            onDragStart={(e) => startDrag(e, i)}
+            onDragOver={(e) => dragOver(e, i)}
+            onDragEnd={() => ((dragged = null), setDropAt(null))}
+          >
+            {valid && <Avatar person={person} small />}
+            <span className="recipient-name">{person.name || person.address}</span>
+            {aside && valid && aside(person.address)}
             {/* Not a <button>: clicking the field's <label> would press the first button inside it. */}
-            <span role="button" className="recipient-remove" aria-label={t('Remove {address}', { address: chip.address })} onMouseDown={(e) => e.preventDefault()} onClick={(e) => (e.preventDefault(), remove(i))}>
+            <span role="button" className="recipient-remove" aria-label={t('Remove {address}', { address: person.address })} onMouseDown={(e) => e.preventDefault()} onClick={(e) => (e.preventDefault(), remove(i))}>
               ×
             </span>
           </span>
         )
       })}
+      {menu && <ContextMenu x={menu.x} y={menu.y} items={menuFor(menu.index)} withKeys onClose={() => setMenu(null)} />}
       <input
         ref={input}
         value={left}
         autoFocus={autoFocus}
         aria-label={label}
         placeholder={shown.length ? undefined : placeholder}
+        data-drop={dropAt === shown.length || undefined}
         spellCheck={false}
         onChange={(e) => (type(e.target.value), setOpen(true), setIndex(0), setMoved(false))}
         onPaste={paste}
@@ -256,7 +399,7 @@ export function AddressInput({
         <span className="suggestions" role="listbox">
           {matches.map((s, i) => (
             <span
-              key={keyOf(s)}
+              key={suggestionKey(s)}
               role="option"
               aria-selected={i === index}
               className="suggestion"

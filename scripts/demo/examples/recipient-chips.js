@@ -1,5 +1,5 @@
 // Recipients show as chips: a comma or semicolon makes one of the address typed, addresses pasted between semicolons or
-// on lines each become one, one that isn't an address is marked, ⌫ takes the last away and a double-click changes one.
+// on lines each become one, one that isn't an address is marked, ⌫ selects the last and takes it away, and a double-click changes one in place.
 async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, pointAt, paste, setValue, field, top, act }) => {
   const seen = []
   const chips = (name) => [...field(name).parentElement.querySelectorAll('.recipient')].map((c) => `${c.querySelector('.recipient-name').textContent}${c.hasAttribute('aria-invalid') ? ' (marked)' : ''}`)
@@ -23,10 +23,11 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, pointAt, paste, 
   })()
   seen.push(`pasted: ${to()}`)
   await say('One that isn’t an address is marked', 2200)
-  await say('⌫ in the empty field takes the last one away')
+  await say('⌫ in the empty field selects the last one, another takes it away')
   await press('⌫', () => keydown(field('To'), 'Backspace'))
+  await press('⌫', () => keydown(document.activeElement, 'Backspace'))
   await sleep(800)
-  seen.push(`after ⌫: ${to()}`)
+  seen.push(`after ⌫ ⌫: ${to()}`)
 
   await say('A typo: double-click the chip to change it')
   await pointAt(chip('max@test.lcoal'))
@@ -34,13 +35,15 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, pointAt, paste, 
     chip('max@test.lcoal').dispatchEvent(new MouseEvent('dblclick', { bubbles: true }))
     await sleep(900)
   })()
-  seen.push(`editing: ${to()}`)
+  seen.push(`editing: ${document.activeElement.getAttribute('aria-label')} ${document.activeElement.value}`)
   await pointAt(null)
   await act(async () => {
-    setValue(field('To'), 'max@test.lo', 11)
+    const address = document.activeElement
+    setValue(address, 'max@test.lo', 11)
     await sleep(300)
   })()
-  await typeIn(field('To'), 'cal,', 120)
+  await typeIn(document.activeElement, 'cal', 120)
+  await press('↵', () => keydown(document.activeElement, 'Enter'))
   await sleep(600)
   seen.push(`changed: ${to()}`)
 

@@ -34,7 +34,8 @@ describe('Shortcuts', () => {
     expect(keys('Strikethrough / code')).toBe('⇧⌘X / ⌘E')
     expect(keys('Write with AI, once on; just after dictating, tidy up')).toBe('⌘J')
     expect(keys('Dictate: tap to start and stop, or hold; ⇧ for the other language')).toBe('⌘D / ⇧⌘D')
-    expect(keys('In To, Cc or Bcc with nothing typed, remove the last recipient')).toBe('⌫')
+    expect(keys('In To, Cc or Bcc with nothing typed, select the last recipient')).toBe('← / ⌫')
+    expect(keys('On a recipient: move it to the field above / below')).toBe('⌥↑ / ⌥↓')
   })
 
   it('lists every shortcut that has a key', () => {

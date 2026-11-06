@@ -1,0 +1,10 @@
+{
+  "account": { "name": "Mila Krause", "email": "mila@test.local" },
+  "messages": [
+    { "from": "Sophie Brandt <sophie@test.local>", "subject": "Contract draft", "text": "Hi Mila,\n\nthe draft is ready for review.\n\nSophie", "minutesAgo": 300 },
+    { "from": "Lukas Meier <lukas@test.local>", "subject": "Board meeting", "text": "Hi Mila,\n\nsee you on Thursday.\n\nLukas", "minutesAgo": 240 },
+    { "from": "Moritz Albers Lindqvist <moritz@test.local>", "subject": "Signatures", "text": "Hi Mila,\n\nI have signed.\n\nMoritz", "minutesAgo": 180 },
+    { "from": "Clara Henning-Rau <clara@test.local>", "subject": "Notes", "text": "Hi Mila,\n\nmy notes are below.\n\nClara", "minutesAgo": 120 },
+    { "from": "Ines Varela <ines@test.local>", "subject": "Next steps", "text": "Hi Mila,\n\nwhat are the next steps?\n\nInes", "minutesAgo": 60 }
+  ]
+}

@@ -65,7 +65,7 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  column-gap: var(--s1);
+  gap: 6px var(--s1);
   min-width: 0;
   position: relative;
 }
@@ -74,21 +74,62 @@
   min-width: 8em;
 }
 
-/* With chips on several lines, the field's name stays beside the first. */
+/* Every line of chips as tall as the field's input, so the space above the first and below the last is the same. */
+.field > .address {
+  padding: 9px 0;
+}
+
+.field > .address > input {
+  height: 24px;
+  padding: 0;
+}
+
 .field:has(> .address) {
-  align-items: baseline;
+  align-items: flex-start;
+}
+
+.field:has(> .address) > span:first-child,
+.field:has(> .address) > .link {
+  margin-top: 9px;
+  line-height: 24px;
 }
 
 .recipient {
   display: inline-flex;
   align-items: center;
+  gap: 6px;
   max-width: 100%;
-  margin: 3px 0;
-  padding: 1px 2px 1px var(--s2);
+  height: 24px;
+  padding: 0 2px;
   border-radius: 999px;
   background: var(--chip);
   font-size: var(--text-sm);
   cursor: default;
+  user-select: none;
+  outline: 0;
+}
+
+.recipient:not(:has(.avatar)) {
+  padding-left: var(--s2);
+}
+
+.recipient .avatar {
+  width: 20px;
+  height: 20px;
+  font-size: 9px;
+}
+
+.recipient:focus {
+  background: var(--selected);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+.recipient[data-drop] {
+  box-shadow: -3px 0 0 -1px var(--accent);
+}
+
+.address > input[data-drop] {
+  box-shadow: inset 2px 0 0 var(--accent);
 }
 
 .recipient-name {
@@ -102,12 +143,42 @@
   color: var(--danger);
 }
 
+/* A chip opened to change its name and address: the two read as `Name <address>`, each as wide as what it holds. */
+.recipient-editing {
+  padding: 0 var(--s2);
+  gap: var(--s1);
+  background: var(--raised);
+  box-shadow: inset 0 0 0 1px var(--accent);
+  cursor: text;
+}
+
+.recipient-editing input {
+  field-sizing: content;
+  min-width: 3ch;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: var(--fg);
+  font: inherit;
+}
+
+.recipient-edit-address {
+  display: inline-flex;
+  align-items: center;
+  color: var(--muted);
+}
+
+.recipient-edit-address input {
+  color: var(--muted);
+}
+
 .recipient-remove {
   display: grid;
   place-items: center;
-  width: 16px;
-  height: 16px;
-  margin-left: 2px;
+  width: 18px;
+  height: 18px;
   border-radius: 50%;
   color: var(--muted);
   line-height: 1;

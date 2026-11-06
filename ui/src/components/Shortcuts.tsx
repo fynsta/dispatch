@@ -96,7 +96,11 @@ export const GROUPS: [string, Line[], 'typed'?][] = [
       ['⌘G / ⇧⌘G', phrase('Next / previous match')],
       ['⌘J', phrase('Write with AI, once on; just after dictating, tidy up')],
       ['⌘D / ⇧⌘D', phrase('Dictate: tap to start and stop, or hold; ⇧ for the other language')],
-      ['⌫', phrase('In To, Cc or Bcc with nothing typed, remove the last recipient')],
+      ['Tab', phrase('In To, Cc or Bcc, take the suggestion and stay for the next')],
+      ['← / ⌫', phrase('In To, Cc or Bcc with nothing typed, select the last recipient')],
+      ['⌫ / ↵ / ⇧↵', phrase('On a recipient: remove / change the name / change the address')],
+      ['⌥← / ⌥→', phrase('On a recipient: move it earlier / later')],
+      ['⌥↑ / ⌥↓', phrase('On a recipient: move it to the field above / below')],
     ],
   ],
   [
