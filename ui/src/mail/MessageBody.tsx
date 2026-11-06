@@ -78,6 +78,7 @@ export function MessageBody({
   isOwn,
   onLoaded,
   onQuickLook,
+  thumbnails,
   onSaveAll,
   onOpenLink,
   onOpenAs,
@@ -105,6 +106,7 @@ export function MessageBody({
   isOwn: (p: Person) => boolean
   onLoaded: Props['onLoaded']
   onQuickLook: Props['onQuickLook']
+  thumbnails: Props['thumbnails']
   onSaveAll: Props['onSaveAll']
   onOpenLink: Props['onOpenLink']
   onOpenAs: Props['onOpenAs']
@@ -326,7 +328,7 @@ export function MessageBody({
           <span>{t('Your mail provider validated a brand mark for {domain}.', { domain: message.mark.domain })}</span>
         </Strip>
       )}
-      {message.attachments.length > 0 && <MessageFiles summary={summary} message={message} onQuickLook={onQuickLook} onSaveAll={onSaveAll} onMenu={fileMenu} />}
+      {message.attachments.length > 0 && <MessageFiles summary={summary} message={message} thumbnails={thumbnails} onQuickLook={onQuickLook} onSaveAll={onSaveAll} onMenu={fileMenu} />}
       <MessageInvite message={message} summary={summary} isOwn={isOwn} onShow={onShowInvite} onFound={onInvite} onRemove={onRemoveInvite} onAnswered={onAnsweredInvite} onOpenMail={onFindMail} version={calendarVersion} />
       {message.code && !summary.draft && <CodeCard code={message.code} />}
       {message.flights && !summary.draft && <FlightsCard message={message} summary={summary} version={calendarVersion ?? 0} onShowEvent={onShowEvent} onAddEvents={onAddEvents} onOpenMail={onFindMail} />}

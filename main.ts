@@ -272,15 +272,34 @@ function dot() {
   return nativeImage.createFromBitmap(pixels, { width: size, height: size })
 }
 
-// Quick Look needs a file, so an attachment is written into a temporary folder that is removed when Dispatch quits.
+// Quick Look and thumbnails need a file, so an attachment is written into a temporary folder that is removed when
+// Dispatch quits.
 let previews: string | undefined
-function quickLook(filename: string, content: Buffer) {
+function previewFile(filename: string, content: Buffer) {
   previews ??= mkdtempSync(join(tmpdir(), 'dispatch-quicklook-'))
   // One folder per file keeps the original file name, which Quick Look shows and uses to determine the file type.
   const folder = mkdtempSync(join(previews, 'file-'))
   const path = join(folder, safeName(basename(filename)))
   writeFileSync(path, content)
+  return path
+}
+
+function quickLook(filename: string, content: Buffer) {
+  const path = previewFile(filename, content)
   ;(BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows()[0])?.previewFile(path, basename(path))
+}
+
+/** A small picture of a file's first page, as the Finder shows it; null where the system has none for its kind. */
+async function thumbnail(filename: string, content: Buffer) {
+  const path = previewFile(filename, content)
+  try {
+    const image = await nativeImage.createThumbnailFromPath(path, { width: 96, height: 96 })
+    return image.isEmpty() ? null : image.toPNG()
+  } catch {
+    return null
+  } finally {
+    rmSync(dirname(path), { recursive: true, force: true })
+  }
 }
 
 /** Opens a page in the browser without bringing it forward (macOS is asked not to activate it). */
@@ -417,12 +436,14 @@ app.whenReady().then(async () => {
     desktop: headless
       ? {
           pdf,
+          thumbnail: mac || windows ? thumbnail : undefined,
           print: process.env.DISPATCH_PRINT_TO ? printToFolder : undefined,
           chooseFolder: process.env.DISPATCH_PRINT_TO ? folderToSaveIn : undefined,
           windows: process.env.DISPATCH_WINDOWS === 'page' ? windowsInPage : undefined,
         }
       : {
           quickLook: mac ? quickLook : undefined,
+          thumbnail: mac || windows ? thumbnail : undefined,
           keyring,
           mailApp: app.isPackaged ? mailApp : undefined,
           login: app.isPackaged ? login : undefined,

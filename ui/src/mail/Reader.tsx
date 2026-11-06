@@ -87,6 +87,8 @@ export type Props = {
   onDiscard?: (draft: Summary) => void
   /** Shows an attachment in Quick Look (Mac app). */
   onQuickLook?: (summary: Summary, index: number) => void
+  /** Whether the app draws pictures of documents' first pages for their cards. */
+  thumbnails?: boolean
   /** Save all was clicked under a message with several attachments; saves them into one folder. */
   onSaveAll?: (summary: Summary) => void
   /** Reports which message N and P are on; the person panel shows its people. */
@@ -133,7 +135,7 @@ export type Props = {
   onSuggested?: { make: (s: TaskSuggestion) => Promise<void>; edit: (s: TaskSuggestion) => void }
 }
 
-export function Reader({ thread, conversation, account, aliases = [], bodies, images, dismissed = [], trustedSenders = [], onDismiss, muted, labels = [], onLabel, ai = false, translator = UNTRANSLATABLE, untranslated = [], onUntranslated, voice, control, onLoaded, onReply, onDraft, onDiscard, sending, onQuickLook, onSaveAll, onFocused, onPerson, onPersonMenu, onUnsubscribe, feedIcons, onOpenLink, onOpenAs, opensBehind, onFindMail, onShowEvent, onAddEvents, onShowInvite, onInvite, onRemoveInvite, onAnsweredInvite, calendarVersion, safetyVersion, strip, onSuggested, startAt }: Props) {
+export function Reader({ thread, conversation, account, aliases = [], bodies, images, dismissed = [], trustedSenders = [], onDismiss, muted, labels = [], onLabel, ai = false, translator = UNTRANSLATABLE, untranslated = [], onUntranslated, voice, control, onLoaded, onReply, onDraft, onDiscard, sending, onQuickLook, thumbnails, onSaveAll, onFocused, onPerson, onPersonMenu, onUnsubscribe, feedIcons, onOpenLink, onOpenAs, opensBehind, onFindMail, onShowEvent, onAddEvents, onShowInvite, onInvite, onRemoveInvite, onAnsweredInvite, calendarVersion, safetyVersion, strip, onSuggested, startAt }: Props) {
   // The right-click menu of a feed item's title link.
   const [menu, setMenu] = useState<{ x: number; y: number; items: Command[] } | null>(null)
   const key = useKey()
@@ -624,7 +626,7 @@ export function Reader({ thread, conversation, account, aliases = [], bodies, im
                       onDismiss={onDismiss}
                       translating={translatingOf(m)}
                       onShown={() => finding.open && setChanged((n) => n + 1)}
-                      isOwn={own} onLoaded={loaded} onQuickLook={onQuickLook} onSaveAll={onSaveAll} onOpenLink={onOpenLink} onOpenAs={onOpenAs} opensBehind={opensBehind} onShowInvite={onShowInvite} onInvite={onInvite} onRemoveInvite={onRemoveInvite} onAnsweredInvite={onAnsweredInvite} calendarVersion={calendarVersion} onFindMail={onFindMail} onShowEvent={onShowEvent} onAddEvents={onAddEvents} onPerson={onPerson} onPersonMenu={onPersonMenu} />
+                      isOwn={own} onLoaded={loaded} onQuickLook={onQuickLook} thumbnails={thumbnails} onSaveAll={onSaveAll} onOpenLink={onOpenLink} onOpenAs={onOpenAs} opensBehind={opensBehind} onShowInvite={onShowInvite} onInvite={onInvite} onRemoveInvite={onRemoveInvite} onAnsweredInvite={onAnsweredInvite} calendarVersion={calendarVersion} onFindMail={onFindMail} onShowEvent={onShowEvent} onAddEvents={onAddEvents} onPerson={onPerson} onPersonMenu={onPersonMenu} />
                     {m.draft && !going && onDraft && (
                       <div className="draft-actions">
                         <button className="primary" onClick={() => onDraft(m, false)}>

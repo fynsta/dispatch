@@ -416,6 +416,7 @@ function mainPane(scope: AppLayoutScope) {
               onDraft={(m, now) => editDraft(m, now, false, openThread)}
               onDiscard={(m) => discardDrafts([m])}
               onQuickLook={desktop.quickLook ? quickLook : undefined}
+              thumbnails={desktop.thumbnails}
               onSaveAll={saveAttachments}
               onFocused={people.focus}
               onPerson={people.clicked}

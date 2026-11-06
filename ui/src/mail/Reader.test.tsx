@@ -600,6 +600,34 @@ describe('a message', () => {
     expect(screen.getByRole('link', { name: /q3\.csv/ })).not.toHaveTextContent('Password-protected')
   })
 
+  it('says how many pages a PDF has beside its size', async () => {
+    const files = [{ index: 0, filename: 'deck.pdf', contentType: 'application/pdf', size: 20_480, pages: 12 }, { index: 1, filename: 'memo.pdf', contentType: 'application/pdf', size: 20_480, pages: 1 }]
+    open([mail({ messageId: '<files@test>' })], {}, { '<files@test>': { attachments: files } })
+    expect(await screen.findByRole('link', { name: /deck\.pdf/ })).toHaveTextContent('12 pages · 20 KB')
+    expect(screen.getByRole('link', { name: /memo\.pdf/ })).toHaveTextContent('1 page · 20 KB')
+  })
+
+  it('shows a document’s first page where the app draws one, and its kind where it doesn’t', async () => {
+    const message = mail({ messageId: '<files@test>' })
+    const files = [
+      { index: 0, filename: 'deck.pdf', contentType: 'application/pdf', size: 512 },
+      { index: 1, filename: 'archive.zip', contentType: 'application/zip', size: 512 },
+    ]
+    open([message], { thumbnails: true }, { '<files@test>': { attachments: files } })
+    const deck = await screen.findByRole('link', { name: /deck\.pdf/ })
+    const page = deck.querySelector('img.file-card-thumb')!
+    expect(page).toHaveAttribute('src', `/api/thumbnail?account=a1&folder=INBOX&uid=${message.uid}&index=0`)
+    expect(screen.getByRole('link', { name: /archive\.zip/ }).querySelector('img')).toBeNull()
+    fireEvent.error(page)
+    expect(deck.querySelector('img')).toBeNull()
+    expect(deck.querySelector('.file-kind')).toHaveTextContent('PDF')
+  })
+
+  it('draws no first pages in a browser', async () => {
+    open([mail({ messageId: '<files@test>' })], {}, { '<files@test>': { attachments: [{ index: 0, filename: 'deck.pdf', contentType: 'application/pdf', size: 512 }] } })
+    expect((await screen.findByRole('link', { name: /deck\.pdf/ })).querySelector('img')).toBeNull()
+  })
+
   it('shows the files above the text', async () => {
     open([mail({ messageId: '<files@test>' })], {}, { '<files@test>': { text: 'See attached.', attachments: [{ index: 0, filename: 'q3.csv', contentType: 'text/csv', size: 512 }] } })
     const file = await screen.findByRole('link', { name: /q3\.csv/ })

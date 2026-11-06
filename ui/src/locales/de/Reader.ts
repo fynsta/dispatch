@@ -69,6 +69,8 @@ export default {
   'Password-protected · {size}': 'Mit Passwort geschützt · {size}',
   '+{n} more': '+{n} weitere',
   'Shown above': 'Oben gezeigt',
+  '{n} page': '{n} Seite',
+  '{n} pages': '{n} Seiten',
   'Save all {n} attachments in one folder ({size})': 'Alle {n} Anhänge in einem Ordner sichern ({size})',
   File: 'Datei',
   'Save…': 'Sichern …',

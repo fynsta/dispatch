@@ -553,6 +553,8 @@ export const GERMAN = {
   'Only the app opens pages behind it.': 'Nur die App öffnet Seiten hinter sich.',
   'Only web pages open in the browser.': 'Nur Webseiten öffnen sich im Browser.',
   'Quick Look is only in the app on a Mac.': 'Übersicht gibt es nur in der App auf einem Mac.',
+  'Only the app makes pictures of files.': 'Nur die App macht Bilder von Dateien.',
+  'No picture of this file.': 'Kein Bild dieser Datei.',
   'Saving all attachments at once is only in the app.': 'Alle Anhänge auf einmal sichern geht nur in der App.',
   'Exporting is only in the app.': 'Exportieren geht nur in der App.',
   'This message has no attachments.': 'Diese E-Mail hat keine Anhänge.',

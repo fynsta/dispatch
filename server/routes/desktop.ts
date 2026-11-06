@@ -119,6 +119,7 @@ export function desktopRoutes(app: App, { broadcast, desktop, lastUnread, tell, 
   app.get('/api/desktop', async (req, res) =>
     res.json({
       quickLook: Boolean(desktop?.quickLook),
+      thumbnails: Boolean(desktop?.thumbnail),
       mailApp: await mailApp(),
       login: desktop?.login ? await desktop.login.on() : null,
       updates: await desktop?.updates?.state(),
@@ -182,5 +183,14 @@ export function desktopRoutes(app: App, { broadcast, desktop, lastUnread, tell, 
     const { attachment, name } = await attachmentAt(req.body)
     await desk.quickLook(name, attachment.content)
     res.json({})
+  })
+
+  // A picture of an attachment's first page; 404 where the system has none for its kind.
+  app.get('/api/thumbnail', async (req, res) => {
+    const desk = needsApp(desktop, 'thumbnail', t('Only the app makes pictures of files.'))
+    const { attachment, name } = await attachmentAt(req.query)
+    const png = await desk.thumbnail(name, attachment.content)
+    if (!png) throw refusal(404, t('No picture of this file.'))
+    res.type('png').set('cache-control', 'private, max-age=86400').send(png)
   })
 }

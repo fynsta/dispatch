@@ -6,6 +6,7 @@ import { Availability } from '../calendar/Availability'
 import { Confirm } from '../components/Confirm'
 import { ContextMenu } from '../components/ContextMenu'
 import { DraftFileCard } from '../components/FileCard'
+import { isPicture } from '../components/fileKind'
 import { More, spilled, spilling } from '../components/More'
 import { WriteBar } from '../ai/WriteBar'
 import type { Account, Attachment, ContactGroup, Draft, Saved, Snippet, TemplateInfo, VoiceState } from '../api'
@@ -323,7 +324,7 @@ export function composerLayout(scope: ComposerLayoutScope) {
               <DraftFileCard
                 key={i}
                 file={a}
-                picture={`data:${a.contentType};base64,${a.content}`}
+                picture={isPicture(a.contentType) ? `data:${a.contentType};base64,${a.content}` : undefined}
                 busy={uploading.includes(a) ? t('Putting it in your {cloud}…', { cloud }) : undefined}
                 onRemove={() => setDraft((d) => ({ ...d, attachments: d.attachments.filter((_, j) => j !== i) }))}
                 onContextMenu={(e) => (e.preventDefault(), setFileMenu({ x: e.clientX, y: e.clientY, at: i }))}

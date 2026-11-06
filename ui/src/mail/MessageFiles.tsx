@@ -1,8 +1,8 @@
 import { Download } from 'lucide-react'
 import { useLayoutEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react'
-import { attachmentUrl, type Message, type Summary } from '../api'
+import { attachmentUrl, thumbnailUrl, type Message, type Summary } from '../api'
 import { dragOut, FileCard } from '../components/FileCard'
-import { isPicture } from '../components/fileKind'
+import { hasPages, isPicture } from '../components/fileKind'
 import { t } from '../i18n'
 import { titled, useKey } from '../keys'
 import { size } from '../compose/largest'
@@ -54,7 +54,7 @@ function useFit(count: number) {
 }
 
 /** A message's files in one line above its text; a message of only pictures shows them as thumbnails. */
-export function MessageFiles({ summary, message, onQuickLook, onSaveAll, onMenu }: { summary: Summary; message: Message; onQuickLook?: (summary: Summary, index: number) => void; onSaveAll?: (summary: Summary) => void; onMenu: (file: File, x: number, y: number) => void }) {
+export function MessageFiles({ summary, message, thumbnails, onQuickLook, onSaveAll, onMenu }: { summary: Summary; message: Message; thumbnails?: boolean; onQuickLook?: (summary: Summary, index: number) => void; onSaveAll?: (summary: Summary) => void; onMenu: (file: File, x: number, y: number) => void }) {
   const key = useKey()
   const files = message.attachments
   const [all, setAll] = useState(false)
@@ -73,7 +73,7 @@ export function MessageFiles({ summary, message, onQuickLook, onSaveAll, onMenu 
               <img src={attachmentUrl(summary, f.index)} alt={f.filename} draggable={false} />
             </a>
           ) : (
-            <FileCard key={f.index} file={f} meta={shownAbove(f, message) ? t('Shown above') : undefined} href={attachmentUrl(summary, f.index)} onLook={look(f)} onKeyDown={moveAmongFiles} onContextMenu={menu(f)} />
+            <FileCard key={f.index} file={f} meta={shownAbove(f, message) ? t('Shown above') : undefined} href={attachmentUrl(summary, f.index)} preview={thumbnails && !f.locked && hasPages(f.filename, f.contentType) ? thumbnailUrl(summary, f.index) : undefined} onLook={look(f)} onKeyDown={moveAmongFiles} onContextMenu={menu(f)} />
           ),
         )}
         {shown.length < files.length && (

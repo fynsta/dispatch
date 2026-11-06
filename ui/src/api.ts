@@ -238,6 +238,10 @@ export const taskFileUrl = (id: string) => urlOf('GET /api/tasks/files/:file', {
 export const attachmentUrl = (m: Summary, index: number) =>
   urlOf('GET /api/attachment', { account: m.accountId, folder: m.folder, uid: String(m.uid), index: String(index) })
 
+/** A picture of an attachment's first page, which only the app makes. */
+export const thumbnailUrl = (m: Summary, index: number) =>
+  urlOf('GET /api/thumbnail', { account: m.accountId, folder: m.folder, uid: String(m.uid), index: String(index) })
+
 /** Fetches a message as an .eml file before saving, so a failure shows its error instead of being saved as a file; named by the server after the subject. */
 export async function emlFile(m: Summary): Promise<{ blob: Blob; name: string }> {
   const response = await request('GET /api/eml', urlOf('GET /api/eml', { account: m.accountId, folder: m.folder, uid: String(m.uid) }))

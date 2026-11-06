@@ -37,6 +37,7 @@ import * as log from '../log.ts'
 import type { MailAccount } from './imap.ts'
 import type { Message, Person } from '../api/mail.js'
 import type { Parsed } from './messages.ts'
+import { pagesOf } from './pages.ts'
 import type { AddressObject, Attachment } from 'mailparser'
 
 type Field = AddressObject | AddressObject[] | undefined
@@ -158,7 +159,9 @@ export async function enrich(parsed: Parsed, account: MailAccount, known: Set<st
   const { flights, hotels, others } = bookings
   const holds = Object.fromEntries(Object.entries({ flights, hotels, ...others }).map(([kind, found]) => [kind, found.filter((b: object) => !('cancelled' in b))]))
   const receipt = await receiptOf(parsed)
+  const pages = await Promise.all(parsed.attachments.map((a) => pagesOf(a.content)))
   return {
+    pages,
     // A flight's own event shows as that flight.
     invite: invitation && !attachedFor(invitation, flights) ? invitation : null,
     meeting,
@@ -214,7 +217,7 @@ export function messageOf(parsed: Parsed, found: Found): Message {
   // Who actually sent it on behalf of the From address, e.g. a shared mailbox member (Sender header).
   const onBehalf = people(parsed.headers.get('sender') as Field)[0]
   const by = onBehalf?.address && from.address && onBehalf.address.toLowerCase() !== from.address.toLowerCase() ? onBehalf : null
-  const { invite, meeting, bounce, hints, whenTrusted, deceptive, unsafeLinks, mark, receipt, asksReceipt, action, code, flights, hotels, others, gmailAdds, language, list } = found
+  const { invite, meeting, bounce, hints, whenTrusted, deceptive, unsafeLinks, mark, receipt, asksReceipt, action, code, flights, hotels, others, gmailAdds, language, list, pages } = found
   return {
     subject: parsed.subject ?? '',
     from,
@@ -260,6 +263,7 @@ export function messageOf(parsed: Parsed, found: Found): Message {
       contentType,
       size,
       ...(isLocked(content, filename) && { locked: true }),
+      ...(pages[index] && { pages: pages[index] }),
     })),
   }
 }

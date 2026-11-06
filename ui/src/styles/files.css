@@ -112,8 +112,12 @@
   border-radius: var(--radius-sm);
 }
 
+/* A page's top, where its title is, rather than its middle. */
 .file-card-thumb {
   object-fit: cover;
+  object-position: top;
+  outline: 1px solid var(--line);
+  outline-offset: -1px;
   background: var(--hover);
 }
 

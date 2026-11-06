@@ -2,8 +2,9 @@
 import type { Updates } from '../events.js'
 import type { Draft } from './compose.js'
 import type { DraftReply } from './mail.js'
-import type { App as AppOf } from './routes.js'
+import type { App as AppOf, Elsewhere } from './routes.js'
 import type { Appearance } from './settings.js'
+import type { MessageAt } from './files.js'
 
 /** A function's result; a promise when the app runs the server in its own process (desktop/server.ts). */
 type Answer<T> = T | Promise<T>
@@ -14,6 +15,8 @@ type Answer<T> = T | Promise<T>
  */
 export type Abilities = {
   quickLook?: (filename: string, content: Buffer) => unknown
+  // A PNG of a file's first page or look, as the system's file browser shows it; null where it has none.
+  thumbnail?: (filename: string, content: Buffer) => Promise<Buffer | null>
   keyring?: boolean
   mailApp?: { isDefault(): Answer<boolean>; makeDefault(): unknown }
   login?: { on(): Answer<boolean>; set(on: boolean): unknown }
@@ -47,7 +50,7 @@ export type Abilities = {
  * draft windows, opening pages behind it, a folder to save into; whether a keyring protects the secrets' encryption key
  * (only Linux can lack one); Spotlight; Handoff; and the default browser's name, if known.
  */
-export type Desktop = { quickLook: boolean; mailApp: 'default' | 'other' | null; login: boolean | null; updates?: Updates | null; print: boolean; pdf: boolean; windows: boolean; open: boolean; keyring: boolean; saveAll?: boolean; menuBar?: boolean; spotlight?: boolean; handoff?: boolean; browser?: string | null }
+export type Desktop = { quickLook: boolean; thumbnails?: boolean;mailApp: 'default' | 'other' | null; login: boolean | null; updates?: Updates | null; print: boolean; pdf: boolean; windows: boolean; open: boolean; keyring: boolean; saveAll?: boolean; menuBar?: boolean; spotlight?: boolean; handoff?: boolean; browser?: string | null }
 /**
  * Unread counts: `total` as the Dock counts it and per inbox by account ID; per inbox split by account ID and split ID
  * ('' is the inbox's own list); and feeds by path. Also each account's Drafts count and the conversations drafts answer.
@@ -119,5 +122,7 @@ export type Routes = {
   'POST /api/open': { body: { url: string; behind?: boolean }; answer: {} }
   // A message's attachment, by its index.
   'POST /api/quicklook': { body: { account: string; folder: string; uid: number; index: number }; answer: {} }
+  // A PNG of an attachment's first page, as the Finder shows it.
+  'GET /api/thumbnail': { query: MessageAt & { index: string }; answer: Elsewhere }
 }
 export type App = AppOf<Routes>

@@ -203,7 +203,7 @@ export type Message = {
   /** The language tag of what it says itself, without what it quotes, when there is enough of it to tell. */
   language?: string
   /** `locked`: password-protected, so its content hasn't been checked. */
-  attachments: { index: number; filename: string; contentType: string; size: number; locked?: boolean }[]
+  attachments: { index: number; filename: string; contentType: string; size: number; locked?: boolean; pages?: number }[]
   /** Whether it came through a list that says how to unsubscribe. */
   unsubscribe: boolean
   /** The mailing list it came through (List-Id) and, if the list takes mail, its posting address (List-Post). */

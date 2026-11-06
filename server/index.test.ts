@@ -2445,6 +2445,7 @@ describe('the Mac app', () => {
   it('offers nothing of it in a browser', async () => {
     expect((await api('desktop')).body).toEqual({
       quickLook: false,
+      thumbnails: false,
       mailApp: null,
       login: null,
       print: false,
@@ -2482,6 +2483,7 @@ describe('the Mac app', () => {
   describe('with it', () => {
     const desktop = {
       quickLook: vi.fn(async () => {}),
+      thumbnail: vi.fn(async (name: string) => (name === 'q3.pdf' ? Buffer.from(`png of ${name}`) : null)),
       mailApp: { isDefault: vi.fn(() => false), makeDefault: vi.fn() },
       login: { on: vi.fn(() => false), set: vi.fn() },
       theme: vi.fn(),
@@ -2534,6 +2536,7 @@ describe('the Mac app', () => {
       desktop.mailApp.isDefault.mockReturnValue(false)
       expect((await call('desktop')).body).toEqual({
         quickLook: true,
+        thumbnails: true,
         mailApp: 'other',
         login: false,
         print: true,
@@ -2910,6 +2913,19 @@ describe('the Mac app', () => {
         status: 404,
         body: { error: 'No such attachment.' },
       })
+    })
+
+    it('draws an attachment’s first page, and says when the system can’t', async () => {
+      const one = account('one@example.com')
+      const content = Buffer.from('%PDF')
+      mail.message.mockResolvedValue({ attachments: [{ filename: 'q3.pdf', content }, { filename: 'odd.xyz', content: Buffer.from('x') }] })
+      const picture = (index: number) => fetch(`${app.base}/api/thumbnail?account=${one.id}&folder=INBOX&uid=4&index=${index}`, { headers: { 'x-dispatch-token': token } })
+      const drawn = await picture(0)
+      expect(drawn.status).toBe(200)
+      expect(drawn.headers.get('content-type')).toBe('image/png')
+      expect(Buffer.from(await drawn.arrayBuffer()).toString()).toBe('png of q3.pdf')
+      expect(desktop.thumbnail).toHaveBeenCalledWith('q3.pdf', content)
+      expect(await (await picture(1)).json()).toEqual({ error: 'No picture of this file.' })
     })
   })
 })

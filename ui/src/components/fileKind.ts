@@ -31,5 +31,8 @@ export function kindOf(filename: string, contentType: string) {
   return { label: (SHORT[ext] ?? ext).slice(0, 4).toUpperCase(), tone }
 }
 
+/** Whether a file has pages to show a picture of: a PDF or an office document. */
+export const hasPages = (filename: string, contentType: string) => ['pdf', 'doc', 'sheet', 'slides'].includes(kindOf(filename, contentType).tone)
+
 /** Whether the window can draw the file as a picture (Chromium has no HEIC or TIFF). */
 export const isPicture = (contentType: string) => /^image\/(jpeg|png|gif|webp|bmp)$/i.test(contentType)
