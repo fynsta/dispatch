@@ -23,14 +23,14 @@ describe('t', () => {
   })
 
   it('translates the same text another way in a context, keyed context|text', () => {
-    GERMAN['file|Save'] = 'Herunterladen'
+    GERMAN['file|Save'] = 'Ablegen'
     try {
       expect(t('Save', undefined, 'file')).toBe('Save')
       setLanguage('de')
       expect(t('Save')).toBe('Speichern')
-      expect(t('Save', undefined, 'file')).toBe('Herunterladen')
+      expect(t('Save', undefined, 'file')).toBe('Ablegen')
       expect(t('Save', undefined, 'nowhere')).toBe('Save')
-      expect(english('Herunterladen')).toBe('Save')
+      expect(english('Ablegen')).toBe('Save')
     } finally {
       delete GERMAN['file|Save']
     }
