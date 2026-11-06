@@ -10,11 +10,12 @@ vi.mock('../calendar/calendars.ts', async (actual) => ({
 }))
 vi.mock('../accounts/accounts.ts', () => ({ listAccounts: () => state.accounts }))
 vi.mock('../accounts/identities.ts', () => ({ addressesOf: (a) => [a.email] }))
+// No inbox is whole in the copy here, so each search goes to the server.
 vi.mock('./mail.ts', () => ({
-  search: async (account, path, query) => (state.searched.push([account.id, query]), state.found[account.id] ?? []),
+  searchPage: async (account, path, query) => (state.searched.push([account.id, query]), { messages: state.found[account.id] ?? [], next: null, left: 0 }),
 }))
 vi.mock('../calendar/links.ts', () => ({ linkOf: (uid) => state.links[uid] ?? null }))
-vi.mock('./cache.ts', () => ({ withMessageId: (accountId, id) => state.kept[`${accountId} ${id}`] ?? null }))
+vi.mock('./cache.ts', () => ({ withMessageId: (accountId, id) => state.kept[`${accountId} ${id}`] ?? null, folder: () => null }))
 vi.mock('./sources.ts', async (actual) => ({ ...(await actual()), sourceOf: () => ({ message: async (folder, uid) => state.booked[uid] ?? {} }) }))
 vi.mock('../bookings/flightChanges.ts', async (actual) => ({ ...(await actual()), historyOf: (accountId, id) => state.histories[`${accountId} ${id}`] ?? null }))
 

@@ -6,12 +6,16 @@ import { onForget, onSignedInAgain } from '../server/forget.ts'
 export const mocks = (() => {
   const { fn } = vi
   const search = fn(async () => [])
+  const folders = fn(async () => [])
   return {
     mail: {
       watch: fn(),
       forget: fn(async () => {}),
       verify: fn(async () => {}),
-      folders: fn(async () => []),
+      folders,
+      // With nothing kept, what the server lists.
+      shownFolders: fn((account) => folders(account)),
+      onFoldersChanged: fn(),
       page: fn(async () => ({ messages: [], next: null })),
       search,
       // A page of the server's search, as `search` finds it.

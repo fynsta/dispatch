@@ -15,7 +15,7 @@ import * as mail from './mail.ts'
 import * as reach from '../reach.ts'
 import * as calendars from '../calendar/calendars.ts'
 import { parse } from './messages.ts'
-import { restOf, sourceOf } from './sources.ts'
+import { firstFound, restOf, sourceOf } from './sources.ts'
 import { filesOf, gmailAddsUntil, readMessage } from './reading.ts'
 import * as sync from './sync.ts'
 
@@ -381,6 +381,18 @@ describe('the rest of a conversation the list has not loaded', () => {
     cache.saveFolder(account.id, 'INBOX', { uidvalidity: '1', modseq: null, complete: true })
     host.down = true
     expect(await restOf([conversation()])).toEqual([{ accountId: account.id, folder: 'INBOX', uid: 1, messageId: '<a@example.com>' }])
+  })
+})
+
+describe('the mail that books or calls off an event', () => {
+  it('is looked for in the copy of an inbox it keeps whole', async () => {
+    kept(1, { subject: 'Your flight QR124', messageId: '<qr124@example.com>' })
+    cache.putBodies(account.id, 'INBOX', new Map([[1, 'Doha to Munich']]))
+    cache.saveFolder(account.id, 'INBOX', { uidvalidity: '1', modseq: null, complete: true })
+    cache.saveFolderList(account.id, [{ path: 'INBOX', role: 'inbox' }])
+    host.down = true
+    const found = await firstFound([account], 'QR124', async (account, m) => m.messageId)
+    expect(found).toMatchObject({ found: '<qr124@example.com>', m: { uid: 1 } })
   })
 })
 

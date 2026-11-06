@@ -416,6 +416,26 @@ describe('the copy of mail against Dovecot', () => {
     })
   })
 
+  it('lists the folders from the copy at once, and tells the windows once another app has changed them', async () => {
+    const paths = async () => (await api('folders')).find((a) => a.accountId === account.id).folders.map((f) => f.path)
+    await paths()
+    await client.mailboxCreate('Made elsewhere')
+    const told = events.length
+    expect(await paths()).not.toContain('Made elsewhere')
+    await eventually(() => events.slice(told).some((e) => e.type === 'folders' && e.accountId === account.id))
+    expect(await paths()).toContain('Made elsewhere')
+  })
+
+  it('finds how to unsubscribe from a list in the copy', async () => {
+    await client.mailboxCreate('Lists')
+    const uid = await put('Lists', { subject: 'Weekly news', headers: ['List-Unsubscribe: <https://news.example/u>', 'List-Unsubscribe-Post: List-Unsubscribe=One-Click'] })
+    await sync.everything(account)
+    await expunge('Lists', uid)
+    const headers = await mail.listHeaders(account, 'Lists', uid)
+    expect(headers).toContain('List-Unsubscribe: <https://news.example/u>')
+    expect(headers).toContain('List-Unsubscribe-Post: List-Unsubscribe=One-Click')
+  })
+
   it('asks the server only whether a receipt was sent, for mail from the copy that asks for one', async () => {
     await client.mailboxCreate('Receipts')
     const asking = { headers: ['Disposition-Notification-To: Anna Schmidt <anna@example.com>'] }

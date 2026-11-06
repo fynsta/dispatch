@@ -119,9 +119,28 @@ export async function folders(account: MailAccount): Promise<AccountFolder[]> {
     })
   for (const f of result) if (f.shared) f.rights = await rightsIn(client, f.path)
   const shown = outlookSnoozes(await mailFoldersOnly(account, isExchange(account, client) ? exchangeOwn(result) : result))
+  const before = lastListed(account)
   folderCache.set(account.id, shown)
   cache.saveFolderList(account.id, shown, client.namespace?.delimiter ?? list.find((f) => f.delimiter)?.delimiter)
+  if (before && JSON.stringify(before) !== JSON.stringify(shown)) listedOtherwise(account.id)
   return shown
+}
+
+let listedOtherwise: (accountId: string) => void = () => {}
+/** Tells `changed` of each account whose folders the server lists otherwise than they were shown. */
+export const onFoldersChanged = (changed: (accountId: string) => void) => (listedOtherwise = changed)
+
+const relisting: Set<string> = new Set()
+
+/** The folders as last listed, at once, while the server lists them again behind (see onFoldersChanged); the server's list where none is kept yet. */
+export async function shownFolders(account: MailAccount): Promise<AccountFolder[]> {
+  const kept = lastListed(account)
+  if (!kept) return folders(account)
+  if (!relisting.has(account.id)) {
+    relisting.add(account.id)
+    folders(account).catch(() => {}).finally(() => relisting.delete(account.id))
+  }
+  return kept
 }
 
 export const graphMissing: Map<string, number> = new Map() // account id → time Graph last failed to list its folders

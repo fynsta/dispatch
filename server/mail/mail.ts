@@ -22,7 +22,7 @@ export type Listed = Awaited<ReturnType<typeof summaries>>[number]
 export type Moving = { uid?: number | null; messageId?: string | null }
 export { about, clients, connection, imap, inMailbox, isLocal, pack, verify } from './imap.ts'
 export { aboutMeeting, BODY_MOST, bodyText, filesIn, flagsOf, htmlOf, htmlPart, imageParts, imagesOf, isDrafts, message, original, ownLabels, piecesOf, references, source, sourceText, sources, sourcesOf, summaries, zoneIn } from './messages.ts'
-export { deleteFolder, deleteFoldersOnServer, destinationFor, doomedFolders, exchangeOwn, folderFor, folderSize, folderTree, folders, isExchange, isShared, keepFolders, keptFolders, makeFolder, makeFolderOnServer, newFolder, noFolder, renameFolder, renameFolderOnServer, renamedFolder, sharedOf, snoozeFolder } from './folders.ts'
+export { deleteFolder, deleteFoldersOnServer, destinationFor, doomedFolders, exchangeOwn, folderFor, folderSize, folderTree, folders, isExchange, isShared, keepFolders, keptFolders, makeFolder, makeFolderOnServer, newFolder, noFolder, onFoldersChanged, renameFolder, renameFolderOnServer, renamedFolder, sharedOf, shownFolders, snoozeFolder } from './folders.ts'
 
 const PAGE = 50
 // What list summaries fetch per message: envelope and flags; the headers that tie it into its conversation or mark it
@@ -370,8 +370,10 @@ export async function importInto(account: MailAccount, path: string, messages: A
   return archive ? { ...counts, folder: archive, shown: most } : counts
 }
 
-/** The headers describing how to unsubscribe from a message's list; doesn't mark the message read. */
-export function listHeaders(account: MailAccount, path: string, uid: number | string) {
+/** The headers describing how to unsubscribe from a message's list, among all the copy keeps; doesn't mark the message read. */
+export async function listHeaders(account: MailAccount, path: string, uid: number | string) {
+  const kept = cache.kept(account.id, path, Number(uid))?.headers
+  if (kept) return kept
   return inMailbox(account, path, async (client) => {
     const fetched = await client.fetchOne(String(uid), { headers: ['list-unsubscribe', 'list-unsubscribe-post'] }, { uid: true })
     if (!fetched) throw new Error(t('This message is gone; it may have been moved.'))

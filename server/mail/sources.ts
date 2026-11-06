@@ -97,7 +97,7 @@ function mailSource(account: MailAccount): Source {
     email: account.email,
     kind: 'mail' as const,
     account,
-    folders: () => mail.folders(account),
+    folders: () => mail.shownFolders(account),
     // A folder whose cache is complete answers from it (and syncs); its cursor is then `cache:` plus the last message
     // loaded. With `split`, the inbox's mail is that of the named splits (splits.ts), which the cache can evaluate; until
     // the inbox is fully cached, a split is its search on the server and the inbox's own list is the whole inbox.
@@ -249,12 +249,12 @@ async function find(account: MailAccount, path: string, q: string, deep?: boolea
 }
 
 /**
- * Searches each of `accounts` in turn and returns the first of the newest few results for which `read` returns
- * something, as { account, m, found }; null if none does.
+ * Searches each of `accounts` in turn, as `find` does, and returns the first of the newest few results for which `read`
+ * returns something, as { account, m, found }; null if none does.
  */
-export async function firstFound<T>(accounts: MailAccount[], query: string, read: (account: MailAccount, m: Awaited<ReturnType<typeof mail.search>>[number]) => Promise<T | null | undefined | false>) {
+export async function firstFound<T>(accounts: MailAccount[], query: string, read: (account: MailAccount, m: Summary) => Promise<T | null | undefined | false>) {
   for (const account of accounts) {
-    for (const m of await mail.search(account, 'INBOX', query, addressesOf(account), 5).catch(() => [])) {
+    for (const m of (await find(account, 'INBOX', query, false, null, 5).catch(() => ({ messages: [] }))).messages) {
       const found = await read(account, m)
       if (found) return { account, m, found }
     }

@@ -282,6 +282,7 @@ export async function startServer({
   }
 
   watchAll()
+  mail.onFoldersChanged((accountId) => broadcast({ type: 'folders', accountId }))
   onSavedNamesChanged(() => listAccounts().forEach((account) => broadcast({ type: 'mail', accountId: account.id })))
   if (settings().people !== false) keepSavedNamesCurrent()
 
@@ -329,7 +330,7 @@ export async function startServer({
     if (event.type === 'refused') {
       const account = listAccounts().find((candidate: MailAccount) => candidate.id === event.accountId)
       if (!account) return
-      if (event.relist) mail.folders(account).then(() => broadcast({ type: 'folders', accountId: account.id }), () => {})
+      if (event.relist) mail.folders(account).catch(() => {})
       for (const path of event.folders) sync.soon(account, path, { heard: true })
       return
     }
