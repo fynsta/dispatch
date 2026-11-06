@@ -81,31 +81,32 @@ export async function readMessage(account: MailAccount, path: string, uid: numbe
 }
 
 /**
- * For the reader, a message `readMessage` failed to read with `error`, built from what the copy keeps of it: HTML and
- * plain text if recent enough to be stored, otherwise just its first lines, without attachments; inline images as far
- * as they were stored. Opening it marks it read, as online, once the server answers. Throws `error` again when the
- * copy has only its headers and the server answered.
+ * A message `readMessage` failed to read with `error`, parsed from what the copy keeps of it: HTML and plain text if
+ * recent enough to be stored, otherwise just its first lines, without headers or attachments; inline images as far as
+ * they were stored. Opening it marks it read, as online, once the server answers. Throws `error` again when the copy
+ * has only its headers and the server answered.
  */
-export function fromCopy(account: MailAccount, path: string, uid: number | string, error: unknown, peek?: boolean): Message {
+export function fromCopy(account: MailAccount, path: string, uid: number | string, error: unknown, peek?: boolean): Parsed {
   const m = cache.kept(account.id, path, Number(uid))
   if (!m || !(reach.unreachable(error) || m.body || m.html)) throw error
+  log.warn('message: shown from the copy', { error })
   if (!peek) markRead(account, path, m.uid)
-  const deceptive = checked('its links', () => deceptiveLinks({ html: m.html || false, from: { value: [{ address: m.from.address, name: m.from.name ?? '' }] } } as Parsed), [])
+  const addresses = (list: Person[]) => ({ value: list.map(({ name, address }) => ({ name: name ?? '', address })), text: '', html: '' })
   return {
     subject: m.subject,
-    from: m.from,
-    replyTo: m.replyTo,
-    to: m.to,
-    cc: m.cc,
-    date: m.date,
+    from: addresses([m.from]),
+    replyTo: addresses(m.replyTo),
+    to: addresses(m.to),
+    cc: addresses(m.cc),
+    date: new Date(m.date),
     messageId: m.messageId ?? undefined,
     references: m.parents,
-    html: m.html,
+    html: m.html || false,
     text: m.body ?? m.snippet ?? '',
-    unsafeLinks: listedLinks({ html: m.html || false, text: m.body ?? m.snippet } as Parsed),
-    unsubscribe: false,
+    headers: new Map(),
+    headerLines: [],
     attachments: [],
-    ...(deceptive.length && { deceptive }),
+    security: null,
     // Must not replace the server's version, which opening the message again fetches once the server is reachable.
     offline: true,
   }

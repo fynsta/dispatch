@@ -226,6 +226,20 @@ describe('a message the server won’t send', () => {
     })
   })
 
+  it('brings the code a sign-in mail carries', async () => {
+    host.add('INBOX', { subject: 'Hello', unreadable: 'all' })
+    kept(1)
+    cache.putHtml(account.id, 'INBOX', new Map([[1, '<p>Your verification code is 482913</p>']]))
+    expect(await sourceOf(account.id).message('INBOX', 1, { peek: true })).toMatchObject({ code: '482913', offline: true })
+  })
+
+  it('brings no code from mail with a deceptive link', async () => {
+    host.add('INBOX', { subject: 'Hello', unreadable: 'all' })
+    kept(1)
+    cache.putHtml(account.id, 'INBOX', new Map([[1, '<p>Your verification code is 482913</p><p><a href="https://evil.example/collect">https://paypal.com</a></p>']]))
+    expect((await sourceOf(account.id).message('INBOX', 1, { peek: true })).code).toBeFalsy()
+  })
+
   it('keeps whom to answer, its Reply-To, where that isn’t whom it is from', async () => {
     host.add('INBOX', { subject: 'Hello', from: 'Anna <anna@example.com>', headers: ['Reply-To: Support <support@example.com>'], body: 'Hi there' })
     sync.start(() => {})
