@@ -68,6 +68,7 @@ export default {
   'Password-protected: nothing has checked what is in it': 'Mit Passwort geschützt: Niemand hat geprüft, was darin ist',
   'Password-protected · {size}': 'Mit Passwort geschützt · {size}',
   '+{n} more': '+{n} weitere',
+  'Shown above': 'Oben gezeigt',
   'Save all {n} attachments in one folder ({size})': 'Alle {n} Anhänge in einem Ordner sichern ({size})',
   File: 'Datei',
   'Save…': 'Sichern …',

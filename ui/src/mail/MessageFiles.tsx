@@ -9,6 +9,13 @@ import { size } from '../compose/largest'
 
 type File = Message['attachments'][number]
 
+/** Whether a card above `message` already shows `file`: its invitation, or its boarding pass. */
+export function shownAbove(file: File, message: Message) {
+  const invitation = /^(text\/calendar|application\/ics)$/i.test(file.contentType) || /\.ics$/i.test(file.filename)
+  const pass = /^application\/vnd\.apple\.pkpass$/i.test(file.contentType) || /\.pkpass$/i.test(file.filename)
+  return Boolean((message.invite && invitation) || (message.flights?.length && pass))
+}
+
 /** Arrows move between a message's files, Esc leaves them for the message. */
 function moveAmongFiles(e: KeyboardEvent<HTMLElement>) {
   if (e.key === 'Escape') return void (e.preventDefault(), e.stopPropagation(), e.currentTarget.blur())
@@ -47,8 +54,9 @@ function useFit(count: number) {
 }
 
 /** A message's files in one line above its text; a message of only pictures shows them as thumbnails. */
-export function MessageFiles({ summary, files, onQuickLook, onSaveAll, onMenu }: { summary: Summary; files: File[]; onQuickLook?: (summary: Summary, index: number) => void; onSaveAll?: (summary: Summary) => void; onMenu: (file: File, x: number, y: number) => void }) {
+export function MessageFiles({ summary, message, onQuickLook, onSaveAll, onMenu }: { summary: Summary; message: Message; onQuickLook?: (summary: Summary, index: number) => void; onSaveAll?: (summary: Summary) => void; onMenu: (file: File, x: number, y: number) => void }) {
   const key = useKey()
+  const files = message.attachments
   const [all, setAll] = useState(false)
   const { row, fit } = useFit(files.length)
   const pictures = files.every((f) => isPicture(f.contentType))
@@ -65,7 +73,7 @@ export function MessageFiles({ summary, files, onQuickLook, onSaveAll, onMenu }:
               <img src={attachmentUrl(summary, f.index)} alt={f.filename} draggable={false} />
             </a>
           ) : (
-            <FileCard key={f.index} file={f} href={attachmentUrl(summary, f.index)} onLook={look(f)} onKeyDown={moveAmongFiles} onContextMenu={menu(f)} />
+            <FileCard key={f.index} file={f} meta={shownAbove(f, message) ? t('Shown above') : undefined} href={attachmentUrl(summary, f.index)} onLook={look(f)} onKeyDown={moveAmongFiles} onContextMenu={menu(f)} />
           ),
         )}
         {shown.length < files.length && (

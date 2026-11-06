@@ -64,8 +64,8 @@ function FileFace({ file, picture, meta }: { file: CardFile; picture?: string; m
   )
 }
 
-/** A file of a message as a card: its kind, name and size. Clicking saves it. */
-export function FileCard({ file, href, onLook, onKeyDown, onContextMenu }: { file: CardFile; href: string; onLook?: () => void; onKeyDown?: (e: KeyboardEvent<HTMLAnchorElement>) => void; onContextMenu?: (e: MouseEvent) => void }) {
+/** A file of a message as a card: its kind, name and size, or `meta` in place of the size. Clicking saves it. */
+export function FileCard({ file, href, meta, onLook, onKeyDown, onContextMenu }: { file: CardFile; href: string; meta?: string; onLook?: () => void; onKeyDown?: (e: KeyboardEvent<HTMLAnchorElement>) => void; onContextMenu?: (e: MouseEvent) => void }) {
   return (
     <span className="file-card-wrap" onContextMenu={onContextMenu}>
       <a
@@ -76,7 +76,7 @@ export function FileCard({ file, href, onLook, onKeyDown, onContextMenu }: { fil
         onKeyDown={(e) => (onLook && e.key === ' ' ? (e.preventDefault(), e.stopPropagation(), onLook()) : onKeyDown?.(e))}
         onDragStart={dragOut(file, href)}
       >
-        <FileFace file={file} picture={href} meta={file.locked ? t('Password-protected · {size}', { size: size(file.size) }) : size(file.size)} />
+        <FileFace file={file} picture={href} meta={file.locked ? t('Password-protected · {size}', { size: size(file.size) }) : (meta ?? size(file.size))} />
       </a>
       {onLook && (
         <button className="icon file-card-tool" tabIndex={-1} title={titled(t('Quick Look'), 'Space')} aria-label={t('Quick Look {file}', { file: file.filename })} onClick={onLook}>
