@@ -491,6 +491,18 @@ describe('links that say one address and go to another', () => {
     expect(deceptiveLinks(parsed)).toEqual([{ href: 'https://paypal-verify.ru/login', says: 'paypal.com', goes: 'paypal-verify.ru' }])
   })
 
+  it('leaves out mail the user sent', async () => {
+    const parsed = await mail('<a href="https://lindqvist-partner.test/x">openhoff.eu</a>', 'Me <Me@gmail.com>')
+    expect(deceptiveLinks(parsed, { own: ['me@gmail.com'], account: gmail })).toEqual([])
+  })
+
+  it('checks mail forged as the user’s own', async () => {
+    const forged = await simpleParser(
+      [...google(['dmarc=fail header.from=gmail.com']), 'From: Me <me@gmail.com>', 'To: me@gmail.com', 'Subject: Hi', 'Content-Type: text/html; charset=utf-8', '', '<a href="https://paypal-verify.ru/login">www.paypal.com</a>'].join('\r\n'),
+    )
+    expect(deceptiveLinks(forged, { own: ['me@gmail.com'], account: gmail })).toEqual([{ href: 'https://paypal-verify.ru/login', says: 'paypal.com', goes: 'paypal-verify.ru' }])
+  })
+
   it('looks through Microsoft’s Safe Links and Google’s redirect to where a link goes', async () => {
     const wrapped = `https://eur01.safelinks.protection.outlook.com/?url=${encodeURIComponent('https://www.sparkasse.de/')}&data=x`
     expect(deceptiveLinks(await mail(`<a href="${wrapped}">www.sparkasse.de</a>`))).toEqual([])

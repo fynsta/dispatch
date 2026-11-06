@@ -137,11 +137,15 @@ const GOOGLE = catalogue.find((e) => e.id === 'Q95')!
 /**
  * Links in the message HTML whose text is an address on a different site than the link goes to ("www.paypal.com"
  * linking to paypal-verify.ru): [{ href, says, goes }] with both as registrable sites. Links through a click tracker
- * (`TRACKERS`) and links whose text is the sender's own site are ignored.
+ * (`TRACKERS`) and links whose text is the sender's own site are ignored, as is mail from the user's `own` addresses
+ * that `account`'s provider didn't fail to confirm.
  */
-export function deceptiveLinks(parsed: ParsedMail) {
+export function deceptiveLinks(parsed: ParsedMail, { own = [], account }: { own?: string[]; account?: Receiver } = {}) {
+  const address = [parsed.from?.value ?? []].flat()[0]?.address?.toLowerCase()
+  const domain = address?.split('@').pop()
   if (!parsed.html) return []
-  const sender = home([parsed.from?.value ?? []].flat()[0]?.address?.split('@').pop())
+  if (domain && own.some((o) => o.toLowerCase() === address) && !unauthenticated(parsed, account, domainToASCII(domain) || domain)) return []
+  const sender = home(domain)
   const found: { href: string; says: string; goes: string }[] = []
   for (const { href, element: anchor } of linksIn(parsed.html)) {
     if (!/^https?:\/\//i.test(href) || !URL.canParse(href)) continue

@@ -150,7 +150,7 @@ export async function enrich(parsed: Parsed, account: MailAccount, known: Set<st
   // What still holds when the user trusts the sender (someone they write to): that the provider couldn't confirm the
   // sender, and what a message the user forwarded claims.
   const whenTrusted = hints.length && sender ? hintsKnowing(new Set([...known, sender])) : []
-  const deceptive = checked('its links', () => deceptiveLinks(parsed), [])
+  const deceptive = checked('its links', () => deceptiveLinks(parsed, { own, account }), [])
   const unsafeLinks = checked('its links', () => listedLinks(parsed), [])
   const mark = checked('its brand mark', () => validatedMark(parsed, account), null)
   const standing = standingWarnings({ messageId: parsed.messageId, sender: sender ?? '', hints, whenTrusted, deceptive }, settings())
