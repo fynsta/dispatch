@@ -107,7 +107,7 @@ function sourceOf(m, account, date) {
   if (!m.attachments?.length && !ics) return rawMessage({ ...common, contentType: text[0], body: text[1] })
   const body = [`--mix\r\nContent-Type: ${text[0]}\r\n\r\n${text[1]}`]
   if (ics) body.push(`--mix\r\nContent-Type: text/calendar; method=REQUEST; charset=utf-8\r\n\r\n${ics}`)
-  for (const a of m.attachments ?? []) body.push(`--mix\r\nContent-Type: ${a.type ?? 'application/pdf'}; name="${a.filename}"\r\nContent-Disposition: attachment; filename="${a.filename}"\r\nContent-Transfer-Encoding: base64\r\n\r\n${Buffer.from(a.text ?? a.filename).toString('base64')}`)
+  for (const a of m.attachments ?? []) body.push(`--mix\r\nContent-Type: ${a.type ?? 'application/pdf'}; name="${a.filename}"\r\nContent-Disposition: attachment; filename="${a.filename}"\r\nContent-Transfer-Encoding: base64\r\n\r\n${a.base64 ?? Buffer.from(a.text ?? a.filename).toString('base64')}`)
   return rawMessage({ ...common, contentType: 'multipart/mixed; boundary="mix"', body: `${body.join('\r\n')}\r\n--mix--` })
 }
 for (const m of seed.messages ?? []) {
