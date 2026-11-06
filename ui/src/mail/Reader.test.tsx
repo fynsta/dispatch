@@ -8,7 +8,7 @@ import { bodyStore, type Bodies } from './bodies'
 import { Reader, SignedMark, type ReaderControl } from './Reader'
 import { useImages } from './reading'
 import { threadsOf } from './threads'
-import { backArrows, SecurityNote, frameStyle, hasRemoteContent, keepHeights, opensOutside } from './MessageBody'
+import { backArrows, SecurityNote, frameStyle, hasRemoteContent, keepSizes, opensOutside } from './MessageBody'
 import { linkText } from './links'
 import { keyOf } from '../keys'
 
@@ -1198,9 +1198,17 @@ describe('HTML mail', () => {
       '<img id="avatar" width="60" height="60" style="width: auto; max-width: 100%"><img id="plus" height="60"><img id="banner" width="600" height="300"><img id="set" height="60" style="height: 20px"><img id="share" height="50%">',
       'text/html',
     )
-    keepHeights(doc)
+    keepSizes(doc)
     const height = (id: string) => doc.getElementById(id)!.style.height
     expect([height('avatar'), height('plus'), height('banner'), height('set'), height('share')]).toEqual(['60px', '60px', '', '20px', ''])
+  })
+
+  it('keeps an image in the shape its width and height give, not its file’s', () => {
+    // Qatar Airways' divider: a 12 px square file drawn 396 × 1, which height: auto made a 396 px grey square.
+    const doc = new DOMParser().parseFromString('<img id="divider" src="https://x.example/divider_12.png" width="396" height="1"><img id="wide" width="100%" height="1">', 'text/html')
+    keepSizes(doc)
+    const style = (id: string) => doc.getElementById(id)!.style
+    expect([style('divider').aspectRatio, style('divider').height, style('wide').aspectRatio]).toEqual(['396 / 1', '', ''])
   })
 
   it('fits a wide article video to the reader without shrinking the text', () => {

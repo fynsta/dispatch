@@ -658,7 +658,7 @@ export function MailFrame({
     const doc = frame.current?.contentDocument
     if (!doc?.body || fitted.current.has(doc)) return
     fitted.current.add(doc)
-    keepHeights(doc)
+    keepSizes(doc)
     backArrows(doc)
     linkText(doc)
     opensOutside(doc)
@@ -785,13 +785,20 @@ export function fitWidth(doc: Document) {
   if (root.scrollWidth > root.clientWidth + 1) doc.body.style.zoom = String(Math.max(root.clientWidth / wide, SMALLEST))
 }
 
-/** Keeps the height of images sized by height alone (GitHub's avatars: `height="60"` with `width: auto`). The frame's
- * `height: auto`, which keeps shrunk images in proportion, would otherwise show them at their file size. */
-export function keepHeights(doc: Document) {
+const PIXELS = /^\s*\d+(?:\.\d+)?(?:px)?\s*$/
+const pixelsOf = (size: string | null) => (size && PIXELS.test(size) ? parseFloat(size) : null)
+
+/** Keeps images at the size their attributes give. The frame's `height: auto`, which keeps shrunk images in proportion,
+ * would otherwise take the proportions of the file: GitHub's avatars (`height="60"` with `width: auto`) would show at
+ * their file's size, and a divider of `width="396" height="1"` made from a 12 px square as a 396 px square. */
+export function keepSizes(doc: Document) {
   for (const img of doc.images) {
-    const height = img.getAttribute('height')?.trim()
-    if (!height || !/^\d+(?:\.\d+)?(?:px)?$/.test(height) || img.style.height) continue
-    if (img.hasAttribute('width') && img.style.width !== 'auto') continue
-    img.style.height = `${parseFloat(height)}px`
+    const height = pixelsOf(img.getAttribute('height'))
+    if (height === null || img.style.height) continue
+    if (!img.hasAttribute('width') || img.style.width === 'auto') img.style.height = `${height}px`
+    else {
+      const width = pixelsOf(img.getAttribute('width'))
+      if (width && height) img.style.aspectRatio = `${width} / ${height}`
+    }
   }
 }
