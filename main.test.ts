@@ -680,10 +680,16 @@ describe('mail links', () => {
     expect(fake.options.desktop.quickLook).toBeTypeOf('function')
   })
 
-  it('offers only PDFs headless, and printing to a folder where a demo says so', async () => {
+  it('offers only PDFs and, on the Mac, first pages headless, and printing to a folder where a demo says so', async () => {
     await launch({ headless: true })
-    expect(fake.options.desktop).toEqual({ pdf: expect.any(Function), print: undefined, windows: undefined })
+    expect(fake.options.desktop).toEqual({ pdf: expect.any(Function), thumbnail: process.platform === 'darwin' ? expect.any(Function) : undefined, print: undefined, windows: undefined })
     expect(fake.menu).toBeNull()
+  })
+
+  it.runIf(process.platform === 'darwin')('draws the first page of nothing named as a document that isn’t one', async () => {
+    await launch({ headless: true })
+    expect(await fake.options.desktop.thumbnail('deck.pdf', Buffer.from('[InternetShortcut]\nURL=file://share/x'))).toBeNull()
+    expect(await fake.options.desktop.thumbnail('deck.url', Buffer.from('%PDF-1.7'))).toBeNull()
   })
 })
 
