@@ -515,9 +515,9 @@ describe('links that say one address and go to another', () => {
     expect(deceptiveLinks(delivered, { own: ['me@uni-nord.ch'], account: uni })).toHaveLength(1)
   })
 
-  it('leaves out what Gmail kept in Sent of mail sent through its SMTP server', async () => {
+  it('leaves out what Gmail kept in Sent', async () => {
     const sent = await simpleParser(
-      ['Return-Path: <me@gmail.com>', 'Received: from laptop by smtp.gmail.com with ESMTPSA', 'From: Me <me@gmail.com>', 'To: a@lindqvist-partner.test', 'Subject: Hi', 'Content-Type: text/html; charset=utf-8', '', '<a href="https://lindqvist-partner.test/x">openhoff.eu</a>'].join('\r\n'),
+      ['Received: from 253059903138', 'From: Me <me@gmail.com>', 'To: a@lindqvist-partner.test', 'Subject: Hi', 'Content-Type: text/html; charset=utf-8', '', '<a href="https://lindqvist-partner.test/x">openhoff.eu</a>'].join('\r\n'),
     )
     expect(deceptiveLinks(sent, { own: ['me@gmail.com'], account: gmail })).toEqual([])
   })
