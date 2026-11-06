@@ -122,6 +122,8 @@ doesn't name it again: "Block", not "Block Anna".
 - Don't launch, focus or drive windows on the user's screen (no `open -a`, visible test windows, Quick Look or
   notifications): they work on this Mac while agents run. Verify headlessly.
 - Other agents may work in parallel: use your own git worktree and your own ports.
+- Tests, seeds and demos use made-up people, never real names or addresses, not even ones from the user's own
+  screenshots or mail.
 
 ## Prove your work with a video
 
