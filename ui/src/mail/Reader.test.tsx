@@ -1019,13 +1019,14 @@ describe('HTML mail', () => {
     expect(doc).toContain('https://images.example.com/a.png')
     expect(doc).not.toContain('sendgrid')
     expect(doc).not.toContain('beacon')
-    expect(screen.getByText('2 trackers blocked')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '2 trackers blocked' })).toBeInTheDocument()
   })
 
-  it('says trackers were blocked in mail from a sender whose images show', async () => {
+  it('says trackers were blocked in mail from a sender whose images show, with an icon rather than a strip', async () => {
     const { message, bodies } = html('<p>Hi</p><img src="https://shop.us1.list-manage.com/track/open.php?u=1" width="1" height="1">')
     open([message], { imagesFrom: ['@shop.example'] }, bodies)
-    expect(await screen.findByText('1 tracker blocked')).toHaveAttribute('title', 'Mailchimp')
+    expect(await screen.findByRole('button', { name: '1 tracker blocked' })).toHaveAttribute('title', 'Mailchimp')
+    expect(document.querySelector('.strip')).toBeNull()
     expect(screen.queryByText(/Images are off/)).toBeNull()
     expect(frame().getAttribute('srcdoc')).not.toContain('list-manage')
   })
@@ -1033,7 +1034,7 @@ describe('HTML mail', () => {
   it('shows every sender’s images when Privacy says always, and still blocks trackers', async () => {
     const { message, bodies } = html('<img src="https://images.example.com/a.png"><img src="https://u1.ct.sendgrid.net/wf/open?upn=a" width="1" height="1">')
     open([message], { always: true }, bodies)
-    expect(await screen.findByText('1 tracker blocked')).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: '1 tracker blocked' })).toBeInTheDocument()
     expect(screen.queryByText(/Images are off/)).toBeNull()
     const doc = frame().getAttribute('srcdoc')!
     expect(doc).not.toContain(NO_REMOTE)

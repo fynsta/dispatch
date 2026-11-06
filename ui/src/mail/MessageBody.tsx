@@ -1,4 +1,4 @@
-import { ArrowUpRight, BadgeCheck, Ellipsis, Globe, ImageOff, Lock, Moon, ShieldAlert, ShieldCheck, Sun } from 'lucide-react'
+import { ArrowUpRight, BadgeCheck, Ellipsis, Globe, ImageOff, Lock, Moon, ShieldAlert, Sun } from 'lucide-react'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { attachmentUrl, feedPageIconUrl, type Message, type Person, type Security, type Summary } from '../api'
 import { TranslateOffer, Translation, type Translating } from '../ai/Translation'
@@ -21,7 +21,7 @@ import { trimQuote, trimTextQuote } from './quotes'
 import { ForwardedText, markForwards, personOf } from './forwards'
 import { linkify, linkText } from './links'
 import { imagesOff, siteOfPage, useFramePictures } from './images'
-import { useTrackers } from './Trackers'
+import { Trackers } from './Trackers'
 import type { Props } from './Reader'
 import { senderDomain, linkCommands, type Images } from './reading'
 import { shownHost } from '../../../server/hosts.ts'
@@ -133,7 +133,6 @@ export function MessageBody({
   const [original, setOriginal] = useState(useAppearance().darkMail === false)
   // The trackers (never loaded), the HTML without them, and the images shown one at a time; see images.ts.
   const { trackers, html, shown: shownOne, showOne } = useFramePictures(message?.html, summary.feed ? siteOfPage(message?.link) : undefined)
-  const blocked = useTrackers(trackers)
   // The quoted earlier messages at the end, hidden behind ••• until requested; see quotes.ts.
   const [whole, setWhole] = useState(false)
   const trimmed = useMemo(() => message && (html ? trimQuote(html, message.subject) : trimTextQuote(message.text, message.subject)), [message, html])
@@ -337,7 +336,7 @@ export function MessageBody({
       {message.bounce && <BounceCard bounce={message.bounce} at={message.date} onFind={onFindMail} onShowEvent={onShowEvent} />}
       {message.receipt && <ReceiptCard receipt={message.receipt} onFind={onFindMail} />}
       {message.asksReceipt && !summary.draft && <ReceiptAsk summary={summary} message={message} />}
-      {html && !trusted && !summary.draft && !isOwn(message.from) && hasRemoteContent(html) ? (
+      {html && !trusted && !summary.draft && !isOwn(message.from) && hasRemoteContent(html) && (
         <Strip
           className="images-off"
           icon={<ImageOff size={15} />}
@@ -358,17 +357,9 @@ export function MessageBody({
               )}
             </>
           }
-          below={blocked?.below}
         >
           <span>{asked && asked !== sender ? t('Images in the forwarded mail are off to prevent tracking.') : t('Images are off to prevent tracking.')}</span>
-          {blocked?.count}
         </Strip>
-      ) : (
-        blocked && (
-          <Strip className="images-off" icon={<ShieldCheck size={15} />} below={blocked.below}>
-            {blocked.count}
-          </Strip>
-        )
       )}
       {!translating.shown && !summary.draft && !isOwn(message.from) && <TranslateOffer language={message.language} translating={translating} />}
       {translating.shown ? (
@@ -378,6 +369,7 @@ export function MessageBody({
       ) : html ? (
         <div className="mail-frame">
           <MailFrame html={shownHtml || html} remote={trusted} shown={shownOne} dark={dark && !original} onLink={linkMenu} onImage={imageMenu} onShowImage={showOne} onOpen={askFirst} onHover={hover} onPerson={onPerson} onPersonMenu={onPersonMenu} onReady={onShown} />
+          <Trackers trackers={trackers} />
           {dark && (
             <button className="colours" title={original ? t('Dark colors') : t('Original colors')} aria-label={original ? t('Dark colors') : t('Original colors')} onClick={() => setOriginal(!original)}>
               {original ? <Moon size={14} /> : <Sun size={14} />}

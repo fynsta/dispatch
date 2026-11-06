@@ -241,21 +241,49 @@
   top: 0;
 }
 
-/* How many trackers were blocked: which companies when pointed at, and who and where when opened. */
-.strip .trackers {
-  color: inherit;
-  white-space: nowrap;
-  text-decoration: underline dotted;
-  text-underline-offset: 3px;
+/* How many trackers were blocked, at the mail's corner: which companies when pointed at, and who and where when opened. */
+.trackers-corner {
+  position: absolute;
+  top: var(--s2);
+  right: var(--s2);
+  z-index: 1;
 }
 
-.strip .trackers:hover,
-.strip .trackers[aria-expanded='true'] {
+.trackers {
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  border-radius: var(--radius);
+  background: var(--raised);
+  box-shadow: 0 0 0 1px var(--line);
+  color: var(--muted);
+  opacity: 0.75;
+  transition: opacity var(--fast);
+}
+
+.trackers:hover,
+.trackers:focus-visible,
+.trackers[aria-expanded='true'] {
   color: var(--fg);
+  opacity: 1;
+}
+
+.trackers-list {
+  position: absolute;
+  top: calc(100% + var(--s1));
+  right: 0;
+  width: min(320px, 80vw);
+  padding: var(--s3);
+  border-radius: var(--radius);
+  background: var(--raised);
+  box-shadow: var(--shadow);
+  color: var(--muted);
+  font-size: var(--text-sm);
 }
 
 .trackers-list p {
-  margin: var(--s1) 0 var(--s2);
+  margin: 0 0 var(--s2);
 }
 
 .trackers-list ul {
@@ -279,11 +307,6 @@
 
 .trackers-list span {
   overflow-wrap: anywhere;
-}
-
-.strip > span:has(+ .trackers)::after {
-  content: '·';
-  margin-left: var(--s2);
 }
 
 .caution {
@@ -438,6 +461,10 @@
 
 .colours:hover {
   color: var(--fg);
+}
+
+.mail-frame:has(.colours) .trackers-corner {
+  right: calc(var(--s2) + 28px + var(--s1));
 }
 
 /* ••• below a reply, for the earlier messages it quotes, as Gmail has it. */

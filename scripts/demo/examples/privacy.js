@@ -1,4 +1,4 @@
-// The count of blocked trackers opens who would have counted the open; Settings → Privacy shows every sender's images,
+// The shield for blocked trackers opens who would have counted the open; Settings → Privacy shows every sender's images,
 // and trackers still don't load.
 async ({ sleep, $, click, keydown, row, shot }) => {
   const seen = []
@@ -12,8 +12,8 @@ async ({ sleep, $, click, keydown, row, shot }) => {
   try {
     await until(() => row(/Your order has shipped/))
     await click(row(/Your order has shipped/))
-    await until(() => $('.strip .trackers'))
-    await click($('.strip .trackers'))
+    await until(() => $('.trackers'))
+    await click($('.trackers'))
     await until(() => $('.trackers-list'))
     seen.push(`list: ${[...document.querySelectorAll('.trackers-list li')].map((li) => li.textContent).join(' | ')}`)
     await shot('trackers-open')
