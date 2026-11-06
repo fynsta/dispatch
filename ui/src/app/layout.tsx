@@ -557,6 +557,7 @@ function sidePanels(scope: AppLayoutScope) {
                 calendars={calendar.calendars}
                 onEvent={(o) => calendar.showEvent(new Date(msOf(o.start)), o.id)}
                 onSave={people.canSave(shownPerson.address!) ? () => people.saveShown() : undefined}
+                onAddToContact={people.canAddToContact(shownPerson.address!) ? () => people.addShownToContact() : undefined}
               />
             )}
           </PersonPanel>

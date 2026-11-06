@@ -227,9 +227,10 @@
   font-weight: 600;
 }
 
-/* Someone not among your contacts, with Save. */
+/* Someone not among your contacts, with Save and Add to contact…; the buttons go below the sentence when the panel is narrow. */
 .person-unsaved {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--s3);
   margin-top: var(--s5);
@@ -239,8 +240,13 @@
   color: var(--muted);
 }
 
-.person-unsaved span {
-  flex: 1;
+.person-unsaved > span {
+  flex: 1 1 14em;
+}
+
+.person-unsaved-actions {
+  display: flex;
+  gap: var(--s2);
 }
 
 .person-unsaved button,

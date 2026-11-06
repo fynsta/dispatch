@@ -264,8 +264,8 @@ export function usePeople({
       ...(savable(address).length ? [{ id: 'person-save', ...says(t('Save to contacts'), named('Save {name} to contacts', { name })), group, run: () => chooseWhereToSave(person) }] : []),
       ...(people[address]?.savedIn ? [{ id: 'person-edit', ...says(t('Edit contact'), named('Edit {name}', { name })), group, keys: inContacts ? 'E' : undefined, run: () => editPerson(address) }] : []),
       ...(people[address]?.syncedWith.length ? [{ id: 'person-unlink', ...says(t('Stop syncing'), named('Stop syncing {name}', { name })), group, run: () => void stopSyncing(address, name) }] : []),
-      ...(isSaved(address) === false && contacts?.some((c) => c.saved)
-        ? [{ id: 'person-same', ...says(t('Same person as…'), named('{name} is the same person as…', { name })), group, run: () => sameAs({ name, address }) }]
+      ...(canAddToContact(address)
+        ? [{ id: 'person-add-to', ...says(t('Add to contact…'), named('Add {name} to a contact…', { name })), group, run: () => addToContact({ name, address }) }]
         : []),
       ...(groupPlaces().length ? [{ id: 'person-group', ...says(t('Add to group…'), named('Add {name} to group…', { name })), group, keys: inContacts ? '⇧G' : undefined, run: () => void addToGroup([{ name, address }]) }] : []),
       ...(inGroup
@@ -321,15 +321,18 @@ export function usePeople({
     list.listAgain()
   }
 
-  /** Same person as…: adds an address no contact has as another address of a saved contact chosen in the palette. */
-  function sameAs(person: Person) {
+  /** Whether Add to contact… can be offered: the address is no contact's, and there are contacts to add it to. */
+  const canAddToContact = (address: string) => isSaved(address) === false && Boolean(contacts?.some((c) => c.saved))
+
+  /** Add to contact…: adds an address no contact has as another address of a saved contact chosen in the palette. */
+  function addToContact(person: Person) {
     const address = person.address!.toLowerCase()
     const saved = (contacts ?? []).filter((c) => c.saved && c.address !== address)
     setOverlay({
       name: 'palette',
-      placeholder: t('Same person as…'),
+      placeholder: t('Add {address} to…', { address }),
       commands: saved.map((c) => ({
-        id: `same ${c.address}`,
+        id: `add-to ${c.address}`,
         label: c.name || c.address,
         group: [c.address, ...(c.addresses ?? [])].join(', '),
         run: async () => {
@@ -429,7 +432,7 @@ export function usePeople({
     })
   }
 
-  /** Adds someone to an account's contacts or an address book, asking for permission first if the account hasn't granted it. */
+  /** Adds someone to an account's contacts or an address book, asking for permission first if the account hasn't granted it; the panel then shows their contact to fill in. */
   async function saveToContacts(person: Person, place: ContactPlace, given?: string) {
     const address = person.address!.toLowerCase()
     const info = people[address]
@@ -439,6 +442,7 @@ export function usePeople({
     try {
       await call('POST /api/contacts/save', { ...('email' in place ? { accountId: place.id } : { bookId: place.id }), address, name, organization })
       saved(place, { name, address, organization })
+      if (address === shownAddress && personVisible) setEditing(address)
     } catch (e) {
       const error = e as Error & { access?: string }
       if (error.access && 'email' in place) setOverlay({ name: 'save-contact', account: place, person: { name, address }, organization, error: error.message })
@@ -742,11 +746,12 @@ export function usePeople({
     canGroup: groupPlaces().length > 0,
     canSave: (address: string) => savable(address.toLowerCase()).length > 0,
     saveShown: () => shownPerson && chooseWhereToSave(shownPerson),
+    canAddToContact: (address: string) => canAddToContact(address.toLowerCase()),
+    addShownToContact: () => shownPerson && addToContact(shownPerson),
     editing: editing && editing === shownAddress ? editing : null,
     editPerson,
     stopEditing: () => setEditing(null),
     saveEdits,
     doneWith,
-    sameAs,
   }
 }

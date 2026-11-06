@@ -133,14 +133,14 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, click }) => {
   await sleep(1500)
   seen.push(`edited: ${rows().join(' | ')} / ${toast()}`)
 
-  await say('An address no contact has: Same person as…', 1800)
+  await say('An address no contact has: Add to contact…', 1800)
   const stray = [...document.querySelectorAll('.list-row.contact')].find((r) => r.textContent.includes('a.schmidt'))
   if (stray) {
     const box = stray.getBoundingClientRect()
     await click(stray)
     stray.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: box.left + 160, clientY: box.top + box.height / 2 }))
     await sleep(900)
-    await click([...document.querySelectorAll('.context-menu button')].find((b) => b.textContent === 'Same person as…'))
+    await click([...document.querySelectorAll('.context-menu button')].find((b) => b.textContent === 'Add to contact…'))
     await until('whose', () => $('.palette input'))
     await typeIn($('.palette input'), 'anna', 90)
     await sleep(600)

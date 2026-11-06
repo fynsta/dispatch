@@ -1,16 +1,18 @@
-import { Bookmark, Hash, Plus, RefreshCw } from 'lucide-react'
+import { Bookmark, Hash, Plus, RefreshCw, UserPlus } from 'lucide-react'
 import type { CSSProperties } from 'react'
 import { msOf, whenOf, type Occurrence } from '../calendar/calendar'
 import type { CalendarInfo, ContactGroup, PersonInfo } from '../api'
 import { listed, locale, t } from '../i18n'
 
-/** What People's panel adds above the conversations compared with the reader's person panel: meetings (upcoming and past) and a card to save the person if unsaved. */
-export function PersonInPeople({ info, calendars, onEvent, onSave }: {
+/** What People's panel adds above the conversations compared with the reader's person panel: meetings (upcoming and past) and, if the person is unsaved, a card to save them or add their address to a contact. */
+export function PersonInPeople({ info, calendars, onEvent, onSave, onAddToContact }: {
   info: PersonInfo
   calendars: CalendarInfo[]
   onEvent: (event: Occurrence) => void
   /** Save to contacts; set only when the person is unsaved and can be saved. */
   onSave?: () => void
+  /** Add to contact…; set only when the address is no contact's and there are contacts. */
+  onAddToContact?: () => void
 }) {
   const first = info.name.split(/\s+/)[0] || info.address
   const colorOf = (id: string) => calendars.find((c) => c.id === id)?.color ?? 'var(--accent)'
@@ -38,12 +40,21 @@ export function PersonInPeople({ info, calendars, onEvent, onSave }: {
           {past.map((o) => meeting(o, true))}
         </section>
       )}
-      {!info.savedIn && onSave && !info.saved && (
+      {!info.savedIn && !info.saved && (onSave || onAddToContact) && (
         <div className="person-unsaved">
           <span>{t('{name} isn’t among your contacts.', { name: first })}</span>
-          <button onClick={onSave}>
-            <Bookmark size={14} /> {t('Save')}
-          </button>
+          <div className="person-unsaved-actions">
+            {onSave && (
+              <button onClick={onSave}>
+                <Bookmark size={14} /> {t('Save')}
+              </button>
+            )}
+            {onAddToContact && (
+              <button onClick={onAddToContact}>
+                <UserPlus size={14} /> {t('Add to contact…')}
+              </button>
+            )}
+          </div>
         </div>
       )}
     </>

@@ -320,7 +320,7 @@ describe('what can be done with someone', () => {
     await waitFor(() => expect(shown()).toBe('Anna Schmidt'))
     fireEvent.click(panel()!.querySelector('.profile')!)
     // Plain whom it is for, the menu doesn't say.
-    expect(menu()).toEqual(['Write a message', 'All mail', 'Files', 'Copy address', 'Always show images', 'Make a VIP', 'Same person as…', 'Block'])
+    expect(menu()).toEqual(['Write a message', 'All mail', 'Files', 'Copy address', 'Always show images', 'Make a VIP', 'Add to contact…', 'Block'])
     fireEvent.click(screen.getByRole('menuitem', { name: 'Copy address' }))
     expect(writeText).toHaveBeenCalledWith('anna@acme.example')
     expect(document.querySelector('.context-menu')).toBeNull()
@@ -403,6 +403,33 @@ describe('saving someone to contacts', () => {
     fireEvent.click(document.querySelectorAll('.palette-item')[1])
     await waitFor(() => expect(server.requests('POST contacts/save')).toHaveLength(1))
     expect(server.requests('POST contacts/save')[0].body).toMatchObject({ accountId: 'a2', address: 'ben@gmail.com', organization: '' })
+  })
+
+  it('opens the contact from the panel’s Save, to fill in at once', async () => {
+    const server = await start({}, [work], (s) => s.on('PATCH contacts', () => ({ changed: true })))
+    server.on('POST contacts/save', () => ({ saved: true }))
+    await openContacts()
+    await waitFor(() => expect(shown()).toBe('Anna Schmidt'))
+    const card = await waitFor(() => panel()!.querySelector<HTMLElement>('.person-unsaved')!)
+    fireEvent.click(within(card).getByRole('button', { name: 'Save' }))
+    const name = await screen.findByRole('textbox', { name: 'Name' })
+    expect(server.requests('POST contacts/save')[0].body).toMatchObject({ accountId: 'a3', address: 'anna@acme.example' })
+    expect((name as HTMLInputElement).value).toBe('Anna Schmidt')
+    fireEvent.keyDown(name, { key: 'Enter', metaKey: true })
+    await waitFor(() => expect(server.requests('PATCH contacts')[0]?.body).toMatchObject({ address: 'anna@acme.example', name: 'Anna Schmidt', addresses: ['anna@acme.example'] }))
+  })
+
+  it('adds the address to a saved contact from the panel instead', async () => {
+    const server = await start({}, [work], (s) => s.on('PATCH contacts', () => ({ changed: true })))
+    await openContacts()
+    await waitFor(() => expect(shown()).toBe('Anna Schmidt'))
+    const card = await waitFor(() => panel()!.querySelector<HTMLElement>('.person-unsaved')!)
+    fireEvent.click(within(card).getByRole('button', { name: 'Add to contact…' }))
+    expect(screen.getByPlaceholderText('Add anna@acme.example to…')).toBeTruthy()
+    expect([...document.querySelectorAll('.palette-item')].map((i) => i.textContent)).toEqual([expect.stringContaining('Zoë Quiet')])
+    fireEvent.click(document.querySelector('.palette-item')!)
+    await waitFor(() => expect(server.requests('PATCH contacts')[0]?.body).toMatchObject({ address: 'zoe@quiet.example', addresses: ['zoe@quiet.example', 'anna@acme.example'] }))
+    expect(server.requests('POST contacts/save')).toEqual([])
   })
 
   it('asks the account for the permission where it lacks it', async () => {

@@ -1,0 +1,17 @@
+{
+  "account": { "name": "Mila Krause", "email": "mila@test.local" },
+  "signature": "Mila",
+  "addressBookAdded": true,
+  "addressBook": [
+    { "name": "Anna Schmidt", "email": "anna@northwind.test", "organization": "Northwind", "title": "Head of Design" },
+    { "name": "Mara Köhler", "email": "mara@northwind.test", "organization": "Northwind", "title": "Product" }
+  ],
+  "messages": [
+    { "from": "Anna Schmidt <anna@northwind.test>", "subject": "Lunch on Friday?", "text": "Hi Mila,\n\nare you free for lunch on Friday?\n\nAnna", "minutesAgo": 30 },
+    { "from": "Mara Köhler <mara@northwind.test>", "subject": "Design review notes", "text": "Hi Mila,\n\nmy notes from the review are below.\n\nMara", "minutesAgo": 180, "seen": true },
+    { "from": "Mila Krause <mila@test.local>", "to": "Tom Becker <tom@becker-legal.test>", "folder": "Sent", "subject": "Contract question", "text": "Hi Tom,\n\none question on clause 4.\n\nMila", "minutesAgo": 4400 },
+    { "from": "Mila Krause <mila@test.local>", "to": "Anna S. <a.schmidt@posteo.test>", "folder": "Sent", "subject": "Re: Photos from the weekend", "text": "Thanks Anna!", "minutesAgo": 600 },
+    { "from": "Tom Becker <tom@becker-legal.test>", "subject": "Contract question", "text": "Hi Mila,\n\nplease find attached the draft engagement letter.\n\nTom", "minutesAgo": 90 },
+    { "from": "Anna S. <a.schmidt@posteo.test>", "subject": "Photos from the weekend", "text": "Hi Mila,\n\nthe photos from Saturday.\n\nAnna", "minutesAgo": 700, "seen": true }
+  ]
+}
