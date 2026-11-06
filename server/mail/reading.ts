@@ -37,7 +37,7 @@ import * as log from '../log.ts'
 import type { MailAccount } from './imap.ts'
 import type { Message, Person } from '../api/mail.js'
 import type { Parsed } from './messages.ts'
-import { pagesOf } from './pages.ts'
+import { pagesOfEach } from './pages.ts'
 import type { AddressObject, Attachment } from 'mailparser'
 
 type Field = AddressObject | AddressObject[] | undefined
@@ -159,7 +159,7 @@ export async function enrich(parsed: Parsed, account: MailAccount, known: Set<st
   const { flights, hotels, others } = bookings
   const holds = Object.fromEntries(Object.entries({ flights, hotels, ...others }).map(([kind, found]) => [kind, found.filter((b: object) => !('cancelled' in b))]))
   const receipt = await receiptOf(parsed)
-  const pages = await Promise.all(parsed.attachments.map((a) => pagesOf(a.content)))
+  const pages = await pagesOfEach(parsed.attachments)
   return {
     pages,
     // A flight's own event shows as that flight.

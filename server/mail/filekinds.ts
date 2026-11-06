@@ -31,8 +31,29 @@ export function kindOf(filename: string, contentType: string) {
   return { label: (SHORT[ext] ?? ext).slice(0, 4).toUpperCase(), tone }
 }
 
-/** Whether a file has pages to show a picture of: a PDF or an office document. */
-export const hasPages = (filename: string, contentType: string) => ['pdf', 'doc', 'sheet', 'slides'].includes(kindOf(filename, contentType).tone)
+const begins = (magic: string) => (head: Uint8Array) => [...magic].every((c, i) => head[i] === c.charCodeAt(0))
+
+/** The documents with pages to show a picture of, by extension, with how such a file begins. */
+const PAGED: [RegExp, (head: Uint8Array) => boolean][] = [
+  [/^pdf$/, begins('%PDF-')],
+  [/^(docx|xlsx|xlsm|pptx|odt|ods|odp|pages|numbers|key)$/, begins('PK\x03\x04')],
+  [/^(doc|xls|ppt)$/, begins('\xd0\xcf\x11\xe0')],
+  [/^(txt|md|csv|tsv|rtf)$/, (head) => !head.includes(0)],
+]
+
+const extensionOf = (filename: string) => nameParts(filename.trim()).ext.slice(1).toLowerCase()
+
+/** Whether a file has pages to show a picture of, by its name: a PDF, an office document or text. */
+export const hasPages = (filename: string) => PAGED.some(([names]) => names.test(extensionOf(filename)))
+
+/**
+ * Whether the system may be handed a file to draw its first page: a document by its name and by how it begins, so a
+ * file named as one but something else (a shortcut, a link) never reaches the system's drawing of it.
+ */
+export function drawable(filename: string, content: Uint8Array) {
+  const extension = extensionOf(filename)
+  return PAGED.some(([names, starts]) => names.test(extension) && starts(content.subarray(0, 4096)))
+}
 
 /** Whether the window can draw the file as a picture (Chromium has no HEIC or TIFF). */
 export const isPicture = (contentType: string) => /^image\/(jpeg|png|gif|webp|bmp)$/i.test(contentType)

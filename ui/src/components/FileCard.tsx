@@ -3,7 +3,7 @@ import { useState, type DragEvent, type KeyboardEvent, type MouseEvent } from 'r
 import { t, tn } from '../i18n'
 import { titled } from '../keys'
 import { size } from '../compose/largest'
-import { isPicture, kindOf, nameParts } from './fileKind'
+import { isPicture, kindOf, nameParts } from '../../../server/mail/filekinds.ts'
 import { safeName } from '../mail/mailfiles'
 
 export type CardFile = { filename: string; contentType: string; size: number; locked?: boolean; pages?: number }

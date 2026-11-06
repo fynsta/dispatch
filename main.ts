@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url'
 import { settings } from './server/settings.ts'
 import { startServerProcess } from './desktop/server.ts'
 import { safeName } from './server/mail/save-files.ts'
+import { drawable } from './server/mail/filekinds.ts'
 import { createUpdates } from './server/updates.ts'
 import { setLanguage, t } from './server/words.ts'
 import { passwordStore } from './desktop/keyring.ts'
@@ -289,8 +290,12 @@ function quickLook(filename: string, content: Buffer) {
   ;(BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows()[0])?.previewFile(path, basename(path))
 }
 
-/** A small picture of a file's first page, as the Finder shows it; null where the system has none for its kind. */
+/**
+ * A small picture of a document's first page, as the Finder shows it; null where the system has none for its kind. Only
+ * a file that is a document by its name and its first bytes is handed to the system, as the sender chose both.
+ */
 async function thumbnail(filename: string, content: Buffer) {
+  if (!drawable(safeName(basename(filename)), content)) return null
   const path = previewFile(filename, content)
   try {
     const image = await nativeImage.createThumbnailFromPath(path, { width: 96, height: 96 })
@@ -436,14 +441,15 @@ app.whenReady().then(async () => {
     desktop: headless
       ? {
           pdf,
-          thumbnail: mac || windows ? thumbnail : undefined,
+          thumbnail: mac ? thumbnail : undefined,
           print: process.env.DISPATCH_PRINT_TO ? printToFolder : undefined,
           chooseFolder: process.env.DISPATCH_PRINT_TO ? folderToSaveIn : undefined,
           windows: process.env.DISPATCH_WINDOWS === 'page' ? windowsInPage : undefined,
         }
       : {
           quickLook: mac ? quickLook : undefined,
-          thumbnail: mac || windows ? thumbnail : undefined,
+          // Not on Windows, whose shell can be made to fetch from a network share as it draws a file.
+          thumbnail: mac ? thumbnail : undefined,
           keyring,
           mailApp: app.isPackaged ? mailApp : undefined,
           login: app.isPackaged ? login : undefined,

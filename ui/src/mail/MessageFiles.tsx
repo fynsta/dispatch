@@ -2,7 +2,7 @@ import { Download } from 'lucide-react'
 import { useLayoutEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react'
 import { attachmentUrl, thumbnailUrl, type Message, type Summary } from '../api'
 import { dragOut, FileCard } from '../components/FileCard'
-import { hasPages, isPicture } from '../components/fileKind'
+import { hasPages, isPicture } from '../../../server/mail/filekinds.ts'
 import { t } from '../i18n'
 import { titled, useKey } from '../keys'
 import { size } from '../compose/largest'
@@ -73,7 +73,7 @@ export function MessageFiles({ summary, message, thumbnails, onQuickLook, onSave
               <img src={attachmentUrl(summary, f.index)} alt={f.filename} draggable={false} />
             </a>
           ) : (
-            <FileCard key={f.index} file={f} meta={shownAbove(f, message) ? t('Shown above') : undefined} href={attachmentUrl(summary, f.index)} preview={thumbnails && !f.locked && hasPages(f.filename, f.contentType) ? thumbnailUrl(summary, f.index) : undefined} onLook={look(f)} onKeyDown={moveAmongFiles} onContextMenu={menu(f)} />
+            <FileCard key={f.index} file={f} meta={shownAbove(f, message) ? t('Shown above') : undefined} href={attachmentUrl(summary, f.index)} preview={thumbnails && !f.locked && hasPages(f.filename) ? thumbnailUrl(summary, f.index) : undefined} onLook={look(f)} onKeyDown={moveAmongFiles} onContextMenu={menu(f)} />
           ),
         )}
         {shown.length < files.length && (
