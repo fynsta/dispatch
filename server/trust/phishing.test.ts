@@ -443,10 +443,10 @@ describe('Reply-To', () => {
 
 describe('password-protected attachments', () => {
   /** Mail that passed every check, with `body` as its text and a file that is or isn't protected. */
-  async function withFile({ locked, body = 'Hi.', from = 'Anna Schmidt <anna@example.org>' }) {
+  async function withFile({ locked, body = 'Hi.', from = 'Anna Schmidt <anna@example.org>', results = ['dkim=pass header.i=@example.org', 'spf=pass smtp.mailfrom=anna@example.org', 'dmarc=pass header.from=example.org'] }) {
     const zip = Buffer.concat([Buffer.from('PK\x03\x04', 'latin1'), Buffer.from([20, 0, locked ? 1 : 0, 0]), Buffer.alloc(40)])
     const raw = [
-      ...google(['dkim=pass header.i=@example.org', 'spf=pass smtp.mailfrom=anna@example.org', 'dmarc=pass header.from=example.org']),
+      ...google(results),
       `From: ${from}`,
       'To: me@gmail.com',
       'Subject: Invoice',
@@ -480,6 +480,11 @@ describe('password-protected attachments', () => {
     expect(hintsOf(await withFile({ locked: true }), { account: gmail, known: new Set(['anna@example.org']) })).toEqual([])
     expect(hintsOf(await withFile({ locked: true }), { account: gmail, own: ['Anna@example.org'] })).toEqual([])
   })
+
+  it('warns of a protected file in mail forged as yours', async () => {
+    const forged = await withFile({ locked: true, from: 'Me <me@gmail.com>', results: ['dmarc=fail header.from=gmail.com'] })
+    expect(hintsOf(forged, { account: gmail, own: ['me@gmail.com'] })).toContain('“invoice.zip” is password-protected, so your mail provider couldn\'t check it for viruses.')
+  })
 })
 
 describe('links that say one address and go to another', () => {
@@ -501,6 +506,20 @@ describe('links that say one address and go to another', () => {
       [...google(['dmarc=fail header.from=gmail.com']), 'From: Me <me@gmail.com>', 'To: me@gmail.com', 'Subject: Hi', 'Content-Type: text/html; charset=utf-8', '', '<a href="https://paypal-verify.ru/login">www.paypal.com</a>'].join('\r\n'),
     )
     expect(deceptiveLinks(forged, { own: ['me@gmail.com'], account: gmail })).toEqual([{ href: 'https://paypal-verify.ru/login', says: 'paypal.com', goes: 'paypal-verify.ru' }])
+  })
+
+  it('checks mail delivered as the user’s own when the provider confirmed nothing', async () => {
+    const delivered = await simpleParser(
+      ['Return-Path: <me@uni-nord.ch>', 'Received: from x by mx.uni-nord.ch', 'From: Me <me@uni-nord.ch>', 'To: me@uni-nord.ch', 'Subject: Hi', 'Content-Type: text/html; charset=utf-8', '', '<a href="https://paypal-verify.ru/login">www.paypal.com</a>'].join('\r\n'),
+    )
+    expect(deceptiveLinks(delivered, { own: ['me@uni-nord.ch'], account: uni })).toHaveLength(1)
+  })
+
+  it('leaves out what Gmail kept in Sent of mail sent through its SMTP server', async () => {
+    const sent = await simpleParser(
+      ['Return-Path: <me@gmail.com>', 'Received: from laptop by smtp.gmail.com with ESMTPSA', 'From: Me <me@gmail.com>', 'To: a@lindqvist-partner.test', 'Subject: Hi', 'Content-Type: text/html; charset=utf-8', '', '<a href="https://lindqvist-partner.test/x">openhoff.eu</a>'].join('\r\n'),
+    )
+    expect(deceptiveLinks(sent, { own: ['me@gmail.com'], account: gmail })).toEqual([])
   })
 
   it('looks through Microsoft’s Safe Links and Google’s redirect to where a link goes', async () => {

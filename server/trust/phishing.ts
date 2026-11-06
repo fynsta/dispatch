@@ -75,8 +75,7 @@ export function hintsOf(parsed: ParsedMail, { account, known = new Set(), own = 
     // When the display name already names the imitated party, a lookalike domain adds nothing.
     const like = !claimed && lookalike(domain, [...known, ...own].map(domainOf))
     if (like) hints.push(like)
-    // Skip the user's own addresses (mail in Sent).
-    const locked = !own.some((o) => o.toLowerCase() === address) && lockedFiles(parsed)
+    const locked = !fromUser(parsed, own, account) && lockedFiles(parsed)
     if (locked) hints.push(locked)
   }
   // A different Reply-To is common (mailing lists, help desks), so mention it only alongside another hint.
@@ -137,15 +136,11 @@ const GOOGLE = catalogue.find((e) => e.id === 'Q95')!
 /**
  * Links in the message HTML whose text is an address on a different site than the link goes to ("www.paypal.com"
  * linking to paypal-verify.ru): [{ href, says, goes }] with both as registrable sites. Links through a click tracker
- * (`TRACKERS`) and links whose text is the sender's own site are ignored, as is mail from the user's `own` addresses
- * that `account`'s provider didn't fail to confirm.
+ * (`TRACKERS`) and links whose text is the sender's own site are ignored, as is mail `fromUser`.
  */
 export function deceptiveLinks(parsed: ParsedMail, { own = [], account }: { own?: string[]; account?: Receiver } = {}) {
-  const address = [parsed.from?.value ?? []].flat()[0]?.address?.toLowerCase()
-  const domain = address?.split('@').pop()
-  if (!parsed.html) return []
-  if (domain && own.some((o) => o.toLowerCase() === address) && !unauthenticated(parsed, account, domainToASCII(domain) || domain)) return []
-  const sender = home(domain)
+  if (!parsed.html || fromUser(parsed, own, account)) return []
+  const sender = home([parsed.from?.value ?? []].flat()[0]?.address?.split('@').pop())
   const found: { href: string; says: string; goes: string }[] = []
   for (const { href, element: anchor } of linksIn(parsed.html)) {
     if (!/^https?:\/\//i.test(href) || !URL.canParse(href)) continue
@@ -228,6 +223,20 @@ function lockedFiles(parsed: ParsedMail) {
   const what = locked.length > 1 ? 'Its attachments are' : `“${locked[0].filename ?? 'Its attachment'}” is`
   const passwordNote = givesPassword(parsed.text) ? `, and the password is in the message` : ''
   return `${what} password-protected, so your mail provider couldn't check ${locked.length > 1 ? 'them' : 'it'} for viruses${passwordNote}.`
+}
+
+/**
+ * Whether the message is from one of the user's `own` addresses and provably theirs: `account`'s provider confirmed the
+ * sender, or it was never delivered (a copy in Sent or Drafts). Google and Microsoft write their results on all mail
+ * they deliver; other servers are taken to have delivered mail they marked with Return-Path or Delivered-To.
+ */
+function fromUser(parsed: ParsedMail, own: string[], account?: Receiver) {
+  const address = [parsed.from?.value ?? []].flat()[0]?.address?.toLowerCase()
+  if (!address || !own.some((o) => o.toLowerCase() === address)) return false
+  const lines = parsed.headerLines ?? []
+  const domain = domainOf(address)
+  if (trustedResults(lines, account)) return !unauthenticated(parsed, account, domainToASCII(domain) || domain)
+  return account?.kind === 'google' || account?.kind === 'microsoft' || !lines.some((l) => l.key === 'return-path' || l.key === 'delivered-to')
 }
 
 /**
