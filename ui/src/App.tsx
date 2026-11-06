@@ -135,7 +135,7 @@ function Main() {
   // The conversation under the pointer, likely the next one clicked.
   const hovered = useRef<Thread | null>(null)
   const reader = useRef<ReaderControl | null>(null)
-  const images = useImages(settings.imagesFrom ?? [], data.ownAddresses, trust)
+  const images = useImages(settings.images === 'always', settings.imagesFrom ?? [], data.ownAddresses, trust)
 
   // The mail list, the conversation selected in it, and the one being read.
   const list = useList()

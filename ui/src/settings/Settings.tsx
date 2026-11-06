@@ -1,6 +1,6 @@
-import { AtSign, Bell, BookUser, CalendarClock, CalendarDays, CircleCheck, Download, Keyboard, LayoutGrid, Palette, PenLine, Rss, Search, Send, Server, SlidersHorizontal, Sparkles, Upload, Wrench, X, type LucideIcon } from 'lucide-react'
+import { AtSign, Bell, BookUser, CalendarClock, CalendarDays, CircleCheck, Download, Keyboard, LayoutGrid, Palette, PenLine, Rss, Search, Send, Shield, Server, SlidersHorizontal, Sparkles, Upload, Wrench, X, type LucideIcon } from 'lucide-react'
 import { useEffect, useRef, useState, type ChangeEvent, type KeyboardEvent, type ReactNode } from 'react'
-import { call, settingsFileUrl, type Account, type LinkSafety, type Settings, type SettingsImported, type Updates } from '../api'
+import { call, settingsFileUrl, type Account, type Settings, type SettingsImported, type Updates } from '../api'
 import type { Appearance } from '../mail/appearance'
 import { CertificateSettings } from './Certificate'
 import { ExportMail } from './ExportMail'
@@ -14,7 +14,7 @@ import { rank } from '../meaning'
 import { ConversationLayout, Listing, OpenMail } from './Schematics'
 import { computer, mac, system } from '../platform'
 
-export type Section = 'general' | 'notifications' | 'appearance' | 'shortcuts' | 'accounts' | 'calendars' | 'booking' | 'tasks' | 'address-books' | 'writing' | 'identities' | 'views' | 'feeds' | 'searches' | 'ai' | 'server' | 'advanced'
+export type Section = 'general' | 'privacy' | 'notifications' | 'appearance' | 'shortcuts' | 'accounts' | 'calendars' | 'booking' | 'tasks' | 'address-books' | 'writing' | 'identities' | 'views' | 'feeds' | 'searches' | 'ai' | 'server' | 'advanced'
 
 /** The sections grouped under headings (the first group has none), one group per rail section. */
 const GROUPS: { heading?: string; sections: { id: Section; label: string; icon: LucideIcon }[] }[] = [
@@ -24,6 +24,7 @@ const GROUPS: { heading?: string; sections: { id: Section; label: string; icon: 
       { id: 'accounts', label: phrase('Accounts'), icon: AtSign },
       { id: 'views', label: phrase('Sections'), icon: LayoutGrid },
       { id: 'notifications', label: phrase('Notifications'), icon: Bell },
+      { id: 'privacy', label: phrase('Privacy'), icon: Shield },
       { id: 'appearance', label: phrase('Appearance'), icon: Palette },
       { id: 'shortcuts', label: phrase('Shortcuts'), icon: Keyboard },
     ],
@@ -73,7 +74,9 @@ const INDEX: { label: string; section: Section; also?: string }[] = [
   { label: phrase('Show unread mail in the menu bar'), section: 'general', also: 'tray popover status icon' },
   { label: phrase('Mark mail read'), section: 'general', also: 'unread' },
   { label: phrase('List mail'), section: 'general', also: 'order sort oldest newest first reverse' },
-  { label: phrase('Read receipts'), section: 'general', also: 'receipt disposition notification mdn return opened' },
+  { label: phrase('Images in mail'), section: 'privacy', also: 'remote pictures load show block tracking pixels trackers' },
+  { label: phrase('Images always shown from'), section: 'privacy', also: 'allowed senders domains remote pictures' },
+  { label: phrase('Read receipts'), section: 'privacy', also: 'receipt disposition notification mdn return opened' },
   { label: phrase('Undo send'), section: 'general', also: 'seconds delay' },
   { label: phrase('Notify of new mail'), section: 'notifications', also: 'notification alerts banners' },
   { label: phrase('Mail from'), section: 'notifications', also: 'people everyone vip' },
@@ -125,7 +128,7 @@ const INDEX: { label: string; section: Section; also?: string }[] = [
   { label: phrase('Open pages behind Dispatch'), section: 'feeds', also: 'feeds browser background focus' },
   { label: phrase('Import OPML'), section: 'feeds', also: 'feeds export opml subscribe' },
   { label: phrase('Keep the text and HTML of mail for'), section: 'advanced', also: 'offline copy disk space cache storage' },
-  { label: phrase('Check links against PhishTank'), section: 'advanced', also: 'phishing malicious unsafe links reputation safety' },
+  { label: phrase('Check links against PhishTank'), section: 'privacy', also: 'phishing malicious unsafe links reputation safety' },
   { label: phrase('Settings file'), section: 'advanced', also: 'export import backup new mac move computer' },
   { label: phrase('Enable AI features'), section: 'ai', also: 'write with ai anthropic openai google ollama key model' },
   { label: phrase('This month'), section: 'ai', also: 'ai cost price tokens usage spend' },
@@ -432,18 +435,6 @@ export function GeneralSettings({
       <Hint>{t('After 3 seconds, a message you open and leave at once stays unread.')}</Hint>
 
       <Choice
-        label={t('Read receipts')}
-        value={settings.receipts ?? 'ask'}
-        options={[
-          ['ask', t('Ask each time')],
-          ['always', t('Always send')],
-          ['never', t('Never send')],
-        ]}
-        onChange={(receipts) => onSave({ receipts })}
-      />
-      <Hint>{t('When mail asks to know you opened it. Always still asks for mail not written to you, or answered elsewhere than it came from.')}</Hint>
-
-      <Choice
         label={t('Done in the person panel')}
         value={settings.answerDone ?? 'keep'}
         options={[
@@ -529,7 +520,6 @@ export function AdvancedSettings({
       />
 
       <SettingsFile onImported={onImported} />
-      <LinkSafety enabled={settings.linkSafety === true} onSave={onSave} />
       {canExport && (
         <div className="stacked inline">
           <span>{t('Export mail')}</span>
@@ -555,27 +545,6 @@ export function AdvancedSettings({
       ))}
     </div>
   )
-}
-
-function LinkSafety({ enabled, onSave }: { enabled: boolean; onSave: (changes: Partial<Settings>) => void }) {
-  const [status, setStatus] = useState<Pick<LinkSafety, 'current' | 'error' | 'checked' | 'expires'> | null>(null)
-  useEffect(() => {
-    if (!enabled) { setStatus(null); return }
-    let active = true
-    const check = () => call('GET /api/link-safety').then((s) => active && setStatus(s)).catch(() => active && setStatus({ current: false, error: true, checked: null, expires: null }))
-    void check()
-    const timer = setInterval(() => void check(), 15_000)
-    return () => { active = false; clearInterval(timer) }
-  }, [enabled])
-  return <>
-    <Switch label={t('Check links against PhishTank')} checked={enabled} onChange={(linkSafety) => onSave({ linkSafety })} />
-    <Hint>{t('Downloads a public phishing list for local checks. Links from your mail are not sent to PhishTank. An unlisted link may still be unsafe.')}{' '}
-      <a href="https://phishtank.org/terms.php" target="_blank" rel="noreferrer">{t('PhishTank terms')}</a>
-    </Hint>
-    {enabled && <Hint><span role="status">{!status ? t('Checking phishing list…') : status.current ? t('Phishing list updated {date}.', { date: new Date(status.checked!).toLocaleString() }) : status.error ? t('No current phishing list is available. Link reputation checks are unavailable.') : t('Downloading phishing list…')}
-      {status?.current && status.error && ` ${t('The last update failed; the previous list is still current.')}`}
-    </span></Hint>}
-  </>
 }
 
 /**
@@ -776,7 +745,7 @@ export function Blocked({ settings, onUnblock }: { settings: Settings; onUnblock
 }
 
 /** What the user has set aside, such as blocked senders, as `[key, name]` rows, each with a button that takes it back; nothing when there is none. */
-function SetAside({ label, items, undo, onUndo, children }: { label: string; items: [string, string][]; undo: string; onUndo: (key: string) => void; children?: ReactNode }) {
+export function SetAside({ label, items, undo, onUndo, children }: { label: string; items: [string, string][]; undo: string; onUndo: (key: string) => void; children?: ReactNode }) {
   if (!items.length) return null
   return (
     <div className="stacked">

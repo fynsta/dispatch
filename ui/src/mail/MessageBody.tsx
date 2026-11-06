@@ -15,12 +15,13 @@ import { BookingsCard } from './Bookings'
 import { CodeCard } from './Code'
 import { ReceiptAsk, ReceiptCard } from './Receipt'
 import { MessageInvite } from '../calendar/Invite'
-import { t, tn, tx } from '../i18n'
+import { t, tx } from '../i18n'
 import { titled, useKey } from '../keys'
 import { trimQuote, trimTextQuote } from './quotes'
 import { ForwardedText, markForwards, personOf } from './forwards'
 import { linkify, linkText } from './links'
-import { imagesOff, siteOfPage, trackersBy, useFramePictures } from './images'
+import { imagesOff, siteOfPage, useFramePictures } from './images'
+import { useTrackers } from './Trackers'
 import type { Props } from './Reader'
 import { senderDomain, linkCommands, type Images } from './reading'
 import { shownHost } from '../../../server/hosts.ts'
@@ -130,6 +131,7 @@ export function MessageBody({
   const [original, setOriginal] = useState(useAppearance().darkMail === false)
   // The trackers (never loaded), the HTML without them, and the images shown one at a time; see images.ts.
   const { trackers, html, shown: shownOne, showOne } = useFramePictures(message?.html, summary.feed ? siteOfPage(message?.link) : undefined)
+  const blocked = useTrackers(trackers)
   // The quoted earlier messages at the end, hidden behind ••• until requested; see quotes.ts.
   const [whole, setWhole] = useState(false)
   const trimmed = useMemo(() => message && (html ? trimQuote(html, message.subject) : trimTextQuote(message.text, message.subject)), [message, html])
@@ -353,14 +355,15 @@ export function MessageBody({
               )}
             </>
           }
+          below={blocked?.below}
         >
           <span>{asked && asked !== sender ? t('Images in the forwarded mail are off to prevent tracking.') : t('Images are off to prevent tracking.')}</span>
-          {trackers.length > 0 && <Trackers trackers={trackers} />}
+          {blocked?.count}
         </Strip>
       ) : (
-        trackers.length > 0 && (
-          <Strip className="images-off" icon={<ShieldCheck size={15} />}>
-            <Trackers trackers={trackers} />
+        blocked && (
+          <Strip className="images-off" icon={<ShieldCheck size={15} />} below={blocked.below}>
+            {blocked.count}
           </Strip>
         )
       )}
@@ -520,16 +523,6 @@ export function LinkAsk({ url, reasons, onOpen, onClose }: { url: string; reason
         ))}
       </div>
     </Ask>
-  )
-}
-
-/** The number of blocked trackers; the tooltip names the companies. */
-export function Trackers({ trackers }: { trackers: Parameters<typeof trackersBy>[0] }) {
-  const by = trackersBy(trackers)
-  return (
-    <span className="trackers" title={t('Never loaded, even with images shown: {names}', { names: by.join(', ') })}>
-      {tn(by.length, '{n} tracker blocked', '{n} trackers blocked')}
-    </span>
   )
 }
 

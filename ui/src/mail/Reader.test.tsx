@@ -22,14 +22,14 @@ const shop = { name: 'Shop News', address: 'news@shop.example' }
 const self = { name: 'Me', address: 'me@example.com' }
 
 /** The reader of `messages`, with images from the senders and domains in `imagesFrom` and the user's `own` organisation shown, as the app gives it them. */
-function open(messages: Summary[], { imagesFrom = [], own = [], scroller, ...props }: Partial<ComponentProps<typeof Reader>> & { imagesFrom?: string[]; own?: string[]; scroller?: HTMLElement } = {}, bodies: Record<string, Partial<Message>> = {}, prepare = (_: FakeServer) => {}) {
+function open(messages: Summary[], { always = false, imagesFrom = [], own = [], scroller, ...props }: Partial<ComponentProps<typeof Reader>> & { always?: boolean; imagesFrom?: string[]; own?: string[]; scroller?: HTMLElement } = {}, bodies: Record<string, Partial<Message>> = {}, prepare = (_: FakeServer) => {}) {
   const server = new FakeServer({ accounts: [me], mail: messages }).install()
   for (const [id, body] of Object.entries(bodies)) server.bodies.set(id, body)
   prepare(server)
   const [thread] = threadsOf(messages.filter((m) => m.folder === 'INBOX'))
   const actions = { onLoaded: vi.fn(), onTrust: vi.fn(), onReply: vi.fn(), onUntranslated: vi.fn() }
   function WithImages() {
-    const images = useImages(imagesFrom, own, actions.onTrust)
+    const images = useImages(always, imagesFrom, own, actions.onTrust)
     return <Reader thread={thread} conversation={null} account={me} bodies={bodyStore()} images={images} {...actions} {...props} />
   }
   render(<WithImages />, scroller && { container: document.body.appendChild(scroller) })
@@ -872,8 +872,8 @@ describe('HTML mail', () => {
     const pixel = '<img src="https://u1.ct.sendgrid.net/wf/open?upn=a" width="1" height="1">'
     const { message, bodies } = html(`<img src="https://images.example.com/a.png">${pixel}<img src="https://github.com/notifications/beacon/A.gif">`)
     open([message], {}, bodies)
-    const count = await screen.findByText('2 trackers blocked')
-    expect(count).toHaveAttribute('title', 'Never loaded, even with images shown: SendGrid, GitHub')
+    const count = await screen.findByRole('button', { name: '2 trackers blocked' })
+    expect(count).toHaveAttribute('title', 'SendGrid, GitHub')
     expect(screen.getByText('Images are off to prevent tracking.')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Show' }))
     const doc = frame().getAttribute('srcdoc')!
@@ -886,9 +886,31 @@ describe('HTML mail', () => {
   it('says trackers were blocked in mail from a sender whose images show', async () => {
     const { message, bodies } = html('<p>Hi</p><img src="https://shop.us1.list-manage.com/track/open.php?u=1" width="1" height="1">')
     open([message], { imagesFrom: ['@shop.example'] }, bodies)
-    expect(await screen.findByText('1 tracker blocked')).toHaveAttribute('title', 'Never loaded, even with images shown: Mailchimp')
+    expect(await screen.findByText('1 tracker blocked')).toHaveAttribute('title', 'Mailchimp')
     expect(screen.queryByText(/Images are off/)).toBeNull()
     expect(frame().getAttribute('srcdoc')).not.toContain('list-manage')
+  })
+
+  it('shows every sender’s images when Privacy says always, and still blocks trackers', async () => {
+    const { message, bodies } = html('<img src="https://images.example.com/a.png"><img src="https://u1.ct.sendgrid.net/wf/open?upn=a" width="1" height="1">')
+    open([message], { always: true }, bodies)
+    expect(await screen.findByText('1 tracker blocked')).toBeInTheDocument()
+    expect(screen.queryByText(/Images are off/)).toBeNull()
+    const doc = frame().getAttribute('srcdoc')!
+    expect(doc).not.toContain(NO_REMOTE)
+    expect(doc).not.toContain('sendgrid')
+  })
+
+  it('lists who would have counted the open, and from where, when the count is clicked', async () => {
+    const { message, bodies } = html('<p>Hi</p><img src="https://url8792.mail.shop.example/wf/open?upn=u001.a" width="1" height="1">')
+    open([message], {}, bodies)
+    const count = await screen.findByRole('button', { name: '1 tracker blocked' })
+    expect(count).toHaveAttribute('aria-expanded', 'false')
+    fireEvent.click(count)
+    expect(count).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getByRole('listitem')).toHaveTextContent('SendGridurl8792.mail.shop.example')
+    fireEvent.click(count)
+    expect(screen.queryByRole('listitem')).toBeNull()
   })
 
   it('keeps images left off as boxes without their addresses', async () => {

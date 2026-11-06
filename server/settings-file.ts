@@ -18,6 +18,7 @@ import { t } from './words.ts'
 
 /** The settings that travel. Add new user-level (not machine-level) settings here. */
 export const PORTABLE = [
+  'images',
   'imagesFrom',
   'dismissedWarnings',
   'trustedSenders',

@@ -173,6 +173,7 @@ window.demo = (() => {
     // composer's toolbar does to keep the caret in the text.
     const r = rectOf(el)
     const at = { bubbles: true, cancelable: true, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2, ...modifiers }
+    el.dispatchEvent(new (realm(el).PointerEvent)('pointerdown', { ...at, pointerType: 'mouse' }))
     const pressed = el.dispatchEvent(new (realm(el).MouseEvent)('mousedown', at))
     if (pressed) el.focus?.()
     if (Object.keys(modifiers).length) el.dispatchEvent(new (realm(el).MouseEvent)('click', at))

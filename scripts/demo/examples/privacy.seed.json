@@ -1,0 +1,21 @@
+{
+  "account": {
+    "name": "Mila Krause",
+    "email": "mila@test.local"
+  },
+  "signature": "Mila Krause",
+  "messages": [
+    {
+      "from": "Shop Updates <news@mail.shop.test>",
+      "subject": "Your order has shipped",
+      "html": "<h2>Your order is on its way</h2><p>Hi Mila, your parcel left our warehouse this morning.</p><img src=\"https://images.shop.test/parcel.png\" width=\"320\" height=\"160\" alt=\"Parcel\"><img src=\"https://url8792.mail.shop.test/wf/open?upn=u001.Ab12Cd34Ef56Gh78\" width=\"1\" height=\"1\" alt=\"\"><img src=\"https://github.com/notifications/beacon/AB12CD34EF56GH78IJ90.gif\" width=\"1\" height=\"1\">",
+      "minutesAgo": 30
+    }
+  ],
+  "settings": {
+    "imagesFrom": [
+      "lena@test.local",
+      "@github.com"
+    ]
+  }
+}

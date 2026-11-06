@@ -46,7 +46,8 @@ export default {
   'Images in the forwarded mail are off to prevent tracking.': 'Bilder in der weitergeleiteten Mail sind aus, um Tracking zu verhindern.',
   '{n} tracker blocked': '{n} Tracker blockiert',
   '{n} trackers blocked': '{n} Tracker blockiert',
-  'Never loaded, even with images shown: {names}': 'Nie geladen, auch wenn Bilder angezeigt werden: {names}',
+  'Hidden images that tell the sender when you open a mail. These were never loaded, even with images shown.':
+    'Versteckte Bilder, die dem Absender verraten, wann du eine E-Mail öffnest. Diese wurden nie geladen, auch nicht mit angezeigten Bildern.',
   Image: 'Bild',
   'Show image': 'Bild anzeigen',
   'Copy image address': 'Bildadresse kopieren',

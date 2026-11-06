@@ -67,7 +67,13 @@ describe('trackersIn', () => {
     const pixel = '<img src="https://u1.ct.sendgrid.net/wf/open?upn=a">'
     const trackers = trackersIn(pixel + pixel + '<img src="https://u1.ct.sendgrid.net/wf/open?upn=b">')
     expect(trackers).toHaveLength(2)
-    expect(trackersBy(trackers)).toEqual(['SendGrid'])
+    expect(trackersBy(trackers)).toEqual([{ by: 'SendGrid', hosts: ['u1.ct.sendgrid.net'] }])
+  })
+
+  it('knows SendGrid on a host of the sender’s own', () => {
+    expect(trackersBy(trackersIn('<img src="https://url8792.mail.shop.example/wf/open?upn=u001.a" width="1" height="1">'))).toEqual([
+      { by: 'SendGrid', hosts: ['url8792.mail.shop.example'] },
+    ])
   })
 })
 
@@ -152,7 +158,7 @@ describe('trackers written the way a regular expression does not read', () => {
     ['an address written with entities', '<div style="background:url(&#104;ttps://t.mailer.example/track/open.gif?id=1)">x</div>'],
   ])('are found and taken out: %s', (_name, html) => {
     expect(loads(html)).toBe(true)
-    expect(trackersBy(trackersIn(html))).toEqual(['mailer.example'])
+    expect(trackersBy(trackersIn(html)).map((company) => company.by)).toEqual(['mailer.example'])
     expect(loads(without(html))).toBe(false)
   })
 

@@ -1,6 +1,7 @@
 /* components/Strip.tsx: a one-line note above a message, such as images being off or a translation. */
 .strip {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--s2);
   margin-top: var(--s4);
@@ -23,6 +24,11 @@
 
 .strip .link:hover {
   text-decoration: underline;
+}
+
+.strip-below {
+  flex-basis: 100%;
+  padding-left: calc(15px + var(--s2));
 }
 
 /* A translation that couldn't be made says why in the strip that would say it was. */

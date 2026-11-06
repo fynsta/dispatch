@@ -39,6 +39,7 @@ const KNOWN: [host: RegExp, by: string, path?: RegExp][] = [
   [/(?:^|\.)zendesk\.com$/, 'Zendesk', /\/tracking\/open/],
   [/(?:^|\.)salesloft\.com$/, 'Salesloft', /\/t\//],
   [/(?:^|\.)outreach\.io$/, 'Outreach', /\/(?:api\/)?(?:t|o)\//],
+  [/./, 'SendGrid', /^\/wf\/open\?upn=/],
 ]
 // Path patterns of open-tracking pixels, whichever host serves them.
 const OPEN_PATH = /\/(?:track(?:ing)?\/open|wf\/open|open\.(?:php|aspx|gif)|e\/o\/|beacon|pixel(?:\.gif|\.png)?)(?:[/?.]|$)/i
@@ -138,12 +139,8 @@ function loadsOf(doc: Document) {
  * tell readers apart; null if it isn't a tracker. A hidden image from `ownSite` (a feed's) isn't one.
  */
 function trackerOf(src: string, img?: HTMLImageElement, ownSite?: string) {
-  let url: URL
-  try {
-    url = new URL(src.trim(), 'https://example.invalid')
-  } catch {
-    return null
-  }
+  const url = urlOf(src)
+  if (!url) return null
   const host = url.hostname.toLowerCase()
   const known = KNOWN.find(([name, , path]) => name.test(host) && (!path || path.test(url.pathname + url.search)))
   if (known) return known[1]
@@ -183,8 +180,26 @@ export function siteOfPage(link?: string | null) {
   }
 }
 
-/** The distinct companies behind the trackers. */
-export const trackersBy = (trackers: Tracker[]) => [...new Set(trackers.map((tracker) => tracker.by))]
+/** The distinct companies behind the trackers, each with the hosts their pixels would have been fetched from. */
+export function trackersBy(trackers: Tracker[]) {
+  const hosts = new Map<string, Set<string>>()
+  for (const { url, by } of trackers) {
+    const of = hosts.get(by) ?? new Set()
+    const host = urlOf(url)?.hostname.toLowerCase()
+    if (host) of.add(host)
+    hosts.set(by, of)
+  }
+  return [...hosts].map(([by, of]) => ({ by, hosts: [...of] }))
+}
+
+/** An image's address as written in mail, parsed; null if it can't be. */
+function urlOf(src: string) {
+  try {
+    return new URL(src.trim(), 'https://example.invalid')
+  } catch {
+    return null
+  }
+}
 
 /** State for a mail frame: the trackers found, the HTML without them, and the remote images the user has shown one at a time. */
 export function useFramePictures(html?: string | null, ownSite?: string) {

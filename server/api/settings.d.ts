@@ -31,6 +31,8 @@ export type Appearance = {
 export type Settings = {
   /** Opt-in download of a public phishing feed for local URL matching. */
   linkSafety?: boolean
+  /** Remote images in mail: shown at once, or only from senders in `imagesFrom` and once asked. */
+  images?: 'ask' | 'always'
   imagesFrom?: string[]
   /** Messages whose warning notes were dismissed; listed URLs still ask before opening. */
   dismissedWarnings?: string[]

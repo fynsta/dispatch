@@ -231,15 +231,49 @@
   top: 0;
 }
 
-/* How many trackers were blocked, which ones when pointed at. */
+/* How many trackers were blocked: which companies when pointed at, and who and where when opened. */
 .strip .trackers {
-  cursor: default;
+  color: inherit;
   white-space: nowrap;
+  text-decoration: underline dotted;
+  text-underline-offset: 3px;
 }
 
-.strip > span + .trackers::before {
+.strip .trackers:hover,
+.strip .trackers[aria-expanded='true'] {
+  color: var(--fg);
+}
+
+.trackers-list p {
+  margin: var(--s1) 0 var(--s2);
+}
+
+.trackers-list ul {
+  display: grid;
+  gap: var(--s1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.trackers-list li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--s2);
+}
+
+.trackers-list b {
+  color: var(--fg);
+  font-weight: 600;
+}
+
+.trackers-list span {
+  overflow-wrap: anywhere;
+}
+
+.strip > span:has(+ .trackers)::after {
   content: '·';
-  margin-right: var(--s2);
+  margin-left: var(--s2);
 }
 
 .caution {

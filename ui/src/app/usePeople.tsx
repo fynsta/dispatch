@@ -256,7 +256,7 @@ export function usePeople({
       { id: 'person-mail', ...says(t('All mail'), named('All mail with {name}', { name })), group, keys: `with:${address}`, run: () => searchWith(withAll({ address, addresses: people[address]?.addresses })) },
       { id: 'person-files', ...says(t('Files'), named('Files with {name}', { name })), group, run: () => searchWith(`with:${address} has:attachment`) },
       { id: 'person-copy', ...says(t('Copy address'), named('Copy {address}', { address })), group, run: () => copyAddress(address) },
-      ...(!imagesAllowed(address, settings.imagesFrom ?? [], ownAddresses)
+      ...(settings.images !== 'always' && !imagesAllowed(address, settings.imagesFrom ?? [], ownAddresses)
         ? [{ id: 'person-images', ...says(t('Always show images'), named('Always show images from {name}', { name: first })), group, run: () => trust(address) }]
         : []),
       vips.includes(address)

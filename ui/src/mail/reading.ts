@@ -22,9 +22,9 @@ export function linkCommands(url: string, onOpenLink?: (url: string) => void, on
 }
 
 /**
- * Decides whose remote images show (reader, printing, reply quotes): messages the user clicked Show on (for this
- * session), senders or domains always allowed (`imagesFrom`, which `allow` adds to), the user's own organisation, and
- * feed items.
+ * Decides whose remote images show (reader, printing, reply quotes): every message's when Settings → Privacy says
+ * `always`; otherwise messages the user clicked Show on (for this session), senders or domains always allowed
+ * (`imagesFrom`, which `allow` adds to), the user's own organisation, and feed items.
  */
 export type Images = {
   shows: (summary: Summary, message: Message) => boolean
@@ -34,11 +34,11 @@ export type Images = {
   allow: (address: string) => void
 }
 
-export function useImages(imagesFrom: string[], own: string[], allow: (address: string) => void): Images {
+export function useImages(always: boolean, imagesFrom: string[], own: string[], allow: (address: string) => void): Images {
   const [shown, setShown] = useState(new Set<string>())
   // A forward's images are mostly the forwarded mail's, whose sender is the one a tracker would tell.
   const whose = (summary: Summary, message: Message) => [summary.origin?.address, message.from.address].flatMap((a) => (a ? [a.toLowerCase()] : []))
-  const asks = (summary: Summary, message: Message) => whose(summary, message).find((address) => !imagesAllowed(address, imagesFrom, own)) ?? ''
+  const asks = (summary: Summary, message: Message) => (always ? '' : (whose(summary, message).find((address) => !imagesAllowed(address, imagesFrom, own)) ?? ''))
   return {
     // Feed items always show images: the user follows the site, and pictures are much of what it posts.
     shows: (summary, message) => shown.has(summary.id) || summary.accountId === FEEDS || (!!message.from.address && !asks(summary, message)),

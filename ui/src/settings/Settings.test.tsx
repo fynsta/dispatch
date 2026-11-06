@@ -5,6 +5,21 @@ import { setLanguage } from '../i18n'
 import type { Keymap } from '../../../server/keys.ts'
 import { Keys, keymapOf } from '../keys'
 import { AdvancedSettings, findSettings, GeneralSettings, SettingsWindow } from './Settings'
+import { PrivacySettings } from './Privacy'
+
+describe('Privacy', () => {
+  it('shows images from everyone when asked, and takes a sender off the list of those always shown', () => {
+    const onSave = vi.fn()
+    const { rerender } = render(<PrivacySettings settings={{ imagesFrom: ['ann@example.com', '@shop.example'] }} onSave={onSave} />)
+    const shop = screen.getByText('shop.example').closest('li')!
+    fireEvent.click(within(shop as HTMLElement).getByRole('button', { name: 'Remove' }))
+    expect(onSave).toHaveBeenLastCalledWith({ imagesFrom: ['ann@example.com'] })
+    fireEvent.click(screen.getByRole('radio', { name: 'Always show' }))
+    expect(onSave).toHaveBeenLastCalledWith({ images: 'always' })
+    rerender(<PrivacySettings settings={{ images: 'always', imagesFrom: ['ann@example.com'] }} onSave={onSave} />)
+    expect(screen.queryByText('ann@example.com')).toBeNull()
+  })
+})
 
 describe('Settings search', () => {
   it('shows the current local phishing feed status through the authenticated API route', async () => {
@@ -12,7 +27,7 @@ describe('Settings search', () => {
       ? { current: true, error: false, checked: Date.now(), expires: Date.now() + 3600_000 }
       : { error: 'Not found' }), { status: String(url) === '/api/link-safety' ? 200 : 404 })))
     try {
-      render(<AdvancedSettings settings={{ linkSafety: true }} accounts={[]} onSave={vi.fn()} />)
+      render(<PrivacySettings settings={{ linkSafety: true }} onSave={vi.fn()} />)
       expect(screen.queryByText(/AGPL/)).toBeNull()
       await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Phishing list updated'))
     } finally { vi.unstubAllGlobals() }

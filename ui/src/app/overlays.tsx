@@ -19,6 +19,7 @@ import { Confirm } from '../components/Confirm'
 import { Palette, type Command } from '../components/Palette'
 import { AdvancedSettings, AppearanceSettings, Blocked, GeneralSettings, SettingsWindow, ViewSettings } from '../settings/Settings'
 import { NotificationSettings } from '../settings/Notifications'
+import { PrivacySettings } from '../settings/Privacy'
 import { ServerSettings } from '../settings/ServerSettings'
 import { BookingSettings } from '../calendar/BookingSettings'
 import { ShortcutSettings } from '../settings/KeySettings'
@@ -252,6 +253,7 @@ function settingsOverlay(scope: AppOverlaysScope) {
           {overlay.section === 'general' && (
             <GeneralSettings settings={settings} mailApp={desktop.mailApp} login={desktop.login} updates={desktop.updates ?? null} keyring={desktop.keyring} spotlight={desktop.spotlight} menuBar={desktop.menuBar} onMakeDefault={makeDefaultMailApp} onLogin={openAtLogin} onUpdates={updateDispatch} onSave={saveSettings} />
           )}
+          {overlay.section === 'privacy' && <PrivacySettings settings={settings} onSave={saveSettings} />}
           {overlay.section === 'notifications' && <NotificationSettings settings={settings} accounts={accounts} onSave={saveSettings} />}
           {overlay.section === 'appearance' && <AppearanceSettings appearance={settings.appearance ?? {}} single={accounts.length < 2} onChange={(appearance) => saveSettings({ appearance })} />}
           {overlay.section === 'shortcuts' && <ShortcutSettings keys={settings.keys} onSave={(keys) => saveSettings({ keys })} />}
