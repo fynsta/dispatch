@@ -2,7 +2,7 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { dirname, join, relative } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { setLanguage, t, tn, tx } from './i18n'
+import { english, setLanguage, t, tn, tx } from './i18n'
 import { GERMAN, TABLES } from './locales/de'
 
 afterEach(() => setLanguage('en'))
@@ -20,6 +20,20 @@ describe('t', () => {
     expect(tn(1, '{n} message', '{n} messages')).toBe('1 message')
     expect(tn(3, '{n} message', '{n} messages')).toBe('3 messages')
     expect(tx('Press {key} now', { key: 'K' })).toEqual(['Press ', 'K', ' now'])
+  })
+
+  it('translates the same text another way in a context, keyed context|text', () => {
+    GERMAN['file|Save'] = 'Herunterladen'
+    try {
+      expect(t('Save', undefined, 'file')).toBe('Save')
+      setLanguage('de')
+      expect(t('Save')).toBe('Sichern')
+      expect(t('Save', undefined, 'file')).toBe('Herunterladen')
+      expect(t('Save', undefined, 'nowhere')).toBe('Save')
+      expect(english('Herunterladen')).toBe('Save')
+    } finally {
+      delete GERMAN['file|Save']
+    }
   })
 })
 
@@ -48,14 +62,18 @@ const OWN = Object.fromEntries(files(SRC).map((file) => [file.slice(SRC.length).
 const SHARED = [...new Set(Object.entries(OWN).flatMap(([file, source]) => [...source.matchAll(/^import (?!type )[^']*from '((?:\.\.\/)+server\/[^']+\.ts)'/gm)].map((m) => join(SRC, dirname(file), m[1]))))]
 const SOURCES = { ...OWN, ...Object.fromEntries(SHARED.map((file) => [relative(SRC, file).replaceAll('\\', '/'), readFileSync(file, 'utf8')])) }
 const LITERAL = String.raw`'((?:[^'\\]|\\.)*)'|"((?:[^"\\]|\\.)*)"|\x60((?:[^\x60\\$]|\\.)*)\x60`
+// A context closing the call, as in t('Save', undefined, 'file'). A vars object with braces inside it hides one, and the table's
+// entry for it then shows as one the app no longer shows.
+const CONTEXT = String.raw`(?:\s*,\s*(?:undefined|\w+|\{[^{}]*\})\s*,\s*'(\w+)'\s*\))?`
 const unescape = (s: string) => s.replace(/\\(.)/g, '$1')
+const keyOf = (text: string, context?: string) => (context ? `${context}|${unescape(text)}` : unescape(text))
 const marked = new Map<string, string>() // text → the file that has it
 for (const [file, source] of Object.entries(SOURCES)) {
-  for (const m of source.matchAll(new RegExp(String.raw`\b(?:t|tx|named|phrase)\(\s*(?:${LITERAL})`, 'g')))
-    marked.set(unescape(m[1] ?? m[2] ?? m[3]), file)
-  for (const m of source.matchAll(new RegExp(String.raw`\btn\([^,]+,\s*(?:${LITERAL})\s*,\s*(?:${LITERAL})`, 'g'))) {
-    marked.set(unescape(m[1] ?? m[2] ?? m[3]), file)
-    marked.set(unescape(m[4] ?? m[5] ?? m[6]), file)
+  for (const m of source.matchAll(new RegExp(String.raw`\b(?:t|tx|named|phrase)\(\s*(?:${LITERAL})${CONTEXT}`, 'g')))
+    marked.set(keyOf(m[1] ?? m[2] ?? m[3], m[4]), file)
+  for (const m of source.matchAll(new RegExp(String.raw`\btn\([^,]+,\s*(?:${LITERAL})\s*,\s*(?:${LITERAL})${CONTEXT}`, 'g'))) {
+    marked.set(keyOf(m[1] ?? m[2] ?? m[3], m[7]), file)
+    marked.set(keyOf(m[4] ?? m[5] ?? m[6], m[7]), file)
   }
 }
 const names = (s: string) => [...s.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort()

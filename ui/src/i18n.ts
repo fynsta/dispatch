@@ -85,25 +85,31 @@ export const useLanguage = () => useSyncExternalStore(subscribe, () => current)
 const fill = (text: string, vars?: Record<string, string | number>) =>
   vars ? text.replace(/\{(\w+)\}/g, (whole, name: string) => (name in vars ? String(vars[name]) : whole)) : text
 
-/** Translates `text` and fills `{name}` placeholders from `vars`. */
-export function t(text: string, vars?: Record<string, string | number>): string {
-  return fill(TABLES[current][text] ?? text, vars)
+const translated = (text: string, context?: string) => TABLES[current][context ? `${context}|${text}` : text] ?? text
+
+/**
+ * Translates `text` and fills `{name}` placeholders from `vars`. A `context`, such as 'file', sets apart a text that
+ * reads differently there, keyed `file|Save` in the table, while English shows `Save` as it is.
+ */
+export function t(text: string, vars?: Record<string, string | number>, context?: string): string {
+  return fill(translated(text, context), vars)
 }
 
 /** Reverse lookup: the English source of a text that `t` translated; returns `text` itself if it isn't a translation. */
 export function english(text: string): string {
   if (current === 'en') return text
-  return Object.entries(TABLES[current]).find(([, shown]) => shown === text)?.[0] ?? text
+  const key = Object.entries(TABLES[current]).find(([, shown]) => shown === text)?.[0]
+  return key ? key.slice(key.indexOf('|') + 1) : text
 }
 
 /** Translates `one` when `n` is 1, otherwise `other`, with `{n}` filled in. */
-export function tn(n: number, one: string, other: string, vars?: Record<string, string | number>): string {
-  return t(n === 1 ? one : other, { n, ...vars })
+export function tn(n: number, one: string, other: string, vars?: Record<string, string | number>, context?: string): string {
+  return t(n === 1 ? one : other, { n, ...vars }, context)
 }
 
 /** Like `t`, but `{name}` placeholders are filled with React elements, such as a <kbd>. */
-export function tx(text: string, parts: Record<string, ReactNode>): ReactNode[] {
-  return (TABLES[current][text] ?? text).split(/(\{\w+\})/).map((piece, i) => {
+export function tx(text: string, parts: Record<string, ReactNode>, context?: string): ReactNode[] {
+  return translated(text, context).split(/(\{\w+\})/).map((piece, i) => {
     const name = /^\{(\w+)\}$/.exec(piece)?.[1]
     const part = name && name in parts ? parts[name] : piece
     // React needs a key for each element in a list; the position in the sentence serves.
