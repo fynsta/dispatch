@@ -555,6 +555,10 @@ export const frameStyle = (dark: boolean, size: number) => {
   /* An image left off keeps its place as a box, shown on a click. */
   img[data-blocked-src] { display: inline-block; min-width: 24px; min-height: 24px; border-radius: 4px; background: color-mix(in srgb, ${ink} 7%, transparent) url("data:image/svg+xml,${IMAGE_OFF(muted)}") center / 16px no-repeat; vertical-align: middle; cursor: pointer; }
   a { color: ${link}; }
+  /* Form controls a feed sends without its site's stylesheet, as Substack's subscribe box. :where keeps them below any
+     mail's own rules. */
+  :where(input:not([type=checkbox], [type=radio], [type=range], [type=color], [type=file], [type=image], [type=hidden]), button, select, textarea) { margin: 0 .3em .3em 0; padding: .45em .8em; border: 1px solid ${line}; border-radius: 6px; font: inherit; font-size: .9em; line-height: 1.4; color: inherit; background: ${page}; vertical-align: middle; }
+  :where(button, input[type=submit], input[type=button], input[type=reset]) { border-color: ${link}; font-weight: 600; color: ${page}; background: ${link}; }
   /* What ⌘F found, and the match gone to (findInPage.ts). */
   ::highlight(find) { background-color: ${link}38; }
   ::highlight(find-current) { background-color: ${link}80; }
