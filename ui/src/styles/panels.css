@@ -654,9 +654,15 @@ button.attendee-name:hover {
   column-gap: 10px;
 }
 
-.entry.attached > svg:first-child {
+.entry.attached > .file-kind {
   grid-row: 1 / 3;
-  color: var(--faint);
+  width: 28px;
+  height: 28px;
+}
+
+.person-file-name {
+  display: flex;
+  min-width: 0;
 }
 
 .entry.attached .gist {

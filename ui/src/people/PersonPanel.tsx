@@ -1,4 +1,5 @@
-import { AtSign, Check, Clock, Copy, Ellipsis, Eye, Mails, MessagesSquare, Paperclip, SquarePen, UserPen, Users, X } from 'lucide-react'
+import { AtSign, Check, Clock, Copy, Ellipsis, Eye, Mails, MessagesSquare, SquarePen, UserPen, Users, X } from 'lucide-react'
+import { FileKind, FileName } from '../components/FileCard'
 import { useEffect, useState, type CSSProperties, type MouseEvent, type ReactNode } from 'react'
 import { withAll } from './Contacts'
 import { ContactFacts } from './ContactFacts'
@@ -336,9 +337,9 @@ export function PersonPanel({ person, people, info, rows, accounts, isOwn, selec
             const file = (row as Extract<PersonRow, { kind: 'file' }>).file
             return (
               <div key={`${file.message.id} ${i}`} className="entry attached" role="button" tabIndex={0} onClick={() => onOpen(row)} {...marks(row)}>
-                <Paperclip size={14} />
+                <FileKind filename={file.name} contentType={file.type} />
                 <span className="title">
-                  <span>{file.name}</span>
+                  <FileName filename={file.name} className="person-file-name" />
                 </span>
                 {onQuickLook && (
                   <button
