@@ -30,7 +30,7 @@ export type Part = MessageStructureObject
 export type Attachment = ParsedAttachment & { alternative?: boolean }
 
 /** A message as `message` parses it: `security` is the S/MIME or PGP result, `offline` means it came from the cache (without `flags`). */
-export type Parsed = Omit<ParsedMail, 'attachments'> & { attachments: Attachment[]; security: Security | null; flags?: Set<string>; offline?: boolean }
+export type Parsed = Omit<ParsedMail, 'attachments'> & { attachments: Attachment[]; security: Security | null; flags?: Set<string>; kept?: boolean; offline?: boolean }
 
 export type ImagePart = { cid: string; part: string; type: string; encoding: string; size: number }
 
@@ -336,14 +336,18 @@ const textOf = (parsed: ParsedMail | null) => (parsed?.text ?? '').replace(/\[(?
 export const PARSING = { keepDeliveryStatus: true }
 
 /**
- * The full parsed message with its `flags`. Opening it marks it read; a `peek` (prefetching ahead of opening) does not.
- * S/MIME- or PGP-signed or encrypted mail is parsed by its inner content, and `security` carries the smime.ts/pgp.ts
- * result (null for other mail). While the server is unreachable, the cached copy is returned if there is one, with
- * `offline` set and no flags; the outbox marks it read.
+ * The full parsed message. S/MIME- or PGP-signed or encrypted mail is parsed by its inner content, and `security` carries
+ * the smime.ts/pgp.ts result (null for other mail). From the server, opening it marks it read (a `peek`, prefetching ahead
+ * of opening, does not) and it comes with its `flags`. From the copy (`kept`), whoever opens it marks it read, and it has
+ * flags only when it asks for a read receipt, which the server is asked for whether one was sent.
  */
 export function message(account: MailAccount, path: string, uid: number | string, { peek = false } = {}) {
-  const offline = async (bytes: Buffer) => Object.assign(await parsed(bytes), { offline: true })
-  return orKept(account, path, uid, offline, () =>
+  const fromCopy = async (bytes: Buffer): Promise<Parsed> => {
+    const message = await parsed(bytes)
+    const flags = message.headers.has('disposition-notification-to') ? await serverFlags(account, path, uid).catch(() => undefined) : undefined
+    return Object.assign(message, { kept: true, flags })
+  }
+  return keptFirst(account, path, uid, fromCopy, () =>
     inMailbox(account, path, async (client) => {
       const fetched = await client.fetchOne(String(uid), { source: true, flags: true }, { uid: true })
       if (!fetched || !fetched.source) throw new Error(t('This message is gone; it may have been moved.'))
@@ -396,25 +400,20 @@ async function alternatives(source: Buffer) {
 }
 
 /**
- * The result of `fromServer()`, or, while the server can't be reached, `fromKept(bytes)` applied to the cached source if
- * there is one. The server isn't tried while it is known to be down, nor for a placeholder UID (a negative one, of a
- * message moved offline), which it doesn't know yet.
+ * `fromKept(bytes)` of the message as the copy keeps it, which never changes under its UID; `fromServer()` only for a
+ * message the copy doesn't keep whole. The server isn't tried while it is known to be down, nor for a placeholder UID (a
+ * negative one, of a message moved offline), which it doesn't know yet.
  */
-async function orKept<T>(account: MailAccount, path: string, uid: number | string, fromKept: (bytes: Buffer) => T | Promise<T>, fromServer: () => Promise<T>): Promise<T> {
-  const kept = () => cache.keptSource(account.id, path, Number(uid))
-  if (Number(uid) < 0 || reach.isDown(account.id)) {
-    const known = kept()
-    if (known) return fromKept(known)
-    throw Object.assign(new Error(t('{account} can’t be reached.', { account: account.email })), { code: 'ENOTFOUND' })
-  }
-  try {
-    return await fromServer()
-  } catch (error) {
-    const bytes = reach.unreachable(error) && kept()
-    if (!bytes) throw error
-    return fromKept(bytes)
-  }
+async function keptFirst<T>(account: MailAccount, path: string, uid: number | string, fromKept: (bytes: Buffer) => T | Promise<T>, fromServer: () => Promise<T>): Promise<T> {
+  const kept = cache.keptSource(account.id, path, Number(uid))
+  if (kept) return fromKept(kept)
+  if (Number(uid) < 0 || reach.isDown(account.id)) throw Object.assign(new Error(t('{account} can’t be reached.', { account: account.email })), { code: 'ENOTFOUND' })
+  return fromServer()
 }
+
+/** A message's flags on the server, without its content. */
+const serverFlags = (account: MailAccount, path: string, uid: number | string) =>
+  inMailbox(account, path, async (client) => (await client.fetchOne(String(uid), { flags: true }, { uid: true }) || null)?.flags)
 
 /** The message, after storing the sender's public key from an attached .asc file, if any. */
 export async function withKeys<P extends Pick<ParsedMail, 'from' | 'attachments'>>(parsed: P) {
@@ -422,9 +421,9 @@ export async function withKeys<P extends Pick<ParsedMail, 'from' | 'attachments'
   return parsed
 }
 
-/** The raw message including headers, without marking it read; the cached copy while the server is unreachable. */
+/** The raw message including headers, without marking it read. */
 export function source(account: MailAccount, path: string, uid: number | string) {
-  return orKept(account, path, uid, sourceText, () =>
+  return keptFirst(account, path, uid, sourceText, () =>
     inMailbox(account, path, async (client) => {
       const fetched = await client.fetchOne(String(uid), { source: true }, { uid: true })
       if (!fetched || !fetched.source) throw new Error(t('This message is gone; it may have been moved.'))
@@ -438,7 +437,9 @@ export function source(account: MailAccount, path: string, uid: number | string)
  * each connection against the account; `sources` opens its own for reading many.
  */
 export function original(account: MailAccount, path: string, uid: number | string) {
-  return inMailbox(account, path, async (client) => (await client.fetchOne(String(uid), { source: true }, { uid: true }) || null)?.source ?? null)
+  return keptFirst(account, path, uid, (bytes) => bytes, () =>
+    inMailbox(account, path, async (client) => (await client.fetchOne(String(uid), { source: true }, { uid: true }) || null)?.source ?? null),
+  )
 }
 
 /** A message's bytes as text: UTF-8, or Windows-1252 when they aren't valid UTF-8 (8-bit mail in an older charset), which keeps ä and é instead of �. */
@@ -452,7 +453,8 @@ export function sourceText(bytes: Uint8Array) {
 
 /**
  * Every message in `path` (or those with `uids`) as raw source with `internalDate` and `flags`, and on Gmail with its
- * `labels`; doesn't mark them read. Uses a dedicated connection so reading a large folder doesn't block other requests.
+ * `labels`; doesn't mark them read. What the copy keeps whole comes first, from the copy; the server sends the rest. Uses
+ * a dedicated connection so reading a large folder doesn't block other requests.
  */
 export async function* sources(account: MailAccount, path: string, uids?: number[], { labels = false } = {}) {
   const client = await connection(account)
@@ -460,7 +462,14 @@ export async function* sources(account: MailAccount, path: string, uids?: number
     const lock = await client.getMailboxLock(path, { readOnly: true })
     try {
       if (!client.mailbox || !client.mailbox.exists || uids?.length === 0) return
-      yield* client.fetch(uids ? pack(uids) : '1:*', { uid: true, source: true, internalDate: true, flags: true, labels: labels && providerOf(account).labels }, { uid: Boolean(uids) })
+      const about = { uid: true, internalDate: true, flags: true, labels: labels && providerOf(account).labels } as const
+      const unkept: number[] = []
+      for (const m of await client.fetchAll(uids ? pack(uids) : '1:*', about, { uid: Boolean(uids) })) {
+        const source = cache.keptSource(account.id, path, m.uid)
+        if (source) yield { ...m, source }
+        else unkept.push(m.uid)
+      }
+      if (unkept.length) yield* client.fetch(pack(unkept), { ...about, source: true }, { uid: true })
     } finally {
       lock.release()
     }

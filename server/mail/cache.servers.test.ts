@@ -385,6 +385,49 @@ describe('the copy of mail against Dovecot', () => {
     expect((await mail.folders(account)).map((f) => f.path)).not.toContain(renamed.path)
   })
 
+  it('opens recent mail from the copy, files and all, and marks it read on the server behind it', async () => {
+    await client.mailboxCreate('Copy first')
+    const uid = await put('Copy first', {
+      subject: 'Slides',
+      contentType: 'multipart/mixed; boundary="mixed"',
+      body: ['--mixed', 'Content-Type: text/plain', '', 'The slides.', '--mixed', 'Content-Type: application/pdf; name="slides.pdf"', 'Content-Disposition: attachment; filename="slides.pdf"', '', '%PDF-1.4', '--mixed--'].join('\r\n'),
+    }, [])
+    const unread = await put('Copy first', { subject: 'Unread' }, [])
+    await sync.everything(account)
+    expect(cache.keptSource(account.id, 'Copy first', uid)).toBeTruthy()
+    // The server no longer has it, so whatever opens has come from the copy.
+    await expunge('Copy first', uid)
+    const at = query({ account: account.id, folder: 'Copy first', uid: String(uid) })
+    expect((await api(`message?${at}`)).attachments).toEqual([expect.objectContaining({ filename: 'slides.pdf' })])
+    const file = await fetch(`${base}/api/attachment?${at}&index=0`, { headers: { 'x-dispatch-token': TOKEN } })
+    expect(await file.text()).toBe('%PDF-1.4')
+    const eml = await fetch(`${base}/api/eml?${at}`, { headers: { 'x-dispatch-token': TOKEN } })
+    expect(await eml.text()).toContain('The slides.')
+    expect((await api(`source?${at}`)).source).toContain('Subject: Slides')
+    await api(`message?${query({ account: account.id, folder: 'Copy first', uid: String(unread) })}`)
+    await eventually(async () => {
+      const lock = await client.getMailboxLock('Copy first')
+      try {
+        await client.noop()
+        return (await client.fetchOne(String(unread), { flags: true }, { uid: true }))?.flags?.has('\\Seen')
+      } finally {
+        lock.release()
+      }
+    })
+  })
+
+  it('asks the server only whether a receipt was sent, for mail from the copy that asks for one', async () => {
+    await client.mailboxCreate('Receipts')
+    const asking = { headers: ['Disposition-Notification-To: Anna Schmidt <anna@example.com>'] }
+    const open = await put('Receipts', { subject: 'Read me', ...asking }, [])
+    const answered = await put('Receipts', { subject: 'Read elsewhere', ...asking }, ['$MDNSent'])
+    await sync.everything(account)
+    expect(cache.keptSource(account.id, 'Receipts', open)).toBeTruthy()
+    const read = (uid) => api(`message?${query({ account: account.id, folder: 'Receipts', uid: String(uid) })}`)
+    expect((await read(open)).asksReceipt).toMatchObject({ address: 'anna@example.com' })
+    expect((await read(answered)).asksReceipt).toBeUndefined()
+  })
+
   it('forgets an account’s mail with the account', async () => {
     const other = testAccount('Other')
     await sync.everything(other)

@@ -176,7 +176,7 @@ describe('recent mail with attachments, offline', () => {
     reach.wentDown(account.id)
     try {
       const message = await sourceOf(account.id).message('INBOX', 1, { peek: true })
-      expect(message).toMatchObject({ subject: 'Ticket', offline: true, attachments: [{ filename: 'ticket.pdf', contentType: 'application/pdf' }] })
+      expect(message).toMatchObject({ subject: 'Ticket', attachments: [{ filename: 'ticket.pdf', contentType: 'application/pdf' }] })
       // What /api/attachment, Save all and Show original read.
       expect((await mail.message(account, 'INBOX', 1)).attachments[0].content.toString()).toBe('%PDF-1.4 ticket')
       expect(await mail.source(account, 'INBOX', 1)).toBe(source)
@@ -190,7 +190,7 @@ describe('recent mail with attachments, offline', () => {
     await synced()
     // The server is back, but the move hasn't reached it: the message is in Archive under a placeholder UID.
     cache.copy(account.id, 'INBOX', 'Archive', [{ from: 1, to: -7 }])
-    expect(await sourceOf(account.id).message('Archive', -7, { peek: true })).toMatchObject({ subject: 'Ticket', offline: true, attachments: [{ filename: 'ticket.pdf' }] })
+    expect(await sourceOf(account.id).message('Archive', -7, { peek: true })).toMatchObject({ subject: 'Ticket', attachments: [{ filename: 'ticket.pdf' }] })
     expect((await readMessage(account, 'Archive', -7, { peek: true })).attachments[0].content.toString()).toBe('%PDF-1.4 ticket')
   })
 
@@ -243,6 +243,8 @@ describe('a message the server won’t send', () => {
       headers: ['Authentication-Results: imap.example.com; dkim=none; dmarc=fail header.from=paypal.com'],
       body: 'Your verification code is 482913',
     })
+    // Kept as text and headers alone, not as it came.
+    updateSettings({ keepOriginals: 0 })
     sync.start(() => {})
     try {
       await sync.soon(account, 'INBOX')
@@ -265,6 +267,7 @@ describe('a message the server won’t send', () => {
 
   it('keeps whom to answer, its Reply-To, where that isn’t whom it is from', async () => {
     host.add('INBOX', { subject: 'Hello', from: 'Anna <anna@example.com>', headers: ['Reply-To: Support <support@example.com>'], body: 'Hi there' })
+    updateSettings({ keepOriginals: 0 })
     sync.start(() => {})
     try {
       await sync.soon(account, 'INBOX')

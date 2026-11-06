@@ -67,13 +67,13 @@ const markRead = (account: MailAccount, path: string, uid: number) => {
 }
 
 /**
- * A message in full, parsed: from its server, or from the copy's original while the server can't be reached (`offline`,
- * marked read once the server answers unless `peek`). A refusal comes in the server's own words.
+ * A message in full, parsed: from the copy's original where it keeps one (marked read through the outbox unless `peek`),
+ * else from its server. A refusal comes in the server's own words.
  */
 export async function readMessage(account: MailAccount, path: string, uid: number | string, { peek = false } = {}): Promise<Parsed> {
   try {
     const parsed = await mail.message(account, path, uid, { peek })
-    if (parsed.offline && !peek) markRead(account, path, Number(uid))
+    if (parsed.kept && !peek) markRead(account, path, Number(uid))
     return parsed
   } catch (error) {
     throw reach.unreachable(error) ? error : mail.failedWhy(account, error as Error)
@@ -157,8 +157,8 @@ export async function enrich(parsed: Parsed, account: MailAccount, known: Set<st
     unsafeLinks,
     mark,
     receipt,
-    // Offline, flags are unknown, including whether a receipt was sent.
-    asksReceipt: !parsed.offline && receiptAsked(parsed, { flags: parsed.flags, own: ownAddresses(), careful: !trusted }),
+    // Without flags, as offline, whether a receipt was sent is unknown.
+    asksReceipt: parsed.flags && receiptAsked(parsed, { flags: parsed.flags, own: ownAddresses(), careful: !trusted }),
     action: trusted && actionOf(parsed.html || null, people(parsed.from)[0]?.address),
     // A cancellation number (such as a PIN) isn't a code to copy.
     code: trusted && !flights.length && !hotels.length && !Object.keys(others).length && codeOf({ subject: parsed.subject, text: parsed.text, html: parsed.html || null }),

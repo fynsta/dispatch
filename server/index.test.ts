@@ -176,24 +176,17 @@ describe('who may ask', () => {
     expect((await fetch(`${base}/api/eml?account=${id}&folder=INBOX&uid=7`)).status).toBe(401)
   })
 
-  it('saves a message as .eml from the copy while its server can’t be reached, as it came', async () => {
+  it('saves a message as .eml as it came, named after its subject, and says why it can’t', async () => {
     const { id } = account('offline@example.com')
-    const summary = (uid, subject, date) => ({ uid, messageId: `<${uid}@trip.com>`, parents: [], threadId: null, from: { name: 'Trip.com', address: 'noreply@trip.com' }, to: [], cc: [], bcc: [], subject, date, seen: true, starred: false, draft: false, bulk: false, attachment: false, snippet: subject })
-    cache.put(id, 'INBOX', [summary(7, '[Buchungsbestätigung] Beco do Porto', '2026-10-25T10:00:00.000Z'), summary(10, 'Old', '2024-01-01T00:00:00.000Z')])
     const original = Buffer.from('Subject: =?UTF-8?Q?[Buchungsbest=C3=A4tigung]_Harbour_Lane?=\r\nDKIM-Signature: v=1; d=trip.com\r\nContent-Type: multipart/mixed; boundary=b\r\n\r\n--b\r\n\r\nBooking 42\r\n--b--\r\n')
-    cache.putSources(id, 'INBOX', new Map([[7, original]]))
-    // Older mail keeps its text, but not as it came.
-    cache.putBodies(id, 'INBOX', new Map([[10, 'Old booking']]))
-    mail.original.mockRejectedValue(Object.assign(new Error('getaddrinfo ENOTFOUND imap.example.com'), { code: 'ENOTFOUND' }))
+    mail.original.mockResolvedValueOnce(original)
     const eml = await fetch(`${base}/api/eml?account=${id}&folder=INBOX&uid=7`, { headers: { 'x-dispatch-token': token } })
     expect(eml.status).toBe(200)
     expect(eml.headers.get('content-disposition')).toContain(`filename*=UTF-8''%5BBuchungsbest%C3%A4tigung%5D%20Harbour%20Lane.eml`)
     expect(Buffer.from(await eml.arrayBuffer()).equals(original)).toBe(true)
-    // Not kept as it came, it says why.
-    for (const uid of [8, 10]) {
-      const gone = await fetch(`${base}/api/eml?account=${id}&folder=INBOX&uid=${uid}`, { headers: { 'x-dispatch-token': token } })
-      expect([gone.status, (await gone.json()).error]).toEqual([500, 'getaddrinfo ENOTFOUND imap.example.com'])
-    }
+    mail.original.mockRejectedValueOnce(Object.assign(new Error('getaddrinfo ENOTFOUND imap.example.com'), { code: 'ENOTFOUND' }))
+    const gone = await fetch(`${base}/api/eml?account=${id}&folder=INBOX&uid=10`, { headers: { 'x-dispatch-token': token } })
+    expect([gone.status, (await gone.json()).error]).toEqual([500, 'getaddrinfo ENOTFOUND imap.example.com'])
   })
 
   it('saves as mbox more messages than an address can name, handed over first, with the token or without', async () => {

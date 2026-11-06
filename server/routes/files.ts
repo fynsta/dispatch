@@ -5,10 +5,8 @@ import { getAccount, listAccounts } from '../accounts/accounts.ts'
 import * as log from '../log.ts'
 import { backup } from '../mail/backup.ts'
 import * as mail from '../mail/mail.ts'
-import * as cache from '../mail/cache.ts'
 import { lookOf } from '../mail/filekinds.ts'
 import { fileName, mboxEntry, messagesIn } from '../mail/mailfiles.ts'
-import * as reach from '../reach.ts'
 import { saveFiles } from '../mail/save-files.ts'
 import { listedFiles, readMessage } from '../mail/reading.ts'
 import { language, t } from '../words.ts'
@@ -38,14 +36,7 @@ export function filesRoutes(app: App, { broadcast, desktop, handed }: Context) {
     const chosen = req.query.selection && taken(req.query.selection)?.[0]
     if (req.query.selection && !chosen) return res.status(404).json({ error: t('Those messages are no longer to be had. Save them again.') })
     const { account, folder, uid } = chosen ? { account: chosen.accountId, folder: chosen.folder, uid: chosen.uid } : (req.query as MessageAt)
-    // Falls back to the local copy, which keeps recent mail in its original form, while the server is unreachable.
-    const copy = () => cache.keptSource(account, folder, Number(uid))
-    let source: Buffer | null = reach.isDown(account) ? copy() : null
-    try {
-      source ||= await mail.original(getAccount(account), folder, Number(uid))
-    } catch (error) {
-      if (!reach.unreachable(error) || !(source = copy())) throw error
-    }
+    const source = await mail.original(getAccount(account), folder, Number(uid))
     if (!source) return res.status(404).json({ error: t('This message is gone; it may have been moved.') })
     // Parse only the headers for the subject; it may be encoded or in another charset.
     const end = source.indexOf('\r\n\r\n')
