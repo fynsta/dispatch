@@ -57,6 +57,17 @@ describe('markForwards', () => {
     expect(text(nested.querySelector('.dispatch-forwarded-body'))).toBe('Invoice attached.')
   })
 
+  it('finds a forward an iPhone passed on below the signature in its quote', () => {
+    const quote = (inside: string) => `<blockquote type="cite"><div dir="ltr">${inside}</div></blockquote>`
+    const html = `<div dir="ltr">Sent from my iPhone</div><div dir="ltr"><br>Begin forwarded message:<br><br></div>${quote('<b>From:</b> Leo &lt;leo@example.org&gt;<br><b>Date:</b> 20. January 2026 at 20:52<br><b>Subject:</b> Fwd: Notes<br><br>')}${quote(`<div dir="ltr">Grüsse<div>Leo</div></div><div dir="ltr"><br>Anfang der weitergeleiteten Nachricht:<br><br></div>${quote('<b>Von:</b> Bira &lt;bira@example.org&gt;<br><b>Datum:</b> 1. Januar 2026 um 13:16<br><b>Betreff:</b> Notes<br><br>')}${quote('Dear all')}`)}`
+    const doc = parse(markForwards(html, 'Fwd: Notes', nobody)!)
+    const [leo, bira] = [...doc.querySelectorAll('.dispatch-forwarded')]
+    expect(text(leo.querySelector('.dispatch-forwarded-from'))).toBe('Leo')
+    expect(text(bira?.querySelector('.dispatch-forwarded-from'))).toBe('Bira')
+    expect(text(bira?.querySelector('.dispatch-forwarded-body'))).toBe('Dear all')
+    expect(text(leo.querySelector('.dispatch-forwarded-body'))).toMatch(/^GrüsseLeo/)
+  })
+
   it('reads the forwards Dispatch writes itself', () => {
     const html = `<div dir="auto" style="font-family:-apple-system">Over to you.</div><div data-dispatch-quote><p>---------- Forwarded message ----------<br>From: Anna Becker &lt;anna@example.org&gt;<br>Date: 28 Oct 2026, 09:14<br>Subject: Rooms<br>To: Fynn &lt;fynn@example.org&gt;</p><div>Hi Fynn.</div></div>`
     const shown = card(markForwards(html, 'Fwd: Rooms', (p) => p.address === 'fynn@example.org'))

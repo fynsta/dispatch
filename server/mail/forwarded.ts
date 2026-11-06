@@ -148,8 +148,9 @@ function forwardRange(root: Element, subject: string): Range | null {
   for (let node = walker.nextNode() as Text | null; node; node = walker.nextNode() as Text | null) {
     if (forwardedStart(node.data.trim(), LANGUAGES) < 0) continue
     const container = node.parentElement?.closest(CONTAINERS)
-    if (container && container !== root && root.contains(container)) range.selectNode(container)
-    else (range.setStartBefore(node), range.setEnd(root, root.childNodes.length))
+    const within = container && container !== root && root.contains(container) ? container : null
+    if (within && !textBefore(node, within)) range.selectNode(within)
+    else (range.setStartBefore(node), range.setEnd(within ?? root, (within ?? root).childNodes.length))
     return range
   }
   if (!forwardSubject(subject)) return null
@@ -160,6 +161,14 @@ function forwardRange(root: Element, subject: string): Range | null {
   range.setStartBefore(before?.matches('hr, #appendonsend') ? before : quote)
   range.setEnd(root, root.childNodes.length)
   return range
+}
+
+/** Whether `container` shows text before `node`, as a quote holds the forwarder's signature above the forward (iPhone). */
+function textBefore(node: Node, container: Element): boolean {
+  const before = container.ownerDocument.createRange()
+  before.setStart(container, 0)
+  before.setEndBefore(node)
+  return !!before.toString().trim()
 }
 
 /** From the line that begins a header no container or rule marks (new Outlook's, at the top of a forward) to the end. */
