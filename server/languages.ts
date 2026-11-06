@@ -1,4 +1,4 @@
-import { franc } from 'franc-min'
+import { franc, francAll } from 'franc-min'
 import { VOCABULARY, SHARED } from './vocabulary.ts'
 import { monthKey, monthsFor } from './dates.ts'
 
@@ -95,9 +95,14 @@ export function writtenIn(text: string): string | undefined {
   // A character of Chinese, Japanese or Korean says as much as a word does elsewhere.
   const dense = prose.match(/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/gu)?.length ?? 0
   if ((prose.match(/\p{L}/gu)?.length ?? 0) < 80 && dense < 20) return undefined
-  const code = franc(prose, { minLength: 20 })
-  return code === 'und' ? undefined : Intl.getCanonicalLocales(code)[0]
+  const [[code, score], [, next] = [, 0]] = francAll(prose, { minLength: 20 })
+  // franc counts letter patterns, not words, so English such as "Important information" can rate about as French.
+  if (code === 'und' || next / score > CLOSE) return undefined
+  return Intl.getCanonicalLocales(code)[0]
 }
+
+// The share of the likeliest language's score above which the next is too close to tell them apart.
+const CLOSE = 0.95
 
 /** The patterns for a feature, limited to the message's languages, plus language-independent labels. */
 export function patternsFor(feature: string, languages: string[] = Object.keys(VOCABULARY)): RegExp[] {

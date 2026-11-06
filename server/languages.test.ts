@@ -39,6 +39,13 @@ describe('the mail’s languages', () => {
     expect(writtenIn('https://example.com/a-very-long-link-that-says-nothing-at-all-about-what-language-anyone-writes-in anna@example.com')).toBeUndefined()
   })
 
+  it('tells no language when another is nearly as likely', () => {
+    // English whose letter patterns are about as French ("information", "requirements"): franc puts French first, just.
+    expect(writtenIn('Important information\nRemember to check the latest travel requirements before you fly.\nGet ready for your trip\nOnly five days left until your trip.')).toBeUndefined()
+    expect(writtenIn('Important information regarding your reservation. Please consult the conditions and the documentation before departure.')).toBe('en')
+    expect(writtenIn('Ihre Bestellung wurde versandt und kommt am Donnerstag an. Verfolgen Sie Ihr Paket in der App oder auf der Website.')).toBe('de')
+  })
+
   it('keeps vocabulary scoped to evidence, with standard labels shared', () => {
     expect(wordsFor('attachment', ['en']).test('en pièce jointe')).toBe(false)
     expect(wordsFor('attachment', ['fr']).test('en pièce jointe')).toBe(true)
