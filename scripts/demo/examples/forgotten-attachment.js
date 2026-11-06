@@ -26,7 +26,7 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, button, row, fie
   pickFiles('slides.pdf')
   await click(button(/Add attachment/))
   await sleep(1300)
-  seen.push(`attached: ${[...document.querySelectorAll('.composer .file')].map((f) => f.textContent.trim())}`)
+  seen.push(`attached: ${[...document.querySelectorAll('.composer .file-card-name')].map((f) => f.textContent.trim())}`)
   await say('With the file attached, it sends straight away')
   await press('⌘↵', send)
   seen.push(`after ⌘↵: ${open()}`)

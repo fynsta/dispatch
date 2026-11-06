@@ -5,6 +5,7 @@ import { AddressInput } from './AddressInput'
 import { Availability } from '../calendar/Availability'
 import { Confirm } from '../components/Confirm'
 import { ContextMenu } from '../components/ContextMenu'
+import { DraftFileCard } from '../components/FileCard'
 import { More, spilled, spilling } from '../components/More'
 import { WriteBar } from '../ai/WriteBar'
 import type { Account, Attachment, ContactGroup, Draft, Saved, Snippet, TemplateInfo, VoiceState } from '../api'
@@ -316,29 +317,26 @@ export function composerLayout(scope: ComposerLayoutScope) {
         {(draft.attachments.some((a) => !a.cid) || arriving.length > 0) && (
           <div className="files">
             {arriving.map((name, i) => (
-              <span key={`arriving ${i}`} className="file arriving" title={t('Attaching…')}>
-                <span className="spinner inline" /> {name}
-              </span>
+              <DraftFileCard key={`arriving ${i}`} file={{ filename: name, contentType: '', size: 0 }} busy={t('Attaching…')} />
             ))}
             {draft.attachments.map((a, i) => !a.cid && (
-              <span
+              <DraftFileCard
                 key={i}
-                className={uploading.includes(a) ? 'file arriving' : 'file'}
-                title={uploading.includes(a) ? t('Putting it in your {cloud}…', { cloud }) : undefined}
+                file={a}
+                picture={`data:${a.contentType};base64,${a.content}`}
+                busy={uploading.includes(a) ? t('Putting it in your {cloud}…', { cloud }) : undefined}
+                onRemove={() => setDraft((d) => ({ ...d, attachments: d.attachments.filter((_, j) => j !== i) }))}
                 onContextMenu={(e) => (e.preventDefault(), setFileMenu({ x: e.clientX, y: e.clientY, at: i }))}
-              >
-                {uploading.includes(a) ? <span className="spinner inline" /> : <Paperclip size={14} />} {a.filename}
-                <button
-                  className="icon small"
-                  aria-label={t('Remove {file}', { file: a.filename })}
-                  title={t('Remove')}
-                  onClick={() => setDraft((d) => ({ ...d, attachments: d.attachments.filter((_, j) => j !== i) }))}
-                >
-                  <X size={12} />
-                </button>
-              </span>
+              />
             ))}
-            {total > 0 && <span className={tooLarge ? 'files-total over' : 'files-total'}>{size(total)}</span>}
+            {total > 0 && (
+              <span className={tooLarge ? 'files-total over' : 'files-total'}>
+                {t('{size} of {limit}', { size: size(total), limit: size(limit) })}
+                <span className="files-meter" role="meter" aria-label={t('Size of the attachments')} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round((100 * Math.min(total, limit)) / limit)}>
+                  <span style={{ width: `${(100 * Math.min(total, limit)) / limit}%` }} />
+                </span>
+              </span>
+            )}
           </div>
         )}
         {tooLarge && (

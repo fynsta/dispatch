@@ -89,7 +89,10 @@ export const field = (name: string) =>
   [...document.querySelectorAll('.composer .field')].find((f) => f.querySelector('span')?.textContent === name)?.querySelector('input, select') as HTMLInputElement | undefined
 export { recipientsIn } from './recipients'
 export const body = () => screen.getByPlaceholderText(/Write your message/) as RichText
-export const chips = () => [...document.querySelectorAll<HTMLElement>('.composer .file')]
+export const chips = () => [...document.querySelectorAll<HTMLElement>('.composer .file-card-wrap')]
+/** The names of the composer's files, as their cards show them. */
+export const chipNames = () => chips().map((c) => c.querySelector('.file-card-name')?.textContent)
+export const arriving = (chip: HTMLElement) => Boolean(chip.querySelector('.file-card.arriving'))
 export const itemsOf = (server: FakeServer, subject: string) =>
   server.mail.filter((m) => m.folder === 'INBOX' && m.subject.endsWith(subject)).map(({ accountId, folder, uid, messageId }) => ({ accountId, folder, uid, messageId }))
 /** How a time reads in the middle of a sentence, as the app's toasts say it. */

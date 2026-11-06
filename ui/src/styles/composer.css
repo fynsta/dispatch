@@ -435,11 +435,34 @@
   color: var(--accent);
 }
 
-/* What the files attached come to, after them; in the danger colour, with a line under them, once the server won't take them. */
+/* What the files attached come to, after them, of what can be sent; in the danger colour once the server won't take them. */
 .composer .files-total {
+  display: inline-flex;
+  align-items: center;
   align-self: center;
+  gap: var(--s2);
+  margin-left: auto;
   color: var(--muted);
   font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.files-meter {
+  width: 64px;
+  height: 4px;
+  overflow: hidden;
+  border-radius: var(--pill);
+  background: var(--line);
+}
+
+.files-meter > span {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+}
+
+.composer .files-total.over .files-meter > span {
+  background: var(--danger);
 }
 
 .composer .files-total.over,

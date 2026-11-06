@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { day, dropEvents, emit, FakeServer, FOLDERS, mail, occurrence, Refusal, account } from '../../test/fake-backend'
 import type { Summary } from './api'
 import { App } from './App'
-import { me, anna, ben, inbox, files, twoAccounts, start, rows, subjects, selected, picked, toast, title, press, go, reading, field, body, header, searchField, command, sidebar, railItem, folderItems, runCommand, toasted, typeInPalette, paletteItems, palette, sheet, openFolder, item, dragTo } from '../../test/app'
+import { me, anna, ben, inbox, files, twoAccounts, start, rows, subjects, selected, picked, toast, title, press, go, reading, field, body, header, searchField, command, sidebar, railItem, folderItems, runCommand, toasted, typeInPalette, paletteItems, palette, sheet, openFolder, item, dragTo, chipNames } from '../../test/app'
 import { applyAppearance } from './mail/appearance'
 
 afterEach(() => {
@@ -526,7 +526,7 @@ describe('moving around', () => {
     fireEvent.dragOver(app, files)
     fireEvent.drop(app, files)
     expect(document.querySelector('.files-over')).toBeNull()
-    expect(await screen.findByText('plan.pdf')).toBeInTheDocument()
+    await waitFor(() => expect(chipNames()).toEqual(['plan.pdf']))
     expect(document.querySelector('.composer')).toBeTruthy()
   })
 

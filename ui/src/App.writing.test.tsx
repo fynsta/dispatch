@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { account, day, emit, FakeServer, FOLDERS, mail, Refusal } from '../../test/fake-backend'
 import type { RichText } from './compose/Editor'
 import { parse } from './times'
-import { me, anna, ben, shop, self, inbox, files, twoAccounts, start, rows, subjects, selected, toast, title, press, go, reading, focusedAsShown,paletteItems, field, recipientsIn, body, chips, itemsOf, inSentence, header, palette, item, command, typeInPalette, sidebar, openFolder, runCommand, toasted, folderItems } from '../../test/app'
+import { me, anna, ben, shop, self, inbox, files, twoAccounts, start, rows, subjects, selected, toast, title, press, go, reading, focusedAsShown,paletteItems, field, recipientsIn, body, chips, chipNames, arriving, itemsOf, inSentence, header, palette, item, command, typeInPalette, sidebar, openFolder, runCommand, toasted, folderItems } from '../../test/app'
 
 // Writing and sending: the composer, Undo, drafts in windows of their own, templates, and mail sent offline.
 
@@ -79,7 +79,7 @@ describe('writing', () => {
     server.bodies.set('<numbers@test>', { attachments: files })
     await start(server)
     press('f')
-    await waitFor(() => expect(chips().map((c) => c.textContent?.trim())).toEqual(['q3.pdf', 'notes.txt']))
+    await waitFor(() => expect(chipNames()).toEqual(['q3.pdf', 'notes.txt']))
     const numbers = itemsOf(server, 'Quarterly numbers')[0]
     expect(server.requests('GET attachments')[0].params.toString()).toBe(`account=a1&folder=INBOX&uid=${numbers.uid}`)
     fireEvent.change(field('To')!, { target: { value: 'carla@example.com' } })
@@ -246,7 +246,7 @@ describe('writing', () => {
     const order = ['Text of Lunch on Friday?', 'Text of Re: Lunch on Friday?'].map((t) => text.indexOf(t))
     expect(order.every((i) => i > 0)).toBe(true)
     expect(text.match(/^From: /gm)).toHaveLength(3)
-    await waitFor(() => expect(chips().map((c) => c.textContent?.trim())).toEqual(['q3.pdf', 'notes.txt']))
+    await waitFor(() => expect(chipNames()).toEqual(['q3.pdf', 'notes.txt']))
   })
 
   it('carries on with a draft from Drafts', async () => {
@@ -701,7 +701,7 @@ describe('sending', () => {
     await start(server)
     press('f')
     // The forward opens with the attachments still arriving, without a button to take one off until they are in.
-    await waitFor(() => expect(chips().filter((c) => !c.classList.contains('arriving'))).toHaveLength(2))
+    await waitFor(() => expect(chips().filter((c) => !arriving(c))).toHaveLength(2))
     fireEvent.click(within(chips()[1]).getByRole('button'))
     fireEvent.change(field('To')!, { target: { value: 'carla@example.com' } })
     fireEvent.keyDown(body(), { key: 'Enter', metaKey: true })
@@ -730,7 +730,7 @@ describe('sending', () => {
     await start(server)
     press('f')
     await waitFor(() => expect(field('Subject')).toHaveValue('Fwd: Quarterly numbers'))
-    expect(chips().map((c) => [c.textContent?.trim(), c.classList.contains('arriving')])).toEqual([
+    expect(chips().map((c) => [c.querySelector('.file-card-name')?.textContent, arriving(c)])).toEqual([
       ['q3.pdf', true],
       ['notes.txt', true],
     ])
@@ -914,7 +914,7 @@ describe('templates', () => {
     expect(field('From')).toHaveValue('a2 sales@work.org')
     expect(recipientsIn('To')).toBe('Anna Schmidt <anna@example.com>')
     expect(body()).toHaveValue('Hi Anna,\n\nhere they are.\n\n-- \nSales team')
-    expect(chips().map((c) => c.textContent?.trim())).toEqual(['prices.pdf'])
+    expect(chipNames()).toEqual(['prices.pdf'])
   })
 
   it('starts it from the account being looked at when its own is gone', async () => {

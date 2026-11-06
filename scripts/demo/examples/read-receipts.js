@@ -22,7 +22,7 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, pointAt, button,
   await click(row(/Return Receipt|Contract/))
   await sleep(1400)
   seen.push(`card: ${card()?.getAttribute('aria-label') ?? 'none'} — ${card()?.querySelector('.note-line.muted')?.textContent ?? ''}`)
-  seen.push(`files: ${[...document.querySelectorAll('.reader .file')].map((f) => f.textContent.trim()).join(', ') || 'none'}`)
+  seen.push(`files: ${[...document.querySelectorAll('.reader .file-card-name')].map((f) => f.textContent.trim()).join(', ') || 'none'}`)
   await say('A receipt that comes back says who opened which message', 2800)
   await click(button(/Find message/))
   await sleep(2000)

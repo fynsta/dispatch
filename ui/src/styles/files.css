@@ -144,7 +144,39 @@
   color: color-mix(in oklab, #b8860b 78%, var(--fg));
 }
 
-.file-card-look {
+/* A draft's file on its way in, or into the cloud: a bar runs along its foot. */
+.file-card.arriving {
+  position: relative;
+  overflow: hidden;
+  color: var(--muted);
+}
+
+.file-card.arriving::after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 40%;
+  height: 2px;
+  background: var(--accent);
+  animation: file-card-arriving 1.2s var(--ease-out) infinite;
+}
+
+@keyframes file-card-arriving {
+  from { translate: -100% 0; }
+  to { translate: 250% 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .file-card.arriving::after {
+    width: 100%;
+    animation: none;
+    opacity: 0.4;
+  }
+}
+
+/* Quick Look on a message's file, Remove on a draft's: shown over the card's end on hover or focus. */
+.file-card-tool {
   position: absolute;
   top: 50%;
   right: 5px;
@@ -154,8 +186,8 @@
   transition: opacity var(--fast) ease;
 }
 
-.file-card-wrap:hover .file-card-look,
-.file-card:focus-visible + .file-card-look {
+.file-card-wrap:hover .file-card-tool,
+.file-card-wrap:focus-within .file-card-tool {
   opacity: 1;
 }
 

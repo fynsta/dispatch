@@ -1,4 +1,4 @@
-import { Eye, FileLock } from 'lucide-react'
+import { Eye, FileLock, X } from 'lucide-react'
 import type { DragEvent, KeyboardEvent, MouseEvent } from 'react'
 import { t } from '../i18n'
 import { titled } from '../keys'
@@ -38,7 +38,20 @@ export function FileName({ filename, className }: { filename: string; className:
   )
 }
 
-/** A file as a card: its kind (or, for a picture, a thumbnail), its name shortened in the middle, and its size. Clicking saves it. */
+/** What a file's card shows: its kind (or, for a picture at `picture`, a thumbnail), its name, and below it `meta`. */
+function FileFace({ file, picture, meta }: { file: CardFile; picture?: string; meta: string }) {
+  return (
+    <>
+      {picture && isPicture(file.contentType) ? <img className="file-card-thumb" src={picture} alt="" draggable={false} /> : <FileKind {...file} />}
+      <span className="file-card-text">
+        <FileName filename={file.filename} className="file-card-name" />
+        <span className="file-card-meta">{meta}</span>
+      </span>
+    </>
+  )
+}
+
+/** A file of a message as a card: its kind, name and size. Clicking saves it. */
 export function FileCard({ file, href, onLook, onKeyDown, onContextMenu }: { file: CardFile; href: string; onLook?: () => void; onKeyDown?: (e: KeyboardEvent<HTMLAnchorElement>) => void; onContextMenu?: (e: MouseEvent) => void }) {
   return (
     <span className="file-card-wrap" onContextMenu={onContextMenu}>
@@ -50,15 +63,30 @@ export function FileCard({ file, href, onLook, onKeyDown, onContextMenu }: { fil
         onKeyDown={(e) => (onLook && e.key === ' ' ? (e.preventDefault(), e.stopPropagation(), onLook()) : onKeyDown?.(e))}
         onDragStart={dragOut(file, href)}
       >
-        {isPicture(file.contentType) ? <img className="file-card-thumb" src={href} alt="" draggable={false} /> : <FileKind {...file} />}
-        <span className="file-card-text">
-          <FileName filename={file.filename} className="file-card-name" />
-          <span className="file-card-meta">{file.locked ? t('Password-protected · {size}', { size: size(file.size) }) : size(file.size)}</span>
-        </span>
+        <FileFace file={file} picture={href} meta={file.locked ? t('Password-protected · {size}', { size: size(file.size) }) : size(file.size)} />
       </a>
       {onLook && (
-        <button className="icon file-card-look" tabIndex={-1} title={titled(t('Quick Look'), 'Space')} aria-label={t('Quick Look {file}', { file: file.filename })} onClick={onLook}>
+        <button className="icon file-card-tool" tabIndex={-1} title={titled(t('Quick Look'), 'Space')} aria-label={t('Quick Look {file}', { file: file.filename })} onClick={onLook}>
           <Eye size={14} />
+        </button>
+      )}
+    </span>
+  )
+}
+
+/**
+ * A file of a draft as a card, with a button to take it out. While `busy` says what is being done with it (attaching
+ * it, putting it in the cloud) the card says so, with a bar running along its foot.
+ */
+export function DraftFileCard({ file, picture, busy, onRemove, onContextMenu }: { file: CardFile; picture?: string; busy?: string; onRemove?: () => void; onContextMenu?: (e: MouseEvent) => void }) {
+  return (
+    <span className="file-card-wrap" onContextMenu={onContextMenu}>
+      <span className={busy ? 'file-card arriving' : 'file-card'} aria-busy={Boolean(busy)}>
+        <FileFace file={file} picture={picture} meta={busy ?? size(file.size)} />
+      </span>
+      {onRemove && (
+        <button className="icon file-card-tool" aria-label={t('Remove {file}', { file: file.filename })} title={t('Remove')} onClick={onRemove}>
+          <X size={14} />
         </button>
       )}
     </span>

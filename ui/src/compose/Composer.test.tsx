@@ -72,6 +72,8 @@ const field = (name: string) =>
 const body = () => screen.getByPlaceholderText(/Write your message/) as RichText
 const type = (element: Element, value: string) => fireEvent.change(element, { target: { value } })
 const status = () => document.querySelector('.composer-foot .muted')?.textContent
+/** Finds an attached file's card by its name, which the card shows in two parts so its extension stays when shortened. */
+const fileNamed = (name: string) => (_: string, element: Element | null) => Boolean(element?.classList.contains('file-card-name') && element.textContent === name)
 // What became of the draft the composer closed, which it hands over as it closes.
 const stored = (onClose: { mock: { calls: unknown[][] } }) => {
   expect(onClose.mock.calls).toHaveLength(1)
@@ -417,7 +419,7 @@ describe('encrypting', () => {
     server.on('GET accounts/a1/pgp/public', () => ({ key: '-----BEGIN PGP PUBLIC KEY BLOCK-----\nabc\n-----END PGP PUBLIC KEY BLOCK-----\n' }))
     const user = userEvent.setup()
     await user.click(screen.getByRole('button', { name: 'Key' }))
-    expect(await screen.findByText('me@example.com.asc')).toBeInTheDocument()
+    expect(await screen.findByText(fileNamed('me@example.com.asc'))).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Key' })).toHaveAttribute('aria-pressed', 'true')
     fireEvent.keyDown(body(), { key: 'Enter', metaKey: true })
     await waitFor(() => expect(onSend).toHaveBeenCalled())
@@ -1237,7 +1239,7 @@ describe('formatting', () => {
     fireEvent.paste(body(), { clipboardData: { files: [new File(['png'], 'image.png', { type: 'image/png' })], getData: () => '' } })
     await waitFor(() => expect(body().value).toMatch(/^Look: !\[image\.png\]\(cid:[\w-]+@dispatch\) Nice\?$/))
     // An image in the text is not one of the files listed.
-    expect(screen.queryByText('image.png')).toBeNull()
+    expect(screen.queryByText(fileNamed('image.png'))).toBeNull()
     fireEvent.keyDown(body(), { key: 'Enter', metaKey: true })
     await waitFor(() => expect(onSend).toHaveBeenCalledTimes(1))
     const [image] = onSend.mock.calls[0][0].attachments
@@ -1251,8 +1253,8 @@ describe('formatting', () => {
       dataTransfer: { files: [new File(['png'], 'photo.png', { type: 'image/png' }), new File(['x'], 'notes.pdf', { type: 'application/pdf' })] },
     })
     await waitFor(() => expect(body().value).toMatch(/^!\[photo\.png\]\(cid:/))
-    expect(await screen.findByText('notes.pdf')).toBeInTheDocument()
-    expect(screen.queryByText('photo.png')).toBeNull()
+    expect(await screen.findByText(fileNamed('notes.pdf'))).toBeInTheDocument()
+    expect(screen.queryByText(fileNamed('photo.png'))).toBeNull()
   })
 
   const clipboard = (data: Record<string, string>) => ({ clipboardData: { files: [], types: Object.keys(data), getData: (type: string) => data[type] ?? '' } })
@@ -1542,7 +1544,7 @@ describe('attachments', () => {
   it('attaches chosen files and sends them base64-encoded', async () => {
     const { onSend } = open({ to: 'anna@example.com', subject: 'Files' })
     fireEvent.change(fileInput(), { target: { files: [new File(['hello'], 'note.txt', { type: 'text/plain' }), new File([new Uint8Array([1, 2, 3])], 'blob')] } })
-    await screen.findByText('note.txt')
+    await screen.findByText(fileNamed('note.txt'))
     expect(screen.getByText('blob')).toBeInTheDocument()
     fireEvent.keyDown(body(), { key: 'Enter', metaKey: true })
     await waitFor(() => expect(onSend).toHaveBeenCalledTimes(1))
@@ -1563,10 +1565,10 @@ describe('attachments', () => {
     fireEvent.dragOver(composer, { dataTransfer: { types: ['text/plain'] } })
     expect(composer).not.toHaveClass('taking-files')
     fireEvent.drop(composer, files('dropped.pdf'))
-    expect(await screen.findByText('dropped.pdf')).toBeInTheDocument()
+    expect(await screen.findByText(fileNamed('dropped.pdf'))).toBeInTheDocument()
     expect(composer).not.toHaveClass('taking-files')
     fireEvent.drop(document.querySelector('.scrim')!, files('beside.pdf'))
-    expect(await screen.findByText('beside.pdf')).toBeInTheDocument()
+    expect(await screen.findByText(fileNamed('beside.pdf'))).toBeInTheDocument()
   })
 
   it('removes an attachment', async () => {
@@ -1578,8 +1580,8 @@ describe('attachments', () => {
         { filename: 'two.txt', contentType: 'text/plain', size: 1, content: 'Mg==' },
       ],
     })
-    fireEvent.click(screen.getByText('one.txt').querySelector('button')!)
-    expect(screen.queryByText('one.txt')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Remove one.txt' }))
+    expect(screen.queryByText(fileNamed('one.txt'))).toBeNull()
     fireEvent.keyDown(body(), { key: 'Enter', metaKey: true })
     await waitFor(() => expect(onSend).toHaveBeenCalledTimes(1))
     expect(onSend.mock.calls[0][0].attachments.map((a: { filename: string }) => a.filename)).toEqual(['two.txt'])
@@ -1599,7 +1601,8 @@ describe('a forward’s attachments, on their way', () => {
   it('shows them coming, and closes once they are in, saving them', async () => {
     const way = onTheWay()
     const { server, onClose } = open({ subject: 'Fwd: Numbers' }, { attaching: way.attaching })
-    expect(document.querySelector('.file.arriving')).toHaveTextContent('q3.pdf')
+    expect(document.querySelector('.file-card.arriving')).toHaveTextContent('q3.pdf')
+    expect(document.querySelector('.file-card.arriving')).toHaveTextContent('Attaching…')
     type(field('To')!, 'anna@example.com')
     fireEvent.keyDown(body(), { key: 'Escape' })
     expect(status()).toBe('Waiting for the attachments…')
@@ -1631,7 +1634,7 @@ describe('a forward’s attachments, on their way', () => {
     fireEvent.keyDown(body(), { key: 'Enter', metaKey: true })
     await way.arrive(new Error('This message is gone; it may have been moved.'))
     expect(screen.getByText('The attachments could not be added: This message is gone; it may have been moved.')).toBeInTheDocument()
-    expect(document.querySelector('.file')).toBeNull()
+    expect(document.querySelector('.file-card')).toBeNull()
     expect(onSend).not.toHaveBeenCalled()
     // Asked again, it sends without them.
     fireEvent.keyDown(body(), { key: 'Enter', metaKey: true })
@@ -1644,7 +1647,8 @@ describe('a forward’s attachments, on their way', () => {
     const way = onTheWay()
     const { server, onClose } = open({ subject: 'Fwd: Numbers', text: 'Forwarded' }, { attaching: way.attaching })
     await way.arrive([q3])
-    expect(document.querySelector('.file:not(.arriving)')).toHaveTextContent('q3.pdf')
+    expect(document.querySelector('.file-card:not(.arriving)')).toHaveTextContent('q3.pdf')
+    expect(document.querySelector('.file-card .file-kind')).toHaveTextContent('PDF')
     await act(() => vi.advanceTimersByTimeAsync(2500))
     fireEvent.keyDown(body(), { key: 'Escape' })
     await expect(stored(onClose)).resolves.toEqual({ saved: undefined })
@@ -1806,9 +1810,10 @@ describe('asking before sending', () => {
     // A server that says it takes 10 MB, which in files is 7 MB once they are encoded.
     const tenMegabytes = (server: FakeServer) => (server.largest.a1 = 10_000_000)
 
-    it('shows what the files come to after them', async () => {
+    it('shows what the files come to after them, of what the account can send', async () => {
       open({ attachments: [file('a.pdf', 1_200_000), file('b.pdf', 2_300_000)] }, {}, tenMegabytes)
-      await waitFor(() => expect(total()).toHaveTextContent('3.5 MB'))
+      await waitFor(() => expect(total()).toHaveTextContent('3.5 MB of 7 MB'))
+      expect(document.querySelector('.files-meter')).toHaveAttribute('aria-valuenow', '50')
       expect(total()).not.toHaveClass('over')
       expect(note()).toBeNull()
     })
@@ -1845,8 +1850,8 @@ describe('asking before sending', () => {
       await waitFor(() => expect(note()).not.toBeNull())
       send()
       fireEvent.click(screen.getByRole('button', { name: /Remove the largest/ }))
-      expect(screen.queryByText('deck.pdf')).toBeNull()
-      expect(screen.getByText('notes.pdf')).toBeInTheDocument()
+      expect(document.querySelector('.composer .files')).not.toHaveTextContent('deck.pdf')
+      expect(document.querySelector('.composer .files')).toHaveTextContent('notes.pdf')
       expect(note()).toBeNull()
       expect(body()).toHaveFocus()
       send()
@@ -1902,7 +1907,7 @@ describe('asking before sending', () => {
         const { server } = open({ text: 'Here it is.', attachments: [file('deck.pdf', 1_000)] }, { accounts: [{ ...me, kind: 'microsoft' }] }, (server) =>
           server.on('POST cloud/upload', () => ({ link: 'https://northwindco.sharepoint.com/:b:/g/deck', scope: 'organization' })),
         )
-        fireEvent.contextMenu(screen.getByText('deck.pdf'))
+        fireEvent.contextMenu(screen.getByText(fileNamed('deck.pdf')))
         fireEvent.click(screen.getByRole('menuitem', { name: 'Share as a link to your OneDrive' }))
         await waitFor(() => expect(body().value).toBe('Here it is.\n\n[deck.pdf](https://northwindco.sharepoint.com/:b:/g/deck) (1 KB)\n'))
         expect(server.requests('POST cloud/upload')).toHaveLength(1)
@@ -1934,7 +1939,7 @@ describe('asking before sending', () => {
         open({ attachments: [file('deck.pdf', 8_000_000)] }, {}, tenMegabytes)
         await waitFor(() => expect(note()).toHaveTextContent('Remove some, or share them as a link.'))
         expect(screen.queryByRole('button', { name: /as a link/ })).toBeNull()
-        fireEvent.contextMenu(screen.getByText('deck.pdf'))
+        fireEvent.contextMenu(screen.getByText(fileNamed('deck.pdf')))
         expect(screen.queryByRole('menuitem', { name: /Share as a link/ })).toBeNull()
       })
     })

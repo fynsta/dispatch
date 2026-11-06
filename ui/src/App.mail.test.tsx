@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { day, emit, FakeServer, FOLDERS, mail, Refusal, account } from '../../test/fake-backend'
 import { describe as describeTime, parse } from './times'
-import { anna, ben, shop, inbox, twoAccounts, start, rows, subjects, selected, picked, toast, title, press, go, reading, focusedAsShown, paletteItems, field, recipientsIn, itemsOf, inSentence, header, palette, searchField, item, command, openFolder, runCommand, toasted, typeInPalette, sidebarRow, railItem, sidebar, folderItems, dragTo } from '../../test/app'
+import { anna, ben, shop, inbox, twoAccounts, start, rows, subjects, selected, picked, toast, title, press, go, reading, focusedAsShown, paletteItems, field, recipientsIn, itemsOf, inSentence, header, palette, searchField, item, command, openFolder, runCommand, toasted, typeInPalette, sidebarRow, railItem, sidebar, folderItems, dragTo, chipNames } from '../../test/app'
 
 // Acting on mail: done, deleted, picked, snoozed, mailing lists replied to and muted, unsubscribed from, printed, imported and exported.
 
@@ -789,7 +789,7 @@ describe('import and export', () => {
     fireEvent.dragOver(app, dropped(pdf))
     expect(document.querySelector('.files-over')).toHaveTextContent('Drop to attach to a new message')
     fireEvent.drop(app, dropped(pdf))
-    expect(await screen.findByText('plan.pdf')).toBeInTheDocument()
+    await waitFor(() => expect(chipNames()).toEqual(['plan.pdf']))
     expect(server.requests('POST import')).toHaveLength(1)
   })
 

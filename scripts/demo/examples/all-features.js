@@ -373,7 +373,7 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, pointAt, setValu
     pickFiles('Notes-kickoff.pdf')
     await click([...document.querySelectorAll('.composer-foot button')].find((b) => /^Attach/.test(b.getAttribute('aria-label') ?? b.textContent)))
     await sleep(1300)
-    await spot($('.composer .file') ?? $('.composer'), 'Attached', 'Now it sends straight away: ⌘↵, with five seconds to Undo.', 3200)
+    await spot($('.composer .file-card') ?? $('.composer'), 'Attached', 'Now it sends straight away: ⌘↵, with five seconds to Undo.', 3200)
     await unspot()
     await press('⌘↵', () => keyHere('Enter', { metaKey: true }))
     await sleep(7000)

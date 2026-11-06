@@ -40,7 +40,7 @@ async ({ sleep, $, say, press, keydown, click, pointAt, row }) => {
   await say('An attachment and a link in a message')
   await click(row(/Northwind kickoff/))
   await sleep(1200)
-  await rightClick($('.attachment .file'))
+  await rightClick($('.reader .file-card'))
   seen.push(`attachment menu: ${items().join(' | ')}`)
   await sleep(1000)
   keydown($('.context-menu'), 'Escape')

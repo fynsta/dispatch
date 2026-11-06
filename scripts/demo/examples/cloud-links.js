@@ -4,7 +4,7 @@
 async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, field, top, body, paste, act }) => {
   const seen = []
   const markdown = () => body().value.split('\n\n-- \n')[0]
-  const files = () => [...document.querySelectorAll('.composer .files .file')].map((f) => f.textContent.trim())
+  const files = () => [...document.querySelectorAll('.composer .files .file-card-name')].map((f) => f.textContent.trim())
 
   await say('A recording too large to send', 1800)
   await press('C', () => keydown(document.body, 'c'))

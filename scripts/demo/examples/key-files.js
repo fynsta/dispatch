@@ -11,7 +11,7 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, button, row, fie
   // The composer's buttons are icons, named by their labels.
   const lock = () => $('.composer button[aria-label=Encrypted], .composer button[aria-label="Not encrypted"]')?.getAttribute('aria-label')
   const unencryptable = () => $('.composer .unencryptable')?.textContent.trim() ?? 'nothing'
-  const files = () => [...document.querySelectorAll('.composer .file')].map((f) => f.textContent.trim())
+  const files = () => [...document.querySelectorAll('.composer .file-card-name')].map((f) => f.textContent.trim())
   const until = async (test, tries = 40) => {
     for (let i = 0; i < tries && !test(); i++) await sleep(250)
   }
@@ -54,7 +54,7 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, button, row, fie
 
   await say('Ben’s mail has his public key attached, as a file')
   await open(/My PGP key/)
-  seen.push(`Ben's mail: ${[...document.querySelectorAll('.reader .attachment, .reader .file')].map((a) => a.textContent.trim()).join(', ') || 'no files shown'}`)
+  seen.push(`Ben's mail: ${[...document.querySelectorAll('.reader .file-card-name')].map((a) => a.textContent.trim()).join(', ') || 'no files shown'}`)
   await say('Dispatch keeps it as his', 2400)
 
   await say('Lena’s mail was encrypted to three people')
@@ -89,7 +89,7 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, button, row, fie
   await press('G T', async () => (keydown(document.body, 'g'), await sleep(80), keydown(document.body, 't')))
   await until(() => row(/The house/))
   await open(/The house/)
-  seen.push(`sent: ${note()}; files: ${[...document.querySelectorAll('.reader .attachment, .reader .file')].map((a) => a.textContent.trim()).join(', ')}`)
+  seen.push(`sent: ${note()}; files: ${[...document.querySelectorAll('.reader .file-card-name')].map((a) => a.textContent.trim()).join(', ')}`)
   await sleep(2400)
   await say('')
   return seen

@@ -2,7 +2,7 @@
 // their own, side by side, each sending through the main window with its Undo.
 async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, button, field, top, body, pickFiles, nextWindow, showWindow, showing, inWindow }) => {
   const seen = []
-  const files = (doc = document) => [...doc.querySelectorAll('.composer .file')].map((f) => f.textContent.trim())
+  const files = (doc = document) => [...doc.querySelectorAll('.composer .file-card-name')].map((f) => f.textContent.trim())
   const toast = () => $('.toast')?.textContent ?? ''
   /** Waits for what the backend does, such as saving a draft, by what shows once it is done. */
   async function until(done, timeout = 15000) {

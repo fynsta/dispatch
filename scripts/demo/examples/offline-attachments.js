@@ -1,7 +1,7 @@
 // Recent mail is kept as it came, so offline a message never opened here shows its files and saves them.
 async ({ sleep, $, say, press, keydown, click, row, network }) => {
   const seen = []
-  const files = () => [...document.querySelectorAll('.conversation .attachment .file')].map((a) => a.textContent.trim())
+  const files = () => [...document.querySelectorAll('.conversation .file-card')].map((a) => a.textContent.trim())
   const until = async (check, what, ms = 40000) => {
     for (let waited = 0; !check(); waited += 200) {
       if (waited > ms) throw new Error(`Never saw ${what}`)
@@ -21,7 +21,7 @@ async ({ sleep, $, say, press, keydown, click, row, network }) => {
     await sleep(1200)
     seen.push(`offline, attachments: ${files().join(' | ')}`)
     await say('Its attachments are kept on this Mac', 2400)
-    const ticket = [...document.querySelectorAll('.conversation .attachment .file')].find((a) => /Ticket/.test(a.textContent))
+    const ticket = [...document.querySelectorAll('.conversation .file-card')].find((a) => /Ticket/.test(a.textContent))
     await click(ticket)
     await sleep(2500)
     await say('…and save offline, as they came', 2400)

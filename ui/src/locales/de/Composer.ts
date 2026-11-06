@@ -31,6 +31,8 @@ export default {
   'Leave out the forwarded message': 'Weitergeleitete Nachricht weglassen',
   Template: 'Vorlage',
   'Attaching…': 'Wird angehängt …',
+  '{size} of {limit}': '{size} von {limit}',
+  'Size of the attachments': 'Größe der Anhänge',
   'Remove {file}': '{file} entfernen',
   Remove: 'Entfernen',
   'Save as template': 'Als Vorlage sichern',

@@ -4,7 +4,7 @@
 async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, row }) => {
   const seen = []
   const toast = () => $('.toast')?.textContent.trim() ?? 'none'
-  const files = () => [...document.querySelectorAll('.reader .file')].map((f) => f.textContent.replace(/\s+/g, ' ').trim())
+  const files = () => [...document.querySelectorAll('.reader .file-card')].map((f) => f.textContent.replace(/\s+/g, ' ').trim())
   async function until(what, ready, ms = 15000) {
     for (const end = Date.now() + ms; !ready(); await sleep(100)) if (Date.now() > end) throw new Error(`Waited in vain for ${what}`)
   }

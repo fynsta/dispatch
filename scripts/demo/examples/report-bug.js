@@ -14,7 +14,7 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, top }) => {
   await typeIn($('.palette-input input'), 'report')
   await until(() => item('Report a bug'))
   await click(item('Report a bug'))
-  await until(() => $('.composer .file'))
+  await until(() => $('.composer .file-card'))
   const composer = $('.composer')
   seen.push(`to: ${composer.innerText.match(/\S+@\S+\.\w+/)?.[0]}`)
   seen.push(`attached: ${[...composer.querySelectorAll('.file')].map((f) => f.textContent.trim())}`)

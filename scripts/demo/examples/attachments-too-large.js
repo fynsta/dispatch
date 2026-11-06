@@ -3,7 +3,7 @@
 async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, button, field, top }) => {
   const seen = []
   const asked = () => $('.ask')?.getAttribute('aria-label') ?? 'nothing'
-  const files = () => [...document.querySelectorAll('.composer .file')].map((f) => f.textContent.trim()).join(', ')
+  const files = () => [...document.querySelectorAll('.composer .file-card-name')].map((f) => f.textContent.trim()).join(', ')
   const total = () => `${$('.files-total')?.textContent ?? 'none'}${$('.files-total.over') ? ' (red)' : ''}`
   const send = () => keyHere('Enter', { metaKey: true })
   // Files of a size, as the file picker would give them; pickFiles' are a line long.
