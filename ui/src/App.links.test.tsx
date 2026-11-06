@@ -336,10 +336,10 @@ describe('from the Mac app', () => {
     await start(server)
     await waitFor(() => expect(server.requests('GET desktop')[0]?.result).toBeDefined())
     press('Enter')
-    fireEvent.click(await screen.findByRole('button', { name: 'Quick Look q3.pdf' }))
+    fireEvent.click(await screen.findByRole('link', { name: /^q3\.pdf/ }))
     await waitFor(() => expect(server.requests('POST quicklook')).toHaveLength(1))
     expect(server.requests('POST quicklook')[0].body).toEqual({ account: 'a1', folder: 'INBOX', uid: numbers.uid, index: 2 })
-    fireEvent.keyDown(screen.getByRole('link', { name: /q3\.pdf/ }), { key: ' ' })
+    fireEvent.keyDown(screen.getByRole('link', { name: /^q3\.pdf/ }), { key: ' ' })
     await waitFor(() => expect(server.requests('POST quicklook')).toHaveLength(2))
   })
 

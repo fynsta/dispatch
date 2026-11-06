@@ -179,7 +179,7 @@
   }
 }
 
-/* Quick Look on a message's file, Remove on a draft's: shown over the card's end on hover or focus. */
+/* Save on a message's file, Remove on a draft's: shown over the card's end on hover or focus. */
 .file-card-tool {
   position: absolute;
   top: 50%;

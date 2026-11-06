@@ -20,7 +20,7 @@ export default {
   'Use a speech provider': 'Einen Sprachdienst nutzen',
   'Whisper needs its speech model, {size}, downloaded once. Nothing you say leaves this Mac.':
     'Whisper braucht sein Sprachmodell, {size}, einmal geladen. Nichts, was du sagst, verlässt diesen Mac.',
-  Download: 'Laden',
+  Download: 'Herunterladen',
   '{language} needs a download, once, before this Mac can hear it.': '{language} muss einmal geladen werden, bevor dieser Mac es hören kann.',
   'Open settings': 'Einstellungen öffnen',
   'Then start Dispatch again.': 'Starte Dispatch danach neu.',

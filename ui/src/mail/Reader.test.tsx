@@ -471,14 +471,18 @@ describe('a message', () => {
     expect(screen.getByRole('link', { name: /video\.mov/ })).toHaveTextContent('3.7 MB')
   })
 
-  it('shows attachments in Quick Look with its button or Space, where the Mac app offers it', async () => {
+  it('shows attachments in Quick Look with a click or Space, and saves them with its button, where the Mac app offers it', async () => {
     const message = mail({ messageId: '<files@test>' })
     const onQuickLook = vi.fn()
     open([message], { onQuickLook }, { '<files@test>': { attachments: [{ index: 1, filename: 'q3.csv', contentType: 'text/csv', size: 512 }] } })
-    fireEvent.click(await screen.findByRole('button', { name: 'Quick Look q3.csv' }))
+    const card = await screen.findByRole('link', { name: /^q3\.csv/ })
+    expect(fireEvent.click(card)).toBe(false)
     expect(onQuickLook).toHaveBeenCalledWith(message, 1)
-    fireEvent.keyDown(screen.getByRole('link', { name: /q3\.csv/ }), { key: ' ' })
+    fireEvent.keyDown(card, { key: ' ' })
     expect(onQuickLook).toHaveBeenCalledTimes(2)
+    const save = screen.getByRole('link', { name: 'Download q3.csv' })
+    expect(save).toHaveAttribute('download', 'q3.csv')
+    expect(save).toHaveAttribute('href', card.getAttribute('href'))
   })
 
   it('offers Save all under more than one attachment', async () => {
@@ -509,7 +513,7 @@ describe('a message', () => {
         ],
       },
     })
-    const file = await screen.findByRole('link', { name: /report\.pdf/ })
+    const file = await screen.findByRole('link', { name: /^report\.pdf/ })
     fireEvent.contextMenu(screen.getByText('See attached.'))
     expect(screen.queryByRole('menu')).toBeNull()
     fireEvent.contextMenu(file)

@@ -1,7 +1,6 @@
-import { Eye, FileLock, Paperclip, X } from 'lucide-react'
+import { Download, FileLock, Paperclip, X } from 'lucide-react'
 import { useState, type DragEvent, type KeyboardEvent, type MouseEvent } from 'react'
 import { t, tn } from '../i18n'
-import { titled } from '../keys'
 import { size } from '../compose/largest'
 import { isPicture, kindOf, nameParts } from '../../../server/mail/filekinds.ts'
 import { safeName } from '../mail/mailfiles'
@@ -71,7 +70,7 @@ function FileFace({ file, picture, meta }: { file: CardFile; picture?: string; m
 
 /**
  * A file of a message as a card: a picture of it (`preview`, for a file that isn't one) or its kind, its name and size,
- * or `meta` in place of the size. Clicking saves it.
+ * or `meta` in place of the size. Clicking shows it with `onLook`, and its button saves it; without `onLook` clicking saves it.
  */
 export function FileCard({ file, href, preview, meta, onLook, onKeyDown, onContextMenu }: { file: CardFile; href: string; preview?: string; meta?: string; onLook?: () => void; onKeyDown?: (e: KeyboardEvent<HTMLAnchorElement>) => void; onContextMenu?: (e: MouseEvent) => void }) {
   return (
@@ -81,15 +80,16 @@ export function FileCard({ file, href, preview, meta, onLook, onKeyDown, onConte
         href={href}
         download={file.filename}
         title={file.locked ? t('Password-protected: nothing has checked what is in it') : undefined}
+        onClick={onLook && ((e) => (e.preventDefault(), onLook()))}
         onKeyDown={(e) => (onLook && e.key === ' ' ? (e.preventDefault(), e.stopPropagation(), onLook()) : onKeyDown?.(e))}
         onDragStart={dragOut(file, href)}
       >
         <FileFace file={file} picture={isPicture(file.contentType) ? href : preview} meta={file.locked ? t('Password-protected · {size}', { size: size(file.size) }) : (meta ?? sizeOf(file))} />
       </a>
       {onLook && (
-        <button className="icon file-card-tool" tabIndex={-1} title={titled(t('Quick Look'), 'Space')} aria-label={t('Quick Look {file}', { file: file.filename })} onClick={onLook}>
-          <Eye size={14} />
-        </button>
+        <a className="icon file-card-tool" href={href} download={file.filename} tabIndex={-1} draggable={false} title={t('Download')} aria-label={t('Download {file}', { file: file.filename })}>
+          <Download size={14} />
+        </a>
       )}
     </span>
   )
