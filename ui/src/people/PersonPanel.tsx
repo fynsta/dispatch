@@ -294,7 +294,7 @@ export function PersonPanel({ person, people, info, rows, accounts, isOwn, selec
         <section>
           <h3>
             {t('Conversations')}
-            <button className="link" onClick={() => onSearch(`with:${address}`)}>
+            <button className="link" onClick={() => onSearch(allMail)}>
               {t('All mail')}
             </button>
           </h3>
@@ -323,7 +323,7 @@ export function PersonPanel({ person, people, info, rows, accounts, isOwn, selec
         <section>
           <h3>
             {t('Files')}
-            <button className="link" onClick={() => onSearch(`with:${address} has:attachment`)}>
+            <button className="link" onClick={() => onSearch(`${allMail} has:attachment`)}>
               {t('All files')}
             </button>
           </h3>

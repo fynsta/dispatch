@@ -57,6 +57,8 @@ const annaInfo: PersonInfo = {
   whereabouts: { zone: 'America/New_York', by: 'mail' },
   syncing: false,
 }
+/** All mail with Anna, from both her addresses. */
+const annaMail = 'with:anna@example.com OR with:anna@schmidt.example'
 const nobody = (address: string): PersonInfo => ({
   ...annaInfo,
   address,
@@ -296,7 +298,7 @@ describe('the person panel', () => {
 
   it('opens a conversation from the panel among all mail with them', async () => {
     const server = await start()
-    server.on('GET messages', ({ params }) => ({ messages: params.get('q') === 'with:anna@example.com' ? [older, sent, ...plan] : plan, cursor: null, errors: [] }))
+    server.on('GET messages', ({ params }) => ({ messages: params.get('q') === annaMail ? [older, sent, ...plan] : plan, cursor: null, errors: [] }))
     await readPlan()
     press('[')
     await waitFor(() => expect(panel()!.querySelectorAll('.entry')).toHaveLength(2))
@@ -304,7 +306,7 @@ describe('the person panel', () => {
     press('Enter')
     // The conversation by its newest message, your answer in Sent.
     await waitFor(() => expect(document.querySelector('.reader h1')?.textContent).toBe('Re: Offsite'))
-    expect(server.requests('GET messages').at(-1)!.params.get('q')).toBe('with:anna@example.com')
+    expect(server.requests('GET messages').at(-1)!.params.get('q')).toBe(annaMail)
     // U goes back to that mail.
     press('u')
     await waitFor(() => expect(document.querySelectorAll('.list-row')).toHaveLength(3))
@@ -314,13 +316,13 @@ describe('the person panel', () => {
     const lunch = mail({ subject: 'Lunch?', messageId: '<lunch@test>', from: anna, to: [self], date: day(12) })
     const server = await start()
     server.on('GET person', ({ params }) => (params.get('address') === 'anna@example.com' ? { ...annaInfo, unanswered: lunch } : nobody(params.get('address')!)))
-    server.on('GET messages', ({ params }) => ({ messages: params.get('q') === 'with:anna@example.com' ? [lunch, older, sent, ...plan] : plan, cursor: null, errors: [] }))
+    server.on('GET messages', ({ params }) => ({ messages: params.get('q') === annaMail ? [lunch, older, sent, ...plan] : plan, cursor: null, errors: [] }))
     await readPlan()
     press('[')
     await waitFor(() => expect(panel()!.querySelector('.person-waits-open')?.textContent).toBe('Their last message waits for your answer'))
     fireEvent.click(panel()!.querySelector('.person-waits-open')!)
     await waitFor(() => expect(document.querySelector('.reader h1')?.textContent).toBe('Lunch?'))
-    expect(server.requests('GET messages').at(-1)!.params.get('q')).toBe('with:anna@example.com')
+    expect(server.requests('GET messages').at(-1)!.params.get('q')).toBe(annaMail)
   })
 
   it('marks their waiting message as needing no answer with Done, leaving it in the inbox, or archives it as Settings says', async () => {
@@ -365,6 +367,30 @@ describe('the person panel', () => {
     fireEvent.click(within(panel()!).getAllByRole('button', { name: /All mail/ })[0])
     await waitFor(() => expect(server.requests('GET messages').at(-1)!.params.get('q')).toBe('with:ben@example.com'))
     expect(panel()).toBeNull()
+  })
+
+  describe('searches every address of theirs', () => {
+    async function searchAnna(search: () => void) {
+      const server = await start()
+      await readPlan()
+      press('[')
+      await waitFor(() => expect(shown()).toBe('Anna Schmidt'))
+      search()
+      await waitFor(() => expect(server.requests('GET messages').at(-1)!.params.get('q')).toMatch(/^with:anna@example\.com OR/))
+      return server.requests('GET messages').at(-1)!.params.get('q')
+    }
+
+    it('from All mail above their conversations', async () => {
+      expect(await searchAnna(() => fireEvent.click(panel()!.querySelector('h3 .link')!))).toBe(annaMail)
+    })
+
+    it('from All files', async () => {
+      expect(await searchAnna(() => fireEvent.click(within(panel()!).getByRole('button', { name: 'All files' })))).toBe(`${annaMail} has:attachment`)
+    })
+
+    it('with / in the panel', async () => {
+      expect(await searchAnna(() => (press('I', { shiftKey: true }), press('/')))).toBe(annaMail)
+    })
   })
 })
 

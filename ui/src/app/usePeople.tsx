@@ -154,6 +154,7 @@ export function usePeople({
       personOfMessage(readList.findLast((m) => !m.draft && !isOwn(m.from)) ?? readList.at(-1)))
   const shownAddress = shownPerson?.address?.toLowerCase() ?? null
   const personInfo = shownAddress ? (people[shownAddress] ?? null) : null
+  const mailWith = (address: string) => withAll({ address, addresses: people[address]?.addresses })
   // The day panel takes the person panel's place. In People the panel always shows the picked contact; elsewhere it
   // shows beside the conversation when there is room, and over it on I when there isn't.
   const personVisible =
@@ -253,8 +254,8 @@ export function usePeople({
     return [
       // C writes to them, except in People where C creates a contact.
       { id: 'person-write', ...says(t('Write a message'), named('Write to {name}', { name })), group, keys: inContacts ? undefined : 'C', run: () => writeToPerson(person) },
-      { id: 'person-mail', ...says(t('All mail'), named('All mail with {name}', { name })), group, keys: `with:${address}`, run: () => searchWith(withAll({ address, addresses: people[address]?.addresses })) },
-      { id: 'person-files', ...says(t('Files'), named('Files with {name}', { name })), group, run: () => searchWith(`with:${address} has:attachment`) },
+      { id: 'person-mail', ...says(t('All mail'), named('All mail with {name}', { name })), group, keys: `with:${address}`, run: () => searchWith(mailWith(address)) },
+      { id: 'person-files', ...says(t('Files'), named('Files with {name}', { name })), group, run: () => searchWith(`${mailWith(address)} has:attachment`) },
       { id: 'person-copy', ...says(t('Copy address'), named('Copy {address}', { address })), group, run: () => copyAddress(address) },
       ...(settings.images !== 'always' && !imagesAllowed(address, settings.imagesFrom ?? [], ownAddresses)
         ? [{ id: 'person-images', ...says(t('Always show images'), named('Always show images from {name}', { name: first })), group, run: () => trust(address) }]
@@ -570,7 +571,7 @@ export function usePeople({
         setMarked(new Set(shownContacts.map((c) => c.address)))
         return true
       case 'people-open':
-        if (markedRows.length) searchWith(markedRows.map((c) => `with:${c.address}`).join(' OR '))
+        if (markedRows.length) searchWith(markedRows.map(withAll).join(' OR '))
         else if (pickedContact) searchWith(withAll(pickedContact))
         return true
       case 'people-new':
@@ -633,7 +634,7 @@ export function usePeople({
     const m = row.kind === 'conversation' ? row.summary : row.file.message
     setPersonRow(null)
     setPersonOver(false)
-    openFrom(m, `with:${shownAddress}`)
+    openFrom(m, mailWith(shownAddress!))
   }
 
   async function quickLookPersonFile(file: PersonFile) {
@@ -679,7 +680,7 @@ export function usePeople({
         return true
       case '/':
         setPersonRow(null)
-        searchFor(`with:${shownAddress}`)
+        searchFor(mailWith(shownAddress!))
         return true
       case 'Escape':
       case 'I':
