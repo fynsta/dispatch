@@ -199,6 +199,14 @@ describe('editing a contact', () => {
     expect(pictures.forget).toHaveBeenCalledWith(google.id)
   })
 
+  it('labels a Google contact’s addresses as their type, and takes away a label no longer given', async () => {
+    googleAllowed.add(google.id)
+    pictures.savedContacts.mockResolvedValue(new Map([['anna@acme.example', { name: 'Anna Weber', saved: true, place: { account: google.id, contact: 'people/anna' } }]]))
+    answers['people.googleapis.com'] = [200, { etag: 'e1', names: [{ displayName: 'Anna Weber' }], emailAddresses: [{ value: 'anna@acme.example', type: 'Studio', formattedType: 'Studio' }] }]
+    await edit('anna@acme.example', { ...anna, labels: { 'Anna@Weber.de': ' Privat ', 'gone@x.de': 'Gone' } })
+    expect(requests.find((r) => r.path === '/v1/people/anna:updateContact').body.emailAddresses).toEqual([{ value: 'anna@weber.de', type: 'Privat' }, { value: 'anna@acme.example' }])
+  })
+
   it('writes a Google contact’s details, a number it had keeping what Google has of it', async () => {
     googleAllowed.add(google.id)
     pictures.savedContacts.mockResolvedValue(new Map([['anna@acme.example', { name: 'Anna Weber', saved: true, place: { account: google.id, contact: 'people/anna' } }]]))
@@ -274,10 +282,10 @@ describe('editing a contact', () => {
     expect(requests.some((r) => r.path === '/v1/people/new:updateContact')).toBe(true)
   })
 
-  it('changes an Outlook contact, its name split as Outlook shows it, with three addresses at most', async () => {
+  it('changes an Outlook contact, its name split as Outlook shows it, an address’s label after its name, with three addresses at most', async () => {
     microsoftAllowed.add(microsoft.id)
     pictures.savedContacts.mockResolvedValue(new Map([['anna@acme.example', { name: 'A. Weber', saved: true, place: { account: microsoft.id, contact: 'AAMk1' } }]]))
-    await edit('anna@acme.example', anna)
+    await edit('anna@acme.example', { ...anna, labels: { 'anna@acme.example': 'Studio' } })
     const patch = requests.find((r) => r.method === 'PATCH')
     expect(patch.path).toBe('/v1.0/me/contacts/AAMk1')
     expect(patch.body).toEqual({
@@ -288,7 +296,7 @@ describe('editing a contact', () => {
       jobTitle: 'Lead',
       emailAddresses: [
         { address: 'anna@weber.de', name: 'Anna Weber' },
-        { address: 'anna@acme.example', name: 'Anna Weber' },
+        { address: 'anna@acme.example', name: 'Anna Weber - Studio' },
       ],
     })
     await expect(editContact('anna@acme.example', { ...anna, addresses: ['a@x.de', 'b@x.de', 'c@x.de', 'd@x.de'] })).rejects.toThrow('Outlook keeps three addresses for a contact.')

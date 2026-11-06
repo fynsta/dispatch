@@ -353,6 +353,13 @@ describe('contacts', () => {
 })
 
 describe('suggestions', () => {
+  it('names a saved contact as saved, with the label of each address', async () => {
+    cache.put(work.id, 'INBOX', [record({ from: { name: 'Prestige GmbH', address: 'buchhaltung@prestige.de' } }), record({ from: { name: 'Prestige GmbH', address: 'info@prestige.de' } })])
+    const prestige = { name: 'Prestige', saved: true, labels: { 'buchhaltung@prestige.de': 'Buchhaltung' } }
+    pictures.savedContacts.mockResolvedValue(new Map([['buchhaltung@prestige.de', prestige], ['info@prestige.de', prestige]]))
+    expect((await suggestionsOf([work])).map((p) => p.name)).toEqual(['Prestige - Buchhaltung', 'Prestige'])
+  })
+
   it('weighs everyone in all the mail, three for each message to them and one for each from them, without no-reply addresses', async () => {
     cache.put(work.id, 'INBOX', [
       record(),

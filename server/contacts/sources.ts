@@ -1,5 +1,6 @@
 import { listAccounts } from '../accounts/accounts.ts'
 import type { Account } from '../accounts/accounts.ts'
+import type { AddressLabels } from './address-labels.ts'
 import type { ContactDetails } from './details.ts'
 import type { ContactRecord, Where } from './duplicates.ts'
 import { google } from './google.ts'
@@ -11,10 +12,11 @@ import type { Photo, Picture } from './vcard.ts'
 
 /** Where a saved contact lives: an account's contact (by the provider's id) or a CardDAV book's card. */
 export type Place = Where
-/** Who someone is according to an account or address book; fields are set where known and `addresses` are their other addresses. */
+/** Who someone is according to an account or address book; fields are set where known and `addresses` are their other addresses. `labels` are a saved contact's, of all its addresses. */
 export type Profile = {
   name?: string | null
   addresses?: string[]
+  labels?: AddressLabels
   organization?: string | null
   title?: string | null
   department?: string | null
@@ -34,7 +36,7 @@ export type Label = { id: string; name: string; members: { name: string; address
  */
 export type People = { profiles: Map<string, Profile>; unaddressed: Unaddressed[]; records: ContactRecord[]; allowed: boolean; pictures?: Map<string, Photo>; groups?: Label[] }
 /** What a contact is changed to; the first address is the main one. */
-export type Fields = { name: string; organization: string; title: string; addresses: string[]; details?: ContactDetails }
+export type Fields = { name: string; organization: string; title: string; addresses: string[]; labels: AddressLabels; details?: ContactDetails }
 /** What a source reads one person at a time, which the account may have to be allowed first. */
 export type Lookup = 'people' | 'pictures' | 'profiles'
 

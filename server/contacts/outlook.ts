@@ -5,6 +5,8 @@ import { CONTACTS_SCOPE, CONTACTS_WRITE_SCOPE, graphUser, notConsented, PHOTO_SC
 import { accessToken } from '../accounts/oauth.ts'
 import * as log from '../log.ts'
 import { phrase, t } from '../words.ts'
+import { labelIn, labelled } from './address-labels.ts'
+import type { AddressLabels } from './address-labels.ts'
 import { graphDelta } from './changes.ts'
 import { OUTLOOK_DETAILS, outlookDetails, outlookFields } from './contactfields.ts'
 import type { ContactDetails } from './details.ts'
@@ -70,15 +72,17 @@ async function people(account: Account): Promise<People> {
   const records: ContactRecord[] = []
   for (const contact of contacts) {
     const addresses: string[] = [...new Set((contact.emailAddresses ?? []).map((e: { address?: string }) => e.address?.toLowerCase()).filter((a: string | undefined) => a?.includes('@')) as string[])]
+    const labels = labelsOf(contact)
     const details = outlookDetails(contact)
     const place = { account: account.id, contact: contact.id }
-    records.push({ id: recordId(place), place, name: contact.displayName ?? '', addresses, organization: contact.companyName || null, title: contact.jobTitle || null, details, photo: false, updated: contact.lastModifiedDateTime ?? null })
+    records.push({ id: recordId(place), place, name: contact.displayName ?? '', addresses, labels, organization: contact.companyName || null, title: contact.jobTitle || null, details, photo: false, updated: contact.lastModifiedDateTime ?? null })
     if (!addresses.length && details.birthday) unaddressed.push({ name: contact.displayName ?? '', details, place })
     for (const address of addresses) {
       if (profiles.has(address)) continue
       profiles.set(address, {
         name: contact.displayName,
         addresses: addresses.filter((a) => a !== address),
+        labels,
         organization: contact.companyName,
         title: contact.jobTitle,
         department: contact.department,
@@ -161,15 +165,29 @@ async function find(account: Account, address: string) {
   return (await contactsApi(account, `?$filter=${filter}&$select=id`)).value?.[0]?.id
 }
 
+/**
+ * An Outlook contact's address labels. Outlook has none, so each address's own name holds it after the contact's
+ * (`labelled`). Outlook fills that name in itself with the contact's name or the address, which is no label.
+ */
+export function labelsOf(contact: { displayName?: string; emailAddresses?: { name?: string; address?: string }[] }): AddressLabels {
+  const name = contact.displayName ?? ''
+  return Object.fromEntries(
+    (contact.emailAddresses ?? []).flatMap(({ name: written = '', address = '' }) => {
+      const label = written.toLowerCase().includes(address.toLowerCase()) ? '' : labelIn(written, name)
+      return label && address ? [[address.toLowerCase(), label]] : []
+    }),
+  )
+}
+
 /** Graph `PATCH /me/contacts/{id}`; a changed name is also split into given name and surname. */
-async function edit(account: Account, contact: string, { name, organization, title, addresses, details }: Fields) {
+async function edit(account: Account, contact: string, { name, organization, title, addresses, labels, details }: Fields) {
   const path = `/${encodeURIComponent(contact)}`
   const current = await contactsApi(account, `${path}?$select=displayName`)
   const { given, family } = nameParts(name)
   const names = current.displayName === name ? {} : { displayName: name, givenName: given, surname: family }
   await contactsApi(account, path, {
     method: 'PATCH',
-    body: { ...names, companyName: organization, jobTitle: title, emailAddresses: addresses.map((address) => ({ address, name })), ...(details && outlookFields(details)) },
+    body: { ...names, companyName: organization, jobTitle: title, emailAddresses: addresses.map((address) => ({ address, name: labelled(name, labels[address]) })), ...(details && outlookFields(details)) },
   })
 }
 

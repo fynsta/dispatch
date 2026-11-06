@@ -4,6 +4,7 @@ import type { Call } from '../accounts/apis.ts'
 import { GOOGLE_CONTACTS_WRITE_SCOPE, hasScope } from '../accounts/oauth.ts'
 import * as log from '../log.ts'
 import { phrase } from '../words.ts'
+import type { AddressLabels } from './address-labels.ts'
 import { googleList } from './changes.ts'
 import { GOOGLE_DETAILS, googleDetails, googleFields } from './contactfields.ts'
 import type { GoogleDetails } from './contactfields.ts'
@@ -27,7 +28,7 @@ export const refused = () => needsAccess('google', NO_GOOGLE, 'save-contacts')
 type GooglePerson = GoogleDetails & {
   resourceName: string
   names?: { displayName?: string }[]
-  emailAddresses?: { value?: string }[]
+  emailAddresses?: { value?: string; type?: string }[]
   photos?: { url: string; default?: boolean }[]
   organizations?: { name?: string; title?: string; department?: string; metadata?: { primary?: boolean } }[]
   memberships?: { contactGroupMembership?: { contactGroupResourceName?: string } }[]
@@ -55,9 +56,10 @@ async function people(account: Account): Promise<People> {
     const photo = person.photos?.find((p) => !p.default)
     const organization = person.organizations?.find((o) => o.metadata?.primary) ?? person.organizations?.[0]
     const details = saved ? googleDetails(person) : null
+    const labels = saved ? labelsOf(person) : {}
     if (saved && details) {
       const place = { account: account.id, contact: person.resourceName }
-      records.push({ id: recordId(place), place, name: person.names?.[0]?.displayName ?? '', addresses: [...new Set(addresses)], organization: organization?.name ?? null, title: organization?.title ?? null, details, photo: Boolean(photo), updated: person.metadata?.sources?.find((s) => s.type === 'CONTACT')?.updateTime ?? null })
+      records.push({ id: recordId(place), place, name: person.names?.[0]?.displayName ?? '', addresses: [...new Set(addresses)], labels, organization: organization?.name ?? null, title: organization?.title ?? null, details, photo: Boolean(photo), updated: person.metadata?.sources?.find((s) => s.type === 'CONTACT')?.updateTime ?? null })
     }
     if (details && !addresses.length && details.birthday) unaddressed.push({ name: person.names?.[0]?.displayName ?? '', details, place: { account: account.id, contact: person.resourceName } })
     for (const address of addresses) {
@@ -66,6 +68,7 @@ async function people(account: Account): Promise<People> {
       profiles.set(address, {
         name: person.names?.[0]?.displayName,
         addresses: addresses.filter((a) => a !== address),
+        labels,
         organization: organization?.name,
         title: organization?.title,
         department: organization?.department,
@@ -134,8 +137,22 @@ async function save(account: Account, { address, name, organization }: { address
   return made.resourceName
 }
 
-/** People API `people:updateContact`. Existing addresses keep their type, the organisation keeps its department, and unchanged phones, postal addresses and websites keep Google's form. */
-async function edit(account: Account, contact: string, { name, organization, title, addresses, details }: Fields) {
+// The types Google offers for an address; any other is one the user typed, which is the address's label.
+const GOOGLE_TYPES = ['home', 'work', 'other']
+const isLabel = (type: string | undefined): type is string => Boolean(type && !GOOGLE_TYPES.includes(type.toLowerCase()))
+
+/** A Google person's address labels: their addresses' own types. */
+export const labelsOf = (person: Pick<GooglePerson, 'emailAddresses'>): AddressLabels =>
+  Object.fromEntries((person.emailAddresses ?? []).flatMap(({ value, type }) => (value && isLabel(type) ? [[value.toLowerCase(), type]] : [])))
+
+/** A Google address entry typed `label`; without one, it keeps a type Google offers. */
+function withLabel({ type, formattedType, ...entry }: { type?: string; formattedType?: string; [field: string]: unknown }, label: string | undefined) {
+  const kept = label || (isLabel(type) ? undefined : type)
+  return kept ? { ...entry, type: kept } : entry
+}
+
+/** People API `people:updateContact`. Existing addresses keep Google's type unless labelled, the organisation keeps its department, and unchanged phones, postal addresses and websites keep Google's form. */
+async function edit(account: Account, contact: string, { name, organization, title, addresses, labels, details }: Fields) {
   const person = await peopleApi(account, `${contact}?personFields=names,emailAddresses,organizations,${GOOGLE_DETAILS}`)
   const bare = ({ metadata, ...rest }: { metadata?: unknown; [field: string]: unknown }) => rest
   const [org = {}, ...orgs] = (person.organizations ?? []).map(bare)
@@ -145,7 +162,7 @@ async function edit(account: Account, contact: string, { name, organization, tit
     body: {
       etag: person.etag,
       names,
-      emailAddresses: addresses.map((a) => bare(person.emailAddresses?.find((e: { value?: string }) => e.value?.toLowerCase() === a) ?? { value: a })),
+      emailAddresses: addresses.map((a) => withLabel(bare(person.emailAddresses?.find((e: { value?: string }) => e.value?.toLowerCase() === a) ?? { value: a }), labels[a])),
       organizations: organization || title || org.department ? [{ ...org, name: organization, title }, ...orgs] : orgs,
       ...(details && googleFields(person, details)),
     },

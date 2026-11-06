@@ -50,8 +50,8 @@ export async function keepCopy(address: string, accountId: string) {
   if (!(await copyPlaces(address, record.addresses, [accountId])).length) throw new Error(t('{place} has {name} already.', { place: nameOf({ account: accountId }), name: record.name || address }))
   const place = { account: accountId }
   await mayChange(place, { addresses: record.addresses, details: record.details })
-  const { name, organization, title, addresses, details } = record
-  wait({ kind: 'copy', line: lineOf(place), place, from, address, name, organization: organization ?? '', title: title ?? '', addresses, details })
+  const { name, organization, title, addresses, labels, details } = record
+  wait({ kind: 'copy', line: lineOf(place), place, from, address, name, organization: organization ?? '', title: title ?? '', addresses, labels, details })
   told()
 }
 

@@ -479,8 +479,9 @@ export function providers({ groups = {}, shared = [], outlookMail, accounts, con
       created.push({ account: email, provider: 'microsoft', ...contact })
       return answer({ ...body, id: contact.id }, 201)
     }
-    // An Outlook contact as Graph gives it, named once for good: `fields` are Graph's own besides, mobilePhone and so on.
-    const outlookPerson = (c) => ({ id: (c.id ??= `AAMk-${randomUUID().slice(0, 8)}`), displayName: c.name, emailAddresses: [c.email, ...(c.emails ?? [])].filter(Boolean).map((address) => ({ address, name: c.name })), companyName: c.organization || null, jobTitle: c.title || null, ...c.fields })
+    // An Outlook contact as Graph gives it, named once for good: `fields` are Graph's own besides, mobilePhone and so on,
+    // and `named` each address's own name, where one was written.
+    const outlookPerson = (c) => ({ id: (c.id ??= `AAMk-${randomUUID().slice(0, 8)}`), displayName: c.name, emailAddresses: [c.email, ...(c.emails ?? [])].filter(Boolean).map((address) => ({ address, name: c.named?.[address] ?? c.name })), companyName: c.organization || null, jobTitle: c.title || null, ...c.fields })
     if (path === 'me/contacts') {
       if (!has(email, GRAPH_READ_CONTACTS)) return answer({ error: { code: 'ErrorAccessDenied', message: 'Access is denied.' } }, 403)
       return answer({ value: book.get(email).saved.map(outlookPerson) })
@@ -506,7 +507,8 @@ export function providers({ groups = {}, shared = [], outlookMail, accounts, con
         const { displayName, emailAddresses, companyName, jobTitle, givenName, surname, ...fields } = JSON.parse(init.body)
         Object.assign(contact, { ...(displayName !== undefined && { name: displayName }), organization: companyName, title: jobTitle, fields: { ...contact.fields, ...fields } })
         ;[contact.email, ...contact.emails] = emailAddresses.map((e) => e.address)
-        console.log(`demo-contacts: ${email} changed ${contact.name}: ${JSON.stringify({ emailAddresses: emailAddresses.map((e) => e.address), companyName, jobTitle, ...fields })}`)
+        contact.named = Object.fromEntries(emailAddresses.map((e) => [e.address, e.name]))
+        console.log(`demo-contacts: ${email} changed ${contact.name}: ${JSON.stringify({ emailAddresses, companyName, jobTitle, ...fields })}`)
       }
       return answer(outlookPerson(contact))
     }

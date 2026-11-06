@@ -163,6 +163,7 @@ export async function saved() {
         people.set(address, {
           name: card.name,
           addresses: card.addresses.filter((a) => a !== address),
+          labels: card.labels,
           organization: card.organization,
           title: card.title,
           department: card.department,
@@ -191,7 +192,7 @@ export async function records(): Promise<ContactRecord[]> {
       .filter((c) => kept.some((b) => b.remote === c.book && b.writable))
       .map((c) => {
         const place = { book: books[i].id, contact: c.href }
-        return { id: recordId(place), place, name: c.name, addresses: c.addresses, organization: c.organization, title: c.title, details: c.details, photo: Boolean(c.photo), updated: c.updated }
+        return { id: recordId(place), place, name: c.name, addresses: c.addresses, labels: c.labels, organization: c.organization, title: c.title, details: c.details, photo: Boolean(c.photo), updated: c.updated }
       }),
   )
 }

@@ -10,6 +10,7 @@ const contact = (id: string, fields: Partial<ContactRecord> & { phones?: string[
     place: { account: 'a', contact: id },
     name: '',
     addresses: [],
+    labels: {},
     organization: null,
     title: null,
     photo: false,
@@ -89,6 +90,18 @@ describe('edits between two readings of a copy', () => {
     expect(result.details.phones).toEqual([])
     expect(result.organization).toBe('Studio Weber')
   })
+
+  it('carries an address’s new label to another copy, and the later of two', () => {
+    const labelled = editsOf(was, { ...was, labels: { 'anna@acme.example': 'Studio' } }, '2026-11-02T09:00:00Z')
+    expect(labelled.labels).toEqual({ 'anna@acme.example': 'Studio' })
+    expect(unchanged(labelled)).toBe(false)
+    const later = editsOf(was, { ...was, labels: { 'anna@acme.example': 'Atelier' } }, '2026-11-02T10:00:00Z')
+    expect(applied(was, [later, labelled]).labels).toEqual({ 'anna@acme.example': 'Atelier' })
+    // A label taken away goes, and so does the label of an address taken out.
+    const copy = { ...was, labels: { 'anna@acme.example': 'Studio' } }
+    expect(applied(copy, [editsOf(copy, { ...copy, labels: {} })]).labels).toEqual({})
+    expect(applied(copy, [editsOf(copy, { ...copy, addresses: ['anna@home.example'] })]).labels).toEqual({})
+  })
 })
 
 describe('merging', () => {
@@ -150,6 +163,19 @@ describe('merging', () => {
     expect(inSync([google, { ...outlook, title: 'Designer' }])).toBe(false)
     expect(inSync([google, { ...outlook, photo: true }])).toBe(false)
     expect(inSync([google, { ...outlook, place: { account: 'google', contact: 'o' } }])).toBe(false)
+  })
+
+  it('labels each address as the kept contact does, else as another does', () => {
+    const merged = mergedOf([{ ...kept, labels: { 'anna@acme.example': 'Studio' } }, { ...other, labels: { 'anna@acme.example': 'Büro', 'anna@home.example': 'Privat' } }])
+    expect(merged.labels).toEqual({ 'anna@acme.example': 'Studio', 'anna@home.example': 'Privat' })
+  })
+
+  it('holds copies whose addresses are labelled differently to be out of sync', () => {
+    const anna = { name: 'Anna Weber', addresses: ['anna@acme.example'] }
+    const google = contact('g', { ...anna, labels: { 'anna@acme.example': 'Studio' }, place: { account: 'google', contact: 'g' } })
+    const outlook = contact('o', { ...anna, place: { account: 'outlook', contact: 'o' } })
+    expect(inSync([google, outlook])).toBe(false)
+    expect(inSync([google, { ...outlook, labels: { 'anna@acme.example': 'Studio' } }])).toBe(true)
   })
 
   it('puts notes that differ one after the other', () => {

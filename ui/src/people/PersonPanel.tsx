@@ -11,6 +11,7 @@ import { groupKind } from './groups'
 import { shortDate } from '../mail/MessageList'
 import { Avatar } from '../components/Avatar'
 import { hueFor } from '../../../server/colors.ts'
+import { labelled } from '../../../server/contacts/address-labels.ts'
 import { AccountBadge } from '../mail/Sidebar'
 import { locale, t, tn, tx } from '../i18n'
 import { titled, useKey } from '../keys'
@@ -85,6 +86,7 @@ export function PersonPanel({ person, people, info, rows, accounts, isOwn, selec
   const address = person.address?.toLowerCase() ?? ''
   const name = info?.name || displayName(person)
   const firstName = name.split(/\s+/)[0]
+  const heading = labelled(name, info?.labels[address])
   const group = info?.group ?? null
   const work = [info?.title, info?.organization ?? info?.department].filter(Boolean).join(' · ')
   // A group address has no workplace and no time zone, and neither does bulk mail.
@@ -156,12 +158,12 @@ export function PersonPanel({ person, people, info, rows, accounts, isOwn, selec
         {onMenu ? (
           <button className="profile" title={titled(t('What to do with {name}', { name: firstName }), key('person-menu'))} aria-haspopup="menu" onClick={menu} onContextMenu={menu}>
             <Avatar person={{ name, address }} large />
-            <h2>{name}</h2>
+            <h2>{heading}</h2>
           </button>
         ) : (
           <>
             <Avatar person={{ name, address }} large />
-            <h2>{name}</h2>
+            <h2>{heading}</h2>
           </>
         )}
         <button className="address" title={t('Copy address')} onClick={() => onCopy(address)}>
@@ -229,7 +231,10 @@ export function PersonPanel({ person, people, info, rows, accounts, isOwn, selec
               <dd className="person-lines">
                 {info.used.map((u) => (
                   <button key={u.address} title={t('Write to {address}', { address: u.address })} disabled={!onWriteTo} onClick={() => onWriteTo?.(u.address)}>
-                    <span>{u.address}</span>
+                    <span>
+                      {u.address}
+                      {info.labels[u.address] && <span className="person-line-label"> · {info.labels[u.address]}</span>}
+                    </span>
                     {u.last && <span className="muted small">{t('used {when}', { when: together(shortDate(u.last)) })}</span>}
                   </button>
                 ))}

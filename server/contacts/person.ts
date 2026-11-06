@@ -4,6 +4,7 @@ import { groupAddresses, groupMembers, membersAllowed } from './groups.ts'
 import { identities } from '../accounts/identities.ts'
 import { profileOf, savedContacts } from './pictures.ts'
 import { together } from './together.ts'
+import { labelled } from './address-labels.ts'
 import { isFreeMail, isRobot, takesNoReplies } from '../mail/addresses.ts'
 import { search as searchEvents } from '../calendar/reading.ts'
 import { nameOf } from './save-contact.ts'
@@ -122,6 +123,7 @@ export async function personOf(address: string) {
       ? ''
       : (group && known.name) || (saved && profile.name) || mostOften(fromThem.map((m) => m.from.name)) || mostOften(messages.flatMap((m) => m.to.filter(isThem).map((p) => p.name))) || profile.name || '',
     addresses: relay ? [] : others,
+    labels: relay || !saved ? {} : (profile.labels ?? {}),
     used: relay ? [] : used,
     unanswered: waiting,
     meetings: relay || group ? { coming: [], past: [] } : meetingsWith(theirs),
@@ -256,7 +258,7 @@ export async function suggestionsOf(accounts: Account[]) {
   for (const address of saved.keys()) if (!own.has(address)) personFor(address)
   return [...people.values()]
     .filter((p) => !isRobot(p.address))
-    .map((p) => ({ name: many(p.names) ? '' : mostOften(p.names) || mostOften(p.toNames) || saved.get(p.address)?.name || '', address: p.address, weight: p.weight }))
+    .map((p) => ({ name: savedName(saved.get(p.address), p.address) || (many(p.names) ? '' : mostOften(p.names) || mostOften(p.toNames)) || '', address: p.address, weight: p.weight }))
     .sort((a, b) => b.weight - a.weight)
 }
 
@@ -314,6 +316,9 @@ function mostOften(names: (string | null | undefined)[]) {
   for (const name of names) if (name?.trim()) counts.set(name.trim(), (counts.get(name.trim()) ?? 0) + 1)
   return [...counts].sort((a, b) => b[1] - a[1])[0]?.[0] ?? ''
 }
+
+/** How a saved contact is named at `address`: its name and the address's label; '' for no saved name or label. */
+const savedName = (profile: Profile | undefined, address: string) => labelled(profile?.name?.trim() ?? '', profile?.labels?.[address])
 
 /** Whether `names` belong to many people rather than one: at least three distinct, none covering half the messages. */
 function many(names: (string | null | undefined)[]) {

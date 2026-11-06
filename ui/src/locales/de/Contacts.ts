@@ -75,6 +75,7 @@ export default {
   Main: 'Hauptadresse',
   'Make it the main address': 'Zur Hauptadresse machen',
   'Make {address} the main address': '{address} zur Hauptadresse machen',
+  'Label of {address}': 'Label von {address}',
   'Add an address': 'Adresse hinzufügen',
   'Saved in {place}': 'Gesichert in {place}',
   'Stop syncing': 'Nicht mehr abgleichen',

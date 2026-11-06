@@ -35,7 +35,7 @@ beforeEach(() => {
   imap = add('password', 'me@posteo.example')
   oauth.hasScope.mockResolvedValue(true)
   const place = { account: google.id, contact: 'people/c1' }
-  const anna = { id: `${google.id} people/c1`, place, name: 'Anna Weber', addresses, organization: 'Acme', title: 'Lead', photo: false, details }
+  const anna = { id: `${google.id} people/c1`, place, name: 'Anna Weber', addresses, labels: { 'anna@posteo.example': 'Privat' }, organization: 'Acme', title: 'Lead', photo: false, details }
   pictures.savedRecords.mockResolvedValue([anna])
   pictures.savedContacts.mockResolvedValue(new Map(addresses.map((a) => [a, { saved: true, place, name: 'Anna Weber' }])))
   pictures.recordAt.mockResolvedValue(anna)
@@ -64,7 +64,7 @@ describe('a copy of a contact in another account their mail comes to', () => {
     await vi.waitFor(() => expect(waitingOf('copy')).toEqual([]))
     await settled()
     expect(sent('graph.microsoft.com')).toEqual(['POST /v1.0/me/contacts', 'GET /v1.0/me/contacts/AAMk2', 'PATCH /v1.0/me/contacts/AAMk2'])
-    expect(requests.find((r) => r.method === 'PATCH')?.body).toMatchObject({ emailAddresses: addresses.map((address) => ({ address })), companyName: 'Acme', jobTitle: 'Lead', mobilePhone: '+49 170 2345678' })
+    expect(requests.find((r) => r.method === 'PATCH')?.body).toMatchObject({ emailAddresses: [{ address: 'anna@acme.example', name: 'Anna Weber' }, { address: 'anna@posteo.example', name: 'Anna Weber - Privat' }], companyName: 'Acme', jobTitle: 'Lead', mobilePhone: '+49 170 2345678' })
     expect(linksNow().map((l) => l.members.map((m) => m.id))).toEqual([[`${google.id} people/c1`, `${outlook.id} AAMk2`]])
   })
 

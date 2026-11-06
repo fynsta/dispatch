@@ -31,6 +31,7 @@ const anna = (place: ContactRecord['place'], fields: Partial<ContactRecord> = {}
   place,
   name: 'Anna Weber',
   addresses: ['anna@acme.example'],
+  labels: {},
   organization: 'Studio Weber',
   title: null,
   photo: false,
@@ -86,6 +87,15 @@ describe('keeping linked copies in sync', () => {
     await sync([anna(gmail, same), changed, anna(icloud, same)])
     expect(waitingOf('edit')).toEqual([])
     expect(done).toHaveLength(2)
+  })
+
+  it('gives the others a label an address is given in one', async () => {
+    await sync([anna(gmail), anna(outlook), anna(icloud)])
+    await sync([anna(gmail), anna(outlook, { labels: { 'anna@acme.example': 'Studio' } }), anna(icloud)])
+    expect(waitingOf('edit').map((a) => [a.place, a.labels])).toEqual([
+      [gmail, { 'anna@acme.example': 'Studio' }],
+      [icloud, { 'anna@acme.example': 'Studio' }],
+    ])
   })
 
   it('merges copies that changed between two reads, so neither change is lost', async () => {

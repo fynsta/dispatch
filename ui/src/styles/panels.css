@@ -463,6 +463,10 @@
   flex: none;
 }
 
+.person-line-label {
+  color: var(--muted);
+}
+
 .person-lines .person-place {
   white-space: pre-line;
 }

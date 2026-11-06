@@ -55,7 +55,7 @@ export async function profileOf(address: string): Promise<Profile | undefined> {
   // A queued change to their contact already applies.
   const found: (Profile | undefined)[] = waitingOf('edit')
     .filter((e) => e.addresses.includes(address))
-    .map(({ name, organization, title, addresses }) => ({ name, organization, title, addresses: addresses.filter((a: string) => a !== address) }))
+    .map(({ name, organization, title, addresses, labels }) => ({ name, organization, title, addresses: addresses.filter((a: string) => a !== address), labels }))
   // Saved, place and details are left out here; savedContacts supplies them.
   for (const { profiles } of await everyonesPeople()) {
     const { saved, place, details, ...profile }: Profile = profiles.get(address) ?? {}
@@ -73,7 +73,8 @@ export async function profileOf(address: string): Promise<Profile | undefined> {
   const known = found.filter(Boolean)
   if (!known.length) return
   // Earlier sources win; later ones fill in what they lack.
-  return Object.assign({}, ...known.toReversed().map((p) => Object.fromEntries(Object.entries(p as Profile).filter(([, v]) => v && (v as { length?: number }).length !== 0))))
+  const given = (v: unknown) => Boolean(v) && (typeof v !== 'object' || Object.keys(v as object).length > 0)
+  return Object.assign({}, ...known.toReversed().map((p) => Object.fromEntries(Object.entries(p as Profile).filter(([, v]) => given(v)))))
 }
 
 /** The contacts saved in Google, Outlook and CardDAV, by address, as profileOf gives them; people who were only mailed aren't included. */
@@ -84,11 +85,11 @@ export async function savedContacts(): Promise<Map<string, Profile>> {
   // Queued saves already count as saved.
   for (const { address, name, organization, place } of waitingOf('save')) if (!saved.has(address)) saved.set(address, { saved: true, place, ...(name && { name }), ...(organization && { organization }) })
   // Queued edits already apply.
-  for (const { address, name, organization, title, addresses, details, place } of waitingOf('edit')) {
+  for (const { address, name, organization, title, addresses, labels, details, place } of waitingOf('edit')) {
     const existing = saved.get(address)
     if (!existing) continue
     for (const a of [address, ...(existing.addresses ?? [])]) saved.delete(a)
-    for (const a of addresses) saved.set(a, { ...existing, place, name, organization: organization || null, title: title || null, addresses: addresses.filter((o: string) => o !== a), ...(details && { details }) })
+    for (const a of addresses) saved.set(a, { ...existing, place, name, organization: organization || null, title: title || null, addresses: addresses.filter((o: string) => o !== a), labels, ...(details && { details }) })
   }
   keepSavedNames(saved)
   return saved

@@ -39,7 +39,7 @@ let notices: string[]
 let google: { id: string }
 let outlook: { id: string }
 const add = (kind: string, email: string) => saveAccount({ kind, name: '', email, username: email, imap: { host: 'imap.example', port: 993 }, smtp: { host: 'smtp.example', port: 465 } })
-const record = (place: { account?: string; book?: string; contact: string }, fields: object) => ({ id: `${place.account ?? place.book} ${place.contact}`, place, name: '', addresses: [], organization: null, title: null, photo: false, details: noDetails(), ...fields })
+const record = (place: { account?: string; book?: string; contact: string }, fields: object) => ({ id: `${place.account ?? place.book} ${place.contact}`, place, name: '', addresses: [], labels: {}, organization: null, title: null, photo: false, details: noDetails(), ...fields })
 const anna = { name: 'Anna Weber', addresses: ['anna@acme.example'] }
 
 beforeEach(() => {

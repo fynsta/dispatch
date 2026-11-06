@@ -399,7 +399,8 @@ describe('who people are', () => {
         connections: [
           {
             names: [{ displayName: 'Anna Weber' }],
-            emailAddresses: [{ value: 'Anna.Weber@acme.de' }, { value: 'anna@weber-studio.de' }],
+            // A type Google offers is no label; one typed in is.
+            emailAddresses: [{ value: 'Anna.Weber@acme.de', type: 'work' }, { value: 'anna@weber-studio.de', type: 'Studio' }],
             organizations: [{ name: 'Old Job' }, { name: 'Acme GmbH', title: 'Product Lead', department: 'Product', metadata: { primary: true } }],
           },
         ],
@@ -409,6 +410,7 @@ describe('who people are', () => {
     expect(await profileOf('anna.weber@acme.de')).toEqual({
       name: 'Anna Weber',
       addresses: ['anna@weber-studio.de'],
+      labels: { 'anna@weber-studio.de': 'Studio' },
       organization: 'Acme GmbH',
       title: 'Product Lead',
       department: 'Product',
@@ -502,7 +504,8 @@ describe('Outlook contacts', () => {
     graph['mila@northwind.test'] = {
       'me/contacts': {
         json: {
-          value: [{ id: 'AAMk1', displayName: 'Mara Köhler', companyName: 'Northwind', jobTitle: 'Designer', emailAddresses: [{ address: 'Mara@northwind.test' }, { address: 'mara@home.test' }] }],
+          // Outlook names an address by the contact's name, or by the address itself; Dispatch writes its label after the name.
+          value: [{ id: 'AAMk1', displayName: 'Mara Köhler', companyName: 'Northwind', jobTitle: 'Designer', emailAddresses: [{ address: 'Mara@northwind.test', name: 'Mara Köhler - Studio' }, { address: 'mara@home.test', name: 'Mara Köhler (mara@home.test)' }] }],
           '@odata.nextLink': 'https://graph.microsoft.com/v1.0/me/contacts?$skip=500',
         },
       },
@@ -513,6 +516,7 @@ describe('Outlook contacts', () => {
     expect(saved.get('mara@northwind.test')).toEqual({
       name: 'Mara Köhler',
       addresses: ['mara@home.test'],
+      labels: { 'mara@northwind.test': 'Studio' },
       organization: 'Northwind',
       title: 'Designer',
       department: undefined,

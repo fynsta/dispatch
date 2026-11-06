@@ -2,6 +2,7 @@
 import type { Summary } from './mail.js'
 import type { Occurrence } from './calendar.js'
 import type { App as AppOf, Elsewhere } from './routes.js'
+import type { AddressLabels } from '../contacts/address-labels.ts'
 import type { ContactDetails } from '../contacts/details.ts'
 import type { ContactRecord } from '../contacts/duplicates.ts'
 
@@ -58,6 +59,8 @@ export type PersonInfo = {
   name: string
   /** Their other addresses, whose mail counts as theirs too. */
   addresses: string[]
+  /** A saved contact's labels of its addresses, the one shown among them (see address-labels.ts). */
+  labels: AddressLabels
   /** Each of their addresses (including the one shown) with the time mail last went from or to it; newest first. */
   used: { address: string; last: string | null }[]
   /** Their newest inbox message while it waits for your answer: written to you, and you haven't written since. */
@@ -158,7 +161,7 @@ export type Routes = {
   // Saves to an account's contacts (`accountId`) or a CardDAV book (`bookId`).
   'POST /api/contacts/save': { body: { accountId?: string; bookId?: string; address: string; name?: string; organization?: string }; answer: { saved: true } }
   // Edits the saved contact with `address`; `addresses` lists all of theirs, main first; `details` replaces the details if given.
-  'PATCH /api/contacts': { body: { address: string; name: string; organization: string; title: string; addresses: string[]; details?: ContactDetails }; answer: { changed: true } }
+  'PATCH /api/contacts': { body: { address: string; name: string; organization: string; title: string; addresses: string[]; labels: AddressLabels; details?: ContactDetails }; answer: { changed: true } }
   'GET /api/contacts/duplicates': { answer: DuplicateGroup[] }
   // Marks a group's contacts as different people; it isn't listed again unless they change.
   'POST /api/contacts/duplicates/apart': { body: { id: string }; answer: {} }

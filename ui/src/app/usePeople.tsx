@@ -352,6 +352,7 @@ export function usePeople({
               organization: info.organization ?? '',
               title: info.title ?? '',
               addresses: [c.address, ...info.addresses, address],
+              labels: info.labels,
             })
             notify(t('{address} is {name}’s now', { address, name: c.name || c.address }))
             list.pickWhenListed(c.address)

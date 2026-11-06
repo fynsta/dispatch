@@ -10,6 +10,8 @@ import type { Content } from './duplicates.ts'
 import { contactsWith, peopleApi } from './google.ts'
 import { sourceOf } from './sources.ts'
 import type { ContactSource, Fields, Place } from './sources.ts'
+import { cleanLabels } from './address-labels.ts'
+import type { AddressLabels } from './address-labels.ts'
 import { cleanDetails, detailsRefusal } from './details.ts'
 import type { ContactDetails } from './details.ts'
 import type { Picture } from './vcard.ts'
@@ -44,7 +46,7 @@ type SaveAction = { place: Place; address: string; name: string; organization: s
 // `picture` is a picture to give this contact; `after` holds the action back for Undo; `merge` is the merge id.
 // `link` is the link (links.ts) kept in sync by a merge or a change to a linked copy. `was` is the contact's content
 // when the change was computed, at `at` (ISO time), so changes made meanwhile are kept (`onTopOf`).
-type EditAction = SaveAction & { title: string; addresses: string[]; details?: ContactDetails; remove?: Place[]; picture?: Picture; after?: number; merge?: string; link?: string; was?: Content; at?: string }
+type EditAction = SaveAction & { title: string; addresses: string[]; labels: AddressLabels; details?: ContactDetails; remove?: Place[]; picture?: Picture; after?: number; merge?: string; link?: string; was?: Content; at?: string }
 
 /** The writing.ts queue line that a place's changes wait on. */
 export const lineOf = (place: Place) => (place.book ? `contacts book ${place.book}` : `contacts account ${place.account}`)
@@ -86,16 +88,17 @@ doer<SaveAction>('save', {
 })
 
 /**
- * Queues a change to the saved contact with `address`: name, organisation, title, addresses (first is the main one) and,
- * if given, `details` (details.ts), written where the contact is stored. An address belonging to another contact is
- * refused; merging duplicates is the provider's job.
+ * Queues a change to the saved contact with `address`: name, organisation, title, addresses (first is the main one) with
+ * their labels and, if given, `details` (details.ts), written where the contact is stored. An address belonging to
+ * another contact is refused; merging duplicates is the provider's job.
  */
-export async function editContact(address: string, fields: { name?: string; organization?: string; title?: string; addresses?: string[]; details?: Partial<ContactDetails> }) {
+export async function editContact(address: string, fields: { name?: string; organization?: string; title?: string; addresses?: string[]; labels?: AddressLabels; details?: Partial<ContactDetails> }) {
   address = String(address ?? '').trim().toLowerCase()
   const name = String(fields.name ?? '').trim()
   const organization = String(fields.organization ?? '').trim()
   const title = String(fields.title ?? '').trim()
   const addresses = [...new Set((fields.addresses ?? []).map((a) => String(a).trim().toLowerCase()).filter(Boolean))]
+  const labels = cleanLabels(Object.fromEntries(Object.entries(fields.labels ?? {}).map(([a, label]) => [a.toLowerCase(), String(label ?? '')])), addresses)
   if (!addresses.length) throw new Error(t('A contact needs an address.'))
   const wrong = addresses.find((a) => !isAddress(a))
   if (wrong) throw new Error(t('{address} isn’t an address.', { address: wrong }))
@@ -109,7 +112,7 @@ export async function editContact(address: string, fields: { name?: string; orga
   const taken = addresses.find((a) => !theirs.has(a) && saved.has(a))
   if (taken) throw new Error(t('{address} is another contact’s already.', { address: taken }))
   await mayChange(contact.place, { addresses, details })
-  wait({ kind: 'edit', line: lineOf(contact.place), place: contact.place, address, name, organization, title, addresses, ...(details && { details }) })
+  wait({ kind: 'edit', line: lineOf(contact.place), place: contact.place, address, name, organization, title, addresses, labels, ...(details && { details }) })
   told()
 }
 
@@ -140,10 +143,10 @@ doer<EditAction>('edit', {
 async function onTopOf(place: Place, before: Content, fields: Fields, at: string | null): Promise<Fields> {
   const now = await recordAt(place)
   if (!now || fingerprint({ ...now, photo: before.photo }) === fingerprint(before)) return fields
-  const wanted = { ...before, name: fields.name, organization: fields.organization || null, title: fields.title || null, addresses: fields.addresses, details: fields.details ?? before.details }
+  const wanted = { ...before, name: fields.name, organization: fields.organization || null, title: fields.title || null, addresses: fields.addresses, labels: fields.labels, details: fields.details ?? before.details }
   const made = applied(contentOf(now), [editsOf(before, wanted, at), editsOf(before, contentOf(now), now.updated ?? new Date().toISOString())])
   log.info('contacts: kept a change made meanwhile to a contact a change waited for')
-  return { name: made.name, organization: made.organization ?? '', title: made.title ?? '', addresses: made.addresses, details: made.details }
+  return { name: made.name, organization: made.organization ?? '', title: made.title ?? '', addresses: made.addresses, labels: made.labels, details: made.details }
 }
 
 /** Writes `fields` to the contact at `place`; a contact whose id isn't known yet (read before it was saved) is found by `address`. */

@@ -98,8 +98,8 @@ export function peopleRoutes(app: App, { broadcast }: Context) {
 
   // Edit contact and Add to contact…: changes a saved contact's name, organisation, title, addresses and details where it is stored.
   app.patch('/api/contacts', async (req, res) => {
-    const { address, name, organization, title, addresses, details } = req.body
-    await editContact(address, { name, organization, title, addresses, details })
+    const { address, name, organization, title, addresses, labels, details } = req.body
+    await editContact(address, { name, organization, title, addresses, labels, details })
     res.json({ changed: true })
   })
 

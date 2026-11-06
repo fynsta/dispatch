@@ -34,7 +34,7 @@ function laidOver(records: ContactRecord[]): ContactRecord[] {
     .filter((r) => !gone.has(r.id))
     .map((r) => {
       const merge = merging.find((a) => recordId(a.place) === r.id)
-      return merge ? { ...r, name: merge.name, organization: merge.organization || null, title: merge.title || null, addresses: merge.addresses, details: merge.details ?? r.details, photo: r.photo || Boolean(merge.picture) } : r
+      return merge ? { ...r, name: merge.name, organization: merge.organization || null, title: merge.title || null, addresses: merge.addresses, labels: merge.labels, details: merge.details ?? r.details, photo: r.photo || Boolean(merge.picture) } : r
     })
 }
 
@@ -89,6 +89,7 @@ export async function mergeContacts(keep: string, others: string[], hold = HOLD)
       organization: merged.organization,
       title: merged.title,
       addresses: merged.addresses,
+      labels: merged.labels,
       details: merged.details,
       remove: gone.map((r) => r.place),
       ...(picture && !stays.photo && { picture }),

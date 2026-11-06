@@ -1,13 +1,14 @@
 import { randomUUID } from 'node:crypto'
 import { components, escapeText, fold, quotedPrintable, unescape, type Component, type Line } from '../calendar/ical.ts'
 import { isAddress } from '../mail/addresses.ts'
+import type { AddressLabels } from './address-labels.ts'
 import { birthdayParts, cleanDetails, PHONE_KINDS, PLACE_KINDS } from './details.ts'
 import type { ContactDetails, Phone, Place } from './details.ts'
 
 /*
  * vCard (RFC 2426 and 6350) as CardDAV address books store contacts: read to identify people, written for Save to
  * contacts. The line syntax is iCalendar's, so ical.ts parses it. Properties may carry a group prefix (`item1.EMAIL`),
- * as Apple writes them; the prefix is ignored.
+ * as Apple writes them; the prefix is ignored, except to find an address's X-ABLabel, its label.
  */
 
 /**
@@ -32,7 +33,7 @@ export async function pictureFrom(response: Response): Promise<Picture | null> {
   return { type: response.headers.get('content-type') ?? 'image/jpeg', data: Buffer.from(await response.arrayBuffer()).toString('base64') }
 }
 /** `updated` is the card's REV as an ISO time. */
-export type Card = { uid: string | null; name: string; addresses: string[]; organization: string | null; department: string | null; title: string | null; photo: Photo | null; details: ContactDetails; updated: string | null }
+export type Card = { uid: string | null; name: string; addresses: string[]; labels: AddressLabels; organization: string | null; department: string | null; title: string | null; photo: Photo | null; details: ContactDetails; updated: string | null }
 
 const isGroup = (lines: Line[]) => lines.some((l) => (l.name === 'KIND' || l.name === 'X-ADDRESSBOOKSERVER-KIND') && l.value.trim().toLowerCase() === 'group')
 
@@ -43,6 +44,25 @@ const linesOf = (card: Component): Line[] =>
     return { ...l, name: l.name.slice(l.name.lastIndexOf('.') + 1), ...(encoded && { value: quotedPrintable(l.value, l.params.CHARSET) }) }
   })
 
+const emailOf = (line: Line) => line.value.replace(/^mailto:/i, '').trim().toLowerCase()
+/** A property's group (`item1` of `item1.EMAIL`, named or written out as a line), or null. */
+const lineGroup = (line: string) => /^([^.:;]+)\./.exec(line)?.[1]?.toLowerCase() ?? null
+// Apple's own labels, such as `_$!<Work>!$_`, are kinds rather than labels the user typed.
+const isOwnLabel = (label: string) => /^_\$!<.*>!\$_$/.test(label.trim())
+
+/** A card's address labels: Apple's X-ABLabel in an address's group, other than Apple's own. */
+function labelsOf(card: Component): AddressLabels {
+  const named = (l: Line) => l.name.slice(l.name.indexOf('.') + 1).toUpperCase()
+  const label = (group: string) => card.lines.find((l) => lineGroup(l.name) === group && named(l) === 'X-ABLABEL')
+  return Object.fromEntries(
+    card.lines.flatMap((l) => {
+      const group = lineGroup(l.name)
+      const found = group && named(l) === 'EMAIL' ? unescape(label(group)?.value ?? '').trim() : ''
+      return found && !isOwnLabel(found) ? [[emailOf(l), found]] : []
+    }),
+  )
+}
+
 function readCard(card: Component): Card {
   const lines = linesOf(card)
   const all = (name: string) => lines.filter((l) => l.name === name)
@@ -51,13 +71,14 @@ function readCard(card: Component): Card {
   const [family = '', given = ''] = parts(all('N')[0]?.value ?? '')
   const preferred = (l: Line) => /\bpref\b/i.test(l.params.TYPE ?? '') || l.params.PREF === '1'
   const emails = all('EMAIL').toSorted((a, b) => Number(preferred(b)) - Number(preferred(a)))
-  const addresses = [...new Set(emails.map((l) => l.value.replace(/^mailto:/i, '').trim().toLowerCase()).filter(isAddress))]
+  const addresses = [...new Set(emails.map(emailOf).filter(isAddress))]
   const [organization = '', department = ''] = parts(all('ORG')[0]?.value ?? '')
   return {
     uid: value('UID') || null,
     // A company's card may have only an organisation as its name.
     name: value('FN') || [given, family].filter(Boolean).join(' ') || organization,
     addresses,
+    labels: labelsOf(card),
     organization: organization || null,
     department: department || null,
     title: value('TITLE') || null,
@@ -179,12 +200,12 @@ const nameLines = (name: string) => {
 }
 
 /**
- * A contact's vCard `text` rewritten with the given name, organisation, title and addresses (first preferred), and
- * `details` (details.ts) when given. Addresses, phones, postal addresses and websites the card already had keep their
- * original line, with type and Apple label. Everything else stays: the rest of the card, the department, and the name
- * parts when the name is unchanged.
+ * A contact's vCard `text` rewritten with the given name, organisation, title, addresses (first preferred) with their
+ * `labels`, and `details` (details.ts) when given. Addresses, phones, postal addresses and websites the card already had
+ * keep their original line, with type and Apple's own label. Everything else stays: the rest of the card, the
+ * department, and the name parts when the name is unchanged.
  */
-export function withContact(text: string, { name, organization = '', title = '', addresses, details }: { name: string; organization?: string; title?: string; addresses: string[]; details?: ContactDetails }) {
+export function withContact(text: string, { name, organization = '', title = '', addresses, labels = {}, details }: { name: string; organization?: string; title?: string; addresses: string[]; labels?: AddressLabels; details?: ContactDetails }) {
   const lines = text.replace(/\r?\n[ \t]/g, '').split(/\r?\n/)
   const emails = lines.filter((l) => local(l) === 'EMAIL')
   const valueOf = (line: string) => line.slice(line.indexOf(':') + 1).replace(/^mailto:/i, '').trim().toLowerCase()
@@ -192,13 +213,34 @@ export function withContact(text: string, { name, organization = '', title = '',
   const card = components(text).find((c) => c.name === 'VCARD')
   const renamed = !card || readCard(card).name !== name
   const four = lines.some((l) => /^VERSION:4/i.test(l.trim()))
-  return withLines(text, [...(renamed ? ['FN', 'N'] : []), 'EMAIL', 'ORG', 'TITLE', ...(details ? DETAIL_LINES : [])], [
+  const emailLabels = lines.filter((l) => local(l) === 'X-ABLABEL' && emails.some((e) => lineGroup(e) && lineGroup(e) === lineGroup(l)))
+  return withLines(lines.filter((l) => !emailLabels.includes(l)).join('\r\n'), [...(renamed ? ['FN', 'N'] : []), 'EMAIL', 'ORG', 'TITLE', ...(details ? DETAIL_LINES : [])], [
     ...(renamed ? nameLines(name) : []),
-    ...addresses.map((a) => emails.find((l) => valueOf(l) === a) ?? `EMAIL;TYPE=INTERNET:${a}`),
+    ...labelledEmails(lines, addresses.map((a) => ({ line: emails.find((l) => valueOf(l) === a) ?? `EMAIL;TYPE=INTERNET:${a}`, label: labels[a] })), emailLabels),
     ...(organization || department ? [`ORG:${escapeText(organization)}${department ? `;${escapeText(department)}` : ''}`] : []),
     ...(title ? [`TITLE:${escapeText(title)}`] : []),
     ...(details ? detailLines(lines, details, four) : []),
   ])
+}
+
+/**
+ * The EMAIL lines, each with an X-ABLabel in its group when it has a `label`, or else the Apple label it had among
+ * `hadLabels`. A labelled line without a group gets a new `itemN` the card's `lines` don't use.
+ */
+function labelledEmails(lines: string[], emails: { line: string; label?: string }[], hadLabels: string[]) {
+  const used = new Set(lines.map(lineGroup))
+  let n = 0
+  const fresh = () => {
+    while (used.has(`item${++n}`));
+    return `item${n}`
+  }
+  return emails.flatMap(({ line, label }) => {
+    const group = lineGroup(line)
+    if (!label) return [line, ...hadLabels.filter((l) => group && lineGroup(l) === group && isOwnLabel(l.slice(l.indexOf(':') + 1)))]
+    const named = group ? line.slice(line.indexOf('.') + 1) : line
+    const into = group ?? fresh()
+    return [`${into}.${named}`, `${into}.X-ABLabel:${escapeText(label)}`]
+  })
 }
 
 const DETAIL_LINES = ['TEL', 'ADR', 'BDAY', 'URL', 'NOTE']

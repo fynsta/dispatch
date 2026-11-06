@@ -27,6 +27,7 @@ const annaInfo: PersonInfo = {
   address: 'anna@example.com',
   name: 'Anna Schmidt',
   addresses: ['anna@schmidt.example'],
+  labels: {},
   used: [
     { address: 'anna@example.com', last: day(10) },
     { address: 'anna@schmidt.example', last: null },
@@ -367,6 +368,16 @@ describe('the person panel', () => {
     fireEvent.click(within(panel()!).getAllByRole('button', { name: /All mail/ })[0])
     await waitFor(() => expect(server.requests('GET messages').at(-1)!.params.get('q')).toBe('with:ben@example.com'))
     expect(panel()).toBeNull()
+  })
+
+  it('names them with the label of the address shown, and labels each of their addresses', async () => {
+    const server = await start()
+    const labels = { 'anna@example.com': 'Studio', 'anna@schmidt.example': 'Privat' }
+    server.on('GET person', ({ params }) => (params.get('address') === 'anna@example.com' ? { ...annaInfo, labels } : nobody(params.get('address')!)))
+    await readPlan()
+    press('[')
+    await waitFor(() => expect(shown()).toBe('Anna Schmidt - Studio'))
+    expect([...panel()!.querySelectorAll('.person-line-label')].map((e) => e.textContent)).toEqual([' · Studio', ' · Privat'])
   })
 
   describe('searches every address of theirs', () => {

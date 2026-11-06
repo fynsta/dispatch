@@ -57,9 +57,28 @@ describe('reading vCards', () => {
       department: 'Product',
       title: 'Product Lead',
       photo: { type: 'image/jpeg', data: Buffer.from('/9j/4AAQSkZJRg==', 'base64') },
+      labels: {},
       details: noDetails(),
       updated: '2026-11-02T09:30:00.000Z',
     })
+  })
+
+  it('reads the label Apple gives an address in its group, but not Apple’s own kinds', () => {
+    const [card] = readCards(
+      crlf([
+        'BEGIN:VCARD',
+        'VERSION:3.0',
+        'FN:Prestige',
+        'item1.EMAIL;type=INTERNET:Buchhaltung@prestige.de',
+        'item1.X-ABLabel:Buchhaltung',
+        'item2.EMAIL;type=INTERNET:info@prestige.de',
+        'item2.X-ABLabel:_$!<Work>!$_',
+        'item3.URL:https://prestige.de',
+        'item3.X-ABLabel:Shop',
+        'END:VCARD',
+      ]),
+    )
+    expect(card.labels).toEqual({ 'buchhaltung@prestige.de': 'Buchhaltung' })
   })
 
   it('reads phone numbers, postal addresses, a birthday, websites and a note, a birthday without a year as Apple writes it', () => {
@@ -142,7 +161,7 @@ describe('writing a vCard', () => {
     const text = writeCard({ uid: 'u1', name: 'Anna Maria Weber', address: 'anna@acme.de', organization: 'Acme; Co' })
     expect(text).toContain('N:Maria Weber;Anna;;;\r\n')
     expect(text).toContain('ORG:Acme\\; Co\r\n')
-    expect(readCards(text)).toEqual([{ uid: 'u1', name: 'Anna Maria Weber', addresses: ['anna@acme.de'], organization: 'Acme; Co', department: null, title: null, photo: null, details: noDetails(), updated: null }])
+    expect(readCards(text)).toEqual([{ uid: 'u1', name: 'Anna Maria Weber', addresses: ['anna@acme.de'], labels: {}, organization: 'Acme; Co', department: null, title: null, photo: null, details: noDetails(), updated: null }])
   })
 
   it('names someone without a name by their address', () => {
@@ -168,12 +187,24 @@ describe('changing a vCard', () => {
   it('gives a contact its name, organisation, title and addresses, an address it had keeping its type, the rest as it was', () => {
     const changed = withContact(card, { name: 'Anna Weber', organization: 'Northwind', title: 'Lead', addresses: ['anna@weber.de', 'anna@acme.de'] })
     expect(readCards(changed)).toEqual([
-      { uid: 'u1', name: 'Anna Weber', addresses: ['anna@acme.de', 'anna@weber.de'], organization: 'Northwind', department: 'Design', title: 'Lead', photo: null, details: { ...noDetails(), phones: [{ kind: 'other', value: '+49 30 1234' }] }, updated: null },
+      { uid: 'u1', name: 'Anna Weber', addresses: ['anna@acme.de', 'anna@weber.de'], labels: {}, organization: 'Northwind', department: 'Design', title: 'Lead', photo: null, details: { ...noDetails(), phones: [{ kind: 'other', value: '+49 30 1234' }] }, updated: null },
     ])
     expect(changed).toContain('N:Weber;Anna;;;\r\n')
     expect(changed).toContain('item1.EMAIL;TYPE=INTERNET,pref:anna@acme.de\r\n')
     expect(changed).toContain('TEL:+49 30 1234\r\n')
     expect(changed).not.toContain('anna@old.de')
+  })
+
+  it('labels addresses as Apple does, in a group of their own, and takes a label away, keeping Apple’s own kinds', () => {
+    const labelled = crlf(['BEGIN:VCARD', 'VERSION:3.0', 'FN:Prestige', 'item1.EMAIL;type=INTERNET:info@prestige.de', 'item1.X-ABLabel:Info', 'item2.EMAIL;type=INTERNET:shop@prestige.de', 'item2.X-ABLabel:_$!<Work>!$_', 'END:VCARD'])
+    const changed = withContact(labelled, { name: 'Prestige', addresses: ['info@prestige.de', 'shop@prestige.de', 'buchhaltung@prestige.de'], labels: { 'buchhaltung@prestige.de': 'Buchhaltung', 'shop@prestige.de': 'Shop' } })
+    expect(readCards(changed)[0].labels).toEqual({ 'shop@prestige.de': 'Shop', 'buchhaltung@prestige.de': 'Buchhaltung' })
+    expect(changed).toContain('item3.EMAIL;TYPE=INTERNET:buchhaltung@prestige.de\r\nitem3.X-ABLabel:Buchhaltung\r\n')
+    expect(changed).not.toContain('X-ABLabel:Info')
+    expect(changed).not.toContain('_$!<Work>!$_')
+    const unlabelled = withContact(labelled, { name: 'Prestige', addresses: ['info@prestige.de', 'shop@prestige.de'], labels: {} })
+    expect(readCards(unlabelled)[0].labels).toEqual({})
+    expect(unlabelled).toContain('item2.X-ABLabel:_$!<Work>!$_')
   })
 
   it('gives a contact its details, a number it had keeping its line, and reads back the same', () => {

@@ -1,4 +1,6 @@
 import { fold } from '../fold.ts'
+import { cleanLabels } from './address-labels.ts'
+import type { AddressLabels } from './address-labels.ts'
 import { placeLines } from './details.ts'
 import type { ContactDetails, Phone, Place as Postal } from './details.ts'
 
@@ -15,6 +17,7 @@ export type ContactRecord = {
   place: Where
   name: string
   addresses: string[]
+  labels: AddressLabels
   organization: string | null
   title: string | null
   details: ContactDetails
@@ -29,6 +32,7 @@ export type Merged = {
   organization: string
   title: string
   addresses: string[]
+  labels: AddressLabels
   details: ContactDetails
 }
 
@@ -140,14 +144,19 @@ function notesOf(notes: string[]): string {
   return given.filter((n, i) => !given.some((o, j) => j !== i && hasAll(fold(o), fold(n)) && (fold(o) !== fold(n) || j < i))).join('\n\n')
 }
 
-/** Merges `records` into one contact; the first is the survivor. Name, organisation and title come from the first unless another is fuller; lists are deduplicated unions. */
+/**
+ * Merges `records` into one contact; the first is the survivor. Name, organisation and title come from the first unless
+ * another is fuller; lists are deduplicated unions; an address's label is the first record's that has one.
+ */
 export function mergedOf(records: ContactRecord[]): Merged {
   const all = (pick: (r: ContactRecord) => string | null) => fullest(records.map(pick))
+  const addresses = [...new Set(records.flatMap((r) => r.addresses))]
   return {
     name: fullestName(records.map((r) => r.name)),
     organization: all((r) => r.organization),
     title: all((r) => r.title),
-    addresses: [...new Set(records.flatMap((r) => r.addresses))],
+    addresses,
+    labels: cleanLabels(Object.assign({}, ...records.toReversed().map((r) => r.labels)), addresses),
     details: {
       phones: union<Phone>(records.map((r) => r.details.phones), (p) => phoneKey(p.value) ?? fold(p.value), (kept, other) => (kept.kind === 'other' ? other : kept)),
       places: union<Postal>(records.map((r) => r.details.places), placeKey),
@@ -177,20 +186,23 @@ export function inSync(records: ContactRecord[]): boolean {
   return records.every((r) => {
     const gain = gains(r, merged)
     const sameText = (a: string | null, b: string) => fold(a).trim() === fold(b).trim()
-    return sameText(r.name, merged.name) && sameText(r.organization, merged.organization) && sameText(r.title, merged.title) && !gain.addresses.length && !gain.phones.length && !gain.places.length && !gain.websites.length && !gain.birthday && !gain.notes && (r.photo || !records.some((o) => o.photo))
+    return sameText(r.name, merged.name) && sameText(r.organization, merged.organization) && sameText(r.title, merged.title) && sameLabels(r.labels, merged.labels) && !gain.addresses.length && !gain.phones.length && !gain.places.length && !gain.websites.length && !gain.birthday && !gain.notes && (r.photo || !records.some((o) => o.photo))
   })
 }
 
+const labelList = (labels: AddressLabels) => JSON.stringify(Object.entries(labels).sort(([a], [b]) => a.localeCompare(b)))
+const sameLabels = (a: AddressLabels, b: AddressLabels) => labelList(a) === labelList(b)
+
 /** A linked copy's content, snapshotted between two reads (links.ts). */
-export type Content = Pick<ContactRecord, 'name' | 'organization' | 'title' | 'addresses' | 'details' | 'photo'>
-export const contentOf = ({ name, organization, title, addresses, details, photo }: Content): Content => ({ name, organization, title, addresses, details, photo })
+export type Content = Pick<ContactRecord, 'name' | 'organization' | 'title' | 'addresses' | 'labels' | 'details' | 'photo'>
+export const contentOf = ({ name, organization, title, addresses, labels, details, photo }: Content): Content => ({ name, organization, title, addresses, labels, details, photo })
 
 /** A list's difference between two reads: items added (in full) and removed (by key). */
 type ListEdit<T> = { add: T[]; remove: string[] }
 /**
  * What changed in a contact between two reads: new values for name, organisation, title, birthday and notes, and items
- * added to or removed from addresses, phones, places and websites. `at` is the change time; the later edit wins when
- * two copies changed one field.
+ * added to or removed from addresses, phones, places and websites, and the new label of each address whose label
+ * changed ('' for none). `at` is the change time; the later edit wins when two copies changed one field.
  */
 export type Edits = {
   name?: string
@@ -203,6 +215,7 @@ export type Edits = {
   phones: ListEdit<Phone>
   places: ListEdit<Postal>
   websites: ListEdit<string>
+  labels: AddressLabels
   at: string | null
 }
 
@@ -223,6 +236,7 @@ export function editsOf(before: Content, after: Content, at: string | null = nul
     phones: listEdit(before.details.phones, after.details.phones, phoneOf),
     places: listEdit(before.details.places, after.details.places, placeKey),
     websites: listEdit(before.details.websites, after.details.websites, siteKey),
+    labels: Object.fromEntries([...new Set([...Object.keys(before.labels), ...Object.keys(after.labels)])].flatMap((a) => (before.labels[a] === after.labels[a] ? [] : [[a, after.labels[a] ?? '']]))),
     at,
   }
   if (textKey(before.name) !== textKey(after.name)) edits.name = after.name
@@ -234,7 +248,8 @@ export function editsOf(before: Content, after: Content, at: string | null = nul
   return edits
 }
 
-export const unchanged = (e: Edits) => !Object.keys(e).some((k) => !['addresses', 'phones', 'places', 'websites', 'at'].includes(k)) && [e.addresses, e.phones, e.places, e.websites].every((l) => !l.add.length && !l.remove.length)
+export const unchanged = (e: Edits) =>
+  !Object.keys(e).some((k) => !['addresses', 'phones', 'places', 'websites', 'labels', 'at'].includes(k)) && [e.addresses, e.phones, e.places, e.websites].every((l) => !l.add.length && !l.remove.length) && !Object.keys(e.labels).length
 
 function applyList<T>(items: T[], edits: ListEdit<T>[], key: (item: T) => string): T[] {
   const removed = new Set(edits.flatMap((e) => e.remove))
@@ -253,12 +268,14 @@ export function applied(content: Content, edits: Edits[]): Content {
     return given.length ? (given.at(-1) as Edits)[field] : unedited
   }
   const d = content.details
+  const addresses = applyList(content.addresses, order.map((e) => e.addresses), addressKey)
   return {
     name: last('name', content.name) as string,
     organization: last('organization', content.organization) as string | null,
     title: last('title', content.title) as string | null,
     photo: last('photo', content.photo) as boolean,
-    addresses: applyList(content.addresses, order.map((e) => e.addresses), addressKey),
+    addresses,
+    labels: cleanLabels(Object.assign({ ...content.labels }, ...order.map((e) => e.labels)), addresses),
     details: {
       phones: applyList(d.phones, order.map((e) => e.phones), phoneOf),
       places: applyList(d.places, order.map((e) => e.places), placeKey),
@@ -270,7 +287,7 @@ export function applied(content: Content, edits: Edits[]): Content {
 }
 
 /** A string identifying a contact's content, to detect changes between reads; ignores provider formatting (number spacing and kind, address order). */
-export function fingerprint(r: Pick<ContactRecord, 'name' | 'organization' | 'title' | 'addresses' | 'details' | 'photo'>): string {
+export function fingerprint(r: Content): string {
   const d = r.details
   const text = (value: string | null) => fold(value).trim()
   return JSON.stringify([
@@ -278,6 +295,7 @@ export function fingerprint(r: Pick<ContactRecord, 'name' | 'organization' | 'ti
     text(r.organization),
     text(r.title),
     [...r.addresses].sort(),
+    labelList(r.labels),
     d.phones.map((p) => phoneKey(p.value) ?? text(p.value)).sort(),
     d.places.map(placeKey).sort(),
     d.websites.map(siteKey).sort(),

@@ -5,7 +5,7 @@ import { account, FakeServer, Refusal } from '../../../test/fake-backend'
 import type { DuplicateGroup } from '../api'
 import { DuplicateContacts } from './DuplicateContacts'
 
-const contact = (id: string, fields: Partial<DuplicateGroup['records'][number]>) => ({ id, place: { account: 'a1', contact: id }, where: 'me@gmail.com', name: '', addresses: [], organization: null, title: null, photo: false, details: noDetails(), ...fields })
+const contact = (id: string, fields: Partial<DuplicateGroup['records'][number]>) => ({ id, place: { account: 'a1', contact: id }, where: 'me@gmail.com', name: '', addresses: [], labels: {}, organization: null, title: null, photo: false, details: noDetails(), ...fields })
 const anna: DuplicateGroup = {
   id: 'anna',
   records: [

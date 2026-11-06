@@ -1,6 +1,8 @@
 import { ArrowUp, Plus, X } from 'lucide-react'
 import { useState, type FormEvent, type KeyboardEvent } from 'react'
 import { isAddress } from '../../../server/mail/addresses.ts'
+import { cleanLabels } from '../../../server/contacts/address-labels.ts'
+import type { AddressLabels } from '../../../server/contacts/address-labels.ts'
 import type { ContactDetails } from '../../../server/contacts/details.ts'
 import type { PersonInfo } from '../api'
 import { detailsOf, draftOf, EditDetails } from './EditDetails'
@@ -8,8 +10,8 @@ import { Avatar } from '../components/Avatar'
 import { t } from '../i18n'
 import { composingKey, shown as keyShown } from '../keys'
 
-/** The editable fields of a saved contact; `addresses` has the main address first. */
-export type ContactFields = { name: string; organization: string; title: string; addresses: string[]; details: ContactDetails }
+/** The editable fields of a saved contact; `addresses` has the main address first, and `labels` their labels. */
+export type ContactFields = { name: string; organization: string; title: string; addresses: string[]; labels: AddressLabels; details: ContactDetails }
 
 /** Edit contact form in the person panel; changes are written back to where the contact is stored. ⌘↵ saves, Esc cancels, save errors show under the fields. */
 export function EditContact({ info, onSave, onCancel }: { info: PersonInfo; onSave: (fields: ContactFields) => Promise<void>; onCancel: () => void }) {
@@ -18,6 +20,7 @@ export function EditContact({ info, onSave, onCancel }: { info: PersonInfo; onSa
     organization: info.organization ?? '',
     title: info.title ?? '',
     addresses: [info.address, ...info.addresses],
+    labels: info.labels,
   })
   const [draft, setDraft] = useState(() => draftOf(info.details))
   const [adding, setAdding] = useState('')
@@ -41,7 +44,7 @@ export function EditContact({ info, onSave, onCancel }: { info: PersonInfo; onSa
     if ('refusal' in made) return setError(made.refusal)
     setBusy(true)
     try {
-      await onSave({ ...fields, name: fields.name.trim(), organization: fields.organization.trim(), title: fields.title.trim(), details: made.details })
+      await onSave({ ...fields, name: fields.name.trim(), organization: fields.organization.trim(), title: fields.title.trim(), labels: cleanLabels(fields.labels, fields.addresses), details: made.details })
     } catch (err) {
       setError((err as Error).message)
     } finally {
@@ -80,6 +83,13 @@ export function EditContact({ info, onSave, onCancel }: { info: PersonInfo; onSa
           {fields.addresses.map((a, i) => (
             <li key={a}>
               <span>{a}</span>
+              <input
+                className="contact-edit-label"
+                value={fields.labels[a] ?? ''}
+                placeholder={t('Label')}
+                aria-label={t('Label of {address}', { address: a })}
+                onChange={(e) => set({ labels: { ...fields.labels, [a]: e.target.value } })}
+              />
               {i === 0 ? (
                 <span className="muted small">{t('Main')}</span>
               ) : (

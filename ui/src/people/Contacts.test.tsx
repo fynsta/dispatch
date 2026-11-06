@@ -34,6 +34,7 @@ const info = (c: Correspondent): PersonInfo => ({
   address: c.address,
   name: c.name,
   addresses: [],
+  labels: {},
   used: [{ address: c.address, last: c.last }],
   unanswered: null,
   meetings: { coming: [], past: [] },
@@ -856,10 +857,10 @@ describe('copies kept in sync', () => {
 })
 
 describe('editing a contact', () => {
-  it('opens with E for a saved one, and ⌘↵ writes its name, addresses and details where it is kept', async () => {
+  it('opens with E for a saved one, and ⌘↵ writes its name, addresses with their labels and details where it is kept', async () => {
     const details = { phones: [{ kind: 'mobile' as const, value: '+49 170 1' }], places: [], birthday: null, websites: [], notes: '' }
     const server = await start({}, [me], (s) => {
-      s.on('GET person', ({ params }) => ({ ...info(people.find((c) => c.address === params.get('address'))!), savedIn: 'me@gmail.com', addresses: ['zoe@home.example'], details }))
+      s.on('GET person', ({ params }) => ({ ...info(people.find((c) => c.address === params.get('address'))!), savedIn: 'me@gmail.com', addresses: ['zoe@home.example'], labels: { 'zoe@home.example': 'Privat' }, details }))
       s.on('PATCH contacts', () => ({ changed: true }))
     })
     await openContacts()
@@ -872,6 +873,8 @@ describe('editing a contact', () => {
     expect([...document.querySelectorAll('.contact-edit-addresses li > span:first-child')].map((s) => s.textContent)).toEqual(['zoe@quiet.example', 'zoe@home.example'])
     fireEvent.change(name, { target: { value: 'Zoë Quinn' } })
     fireEvent.click(screen.getByRole('button', { name: 'Make zoe@home.example the main address' }))
+    expect((screen.getByRole('textbox', { name: 'Label of zoe@home.example' }) as HTMLInputElement).value).toBe('Privat')
+    fireEvent.change(screen.getByRole('textbox', { name: 'Label of zoe@quiet.example' }), { target: { value: ' Arbeit ' } })
     expect((screen.getByRole('textbox', { name: 'Phone number' }) as HTMLInputElement).value).toBe('+49 170 1')
     fireEvent.click(screen.getByRole('button', { name: 'Add a number' }))
     // The number added takes the focus.
@@ -893,6 +896,7 @@ describe('editing a contact', () => {
         organization: '',
         title: '',
         addresses: ['zoe@home.example', 'zoe@quiet.example'],
+        labels: { 'zoe@home.example': 'Privat', 'zoe@quiet.example': 'Arbeit' },
         details: { ...details, phones: [...details.phones, { kind: 'work', value: '030 1234' }], birthday: '--02-29' },
       }),
     )
