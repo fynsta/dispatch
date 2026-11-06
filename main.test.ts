@@ -242,8 +242,7 @@ describe('new mail notifications', () => {
 
   it('stacks those of one conversation together, and names the account where there are several', async () => {
     await launch()
-    fake.accounts = [{ id: 'a' }, { id: 'b' }]
-    await fake.options.onNewMail({ ...account, label: 'Work' }, [message({ threadId: 't1' }), message({ id: 'a:INBOX:2', uid: 2, threadId: 't1', subject: 'Re: Lunch?' })])
+    await fake.options.onNewMail({ ...account, label: 'Work' }, [message({ threadId: 't1' }), message({ id: 'a:INBOX:2', uid: 2, threadId: 't1', subject: 'Re: Lunch?' })], { accounts: 2 })
     expect(fake.notifications.map((n) => [n.options.groupId, n.options.groupTitle, n.options.subtitle])).toEqual([
       ['a/t1', 'Work', 'Work · Lunch?'],
       ['a/t1', 'Work', 'Work · Re: Lunch?'],

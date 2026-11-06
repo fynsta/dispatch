@@ -1719,7 +1719,7 @@ describe('events', () => {
     const messages = [{ id: `${one.id}:INBOX:5`, parents: [] }]
     onNew(watched, messages)
     expect(await stream.next()).toEqual({ type: 'mail', accountId: one.id })
-    expect(caller.onNewMail).toHaveBeenCalledWith(watched, [{ ...messages[0], preview: '', vip: false }], { sound: true })
+    expect(caller.onNewMail).toHaveBeenCalledWith(watched, [{ ...messages[0], preview: '', vip: false }], { sound: true, accounts: 1 })
     expect(schedule.answered).toHaveBeenCalledWith(watched, messages)
     await vi.waitFor(() => expect(caller.onBadge).toHaveBeenCalledWith('2'))
     stream.close()
@@ -1748,7 +1748,7 @@ describe('events', () => {
     const messages = [{ id: `${one.id}:INBOX:5`, date: then(3), parents: [] }, { id: `${one.id}:INBOX:6`, date: then(600), parents: [] }]
     onNew(watched, messages, { late: true })
     expect(await stream.next()).toEqual({ type: 'mail', accountId: one.id })
-    expect(caller.onNewMail).toHaveBeenCalledWith(watched, [{ ...messages[0], preview: '', vip: false }], { sound: true })
+    expect(caller.onNewMail).toHaveBeenCalledWith(watched, [{ ...messages[0], preview: '', vip: false }], { sound: true, accounts: 1 })
     stream.close()
   })
 
@@ -1760,7 +1760,7 @@ describe('events', () => {
     const messages = [{ id: `${one.id}:INBOX:5`, seen: true, parents: [] }, { id: `${one.id}:INBOX:6`, seen: false, parents: [] }]
     onNew(watched, messages)
     expect(await stream.next()).toEqual({ type: 'mail', accountId: one.id })
-    expect(caller.onNewMail).toHaveBeenCalledWith(watched, [{ ...messages[1], preview: '', vip: false }], { sound: true })
+    expect(caller.onNewMail).toHaveBeenCalledWith(watched, [{ ...messages[1], preview: '', vip: false }], { sound: true, accounts: 1 })
     expect(schedule.answered).toHaveBeenCalledWith(watched, messages)
     stream.close()
   })
@@ -1780,7 +1780,7 @@ describe('events', () => {
     onNew(watched, messages)
     expect(await stream.next()).toEqual({ type: 'mail', accountId: one.id })
     expect(caller.onNewMail).toHaveBeenCalledTimes(1)
-    expect(caller.onNewMail).toHaveBeenCalledWith(watched, [{ ...messages[0], preview: '', vip: false }], { sound: false })
+    expect(caller.onNewMail).toHaveBeenCalledWith(watched, [{ ...messages[0], preview: '', vip: false }], { sound: false, accounts: 1 })
     stream.close()
   })
 
@@ -1793,10 +1793,10 @@ describe('events', () => {
     const shop = { id: `${one.id}:INBOX:6`, uid: 6, from: { address: 'news@shop.example' }, snippet: 'Sale', parents: [] }
     await api('settings', { notifications: { from: 'vips', vips: ['anna@example.com'] } })
     await onNew(watched, [anna, shop])
-    expect(caller.onNewMail).toHaveBeenLastCalledWith(watched, [{ ...anna, preview: 'Shall we try the new place?', vip: true }], { sound: true })
+    expect(caller.onNewMail).toHaveBeenLastCalledWith(watched, [{ ...anna, preview: 'Shall we try the new place?', vip: true }], { sound: true, accounts: 1 })
     await api('settings', { notifications: { left: [one.id], preview: false, vips: ['anna@example.com'] } })
     await onNew(watched, [anna, shop])
-    expect(caller.onNewMail).toHaveBeenLastCalledWith(watched, [{ ...anna, preview: '', vip: true }], { sound: true })
+    expect(caller.onNewMail).toHaveBeenLastCalledWith(watched, [{ ...anna, preview: '', vip: true }], { sound: true, accounts: 1 })
   })
 
   it('takes a notification back once its message is read or leaves the inbox, and does what its buttons do', async () => {

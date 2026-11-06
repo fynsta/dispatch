@@ -49,7 +49,7 @@ export function startArrivals({
   showWhatIsAllowed,
 }: {
   broadcast: Broadcast
-  onNewMail?: (account: Account, messages: (Listed & { preview: string; vip: boolean })[], about: { sound: boolean; tone?: string }) => void
+  onNewMail?: (account: Account, messages: (Listed & { preview: string; vip: boolean })[], about: { sound: boolean; tone?: string; accounts: number }) => void
   onRead?: (accountId: string, uid: number) => void
   onBadge?: (text: string) => void
   withSplitMail: (searches?: SavedSearch[]) => Promise<SavedSearch[]>
@@ -84,7 +84,7 @@ export function startArrivals({
     const news = messages.filter((m) => !m.seen && (!late || Date.now() - Date.parse(m.date) < LATE_NEWS))
     const notified = toNotify(settings(), account, news, writtenTo, identities.addressesOf(account))
     if (notified.messages.length && onNewMail) {
-      onNewMail(account, notified.messages.map((m) => ({ ...m, preview: previewOf(settings(), m), vip: isVip(settings(), m.from?.address) })), { sound: notified.sound, tone: notified.tone })
+      onNewMail(account, notified.messages.map((m) => ({ ...m, preview: previewOf(settings(), m), vip: isVip(settings(), m.from?.address) })), { sound: notified.sound, tone: notified.tone, accounts: listAccounts().length })
       notifiedMail.add(account.id, notified.messages)
     }
     schedule.answered(account, messages)

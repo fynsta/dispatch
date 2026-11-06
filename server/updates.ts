@@ -20,7 +20,7 @@ const AT_START = 30_000
  * `autoUpdater` is electron-updater's; `automatic()` says whether Settings allows automatic checks; `onChange(state)`
  * is called on every change.
  */
-export function createUpdates({ autoUpdater, version, automatic = () => true, onChange = () => {}, log = { info() {}, warn() {} } }: { autoUpdater: any; version: string; automatic?: () => boolean; onChange?: (state: Updates) => void; log?: { info: (...args: any[]) => void; warn: (...args: any[]) => void } }) {
+export function createUpdates({ autoUpdater, version, automatic = () => true, onChange = () => {}, log = { info() {}, warn() {} } }: { autoUpdater: any; version: string; automatic?: () => boolean | Promise<boolean>; onChange?: (state: Updates) => void; log?: { info: (...args: any[]) => void; warn: (...args: any[]) => void } }) {
   let state: Updates = { status: 'idle', version }
   let loops: scheduler.Loop[] = []
   // Whether the user requested the current check; only then are failures and "nothing new" shown.
@@ -60,7 +60,7 @@ export function createUpdates({ autoUpdater, version, automatic = () => true, on
   /** Checks for a newer release. Without `manual`, only when Settings allows automatic updates. */
   async function check({ manual = false } = {}) {
     if (state.status === 'checking' || state.status === 'downloading' || state.status === 'ready') return state
-    if (!manual && !automatic()) return state
+    if (!manual && !(await automatic())) return state
     asked = manual
     try {
       await autoUpdater.checkForUpdates()

@@ -4,7 +4,6 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { homedir, tmpdir } from 'node:os'
 import { basename, dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { settings } from './server/settings.ts'
 import { startServerProcess } from './desktop/server.ts'
 import { safeName } from './server/mail/save-files.ts'
 import { drawable } from './server/mail/filekinds.ts'
@@ -352,7 +351,7 @@ async function updating() {
   return createUpdates({
     autoUpdater: electronUpdater.autoUpdater,
     version: app.getVersion(),
-    automatic: () => settings().autoUpdate !== false,
+    automatic: () => server.automaticUpdates(),
     onChange: (update) => server?.broadcast({ type: 'update', update }),
   })
 }

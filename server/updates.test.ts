@@ -56,6 +56,12 @@ describe('updating', () => {
     expect(autoUpdater.checkForUpdates).toHaveBeenCalledTimes(2)
   })
 
+  it('waits for the server to say whether Settings allows it', async () => {
+    const { autoUpdater, updates } = setup((u) => u.emit('update-not-available'), { automatic: async () => false })
+    await updates.check()
+    expect(autoUpdater.checkForUpdates).not.toHaveBeenCalled()
+  })
+
   it('says nothing is new, or that it failed, only to a check the user asked for', async () => {
     const quiet = setup((u) => u.emit('update-not-available'))
     await quiet.updates.check()

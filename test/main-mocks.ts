@@ -61,7 +61,7 @@ export const fake = (() => {
   }
   fake.Menu = { buildFromTemplate: vi.fn((template) => ({ template: fake.checked(template) })), setApplicationMenu: vi.fn((menu) => (fake.menu = menu)) }
   fake.reset = () => {
-    Object.assign(fake, { windows: [], notifications: [], accounts: [{ id: 'a' }], focused: null, supported: true, options: null, menu: null, tray: null, noTray: false, keyring: 'gnome_libsecret', plainText: false, idle: 0 })
+    Object.assign(fake, { windows: [], notifications: [], focused: null, supported: true, options: null, menu: null, tray: null, noTray: false, keyring: 'gnome_libsecret', plainText: false, idle: 0 })
     fake.app.requestSingleInstanceLock.mockReturnValue(true)
     for (const fn of [fake.app.setBadgeCount, fake.app.setAppUserModelId, fake.app.requestSingleInstanceLock, fake.app.setLoginItemSettings]) fn.mockClear()
     fake.newPrinting()
@@ -181,9 +181,6 @@ vi.mock('../desktop/icons.ts', () => ({
     task: async ({ color }) => ({ task: color ?? null }),
   }),
 }))
-// The accounts, whose number says whether a notification names the one its mail came to.
-fake.accounts = [{ id: 'a' }]
-vi.mock('../server/accounts/accounts.ts', async (original) => ({ ...(await original()), listAccounts: () => fake.accounts }))
 // electron-updater, which looks at the real app's files as it loads.
 vi.mock('electron-updater', () => ({
   default: { autoUpdater: { on: vi.fn(), checkForUpdates: vi.fn(async () => {}), quitAndInstall: vi.fn() } },

@@ -1,5 +1,4 @@
 import { BrowserWindow, Notification, powerMonitor } from 'electron'
-import { listAccounts } from '../server/accounts/accounts.ts'
 import { language, t } from '../server/words.ts'
 import { iconMaker } from './icons.ts'
 import type { Summary } from '../server/api/mail.js'
@@ -46,7 +45,7 @@ export function notifier({ show, server, open }: { show: (event?: ServerEvent | 
   const mailNotifications: Map<string, Notification> = new Map()
   // Messages whose notification is waiting for its icon (same key); reading one removes it.
   const coming: Set<string> = new Set()
-  const drawn = iconMaker()
+  const drawn = iconMaker((address) => server().pictureOf(address))
   // Reminders that fired while nobody was at the computer, keyed by occurrence; `waiting` is the loop that waits for someone to return.
   const missed: Map<string, { notification: Notification; occurrence: Reminded; sound: Sound }> = new Map()
   let waiting: NodeJS.Timeout | null = null
@@ -59,9 +58,9 @@ export function notifier({ show, server, open }: { show: (event?: ServerEvent | 
    * delay in which Z undoes it. Notifications of one conversation stack. A notification goes once the message is read or
    * leaves the inbox (`withdraw`). `sound: false` makes it silent; `tone` picks the sound (Settings → Notifications).
    */
-  async function notify(account: Account, messages: Arrived[], { sound = true, tone }: Sound = {}) {
+  async function notify(account: Account, messages: Arrived[], { sound = true, tone, accounts = 1 }: Sound & { accounts?: number } = {}) {
     if (BrowserWindow.getFocusedWindow() || !Notification.isSupported()) return
-    const to = listAccounts().length > 1 ? account.label || account.email : null
+    const to = accounts > 1 ? account.label || account.email : null
     const senders = [...new Set((messages.map((m) => m.from.name || m.from.address).filter(Boolean) as string[]))]
     const shown: { title: string; subtitle?: string; body: string; message?: Arrived; group: string }[] =
       messages.length > 3

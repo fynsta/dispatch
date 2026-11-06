@@ -19,7 +19,7 @@ import * as mailbox from './mail/mailbox.ts'
 import * as outbox from './mail/outbox.ts'
 import { contactGroups, mailChanged as groupsLearntAgain } from './contacts/groups.ts'
 import * as peopleWriting from './contacts/writing.ts'
-import { keepSavedNamesCurrent } from './contacts/pictures.ts'
+import { keepSavedNamesCurrent, pictureOf } from './contacts/pictures.ts'
 import { onSavedNamesChanged } from './contacts/saved-names.ts'
 import * as contactLinks from './contacts/links.ts'
 import { withGroups, withTasks } from './mail/query.ts'
@@ -484,5 +484,5 @@ export async function startServer({
     await schedule.leaving().catch((error) => log.error('schedule: could not send what was held, as Dispatch quit', { error }))
     await Promise.all([sync.stopAll(), mail.closeAll()])
   }
-  return { url: `http://127.0.0.1:${listeningPort}/?token=${token}`, shortcutsKey, broadcast, tell, toWindow, mailAction, snoozeReminder, taskAction, close, holding: schedule.holding }
+  return { url: `http://127.0.0.1:${listeningPort}/?token=${token}`, shortcutsKey, broadcast, tell, toWindow, mailAction, snoozeReminder, taskAction, pictureOf, automaticUpdates: () => settings().autoUpdate !== false, close, holding: schedule.holding }
 }
