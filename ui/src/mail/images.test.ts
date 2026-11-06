@@ -12,6 +12,8 @@ describe('trackersIn', () => {
     ['Amazon SES', '<img src="https://abc.r.eu-west-1.awstrack.me/I0/0102/abc/1">'],
     ['Mailtrack', '<img src="https://mailtrack.io/trace/mail/abc.png">'],
     ['LinkedIn', '<img src="https://www.linkedin.com/emimp/ip_abc.gif">'],
+    ['Oracle Responsys', '<img src="https://data.info.airline.example/ee/v1/open?params=v1.abc&tuid=6ae8&configId=7eb1" width="1" height="1">'],
+    ['Oracle Responsys', '<img src="https://news.shop.example/pub/as?_ri_=X0Gzc2X%3DYQpglLjHJlYQGrz" width="1" height="1">'],
   ])('knows %s by its address', (company, tag) => {
     expect(by(`<p>Hi</p>${tag}`)).toEqual([company])
   })

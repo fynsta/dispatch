@@ -40,6 +40,7 @@ const KNOWN: [host: RegExp, by: string, path?: RegExp][] = [
   [/(?:^|\.)salesloft\.com$/, 'Salesloft', /\/t\//],
   [/(?:^|\.)outreach\.io$/, 'Outreach', /\/(?:api\/)?(?:t|o)\//],
   [/./, 'SendGrid', /^\/wf\/open\?upn=/],
+  [/./, 'Oracle Responsys', /^\/ee\/v1\/open\?|^\/pub\/as\?_ri_=/],
 ]
 // Path patterns of open-tracking pixels, whichever host serves them.
 const OPEN_PATH = /\/(?:track(?:ing)?\/open|wf\/open|open\.(?:php|aspx|gif)|e\/o\/|beacon|pixel(?:\.gif|\.png)?)(?:[/?.]|$)/i
