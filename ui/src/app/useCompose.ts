@@ -1,7 +1,7 @@
-import { useCallback, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { call, itemOf, type Draft, type Message, type Saved, type Sent, type Summary, type TemplateInfo } from '../api'
 import { read, type Attaching, type Stored } from '../compose/Composer'
-import { addressesIn, blankDraft, forwardAllDraft, identityFor, replyAs, signatureOf, withFirstName, type ReplyKind } from '../compose/drafts'
+import { addressesIn, blankDraft, forwardAllDraft, identityFor, replyAs, sentAs, signatureOf, withFirstName, type ReplyKind } from '../compose/drafts'
 import { t } from '../i18n'
 import { parseMailto, type MailLink } from '../compose/mailto'
 import { groupOf, loadGroupAddresses } from '../people/groups'
@@ -60,14 +60,42 @@ export function useCompose({
 
   /** The pending send for a draft, if it has one. */
   const outgoingOf = (m: Summary) => (m.draft ? outgoing.find((o) => o.ids.includes(m.id)) : undefined)
-  // A sent draft is shown as sent in place of any remaining copy, until the conversation has its copy in Sent.
+  const [copiesRead, setCopiesRead] = useState(0)
+  const sentHere = outgoing.filter((o) => o.thread === openThread?.id && o.state === 'sent')
+  /** The copy in Sent of a message sent from the open conversation, once the conversation has it. */
+  const copyOf = (o: Outgoing) => openConversation?.find((m) => m.messageId && m.messageId === o.messageId)
+  const unread = sentHere.flatMap((o) => copyOf(o) ?? []).filter((m) => !bodies.ready(m))
+  // The copy takes the place of what was shown only once its body is here, so no spinner shows in between.
+  useEffect(() => {
+    if (unread.length) Promise.allSettled(unread.map(bodies.get)).then(() => setCopiesRead((n) => n + 1))
+  }, [unread.map((m) => m.id).join()])
+  // A draft on its way shows in its conversation at once, and once sent in place of any remaining copy, until the
+  // conversation has its copy in Sent.
   const shownConversation = useMemo(() => {
     if (!openConversation) return null
-    const sent = outgoing.filter((o) => o.state === 'sent' && o.thread === openThread?.id)
-    const arrived = (o: Outgoing) => openConversation.some((m) => m.messageId && m.messageId === o.messageId)
-    const standIns = sent.flatMap((o) => (o.shown && !arrived(o) ? [{ ...o.shown, draft: false, date: o.at ?? o.shown.date }] : []))
-    return [...openConversation.filter((m) => !sent.some((o) => o.ids.includes(m.id))), ...standIns].sort(oldestFirst)
-  }, [openConversation, outgoing, openThread?.id])
+    const here = outgoing.filter((o) => o.thread === openThread?.id)
+    const arrived = (o: Outgoing) => {
+      const copy = copyOf(o)
+      return !!copy && !unread.includes(copy)
+    }
+    const standIns = here.flatMap((o) => {
+      const { shown, state, at } = o
+      if (!shown || arrived(o)) return []
+      if (state === 'sent') return [{ ...shown, draft: false, date: at ?? shown.date }]
+      return openConversation.some((m) => m.id === shown.id) ? [] : [shown]
+    })
+    const hidden = (m: Summary) => sentHere.some((o) => o.ids.includes(m.id)) || unread.includes(m)
+    return [...openConversation.filter((m) => !hidden(m)), ...standIns].sort(oldestFirst)
+  }, [openConversation, outgoing, openThread?.id, copiesRead])
+
+  /** For a reply to the open conversation that has no copy there yet: the message it shows as until Sent has one. */
+  function standIn(draft: Draft, key: string) {
+    const account = accounts?.find((a) => a.id === draft.accountId)
+    if (!account || !draft.inReplyTo || !openConversation?.some((m) => m.messageId === draft.inReplyTo)) return undefined
+    const { summary, message } = sentAs(draft, account, identities[account.id] ?? [], `${account.id}::${key}`)
+    bodies.keep(summary, message)
+    return summary
+  }
 
   /** Opens a draft in the composer (`listen` starts dictation), or with `now` sends it as is. `thread` is its conversation. */
   async function editDraft(m: Summary, now = false, listen = false, thread?: Thread) {
@@ -314,7 +342,10 @@ export function useCompose({
     const { saved, inReplyTo } = draft
     const savedAs = saved && `${saved.accountId}:${saved.folder}:${saved.uid}`
     const copies = (openConversation ?? []).filter((m) => m.draft && (m.id === savedAs || (inReplyTo && m.parents.includes(inReplyTo))))
-    const going: Outgoing = { key: crypto.randomUUID(), thread: openThread?.id, ids: [...(savedAs ? [savedAs] : []), ...copies.map((m) => m.id)], shown: copies.find((m) => m.id === savedAs) ?? copies.at(-1), state: 'sending' }
+    const key = crypto.randomUUID()
+    const ids = [...(savedAs ? [savedAs] : []), ...copies.map((m) => m.id)]
+    const going: Outgoing = { key, thread: openThread?.id, ids, shown: copies.find((m) => m.id === savedAs) ?? copies.at(-1) ?? standIn(draft, key), state: 'sending' }
+    if (going.shown && !copies.includes(going.shown)) ids.push(going.shown.id)
     const update = (change: Partial<Outgoing> | null) =>
       setOutgoing((list) => (change ? list.map((o) => (o.key === going.key ? { ...o, ...change } : o)) : list.filter((o) => o.key !== going.key)))
     setOutgoing((list) => [...list, going])

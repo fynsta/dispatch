@@ -5,41 +5,16 @@
  */
 import { convert } from 'html-to-text'
 import { parseHTML } from 'linkedom'
-import { markdownToHtml } from './markdown.ts'
+import { QUOTE_START, WRITTEN_START } from './markdown.ts'
 import { quoteIn, isAttribution, runsToEnd } from './quoting.ts'
 
-export { inline, markdownToHtml } from './markdown.ts'
+export { inline, isFormatted, markdownToHtml, messageHtml, plainOf } from './markdown.ts'
 
 /** A document of an HTML fragment, such as a message's HTML, inside a body of its own. */
 export const documentOf = (html: string) => parseHTML(`<!doctype html><html><body>${html}</body></html>`).document
 
 /** The links of HTML, each its `href` (trimmed) and the element. */
 export const linksIn = (html: string) => [...documentOf(html).querySelectorAll('a[href]')].map((element) => ({ href: element.getAttribute('href')!.trim(), element }))
-
-/**
- * Whether the Markdown formats anything and so needs an HTML part. A `>` quote, a bare URL and a backslash that
- * escapes a mark read the same as plain text (see `plainOf`); an HTML `quote` does not.
- */
-export function isFormatted(markdown: string | null | undefined, quote?: string | null) {
-  if (quote) return true
-  const html = markdownToHtml(markdown).replace(/<a href="([^"]*)">\1<\/a>/g, '')
-  return /<(?!\/?(?:p|br|blockquote)\b)/.test(html)
-}
-
-/** Markdown that formats nothing, as plain text: removes backslash escapes except inside URLs, which are sent as written. */
-export const plainOf = (markdown: string | null | undefined) =>
-  (markdown ?? '').replace(
-    /(https?:\/\/[^\s<>"]*[^\s<>".,;:!?)\]'])|\\([\\`*_[\]()#+\-.!>~])/g,
-    (whole, address, escaped) => address ?? escaped,
-  )
-
-// A reply's or forward's quoted original follows the written text, marked so a saved draft can separate them again.
-const QUOTE_START = '<div data-dispatch-quote>'
-const WRITTEN_START = `<div dir="auto" style="font-family:-apple-system,'Helvetica Neue',Arial,sans-serif">`
-
-/** The message HTML: the written text followed by the quoted original, if any. */
-export const messageHtml = (markdown: string | null | undefined, quote?: string | null) =>
-  `${WRITTEN_START}${markdownToHtml(markdown)}</div>${quote ? `${QUOTE_START}${quote}</div>` : ''}`
 
 /** The quoted original in a saved draft's HTML (mailparser gives `false` for a draft without HTML). */
 export function quoteOf(html: string | false | null | undefined) {

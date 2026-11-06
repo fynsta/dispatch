@@ -14,6 +14,8 @@ export type Bodies = {
   whole: (m: Summary) => Promise<Message>
   /** Prefetches bodies one at a time in this order, replacing any earlier queue that hasn't started. */
   ahead: (ms: Summary[]) => void
+  /** Holds a body the server has no copy of yet, such as a message still being sent. */
+  keep: (m: Summary, message: Message) => void
   /** Drops cached S/MIME signed or encrypted mail, which renders differently once a certificate is added or removed. */
   forgetSecured: () => void
   /** Drops a feed's cached items, which render differently once it switches to whole articles or back. */
@@ -137,6 +139,11 @@ export function bodyStore(limit = LIMIT): Bodies {
     ahead(ms) {
       waiting = ms.filter((m, i) => !keptFor(m) && ms.findIndex((n) => n.id === m.id) === i)
       next()
+    },
+    keep(m, message) {
+      const size = (message.html?.length ?? 0) + message.text.length
+      kept.set(m.id, { loading: Promise.resolve(message), message, size })
+      used += size
     },
     forgetSecured: () => forgetWhere((entry) => Boolean(entry.message?.security)),
     forgetFeed: (feed) => forgetWhere((entry) => entry.feed === feed),

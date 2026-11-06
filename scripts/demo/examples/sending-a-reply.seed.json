@@ -1,0 +1,18 @@
+{
+  "account": { "name": "Mila Krause", "email": "mila@test.local" },
+  "signature": "Mila Krause\nAttachments are scanned for viruses.",
+  "messages": [
+    {
+      "from": "Lena Vogel <lena@test.local>",
+      "subject": "Team offsite in May",
+      "text": "Hi Mila,\n\nthree options for the offsite are below. Which week works for you?\n\nLena",
+      "minutesAgo": 240
+    },
+    {
+      "from": "Jonas Weber <jonas@test.local>",
+      "subject": "Q3 numbers",
+      "text": "Hi Mila,\n\nI have attached the Q3 numbers, see the attachment for the breakdown.\n\nJonas",
+      "minutesAgo": 60
+    }
+  ]
+}

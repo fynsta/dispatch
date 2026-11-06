@@ -103,3 +103,28 @@ function blocks(lines: string[]): string {
 
 /** Markdown as HTML. HTML written into it shows as written, never as markup. */
 export const markdownToHtml = (markdown: string | null | undefined): string => blocks((markdown ?? '').replace(/\r\n?/g, '\n').split('\n'))
+
+/**
+ * Whether the Markdown formats anything and so needs an HTML part. A `>` quote, a bare URL and a backslash that
+ * escapes a mark read the same as plain text (see `plainOf`); an HTML `quote` does not.
+ */
+export function isFormatted(markdown: string | null | undefined, quote?: string | null) {
+  if (quote) return true
+  const html = markdownToHtml(markdown).replace(/<a href="([^"]*)">\1<\/a>/g, '')
+  return /<(?!\/?(?:p|br|blockquote)\b)/.test(html)
+}
+
+/** Markdown that formats nothing, as plain text: removes backslash escapes except inside URLs, which are sent as written. */
+export const plainOf = (markdown: string | null | undefined) =>
+  (markdown ?? '').replace(
+    /(https?:\/\/[^\s<>"]*[^\s<>".,;:!?)\]'])|\\([\\`*_[\]()#+\-.!>~])/g,
+    (whole, address, escaped) => address ?? escaped,
+  )
+
+// A reply's or forward's quoted original follows the written text, marked so a saved draft can separate them again.
+export const QUOTE_START = '<div data-dispatch-quote>'
+export const WRITTEN_START = `<div dir="auto" style="font-family:-apple-system,'Helvetica Neue',Arial,sans-serif">`
+
+/** The message HTML: the written text followed by the quoted original, if any. */
+export const messageHtml = (markdown: string | null | undefined, quote?: string | null) =>
+  `${WRITTEN_START}${markdownToHtml(markdown)}</div>${quote ? `${QUOTE_START}${quote}</div>` : ''}`

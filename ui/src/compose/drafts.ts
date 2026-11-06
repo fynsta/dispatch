@@ -1,6 +1,6 @@
 import { addressIn, isAddress } from '../../../server/mail/addresses.ts'
-import { escapeHtml as escape } from '../../../server/mail/markdown.ts'
-import { formatPerson, type Account, type Draft, type Identity, type Message, type Person } from '../api'
+import { escapeHtml as escape, isFormatted, messageHtml, plainOf } from '../../../server/mail/markdown.ts'
+import { formatPerson, type Account, type Draft, type Identity, type Message, type Person, type Summary } from '../api'
 import { locale, t } from '../i18n'
 import { plainAsMarkdown } from './rich'
 
@@ -60,6 +60,12 @@ export function recipients(line: string) {
 
 /** The addresses in a To, Cc or Bcc line, in lower case. */
 export const addressesIn = (line: string) => recipients(line).map(addressIn)
+
+/** The people a typed address line names, with their names: "Anna <anna@example.com>, ben@example.com". */
+export const peopleIn = (line: string): (Person & { address: string })[] =>
+  recipients(line)
+    .filter(isRecipient)
+    .map((entry) => ({ name: entry.match(/^"?(.*?)"?\s*<[^>]*>$/)?.[1].trim() ?? '', address: addressIn(entry) }))
 
 /** Whether an entry is a bare address or a name with an <address>. */
 export const isRecipient = (entry: string) => isAddress(addressIn(entry))
@@ -256,4 +262,20 @@ export function replyAs(
   // Mail in a shared folder is answered as the sharing mailbox, unless it was sent to one of the user's identities.
   const from = identityFor(message, account, identities) ?? identities.find((i) => i.source === 'shared' && i.email === sharedBy?.toLowerCase())?.email
   return replyDraft(kind, message, account, signatureOf(signatures, account.id, from), from, part, identities.map((i) => i.email), groups)
+}
+
+/**
+ * A draft as its conversation shows it while it is on its way, before the copy in Sent arrives: `summary` under `id`,
+ * and `message` its body.
+ */
+export function sentAs(draft: Draft, account: Account, identities: Identity[], id: string): { summary: Summary; message: Message } {
+  const address = draft.from ?? account.email
+  const from = { name: identities.find((i) => i.email === address.toLowerCase())?.name ?? account.name, address }
+  const to = peopleIn(draft.to)
+  const date = new Date().toISOString()
+  const references = draft.references ?? []
+  return {
+    summary: { id, accountId: draft.accountId, folder: '', uid: 0, messageId: null, parents: references, threadId: null, from, to, subject: draft.subject, date, woke: null, seen: true, starred: false, draft: true, snippet: '' },
+    message: { subject: draft.subject, from, replyTo: [], to, cc: peopleIn(draft.cc), bcc: peopleIn(draft.bcc), date, references, html: isFormatted(draft.text, draft.quote) ? messageHtml(draft.text, draft.quote) : null, text: plainOf(draft.text), attachments: [], unsubscribe: false },
+  }
 }

@@ -1,5 +1,5 @@
-import { isAddress } from '../../../server/mail/addresses.ts'
-import { formatPerson, type CalendarEvent, type CalendarInfo, type EventDraft, type EventFile, type Person } from '../api'
+import { formatPerson, type CalendarEvent, type CalendarInfo, type EventDraft, type EventFile } from '../api'
+import { peopleIn } from '../compose/drafts'
 import { addDays, dayKey, endOf, hereZone, instantIn, linkOf, msOf, wallOf, withoutEnd } from './calendar'
 
 /** The editor's form state: dates and times as typed, on the wall clock in `zone`. */
@@ -33,24 +33,6 @@ export const KEPT = 'kept'
 
 /** Default reminders in minutes before start: 10 for timed events, none for all-day ones. */
 export const defaultReminders = (allDay: boolean): number[] => (allDay ? [] : [10])
-
-/** Parses a typed address list such as "Anna <anna@example.com>, ben@example.com". */
-export function peopleIn(text: string): (Person & { address: string })[] {
-  const parts = text.match(/("[^"]*"|[^,;])+/g) ?? []
-  return parts
-    .map((part) => part.trim())
-    .filter(Boolean)
-    .map((part) => {
-      const angled = part.match(/^(.*?)\s*<([^>]+)>$/)
-      return angled
-        ? {
-            name: angled[1].replace(/^"|"$/g, '').trim(),
-            address: angled[2].trim().toLowerCase(),
-          }
-        : { name: '', address: part.toLowerCase() }
-    })
-    .filter((p) => isAddress(p.address))
-}
 
 export function fieldsOf(event: CalendarEvent | null, draft: (Partial<EventDraft> & { calendar?: string }) | null, calendar: CalendarInfo | null): Fields {
   const zone = event?.timeZone ?? draft?.timeZone ?? hereZone()

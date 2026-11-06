@@ -390,6 +390,36 @@ describe('writing', () => {
     expect(shown().filter(([, state]) => state !== 'message')).toEqual([])
   })
 
+  it('shows a reply sent before it was saved as sending at once, then as the message sent', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    await start()
+    await openLunch()
+    press('r')
+    await waitFor(() => expect(field('Subject')).toHaveValue('Re: Lunch on Friday?'))
+    fireEvent.change(body(), { target: { value: 'See **you** there' } })
+    fireEvent.keyDown(body(), { key: 'Enter', metaKey: true })
+    await toasted('Sending…')
+    await waitFor(() => expect(shown().at(-1)).toEqual(['', 'sending']))
+    await waitFor(() => expect(document.querySelector('.reader-message.is-sending iframe')?.getAttribute('srcdoc')).toContain('See <strong>you</strong> there'))
+    await act(() => vi.advanceTimersByTimeAsync(5000))
+    await toasted('Sent')
+    await waitFor(() => expect(shown().at(-1)).toEqual(['Sent', 'message']))
+    expect(shown().filter(([folder]) => !folder)).toEqual([])
+  })
+
+  it('shows a reply that formats nothing as plain text while it sends, as its copy in Sent will be', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    await start()
+    await openLunch()
+    press('r')
+    await waitFor(() => expect(field('Subject')).toHaveValue('Re: Lunch on Friday?'))
+    fireEvent.change(body(), { target: { value: 'See you there' } })
+    fireEvent.keyDown(body(), { key: 'Enter', metaKey: true })
+    await toasted('Sending…')
+    await waitFor(() => expect(document.querySelector('.reader-message.is-sending .plain')).toHaveTextContent('See you there'))
+    expect(document.querySelector('.reader-message.is-sending iframe')).toBeNull()
+  })
+
   it('carries on with the reply begun when R answers its conversation, rather than starting another', async () => {
     const { server, reply } = withReply()
     await start(server)
