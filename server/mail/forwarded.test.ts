@@ -52,6 +52,20 @@ describe('forwardInText', () => {
     expect(forwardInText(outlook, 'Rooms')).toBeNull()
   })
 
+  it('reads the whole header under a German "Originalnachricht" rule', () => {
+    const text = '-------- Originalnachricht --------\nBetreff: Re: Zimmer\nDatum: 2026-06-16 10:03\nVon: anna@example.org\nAn: lea@example.org\n\nGuten Morgen'
+    expect(forwardInText(text, 'Fwd: Re: Zimmer')).toMatchObject({ note: '', header: { subject: 'Re: Zimmer', date: '2026-06-16 10:03' }, text: 'Guten Morgen' })
+  })
+
+  it('reads Outlook’s header under a bare rule, with its date wrapped onto the next line', () => {
+    const text = 'Best,\nJan\n\n----------------------------------------\n\nVon: Jan <jan@example.org>\nGesendet: Dienstag, 30. September 2025 13:27:33 (UTC+01:00) Amsterdam, Berlin,\nBern, Rome, Stockholm, Vienna\nAn: Lea <lea@example.org>\nBetreff: Talent Forge\n\nHi everyone'
+    expect(forwardInText(text, 'WG: Talent Forge')).toMatchObject({
+      note: 'Best,\nJan',
+      header: { date: 'Dienstag, 30. September 2025 13:27:33 (UTC+01:00) Amsterdam, Berlin, Bern, Rome, Stockholm, Vienna', subject: 'Talent Forge', to: [{ address: 'lea@example.org' }] },
+      text: 'Hi everyone',
+    })
+  })
+
   it('leaves mail that forwards nothing', () => {
     expect(forwardInText('From: the team\nTo: everyone\n\nHello')).toBeNull()
     expect(forwardInText('I forwarded the message to Anna.')).toBeNull()

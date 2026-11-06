@@ -94,7 +94,7 @@ export const VOCABULARY: Record<string, Record<string, RegExp>> = {
     arrival: /^ankunft\b/iu,
     forward: /weitergeleitete (?:nachricht|konversation)|anfang der weitergeleiteten nachricht/iu,
     forwardSubject: /^\s*wg\s*:/iu,
-    original: /Ursprüngliche Nachricht/iu,
+    original: /Ursprüngliche Nachricht|Originalnachricht/iu,
     reply: /^Am .{4,300}schrieb .{1,200}:\s*$/imu,
     wrote: /(?<!\p{L})(?:Uhr\s+)?schrieb(?!\p{L})/iu,
     from: /^Von:\s*.+$/imu,

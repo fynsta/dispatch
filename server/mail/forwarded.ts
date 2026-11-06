@@ -46,6 +46,13 @@ function peopleIn(value: string): Person[] {
   return people.map((one) => personIn(one.trim())).filter((p) => p.name || p.address)
 }
 
+/**
+ * Whether `line` is the wrapped rest of the field above it: an address list, or Outlook's date with its time zone's
+ * cities, which only a field of the same header after it tells from the mail's first line.
+ */
+const continues = (line: string, next: string) =>
+  line.includes('@') ? !/[:：]/.test(line) : !!line && FIELD.test(next) && !wordsFor('from', LANGUAGES).test(next)
+
 const labelIs = (feature: string, field: Field) => wordsFor(feature, LANGUAGES).test(`${field.label}: ${field.value || '-'}`)
 
 /**
@@ -64,8 +71,7 @@ export function headerIn(lines: string[]): (ForwardHeader & { end: number }) | n
     const line = lines[at].trim()
     const field = line.match(FIELD)
     if (field) fields.push({ label: field[1], value: field[2], line: at })
-    // A long address list wraps onto the next line.
-    else if (fields.length && line.includes('@') && !/[:：]/.test(line)) Object.assign(fields.at(-1)!, { value: `${fields.at(-1)!.value} ${line}`, line: at })
+    else if (fields.length && continues(line, lines[at + 1]?.trim() ?? '')) Object.assign(fields.at(-1)!, { value: `${fields.at(-1)!.value} ${line}`, line: at })
     else break
   }
   if (fields.length < 2) return null
@@ -88,7 +94,7 @@ export function headerIn(lines: string[]): (ForwardHeader & { end: number }) | n
 
 /** Whether a line may begin the header of a forward that only its subject marks, as Outlook writes: a rule, an "Original message" line, or a From field. */
 const beginsUnmarked = (line: string) =>
-  /^_{10,}$/.test(line) || (/^-{3,}/.test(line) && wordsFor('original', LANGUAGES).test(line)) || (FIELD.test(line) && wordsFor('from', LANGUAGES).test(line))
+  /^_{10,}$|^-{10,}$/.test(line) || (/^-{3,}/.test(line) && wordsFor('original', LANGUAGES).test(line)) || (FIELD.test(line) && wordsFor('from', LANGUAGES).test(line))
 
 /**
  * Splits plain text at the forward: `note` (what the forwarder wrote), `header`, and `text` (the forwarded mail); null if
