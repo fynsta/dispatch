@@ -388,13 +388,14 @@ const GENERIC = new Set(
 // A line naming an airport is short and contains only the name.
 const NAME_LONGEST = 50
 const NAME_WORDS = 4
-const wordsOf = (text: string) =>
+const allWordsOf = (text: string) =>
   text
     .normalize('NFD')
     .replace(/\p{M}/gu, '')
     .toLowerCase()
     .split(/[^\p{L}\p{N}]+/u)
-    .filter((w) => w.length > 1 && !GENERIC.has(w))
+    .filter((w) => w.length > 1)
+const wordsOf = (text: string) => allWordsOf(text).filter((w) => !GENERIC.has(w))
 
 // Country names in the languages airlines write in (some are also airport names, like "China Bay"); built on first use.
 let countryNames: Set<string> | null = null
@@ -404,7 +405,7 @@ function countries() {
   const letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'
   for (const language of ['en', 'de', 'fr', 'it', 'es', 'pt', 'nl']) {
     const names = new Intl.DisplayNames([language], { type: 'region', fallback: 'none' })
-    for (const a of letters) for (const b of letters) countryNames.add(wordsOf(names.of(a + b) ?? '').join(' '))
+    for (const a of letters) for (const b of letters) countryNames.add(allWordsOf(names.of(a + b) ?? '').join(' '))
   }
   countryNames.delete('')
   return countryNames
@@ -434,7 +435,8 @@ export function airportNamed(text: string): string | null {
   // A bracketed aside such as "(China)" after "Shanghai" names no airport.
   if (line.length > NAME_LONGEST || /\d/.test(line) || line.startsWith('(')) return null
   const said = [...new Set(wordsOf(line))]
-  if (!said.length || said.length > NAME_WORDS || said.join('').length < 4 || countries().has(said.join(' ')))
+  // "Hong Kong International Airport" names an airport, though "Hong Kong" alone may name a region.
+  if (!said.length || said.length > NAME_WORDS || said.join('').length < 4 || countries().has(allWordsOf(line).join(' ')))
     return null
   let found = said.map((w) => byWord().get(w) ?? []).reduce((a, b) => a.filter((c) => b.includes(c)))
   if (found.length > 1) {
