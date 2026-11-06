@@ -5,9 +5,12 @@ export const MAIL_ACCEPT = '.eml,.emlx,.mbox,.mbx,.pst,.ost,.olm,message/rfc822,
 
 /** A file name for a message: the subject with characters file systems reject removed, plus `ext`; matches the server's naming. */
 export function fileName(subject: string, ext: string) {
-  const name = subject.replace(/[/\\:*?"<>|\u0000-\u001f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 120).trim()
-  return `${name || 'Message'}.${ext}`
+  return `${safeName(subject) || 'Message'}.${ext}`
 }
+
+/** `name` without what a file name may not hold on any system (slashes, colons…), shortened to 120 characters. */
+export const safeName = (name: string) =>
+  name.replace(/[/\\:*?"<>|\u0000-\u001f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 120).trim()
 
 /** Whether dragged files look like mail, judged by the MIME types available before the drop (folders have none). */
 export const draggingMail = (data: DataTransfer | null) =>

@@ -4,12 +4,17 @@ import { t } from '../i18n'
 import { titled } from '../keys'
 import { size } from '../compose/largest'
 import { isPicture, kindOf, nameParts } from './fileKind'
+import { safeName } from '../mail/mailfiles'
 
 export type CardFile = { filename: string; contentType: string; size: number; locked?: boolean }
 
-/** Lets a file be dragged out of the window into the Finder or another app as the file itself. */
+/**
+ * Lets a file be dragged out of the window into the Finder or another app as the file itself. Chromium reads the
+ * DownloadURL as type:name:address, so a colon in the sender's name or type would let them choose the address.
+ */
 export function dragOut(file: CardFile, href: string) {
-  return (e: DragEvent) => e.dataTransfer.setData('DownloadURL', `${file.contentType}:${file.filename}:${new URL(href, location.href)}`)
+  const type = /^[\w.+-]+\/[\w.+-]+$/.test(file.contentType) ? file.contentType : 'application/octet-stream'
+  return (e: DragEvent) => e.dataTransfer.setData('DownloadURL', `${type}:${safeName(file.filename) || 'attachment'}:${new URL(href, location.href)}`)
 }
 
 /** A file as a card: its kind (or, for a picture, a thumbnail), its name shortened in the middle, and its size. Clicking saves it. */

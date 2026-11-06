@@ -678,6 +678,14 @@ describe('a message', () => {
     fireEvent.dragStart(await screen.findByRole('link', { name: /report\.pdf/ }), { dataTransfer: { setData } })
     expect(setData).toHaveBeenCalledWith('DownloadURL', `application/pdf:report.pdf:${location.origin}/api/attachment?account=a1&folder=INBOX&uid=${message.uid}&index=2`)
   })
+
+  it('drags out a file whose name or type has colons as itself, not from where its name points', async () => {
+    const message = mail({ messageId: '<files@test>' })
+    open([message], {}, { '<files@test>': { attachments: [{ index: 0, filename: 'a:https://evil.example/x.pdf', contentType: 'text/plain:evil', size: 512 }] } })
+    const setData = vi.fn()
+    fireEvent.dragStart(await screen.findByRole('link', { name: /evil/ }), { dataTransfer: { setData } })
+    expect(setData).toHaveBeenCalledWith('DownloadURL', `application/octet-stream:a https evil.example x.pdf:${location.origin}/api/attachment?account=a1&folder=INBOX&uid=${message.uid}&index=0`)
+  })
 })
 
 describe('the reply hint', () => {
