@@ -230,7 +230,7 @@ function Main() {
 
   // Mail as files: print, save and import.
   const files = useMailFiles({ reader, images, show })
-  const { quickLook, download, importFolder, importFiles, importInput } = files
+  const { look, download, importFolder, importFiles, importInput } = files
 
   // When the list stays visible beside the person panel, the panel shows the people of the selected conversation;
   // a feed item has nobody to show.
@@ -250,7 +250,7 @@ function Main() {
     showView: () => setView({}),
     showPeople: () => (closeApart(), setView({ account: CONTACTS })),
     openFrom,
-    quickLook,
+    look,
     trust,
   })
 

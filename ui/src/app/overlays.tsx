@@ -26,6 +26,7 @@ import { ShortcutSettings } from '../settings/KeySettings'
 import { Shortcuts } from '../components/Shortcuts'
 import { ContextMenu } from '../components/ContextMenu'
 import { Source } from '../mail/Source'
+import { FileViewer } from '../mail/FileViewer'
 import { Subscribe } from '../mail/Subscribe'
 import { MAIL_ACCEPT } from '../mail/mailfiles'
 import { mac } from '../platform'
@@ -130,6 +131,7 @@ function sheetOverlays(scope: AppOverlaysScope) {
       {overlay?.name === 'shortcuts' && <Shortcuts onClose={() => setOverlay(null)} onChange={() => openSettings('shortcuts')} />}
       {overlay?.name === 'about' && <About onClose={() => setOverlay(null)} />}
       {overlay?.name === 'source' && <Source summary={overlay.summary} onClose={() => setOverlay(null)} />}
+      {overlay?.name === 'file' && <FileViewer summary={overlay.summary} files={overlay.files} at={overlay.at} onClose={() => setOverlay(null)} />}
       {overlay?.name === 'subscribe' && <Subscribe onDone={feedOps.followed} onClose={() => setOverlay(null)} />}
       {overlay?.name === 'delete-folder' && folderOps.deleteFolderDialog(overlay, () => setOverlay(null))}
       {overlay?.name === 'delete-task-list' && tasks.deleteListDialog(overlay.list, () => setOverlay(null))}

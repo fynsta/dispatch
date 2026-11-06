@@ -1,5 +1,5 @@
 import type { Dispatch, SetStateAction } from 'react'
-import { itemOf, type Account, type Folder, type FolderSize, type Person, type Settings, type Summary, type TaskList } from '../api'
+import { itemOf, type Account, type Folder, type FolderSize, type Message, type Person, type Settings, type Summary, type TaskList } from '../api'
 import { startOfDay } from '../calendar/calendar'
 import type { Command } from '../components/Palette'
 import type { Section } from '../settings/Settings'
@@ -31,6 +31,7 @@ export type Overlay =
   | { name: 'new-filter'; accountIds: string[]; query?: string }
   | { name: 'split'; query: string }
   | { name: 'source'; summary: Summary }
+  | { name: 'file'; summary: Summary; files: Message['attachments']; at: number }
   | { name: 'subscribe' }
   | { name: 'subscribe-calendar' }
   | { name: 'booking-link' }

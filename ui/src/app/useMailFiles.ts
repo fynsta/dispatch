@@ -3,6 +3,9 @@ import { apiFile, attachmentUrl, call, emlFile, FEEDS, handOver, importMail, typ
 import { folderName } from '../mail/folders'
 import { locale, t, tn } from '../i18n'
 import { pdfName, printDocument } from '../mail/print'
+import type { QuickLook } from '../mail/FileViewer'
+import { lookOf } from '../../../server/mail/filekinds.ts'
+import { useScreen } from './screen'
 import type { ReaderControl } from '../mail/Reader'
 import type { Images } from '../mail/reading'
 import type { View } from '../mail/Sidebar'
@@ -29,15 +32,23 @@ export function useMailFiles({
   const reload = () => latestLoad.current('merge')
   const { notify, bodies, desktop, folders, refreshFolders, clearToast } = useData()
   const { view } = useView()
+  const { setOverlay } = useScreen()
   /** Whether the app can save all attachments into one folder it asks for (desktop only). */
   const canSaveAll = desktop.saveAll
+
+  /** Shows a file in the window where it can, else in the Mac's Quick Look. */
   async function quickLook(summary: Summary, index: number) {
     try {
+      const { attachments } = await bodies.get(summary)
+      const files = attachments.filter(lookOf)
+      const at = files.findIndex((f) => f.index === index)
+      if (at >= 0) return setOverlay({ name: 'file', summary, files, at })
       await call('POST /api/quicklook', { account: summary.accountId, folder: summary.folder, uid: summary.uid, index })
     } catch (e) {
       notify((e as Error).message)
     }
   }
+  const look: QuickLook = { shows: (file) => Boolean(lookOf(file)) || desktop.quickLook, open: quickLook }
 
   /**
    * ⌘P prints the open conversation and Save as PDF saves it, as one document with every message (folded or not), or
@@ -175,5 +186,5 @@ export function useMailFiles({
   }
   const importInput = useRef<HTMLInputElement>(null)
 
-  return { quickLook, print, download, saveEml, saveMbox, withFiles, saveAttachments, importFolder, importFiles, importInput }
+  return { look, print, download, saveEml, saveMbox, withFiles, saveAttachments, importFolder, importFiles, importInput }
 }

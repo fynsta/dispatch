@@ -22,6 +22,12 @@ export function dragOut(file: CardFile, href: string) {
 /** How many files something holds, in words. */
 export const attachmentCount = (n: number) => tn(n, '{n} attachment', '{n} attachments')
 
+/** Click and Space show a file with `onLook`, where there is one; other keys go to `onKeyDown`. */
+export const looking = (onLook: (() => void) | undefined, onKeyDown?: (e: KeyboardEvent<HTMLAnchorElement>) => void) => ({
+  onClick: onLook && ((e: MouseEvent) => (e.preventDefault(), onLook())),
+  onKeyDown: (e: KeyboardEvent<HTMLAnchorElement>) => (onLook && e.key === ' ' ? (e.preventDefault(), e.stopPropagation(), onLook()) : onKeyDown?.(e)),
+})
+
 /** A paperclip and how many files, for a line too short for their cards. */
 export function FileCount({ n, className }: { n: number; className: string }) {
   return (
@@ -80,8 +86,7 @@ export function FileCard({ file, href, preview, meta, onLook, onKeyDown, onConte
         href={href}
         download={file.filename}
         title={file.locked ? t('Password-protected: nothing has checked what is in it') : undefined}
-        onClick={onLook && ((e) => (e.preventDefault(), onLook()))}
-        onKeyDown={(e) => (onLook && e.key === ' ' ? (e.preventDefault(), e.stopPropagation(), onLook()) : onKeyDown?.(e))}
+        {...looking(onLook, onKeyDown)}
         onDragStart={dragOut(file, href)}
       >
         <FileFace file={file} picture={isPicture(file.contentType) ? href : preview} meta={file.locked ? t('Password-protected · {size}', { size: size(file.size) }) : (meta ?? sizeOf(file))} />

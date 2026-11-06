@@ -328,19 +328,38 @@ describe('from the Mac app', () => {
     expect(palette().queryByText('Make Dispatch the default mail app')).toBeNull()
   })
 
-  it('shows attachments in Quick Look', async () => {
+  it('shows in the window what it can, and the rest in Quick Look', async () => {
     const server = inbox()
     server.desktop = { quickLook: true, mailApp: 'default' }
     const numbers = server.mail.find((m) => m.messageId === '<numbers@test>')!
-    server.bodies.set('<numbers@test>', { attachments: [{ index: 2, filename: 'q3.pdf', contentType: 'application/pdf', size: 900 }] })
+    server.bodies.set('<numbers@test>', {
+      attachments: [
+        { index: 1, filename: 'q3.xlsx', contentType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', size: 700 },
+        { index: 2, filename: 'q3.pdf', contentType: 'application/pdf', size: 900 },
+      ],
+    })
     await start(server)
     await waitFor(() => expect(server.requests('GET desktop')[0]?.result).toBeDefined())
     press('Enter')
     fireEvent.click(await screen.findByRole('link', { name: /^q3\.pdf/ }))
+    expect(await screen.findByRole('dialog', { name: 'q3.pdf' })).toBeInTheDocument()
+    expect(screen.getByTitle('q3.pdf')).toHaveAttribute('src', expect.stringContaining('index=2&view=1'))
+    press('Escape')
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    fireEvent.keyDown(screen.getByRole('link', { name: /^q3\.xlsx/ }), { key: ' ' })
     await waitFor(() => expect(server.requests('POST quicklook')).toHaveLength(1))
-    expect(server.requests('POST quicklook')[0].body).toEqual({ account: 'a1', folder: 'INBOX', uid: numbers.uid, index: 2 })
-    fireEvent.keyDown(screen.getByRole('link', { name: /^q3\.pdf/ }), { key: ' ' })
-    await waitFor(() => expect(server.requests('POST quicklook')).toHaveLength(2))
+    expect(server.requests('POST quicklook')[0].body).toEqual({ account: 'a1', folder: 'INBOX', uid: numbers.uid, index: 1 })
+  })
+
+  it('offers no Quick Look off the Mac for what the window can’t show', async () => {
+    const server = inbox()
+    server.desktop = { quickLook: false, mailApp: null }
+    server.bodies.set('<numbers@test>', { attachments: [{ index: 1, filename: 'q3.xlsx', contentType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', size: 700 }] })
+    await start(server)
+    await waitFor(() => expect(server.requests('GET desktop')[0]?.result).toBeDefined())
+    press('Enter')
+    await screen.findByRole('link', { name: /^q3\.xlsx/ })
+    expect(screen.queryByRole('link', { name: 'Download q3.xlsx' })).toBeNull()
   })
 
   it('saves all of a message’s attachments in one folder, from its button, the palette or ⇧⌘S', async () => {
@@ -374,7 +393,7 @@ describe('from the Mac app', () => {
     await start(server)
     await waitFor(() => expect(server.requests('GET desktop')[0]?.result).toBeDefined())
     press('Enter')
-    await screen.findByRole('link', { name: /q3\.pdf/ })
+    await screen.findByRole('link', { name: /^q3\.pdf/ })
     expect(screen.queryByRole('button', { name: 'Save all' })).toBeNull()
     press('k', { metaKey: true })
     fireEvent.click(palette().getByText('Save the attachment'))

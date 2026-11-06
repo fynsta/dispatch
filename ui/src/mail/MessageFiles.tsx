@@ -1,11 +1,12 @@
 import { Download } from 'lucide-react'
 import { useLayoutEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react'
 import { attachmentUrl, thumbnailUrl, type Message, type Summary } from '../api'
-import { dragOut, FileCard } from '../components/FileCard'
+import { dragOut, FileCard, looking } from '../components/FileCard'
 import { hasPages, isPicture } from '../../../server/mail/filekinds.ts'
 import { t } from '../i18n'
 import { titled, useKey } from '../keys'
 import { size } from '../compose/largest'
+import type { QuickLook } from './FileViewer'
 
 type File = Message['attachments'][number]
 
@@ -54,7 +55,7 @@ function useFit(count: number) {
 }
 
 /** A message's files in one line above its text; a message of only pictures shows them as thumbnails. */
-export function MessageFiles({ summary, message, thumbnails, onQuickLook, onSaveAll, onMenu }: { summary: Summary; message: Message; thumbnails?: boolean; onQuickLook?: (summary: Summary, index: number) => void; onSaveAll?: (summary: Summary) => void; onMenu: (file: File, x: number, y: number) => void }) {
+export function MessageFiles({ summary, message, thumbnails, quickLook, onSaveAll, onMenu }: { summary: Summary; message: Message; thumbnails?: boolean; quickLook?: QuickLook; onSaveAll?: (summary: Summary) => void; onMenu: (file: File, x: number, y: number) => void }) {
   const key = useKey()
   const files = message.attachments
   const [all, setAll] = useState(false)
@@ -62,14 +63,14 @@ export function MessageFiles({ summary, message, thumbnails, onQuickLook, onSave
   const pictures = files.every((f) => isPicture(f.contentType))
   const shown = all || pictures ? files : files.slice(0, fit)
   const total = size(files.reduce((sum, f) => sum + f.size, 0))
-  const look = (f: File) => onQuickLook && (() => onQuickLook(summary, f.index))
+  const look = (f: File) => (quickLook?.shows(f) ? () => quickLook.open(summary, f.index) : undefined)
   const menu = (f: File) => (e: MouseEvent) => (e.preventDefault(), onMenu(f, e.clientX, e.clientY))
   return (
     <div className="message-files">
       <div className={all ? 'message-files-row all' : 'message-files-row'} ref={row}>
         {shown.map((f) =>
           pictures ? (
-            <a key={f.index} className="message-photo" href={attachmentUrl(summary, f.index)} download={f.filename} onDragStart={dragOut(f, attachmentUrl(summary, f.index))} onContextMenu={menu(f)} onKeyDown={(e) => (onQuickLook && e.key === ' ' ? (e.preventDefault(), e.stopPropagation(), onQuickLook(summary, f.index)) : moveAmongFiles(e))}>
+            <a key={f.index} className="message-photo" href={attachmentUrl(summary, f.index)} download={f.filename} onDragStart={dragOut(f, attachmentUrl(summary, f.index))} onContextMenu={menu(f)} {...looking(look(f), moveAmongFiles)}>
               <img src={attachmentUrl(summary, f.index)} alt={f.filename} draggable={false} />
             </a>
           ) : (

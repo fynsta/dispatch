@@ -471,18 +471,38 @@ describe('a message', () => {
     expect(screen.getByRole('link', { name: /video\.mov/ })).toHaveTextContent('3.7 MB')
   })
 
-  it('shows attachments in Quick Look with a click or Space, and saves them with its button, where the Mac app offers it', async () => {
+  it('shows attachments with a click or Space, and saves them with its button', async () => {
     const message = mail({ messageId: '<files@test>' })
-    const onQuickLook = vi.fn()
-    open([message], { onQuickLook }, { '<files@test>': { attachments: [{ index: 1, filename: 'q3.csv', contentType: 'text/csv', size: 512 }] } })
+    const open_ = vi.fn()
+    open([message], { quickLook: { shows: () => true, open: open_ } }, { '<files@test>': { attachments: [{ index: 1, filename: 'q3.csv', contentType: 'text/csv', size: 512 }] } })
     const card = await screen.findByRole('link', { name: /^q3\.csv/ })
     expect(fireEvent.click(card)).toBe(false)
-    expect(onQuickLook).toHaveBeenCalledWith(message, 1)
+    expect(open_).toHaveBeenCalledWith(message, 1)
     fireEvent.keyDown(card, { key: ' ' })
-    expect(onQuickLook).toHaveBeenCalledTimes(2)
+    expect(open_).toHaveBeenCalledTimes(2)
     const save = screen.getByRole('link', { name: 'Download q3.csv' })
     expect(save).toHaveAttribute('download', 'q3.csv')
     expect(save).toHaveAttribute('href', card.getAttribute('href'))
+  })
+
+  it('saves with a click a file that can’t be shown, and offers no Quick Look for it', async () => {
+    const message = mail({ messageId: '<files@test>' })
+    const open_ = vi.fn()
+    open([message], { quickLook: { shows: (f) => f.filename !== 'Budget.xlsx', open: open_ } }, { '<files@test>': { attachments: [{ index: 0, filename: 'Budget.xlsx', contentType: 'application/vnd.ms-excel', size: 512 }] } })
+    const card = await screen.findByRole('link', { name: /^Budget\.xlsx/ })
+    expect(fireEvent.click(card)).toBe(true)
+    fireEvent.contextMenu(card)
+    expect(screen.getAllByRole('menuitem').map((b) => b.firstChild?.textContent)).toEqual(['Save…'])
+    expect(open_).not.toHaveBeenCalled()
+  })
+
+  it('shows a photo with a click rather than saving it', async () => {
+    const message = mail({ messageId: '<photos@test>' })
+    const open_ = vi.fn()
+    open([message], { quickLook: { shows: () => true, open: open_ } }, { '<photos@test>': { attachments: [{ index: 0, filename: 'beach.jpg', contentType: 'image/jpeg', size: 512 }] } })
+    const photo = (await screen.findByRole('img', { name: 'beach.jpg' })).closest('a')!
+    expect(fireEvent.click(photo)).toBe(false)
+    expect(open_).toHaveBeenCalledWith(message, 0)
   })
 
   it('offers Save all under more than one attachment', async () => {
@@ -504,7 +524,7 @@ describe('a message', () => {
     const message = mail({ messageId: '<files@test>' })
     const onQuickLook = vi.fn()
     const onSaveAll = vi.fn()
-    open([message], { onQuickLook, onSaveAll }, {
+    open([message], { quickLook: { shows: () => true, open: onQuickLook }, onSaveAll }, {
       '<files@test>': {
         text: 'See attached.',
         attachments: [

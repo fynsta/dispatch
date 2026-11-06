@@ -345,7 +345,7 @@ function mainPane(scope: AppLayoutScope) {
   const { openThread, openConversation } = scope.list
   const { reply, shownConversation, outgoingOf, editDraft } = scope.composer
   const { isMuted, shownLabels, discardDrafts, unsubscribe, openPage } = scope.triage
-  const { quickLook, saveAttachments } = scope.files
+  const { look, saveAttachments } = scope.files
   const { dismissWarning, showLabel, searchAll } = scope.nav
   const { calendarOn, calendarView } = calendar
   const { tasksOn, taskData, tasksView } = tasks
@@ -415,7 +415,7 @@ function mainPane(scope: AppLayoutScope) {
               onReply={(kind, to) => reply(kind, false, to)}
               onDraft={(m, now) => editDraft(m, now, false, openThread)}
               onDiscard={(m) => discardDrafts([m])}
-              onQuickLook={desktop.quickLook ? quickLook : undefined}
+              quickLook={look}
               thumbnails={desktop.thumbnails}
               onSaveAll={saveAttachments}
               onFocused={people.focus}
@@ -534,7 +534,7 @@ function sidePanels(scope: AppLayoutScope) {
             onClose={people.hidePerson}
             onOpen={people.openPersonRow}
             onCopy={people.copyAddress}
-            onQuickLook={desktop.quickLook ? people.quickLookPersonFile : undefined}
+            quickLook={people.fileLook}
             onWriteTo={(address) => people.writeToPerson({ name: shownPerson.name, address })}
             onDone={people.doneWith}
             onEdit={() => people.editPerson(shownPerson.address!.toLowerCase())}

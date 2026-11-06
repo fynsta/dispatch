@@ -30,6 +30,7 @@ import { t, tn } from '../i18n'
 import { named, type Command } from '../components/Palette'
 import { rowsOf, type PersonRow } from '../people/PersonPanel'
 import type { Thread } from '../mail/threads'
+import type { QuickLook } from '../mail/FileViewer'
 import { useData } from './data'
 import { useList } from './listing'
 import { useScreen } from './screen'
@@ -57,7 +58,7 @@ export function usePeople({
   showView,
   showPeople,
   openFrom,
-  quickLook,
+  look,
   trust,
 }: {
   inContacts: boolean
@@ -76,7 +77,7 @@ export function usePeople({
   showPeople: () => void
   /** Opens a message's conversation, found by the search `query` from All accounts, so U returns to that search. */
   openFrom: (m: Summary, query: string) => void
-  quickLook: (summary: Summary, index: number) => void
+  look: QuickLook
   trust: (address: string) => void
 }) {
   const { openThread, openConversation, setMessages, setReading, latestLoad } = useList()
@@ -87,11 +88,11 @@ export function usePeople({
   }
   /** Reloads the list, keeping the pages below the newest. */
   const reload = () => latestLoad.current('merge')
-  const { accounts, settings, setSettings, saveSettings, refreshSettings, notify, ownAddresses, isOwn, desktop, bodies } = useData()
+  const { accounts, settings, setSettings, saveSettings, refreshSettings, notify, ownAddresses, isOwn, bodies } = useData()
   const { setOverlay, remember } = useScreen()
   /** The account IDs as one string, which changes when accounts are added or removed; null until loaded. */
   const accountIds = accounts?.map((a) => a.id).join(' ') ?? null
-  const canQuickLook = desktop.quickLook
+  const shows = (file: PersonFile) => look.shows({ filename: file.name, contentType: file.type })
   // Person panel state: the message N and P are on (whose people it shows); a person chosen with [ ] or a click instead;
   // known info by address; whether it overlays the conversation; and the keyboard row within it.
   const [focusedMessage, setFocusedMessage] = useState<Summary | null>(null)
@@ -642,7 +643,7 @@ export function usePeople({
     try {
       const message = await bodies.get(file.message)
       const attachment = message.attachments.find((a) => a.filename === file.name)
-      if (attachment) quickLook(file.message, attachment.index)
+      if (attachment) look.open(file.message, attachment.index)
       else notify(t('{file} is no longer in that message.', { file: file.name }))
     } catch (e) {
       notify((e as Error).message)
@@ -671,7 +672,7 @@ export function usePeople({
         if (row) openPersonRow(row)
         return true
       case ' ':
-        if (row?.kind === 'file' && canQuickLook) quickLookPersonFile(row.file)
+        if (row?.kind === 'file' && shows(row.file)) quickLookPersonFile(row.file)
         return true
       case 'c':
         writeToPerson()
@@ -742,7 +743,7 @@ export function usePeople({
     actContacts,
     onPersonKey,
     openPersonRow,
-    quickLookPersonFile,
+    fileLook: { shows, open: quickLookPersonFile },
     copyAddress,
     addressBooksChanged,
     /** Call after someone was blocked, saved or put in a group (here or in another window): refetches what shows of people. */

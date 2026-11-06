@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { drawable, hasPages, kindOf, nameParts } from './filekinds.ts'
+import { drawable, hasPages, kindOf, lookOf, nameParts } from './filekinds.ts'
 
 describe('a file’s kind', () => {
   it('is its extension, up to four letters', () => {
@@ -45,5 +45,27 @@ describe('a file the system may draw the first page of', () => {
     expect(drawable('report.url', bytes('[InternetShortcut]'))).toBe(false)
     expect(drawable('report.pdf.lnk', bytes('%PDF-'))).toBe(false)
     expect(drawable('deck.pdf ', bytes('%PDF-'))).toBe(true)
+  })
+})
+
+describe('how the window shows a file itself', () => {
+  it('goes by its type', () => {
+    expect(lookOf({ filename: 'scan', contentType: 'application/pdf' })).toBe('pdf')
+    expect(lookOf({ filename: 'IMG_1', contentType: 'image/JPEG' })).toBe('picture')
+    expect(lookOf({ filename: 'prices', contentType: 'text/csv' })).toBe('text')
+    expect(lookOf({ filename: 'memo', contentType: 'audio/mpeg' })).toBe('audio')
+    expect(lookOf({ filename: 'clip', contentType: 'video/mp4' })).toBe('video')
+  })
+
+  it('goes by its name where the sender gave no type', () => {
+    expect(lookOf({ filename: 'Invoice.PDF', contentType: 'application/octet-stream' })).toBe('pdf')
+    expect(lookOf({ filename: 'notes.md', contentType: 'application/octet-stream' })).toBe('text')
+  })
+
+  it('leaves to the system what the window can’t show, or would run', () => {
+    expect(lookOf({ filename: 'Budget.xlsx', contentType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })).toBeUndefined()
+    expect(lookOf({ filename: 'photo.heic', contentType: 'image/heic' })).toBeUndefined()
+    expect(lookOf({ filename: 'page.html', contentType: 'text/html' })).toBeUndefined()
+    expect(lookOf({ filename: 'logo.svg', contentType: 'image/svg+xml' })).toBeUndefined()
   })
 })

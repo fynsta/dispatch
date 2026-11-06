@@ -44,7 +44,8 @@ export type Routes = {
   'POST /api/export': { body: ExportRequest; answer: Elsewhere; lines: ExportLine }
   // The request body is the file itself.
   'POST /api/import': { query: { account: string; folder: string; name: string }; answer: ImportedMail }
-  'GET /api/attachment': { query: MessageAt & { index: string }; answer: Elsewhere }
+  // `view` sends a PDF to be shown in the window rather than saved.
+  'GET /api/attachment': { query: MessageAt & { index: string; view?: '1' }; answer: Elsewhere }
   // `folder` is where they were saved, absent if the user cancelled.
   'POST /api/attachments/save': { body: { account: string; folder: string; uid: number }; answer: { folder?: string; files: string[] } }
   'POST /api/print': { body: Printable & { title?: string }; answer: {} }

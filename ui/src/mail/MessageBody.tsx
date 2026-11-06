@@ -77,7 +77,7 @@ export function MessageBody({
   translating,
   isOwn,
   onLoaded,
-  onQuickLook,
+  quickLook,
   thumbnails,
   onSaveAll,
   onOpenLink,
@@ -105,7 +105,7 @@ export function MessageBody({
   translating: Translating
   isOwn: (p: Person) => boolean
   onLoaded: Props['onLoaded']
-  onQuickLook: Props['onQuickLook']
+  quickLook: Props['quickLook']
   thumbnails: Props['thumbnails']
   onSaveAll: Props['onSaveAll']
   onOpenLink: Props['onOpenLink']
@@ -192,7 +192,7 @@ export function MessageBody({
       x,
       y,
       items: [
-        ...(onQuickLook ? [{ id: 'file-look', label: t('Quick Look'), group, keys: 'Space', run: () => onQuickLook(summary, a.index) }] : []),
+        ...(quickLook?.shows(a) ? [{ id: 'file-look', label: t('Quick Look'), group, keys: 'Space', run: () => quickLook.open(summary, a.index) }] : []),
         { id: 'file-save', label: t('Save…'), group, run: save },
         ...(onSaveAll && (message?.attachments.length ?? 0) > 1
           ? [{ id: 'file-save-all', label: t('Save all {n} attachments…', { n: message!.attachments.length }), group, keys: key('save-attachments'), run: () => onSaveAll(summary) }]
@@ -327,7 +327,7 @@ export function MessageBody({
           <span>{t('Your mail provider validated a brand mark for {domain}.', { domain: message.mark.domain })}</span>
         </Strip>
       )}
-      {message.attachments.length > 0 && <MessageFiles summary={summary} message={message} thumbnails={thumbnails} onQuickLook={onQuickLook} onSaveAll={onSaveAll} onMenu={fileMenu} />}
+      {message.attachments.length > 0 && <MessageFiles summary={summary} message={message} thumbnails={thumbnails} quickLook={quickLook} onSaveAll={onSaveAll} onMenu={fileMenu} />}
       <MessageInvite message={message} summary={summary} isOwn={isOwn} onShow={onShowInvite} onFound={onInvite} onRemove={onRemoveInvite} onAnswered={onAnsweredInvite} onOpenMail={onFindMail} version={calendarVersion} />
       {message.code && !summary.draft && <CodeCard code={message.code} />}
       {message.flights && !summary.draft && <FlightsCard message={message} summary={summary} version={calendarVersion ?? 0} onShowEvent={onShowEvent} onAddEvents={onAddEvents} onOpenMail={onFindMail} />}

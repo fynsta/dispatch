@@ -64,7 +64,7 @@ type Props = {
   onCopy: (address: string) => void
   /** An account granted extra access (such as a group's members); reloads the panel's data. */
   onAllowed?: () => void
-  onQuickLook?: (file: PersonFile) => void
+  quickLook?: { shows: (file: PersonFile) => boolean; open: (file: PersonFile) => void }
   /** Click on the picture or name, right-click, or …: opens the person menu at `at`. */
   onMenu?: (at: { x: number; y: number }) => void
   /** Hides the panel beside the mail. */
@@ -82,7 +82,7 @@ type Props = {
 }
 
 /** Panel beside the reader about the other person in the conversation and your history with them; see PERSON.md. */
-export function PersonPanel({ person, people, info, rows, accounts, isOwn, selected, over, always, onPerson, onWrite, onSearch, onOpen, onCopy, onQuickLook, onMenu, onClose, onAllowed, onWriteTo, onDone, onEdit, editor, children, after }: Props) {
+export function PersonPanel({ person, people, info, rows, accounts, isOwn, selected, over, always, onPerson, onWrite, onSearch, onOpen, onCopy, quickLook, onMenu, onClose, onAllowed, onWriteTo, onDone, onEdit, editor, children, after }: Props) {
   const key = useKey()
   const address = person.address?.toLowerCase() ?? ''
   const name = info?.name || displayName(person)
@@ -341,12 +341,12 @@ export function PersonPanel({ person, people, info, rows, accounts, isOwn, selec
                 <span className="title">
                   <FileName filename={file.name} className="person-file-name" />
                 </span>
-                {onQuickLook && (
+                {quickLook?.shows(file) && (
                   <button
                     className="icon small"
                     title={t('Quick Look  Space')}
                     aria-label={t('Quick Look {name}', { name: file.name })}
-                    onClick={(e) => (e.stopPropagation(), onQuickLook(file))}
+                    onClick={(e) => (e.stopPropagation(), quickLook.open(file))}
                   >
                     <Eye size={13} />
                   </button>

@@ -55,5 +55,23 @@ export function drawable(filename: string, content: Uint8Array) {
   return PAGED.some(([names, starts]) => names.test(extension) && starts(content.subarray(0, 4096)))
 }
 
+const PICTURES = /^image\/(jpeg|png|gif|webp|bmp)$/i
+
 /** Whether the window can draw the file as a picture (Chromium has no HEIC or TIFF). */
-export const isPicture = (contentType: string) => /^image\/(jpeg|png|gif|webp|bmp)$/i.test(contentType)
+export const isPicture = (contentType: string) => PICTURES.test(contentType)
+
+/** How the window shows a file itself, without saving it. */
+export type Look = 'picture' | 'pdf' | 'text' | 'audio' | 'video'
+
+/** What Chromium shows of each look, by type and by extension; never HTML or SVG, which could run. */
+const LOOKS: [Look, RegExp, RegExp][] = [
+  ['picture', PICTURES, /^(jpe?g|png|gif|webp|bmp)$/],
+  ['pdf', /^application\/pdf$/i, /^pdf$/],
+  ['text', /^(text\/(plain|csv|tab-separated-values|markdown)|application\/json)$/i, /^(txt|text|md|markdown|csv|tsv|log|json)$/],
+  ['audio', /^audio\/(mpeg|mp3|mp4|x-m4a|aac|wav|x-wav|ogg|webm|flac)$/i, /^(mp3|m4a|aac|wav|ogg|oga|flac)$/],
+  ['video', /^video\/(mp4|webm)$/i, /^(mp4|m4v|webm)$/],
+]
+
+/** How the window shows a file, by its type, or by its name where the type says nothing; undefined where it can't. */
+export const lookOf = ({ filename, contentType }: { filename: string; contentType: string }) =>
+  LOOKS.find(([, type]) => type.test(contentType.trim()))?.[0] ?? LOOKS.find(([, , names]) => names.test(extensionOf(filename)))?.[0]

@@ -6,6 +6,7 @@ import * as log from '../log.ts'
 import { backup } from '../mail/backup.ts'
 import * as mail from '../mail/mail.ts'
 import * as cache from '../mail/cache.ts'
+import { lookOf } from '../mail/filekinds.ts'
 import { fileName, mboxEntry, messagesIn } from '../mail/mailfiles.ts'
 import * as reach from '../reach.ts'
 import { saveFiles } from '../mail/save-files.ts'
@@ -150,7 +151,10 @@ export function filesRoutes(app: App, { broadcast, desktop, handed }: Context) {
 
   app.get('/api/attachment', async (req, res) => {
     const { attachment, name } = await attachmentAt(req.query)
-    inert(res).attachment(name).type(attachment.contentType).send(attachment.content)
+    inert(res).attachment(name).type(attachment.contentType)
+    // The window shows a PDF in a frame, which a download would leave empty.
+    if (req.query.view && lookOf({ filename: name, contentType: attachment.contentType }) === 'pdf') res.type('application/pdf').set('content-disposition', res.get('content-disposition')!.replace(/^attachment/, 'inline'))
+    res.send(attachment.content)
   })
 
   // Save all: writes every attachment of a message into the folder the app asks the user for, numbering clashing names
