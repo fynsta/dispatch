@@ -53,10 +53,16 @@ describe('threadsOf', () => {
   it('groups by the host thread ID where there is one', () => {
     const a = message({ threadId: 't1', messageId: '<a@x>' })
     const b = message({ threadId: 't1', messageId: '<b@x>' })
-    const c = message({ threadId: 't2', messageId: '<c@x>', parents: ['<a@x>'] })
+    const c = message({ threadId: 't2', messageId: '<c@x>' })
     const threads = threadsOf([a, b, c])
     expect(threads).toHaveLength(2)
     expect(threads.find((t) => t.messages.includes(a))?.messages).toEqual([a, b])
+  })
+
+  it('joins a reply Gmail put in a thread of its own because its subject changed', () => {
+    const sent = message({ threadId: 't1', messageId: '<a@x>', subject: 'Heizkosten Fragen' })
+    const reply = message({ threadId: 't2', messageId: '<b@x>', parents: ['<a@x>'], subject: 'AW: Heizkosten Fragen / PID65121' })
+    expect(threadsOf([sent, reply]).map((t) => t.messages)).toEqual([[sent, reply]])
   })
 
   it('keeps folders and accounts apart', () => {

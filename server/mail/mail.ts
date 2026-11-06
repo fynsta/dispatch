@@ -3,7 +3,7 @@ import { onForget, onSignedInAgain } from '../forget.ts'
 import * as log from '../log.ts'
 import * as reach from '../reach.ts'
 import * as scheduler from '../scheduler.ts'
-import { forGmail, criteria as toCriteria, scope } from './query.ts'
+import { anyOf, forGmail, criteria as toCriteria, scope } from './query.ts'
 import { t } from '../words.ts'
 import { SNOOZED, destinationFor, folderCache, folderFor, folders, graphMissing, knownFolders, noFolder, notMail, roleOf } from './folders.ts'
 import { about, clients, connection, disconnect, imap, inMailbox, logOut, opened, pack, withConnection, type MailAccount } from './imap.ts'
@@ -234,11 +234,15 @@ export async function conversationFolders(account: MailAccount, path: string) {
   return [...new Set([path, ...(await Promise.all([...others].map((role) => folderFor(account, role))))].filter((p) => p !== undefined))]
 }
 
-/** The messages of a conversation in `folder`, found by thread ID or by the Message-IDs `ids` that its messages have or answer. */
+/**
+ * The messages of a conversation in `folder`, found by thread ID and by the Message-IDs `ids` that its messages have or
+ * answer, as Gmail starts a new thread where a reply changes the subject.
+ */
 export function inConversation(account: MailAccount, folder: string, { threadId, ids = [] }: { threadId?: string | null; ids?: string[] }): Promise<Listed[]> | Listed[] {
   const byId = ids.slice(0, 40).flatMap((id): SearchObject[] => [{ header: { 'message-id': id } }, { header: { references: id } }, { header: { 'in-reply-to': id } }])
-  if (!threadId && !byId.length) return []
-  return findIn(account, folder, threadId ? { threadId } : { or: byId }).then((found) => found.messages)
+  const query = anyOf([...(threadId ? [{ threadId }] : []), ...byId])
+  if (!query) return []
+  return findIn(account, folder, query).then((found) => found.messages)
 }
 
 /** The messages in `folder` that came through a mailing list, by List-Id; the host's header search matches the ID among the header's words. */
@@ -435,7 +439,7 @@ export async function emptyFolder(account: MailAccount, path: string) {
 
 /**
  * Adds and removes Gmail labels (by folder path) on conversations without moving them: each conversation
- * ({ threadId, ids }) is found in All Mail by Gmail's thread ID or else its messages' Message-IDs, so every message of
+ * ({ threadId, ids }) is found in All Mail by Gmail's thread ID and its messages' Message-IDs, so every message of
  * it gets the label, as Gmail labels a conversation. Removing a label takes the conversation out of that label's folder.
  */
 export async function label(account: MailAccount, conversations: { threadId?: string | null; ids?: string[] }[], { add = [], remove = [] }: { add?: string[]; remove?: string[] }) {
@@ -449,7 +453,7 @@ export async function label(account: MailAccount, conversations: { threadId?: st
         const emailId = gmailIdOf(account, { messageId })
         return emailId ? { emailId } : { header: { 'message-id': messageId } }
       })
-      const query = threadId ? { threadId } : byId.length > 1 ? { or: byId } : byId[0]
+      const query = anyOf([...(threadId ? [{ threadId }] : []), ...byId])
       if (query) uids.push(...((await client.search(query, { uid: true })) || []))
     }
     if (!uids.length) return

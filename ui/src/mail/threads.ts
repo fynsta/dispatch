@@ -16,8 +16,8 @@ export type Thread = {
 }
 
 /**
- * Groups messages into conversations, newest first: by the provider's thread ID when it has one (Gmail does),
- * otherwise by the Message-IDs named in References and In-Reply-To.
+ * Groups messages into conversations, newest first: by the provider's thread ID (Gmail's) and by the Message-IDs named
+ * in References and In-Reply-To, since Gmail starts a new thread when a reply changes the subject.
  */
 export function threadsOf(messages: Summary[]): Thread[] {
   const root = new Map<string, string>()
@@ -35,7 +35,7 @@ export function threadsOf(messages: Summary[]): Thread[] {
   for (const m of messages) {
     const scope = `${m.accountId}:${m.folder}`
     if (m.threadId) join(m.id, `${scope}:thread:${m.threadId}`)
-    else for (const id of [m.messageId, ...m.parents]) if (id) join(m.id, `${scope}:${id}`)
+    for (const id of [m.messageId, ...m.parents]) if (id) join(m.id, `${scope}:${id}`)
   }
   const groups = Map.groupBy(messages, (m) => find(m.id))
   return [...groups.values()]

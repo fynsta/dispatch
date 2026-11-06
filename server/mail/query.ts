@@ -169,10 +169,12 @@ export function serversOnly(text: string, { labels = false } = {}) {
   })
 }
 
+/** A search for messages any of `list` finds; undefined for an empty list. */
+export const anyOf = (list: SearchObject[]): SearchObject => (list.length > 1 ? { or: list } : list[0])
+
 /** One term as an ImapFlow search query, or null if it isn't a recognized term (it is then searched as text). `own` is what `me` means. */
 function criterion({ key, value }: Token, now: Date, own: string[] = []): SearchObject | null {
   if (!value) return null
-  const anyOf = (list: SearchObject[]) => (list.length > 1 ? { or: list } : list[0])
   const whom: (field: 'from' | 'to' | 'cc' | 'bcc') => SearchObject = (field): SearchObject => (isMe(value) && own.length ? anyOf(own.map((address) => ({ [field]: address }))) : { [field]: value })
   switch (key) {
     case null:

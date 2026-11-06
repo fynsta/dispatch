@@ -117,39 +117,36 @@ function homeIn({ queries, homes, own = [] }: Split, now = new Date()): Conditio
 }
 
 /**
- * The messages of a conversation in `folders`, oldest first: those with the host's `threadId`, otherwise those that
- * have or answer one of the Message-IDs `ids`, followed transitively through replies to replies. A message in several
- * folders appears once, from the first.
+ * The messages of a conversation in `folders`, oldest first: those with the host's `threadId` and those that have or
+ * answer one of the Message-IDs `ids`, followed transitively through replies to replies and the threads they are in, as
+ * Gmail splits a thread where a reply changes the subject. A message in several folders appears once, from the first.
  */
 export function conversation(accountId: string, folders: string[], { threadId, ids = [] }: { threadId?: string | null; ids?: string[] }) {
   const db = database()
   if (!db) return []
   const inFolders = `folder IN (${folders.map(() => '?').join(', ')})`
-  let rows: MessageRow[]
-  if (threadId) {
-    rows = (db.prepare(`SELECT * FROM messages WHERE account = ? AND thread_id = ? AND ${inFolders}`).all(accountId, threadId, ...folders) as MessageRow[])
-  } else {
-    const found: Map<number, MessageRow> = new Map()
-    const known = new Set(ids)
-    let frontier = [...known]
-    for (let round = 0; frontier.length && round < 10 && found.size < 500; round++) {
-      const list = frontier.map(() => '?').join(', ')
-      const more = (db
-          .prepare(
-            `SELECT rowid, * FROM messages WHERE account = ? AND ${inFolders}
-             AND (message_id IN (${list}) OR rowid IN (SELECT message FROM refs WHERE account = ? AND ref IN (${list})))`,
-          )
-          .all(accountId, ...folders, ...frontier, accountId, ...frontier) as (MessageRow & { rowid: number })[])
-      frontier = []
-      for (const row of more) {
-        if (found.has(row.rowid)) continue
-        found.set(row.rowid, row)
-        for (const id of [row.message_id, ...JSON.parse(row.parents)]) if (id && !known.has(id)) (known.add(id), frontier.push(id))
-      }
+  const found: Map<number, MessageRow> = new Map()
+  const known = new Set(ids)
+  const threads = new Set(threadId ? [threadId] : [])
+  let [frontier, newThreads] = [[...known], [...threads]]
+  for (let round = 0; (frontier.length || newThreads.length) && round < 10 && found.size < 500; round++) {
+    const marks = (list: string[]) => list.map(() => '?').join(', ')
+    const more = (db
+        .prepare(
+          `SELECT rowid, * FROM messages WHERE account = ? AND ${inFolders}
+           AND (thread_id IN (${marks(newThreads)}) OR message_id IN (${marks(frontier)})
+             OR rowid IN (SELECT message FROM refs WHERE account = ? AND ref IN (${marks(frontier)})))`,
+        )
+        .all(accountId, ...folders, ...newThreads, ...frontier, accountId, ...frontier) as (MessageRow & { rowid: number })[])
+    ;[frontier, newThreads] = [[], []]
+    for (const row of more) {
+      if (found.has(row.rowid)) continue
+      found.set(row.rowid, row)
+      for (const id of [row.message_id, ...JSON.parse(row.parents)]) if (id && !known.has(id)) (known.add(id), frontier.push(id))
+      if (row.thread_id && !threads.has(row.thread_id)) (threads.add(row.thread_id), newThreads.push(row.thread_id))
     }
-    rows = [...found.values()]
   }
-  return withWoke(accountId, once(rows.map(summary), folders)).sort((a, b) => a.date.localeCompare(b.date) || a.uid - b.uid)
+  return withWoke(accountId, once([...found.values()].map(summary), folders)).sort((a, b) => a.date.localeCompare(b.date) || a.uid - b.uid)
 }
 
 /** Deduplicates messages across folders, keeping the copy from the folder listed first in `folders`. */

@@ -635,7 +635,7 @@ export function label(accountId: string, conversations: { threadId?: string | nu
   const drop = db.prepare('DELETE FROM messages WHERE rowid = ?')
   inTransaction(() => {
     for (const { threadId = null, ids = [] } of conversations) {
-      for (const row of (rows.all(accountId, threadId, JSON.stringify(threadId ? [] : ids)) as (Pick<MessageRow, 'folder' | 'labels'> & { rowid: number })[])) {
+      for (const row of (rows.all(accountId, threadId, JSON.stringify(ids)) as (Pick<MessageRow, 'folder' | 'labels'> & { rowid: number })[])) {
         if (remove.includes(row.folder)) {
           drop.run(row.rowid)
           continue

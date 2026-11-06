@@ -516,6 +516,17 @@ describe('conversations in the copy', () => {
     cache.put('a', 'All', [record({ uid: 20, threadId: 'T1', subject: 'One' }), record({ uid: 21, threadId: 'T1', subject: 'Two' }), record({ uid: 22, threadId: 'T2' })])
     expect(subjects(cache.conversation('a', ['All'], { threadId: 'T1' }))).toEqual(['One', 'Two'])
   })
+
+  it('joins the threads Gmail split where a reply changed the subject, from either end', () => {
+    cache.put('a', 'All', [
+      record({ uid: 30, threadId: 'T1', messageId: '<q@x>', subject: 'Fragen', date: '2026-11-06T13:09:00.000Z' }),
+      record({ uid: 31, threadId: 'T2', messageId: '<a@x>', parents: ['<q@x>'], subject: 'AW: Fragen / PID65121', date: '2026-11-06T13:25:00.000Z' }),
+      record({ uid: 32, threadId: 'T2', messageId: '<b@x>', subject: 'AW: Fragen / PID65121', date: '2026-11-06T14:00:00.000Z' }),
+    ])
+    const uids = (of: { threadId: string; ids: string[] }) => cache.conversation('a', ['All'], of).map((m) => m.uid)
+    expect(uids({ threadId: 'T1', ids: ['<q@x>'] })).toEqual([30, 31, 32])
+    expect(uids({ threadId: 'T2', ids: ['<a@x>', '<b@x>'] })).toEqual([30, 31, 32])
+  })
 })
 
 describe('search in the copy', () => {

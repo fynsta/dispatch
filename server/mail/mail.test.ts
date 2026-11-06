@@ -269,7 +269,20 @@ describe('conversation', () => {
       ['[Gmail]/All Mail', '<a@x>'],
       ['INBOX', '<b@x>'],
     ])
-    expect(gmail.called('search').every((c) => c.args[0].threadId === 'T')).toBe(true)
+    expect(gmail.called('search').every((c) => c.args[0].or.some((one) => one.threadId === 'T'))).toBe(true)
+  })
+
+  it('joins the mail a Gmail reply answers, which Gmail put in another thread as the reply changed the subject', async () => {
+    gmail.add('INBOX', { messageId: '<b@x>', threadId: 'U', inReplyTo: '<a@x>', references: '<a@x>', date: day(2) })
+    gmail.add('[Gmail]/All Mail', [
+      { messageId: '<a@x>', threadId: 'T', date: day(1) },
+      { messageId: '<b@x>', threadId: 'U', inReplyTo: '<a@x>', references: '<a@x>', date: day(2) },
+    ])
+    const found = await mail.conversation(gmailAccount(), 'INBOX', { threadId: 'U', ids: ['<b@x>', '<a@x>'] })
+    expect(found.map((m) => [m.folder, m.messageId])).toEqual([
+      ['[Gmail]/All Mail', '<a@x>'],
+      ['INBOX', '<b@x>'],
+    ])
   })
 
   it('knows a Gmail draft in All Mail by its label, as Gmail gives it no \\Draft flag there', async () => {
