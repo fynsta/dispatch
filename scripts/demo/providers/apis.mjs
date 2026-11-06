@@ -474,10 +474,10 @@ export function providers({ groups = {}, shared = [], outlookMail, accounts, con
     if (path === 'me/contacts' && init?.method === 'POST') {
       if (!has(email, [GRAPH_WRITE_CONTACTS])) return answer({ error: { code: 'ErrorAccessDenied', message: 'Access is denied. Check credentials and try again.' } }, 403)
       const body = JSON.parse(init.body)
-      const contact = { name: body.displayName ?? '', email: body.emailAddresses[0].address, organization: body.companyName ?? '' }
+      const contact = { id: `AAMk-${randomUUID().slice(0, 8)}`, name: body.displayName ?? '', email: body.emailAddresses[0].address, organization: body.companyName ?? '' }
       book.get(email).saved.push(contact)
       created.push({ account: email, provider: 'microsoft', ...contact })
-      return answer({ id: `contact-${created.length}`, ...body }, 201)
+      return answer({ ...body, id: contact.id }, 201)
     }
     // An Outlook contact as Graph gives it, named once for good: `fields` are Graph's own besides, mobilePhone and so on.
     const outlookPerson = (c) => ({ id: (c.id ??= `AAMk-${randomUUID().slice(0, 8)}`), displayName: c.name, emailAddresses: [c.email, ...(c.emails ?? [])].filter(Boolean).map((address) => ({ address, name: c.name })), companyName: c.organization || null, jobTitle: c.title || null, ...c.fields })

@@ -227,8 +227,8 @@
   font-weight: 600;
 }
 
-/* Someone not among your contacts, with Save and Add to contact…; the buttons go below the sentence when the panel is narrow. */
-.person-unsaved {
+/* A card offering something to do with the person (save them, keep a copy); the buttons go below the sentence when the panel is narrow. */
+.person-offer {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -240,16 +240,17 @@
   color: var(--muted);
 }
 
-.person-unsaved > span {
+.person-offer > span {
   flex: 1 1 14em;
 }
 
-.person-unsaved-actions {
+.person-offer-actions {
   display: flex;
+  flex-wrap: wrap;
   gap: var(--s2);
 }
 
-.person-unsaved button,
+.person-offer button,
 .people-picked-actions button,
 .contact-edit-buttons button {
   display: inline-flex;
@@ -264,7 +265,7 @@
   white-space: nowrap;
 }
 
-.person-unsaved button:hover,
+.person-offer button:hover,
 .people-picked-actions button:hover,
 .contact-edit-buttons button:hover {
   border-color: var(--accent);

@@ -142,9 +142,9 @@ const contactsApi = (account: Account, path: string, call: Call = {}) =>
   askGraph(account, `me/contacts${path}`, { ...call, scope: CONTACTS_WRITE_SCOPE, refused, forbidden: (said) => needsAccess('microsoft', said ?? NO_MICROSOFT, 'save-contacts') })
 
 /** Graph `POST /me/contacts`. Outlook displays given name and surname, so the name is split too. */
-async function save(account: Account, { address, name, organization }: { address: string; name: string; organization: string }) {
+async function save(account: Account, { address, name, organization }: { address: string; name: string; organization: string }): Promise<string> {
   const { given, family } = nameParts(name)
-  await contactsApi(account, '', {
+  const made = await contactsApi(account, '', {
     method: 'POST',
     body: {
       ...(name && { displayName: name, givenName: given, ...(family && { surname: family }) }),
@@ -152,6 +152,7 @@ async function save(account: Account, { address, name, organization }: { address
       ...(organization && { companyName: organization }),
     },
   })
+  return made.id
 }
 
 /** The id of the Outlook contact with `address`, or undefined. */

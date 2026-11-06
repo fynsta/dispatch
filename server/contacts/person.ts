@@ -8,6 +8,7 @@ import { isFreeMail, isRobot, takesNoReplies } from '../mail/addresses.ts'
 import { search as searchEvents } from '../calendar/reading.ts'
 import { nameOf } from './save-contact.ts'
 import { linkedWith } from './links.ts'
+import { copyPlaces } from './copies.ts'
 import { recordId } from './duplicates.ts'
 import { marked } from './no-answer.ts'
 import { whereabouts } from './zones.ts'
@@ -112,6 +113,8 @@ export async function personOf(address: string) {
   // An address many people send through (GitHub's, say) has no name of its own; each message's name is shown instead.
   // A Google other contact gathered under it is just as mixed.
   const relay = many(fromThem.map((m) => m.from.name))
+  const bulk = fromThem.length > 0 && fromThem.every((m) => m.bulk)
+  const mailIn = [...new Set<string>(messages.map((m) => m.accountId))]
   return {
     address,
     // A saved contact keeps its saved name.
@@ -131,10 +134,12 @@ export async function personOf(address: string) {
     savedIn: contact?.place ? nameOf(contact.place) || null : null,
     // Names of the places holding linked copies (links.ts).
     syncedWith: contact?.place ? linkedWith(recordId(contact.place)).map(nameOf).filter(Boolean) : [],
+    mailIn,
+    copyTo: saved && !relay && !bulk && !group ? await copyPlaces(address, [...theirs], mailIn).catch(() => []) : [],
     details: contact?.details ?? null,
     domain: workDomain(address),
     // Only mailing-list or automated mail: nothing to act on between you.
-    bulk: fromThem.length > 0 && fromThem.every((m) => m.bulk),
+    bulk,
     count: messages.length,
     since: messages.at(-1)?.date ?? null,
     fromThem: { count: fromThem.length, last: fromThem[0]?.date ?? null },

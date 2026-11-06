@@ -161,9 +161,9 @@ function sheetOverlays(scope: AppOverlaysScope) {
       {overlay?.name === 'save-contact' && (
         <SaveContactAccess
           account={overlay.account}
-          name={overlay.person.name || overlay.person.address!}
+          title={overlay.title}
           error={overlay.error}
-          onAllowed={() => (setOverlay(null), people.saveToContacts(overlay.person, overlay.account, overlay.organization))}
+          onAllowed={() => (setOverlay(null), overlay.retry())}
           onClose={() => setOverlay(null)}
         />
       )}

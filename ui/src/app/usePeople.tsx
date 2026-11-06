@@ -6,6 +6,7 @@ import {
   FEEDS,
   formatPerson,
   itemOf,
+  type Account,
   type AddressBook,
   type ContactGroup,
   type Cursor,
@@ -263,6 +264,12 @@ export function usePeople({
         : { id: 'person-vip', ...says(t('Make a VIP'), named('Make {name} a VIP', { name })), group, run: () => setVip(address, name, true) },
       ...(savable(address).length ? [{ id: 'person-save', ...says(t('Save to contacts'), named('Save {name} to contacts', { name })), group, run: () => chooseWhereToSave(person) }] : []),
       ...(people[address]?.savedIn ? [{ id: 'person-edit', ...says(t('Edit contact'), named('Edit {name}', { name })), group, keys: inContacts ? 'E' : undefined, run: () => editPerson(address) }] : []),
+      ...copyAccounts(address).map((a) => ({
+        id: `person-copy ${a.id}`,
+        ...says(t('Keep a copy in {account}', { account: accountName(a) }), named('Keep a copy of {name} in {account}', { name, account: accountName(a) })),
+        group,
+        run: () => void keepCopy(address, name, a),
+      })),
       ...(people[address]?.syncedWith.length ? [{ id: 'person-unlink', ...says(t('Stop syncing'), named('Stop syncing {name}', { name })), group, run: () => void stopSyncing(address, name) }] : []),
       ...(canAddToContact(address)
         ? [{ id: 'person-add-to', ...says(t('Add to contact…'), named('Add {name} to a contact…', { name })), group, run: () => addToContact({ name, address }) }]
@@ -403,7 +410,7 @@ export function usePeople({
     } catch (e) {
       const error = e as Error & { access?: string }
       if (!error.access || !('email' in place)) throw error
-      return setOverlay({ name: 'save-contact', account: place, person: { name, address }, organization, error: error.message })
+      return askAccess(place, t('Save {name} to contacts', { name: name || address }), error, () => saveToContacts({ name, address }, place, organization))
     }
     setOverlay(null)
     saved(place, { name, address, organization }, true)
@@ -417,9 +424,12 @@ export function usePeople({
     notify('email' in place ? t('Saved {name} to {account}’s contacts', { name: shown, account: accountName(place) }) : t('Saved {name} to {book}', { name: shown, book: place.name }))
   }
 
-  /** Saves someone, first asking where when there is more than one place. */
+  /** Saves someone, first asking where when there is more than one place; the accounts their mail is in come first. */
   function chooseWhereToSave(person: Person) {
-    const among = savable(person.address!.toLowerCase())
+    const address = person.address!.toLowerCase()
+    const mailIn = people[address]?.mailIn ?? []
+    const rank = (place: ContactPlace) => ('email' in place && mailIn.includes(place.id) ? mailIn.indexOf(place.id) : mailIn.length)
+    const among = savable(address).toSorted((a, b) => rank(a) - rank(b))
     if (among.length === 1) return saveToContacts(person, among[0])
     setOverlay({
       name: 'palette',
@@ -445,10 +455,39 @@ export function usePeople({
       if (address === shownAddress && personVisible) setEditing(address)
     } catch (e) {
       const error = e as Error & { access?: string }
-      if (error.access && 'email' in place) setOverlay({ name: 'save-contact', account: place, person: { name, address }, organization, error: error.message })
+      if (error.access && 'email' in place) askAccess(place, t('Save {name} to contacts', { name }), error, () => saveToContacts(person, place, organization))
       else notify(error.message)
     }
   }
+
+  /** Asks the account to allow writing its contacts, then does `retry`. */
+  const askAccess = (account: Account, title: string, error: Error, retry: () => void) => setOverlay({ name: 'save-contact', account, title, error: error.message, retry })
+
+  /** Keeps a copy of someone's saved contact in an account their mail comes to, kept in sync with it. */
+  async function keepCopy(address: string, name: string, account: Account) {
+    try {
+      await call('POST /api/contacts/copy', { address, accountId: account.id })
+      notify(t('Saved a copy of {name} to {account}’s contacts', { name, account: accountName(account) }))
+      setAskedAgain((n) => n + 1)
+    } catch (e) {
+      const error = e as Error & { access?: string }
+      if (error.access) askAccess(account, t('Keep a copy of {name} in {account}', { name, account: accountName(account) }), error, () => void keepCopy(address, name, account))
+      else notify(error.message)
+    }
+  }
+
+  /** Stops offering copies of someone's contact to the accounts. */
+  async function keepApart(address: string, accountIds: string[]) {
+    try {
+      await call('POST /api/contacts/keep-apart', { address, accountIds })
+      setAskedAgain((n) => n + 1)
+    } catch (e) {
+      notify((e as Error).message)
+    }
+  }
+
+  /** The accounts offered a copy of someone's saved contact (`copyTo`). */
+  const copyAccounts = (address: string) => (people[address]?.copyTo ?? []).flatMap((id) => (accounts ?? []).filter((a) => a.id === id))
 
   const refreshBlocked = () => refreshSettings('blocked')
 
@@ -747,6 +786,10 @@ export function usePeople({
     canSave: (address: string) => savable(address.toLowerCase()).length > 0,
     saveShown: () => shownPerson && chooseWhereToSave(shownPerson),
     canAddToContact: (address: string) => canAddToContact(address.toLowerCase()),
+    /** The accounts the shown contact could be copied to, and what Keep a copy and Keep apart do there. */
+    copyShownTo: shownAddress ? copyAccounts(shownAddress) : [],
+    copyShown: (account: Account) => personInfo && keepCopy(personInfo.address, personInfo.name || personInfo.address, account),
+    keepShownApart: () => personInfo && keepApart(personInfo.address, personInfo.copyTo),
     addShownToContact: () => shownPerson && addToContact(shownPerson),
     editing: editing && editing === shownAddress ? editing : null,
     editPerson,

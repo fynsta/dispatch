@@ -1,11 +1,15 @@
-import { Bookmark, Hash, Plus, RefreshCw, UserPlus } from 'lucide-react'
-import type { CSSProperties } from 'react'
+import { Bookmark, Copy, Hash, Plus, RefreshCw, UserPlus } from 'lucide-react'
+import type { CSSProperties, ReactNode } from 'react'
 import { msOf, whenOf, type Occurrence } from '../calendar/calendar'
-import type { CalendarInfo, ContactGroup, PersonInfo } from '../api'
+import { accountName, type Account, type CalendarInfo, type ContactGroup, type PersonInfo } from '../api'
 import { listed, locale, t } from '../i18n'
 
-/** What People's panel adds above the conversations compared with the reader's person panel: meetings (upcoming and past) and, if the person is unsaved, a card to save them or add their address to a contact. */
-export function PersonInPeople({ info, calendars, onEvent, onSave, onAddToContact }: {
+/**
+ * What People's panel adds above the conversations compared with the reader's person panel: meetings (upcoming and
+ * past); if the person is unsaved, a card to save them or add their address to a contact; if saved, a card offering a
+ * copy in the accounts their mail comes to that have no contact for them.
+ */
+export function PersonInPeople({ info, calendars, onEvent, onSave, onAddToContact, copyTo, onCopy, onKeepApart }: {
   info: PersonInfo
   calendars: CalendarInfo[]
   onEvent: (event: Occurrence) => void
@@ -13,6 +17,11 @@ export function PersonInPeople({ info, calendars, onEvent, onSave, onAddToContac
   onSave?: () => void
   /** Add to contact…; set only when the address is no contact's and there are contacts. */
   onAddToContact?: () => void
+  /** The accounts offered a copy of their contact. */
+  copyTo: Account[]
+  onCopy: (account: Account) => void
+  /** Turns down the copies offered, for good. */
+  onKeepApart: () => void
 }) {
   const first = info.name.split(/\s+/)[0] || info.address
   const colorOf = (id: string) => calendars.find((c) => c.id === id)?.color ?? 'var(--accent)'
@@ -41,23 +50,46 @@ export function PersonInPeople({ info, calendars, onEvent, onSave, onAddToContac
         </section>
       )}
       {!info.savedIn && !info.saved && (onSave || onAddToContact) && (
-        <div className="person-unsaved">
-          <span>{t('{name} isn’t among your contacts.', { name: first })}</span>
-          <div className="person-unsaved-actions">
-            {onSave && (
-              <button onClick={onSave}>
-                <Bookmark size={14} /> {t('Save')}
-              </button>
-            )}
-            {onAddToContact && (
-              <button onClick={onAddToContact}>
-                <UserPlus size={14} /> {t('Add to contact…')}
-              </button>
-            )}
-          </div>
-        </div>
+        <Offer text={t('{name} isn’t among your contacts.', { name: first })}>
+          {onSave && (
+            <button onClick={onSave}>
+              <Bookmark size={14} /> {t('Save')}
+            </button>
+          )}
+          {onAddToContact && (
+            <button onClick={onAddToContact}>
+              <UserPlus size={14} /> {t('Add to contact…')}
+            </button>
+          )}
+        </Offer>
+      )}
+      {info.savedIn && copyTo.length > 0 && (
+        <Offer
+          text={
+            copyTo.length === 1
+              ? t('{account} gets mail with {name} but has no contact for them.', { account: accountName(copyTo[0]), name: first })
+              : t('{accounts} get mail with {name} but have no contact for them.', { accounts: listed(copyTo.map(accountName)), name: first })
+          }
+        >
+          {copyTo.map((account) => (
+            <button key={account.id} onClick={() => onCopy(account)}>
+              <Copy size={14} /> {copyTo.length === 1 ? t('Keep a copy') : t('Keep in {account}', { account: accountName(account) })}
+            </button>
+          ))}
+          <button onClick={onKeepApart}>{t('Keep apart')}</button>
+        </Offer>
       )}
     </>
+  )
+}
+
+/** A card offering something to do with the person: a sentence, and buttons below it when the panel is narrow. */
+function Offer({ text, children }: { text: string; children: ReactNode }) {
+  return (
+    <div className="person-offer">
+      <span>{text}</span>
+      <div className="person-offer-actions">{children}</div>
+    </div>
   )
 }
 

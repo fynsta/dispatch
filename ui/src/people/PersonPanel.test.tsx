@@ -39,6 +39,8 @@ const annaInfo: PersonInfo = {
   saved: true,
   savedIn: 'me@gmail.com',
   syncedWith: [],
+  mailIn: [],
+  copyTo: [],
   details: null,
   domain: 'example.com',
   bulk: false,

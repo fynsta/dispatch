@@ -35,7 +35,7 @@ export type Overlay =
   | { name: 'subscribe-calendar' }
   | { name: 'booking-link' }
   | { name: 'ask' }
-  | { name: 'save-contact'; account: Account; person: Person; organization?: string; error: string }
+  | { name: 'save-contact'; account: Account; title: string; error: string; retry: () => void }
   | { name: 'new-contact'; start: string }
   | { name: 'duplicates' }
   | null

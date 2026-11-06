@@ -776,6 +776,8 @@ export const GERMAN = {
   'Could not change {name} in {place}: {error}': '{name} konnte in {place} nicht geändert werden: {error}',
   'Could not merge {name} in {place}: {error}': '{name} konnte in {place} nicht zusammengeführt werden: {error}',
   'Could not keep {name} in sync in {place}: {error}': '{name} konnte in {place} nicht abgeglichen werden: {error}',
+  'Could not keep a copy of {name} in {place}: {error}': '{name} konnte nicht in {place} kopiert werden: {error}',
+  '{place} has {name} already.': '{place} hat {name} schon.',
   'Pick the contacts to merge.': 'Wähle die Kontakte, die zusammengeführt werden sollen.',
   'These contacts have changed since; look at the duplicates again.': 'Diese Kontakte haben sich inzwischen geändert; sieh dir die Duplikate noch einmal an.',
   'That merge is done already.': 'Diese Zusammenführung ist schon erledigt.',

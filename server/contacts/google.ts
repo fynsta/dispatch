@@ -121,9 +121,9 @@ async function mayWrite(account: Account) {
   if (!(await hasScope(account, GOOGLE_CONTACTS_WRITE_SCOPE))) throw refused()
 }
 
-/** People API `people:createContact`. */
-async function save(account: Account, { address, name, organization }: { address: string; name: string; organization: string }) {
-  await peopleApi(account, 'people:createContact?personFields=names,emailAddresses,organizations', {
+/** People API `people:createContact`; returns the new contact's resource name. */
+async function save(account: Account, { address, name, organization }: { address: string; name: string; organization: string }): Promise<string> {
+  const made = await peopleApi(account, 'people:createContact?personFields=names,emailAddresses,organizations', {
     method: 'POST',
     body: {
       ...(name && { names: [{ unstructuredName: name }] }),
@@ -131,6 +131,7 @@ async function save(account: Account, { address, name, organization }: { address
       ...(organization && { organizations: [{ name: organization }] }),
     },
   })
+  return made.resourceName
 }
 
 /** People API `people:updateContact`. Existing addresses keep their type, the organisation keeps its department, and unchanged phones, postal addresses and websites keep Google's form. */

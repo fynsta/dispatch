@@ -43,6 +43,8 @@ const info = (c: Correspondent): PersonInfo => ({
   saved: c.saved,
   savedIn: null,
   syncedWith: [],
+  mailIn: [],
+  copyTo: [],
   details: null,
   domain: c.domain,
   bulk: false,
@@ -410,7 +412,7 @@ describe('saving someone to contacts', () => {
     server.on('POST contacts/save', () => ({ saved: true }))
     await openContacts()
     await waitFor(() => expect(shown()).toBe('Anna Schmidt'))
-    const card = await waitFor(() => panel()!.querySelector<HTMLElement>('.person-unsaved')!)
+    const card = await waitFor(() => panel()!.querySelector<HTMLElement>('.person-offer')!)
     fireEvent.click(within(card).getByRole('button', { name: 'Save' }))
     const name = await screen.findByRole('textbox', { name: 'Name' })
     expect(server.requests('POST contacts/save')[0].body).toMatchObject({ accountId: 'a3', address: 'anna@acme.example' })
@@ -423,13 +425,47 @@ describe('saving someone to contacts', () => {
     const server = await start({}, [work], (s) => s.on('PATCH contacts', () => ({ changed: true })))
     await openContacts()
     await waitFor(() => expect(shown()).toBe('Anna Schmidt'))
-    const card = await waitFor(() => panel()!.querySelector<HTMLElement>('.person-unsaved')!)
+    const card = await waitFor(() => panel()!.querySelector<HTMLElement>('.person-offer')!)
     fireEvent.click(within(card).getByRole('button', { name: 'Add to contact…' }))
     expect(screen.getByPlaceholderText('Add anna@acme.example to…')).toBeTruthy()
     expect([...document.querySelectorAll('.palette-item')].map((i) => i.textContent)).toEqual([expect.stringContaining('Zoë Quiet')])
     fireEvent.click(document.querySelector('.palette-item')!)
     await waitFor(() => expect(server.requests('PATCH contacts')[0]?.body).toMatchObject({ address: 'zoe@quiet.example', addresses: ['zoe@quiet.example', 'anna@acme.example'] }))
     expect(server.requests('POST contacts/save')).toEqual([])
+  })
+
+  it('lists the accounts their mail comes to first', async () => {
+    const server = await start({}, [me, work, home], (s) => s.on('GET person', ({ params }) => ({ ...info(people.find((c) => c.address === params.get('address'))!), mailIn: ['a2'] })))
+    await openContacts()
+    await waitFor(() => expect(shown()).toBe('Anna Schmidt'))
+    const card = await waitFor(() => panel()!.querySelector<HTMLElement>('.person-offer')!)
+    fireEvent.click(within(card).getByRole('button', { name: 'Save' }))
+    expect([...document.querySelectorAll('.palette-item')].map((i) => i.textContent)[0]).toContain('me@outlook.com')
+    expect(server.requests('POST contacts/save')).toEqual([])
+  })
+
+  it('offers a copy in the accounts their mail comes to that have no contact for them, and stops when kept apart', async () => {
+    let copyTo = ['a3', 'a2']
+    const server = await start({}, [me, work, home], (s) => {
+      s.on('GET person', ({ params }) => ({ ...info(people.find((c) => c.address === params.get('address'))!), savedIn: 'me@gmail.com', mailIn: ['a1', 'a3', 'a2'], copyTo }))
+      s.on('POST contacts/copy', () => ((copyTo = ['a2']), {}))
+      s.on('POST contacts/keep-apart', () => ((copyTo = []), {}))
+    })
+    await openContacts()
+    await waitFor(() => expect(shown()).toBe('Anna Schmidt'))
+    const card = await waitFor(() => panel()!.querySelector<HTMLElement>('.person-offer')!)
+    expect(card.querySelector('span')!.textContent).toBe('me@work.example and me@outlook.com get mail with Anna but have no contact for them.')
+    fireEvent.click(within(card).getByRole('button', { name: 'Keep in me@work.example' }))
+    await waitFor(() => expect(server.requests('POST contacts/copy')[0]?.body).toEqual({ address: 'anna@acme.example', accountId: 'a3' }))
+    expect(await screen.findByText('Saved a copy of Anna Schmidt to me@work.example’s contacts')).toBeTruthy()
+    // One left: the panel asks again and offers it alone.
+    await waitFor(() => expect(panel()!.querySelector('.person-offer span')?.textContent).toBe('me@outlook.com gets mail with Anna but has no contact for them.'))
+    press('.')
+    expect(menu()).toContain('Keep a copy in me@outlook.com')
+    fireEvent.keyDown(document.querySelector('.context-menu')!, { key: 'Escape' })
+    fireEvent.click(within(panel()!.querySelector<HTMLElement>('.person-offer')!).getByRole('button', { name: 'Keep apart' }))
+    await waitFor(() => expect(server.requests('POST contacts/keep-apart')[0]?.body).toEqual({ address: 'anna@acme.example', accountIds: ['a2'] }))
+    await waitFor(() => expect(panel()!.querySelector('.person-offer')).toBeNull())
   })
 
   it('asks the account for the permission where it lacks it', async () => {

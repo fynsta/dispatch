@@ -73,6 +73,10 @@ export type PersonInfo = {
   savedIn: string | null
   /** The accounts' addresses or address books' names holding copies kept in sync with that contact; Stop syncing ends it. */
   syncedWith: string[]
+  /** IDs of the accounts mail with them is in, most recent first. */
+  mailIn: string[]
+  /** IDs of the accounts among `mailIn` offered a copy of their saved contact: those that have contacts but none for them. */
+  copyTo: string[]
   /** Everything else in their saved contact (phone numbers, postal addresses, birthday, websites, note); null if unsaved. */
   details: ContactDetails | null
   /** Their address's domain, unless it is free mail. */
@@ -163,6 +167,10 @@ export type Routes = {
   'POST /api/contacts/merge/undo': { body: { id: string }; answer: { undone: true } }
   // Stops syncing the saved contact with `address` to its copies in other accounts; each copy stays as it is.
   'POST /api/contacts/unlink': { body: { address: string }; answer: {} }
+  // Keeps a copy of the saved contact with `address` in the account, in sync with it.
+  'POST /api/contacts/copy': { body: { address: string; accountId: string }; answer: {} }
+  // Stops offering copies of the contact with `address` to `accountIds`.
+  'POST /api/contacts/keep-apart': { body: { address: string; accountIds: string[] }; answer: {} }
   'GET /api/address-books': { answer: AddressBook[] }
   'GET /api/account-contacts': { answer: AccountContacts[] }
   'POST /api/account-contacts/:id/refresh': { answer: AccountContacts }

@@ -11,6 +11,7 @@ import * as pictures from '../contacts/pictures.ts'
 import { editContact, saveContact } from '../contacts/save-contact.ts'
 import { differentPeople, duplicates, mergeContacts, stopSyncing, undoMerge } from '../contacts/merge.ts'
 import { syncLinks } from '../contacts/links.ts'
+import { keepApart, keepCopy } from '../contacts/copies.ts'
 import { t } from '../words.ts'
 import { perAccount } from '../accounts/peraccount.ts'
 import type { App } from '../api/people.js'
@@ -108,6 +109,8 @@ export function peopleRoutes(app: App, { broadcast }: Context) {
   app.post('/api/contacts/duplicates/apart', (req, res) => (differentPeople(String(req.body.id ?? '')), res.json({})))
   app.post('/api/contacts/merge', async (req, res) => res.json(await mergeContacts(String(req.body.keep ?? ''), [req.body.merge].flat().map(String))))
   app.post('/api/contacts/unlink', async (req, res) => (await stopSyncing(String(req.body.address ?? '')), res.json({})))
+  app.post('/api/contacts/copy', async (req, res) => (await keepCopy(req.body.address, String(req.body.accountId ?? '')), res.json({})))
+  app.post('/api/contacts/keep-apart', (req, res) => (keepApart(req.body.address, [req.body.accountIds].flat().map(String)), res.json({})))
   app.post('/api/contacts/merge/undo', (req, res) => (undoMerge(String(req.body.id ?? '')), res.json({ undone: true })))
 
   // Address books (CardDAV, LDAP) beside the accounts' contacts: add, re-read, remove (addressbooks.ts). Their contents

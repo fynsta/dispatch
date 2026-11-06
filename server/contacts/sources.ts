@@ -52,7 +52,8 @@ export type ContactSource = {
   profile?(account: Account, address: string): Promise<Profile | undefined>
   /** Throws when the account doesn't allow writing its contacts, or a contact can't keep `change`. */
   mayWrite(account: Account, change?: { addresses?: string[]; details?: ContactDetails }): Promise<void>
-  save(account: Account, contact: { address: string; name: string; organization: string }): Promise<void>
+  /** Creates a contact; returns its id. */
+  save(account: Account, contact: { address: string; name: string; organization: string }): Promise<string>
   /** The id of a contact with `address`, if there is one. */
   find(account: Account, address: string): Promise<string | undefined>
   edit(account: Account, contact: string, fields: Fields): Promise<void>

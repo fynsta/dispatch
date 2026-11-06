@@ -6,7 +6,7 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, click }) => {
   const row = (text) => [...document.querySelectorAll('.list-row.contact')].find((r) => r.textContent.includes(text))
   const panel = () => $('aside.person')
   const toast = () => $('.toast')?.textContent
-  const card = () => panel()?.querySelector('.person-unsaved')
+  const card = () => panel()?.querySelector('.person-offer')
   const button = (label) => [...(card()?.querySelectorAll('button') ?? [])].find((b) => b.textContent.includes(label))
   const key = (label, k = label.toLowerCase(), mods = {}) => press(label, () => keydown(document.body, k, mods))
   async function until(what, ready, ms = 20000) {
