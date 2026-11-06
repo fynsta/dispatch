@@ -1,4 +1,49 @@
-/* A file as a card (components/FileCard.tsx), and a message's row of them above its text (mail/MessageFiles.tsx). */
+/* A conversation's files at the end of its line in the list, as chips; in compact rows, a paperclip. */
+.row-files {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+  font-size: var(--text-xs);
+}
+
+.row-file {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 170px;
+  padding: 1px 8px 1px 2px;
+  border: 1px solid var(--line);
+  border-radius: var(--pill);
+  color: var(--muted);
+  line-height: 18px;
+}
+
+.row-file .file-kind {
+  width: 24px;
+  height: 16px;
+  border-radius: var(--pill);
+  font-size: 8px;
+}
+
+.row-file-name {
+  display: flex;
+  min-width: 0;
+}
+
+.row-files-more {
+  flex: none;
+  color: var(--faint);
+}
+
+.list-row .has-files {
+  flex: none;
+  color: var(--faint);
+}
+
+/* A file as a card or a chip (components/FileCard.tsx), a message's row of them above its text (mail/MessageFiles.tsx),
+   and a conversation's in the list (mail/MessageList.tsx). */
 
 .file-card-wrap {
   position: relative;
@@ -7,7 +52,6 @@
 }
 
 .file-card {
-  --tone: #6b7781;
   display: flex;
   align-items: center;
   gap: 10px;
@@ -33,31 +77,39 @@
   box-shadow: 0 0 0 3px var(--accent-ring);
 }
 
-/* Each tone is mixed toward the text colour, so it darkens on light and lightens on dark. */
-.file-card[data-tone='pdf'] { --tone: #d0453a; }
-.file-card[data-tone='sheet'] { --tone: #23995a; }
-.file-card[data-tone='doc'] { --tone: #3b6fd8; }
-.file-card[data-tone='slides'] { --tone: #e07a1f; }
-.file-card[data-tone='archive'] { --tone: #b8860b; }
-.file-card[data-tone='media'] { --tone: #c2418f; }
-.file-card[data-tone='key'] { --tone: #7d55d0; }
-
-.file-card-kind,
-.file-card-thumb {
-  flex: none;
-  width: 32px;
-  height: 32px;
-  border-radius: var(--radius-sm);
-}
-
-.file-card-kind {
+/* A file's kind (FileKind): each tone is mixed toward the text colour, so it darkens on light and lightens on dark. */
+.file-kind {
+  --tone: #6b7781;
   display: grid;
+  flex: none;
   place-items: center;
+  border-radius: var(--radius-sm);
   background: color-mix(in srgb, var(--tone) 15%, var(--bg));
   color: color-mix(in oklab, var(--tone) 78%, var(--fg));
   font-size: 9.5px;
   font-weight: 700;
   letter-spacing: 0.04em;
+}
+
+.file-kind[data-tone='pdf'] { --tone: #d0453a; }
+.file-kind[data-tone='sheet'] { --tone: #23995a; }
+.file-kind[data-tone='doc'] { --tone: #3b6fd8; }
+.file-kind[data-tone='slides'] { --tone: #e07a1f; }
+.file-kind[data-tone='archive'] { --tone: #b8860b; }
+.file-kind[data-tone='media'] { --tone: #c2418f; }
+.file-kind[data-tone='key'] { --tone: #7d55d0; }
+
+.file-name-stem {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.file-card .file-kind,
+.file-card-thumb {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius-sm);
 }
 
 .file-card-thumb {
@@ -77,11 +129,6 @@
   font-size: var(--text-md);
   font-weight: 500;
   white-space: nowrap;
-}
-
-.file-card-stem {
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 .file-card-meta {

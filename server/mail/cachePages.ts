@@ -210,6 +210,9 @@ export function searchPage(accountId: string, places: Place[], text: string, { a
   return { messages, left }
 }
 
+/** The files a list summary names, left out when there are none. */
+export const listedFiles = (files: NonNullable<Summary['files']>) => (files.length ? { files } : {})
+
 /** A cached message as a list summary, matching what mail.ts produces for live messages. */
 export function summary(row: MessageRow): Summary {
   return {
@@ -233,6 +236,7 @@ export function summary(row: MessageRow): Summary {
     bulk: Boolean(row.bulk),
     ...(row.labels != null && { labels: JSON.parse(row.labels) }),
     snippet: row.snippet,
+    ...listedFiles(row.files ? JSON.parse(row.files) : []),
     ...(row.origin && { origin: JSON.parse(row.origin) }),
     ...(row.action && { action: JSON.parse(row.action) }),
   }

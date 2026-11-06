@@ -6,7 +6,7 @@ async ({ sleep, $, say, press, keydown, click, row, shot }) => {
   const until = async (test, tries = 40) => {
     for (let i = 0; i < tries && !test(); i++) await sleep(250)
   }
-  const cards = () => [...document.querySelectorAll('.reader .file-card')].map((c) => c.querySelector('.file-card-kind')?.textContent + ' ' + c.querySelector('.file-card-name').textContent)
+  const cards = () => [...document.querySelectorAll('.reader .file-card')].map((c) => c.querySelector('.file-kind')?.textContent + ' ' + c.querySelector('.file-card-name').textContent)
   const focused = () => document.activeElement?.closest('.file-card, .message-photo, .message-files-more')?.textContent.trim() ?? 'nothing'
   const arrow = (key) => document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }))
 

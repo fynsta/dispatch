@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { aboutMeeting } from './messages.ts'
+import { aboutMeeting, summaries } from './messages.ts'
 
 const part = (type: string, rest = {}) => ({ type, ...rest })
 
@@ -26,5 +26,20 @@ describe('mail about a meeting', () => {
     const pdf = part('multipart/mixed', { childNodes: [part('text/plain'), part('application/pdf', { dispositionParameters: { filename: 'agenda.pdf' } })] })
     expect(aboutMeeting({ bodyStructure: pdf, headers: Buffer.from('Content-Class: urn:content-classes:message\r\n') })).toBe(false)
     expect(aboutMeeting({})).toBe(false)
+  })
+})
+
+describe('a message as the list shows it', () => {
+  it('names the files it holds, from its structure', async () => {
+    const account = { id: 'a', email: 'me@example.com' } as Parameters<typeof summaries>[0]
+    const bodyStructure = part('multipart/mixed', {
+      childNodes: [part('text/plain'), part('application/pdf', { disposition: 'attachment', dispositionParameters: { filename: 'agenda.pdf' }, encoding: 'base64', size: 4000 })],
+    })
+    const [withFile, without] = await summaries(account, 'INBOX', [
+      { uid: 1, envelope: { subject: 'Agenda' }, bodyStructure },
+      { uid: 2, envelope: { subject: 'Plain' }, bodyStructure: part('text/plain') },
+    ] as Parameters<typeof summaries>[2])
+    expect(withFile.files).toEqual([{ name: 'agenda.pdf', size: 3000, type: 'application/pdf' }])
+    expect(without.files).toBeUndefined()
   })
 })

@@ -62,6 +62,12 @@ export function threadsOf(messages: Summary[]): Thread[] {
     .sort((a, b) => b.date.localeCompare(a.date) || b.latest.uid - a.latest.uid)
 }
 
+/** The files a conversation's messages hold, newest first, each named once though a reply carries it again. */
+export function filesOf(thread: Thread) {
+  const all = thread.messages.toReversed().flatMap((m) => m.files ?? [])
+  return [...new Map(all.map((f) => [f.name, f])).values()]
+}
+
 /**
  * Carries a selection of conversation IDs from the list `before` to the list `after`. A conversation whose ID changed
  * (an older message loaded and renamed it) stays picked, matched by its messages; one that left the list is dropped.

@@ -5,6 +5,7 @@ import type { Person, Summary } from '../api'
 import { MessageList, shortDate } from './MessageList'
 import { clock } from '../times'
 import { threadsOf, type Thread } from './threads'
+import { applyAppearance } from './appearance'
 
 const me = { name: 'Me', address: 'me@example.com' }
 const anna = { name: 'Anna Schmidt', address: 'anna@example.com' }
@@ -87,6 +88,34 @@ describe('MessageList', () => {
     expect(rows()[0].querySelector('.list-origin')).toHaveTextContent('Lea Schubert')
     expect(rows()[0].querySelector('.list-origin')).toHaveAttribute('title', 'Forwarded from Lea Schubert')
     expect(rows()[0].getAttribute('aria-label')).toContain('Fwd: Rooms, Forwarded from Lea Schubert')
+  })
+
+  it('shows a conversation’s newest file after its preview, and how many more', () => {
+    const pdf = { name: 'Q3 Board Pack.pdf', size: 1000, type: 'application/pdf' }
+    const sheet = { name: 'Budget.xlsx', size: 1000, type: 'application/vnd.ms-excel' }
+    const photo = { name: 'IMG_4821.jpg', size: 1000, type: 'image/jpeg' }
+    const first = message({ files: [pdf, sheet] })
+    // The reply carries the PDF again: it counts once.
+    const reply = message({ parents: [first.messageId!], files: [pdf, photo] })
+    const { rows } = setup(threadsOf([first, reply]))
+    const files = rows()[0].querySelector('.row-files')!
+    expect([...files.querySelectorAll('.row-file')].map((f) => f.textContent)).toEqual(['PDFQ3 Board Pack.pdf'])
+    expect(files.querySelector('.row-files-more')).toHaveTextContent('+2')
+    expect(rows()[0]).toHaveAccessibleName(expect.stringContaining('3 attachments'))
+  })
+
+  it('shows no files on a conversation without', () => {
+    const { rows } = setup(threadsOf([message()]))
+    expect(rows()[0].querySelector('.row-files')).toBeNull()
+    expect(rows()[0]).not.toHaveAccessibleName(expect.stringContaining('attachment'))
+  })
+
+  it('marks a conversation with files by a paperclip in compact rows', () => {
+    applyAppearance({ density: 'compact' })
+    const { rows } = setup(threadsOf([message({ files: [{ name: 'a.pdf', size: 1, type: 'application/pdf' }] })]))
+    expect(rows()[0].querySelector('.row-files')).toBeNull()
+    expect(rows()[0].querySelector('.has-files')).toHaveAttribute('aria-label', '1 attachment')
+    applyAppearance()
   })
 
   it('shows a conversation by first names, you as me, with how many messages', () => {

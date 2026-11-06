@@ -625,6 +625,14 @@ describe('search in the copy', () => {
     expect(search('label:wor')).toEqual([])
   })
 
+  it('lists a message with the files it holds, once their names are in', () => {
+    cache.put('a', 'INBOX', [record({ uid: 300, subject: 'With a PDF', attachment: true }), record({ uid: 301, subject: 'Without' })])
+    expect(cache.page('a', 'INBOX', 0, 50).find((m) => m.uid === 300)?.files).toBeUndefined()
+    cache.putFiles('a', 'INBOX', new Map([[300, [{ name: 'Plan.pdf', size: 1200, type: 'application/pdf' }]]]))
+    expect(cache.page('a', 'INBOX', 0, 50).find((m) => m.uid === 300)?.files).toEqual([{ name: 'Plan.pdf', size: 1200, type: 'application/pdf' }])
+    expect(cache.page('a', 'INBOX', 0, 50).find((m) => m.uid === 301)?.files).toBeUndefined()
+  })
+
   it('finds attachments by their names', () => {
     cache.put('a', 'INBOX', [record({ uid: 300, subject: 'With a PDF', attachment: true }), record({ uid: 301, subject: 'About a pdf' })])
     cache.putFiles('a', 'INBOX', new Map([[300, [{ name: 'Plan.pdf', size: 1200, type: 'application/pdf' }]]]))

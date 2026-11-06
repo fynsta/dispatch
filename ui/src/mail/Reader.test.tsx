@@ -604,9 +604,9 @@ describe('a message', () => {
       { index: 2, filename: 'notes', contentType: 'text/plain', size: 512 },
     ]
     open([mail({ messageId: '<files@test>' })], {}, { '<files@test>': { attachments: files } })
-    expect((await screen.findByRole('link', { name: /Board Pack/ })).querySelector('.file-card-kind')).toHaveTextContent('PDF')
-    expect(screen.getByRole('link', { name: /Budget/ }).querySelector('.file-card-kind')).toHaveTextContent('XLSX')
-    expect(screen.getByRole('link', { name: /notes/ }).querySelector('.file-card-kind')).toHaveTextContent('TXT')
+    expect((await screen.findByRole('link', { name: /Board Pack/ })).querySelector('.file-kind')).toHaveTextContent('PDF')
+    expect(screen.getByRole('link', { name: /Budget/ }).querySelector('.file-kind')).toHaveTextContent('XLSX')
+    expect(screen.getByRole('link', { name: /notes/ }).querySelector('.file-kind')).toHaveTextContent('TXT')
   })
 
   it('shows a message of only pictures as thumbnails, and pictures among other files with one in place of their kind', async () => {

@@ -54,6 +54,8 @@ export type Summary = {
   /** On Gmail, the user's own labels on it, as their folder paths. */
   labels?: string[]
   snippet: string
+  /** The files it holds, by name, from its structure; none until the server has said. */
+  files?: { name: string; size: number; type: string }[]
   /** For a forward, who the forwarded mail is from. */
   origin?: Person
   /** For a feed item: its feed's ID and the page it is about. */

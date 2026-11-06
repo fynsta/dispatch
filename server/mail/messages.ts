@@ -6,6 +6,7 @@ import { simpleParser, type Attachment as ParsedAttachment, type ParsedMail } fr
 import { pgpIdentities, smimeIdentities } from '../trust/own-keys.ts'
 import { woken } from './woken.ts'
 import * as cache from './cache.ts'
+import { listedFiles } from './cachePages.ts'
 import { keysOf, learn, learnGossip, learnKey, learnKeyFiles } from '../trust/keys.ts'
 import { listIdOf } from './lists.ts'
 import { headerIn } from './mime.ts'
@@ -90,6 +91,7 @@ export function summaries(account: MailAccount, folder: string, fetched: Fetched
       // The List-Id of the list it came through; muted lists are matched by it.
       ...withList(m),
       ...(await shown(m)),
+      ...listedFiles(filesIn(m.bodyStructure)),
       ...(full && {
         cc: (m.envelope?.cc ?? []).map(fromMail),
         bcc: (m.envelope?.bcc ?? []).map(fromMail),

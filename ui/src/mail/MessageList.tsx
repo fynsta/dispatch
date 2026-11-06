@@ -1,11 +1,12 @@
-import { AlarmClock, ArrowUpRight, Check, ChevronRight, CircleCheck, Forward, GitBranch, MailOpen, Reply, Star, Trash2 } from 'lucide-react'
+import { AlarmClock, ArrowUpRight, Check, ChevronRight, CircleCheck, Forward, GitBranch, MailOpen, Paperclip, Reply, Star, Trash2 } from 'lucide-react'
 import { Fragment, useEffect, useRef, type CSSProperties, type DragEvent, type MouseEvent, type ReactNode } from 'react'
 import { displayName, FEEDS, type GroupAddress, type Person, type Summary } from '../api'
 import { tipsOf } from './branches'
 import { groupOf, useGroupAddresses } from '../people/groups'
-import { locale, t } from '../i18n'
+import { locale, t, tn } from '../i18n'
 import { clock } from '../times'
-import type { Thread } from './threads'
+import { filesOf, type Thread } from './threads'
+import { FileKind, FileName } from '../components/FileCard'
 import { titled, useKey } from '../keys'
 import { useSelectedInView } from '../listKeys'
 import { mac } from '../platform'
@@ -145,6 +146,7 @@ export function MessageList({ threads, index, checked, selecting, isOwn, account
           const opens = listing === 'messages' && !!openedOut && count > 1
           const open = opens && openedOut.isOpen(thread)
           const tips = listing === 'row' && roomy ? tipsOf(thread.messages).filter((m) => !m.seen) : []
+          const files = filesOf(thread)
           return (
             <Fragment key={thread.id}>
             <div
@@ -202,6 +204,7 @@ export function MessageList({ threads, index, checked, selecting, isOwn, account
                   </span>
                 )}
                 {tips.length < 2 && <span className="snippet">{thread.latest.snippet}</span>}
+                {roomy && files.length > 0 && <RowFiles files={files} />}
                 {action && (
                   <a
                     className="row-action"
@@ -243,6 +246,11 @@ export function MessageList({ threads, index, checked, selecting, isOwn, account
                       </span>
                     )}
                   </span>
+                )}
+                {!roomy && files.length > 0 && (
+                  <Paperclip className="has-files" size={13} aria-label={attachments(files.length)}>
+                    <title>{attachments(files.length)}</title>
+                  </Paperclip>
                 )}
                 {tasked && <CircleCheck className="has-task" size={13} aria-label={tasked}><title>{tasked}</title></CircleCheck>}
                 {wakes ? (
@@ -350,12 +358,28 @@ export function spoken(thread: Thread, { isOwn, sent, size, drafted, answered, f
     answered && t('Answered'),
     forwarded && t('Forwarded'),
     thread.starred && t('Starred'),
+    filesOf(thread).length > 0 && attachments(filesOf(thread).length),
     task && t('Task: {task}', { task }),
     wakes ? t('Comes back {when}', { when: wakes }) : shortDate(thread.date),
     thread.woke && t('Back from snoozing'),
   ]
     .filter(Boolean)
     .join(', ')
+}
+
+const attachments = (n: number) => tn(n, '{n} attachment', '{n} attachments')
+
+/** A conversation's newest file after its preview, and how many more it has. */
+function RowFiles({ files: [first, ...more] }: { files: NonNullable<Summary['files']> }) {
+  return (
+    <span className="row-files">
+      <span className="row-file" title={first.name}>
+        <FileKind filename={first.name} contentType={first.type} />
+        <FileName filename={first.name} className="row-file-name" />
+      </span>
+      {more.length > 0 && <span className="row-files-more">+{more.length}</span>}
+    </span>
+  )
 }
 
 /** The names shown for a conversation: one, two, or the first and last with the message count; a draft, and in Sent the user's mail, shows its recipients. */
