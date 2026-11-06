@@ -65,8 +65,9 @@ export const VOCABULARY: Record<string, Record<string, RegExp>> = {
     bookedAppointment:
       /\bappointment (?:with|at) (.+?)(?: (?:is|has been) (?:confirmed|booked|scheduled)| on .+| is .+| for .+)?[.!]?$/iu,
     cancelled: /\b(?:cancel(?:l?ed|lation)|cancel confirmation|called off)\b/iu,
-    // A flight number without the airline's code, as an airline writes its own: "Flight Nr. 238".
-    flightNumber: /(?<!\p{L})flight (?:nr|no|number)\.?\s*:?\s*(\d{1,4})(?![\p{L}\p{N}])/iu,
+    // A flight number without the airline's code, as an airline writes its own: "Flight Nr. 238", "Departing Flight 238";
+    // not "Flight 1 of 2".
+    flightNumber: /(?<!\p{L})flight(?: (?:nr|no|number)\.?)?\s*:?\s*(\d{2,4})(?![\p{L}\p{N}])/iu,
   },
   de: {
     onBehalf: /(?<!\p{L})im auftrag von(?!\p{L})/iu,

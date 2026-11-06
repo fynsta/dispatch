@@ -314,9 +314,92 @@ describe('flightsOf, from text', () => {
     expect(
       flightsOf({ html: html('TOKYO TOKYO INTL HANEDA', 'Seoul Incheon International'), date: '2025-03-18T08:00:00Z' }),
     ).toMatchObject([{ from: { code: 'HND' }, to: { code: 'ICN' } }])
-    // London and Paris have several airports, and a country in brackets names none.
-    expect(flightsOf({ html: html('London', 'Paris'), date: '2025-03-18T08:00:00Z' })).toEqual([])
+    // London and Paris have several airports, so the flight is from one city to the other; a country in brackets names none.
+    expect(flightsOf({ html: html('London', 'Paris'), date: '2025-03-18T08:00:00Z' })).toMatchObject([
+      { from: { name: 'London' }, to: { name: 'Paris' }, departs: '2025-05-01T13:45' },
+    ])
+    expect(flightsOf({ html: html('London', 'Paris'), date: '2025-03-18T08:00:00Z' })[0].from.code).toBeUndefined()
     expect(flightsOf({ html: html('Shanghai', '(China)'), date: '2025-03-18T08:00:00Z' })).toEqual([])
+  })
+
+  const legs = (flights) =>
+    flights.map(({ airline, number, from, to, departs, arrives }) => [airline + number, from.code ?? from.name, to.code ?? to.name, departs, arrives])
+
+  it('reads an airport with its time and the flight leaving it on one line, as Delta sums up a trip', () => {
+    const html = cells(
+      'DEPARTURE',
+      'BNA',
+      '11:59 AM Fri, Feb 21 DL5849',
+      'Boarding closes at 11:44 AM',
+      'BOS 9:41 PM DL124',
+      'Boarding closes at 9:26 PM',
+      'DESTINATION',
+      'LIS',
+      '9:00 AM Sat, Feb 22',
+    )
+    expect(legs(flightsOf({ html, date: '2025-02-19T12:00:00Z' }))).toEqual([
+      ['DL5849', 'BNA', 'BOS', '2025-02-21T11:59', undefined],
+      ['DL124', 'BOS', 'LIS', '2025-02-21T21:41', '2025-02-22T09:00'],
+    ])
+  })
+
+  it('reads a time under a line that gives another time, as Delta gives boarding before departure', () => {
+    const html = cells('Flight 1 of 2', 'AF1733', 'Boarding Closes 6:05 AM', '6:25 AM', '1h 40m', 'Sat, Jul 18', '8:05 AM', 'LIN', 'CDG', 'Milan', 'Paris')
+    expect(legs(flightsOf({ html, sender: 'Delta Air Lines', date: '2026-07-10T12:00:00Z' }))).toEqual([
+      ['AF1733', 'LIN', 'CDG', '2026-07-18T06:25', '2026-07-18T08:05'],
+    ])
+  })
+
+  it('takes a city with several airports for a flight’s end, a city code as its city, and a city before its region', () => {
+    const delta = cells('Saturday', 'July 18', 'DEPART', 'ARRIVE', 'AF 8330', 'Milan', '06:25 am', 'Paris', '08:05 am', 'DL 221', 'Paris', '11:00 am', 'Salt Lake City, Utah', '01:44 pm')
+    expect(legs(flightsOf({ html: delta, sender: 'Delta Air Lines', date: '2026-07-17T08:00:00Z' }))).toEqual([
+      ['AF8330', 'Milan', 'Paris', '2026-07-18T06:25', '2026-07-18T08:05'],
+      ['DL221', 'Paris', 'SLC', '2026-07-18T11:00', '2026-07-18T13:44'],
+    ])
+    const american = cells('CHI to SFO', 'Thursday, March 16, 2017', '10:01 am', 'CHICAGO ILLINOIS', '12:31 pm', 'San Francisco, CA', 'AA 1234')
+    expect(legs(flightsOf({ html: american, sender: 'American Airlines', date: '2017-03-15T12:00:00Z' }))).toEqual([
+      ['AA1234', 'Chicago', 'SFO', '2017-03-16T10:01', '2017-03-16T12:31'],
+    ])
+  })
+
+  it('takes "Flight 1234" for the number of the airline sending it, but not "Flight 1 of 2"', () => {
+    const html = cells(
+      'Departing Flight 1234',
+      'Feb. 08, 2019',
+      'BNA',
+      '10:00 AM',
+      'LAS',
+      '12:20 PM',
+      'Returning Flight 1235',
+      'Feb. 11, 2019',
+      'LAS',
+      '1:10 PM',
+      'BNA',
+      '6:48 PM',
+    )
+    expect(legs(flightsOf({ html, sender: 'Frontier Airlines', date: '2019-02-06T12:00:00Z' }))).toEqual([
+      ['F91234', 'BNA', 'LAS', '2019-02-08T10:00', '2019-02-08T12:20'],
+      ['F91235', 'LAS', 'BNA', '2019-02-11T13:10', '2019-02-11T18:48'],
+    ])
+    expect(flightsOf({ html, date: '2019-02-06T12:00:00Z' })).toEqual([])
+  })
+
+  it('gives each flight under a day the day, as American lists a day once above its flights', () => {
+    const leg = (from, to, departs, arrives, fromCity, toCity, number) => [from, to, departs, arrives, fromCity, toCity, `American Airlines ${number}`, 'Seats:', '--', 'Class:', 'Economy (V)', 'Meals:']
+    const html = cells(
+      'Thursday, April 5, 2018',
+      ...leg('GSP', 'CLT', '6:00 AM', '6:59 AM', 'Greenville Spartanburg', 'Charlotte', '1234'),
+      ...leg('CLT', 'BOS', '7:45 AM', '10:02 AM', 'Charlotte', 'Boston', '1250'),
+      'Monday, April 9, 2018',
+      ...leg('BOS', 'DCA', '12:00 N', '1:37 PM', 'Boston', 'Washington Reagan', '1260'),
+      ...leg('DCA', 'GSP', '2:25 PM', '4:03 PM', 'Washington Reagan', 'Greenville Spartanburg', '1270'),
+    )
+    expect(legs(flightsOf({ html, sender: 'American Airlines', date: '2018-04-02T12:00:00Z' }))).toEqual([
+      ['AA1234', 'GSP', 'CLT', '2018-04-05T06:00', '2018-04-05T06:59'],
+      ['AA1250', 'CLT', 'BOS', '2018-04-05T07:45', '2018-04-05T10:02'],
+      ['AA1260', 'BOS', 'DCA', '2018-04-09T12:00', '2018-04-09T13:37'],
+      ['AA1270', 'DCA', 'GSP', '2018-04-09T14:25', '2018-04-09T16:03'],
+    ])
   })
 
   it('reads a day with slashes only where its day can’t be taken for its month', () => {
