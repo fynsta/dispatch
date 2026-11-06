@@ -114,6 +114,8 @@ export function trayItem({ icon, mac, windows, show, address }: { icon: (name: s
       fullscreenable: false,
       skipTaskbar: true,
       alwaysOnTop: true,
+      // A Mac panel takes keys without making Dispatch the active app, so the menu bar stays the app's in front.
+      ...(mac && { type: 'panel' }),
       ...pageLook(),
     })
     window.loadURL(`${address()}&menubar=1`)
