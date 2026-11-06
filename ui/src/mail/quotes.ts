@@ -3,12 +3,11 @@
  * after new text is hidden. A reply written between the quote's lines or below it shows whole, as does a forwarded message.
  */
 
-import { mayQuote, trimQuoteDocument } from '../../../server/mail/quoting.ts'
+import { trimQuoteDocument } from '../../../server/mail/quoting.ts'
 export { trimTextQuote } from '../../../server/mail/quoting.ts'
 
 /** The HTML without its trailing quote, or null when there is no quote to hide. */
 export function trimQuote(html: string, subject = ''): string | null {
-  if (!mayQuote(html)) return null
   const doc = new DOMParser().parseFromString(html, 'text/html')
   return trimQuoteDocument(doc, subject) ? doc.documentElement.outerHTML : null
 }

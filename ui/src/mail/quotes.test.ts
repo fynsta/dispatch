@@ -50,6 +50,45 @@ describe('trimQuote', () => {
     expect(shown(trimQuote(webde))).toBe('Beste Grüße Ben')
   })
 
+  it('hides the quote of an Outlook reply sent as plain text, whose header follows an Original Message line', () => {
+    const html = `<div class="WordSection1"><p class="MsoPlainText">Freundliche Grüsse</p><p class="MsoPlainText"><o:p>&nbsp;</o:p></p><p class="MsoPlainText"><span>-----Ursprüngliche Nachricht-----<br>\nVon: Ben Okafor &lt;ben@example.org&gt; <br>\nGesendet: Freitag, 6. November 2026 14:09<br>\nAn: Buchhaltung &lt;buchhaltung@example.org&gt;<br>\nBetreff: Abrechnung Fragen</span></p><p class="MsoPlainText">Guten Tag,</p></div>`
+    expect(shown(trimQuote(html))).toBe('Freundliche Grüsse')
+    expect(shown(trimQuote(html.replace('-----Ursprüngliche Nachricht-----', '-----Original Message-----')))).toBe('Freundliche Grüsse')
+  })
+
+  describe('hides the quotes plain text has, written as HTML with no marker', () => {
+    const escaped = (line: string) => line.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    // As a paragraph per block, and as one block with a line break per line, as ticket systems write text as HTML.
+    const paragraphs = (text: string) => text.split('\n\n').map((block) => `<p>${block.split('\n').map(escaped).join('<br>\n')}</p>`).join('\n')
+    const broken = (text: string) => `<div>${text.split('\n').map(escaped).join('<br>\n')}</div>`
+    const header = 'Von: Ben <ben@x.org>\nGesendet: Freitag, 6. November 2026 14:09\nAn: Team <team@x.org>\nBetreff: Fragen\n\nGuten Tag,'
+    it.each([
+      ['an Original Message line above a header', `Danke.\n\n-----Ursprüngliche Nachricht-----\n${header}`],
+      ['a rule above a header', `Danke.\n\n________________________________\n${header}`],
+      ['a header whose labels are not set apart', `Danke.\n\n${header}`],
+      ['From above Sent', 'Danke.\n\nVon: Ben\nGesendet: Freitag, 6. November 2026 14:09\n\nGuten Tag,'],
+      ['an attribution above lines marked >', 'Danke.\n\nAm Fr., 6. Nov. 2026 um 14:09 schrieb Ben <ben@x.org>:\n> Guten Tag,\n> eine Frage.'],
+      ['an attribution above unmarked lines', 'Danke.\n\nOn Fri, 6 Nov 2026 at 14:09, Ben <ben@x.org> wrote:\nHello,\na question.'],
+      ['lines marked > at the end', 'Danke.\n\n> Guten Tag,\n> eine Frage.'],
+    ])('%s', (_, text) => {
+      expect(trimTextQuote(text)).toBe('Danke.')
+      expect(shown(trimQuote(paragraphs(text)))).toBe('Danke.')
+      expect(shown(trimQuote(broken(text)))).toBe('Danke.')
+    })
+
+    it('keeps release notes whose lines are labelled and name people by handle', () => {
+      const text = 'RuboCop v1.92.2\nBug fixes\n#16147: Fix a false negative for Lint/X. (@koic)\n#16104: Fix a false negative for Style/Y when a symbol such as :@type has no bareword. (@a-lavis)\n#16146: Fix a false positive for Lint/Z. (@koic)\n#16176: Fix an error for Style/W. (@bbatsov)'
+      expect(trimTextQuote(text)).toBeNull()
+      expect(trimQuote(broken(text))).toBeNull()
+    })
+
+    it('keeps one answered between lines marked >, as plain text does', () => {
+      const text = 'Am Fr. schrieb Ben <ben@x.org>:\n> Kommst du?\nJa.\n> Wann?\nUm 8.'
+      expect(trimTextQuote(text)).toBeNull()
+      expect(trimQuote(broken(text))).toBeNull()
+    })
+  })
+
   it('keeps a reply written between the lines of its quote, or below it', () => {
     expect(trimQuote(`<p>On Tue, Anna wrote:</p><blockquote type="cite">Lunch?</blockquote><p>Yes!</p><blockquote type="cite">Where?</blockquote>`)).toBeNull()
     expect(trimQuote(`<blockquote type="cite">Lunch?</blockquote><p>Yes, at noon.</p>`)).toBeNull()

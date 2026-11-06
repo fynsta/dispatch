@@ -20,12 +20,26 @@ const SAME_MAIL_MS = 10 * 60_000
 
 const read = new WeakMap<Message, QuotedMail[]>()
 
-/** The mails a reply's quote holds, read once per body. */
+/** The mails a reply's quote holds, read once per body; out of plain text, as plain text. */
 function mailsIn(reply: Summary, message: Message): QuotedMail[] {
-  if (!message.html) return []
-  if (!read.has(message)) read.set(message, quotedMails(new DOMParser().parseFromString(message.html, 'text/html'), reply.subject, new Date(reply.date)))
+  if (!read.has(message)) {
+    const mails = quotedMails(documentOf(message), reply.subject, new Date(reply.date))
+    read.set(message, message.html ? mails : mails.map((mail) => ({ ...mail, html: '', text: unquoted(mail.text) })))
+  }
   return read.get(message)!
 }
+
+/** A message's HTML as a document, or its text as one, a line break for each of its lines. */
+function documentOf(message: Message): Document {
+  if (message.html) return new DOMParser().parseFromString(message.html, 'text/html')
+  const document = window.document.implementation.createHTMLDocument('')
+  const lines = document.body.appendChild(document.createElement('div'))
+  message.text.split('\n').forEach((line, i) => lines.append(...(i ? [document.createElement('br')] : []), line))
+  return document
+}
+
+/** A mail quoted in plain text without the > its lines were quoted with. */
+const unquoted = (text: string) => (text.split('\n').every((line) => !line.trim() || line.startsWith('>')) ? text.replace(/^> ?/gm, '') : text)
 
 const heldIds = (list: Summary[]) => new Set(list.flatMap((m) => (m.messageId ? [m.messageId] : [])))
 
@@ -104,7 +118,7 @@ function messageOf(m: QuotedSummary, mail: QuotedMail | undefined): Message {
     date: m.date,
     messageId: m.messageId ?? undefined,
     references: m.parents,
-    html: mail?.html ?? null,
+    html: mail?.html || null,
     text: mail?.text ?? '',
     attachments: [],
     unsubscribe: false,

@@ -1,7 +1,7 @@
 import type { Person } from '../api/mail.js'
 import { nameOf } from './addresses.ts'
 import { wordsFor } from '../languages.ts'
-import { QUOTES, forwardSubject, forwardedStart, quoteIn, runsToEnd } from './quoting.ts'
+import { QUOTES, forwardSubject, forwardedStart, linesWithNodes, outermost, quoteIn, runsToEnd } from './quoting.ts'
 import { VOCABULARY } from '../vocabulary.ts'
 
 /*
@@ -13,7 +13,6 @@ const LANGUAGES = Object.keys(VOCABULARY)
 const FIELD = /^([^:：<>@\n]{1,30}?)\s*[:：]\s*(.*)$/
 // Elements that wrap the whole forwarded mail in Gmail, Apple Mail and Thunderbird.
 const CONTAINERS = `${QUOTES}, .moz-forward-container`
-const BLOCK = /^(?:address|article|aside|blockquote|center|dd|div|dl|dt|figure|footer|h[1-6]|header|hr|li|ol|p|pre|section|table|tbody|thead|tfoot|tr|ul)$/
 const DEEPEST = 8
 
 /** The fields of a forward header describing the original mail. */
@@ -135,42 +134,6 @@ export function originOf(text: string, subject = ''): Person | null {
   return from?.name || from?.address ? from : null
 }
 
-export type Line = { text: string; first: Node | null; last: Node | null }
-
-/** An element's rendered text split into lines, each with its first and last node, so a header can be cut out at its lines. */
-export function linesWithNodes(root: Element): Line[] {
-  const lines: Line[] = []
-  let line: Line = { text: '', first: null, last: null }
-  // A line ends at a block edge if it has text, and at a <br> even when empty, since blank lines end a header.
-  const end = (always = false) => {
-    if (!always && !line.text.trim()) return
-    lines.push(line)
-    line = { text: '', first: null, last: null }
-  }
-  const walk = (node: Node) => {
-    for (const child of node.childNodes) {
-      const tag = (child as Element).localName
-      if (child.nodeType === 3) {
-        line.text += (child.nodeValue as string).replace(/\s+/g, ' ')
-        if (line.text.trim()) line.first ??= child
-        line.last = child
-      } else if (child.nodeType !== 1 || /^(?:script|style|head|title)$/.test(tag)) continue
-      else if (tag === 'br') {
-        line.last = child
-        end(true)
-      } else {
-        const block = BLOCK.test(tag)
-        if (block) end()
-        walk(child)
-        if (block) end()
-      }
-    }
-  }
-  walk(root)
-  end()
-  return lines
-}
-
 /** The range of `root` a forward occupies: its container, or from its "Forwarded message" line (or Outlook's header) to the end. */
 function forwardRange(root: Element, subject: string): Range | null {
   const doc = root.ownerDocument
@@ -202,16 +165,6 @@ function unmarkedRange(root: Element, range: Range): Range | null {
   range.setStartBefore(outermost(lines[at].first!, root))
   range.setEnd(root, root.childNodes.length)
   return range
-}
-
-/** The outermost element below `root` that `node` begins, so a range starting there cuts none in two. */
-function outermost(node: Node, root: Element): Node {
-  const textBefore = (n: Node) => {
-    for (let sibling = n.previousSibling; sibling; sibling = sibling.previousSibling) if (sibling.textContent?.trim()) return true
-    return false
-  }
-  while (node.parentNode && node.parentNode !== root && !textBefore(node)) node = node.parentNode
-  return node
 }
 
 /** Removes the blank lines and empty elements that a cut-off header leaves at the top of what follows. */

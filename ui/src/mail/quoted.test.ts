@@ -87,6 +87,19 @@ describe('withQuoted', () => {
     expect(isQuoted(tom) && tom.quoted.in).toBe(reply)
   })
 
+  it('adds them from a reply sent as plain text alone', () => {
+    const plain: Message = {
+      ...body(''),
+      html: null,
+      text: 'Ich auch.\n\n-----Ursprüngliche Nachricht-----\nVon: Tom Berger <tom@example.org>\nGesendet: Montag, 3. November 2026 14:20\nAn: Clara Weber <clara@example.org>\nBetreff: AW: Plan\n\nDann Donnerstag um zehn?\n\nAm Mo., 3. Nov. 2026 um 09:05 schrieb Clara Weber <clara@example.org>:\n> Wann passt es euch?',
+    }
+    const list = withQuoted([reply], (m) => (m.id === 'mila' ? plain : undefined))
+    expect(list.map((m) => m.from.address)).toEqual(['clara@example.org', 'tom@example.org', 'mila@example.org'])
+    const [clara, tom] = list
+    expect(quotedMessage(tom as never, plain)).toMatchObject({ html: null, text: 'Dann Donnerstag um zehn?' })
+    expect(quotedMessage(clara as never, plain)).toMatchObject({ html: null, text: 'Wann passt es euch?' })
+  })
+
   it('stops at the first quoted mail the conversation holds', () => {
     const clara = summary('clara', { date: '2026-11-03T08:05:00.000Z' })
     const list = withQuoted([clara, reply], (m) => (m.id === 'mila' ? body(`<p>Ich auch.</p>${outlook.replace('<div class="WordSection1"><p>Passt, ich bin dabei.</p>', '<div>')}`) : undefined))

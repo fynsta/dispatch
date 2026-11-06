@@ -1,4 +1,5 @@
 import { languagesOf, wordsFor, patternsFor } from '../languages.ts'
+import { isAddress } from './addresses.ts'
 import { VOCABULARY } from '../vocabulary.ts'
 
 // Shared by the reader, saved drafts and text sent to AI. Provider quote markup is stronger evidence than localized prose.
@@ -7,17 +8,13 @@ const QUOTE_IDS = ['appendonsend', 'divRplyFwdMsg']
 export const TO_THE_END = QUOTE_IDS.map((id) => `#${id}`).join(', ')
 export const QUOTES = [...QUOTE_CLASSES.map((name) => `.${name}`), TO_THE_END, 'blockquote[type="cite"]'].join(', ')
 export const LONGEST_ATTRIBUTION = 300
-// A header's label set apart in an element of its own, as every app that writes an unmarked header sets it.
-const MAY_QUOTE = new RegExp(`${[...QUOTE_CLASSES, ...QUOTE_IDS].join('|')}|type=["']?cite|>\\s*[^<>:：\\n]{1,30}[:：]\\s*<`, 'i')
-
-/** Whether HTML may hold a quote, without parsing it: a marker's name is in it, or a label such as a mail's header has. */
-export const mayQuote = (html: string) => MAY_QUOTE.test(html)
 
 // The labels of a header that quotes a mail are in the replier's language, which may not be the mail's.
 const LANGUAGES = Object.keys(VOCABULARY)
 const FIELD = /^[^:：\n]{1,30}[:：]\s*\S/
 const LABEL = /^[^:：\n]{1,30}[:：]/
 const BLOCKS = 'div, p, blockquote'
+const BLOCK = /^(?:address|article|aside|blockquote|center|dd|div|dl|dt|figure|footer|h[1-6]|header|hr|li|ol|p|pre|section|table|tbody|thead|tfoot|tr|ul)$/
 const NOT_SHOWN = new Set(['STYLE', 'SCRIPT', 'HEAD', 'TITLE'])
 const HEADER_LINES = 4
 
@@ -28,7 +25,8 @@ const HEADER_LINES = 4
 export function headerAt(lines: string[], i: number, languages: string[] = LANGUAGES): boolean {
   const [line, next = ''] = [lines[i].trim(), lines[i + 1]?.trim()]
   const fields = lines.slice(i, i + HEADER_LINES).map((field) => field.trim())
-  const labelled = fields.length === HEADER_LINES && /\S+@\S+/.test(line) && fields.every((field) => FIELD.test(field)) && /\d/.test(next)
+  const hasAddress = line.split(/[\s<>()[\]"',;:：]+/).some(isAddress)
+  const labelled = fields.length === HEADER_LINES && hasAddress && fields.every((field) => FIELD.test(field)) && /\d/.test(next)
   const [from, sent] = [wordsFor('from', languages), wordsFor('sent', languages)]
   return labelled || (from.test(line) && sent.test(next)) || (sent.test(line) && from.test(next))
 }
@@ -62,6 +60,55 @@ function linesOf(element: Element, most: number): string[] {
   end()
   return lines.slice(0, most)
 }
+
+export type Line = { text: string; first: Node | null; last: Node | null }
+
+/** An element's rendered text split into lines, each with its first and last node, so a header can be cut out at its lines. */
+export function linesWithNodes(root: Element): Line[] {
+  const lines: Line[] = []
+  let line: Line = { text: '', first: null, last: null }
+  // A line ends at a block edge if it has text, and at a <br> even when empty, since blank lines end a header.
+  const end = (always = false) => {
+    if (!always && !line.text.trim()) return
+    lines.push(line)
+    line = { text: '', first: null, last: null }
+  }
+  const walk = (node: Node) => {
+    for (const child of node.childNodes) {
+      const tag = (child as Element).localName
+      if (child.nodeType === 3) {
+        line.text += (child.nodeValue as string).replace(/\s+/g, ' ')
+        if (line.text.trim()) line.first ??= child
+        line.last = child
+      } else if (child.nodeType !== 1 || /^(?:script|style|head|title)$/.test(tag)) continue
+      else if (tag === 'br') {
+        line.last = child
+        end(true)
+      } else {
+        const block = BLOCK.test(tag)
+        if (block) end()
+        walk(child)
+        if (block) end()
+      }
+    }
+  }
+  walk(root)
+  end()
+  return lines
+}
+
+/** The outermost element below `root` that `node` begins, so a range starting there cuts none in two. */
+export function outermost(node: Node, root: Element): ChildNode {
+  const textBefore = (n: Node) => {
+    for (let sibling = n.previousSibling; sibling; sibling = sibling.previousSibling) if (sibling.textContent?.trim()) return true
+    return false
+  }
+  while (node.parentNode && node.parentNode !== root && !textBefore(node)) node = node.parentNode
+  return node as ChildNode
+}
+
+/** Whether a line is Outlook's "-----Original Message-----", which a plain-text reply puts above the header it quotes. */
+const isOriginalLine = (line: string, languages: string[]) => /^-{3,}/.test(line) && wordsFor('original', languages).test(line)
 
 /**
  * Whether an element begins with the header of a mail it quotes, as replies from Outlook, Outlook for iPhone and web.de
@@ -103,13 +150,27 @@ const textWithBreaks = (element: Element) => {
 }
 
 /**
- * Where a trailing HTML quote begins: everything from this element to the end of the mail is the quote. Null for a
- * forward, a mail that is all quote, and a reply written between or below the quote's lines.
+ * Where a trailing HTML quote begins: everything from this node to the end of the mail is the quote. It is found by its
+ * marker or header, or else by the rules plain text has, read off the lines the mail shows. Null for a forward, a mail
+ * that is all quote, and a reply written between or below the quote's lines.
  */
-export function quoteStart(document: Document, subject = ''): Element | null {
+export function quoteStart(document: Document, subject = ''): ChildNode | null {
   if (forwardSubject(subject)) return null
   const quote = quoteIn(document)
-  if (!quote || forwardedStart(linesOf(quote, HEADER_LINES).join('\n').slice(0, LONGEST_ATTRIBUTION)) >= 0) return null
+  return quote ? markedQuoteStart(document, quote) : unmarkedQuoteStart(document)
+}
+
+/** Where the quote begins in a mail with no quote marker or header block: at the line plain text's rules find. */
+function unmarkedQuoteStart(document: Document): ChildNode | null {
+  const lines = linesWithNodes(document.body)
+  const texts = lines.map((line) => line.text.trim())
+  const at = quoteLineIn(texts, languagesOf({ text: texts.join('\n') }))
+  const first = at < 0 ? null : lines[at].first
+  return first && outermost(first, document.body)
+}
+
+function markedQuoteStart(document: Document, quote: Element): Element | null {
+  if (forwardedStart(linesOf(quote, HEADER_LINES).join('\n').slice(0, LONGEST_ATTRIBUTION)) >= 0) return null
   const toEnd = runsToEnd(quote)
   let start: Element = quote
   const before = quote.previousElementSibling
@@ -172,7 +233,7 @@ export function quotedStart(text: string, languages: string[] = languagesOf({ te
   let at = 0
   for (let i = 0; i < lines.length && (forwarded < 0 || at < forwarded); i++) {
     const line = lines[i].trim()
-    const original = /^-{3,}/.test(line) && wordsFor('original', languages).test(line)
+    const original = isOriginalLine(line, languages)
     const ruled =
       /^_{10,}$/.test(line) && wordsFor('from', languages).test(lines.slice(i + 1).find((l) => l.trim()) ?? '')
     if (headerAt(lines, i, languages) || original || ruled || wordsFor('reply', languages).test(line)) return at
@@ -184,15 +245,24 @@ export function quotedStart(text: string, languages: string[] = languagesOf({ te
 /** Plain text without its trailing quote; null for forwards, all-quote mail and replies interleaved with quoted lines. */
 export function trimTextQuote(text: string, subject = ''): string | null {
   if (forwardSubject(subject)) return null
-  const languages = languagesOf({ text, subject })
   const lines = text.replace(/\s+$/, '').split(/\r?\n/)
+  const start = quoteLineIn(lines, languagesOf({ text, subject }))
+  return start < 0 ? null : lines.slice(0, start).join('\n').replace(/\s+$/, '')
+}
+
+/**
+ * The line where the trailing quote of `lines` begins: a quoted header or attribution, or else the lines marked > at the
+ * end with the attribution above them. -1 for none, for a forward and all-quote mail, and for replies between quoted lines.
+ */
+function quoteLineIn(lines: string[], languages: string[]): number {
+  while (lines.length && !lines.at(-1)!.trim()) lines = lines.slice(0, -1)
   const at = quotedStart(lines.join('\n'), languages)
   let start = at < 0 ? -1 : lines.join('\n').slice(0, at).split('\n').length - 1
   if (start < 0) {
     start = lines.length
     while (start > 0 && (/^\s*>/.test(lines[start - 1]) || (!lines[start - 1].trim() && start < lines.length))) start--
     while (start < lines.length && !lines[start].trim()) start++
-    if (start === lines.length) return null
+    if (start === lines.length) return -1
     let end = start
     while (end > 0 && !lines[end - 1].trim()) end--
     if (end > 0 && /[:：]\s*$/.test(lines[end - 1])) {
@@ -201,8 +271,8 @@ export function trimTextQuote(text: string, subject = ''): string | null {
       if (lines.slice(from, end).join(' ').length <= LONGEST_ATTRIBUTION) start = from
     }
   }
-  const kept = lines.slice(0, start).join('\n').replace(/\s+$/, '')
+  const kept = lines.slice(0, start).join('\n')
   if (!kept.trim() || /^\s*>/m.test(kept) || forwardedStart(lines.slice(start, start + 3).join('\n'), languages) >= 0)
-    return null
-  return kept
+    return -1
+  return start
 }
