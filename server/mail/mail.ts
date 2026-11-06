@@ -12,6 +12,7 @@ import { BODY_MOST, bodyText, htmlOf, references, summaries } from './messages.t
 import { isRobot } from './addresses.ts'
 import { wokenElsewhere } from './woken.ts'
 import type { FetchMessageObject, ImapFlow, MessageAddressObject, SearchObject, StatusObject } from 'imapflow'
+import { headOf } from './mime.ts'
 import type { FileMessage } from './mailfiles.ts'
 import type { Moved } from '../api/mail.js'
 import type { Saved } from '../api/compose.js'
@@ -40,7 +41,8 @@ export const SUMMARY = {
   headers: ['content-type', 'content-transfer-encoding', 'references', 'list-id', 'list-unsubscribe', 'precedence', 'auto-submitted', 'date', 'content-class'],
   bodyParts: [{ key: 'TEXT', maxLength: 2048 }],
 }
-export const BODY = { uid: true, headers: ['content-type', 'content-transfer-encoding'], bodyParts: [{ key: 'TEXT', maxLength: BODY_MOST }] }
+// All headers: bodyText reads the content type from them, and the cache keeps them for the copy (see fromCopy).
+export const BODY = { uid: true, headers: true, bodyParts: [{ key: 'TEXT', maxLength: BODY_MOST }] }
 
 /** The server's own explanation for a failed command in place of ImapFlow's generic "Command failed"; the original error if the server said nothing more. */
 export function failedWhy(account: MailAccount, error: Error & { code?: string; responseText?: string }) {
@@ -834,8 +836,13 @@ async function keepArrived(account: MailAccount, client: ImapFlow, arrived: Awai
     wokenElsewhere(account.id, arrived.map((m) => m.messageId))
     const uids = arrived.map((m) => m.uid)
     const bodies = new Map<number, string>(uids.map((uid) => [uid, '']))
-    for (const m of await client.fetchAll(pack(uids), BODY, { uid: true })) bodies.set(m.uid, (await bodyText(m)).slice(0, BODY_MOST))
+    const headers = new Map<number, string>()
+    for (const m of await client.fetchAll(pack(uids), BODY, { uid: true })) {
+      bodies.set(m.uid, (await bodyText(m)).slice(0, BODY_MOST))
+      headers.set(m.uid, headOf(m.headers?.toString() ?? ''))
+    }
     cache.putBodies(account.id, 'INBOX', bodies)
+    cache.putHeaders(account.id, 'INBOX', headers)
     cache.putHtml(account.id, 'INBOX', await htmlOf(client, uids))
   } catch (error) {
     log.warn('watcher: could not keep new mail', { ...about(account), error })

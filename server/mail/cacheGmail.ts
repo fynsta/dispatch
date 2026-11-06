@@ -23,7 +23,7 @@ export function putEmailIds(accountId: string, path: string, ids: Map<number, st
 // Columns a message copy takes from its copies in other folders (on Gmail each folder holds the same message): fetched
 // data and what was derived from it. Columns in a sub-array move together: the raw source with its size, the HTML with
 // the preview and action derived from it.
-const SHARED = ['body', 'files', 'zone', 'meeting', 'reply_to', ['source', 'source_bytes'], ['html', 'snippet', 'action']]
+const SHARED = ['body', 'headers', 'files', 'zone', 'meeting', 'reply_to', ['source', 'source_bytes'], ['html', 'snippet', 'action']]
 
 /**
  * Copies cached data both ways between the messages at `uids` (just stored or just given a Gmail ID) and their copies in

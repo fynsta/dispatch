@@ -274,15 +274,16 @@ describe('the copy of mail', () => {
     expect(cache.folderDelimiter('b')).toBeNull()
   })
 
-  it('finds recent messages without their plain text, newest first', () => {
+  it('finds recent messages without their plain text or their headers, newest first', () => {
     cache.put('a', 'INBOX', [
       record({ uid: 1, date: '2025-01-01T00:00:00.000Z' }),
       record({ uid: 2, date: '2026-10-01T00:00:00.000Z' }),
       record({ uid: 3, date: '2026-10-02T00:00:00.000Z' }),
       record({ uid: 4, date: '2026-10-03T00:00:00.000Z', body: 'kept' }),
     ])
-    expect(cache.wantingBodies('a', 'INBOX', '2026-01-01T00:00:00.000Z', 10)).toEqual([3, 2])
+    expect(cache.wantingBodies('a', 'INBOX', '2026-01-01T00:00:00.000Z', 10)).toEqual([4, 3, 2])
     cache.putBodies('a', 'INBOX', new Map([[3, ''], [2, 'text']]))
+    cache.putHeaders('a', 'INBOX', new Map([[4, 'Subject: Hello'], [3, 'Subject: Hello'], [2, 'Subject: Hello']]))
     expect(cache.wantingBodies('a', 'INBOX', '2026-01-01T00:00:00.000Z', 10)).toEqual([])
   })
 
@@ -320,7 +321,7 @@ describe('the copy of mail', () => {
     expect(cache.page('a', 'INBOX', 0, 50).map((m) => [m.uid, m.origin])).toEqual([[3, undefined], [2, undefined], [1, { name: 'Anna Becker', address: 'anna@example.org' }]])
     cache.close()
     const db = new DatabaseSync(join(dir, 'mail.db'))
-    db.exec('ALTER TABLE messages DROP COLUMN origin; ALTER TABLE messages DROP COLUMN meeting; ALTER TABLE messages DROP COLUMN list; PRAGMA user_version = 16')
+    db.exec('ALTER TABLE messages DROP COLUMN headers; ALTER TABLE messages DROP COLUMN origin; ALTER TABLE messages DROP COLUMN meeting; ALTER TABLE messages DROP COLUMN list; PRAGMA user_version = 16')
     db.close()
     cache.open(dir)
     expect(cache.page('a', 'INBOX', 0, 50).map((m) => [m.uid, m.origin])).toEqual([[3, undefined], [2, { name: 'Anna Becker', address: 'anna@example.org' }], [1, undefined]])
@@ -331,7 +332,7 @@ describe('the copy of mail', () => {
     cache.put('a', 'INBOX', [record({ uid: 1, from: weber, to: [{ name: "An: 'Mila Krause'", address: 'mila@example.org' }], cc: [{ name: 'Haas-Lindner, Ida', address: 'ida@example.org' }, { name: 'Roth, Eva', address: 'eva@example.org' }] })])
     cache.close()
     const db = new DatabaseSync(join(dir, 'mail.db'))
-    db.exec('PRAGMA user_version = 23')
+    db.exec('ALTER TABLE messages DROP COLUMN headers; PRAGMA user_version = 23')
     db.close()
     cache.open(dir)
     const m = cache.kept('a', 'INBOX', 1)!
@@ -356,7 +357,7 @@ describe('the copy of mail', () => {
     cache.put('a', 'INBOX', [record({ uid: 1, meeting: true }), record({ uid: 2, date: '2026-10-02T10:00:00.000Z', meeting: false })])
     cache.close()
     const db = new DatabaseSync(join(dir, 'mail.db'))
-    db.exec('ALTER TABLE messages DROP COLUMN meeting; ALTER TABLE messages DROP COLUMN list; PRAGMA user_version = 19')
+    db.exec('ALTER TABLE messages DROP COLUMN headers; ALTER TABLE messages DROP COLUMN meeting; ALTER TABLE messages DROP COLUMN list; PRAGMA user_version = 19')
     db.close()
     cache.open(dir)
     cache.put('a', 'INBOX', [record({ uid: 3, date: '2026-10-03T10:00:00.000Z', meeting: false })])
@@ -372,7 +373,7 @@ describe('the copy of mail', () => {
     cache.put('a', 'INBOX', [record({ uid: 1, subject: 'Kept' })])
     cache.close()
     const db = new DatabaseSync(join(dir, 'mail.db'))
-    db.exec('DROP INDEX messages_by_email; ALTER TABLE messages DROP COLUMN email_id; ALTER TABLE messages DROP COLUMN origin; ALTER TABLE messages DROP COLUMN meeting; ALTER TABLE messages DROP COLUMN list; PRAGMA user_version = 15')
+    db.exec('DROP INDEX messages_by_email; ALTER TABLE messages DROP COLUMN headers; ALTER TABLE messages DROP COLUMN email_id; ALTER TABLE messages DROP COLUMN origin; ALTER TABLE messages DROP COLUMN meeting; ALTER TABLE messages DROP COLUMN list; PRAGMA user_version = 15')
     db.close()
     cache.open(dir)
     expect(search('kept')).toEqual(['Kept'])
@@ -386,6 +387,7 @@ describe('a message in two folders, as on Gmail', () => {
   /** Text, HTML, files, images and the message as it came, kept for the message at `uid` in the inbox. */
   function fetched(uid) {
     cache.putBodies('a', 'INBOX', new Map([[uid, 'See you at eight']]))
+    cache.putHeaders('a', 'INBOX', new Map([[uid, 'Subject: Hello']]))
     cache.putHtml('a', 'INBOX', new Map([[uid, '<p>See you at <b>eight</b></p>']]))
     cache.putFiles('a', 'INBOX', new Map([[uid, [{ name: 'menu.pdf', size: 10, type: 'application/pdf' }]]]))
     cache.putImages('a', 'INBOX', new Map([[uid, [{ cid: 'logo', type: 'image/png', data: Buffer.from('png') }]]]))
@@ -395,7 +397,7 @@ describe('a message in two folders, as on Gmail', () => {
   /** Whether the message at `uid` in All Mail, titled `subject`, has all that `fetched` kept of its copy in the inbox. */
   function hasAll(uid, subject = 'Hello') {
     const kept = cache.kept('a', 'All', uid)
-    expect([kept.body, kept.html]).toEqual([cache.kept('a', 'INBOX', 1).body, cache.kept('a', 'INBOX', 1).html])
+    expect([kept.body, kept.headers, kept.html]).toEqual([cache.kept('a', 'INBOX', 1).body, 'Subject: Hello', cache.kept('a', 'INBOX', 1).html])
     expect(cache.wantingFiles('a', 'All', 10)).not.toContain(uid)
     expect(cache.keptSource('a', 'All', uid).toString()).toContain('See you at eight')
     expect(cache.wantingImages('a', 'All', '2000-01-01', 10)).toEqual([])

@@ -12,6 +12,7 @@ import { during } from '../stalls.ts'
 import { t } from '../words.ts'
 import { wokenElsewhere } from './woken.ts'
 import type { FetchMessageObject as Fetched, FetchQueryObject as Query, MailboxObject, SearchObject, StatusObject, ImapFlow } from 'imapflow'
+import { headOf } from './mime.ts'
 import type { FolderState as State } from './cache.ts'
 import type { Loop } from '../scheduler.ts'
 
@@ -566,8 +567,9 @@ async function recentSources(account: Account, syncer: Syncer, path: string) {
     const whole = async (m: Parameters<typeof mail.piecesOf>[0]) => ({ source: m.source, ...(await mail.piecesOf(m)) })
     await eachKept(account, syncer, path, uids, mail.sourcesOf, whole, null, (kept) => {
       cache.putSources(account.id, path, new Map([...kept].map(([uid, m]) => [uid, m?.source ?? null])))
-      const of = <P extends 'body' | 'html' | 'images' | 'files'>(piece: P) => new Map([...kept].flatMap(([uid, m]): [number, NonNullable<typeof m>[P]][] => (m ? [[uid, m[piece]]] : [])))
+      const of = <P extends 'body' | 'headers' | 'html' | 'images' | 'files'>(piece: P) => new Map([...kept].flatMap(([uid, m]): [number, NonNullable<typeof m>[P]][] => (m ? [[uid, m[piece]]] : [])))
       cache.putBodies(account.id, path, of('body'))
+      cache.putHeaders(account.id, path, of('headers'))
       cache.putHtml(account.id, path, of('html'))
       cache.putImages(account.id, path, of('images'))
       cache.putFiles(account.id, path, of('files'))
@@ -584,7 +586,11 @@ async function recentBodies(account: Account, syncer: Syncer, path: string) {
   while (done < BODIES) {
     const uids = cache.wantingBodies(account.id, path, since, Math.min(100, BODIES - done))
     if (!uids.length) break
-    await eachKept(account, syncer, path, uids, byUid(mail.BODY), async (m) => (await mail.bodyText(m)).slice(0, mail.BODY_MOST), '', (bodies) => cache.putBodies(account.id, path, bodies))
+    const read = async (m: Fetched) => ({ body: (await mail.bodyText(m)).slice(0, mail.BODY_MOST), headers: headOf(m.headers?.toString() ?? '') })
+    await eachKept(account, syncer, path, uids, byUid(mail.BODY), read, { body: '', headers: '' }, (kept) => {
+      cache.putBodies(account.id, path, new Map([...kept].map(([uid, m]) => [uid, m.body])))
+      cache.putHeaders(account.id, path, new Map([...kept].map(([uid, m]) => [uid, m.headers])))
+    })
     done += uids.length
   }
   return done

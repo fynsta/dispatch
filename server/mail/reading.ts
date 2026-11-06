@@ -36,7 +36,7 @@ import * as reach from '../reach.ts'
 import * as log from '../log.ts'
 import type { MailAccount } from './imap.ts'
 import type { Message, Person } from '../api/mail.js'
-import type { Parsed } from './messages.ts'
+import { parse, type Parsed } from './messages.ts'
 import { pagesOfEach } from './pages.ts'
 import type { AddressObject, Attachment } from 'mailparser'
 
@@ -81,35 +81,19 @@ export async function readMessage(account: MailAccount, path: string, uid: numbe
 }
 
 /**
- * A message `readMessage` failed to read with `error`, parsed from what the copy keeps of it: HTML and plain text if
- * recent enough to be stored, otherwise just its first lines, without headers or attachments; inline images as far as
- * they were stored. Opening it marks it read, as online, once the server answers. Throws `error` again when the copy
- * has only its headers and the server answered.
+ * A message `readMessage` failed to read with `error`, parsed from what the copy keeps of it: all its headers, HTML and
+ * plain text if recent enough to be stored, otherwise just its first lines, without attachments; inline images as far
+ * as they were stored. Opening it marks it read, as online, once the server answers. Throws `error` again when the copy
+ * has no headers, which say whether the sender is who it claims, or has only those and the server answered.
  */
-export function fromCopy(account: MailAccount, path: string, uid: number | string, error: unknown, peek?: boolean): Parsed {
+export async function fromCopy(account: MailAccount, path: string, uid: number | string, error: unknown, peek?: boolean): Promise<Parsed> {
   const m = cache.kept(account.id, path, Number(uid))
-  if (!m || !(reach.unreachable(error) || m.body || m.html)) throw error
+  if (!m?.headers || !(reach.unreachable(error) || m.body || m.html)) throw error
   log.warn('message: shown from the copy', { error })
   if (!peek) markRead(account, path, m.uid)
-  const addresses = (list: Person[]) => ({ value: list.map(({ name, address }) => ({ name: name ?? '', address })), text: '', html: '' })
-  return {
-    subject: m.subject,
-    from: addresses([m.from]),
-    replyTo: addresses(m.replyTo),
-    to: addresses(m.to),
-    cc: addresses(m.cc),
-    date: new Date(m.date),
-    messageId: m.messageId ?? undefined,
-    references: m.parents,
-    html: m.html || false,
-    text: m.body ?? m.snippet ?? '',
-    headers: new Map(),
-    headerLines: [],
-    attachments: [],
-    security: null,
-    // Must not replace the server's version, which opening the message again fetches once the server is reachable.
-    offline: true,
-  }
+  const parsed = await parse(Buffer.from(`${m.headers}\r\n\r\n`))
+  // Must not replace the server's version, which opening the message again fetches once the server is reachable.
+  return { ...parsed, html: m.html || false, text: m.body ?? m.snippet ?? '', security: null, offline: true }
 }
 
 // Readers for each kind of booking besides flights and stays, keyed by the name used in the message's `booked` data.

@@ -381,7 +381,7 @@ export class FakeImapFlow extends EventEmitter {
     // A message of one part, as rawMessage makes them.
     if (query.bodyStructure) result.bodyStructure = { type: valueOf(fieldsOf(m.source), 'content-type')?.split(';')[0].toLowerCase(), parameters: {}, size: bodyOf(m.source).length }
     if (query.headers) {
-      const lines = fieldsOf(m.source).filter((f) => query.headers.includes(f.name)).flatMap((f) => f.lines)
+      const lines = fieldsOf(m.source).filter((f) => query.headers === true || query.headers.includes(f.name)).flatMap((f) => f.lines)
       result.headers = Buffer.from(lines.join('\r\n') + this.host.headersEnd)
     }
     if (query.bodyParts) result.bodyParts = new Map(query.bodyParts.map((p) => [p.key.toLowerCase(), bodyOf(m.source).subarray(0, p.maxLength)]))

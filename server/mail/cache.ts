@@ -28,7 +28,7 @@ export { conversation, page, pageAfter, search, searchPage, unseen, withAddress 
 
 // A cache of a different version is dropped and re-synced rather than migrated; everything comes back from the servers.
 // Bump this whenever what is stored, or how it is derived, changes.
-const VERSION = 24
+const VERSION = 25
 // Additive changes, keyed by the version each produces, applied in place so everything needn't be synced again.
 const ADDED = {
   16: "ALTER TABLE messages ADD COLUMN email_id TEXT; CREATE INDEX messages_by_email ON messages (account, email_id) WHERE email_id <> ''",
@@ -57,6 +57,8 @@ const ADDED = {
       set.run(...columns, row.rowid)
     }
   },
+  // Kept text is fetched again with its headers (see wantingBodies).
+  25: 'ALTER TABLE messages ADD COLUMN headers BLOB',
 }
 // What the outbox keeps to do at the servers (outbox.ts), in the order it was done, by account; `action` is JSON. It is
 // the user's own, so it stays when the rest is dropped and fetched again.
@@ -107,6 +109,8 @@ const SCHEMA = `
     bulk INTEGER NOT NULL, attachment INTEGER NOT NULL, snippet TEXT NOT NULL,
     -- The plain text, null until fetched; only recent mail has it.
     body TEXT,
+    -- All its headers as they came, gzipped, fetched with the plain text; null until then.
+    headers BLOB,
     -- The attachments' names, sizes and types, as JSON, null until fetched; only mail with attachments has them.
     files TEXT,
     -- Gmail's labels of the user's own, by their folders' paths, as JSON; null elsewhere.
@@ -387,10 +391,20 @@ export function put(accountId: string, path: string, records: Summarised[]) {
   })
 }
 
-/** UIDs of recent messages in a folder that have no stored plain text yet, newest first. */
+/** UIDs of recent messages in a folder that have no stored plain text or headers yet, newest first. */
 export function wantingBodies(accountId: string, path: string, since: string, limit: number) {
   if (!db) return []
-  return uidsOf(db.prepare('SELECT uid FROM messages WHERE account = ? AND folder = ? AND body IS NULL AND date >= ? ORDER BY date DESC LIMIT ?').all(accountId, path, since, limit))
+  return uidsOf(db.prepare('SELECT uid FROM messages WHERE account = ? AND folder = ? AND (body IS NULL OR headers IS NULL) AND date >= ? ORDER BY date DESC LIMIT ?').all(accountId, path, since, limit))
+}
+
+/** Stores messages' headers as they came (`headers` maps UID to them). */
+export function putHeaders(accountId: string, path: string, headers: Map<number, string>) {
+  if (!db || !headers.size) return
+  const set = db.prepare('UPDATE messages SET headers = ? WHERE account = ? AND folder = ? AND uid = ?')
+  inTransaction(() => {
+    headers.forEach((lines, uid) => set.run(gzipSync(lines), accountId, path, uid))
+    share(accountId, path, [...headers.keys()])
+  })
 }
 
 /** Stores plain text for messages (`bodies` maps UID to text); a message with none gets ''. */
@@ -657,7 +671,7 @@ export function remove(accountId: string, path: string, uids: number[]) {
 }
 
 const COLUMNS =
-  'message_id, thread_id, parents, sender, recipients, from_text, to_text, cc_text, bcc_text, people, subject, date, seen, starred, draft, answered, forwarded, bulk, attachment, snippet, body, files, labels, html, zone, action, images, reply_to, source, source_bytes, email_id, origin, meeting, list'
+  'message_id, thread_id, parents, sender, recipients, from_text, to_text, cc_text, bcc_text, people, subject, date, seen, starred, draft, answered, forwarded, bulk, attachment, snippet, body, headers, files, labels, html, zone, action, images, reply_to, source, source_bytes, email_id, origin, meeting, list'
 
 /**
  * Copies messages from folder `from` into folder `to` under the UIDs given by `pairs` ([{ from, to }]); with `keep`
@@ -734,7 +748,7 @@ export function uidWith(accountId: string, path: string, messageId: string | nul
 /** A cached message for reading without the server: list fields, Cc, and plain text and HTML where stored, with the inline images from its own parts. */
 export function kept(accountId: string, path: string, uid: number) {
   const row = (db?.prepare('SELECT rowid, * FROM messages WHERE account = ? AND folder = ? AND uid = ?').get(accountId, path, uid) as (MessageRow & { rowid: number }) | undefined)
-  return row ? { ...summary(row), cc: recipientsOf(row.cc_text).map(fromMail), replyTo: row.reply_to ? JSON.parse(row.reply_to) : [], body: row.body, html: row.html?.length ? withImages(gunzipSync(row.html).toString('utf8'), imagesOf(row.rowid)) : null } : null
+  return row ? { ...summary(row), cc: recipientsOf(row.cc_text).map(fromMail), replyTo: row.reply_to ? JSON.parse(row.reply_to) : [], body: row.body, headers: row.headers && gunzipSync(row.headers).toString('utf8'), html: row.html?.length ? withImages(gunzipSync(row.html).toString('utf8'), imagesOf(row.rowid)) : null } : null
 }
 
 /** How many messages the cache has for a folder. */

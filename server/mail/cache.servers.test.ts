@@ -8,6 +8,7 @@ import { eventually, raw, seeder, serversReady, testAccount } from '../../test/m
 import * as cache from './cache.ts'
 import { startServer } from '../index.ts'
 import * as mail from './mail.ts'
+import { headOf } from './mime.ts'
 import * as outbox from './outbox.ts'
 import * as sync from './sync.ts'
 
@@ -236,6 +237,7 @@ describe('the copy of mail against Dovecot', () => {
           const [structure] = await client.fetchAll(String(uid), { uid: true, bodyStructure: true }, { uid: true })
           expect(await mail.piecesOf(whole.get(uid))).toEqual({
             body: (await mail.bodyText(text)).slice(0, mail.BODY_MOST),
+            headers: headOf(text.headers.toString()),
             html,
             images: (await mail.imagesOf(client, [{ uid, html }])).get(uid),
             files: mail.filesIn(structure.bodyStructure),

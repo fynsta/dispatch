@@ -9,7 +9,7 @@ import * as cache from './cache.ts'
 import { listedFiles } from './cachePages.ts'
 import { keysOf, learn, learnGossip, learnKey, learnKeyFiles } from '../trust/keys.ts'
 import { listIdOf } from './lists.ts'
-import { headerIn } from './mime.ts'
+import { headerIn, headOf } from './mime.ts'
 import * as pgp from '../trust/pgp.ts'
 import { originOf } from './forwarded.ts'
 import { previewOf } from './preview.ts'
@@ -287,7 +287,7 @@ export async function piecesOf({ source, bodyStructure }: { source: Buffer; body
     const found = byCid.get(p.cid)
     return found ? [{ cid: p.cid, type: p.type, data: found.content }] : []
   })
-  return { body: textOf(parsed).slice(0, BODY_MOST), html, images, files: filesIn(bodyStructure) }
+  return { body: textOf(parsed).slice(0, BODY_MOST), headers: headOf(source.toString('utf8')), html, images, files: filesIn(bodyStructure) }
 }
 
 /**

@@ -37,7 +37,10 @@ afterEach(async () => {
   cache.close()
 })
 
-const kept = (uid, fields) => cache.put(account.id, 'INBOX', [{ uid, subject: 'Hello', date: new Date().toISOString(), seen: true, from: { address: 'anna@example.com' }, to: [], ...fields }])
+const kept = (uid, fields) => {
+  cache.put(account.id, 'INBOX', [{ uid, subject: 'Hello', date: new Date().toISOString(), seen: true, from: { address: 'anna@example.com' }, to: [], ...fields }])
+  cache.putHeaders(account.id, 'INBOX', new Map([[uid, 'From: anna@example.com\r\nSubject: Hello']]))
+}
 
 describe('a message sent on behalf of another address', () => {
   it('says who sent it, from its Sender, where that isn’t whom it is from', async () => {
@@ -233,6 +236,26 @@ describe('a message the server won’t send', () => {
     expect(await sourceOf(account.id).message('INBOX', 1, { peek: true })).toMatchObject({ code: '482913', offline: true })
   })
 
+  it('warns, and brings no code, where the mail provider could not confirm the sender', async () => {
+    host.add('INBOX', {
+      subject: 'Your sign-in code',
+      from: 'PayPal <service@paypal.com>',
+      headers: ['Authentication-Results: imap.example.com; dkim=none; dmarc=fail header.from=paypal.com'],
+      body: 'Your verification code is 482913',
+    })
+    sync.start(() => {})
+    try {
+      await sync.soon(account, 'INBOX')
+    } finally {
+      await sync.stopAll()
+    }
+    await mail.forget(account.id)
+    host.refuseLogin = '[ALERT] Too many simultaneous connections. (Failure)'
+    const message = await sourceOf(account.id).message('INBOX', 1, { peek: true })
+    expect(message).toMatchObject({ hints: [expect.stringContaining('could not confirm')], offline: true })
+    expect(message.code).toBeUndefined()
+  })
+
   it('brings no code from mail with a deceptive link', async () => {
     host.add('INBOX', { subject: 'Hello', unreadable: 'all' })
     kept(1)
@@ -252,6 +275,13 @@ describe('a message the server won’t send', () => {
     host.refuseLogin = '[ALERT] Too many simultaneous connections. (Failure)'
     cache.putBodies(account.id, 'INBOX', new Map([[1, 'Hi there']]))
     expect(await sourceOf(account.id).message('INBOX', 1, { peek: true })).toMatchObject({ replyTo: [{ name: 'Support', address: 'support@example.com' }], offline: true })
+  })
+
+  it('isn’t opened from a copy that kept no headers, which say whether the sender is who it claims', async () => {
+    host.add('INBOX', { subject: 'Hello', unreadable: 'all' })
+    cache.put(account.id, 'INBOX', [{ uid: 1, subject: 'Hello', date: new Date().toISOString(), seen: true, from: { address: 'anna@example.com' }, to: [] }])
+    cache.putBodies(account.id, 'INBOX', new Map([[1, 'Your verification code is 482913']]))
+    await expect(sourceOf(account.id).message('INBOX', 1, { peek: true })).rejects.toThrow()
   })
 
   it('says why in words when the copy has only its headers', async () => {

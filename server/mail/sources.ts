@@ -128,7 +128,7 @@ function mailSource(account: MailAccount): Source {
       try {
         parsed = await readMessage(account, path, uid, { peek })
       } catch (error) {
-        parsed = fromCopy(account, path, uid, error, peek)
+        parsed = await fromCopy(account, path, uid, error, peek)
       }
       const found = await enrich(parsed, account, writtenTo())
       learnOrganizer(account, parsed)
