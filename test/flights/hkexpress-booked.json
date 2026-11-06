@@ -1,0 +1,25 @@
+{
+  "subject": "Your HK Express Itinerary - HVTK3J",
+  "sent": "2028-05-05T10:41:40.000Z",
+  "sender": "HK Express Reservation",
+  "flights": [
+    {
+      "airline": "UO",
+      "number": "628",
+      "from": {
+        "code": "HKG",
+        "name": "Chek Lap Kok International Airport",
+        "city": "Hong Kong"
+      },
+      "to": {
+        "code": "TPE",
+        "name": "Taiwan Taoyuan International Airport",
+        "city": "Taipei"
+      },
+      "departs": "2028-05-17T13:30",
+      "arrives": "2028-05-17T15:15",
+      "minutes": 105,
+      "reference": "HVTK3J"
+    }
+  ]
+}

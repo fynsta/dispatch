@@ -73,7 +73,7 @@ export function fromText({ html, text, date, sender }: Pick<Mail, 'html' | 'text
   const ways = ['block', 'around', 'after', 'before', 'beneath', 'astride'].map((way) =>
     firsts.flatMap((token) => {
       if (way === 'block') {
-        const block = blockOf(html, text, token, numbered)
+        const block = blockOf(html, text, token, numbered, languages)
         return (block && segment(lines, token, ...block, date, languages)) ?? []
       }
       const others = at.filter((a) => a.key !== token.key)
@@ -521,9 +521,10 @@ const BLOCK = 40
 /**
  * The lines from and to which the flight `token` names has a block of its own: the largest element around its number
  * that names no other flight, as an itinerary gives each flight a table or row, by the flight numbers `numbered` finds.
- * Null in mail without HTML, or when the block is the mail itself.
+ * In mail of one flight that is its card, not the mail: the block stops short of the mail's other tables (a fare's,
+ * whose labels may read as towns) and of another time's label (a boarding pass's "Boarding"). Null in mail without HTML.
  */
-function blockOf(html: Mail['html'], text: Mail['text'], token: Token, numbered: (lines: readonly string[]) => Token[]): [ number, number ] | null {
+function blockOf(html: Mail['html'], text: Mail['text'], token: Token, numbered: (lines: readonly string[]) => Token[], languages: string[]): [ number, number ] | null {
   const { body, lines } = laidOutLines(html, text)
   const own = (node: Node) => numbered(linesIn(node)).every((n) => n.key === token.key)
   const naming = (node: Node): Node | undefined =>
@@ -533,7 +534,12 @@ function blockOf(html: Mail['html'], text: Mail['text'], token: Token, numbered:
   const found = body && naming(body)
   let block = found && (found.nodeType === 3 ? found.parentElement : (found as Element))
   if (!block || !own(block)) return null
-  while (block.parentElement && block.parentElement !== body && own(block.parentElement)) block = block.parentElement
+  const fits = (parent: Element) => {
+    const said = linesIn(parent)
+    return said.length <= BLOCK && !said.some((line) => wordsFor('otherTime', languages).test(line))
+  }
+  const grows = (parent: Element | null): parent is Element => Boolean(parent) && parent !== body && own(parent as Element) && fits(parent as Element)
+  while (grows(block.parentElement)) block = block.parentElement
   const said = linesIn(block)
   if (said.length > BLOCK) return null
   for (let from = Math.max(token.i - said.length + 1, 0); from <= token.i; from++)
