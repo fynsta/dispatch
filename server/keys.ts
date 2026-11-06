@@ -51,6 +51,7 @@ export const SHORTCUTS: Shortcut[] = [
   reading('page-up', phrase('Page up, reading'), '⇧Space'),
   reading('open-all', phrase('Open or fold all, reading'), 'O'),
   reading('recipients', phrase('Show all recipients, reading'), '⇧R'),
+  reading('files', phrase('Go to the attachments, reading'), '⇧A'),
   reading('find-in', phrase('Find in the conversation, reading'), '⌘F'),
   // In Tasks and People, / searches their list (task-find, people-search).
   shortcut(phrase('Move around'), ['list', 'reading', 'calendar'])('search', phrase('Search'), '/'),

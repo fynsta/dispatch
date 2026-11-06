@@ -77,6 +77,7 @@ export function shortcut(id: string, scope: ShortcutScope): boolean {
     case 'page-up':
     case 'open-all':
     case 'recipients':
+    case 'files':
       return Boolean(openThread && reader.current?.act(id))
     case 'palette':
       setOverlay((o) => (o?.name === 'palette' ? null : { name: 'palette' }))

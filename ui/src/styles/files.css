@@ -1,0 +1,174 @@
+/* A file as a card (components/FileCard.tsx), and a message's row of them above its text (mail/MessageFiles.tsx). */
+
+.file-card-wrap {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+}
+
+.file-card {
+  --tone: #6b7781;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 196px;
+  padding: 5px 10px 5px 5px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--bg);
+  color: var(--fg);
+  text-decoration: none;
+  transition: border-color var(--fast) ease, background var(--fast) ease;
+}
+
+.file-card:hover,
+.file-card:focus-visible {
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--line));
+  background: var(--hover);
+}
+
+.file-card:focus-visible {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-ring);
+}
+
+/* Each tone is mixed toward the text colour, so it darkens on light and lightens on dark. */
+.file-card[data-tone='pdf'] { --tone: #d0453a; }
+.file-card[data-tone='sheet'] { --tone: #23995a; }
+.file-card[data-tone='doc'] { --tone: #3b6fd8; }
+.file-card[data-tone='slides'] { --tone: #e07a1f; }
+.file-card[data-tone='archive'] { --tone: #b8860b; }
+.file-card[data-tone='media'] { --tone: #c2418f; }
+.file-card[data-tone='key'] { --tone: #7d55d0; }
+
+.file-card-kind,
+.file-card-thumb {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius-sm);
+}
+
+.file-card-kind {
+  display: grid;
+  place-items: center;
+  background: color-mix(in srgb, var(--tone) 15%, var(--bg));
+  color: color-mix(in oklab, var(--tone) 78%, var(--fg));
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+.file-card-thumb {
+  object-fit: cover;
+  background: var(--hover);
+}
+
+.file-card-text {
+  display: grid;
+  min-width: 0;
+  line-height: 1.3;
+}
+
+.file-card-name {
+  display: flex;
+  min-width: 0;
+  font-size: var(--text-md);
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.file-card-stem {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.file-card-meta {
+  overflow: hidden;
+  color: var(--faint);
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.file-card[title] .file-card-meta {
+  color: color-mix(in oklab, #b8860b 78%, var(--fg));
+}
+
+.file-card-look {
+  position: absolute;
+  top: 50%;
+  right: 5px;
+  translate: 0 -50%;
+  opacity: 0;
+  background: var(--hover);
+  transition: opacity var(--fast) ease;
+}
+
+.file-card-wrap:hover .file-card-look,
+.file-card:focus-visible + .file-card-look {
+  opacity: 1;
+}
+
+.message-files {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s2);
+  margin-block: var(--s3) var(--s4);
+}
+
+.message-files-row {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: var(--s2);
+}
+
+.message-files-row.all {
+  flex-wrap: wrap;
+}
+
+.message-files-more {
+  flex: none;
+  padding: var(--s2) var(--s3);
+  border: 1px dashed var(--line);
+  border-radius: var(--radius);
+  color: var(--muted);
+  font-size: var(--text-sm);
+  font-weight: 500;
+}
+
+.message-files-more:hover,
+.message-files-more:focus-visible {
+  border-color: var(--accent);
+  color: var(--fg);
+}
+
+.message-files-save {
+  flex: none;
+  margin-top: 8px;
+}
+
+.message-photo {
+  flex: none;
+  width: 88px;
+  height: 64px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+}
+
+.message-photo img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.message-photo:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}

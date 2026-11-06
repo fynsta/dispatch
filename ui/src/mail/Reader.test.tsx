@@ -584,9 +584,99 @@ describe('a message', () => {
   it('marks a password-protected file, which nothing has checked', async () => {
     const files = [{ index: 0, filename: 'invoice.zip', contentType: 'application/zip', size: 512, locked: true }, { index: 1, filename: 'q3.csv', contentType: 'text/csv', size: 512 }]
     open([mail({ messageId: '<files@test>' })], {}, { '<files@test>': { attachments: files } })
-    expect(await screen.findByRole('link', { name: /invoice\.zip/ })).toHaveAttribute('title', 'Password-protected: nothing has checked what is in it')
-    expect(screen.getByLabelText('Password-protected')).toBeInTheDocument()
+    const locked = await screen.findByRole('link', { name: /invoice\.zip/ })
+    expect(locked).toHaveAttribute('title', 'Password-protected: nothing has checked what is in it')
+    expect(locked).toHaveTextContent('Password-protected')
     expect(screen.getByRole('link', { name: /q3\.csv/ })).not.toHaveAttribute('title')
+    expect(screen.getByRole('link', { name: /q3\.csv/ })).not.toHaveTextContent('Password-protected')
+  })
+
+  it('shows the files above the text', async () => {
+    open([mail({ messageId: '<files@test>' })], {}, { '<files@test>': { text: 'See attached.', attachments: [{ index: 0, filename: 'q3.csv', contentType: 'text/csv', size: 512 }] } })
+    const file = await screen.findByRole('link', { name: /q3\.csv/ })
+    expect(file.compareDocumentPosition(screen.getByText('See attached.')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
+  it('says what kind of file each is', async () => {
+    const files = [
+      { index: 0, filename: 'Q3 Board Pack.pdf', contentType: 'application/pdf', size: 512 },
+      { index: 1, filename: 'Budget 2027 – final v3.xlsx', contentType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', size: 512 },
+      { index: 2, filename: 'notes', contentType: 'text/plain', size: 512 },
+    ]
+    open([mail({ messageId: '<files@test>' })], {}, { '<files@test>': { attachments: files } })
+    expect((await screen.findByRole('link', { name: /Board Pack/ })).querySelector('.file-card-kind')).toHaveTextContent('PDF')
+    expect(screen.getByRole('link', { name: /Budget/ }).querySelector('.file-card-kind')).toHaveTextContent('XLSX')
+    expect(screen.getByRole('link', { name: /notes/ }).querySelector('.file-card-kind')).toHaveTextContent('TXT')
+  })
+
+  it('shows a message of only pictures as thumbnails, and pictures among other files with one in place of their kind', async () => {
+    const message = mail({ messageId: '<photos@test>' })
+    const photos = [
+      { index: 0, filename: 'IMG_4821.jpg', contentType: 'image/jpeg', size: 512 },
+      { index: 1, filename: 'IMG_4822.jpg', contentType: 'image/jpeg', size: 512 },
+    ]
+    open([message], {}, { '<photos@test>': { attachments: photos } })
+    const strip = await screen.findAllByRole('img', { name: /IMG_482/ })
+    expect(strip.map((img) => img.getAttribute('src'))).toEqual([`/api/attachment?account=a1&folder=INBOX&uid=${message.uid}&index=0`, `/api/attachment?account=a1&folder=INBOX&uid=${message.uid}&index=1`])
+    expect(document.querySelector('.file-card')).toBeNull()
+    cleanup()
+    open([mail({ messageId: '<mixed@test>' })], {}, { '<mixed@test>': { attachments: [photos[0], { index: 1, filename: 'q3.csv', contentType: 'text/csv', size: 512 }] } })
+    expect((await screen.findByRole('link', { name: /IMG_4821/ })).querySelector('img.file-card-thumb')).not.toBeNull()
+  })
+
+  it('keeps the files to one line, with +N more opening the rest', async () => {
+    // jsdom lays nothing out: the row is 500 px wide and a card 200, so two fit beside +N more.
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(function (this: HTMLElement) {
+      return this.classList.contains('message-files-row') ? 500 : 0
+    })
+    vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(function (this: HTMLElement) {
+      return this.classList.contains('file-card') ? 200 : 0
+    })
+    const files = Array.from({ length: 5 }, (_, index) => ({ index, filename: `part-${index}.pdf`, contentType: 'application/pdf', size: 1000 }))
+    open([mail({ messageId: '<many@test>' })], {}, { '<many@test>': { attachments: files } })
+    await screen.findByRole('link', { name: /part-0/ })
+    expect(screen.getAllByRole('link', { name: /part-/ })).toHaveLength(2)
+    fireEvent.click(screen.getByRole('button', { name: '+3 more' }))
+    expect(screen.getAllByRole('link', { name: /part-/ })).toHaveLength(5)
+    expect(screen.queryByRole('button', { name: /more$/ })).toBeNull()
+  })
+
+  it('goes to the files with ⇧A, moves between them with the arrows and leaves them with Esc', async () => {
+    const c = { current: null } as { current: ReaderControl | null }
+    const files = [
+      { index: 0, filename: 'q3.csv', contentType: 'text/csv', size: 512 },
+      { index: 1, filename: 'report.pdf', contentType: 'application/pdf', size: 512 },
+    ]
+    open([mail({ messageId: '<files@test>' })], { control: c }, { '<files@test>': { attachments: files } })
+    const [csv, pdf] = [await screen.findByRole('link', { name: /q3\.csv/ }), screen.getByRole('link', { name: /report\.pdf/ })]
+    expect(c.current!.act('files')).toBe(true)
+    expect(csv).toHaveFocus()
+    // The row reads `key`, which fireEvent sets as a real keyboard does.
+    fireEvent.keyDown(csv, { key: 'ArrowRight' })
+    expect(pdf).toHaveFocus()
+    fireEvent.keyDown(pdf, { key: 'ArrowRight' })
+    expect(pdf).toHaveFocus()
+    fireEvent.keyDown(pdf, { key: 'ArrowLeft' })
+    expect(csv).toHaveFocus()
+    const esc = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
+    csv.dispatchEvent(esc)
+    expect(csv).not.toHaveFocus()
+    expect(esc.defaultPrevented).toBe(true)
+  })
+
+  it('has nothing to go to with ⇧A in a message without files', async () => {
+    const c = { current: null } as { current: ReaderControl | null }
+    open([mail({ messageId: '<plain@test>' })], { control: c }, { '<plain@test>': { text: 'No files here.' } })
+    await screen.findByText('No files here.')
+    expect(c.current!.act('files')).toBe(false)
+  })
+
+  it('drags a file out as the file itself', async () => {
+    const message = mail({ messageId: '<files@test>' })
+    open([message], {}, { '<files@test>': { attachments: [{ index: 2, filename: 'report.pdf', contentType: 'application/pdf', size: 512 }] } })
+    const setData = vi.fn()
+    fireEvent.dragStart(await screen.findByRole('link', { name: /report\.pdf/ }), { dataTransfer: { setData } })
+    expect(setData).toHaveBeenCalledWith('DownloadURL', `application/pdf:report.pdf:${location.origin}/api/attachment?account=a1&folder=INBOX&uid=${message.uid}&index=2`)
   })
 })
 

@@ -1,4 +1,4 @@
-import { ArrowUpRight, BadgeCheck, Download, Ellipsis, Eye, FileLock, Globe, ImageOff, Lock, Moon, Paperclip, ShieldAlert, ShieldCheck, Sun } from 'lucide-react'
+import { ArrowUpRight, BadgeCheck, Ellipsis, Globe, ImageOff, Lock, Moon, ShieldAlert, ShieldCheck, Sun } from 'lucide-react'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { attachmentUrl, feedPageIconUrl, type Message, type Person, type Security, type Summary } from '../api'
 import { TranslateOffer, Translation, type Translating } from '../ai/Translation'
@@ -25,7 +25,7 @@ import { useTrackers } from './Trackers'
 import type { Props } from './Reader'
 import { senderDomain, linkCommands, type Images } from './reading'
 import { shownHost } from '../../../server/hosts.ts'
-import { size } from '../compose/largest'
+import { MessageFiles } from './MessageFiles'
 import { Strip } from '../components/Strip'
 import { standingWarnings } from '../../../server/trust/warnings.ts'
 
@@ -326,6 +326,7 @@ export function MessageBody({
           <span>{t('Your mail provider validated a brand mark for {domain}.', { domain: message.mark.domain })}</span>
         </Strip>
       )}
+      {message.attachments.length > 0 && <MessageFiles summary={summary} files={message.attachments} onQuickLook={onQuickLook} onSaveAll={onSaveAll} onMenu={fileMenu} />}
       <MessageInvite message={message} summary={summary} isOwn={isOwn} onShow={onShowInvite} onFound={onInvite} onRemove={onRemoveInvite} onAnswered={onAnsweredInvite} onOpenMail={onFindMail} version={calendarVersion} />
       {message.code && !summary.draft && <CodeCard code={message.code} />}
       {message.flights && !summary.draft && <FlightsCard message={message} summary={summary} version={calendarVersion ?? 0} onShowEvent={onShowEvent} onAddEvents={onAddEvents} onOpenMail={onFindMail} />}
@@ -402,34 +403,6 @@ export function MessageBody({
         <button className="trimmed" title={whole ? t('Hide quoted text') : t('Show quoted text')} aria-label={whole ? t('Hide quoted text') : t('Show quoted text')} aria-expanded={whole} onClick={() => setWhole(!whole)}>
           <Ellipsis size={16} />
         </button>
-      )}
-      {message.attachments.length > 0 && (
-        <div className="files">
-          {message.attachments.map((a) => (
-            <span key={a.index} className="attachment" onContextMenu={(e) => (e.preventDefault(), fileMenu(a, e.clientX, e.clientY))}>
-              {/* Space on a file shows it in Quick Look, like in the Finder. */}
-              <a
-                className="file"
-                href={attachmentUrl(summary, a.index)}
-                download={a.filename}
-                title={a.locked ? t('Password-protected: nothing has checked what is in it') : undefined}
-                onKeyDown={(e) => onQuickLook && e.key === ' ' && (e.preventDefault(), e.stopPropagation(), onQuickLook(summary, a.index))}
-              >
-                {a.locked ? <FileLock size={14} aria-label={t('Password-protected')} /> : <Paperclip size={14} />} {a.filename} <span className="muted">{size(a.size)}</span>
-              </a>
-              {onQuickLook && (
-                <button className="icon" title={titled(t('Quick Look'), 'Space')} aria-label={t('Quick Look {file}', { file: a.filename })} onClick={() => onQuickLook(summary, a.index)}>
-                  <Eye size={14} />
-                </button>
-              )}
-            </span>
-          ))}
-          {onSaveAll && message.attachments.length > 1 && (
-            <button className="save-all" title={titled(t('Save all {n} attachments in one folder', { n: message.attachments.length }), key('save-attachments'))} onClick={() => onSaveAll(summary)}>
-              <Download size={14} /> {t('Save all')}
-            </button>
-          )}
-        </div>
       )}
       {menu && <ContextMenu {...menu} withKeys onClose={() => setMenu(null)} />}
       {hovered && <LinkTip {...hovered} />}

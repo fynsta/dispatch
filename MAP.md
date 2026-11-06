@@ -138,7 +138,8 @@ Server and UI have a folder per area, under `server/` and `ui/src/`:
   `Confirm.tsx`'s `Ask` for a question with its answers), the palette, `Choose.tsx` for a picker in the palette's place
   (`When` and the tasks' due, remind and repeat pickers), `QuickLine.tsx` for a new event or task typed in one line,
   tours, tooltips, date and time pickers, avatars, the cards (`Note.tsx`) and one-line strips (`Strip.tsx`) above a
-  message, and the switches and choices settings are made of (`Controls.tsx`).
+  message, `FileCard.tsx` a file as a card, of the kind `fileKind.ts` reads from its name (a message's row of them above
+  its text is `mail/MessageFiles.tsx`), and the switches and choices settings are made of (`Controls.tsx`).
   At the top of `ui/src/`: `useCalled.ts` calls a route from an effect, dropping answers that come too late;
   `listKeys.ts` moves ↑ and ↓ through a list; `stored.ts` keeps a window's conveniences in the browser.
 

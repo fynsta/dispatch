@@ -336,6 +336,7 @@ export function Reader({ thread, conversation, account, aliases = [], bodies, im
       if (id === 'next-message' || id === 'previous-message') go(id === 'next-message' ? 1 : -1)
       else if (id === 'open-all') openAll()
       else if (id === 'recipients' && list[focused]) unfold(list[focused], FIELDS)
+      else if (id === 'files') return firstFileOf(list[focused])
       else if (id === 'find') openFind()
       // Esc closes find before it leaves the conversation.
       else if (id === 'close-find' && finding.open) closeFind()
@@ -354,6 +355,13 @@ export function Reader({ thread, conversation, account, aliases = [], bodies, im
     },
     answering: () => chosenText() ?? (picked && !list[focused].draft ? { message: list[focused] } : undefined),
     printable: (one) => ({ messages: one ? list.slice(focused, focused + 1) : list.filter((m) => !m.draft) }),
+  }
+
+  /** Puts the keyboard on the first file of message `m`; false when it has none. */
+  function firstFileOf(m: Summary | undefined) {
+    const file = m && conversationBox.current?.querySelector<HTMLElement>(`[data-id="${CSS.escape(m.id)}"] :is(.file-card, .message-photo)`)
+    file?.focus()
+    return Boolean(file)
   }
 
   /** The selected text and the message it is in: from a message's iframe (focused while its text is selected) or, for plain text, from the page. */

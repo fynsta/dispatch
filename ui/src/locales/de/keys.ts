@@ -17,6 +17,8 @@ export default {
   'Page up, reading': 'Seite nach oben, beim Lesen',
   'Open or fold all, reading': 'Alle öffnen oder einklappen, beim Lesen',
   'Show all recipients, reading': 'Alle Empfänger zeigen, beim Lesen',
+  'Go to the attachments, reading': 'Zu den Anhängen, beim Lesen',
+  'Go to the attachments, reading; then ← / → between them': 'Zu den Anhängen, beim Lesen; dann ← / → zwischen ihnen',
   'Find in the conversation, reading': 'In der Konversation finden, beim Lesen',
   Search: 'Suchen',
   'Commands and folders': 'Befehle und Ordner',
