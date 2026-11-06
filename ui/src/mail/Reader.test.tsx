@@ -1228,6 +1228,16 @@ describe('HTML mail', () => {
     host.remove()
   })
 
+  it('hides buttons that no form takes, as the script-free frame leaves them doing nothing', () => {
+    // Substack's feed puts a share and an enlarge button over every image, which only its own scripts work.
+    const host = document.createElement('div')
+    host.innerHTML = `${frameStyle(false, 16)}<button id="loose" type="button">Enlarge</button><form><button id="inside">Subscribe</button></form><button id="named" form="f">Send</button>`
+    document.body.append(host)
+    const display = (id: string) => getComputedStyle(host.querySelector(`#${id}`)!).display
+    expect([display('loose'), display('inside'), display('named')]).toEqual(['none', 'inline-block', 'inline-block'])
+    host.remove()
+  })
+
   it('never scrolls up and down in the frame, as scrolling up and down is the reader’s', () => {
     // A frame able to, even by the few pixels a sideways scrollbar took, took gestures begun on it from the reader in
     // Chromium; jsdom scrolls nothing, so this checks the rule that keeps it from scrolling.

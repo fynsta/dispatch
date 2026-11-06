@@ -526,6 +526,8 @@ export const frameStyle = (dark: boolean, size: number) => {
      mail's own rules. */
   :where(input:not([type=checkbox], [type=radio], [type=range], [type=color], [type=file], [type=image], [type=hidden]), button, select, textarea) { margin: 0 .3em .3em 0; padding: .45em .8em; border: 1px solid ${line}; border-radius: 6px; font: inherit; font-size: .9em; line-height: 1.4; color: inherit; background: ${page}; vertical-align: middle; }
   :where(button, input[type=submit], input[type=button], input[type=reset]) { border-color: ${link}; font-weight: 600; color: ${page}; background: ${link}; }
+  /* Without scripts, a button no form takes does nothing, as the share and enlarge buttons Substack puts over images. */
+  button:not(form button, [form]) { display: none; }
   /* What ⌘F found, and the match gone to (findInPage.ts). */
   ::highlight(find) { background-color: ${link}38; }
   ::highlight(find-current) { background-color: ${link}80; }
