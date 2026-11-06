@@ -16,7 +16,7 @@ export default {
   'Add snippet': 'Textbaustein hinzufügen',
   Templates: 'Vorlagen',
   'A whole message to start from, with recipients, subject and files. Save one with Template in the composer; use it with {key} and its name, or in {palette}.':
-    'Eine ganze Nachricht als Ausgangspunkt, mit Empfängern, Betreff und Dateien. Sichere eine mit „Vorlage“ beim Schreiben; nutze sie mit {key} und ihrem Namen oder in {palette}.',
+    'Eine ganze Nachricht als Ausgangspunkt, mit Empfängern, Betreff und Dateien. Speichere eine mit „Vorlage“ beim Schreiben; nutze sie mit {key} und ihrem Namen oder in {palette}.',
   'No templates yet.': 'Noch keine Vorlagen.',
   'No snippets yet.': 'Noch keine Textbausteine.',
   'Template name': 'Name der Vorlage',

@@ -170,7 +170,8 @@ The rest of the top of `server/`, by what it is for:
   (`translators.ts`, shared with the window); `handoff.ts` (Handoff), `spotlight.ts` (mail in Spotlight), `shortcuts.ts` (what Shortcuts actions
   read), `reminding.ts` (events' reminders), `notifications.ts` and `notified.ts` (which mail notifies, and taking
   those notifications back), `tones.ts` (their sounds, made by `scripts/tones.mjs` into `ui/public/sounds`), `updates.ts` (updating on Windows and Linux), `report.ts` (Report a Bug).
-- What every area uses: `words.ts` (the server's own text, with `system.ts` for "this Mac"), `languages.ts` (which
+- What every area uses: `words.ts` (the server's own text, with `system.ts` for "this Mac"; `i18n.ts` holds how text
+  is translated, by key and context, for it and the window's `ui/src/i18n.ts`), `languages.ts` (which
   languages a text is in, the one a message is written in for the reader to offer it translated, and the patterns for
   them in `vocabulary.ts`, with month names in `dates.ts`, which mail, bookings, trust, feeds and AI read with), `colors.ts` (the colors
   of accounts, calendars, task lists and people, and people's initials, for the window and notifications' icons), `dav.ts` (WebDAV for

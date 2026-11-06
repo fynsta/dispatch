@@ -3,7 +3,7 @@
 // here before Edit contact writes them back, in the window and again on the server. Shared by both sides. The messages
 // are English, marked with `phrase`, and each side translates them through its own `t`.
 
-const phrase = (text: string) => text
+import { phrase } from '../i18n.ts'
 
 export type PhoneKind = 'mobile' | 'home' | 'work' | 'other'
 export type PlaceKind = 'home' | 'work' | 'other'

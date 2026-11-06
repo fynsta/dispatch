@@ -25,6 +25,18 @@ describe('words', () => {
     expect(tn(2, '{n} new message', '{n} new messages')).toBe('2 neue E-Mails')
   })
 
+  it('translates a text another way in a context, keyed context|text', () => {
+    GERMAN['menu|Reply'] = 'Beantworten'
+    try {
+      setLanguage('de')
+      expect(t('Reply')).toBe('Antworten')
+      expect(t('Reply', undefined, 'menu')).toBe('Beantworten')
+      expect(t('Reply', undefined, 'nowhere')).toBe('Reply')
+    } finally {
+      delete GERMAN['menu|Reply']
+    }
+  })
+
   // What main.ts, desktop/ and the server say themselves, marked t('…'), tn(n, '…', '…') or phrase('…'); bookpage.ts speaks to the
   // people who book, in their browser's language, from a table of its own, and keys.ts's shortcuts are named by the window alone.
   const SOURCES = [
@@ -39,10 +51,13 @@ describe('words', () => {
       .map((file) => [file, readFileSync(new URL(file, import.meta.url), 'utf8')]),
   ]
   const QUOTED = String.raw`'((?:[^'\\]|\\.)+)'`
+  // A context closing the call, as in t('Save', undefined, 'file'), as ui/src/i18n.test.ts reads it.
+  const CONTEXT = String.raw`(?:\s*,\s*(?:undefined|\w+|\{[^{}]*\})\s*,\s*'(\w+)'\s*\))?`
+  const keyOf = (text: string, context?: string) => (context ? `${context}|${text}` : text)
   const said = new Set(
     SOURCES.flatMap(([, source]) => [
-      ...[...source.matchAll(new RegExp(String.raw`\b(?:t\(|phrase\(|standard\('\w+',)\s*${QUOTED}`, 'g'))].map((m) => m[1]),
-      ...[...source.matchAll(new RegExp(String.raw`\btn\([^,]+,\s*${QUOTED},\s*${QUOTED}`, 'g'))].flatMap((m) => [m[1], m[2]]),
+      ...[...source.matchAll(new RegExp(String.raw`\b(?:t\(|phrase\(|standard\('\w+',)\s*${QUOTED}${CONTEXT}`, 'g'))].map((m) => keyOf(m[1], m[2])),
+      ...[...source.matchAll(new RegExp(String.raw`\btn\([^,]+,\s*${QUOTED},\s*${QUOTED}${CONTEXT}`, 'g'))].flatMap((m) => [keyOf(m[1], m[3]), keyOf(m[2], m[3])]),
     ]),
   )
 

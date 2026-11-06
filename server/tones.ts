@@ -2,7 +2,7 @@
 // plays it from sounds/ when picked; macOS notifications load it from the app's Resources, the only place they look
 // (scripts/tones.mjs generates them). Names are English, marked with `phrase`.
 
-const phrase = (text: string) => text
+import { phrase } from './i18n.ts'
 
 export const TONES: { id: string; name: string; file: string }[] = [
   { id: 'chime', name: phrase('Chime'), file: 'dispatch-chime.wav' },

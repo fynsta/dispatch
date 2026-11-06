@@ -41,7 +41,7 @@ export default {
   '{n} minutes before': '{n} Minuten vorher',
   Notes: 'Notizen',
   Cancel: 'Abbrechen',
-  Save: 'Sichern',
+  Save: 'Speichern',
   'Make event': 'Erstellen',
   'The meeting link is not a web address.': 'Der Besprechungslink ist keine Webadresse.',
   'Add a title': 'Titel hinzufügen',
@@ -69,5 +69,5 @@ export default {
   time: 'Mal',
   times: 'Mal',
   'Putting {file} in your {cloud}…': '{file} wird in dein {cloud} gelegt …',
-  'Saving makes it an event of your own in place of the one Gmail made.': 'Beim Sichern wird es dein eigenes Ereignis anstelle des von Gmail angelegten.',
+  'Saving makes it an event of your own in place of the one Gmail made.': 'Beim Speichern wird es dein eigenes Ereignis anstelle des von Gmail angelegten.',
 } satisfies Record<string, string>

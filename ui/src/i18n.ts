@@ -1,30 +1,24 @@
 import { cloneElement, isValidElement, useSyncExternalStore, type ReactNode } from 'react'
+import { englishOf, fill, translated, systemLanguage as supported, type Language, type Table, type Vars } from '../../server/i18n.ts'
 import { GERMAN } from './locales/de'
 import { store, stored } from './stored'
 
 /**
- * Translation of the app's text into the language picked in Settings → General, or the system's. Text is written in
- * English at the call site, `t('Inbox')`, and that English is the lookup key in the language's table
- * (`locales/de/*.ts`). Text missing from a table shows in English. `{name}` placeholders are filled from `vars`.
- * Constants translated later at the point of display are marked with `phrase`, so the tables' test finds them.
+ * Translation of the app's text into the language picked in Settings → General, or the system's, from the window's
+ * tables (`locales/de/*.ts`) by the rules in server/i18n.ts. Constants translated later at the point of display are
+ * marked with `phrase`, so the tables' test finds them.
  */
-export type Language = 'en' | 'de'
+export { phrase, type Language } from '../../server/i18n.ts'
 export const LANGUAGES: [Language, string][] = [
   ['en', 'English'],
   ['de', 'Deutsch'],
 ]
-const TABLES: Record<Language, Record<string, string>> = { en: {}, de: GERMAN }
+const TABLES: Record<Language, Table> = { en: {}, de: GERMAN }
 const STORED = 'language'
 
 /** The system's language if Dispatch supports it; English otherwise. */
-export function systemLanguage(): Language {
-  const tags = typeof navigator === 'undefined' ? [] : (navigator.languages?.length ? navigator.languages : [navigator.language])
-  for (const tag of tags) {
-    const base = tag?.toLowerCase().split('-')[0]
-    if (base === 'en' || base === 'de') return base
-  }
-  return 'en'
-}
+const systemLanguage = (): Language =>
+  supported(typeof navigator === 'undefined' ? [] : navigator.languages?.length ? navigator.languages : [navigator.language])
 
 const storedLanguage = (): Language | undefined => {
   const kept = stored(STORED)
@@ -82,40 +76,29 @@ const subscribe = (listener: () => void) => (listeners.add(listener), () => list
 /** The language shown; re-renders the component when it changes. */
 export const useLanguage = () => useSyncExternalStore(subscribe, () => current)
 
-const fill = (text: string, vars?: Record<string, string | number>) =>
-  vars ? text.replace(/\{(\w+)\}/g, (whole, name: string) => (name in vars ? String(vars[name]) : whole)) : text
-
-const translated = (text: string, context?: string) => TABLES[current][context ? `${context}|${text}` : text] ?? text
-
-/**
- * Translates `text` and fills `{name}` placeholders from `vars`. A `context`, such as 'file', sets apart a text that
- * reads differently there, keyed `file|Save` in the table, while English shows `Save` as it is.
- */
-export function t(text: string, vars?: Record<string, string | number>, context?: string): string {
-  return fill(translated(text, context), vars)
+/** Translates `text` and fills `{name}` placeholders from `vars`; a `context` picks its translation there. */
+export function t(text: string, vars?: Vars, context?: string): string {
+  return fill(translated(TABLES[current], text, context), vars)
 }
 
 /** Reverse lookup: the English source of a text that `t` translated; returns `text` itself if it isn't a translation. */
 export function english(text: string): string {
   if (current === 'en') return text
   const key = Object.entries(TABLES[current]).find(([, shown]) => shown === text)?.[0]
-  return key ? key.slice(key.indexOf('|') + 1) : text
+  return key ? englishOf(key) : text
 }
 
 /** Translates `one` when `n` is 1, otherwise `other`, with `{n}` filled in. */
-export function tn(n: number, one: string, other: string, vars?: Record<string, string | number>, context?: string): string {
+export function tn(n: number, one: string, other: string, vars?: Vars, context?: string): string {
   return t(n === 1 ? one : other, { n, ...vars }, context)
 }
 
 /** Like `t`, but `{name}` placeholders are filled with React elements, such as a <kbd>. */
 export function tx(text: string, parts: Record<string, ReactNode>, context?: string): ReactNode[] {
-  return translated(text, context).split(/(\{\w+\})/).map((piece, i) => {
+  return translated(TABLES[current], text, context).split(/(\{\w+\})/).map((piece, i) => {
     const name = /^\{(\w+)\}$/.exec(piece)?.[1]
     const part = name && name in parts ? parts[name] : piece
     // React needs a key for each element in a list; the position in the sentence serves.
     return isValidElement(part) ? cloneElement(part, { key: i }) : part
   })
 }
-
-/** Marks a constant as English text to be translated with `t` where it is shown; returns it unchanged. */
-export const phrase = <T extends string>(text: T): T => text

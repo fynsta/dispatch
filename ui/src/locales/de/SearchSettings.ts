@@ -1,12 +1,12 @@
 export default {
-  'Saved searches': 'Gesicherte Suchen',
+  'Saved searches': 'Gespeicherte Suchen',
   'Save a search with {key} while searching. Saved searches show below the field as you type, and in {palette}.':
-    'Sichere eine Suche beim Suchen mit {key}. Gesicherte Suchen erscheinen beim Tippen unter dem Feld und in {palette}.',
+    'Speichere eine Suche beim Suchen mit {key}. Gespeicherte Suchen erscheinen beim Tippen unter dem Feld und in {palette}.',
   'Make a filter from this search': 'Filter aus dieser Suche erstellen',
   'Make a filter from {name}': 'Filter aus {name} erstellen',
   'In {place}': 'In {place}',
   'Add search': 'Suche hinzufügen',
-  'No saved searches yet.': 'Noch keine gesicherten Suchen.',
+  'No saved searches yet.': 'Noch keine gespeicherten Suchen.',
   'Drag, or ⌥↑ and ⌥↓, to change the order': 'Ziehen, oder ⌥↑ und ⌥↓, um die Reihenfolge zu ändern',
   'Move {name}': '{name} verschieben',
   'Tells of new mail, and counts in the Dock': 'Meldet neue E-Mails und zählt im Dock',
@@ -23,5 +23,5 @@ export default {
   'Show splits': 'Bereiche zeigen',
   'Above the list': 'Über der Liste',
   'In the sidebar': 'In der Seitenleiste',
-  'Other saved searches': 'Weitere gesicherte Suchen',
+  'Other saved searches': 'Weitere gespeicherte Suchen',
 } satisfies Record<string, string>

@@ -4,7 +4,7 @@
 // English, marked with `phrase` for the translation tests; each side translates them from its own table
 // (server/words.ts, ui/src/locales).
 
-const phrase = (text: string) => text
+import { phrase } from '../i18n.ts'
 
 /** A folder's key in the sidebar's `collapsed` settings while it is folded; the server carries it along when the folder is renamed. */
 export const foldKey = (accountId: string, path: string): string => `${accountId}:${path}`

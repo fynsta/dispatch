@@ -1,12 +1,14 @@
 /*
  * Translations for text shown outside the window (menu bar, notifications, window titles) and for what the server says
- * itself (sign-in failures, notices the window shows), in the language Settings → General picks, or the system's. As in
- * the UI (ui/src/i18n.ts), text is written in English where it is used, `t('Reply')`, and that English is the key into
- * the German table; text missing from it shows in English. words.test.js checks that every text marked in main.ts and
- * the server has an entry and that every notice goes through `t`.
+ * itself (sign-in failures, notices the window shows), in the language Settings → General picks, or the system's, by
+ * the rules the window's text follows too (i18n.ts). words.test.ts checks that every text marked in main.ts and the
+ * server has an entry and that every notice goes through `t`.
  */
+import { fill, translated, systemLanguage, type Language, type Table, type Vars } from './i18n.ts'
 
-/** German translations, keyed by the English text. */
+export { phrase, systemLanguage, type Language, type Vars } from './i18n.ts'
+
+/** German translations, keyed by the English text, or `context|text` where a context sets one apart. */
 export const GERMAN = {
   // main.ts: notifications, alerts and windows.
   'New message': 'Neue E-Mail',
@@ -57,9 +59,9 @@ export const GERMAN = {
   Drop: 'Tropfen',
   Rise: 'Aufstieg',
   // main.ts: the folder Save all saves attachments into.
-  'Save All Attachments': 'Alle Anhänge sichern',
+  'Save All Attachments': 'Alle Anhänge speichern',
   'Export Mail': 'E-Mails exportieren',
-  Save: 'Sichern',
+  Save: 'Speichern',
   // main.ts: the menu bar, its own commands.
   'Settings…': 'Einstellungen…',
   'Appearance…': 'Erscheinungsbild…',
@@ -68,11 +70,11 @@ export const GERMAN = {
   File: 'Ablage',
   Compose: 'Neue E-Mail',
   Search: 'Suchen',
-  'Save Search…': 'Suche sichern…',
-  'Save as PDF…': 'Als PDF sichern…',
-  'Save as .eml…': 'Als .eml sichern…',
-  'Save Conversation as mbox…': 'Konversation als mbox sichern…',
-  'Save All Attachments…': 'Alle Anhänge sichern…',
+  'Save Search…': 'Suche speichern…',
+  'Save as PDF…': 'Als PDF speichern…',
+  'Save as .eml…': 'Als .eml speichern…',
+  'Save Conversation as mbox…': 'Konversation als mbox speichern…',
+  'Save All Attachments…': 'Alle Anhänge speichern…',
   'Import Mail into This Folder…': 'E-Mails in diesen Ordner importieren…',
   'Export This Folder as mbox…': 'Diesen Ordner als mbox exportieren…',
   'Print…': 'Drucken…',
@@ -223,7 +225,7 @@ export const GERMAN = {
   'It may or may not have been sent: the connection broke while it was ({error}). Look in Sent before sending it again.':
     'Sie wurde vielleicht gesendet, vielleicht nicht: Die Verbindung brach dabei ab ({error}). Sieh in „Gesendet“ nach, bevor du sie noch einmal sendest.',
   '{name} was not sent ({error}). It is in Drafts.':'{name} wurde nicht gesendet ({error}). Sie ist in „Entwürfe“.',
-  'Sent {name}, but its copy could not be saved to Sent ({error}).': '{name} gesendet, aber die Kopie konnte nicht in „Gesendet“ gesichert werden ({error}).',
+  'Sent {name}, but its copy could not be saved to Sent ({error}).': '{name} gesendet, aber die Kopie konnte nicht in „Gesendet“ gespeichert werden ({error}).',
   'Sent {name}, but not to {addresses}: the server refused them ({error}).': '{name} gesendet, aber nicht an {addresses}: Der Server hat sie abgelehnt ({error}).',
   'Sent {name}': '{name} gesendet',
   '{name} may or may not have been sent: Dispatch stopped while sending it. It is in Drafts; look in Sent before sending it again.':
@@ -237,7 +239,7 @@ export const GERMAN = {
   'Importing… {n} messages so far': 'Import läuft … bisher {n} E-Mails',
   'Google hasn’t allowed Dispatch to change Gmail’s settings; the account’s settings ask again.':
     'Google hat Dispatch nicht erlaubt, die Einstellungen von Gmail zu ändern; die Einstellungen des Kontos fragen noch einmal.',
-  '{account}’s signature is saved in Dispatch, not in Gmail. {why}': 'Die Signatur von {account} ist in Dispatch gesichert, nicht in Gmail. {why}',
+  '{account}’s signature is saved in Dispatch, not in Gmail. {why}': 'Die Signatur von {account} ist in Dispatch gespeichert, nicht in Gmail. {why}',
   // tasks.js: changes to tasks that wait for their server.
   Reminders: 'Erinnerungen',
   'An account': 'Ein Konto',
@@ -253,7 +255,7 @@ export const GERMAN = {
   '{place} can’t be reached. Dispatch makes your change once it can.': '{place} ist nicht erreichbar. Dispatch nimmt deine Änderung vor, sobald es geht.',
   '{place} is back. What you changed meanwhile is done.': '{place} ist wieder da. Was du inzwischen geändert hast, ist erledigt.',
   '{account} would not change its filters for blocked senders: {error}': '{account} hat seine Filter für blockierte Absender nicht geändert: {error}',
-  'Could not save {name} to {place}: {error}': '{name} konnte nicht in {place} gesichert werden: {error}',
+  'Could not save {name} to {place}: {error}': '{name} konnte nicht in {place} gespeichert werden: {error}',
   'Could not make the group {group} in {place}: {error}': 'Die Gruppe {group} konnte in {place} nicht angelegt werden: {error}',
   'Could not change who is in a group in {place}: {error}': 'Wer in einer Gruppe in {place} ist, konnte nicht geändert werden: {error}',
   // writing.ts: changes to events, done at their server behind the copy.
@@ -296,7 +298,7 @@ export const GERMAN = {
   'That file is no longer there.': 'Diese Datei ist nicht mehr da.',
   'No such attachment.': 'Diesen Anhang gibt es nicht.',
   'This message is gone; it may have been moved.': 'Diese E-Mail ist weg; vielleicht wurde sie bewegt.',
-  'Those messages are no longer to be had. Save them again.': 'Diese E-Mails gibt es hier nicht mehr. Sichere sie erneut.',
+  'Those messages are no longer to be had. Save them again.': 'Diese E-Mails gibt es hier nicht mehr. Speichere sie erneut.',
   'That event is no longer in the calendar.': 'Dieses Ereignis ist nicht mehr im Kalender.',
   'You are not invited to that event.': 'Du bist zu diesem Ereignis nicht eingeladen.',
   'Dispatch doesn’t know that model.': 'Dispatch kennt dieses Modell nicht.',
@@ -306,7 +308,7 @@ export const GERMAN = {
   'Only part of it is signed: the words around the signed block are not.': 'Nur ein Teil ist signiert: die Worte um den signierten Block herum sind es nicht.',
   // accounts.ts
   'That account no longer exists.': 'Dieses Konto gibt es nicht mehr.',
-  'No password or sign-in is saved for this account.': 'Für dieses Konto ist kein Passwort und keine Anmeldung gesichert.',
+  'No password or sign-in is saved for this account.': 'Für dieses Konto ist kein Passwort und keine Anmeldung gespeichert.',
   'This account has no certificate.': 'Dieses Konto hat kein Zertifikat.',
   'This account has no PGP key.': 'Dieses Konto hat keinen PGP-Schlüssel.',
   // addressbooks.js, carddav.js, caldav.js, dav.js, ldap.js: address books and calendars on their servers.
@@ -416,9 +418,9 @@ export const GERMAN = {
   'There is no invitation to answer.': 'Es gibt keine Einladung zu beantworten.',
   'There is no event to invite to.': 'Es gibt kein Ereignis, zu dem eingeladen werden kann.',
   // feeds.ts and rss.js
-  'The feeds were saved by a newer Dispatch.': 'Die Feeds wurden von einem neueren Dispatch gesichert.',
-  'The tasks were saved by a newer Dispatch.': 'Die Aufgaben wurden von einem neueren Dispatch gesichert.',
-  'The contacts were saved by a newer Dispatch.': 'Die Kontakte wurden von einem neueren Dispatch gesichert.',
+  'The feeds were saved by a newer Dispatch.': 'Die Feeds wurden von einem neueren Dispatch gespeichert.',
+  'The tasks were saved by a newer Dispatch.': 'Die Aufgaben wurden von einem neueren Dispatch gespeichert.',
+  'The contacts were saved by a newer Dispatch.': 'Die Kontakte wurden von einem neueren Dispatch gespeichert.',
   'A feed needs a name.': 'Ein Feed braucht einen Namen.',
   'There is already a folder named {name}.': 'Es gibt schon einen Ordner namens {name}.',
   'There is no folder named {name}.': 'Es gibt keinen Ordner namens {name}.',
@@ -524,7 +526,7 @@ export const GERMAN = {
   'There is no invitation to answer here.': 'Hier gibt es keine Einladung zu beantworten.',
   'There is no proposal to answer here.': 'Hier gibt es keinen Vorschlag zu beantworten.',
   'The meeting is not in your calendar.': 'Der Termin ist nicht in deinem Kalender.',
-  'Answered, but the answer could not be saved to Sent ({error}).': 'Beantwortet, aber die Antwort konnte nicht in „Gesendet“ gesichert werden ({error}).',
+  'Answered, but the answer could not be saved to Sent ({error}).': 'Beantwortet, aber die Antwort konnte nicht in „Gesendet“ gespeichert werden ({error}).',
   'This message asks for no read receipt.': 'Diese E-Mail bittet um keine Lesebestätigung.',
   'That draft is in Drafts by now.': 'Dieser Entwurf ist inzwischen in „Entwürfe“.',
   'That can’t be undone.': 'Das kann nicht widerrufen werden.',
@@ -555,11 +557,11 @@ export const GERMAN = {
   'Quick Look is only in the app on a Mac.': 'Übersicht gibt es nur in der App auf einem Mac.',
   'Only the app makes pictures of files.': 'Nur die App macht Bilder von Dateien.',
   'No picture of this file.': 'Kein Bild dieser Datei.',
-  'Saving all attachments at once is only in the app.': 'Alle Anhänge auf einmal sichern geht nur in der App.',
+  'Saving all attachments at once is only in the app.': 'Alle Anhänge auf einmal speichern geht nur in der App.',
   'Exporting is only in the app.': 'Exportieren geht nur in der App.',
   'This message has no attachments.': 'Diese E-Mail hat keine Anhänge.',
   'Printing is only in the app.': 'Drucken geht nur in der App.',
-  'Saving as PDF is only in the app.': 'Als PDF sichern geht nur in der App.',
+  'Saving as PDF is only in the app.': 'Als PDF speichern geht nur in der App.',
   'There is no conversation to summarize.': 'Es gibt keine Konversation zum Zusammenfassen.',
   'There is no message to translate.': 'Es gibt keine E-Mail zum Übersetzen.',
   // translation/apple.ts: Apple's translation on this Mac.
@@ -677,7 +679,7 @@ export const GERMAN = {
   'Spotlight gave no answer.': 'Spotlight hat keine Antwort gegeben.',
   'Spotlight refused.': 'Spotlight hat abgelehnt.',
   // save-contact.js
-  'That isn’t an address to save.': 'Das ist keine Adresse, die gesichert werden kann.',
+  'That isn’t an address to save.': 'Das ist keine Adresse, die gespeichert werden kann.',
   'Only Google and Microsoft accounts have contacts Dispatch can add to.': 'Nur Google- und Microsoft-Konten haben Kontakte, zu denen Dispatch hinzufügen kann.',
   '{name} is among your contacts already.': '{name} ist schon unter deinen Kontakten.',
   // settings-file.ts
@@ -761,7 +763,7 @@ export const GERMAN = {
   'That contact is no longer in {book}.': 'Dieser Kontakt ist nicht mehr in {book}.',
   'A contact needs an address.': 'Ein Kontakt braucht eine Adresse.',
   '{address} isn’t an address.': '{address} ist keine Adresse.',
-  '{name} isn’t among your saved contacts.': '{name} ist nicht unter deinen gesicherten Kontakten.',
+  '{name} isn’t among your saved contacts.': '{name} ist nicht unter deinen gespeicherten Kontakten.',
   '{address} is another contact’s already.': '{address} gehört schon zu einem anderen Kontakt.',
   'Outlook keeps three addresses for a contact.': 'Outlook speichert drei Adressen pro Kontakt.',
   'Outlook keeps one mobile number, two home and two work numbers for a contact.': 'Outlook speichert pro Kontakt eine Mobilnummer, zwei private und zwei geschäftliche Nummern.',
@@ -794,19 +796,8 @@ export const GERMAN = {
   'A shared mailbox has no tasks of its own in Dispatch.': 'Ein geteiltes Postfach hat in Dispatch keine eigenen Aufgaben.',
 }
 
-export type Language = 'en' | 'de'
-
-const TABLES: Record<Language, Record<string, string>> = { en: {}, de: GERMAN }
+const TABLES: Record<Language, Table> = { en: {}, de: GERMAN }
 let current: Language = 'en'
-
-/** The first of `preferred` (BCP 47 tags, system's first) that Dispatch supports; English if none. */
-export function systemLanguage(preferred: string[] = []): Language {
-  for (const tag of preferred) {
-    const base = tag?.toLowerCase().split('-')[0]
-    if (base === 'en' || base === 'de') return base
-  }
-  return 'en'
-}
 
 /** Sets the language: 'en' or 'de', else the system's chosen from `preferred` (for 'system' or undefined). Returns it. */
 export function setLanguage(language: string | undefined, preferred: string[] = []) {
@@ -816,16 +807,8 @@ export function setLanguage(language: string | undefined, preferred: string[] = 
 
 export const language = () => current
 
-export type Vars = Record<string, unknown>
-
-/** Translates `text` into the current language and fills `{name}` placeholders from `vars`. */
-export function t(text: string, vars?: Vars) {
-  const translated = TABLES[current][text] ?? text
-  return vars ? translated.replace(/\{(\w+)\}/g, (whole, name) => (name in vars ? String(vars[name]) : whole)) : translated
-}
-
-/** Marks a constant's English text for translation; the caller passes it through `t` where it is used. Returns it unchanged. */
-export const phrase = (text: string) => text
+/** Translates `text` into the current language and fills `{name}` placeholders from `vars`; a `context` picks its translation there. */
+export const t = (text: string, vars?: Vars, context?: string) => fill(translated(TABLES[current], text, context), vars)
 
 /** Translates `one` or `other` depending on `n`, filling `{n}` and `vars`. */
-export const tn = (n: number, one: string, other: string, vars?: Vars) => t(n === 1 ? one : other, { n, ...vars })
+export const tn = (n: number, one: string, other: string, vars?: Vars, context?: string) => t(n === 1 ? one : other, { n, ...vars }, context)

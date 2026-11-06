@@ -27,7 +27,7 @@ describe('t', () => {
     try {
       expect(t('Save', undefined, 'file')).toBe('Save')
       setLanguage('de')
-      expect(t('Save')).toBe('Sichern')
+      expect(t('Save')).toBe('Speichern')
       expect(t('Save', undefined, 'file')).toBe('Herunterladen')
       expect(t('Save', undefined, 'nowhere')).toBe('Save')
       expect(english('Herunterladen')).toBe('Save')

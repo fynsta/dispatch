@@ -17,7 +17,7 @@ export default {
   'Next / previous person, also ↓ / ↑': 'Nächste / vorherige Person, auch ↓ / ↑',
   'All mail with them, or write to a group, also ↵': 'Alle E-Mails mit ihnen, oder einer Gruppe schreiben, auch ↵',
   'Search people; ⌘↵ there searches all mail': 'Personen durchsuchen; ⌘↵ dort durchsucht alle E-Mails',
-  'Everyone / unanswered / saved / birthdays / next group': 'Alle / unbeantwortet / gesichert / Geburtstage / nächste Gruppe',
+  'Everyone / unanswered / saved / birthdays / next group': 'Alle / unbeantwortet / gespeichert / Geburtstage / nächste Gruppe',
   'New contact here; with people picked, write to them all': 'Neuer Kontakt hier; mit Ausgewählten an alle schreiben',
   'Select the next / previous person too': 'Auch die nächste / vorige Person auswählen',
   'Add to a group; in a group, add people to it': 'Zu einer Gruppe hinzufügen; in einer Gruppe Personen hinzufügen',

@@ -42,8 +42,8 @@ describe('rank', () => {
   })
 
   it('finds a word in English or German alike', () => {
-    const german = [{ name: 'Als .eml sichern', group: 'Aktionen' }, { name: 'Ordner löschen', group: 'Ordner' }]
-    expect(names(german, 'export')).toEqual(['Als .eml sichern'])
+    const german = [{ name: 'Als .eml speichern', group: 'Aktionen' }, { name: 'Ordner löschen', group: 'Ordner' }]
+    expect(names(german, 'export')).toEqual(['Als .eml speichern'])
     expect(names(german, 'delete')).toEqual(['Ordner löschen'])
     expect(names(german, 'loschen')).toEqual(['Ordner löschen'])
     expect(names(COMMANDS, 'speichern')).toEqual(['Export Inbox as mbox', 'Save as .eml', 'Save as PDF'])
