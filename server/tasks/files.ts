@@ -60,7 +60,7 @@ export async function detach(id: string, fileId: string) {
 /** Attaches a copy of an opened file to the task. */
 export const attachCopy = (id: string, file: Opened) => attach(id, { filename: file.name, contentType: file.type, content: file.content.toString('base64') })
 
-/** A task's file with its bytes, downloading it when not stored locally; null when it is gone. */
+/** A task's file with its bytes, downloading and keeping it when not stored locally; null when it is gone. */
 export async function file(fileId: string): Promise<Opened | null> {
   const found = (data().prepare('SELECT * FROM files WHERE id = ?').get(fileId) as FileRow | undefined)
   if (!found) return null
@@ -69,5 +69,7 @@ export async function file(fileId: string): Promise<Opened | null> {
   const before = row(found.task)
   const { list, account, source } = writerFor(before.list)
   if (!source?.download) return null
-  return { name: found.name, type: found.type, content: Buffer.from(await source.download(account, list, { remote: (before.remote as string) }, (found.remote as string)), 'base64') }
+  const downloaded = Buffer.from(await source.download(account, list, { remote: (before.remote as string) }, (found.remote as string)), 'base64')
+  data().prepare('UPDATE files SET content = ? WHERE id = ?').run(downloaded, fileId)
+  return { name: found.name, type: found.type, content: downloaded }
 }

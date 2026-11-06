@@ -388,6 +388,10 @@ describe('Microsoft To Do', () => {
     // Another Mac's file shows after the list is fetched.
     await tasks.refresh(listId)
     expect(named('Send the receipts').attachments).toHaveLength(1)
+    // Once fetched, it is kept, also when the list is fetched again.
+    asked.length = 0
+    expect((await tasks.file(named('Send the receipts').attachments[0].id)).content.toString()).toBe('lunch, 14,50')
+    expect(asked).toEqual([])
     expect((await tasks.detach(receipts.id, kept.id)).attachments).toEqual([])
     await settled()
     expect(todo().find((t) => t.title === 'Send the receipts').attachments).toEqual([])

@@ -2,7 +2,7 @@
 import { createHash, randomUUID } from 'node:crypto'
 import { listAccounts } from '../accounts/accounts.ts'
 import { applyChanges, fetched, fetchInto, keepRows, listEach } from '../syncing.ts'
-import { LISTS, LOCAL, data, dropList, forget, inTransaction, listRow, waitsFor, type ListRow, type TaskRow } from './db.ts'
+import { LISTS, LOCAL, data, dropList, forget, inTransaction, listRow, waitsFor, type FileRow, type ListRow, type TaskRow } from './db.ts'
 import { accountOf, remindersAccount, sourceOf, type Changes, type FoundFile, type FoundList, type FoundTask } from './sources.ts'
 
 const hash = (text: string) => createHash('sha1').update(text).digest('hex').slice(0, 16)
@@ -37,18 +37,20 @@ export async function discover(source?: string) {
   return (await listEach(LISTS, accounts, listsOf, ensureRows)) || changed
 }
 
-/** Replaces a task's files with the ones the source reports; `content` is base64 when present. */
+/** Replaces a task's files with the ones the source reports; `content` is base64 when present, else what was fetched of the same file before. */
 export function setFiles(task: string, found: FoundFile[]) {
+  const kept = new Map((data().prepare('SELECT id, content FROM files WHERE task = ? AND content IS NOT NULL').all(task) as Pick<FileRow, 'id' | 'content'>[]).map((f) => [f.id, f.content]))
   data().prepare('DELETE FROM files WHERE task = ?').run(task)
   for (const file of found) {
+    const id = `f${hash(`${task}\n${file.remote ?? randomUUID()}`)}`
     data().prepare('INSERT OR REPLACE INTO files (id, task, remote, name, type, size, content) VALUES (?, ?, ?, ?, ?, ?, ?)').run(
-      `f${hash(`${task}\n${file.remote ?? randomUUID()}`)}`,
+      id,
       task,
       file.remote ?? null,
       file.name,
       file.type,
       file.size,
-      file.content ? Buffer.from(file.content, 'base64') : null,
+      file.content ? Buffer.from(file.content, 'base64') : (kept.get(id) ?? null),
     )
   }
 }
