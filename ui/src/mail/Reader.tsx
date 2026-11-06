@@ -13,6 +13,7 @@ import { answeredBy, asTree, lanesOf } from './branches'
 import { answeringMissing, isQuoted, quotedBy, withQuoted } from './quoted'
 import type { Bodies } from './bodies'
 import { ContextMenu } from '../components/ContextMenu'
+import { FileCount } from '../components/FileCard'
 import type { Command } from '../components/Palette'
 import type { ReplyKind } from '../compose/drafts'
 import type { Answering } from '../app/useCompose'
@@ -645,6 +646,7 @@ export function Reader({ thread, conversation, account, aliases = [], bodies, im
                     {sender(m, true)}
                     <strong>{own(m.from) ? t('Me') : displayName(m.from)}</strong>
                     <span className="snippet">{m.draft ? tag : m.snippet}</span>
+                    {!!m.files?.length && <FileCount n={m.files.length} className="folded-files" />}
                     <time className="muted small">{isQuoted(m) && m.quoted.date ? m.quoted.date : shortDate(m.date)}</time>
                   </button>
                 )}

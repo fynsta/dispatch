@@ -169,6 +169,16 @@
   text-overflow: ellipsis;
 }
 
+.folded-files {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 3px;
+  color: var(--faint);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}
+
 /* Messages the user never got, read out of a later reply's quote: one panel, headed by where they came from. */
 .quoted-run-head {
   display: flex;

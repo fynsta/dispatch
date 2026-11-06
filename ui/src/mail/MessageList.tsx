@@ -3,10 +3,10 @@ import { Fragment, useEffect, useRef, type CSSProperties, type DragEvent, type M
 import { displayName, FEEDS, type GroupAddress, type Person, type Summary } from '../api'
 import { tipsOf } from './branches'
 import { groupOf, useGroupAddresses } from '../people/groups'
-import { locale, t, tn } from '../i18n'
+import { locale, t } from '../i18n'
 import { clock } from '../times'
 import { filesOf, type Thread } from './threads'
-import { FileKind, FileName } from '../components/FileCard'
+import { attachmentCount, FileKind, FileName } from '../components/FileCard'
 import { titled, useKey } from '../keys'
 import { useSelectedInView } from '../listKeys'
 import { mac } from '../platform'
@@ -248,8 +248,8 @@ export function MessageList({ threads, index, checked, selecting, isOwn, account
                   </span>
                 )}
                 {!roomy && files.length > 0 && (
-                  <Paperclip className="has-files" size={13} aria-label={attachments(files.length)}>
-                    <title>{attachments(files.length)}</title>
+                  <Paperclip className="has-files" size={13} aria-label={attachmentCount(files.length)}>
+                    <title>{attachmentCount(files.length)}</title>
                   </Paperclip>
                 )}
                 {tasked && <CircleCheck className="has-task" size={13} aria-label={tasked}><title>{tasked}</title></CircleCheck>}
@@ -358,7 +358,7 @@ export function spoken(thread: Thread, { isOwn, sent, size, drafted, answered, f
     answered && t('Answered'),
     forwarded && t('Forwarded'),
     thread.starred && t('Starred'),
-    filesOf(thread).length > 0 && attachments(filesOf(thread).length),
+    filesOf(thread).length > 0 && attachmentCount(filesOf(thread).length),
     task && t('Task: {task}', { task }),
     wakes ? t('Comes back {when}', { when: wakes }) : shortDate(thread.date),
     thread.woke && t('Back from snoozing'),
@@ -366,8 +366,6 @@ export function spoken(thread: Thread, { isOwn, sent, size, drafted, answered, f
     .filter(Boolean)
     .join(', ')
 }
-
-const attachments = (n: number) => tn(n, '{n} attachment', '{n} attachments')
 
 /** A conversation's newest file after its preview, and how many more it has. */
 function RowFiles({ files: [first, ...more] }: { files: NonNullable<Summary['files']> }) {

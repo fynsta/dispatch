@@ -1,6 +1,6 @@
-import { Eye, FileLock, X } from 'lucide-react'
+import { Eye, FileLock, Paperclip, X } from 'lucide-react'
 import type { DragEvent, KeyboardEvent, MouseEvent } from 'react'
-import { t } from '../i18n'
+import { t, tn } from '../i18n'
 import { titled } from '../keys'
 import { size } from '../compose/largest'
 import { isPicture, kindOf, nameParts } from './fileKind'
@@ -15,6 +15,19 @@ export type CardFile = { filename: string; contentType: string; size: number; lo
 export function dragOut(file: CardFile, href: string) {
   const type = /^[\w.+-]+\/[\w.+-]+$/.test(file.contentType) ? file.contentType : 'application/octet-stream'
   return (e: DragEvent) => e.dataTransfer.setData('DownloadURL', `${type}:${safeName(file.filename) || 'attachment'}:${new URL(href, location.href)}`)
+}
+
+/** How many files something holds, in words. */
+export const attachmentCount = (n: number) => tn(n, '{n} attachment', '{n} attachments')
+
+/** A paperclip and how many files, for a line too short for their cards. */
+export function FileCount({ n, className }: { n: number; className: string }) {
+  return (
+    <span className={className} role="img" aria-label={attachmentCount(n)} title={attachmentCount(n)}>
+      <Paperclip size={12} aria-hidden />
+      {n}
+    </span>
+  )
 }
 
 /** A file's kind as a short coloured label (PDF, XLSX), or a lock for a password-protected one. */

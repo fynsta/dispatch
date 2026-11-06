@@ -68,6 +68,15 @@ describe('the conversation', () => {
     await waitFor(() => expect(fetched(server).sort()).toEqual([messages[1].uid, messages[2].uid]))
   })
 
+  it('says on a folded message how many files it holds', async () => {
+    const [first, ...rest] = conversation()
+    const files = [{ name: 'menu.pdf', size: 10, type: 'application/pdf' }, { name: 'map.png', size: 10, type: 'image/png' }]
+    open([{ ...first, files }, ...rest])
+    expect(folded()[0].querySelector('.folded-files')).toHaveAccessibleName('2 attachments')
+    expect(folded()[0].querySelector('.folded-files')).toHaveTextContent('2')
+    expect(opened()[0].querySelector('.folded-files')).toBeNull()
+  })
+
   it('opens a folded message with a click, and folds it again', async () => {
     const messages = conversation()
     const { server } = open(messages)
