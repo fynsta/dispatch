@@ -36,7 +36,7 @@ const RETRY = 10 * 60_000
 const LOOKUP = 3600_000
 
 // By `${book id}` a CardDAV book's contents, with the sync state for asking only changes; by `${book id} …` a directory's answers.
-const cached = keeper()
+const cached = keeper('address books')
 const status: Map<string, { count?: number; writable?: boolean; error?: string; checked: string }> = new Map() // book id → outcome of the last read
 const ofBook = (id: string) => (key: string) => key.split(' ')[0] === id
 

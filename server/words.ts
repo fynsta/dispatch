@@ -316,6 +316,7 @@ export const GERMAN = {
   'Give the directory’s server, such as ldaps://ldap.example.com.': 'Gib den Server des Verzeichnisses an, etwa ldaps://ldap.example.com.',
   'Give the username and password the contacts server signs in with.': 'Gib den Benutzernamen und das Passwort an, mit denen du dich beim Kontakteserver anmeldest.',
   'That address book is no longer there.': 'Dieses Adressbuch ist nicht mehr da.',
+  'The picture could not be downloaded.': 'Das Bild konnte nicht geladen werden.',
   '{name} has no address book Dispatch may add to.': '{name} hat kein Adressbuch, zu dem Dispatch hinzufügen darf.',
   '{host} keeps no calendars for this account.': '{host} führt keine Kalender für dieses Konto.',
   '{host} has no calendars for this account.': '{host} hat keine Kalender für dieses Konto.',

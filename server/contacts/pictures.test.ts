@@ -2,7 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { resetData } from '../../test/platform.ts'
 import { saveAccount } from '../accounts/accounts.ts'
 import { CONTACTS_SCOPE, PHOTO_SCOPE, PROFILE_SCOPE } from '../accounts/graph.ts'
-import { accountContacts, forget, googleGroups, labelDeleted, pictureOf, profileOf, readContactsAgain, savedContacts, unaddressed } from './pictures.ts'
+import { accountContacts, downloadPictures, forget, googleGroups, labelDeleted, photoOf, pictureOf, profileOf, readContactsAgain, savedContacts, unaddressed } from './pictures.ts'
+import * as db from './db.ts'
 import { noDetails } from './details.ts'
 import { OUTLOOK_DETAILS } from './contactfields.ts'
 
@@ -32,8 +33,14 @@ let requests
 // a user { json }, or a status. A search by address has the path `users where <filter>`.
 let graph
 let graphRequests
+// Google's pictures, served at https://photos/<who> unless `offline`.
+let offline
 const fetch = vi.fn(async (url, init) => {
   const { host, pathname, searchParams } = new URL(url)
+  if (host === 'photos') {
+    if (offline) throw new TypeError('fetch failed')
+    return new Response(Buffer.from(`picture ${pathname}`), { headers: { 'content-type': 'image/jpeg' } })
+  }
   if (host === 'graph.microsoft.com') {
     const asker = init.headers.authorization.replace(/^Bearer (?:photo|profile|contacts)-token-/, '')
     const filter = searchParams.get('$filter')
@@ -56,7 +63,7 @@ const fetch = vi.fn(async (url, init) => {
   return { ok: true, status: 200, json: async () => page }
 })
 
-const urlOf = async (address) => (await pictureOf(address))?.url
+const urlOf = async (address) => (await photoOf(address))?.url
 const google = (email) => saveAccount({ kind: 'google', name: '', email, username: email, imap: { host: 'imap.gmail.com', port: 993 }, smtp: { host: 'smtp.gmail.com', port: 465 } })
 const person = (url, ...addresses) => ({ emailAddresses: addresses.map((value) => ({ value })), photos: [{ url }] })
 const NO_CONTACTS = { status: 403, error: { message: 'Request had insufficient authentication scopes.', details: [{ reason: 'ACCESS_TOKEN_SCOPE_INSUFFICIENT' }] } }
@@ -68,11 +75,13 @@ beforeEach(() => {
   graphRequests = []
   refused = new Map()
   contactsAllowed = new Set()
+  offline = false
   oauth.accessToken.mockImplementation(tokenFor)
   vi.stubGlobal('fetch', fetch)
 })
 
 afterEach(() => {
+  db.close()
   resetData()
   vi.unstubAllGlobals()
   vi.useRealTimers()
@@ -225,6 +234,41 @@ describe('pictures from Google', () => {
     forget(me.id)
     expect(await urlOf('anna@example.com')).toBe('https://photos/anna')
   })
+
+  it('downloads a picture once and has it offline after that', async () => {
+    google('me@gmail.com')
+    people['me@gmail.com'] = { connections: { connections: [person('https://photos/cleo', 'cleo@example.com')] } }
+    expect(await pictureOf('cleo@example.com')).toEqual({ type: 'image/jpeg', data: Buffer.from('picture /cleo') })
+    offline = true
+    expect(await pictureOf('cleo@example.com')).toEqual({ type: 'image/jpeg', data: Buffer.from('picture /cleo') })
+    expect(fetch.mock.calls.filter(([url]) => url === 'https://photos/cleo')).toHaveLength(1)
+  })
+
+  it('downloads every picture ahead, to have them offline, and forgets those no longer linked to', async () => {
+    const me = google('me@gmail.com')
+    people['me@gmail.com'] = { connections: { connections: [person('https://photos/eva', 'eva@example.com'), person('https://photos/finn', 'finn@example.com')] } }
+    await downloadPictures()
+    expect(db.keptKeys('downloaded pictures').sort()).toEqual(['https://photos/eva', 'https://photos/finn'])
+    offline = true
+    expect(await pictureOf('finn@example.com')).toEqual({ type: 'image/jpeg', data: Buffer.from('picture /finn') })
+    offline = false
+    people['me@gmail.com'].connections.connections.pop()
+    forget(me.id)
+    await downloadPictures()
+    expect(db.keptKeys('downloaded pictures')).toEqual(['https://photos/eva'])
+    expect(fetch.mock.calls.filter(([url]) => String(url).startsWith('https://photos/'))).toHaveLength(2)
+  })
+
+  it('tries a picture that could not be downloaded again later', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    google('me@gmail.com')
+    people['me@gmail.com'] = { connections: { connections: [person('https://photos/dora', 'dora@example.com')] } }
+    offline = true
+    expect(await pictureOf('dora@example.com')).toBeUndefined()
+    offline = false
+    vi.advanceTimersByTime(11 * 60_000)
+    expect(await pictureOf('dora@example.com')).toEqual({ type: 'image/jpeg', data: Buffer.from('picture /dora') })
+  })
 })
 
 describe('Google’s labels', () => {
@@ -312,7 +356,7 @@ describe('pictures from Microsoft', () => {
     expect(asked()).toEqual(['mila@northwind.test users/anna@example.com', 'mila@northwind.test users/bad%20address@northwind.test'])
   })
 
-  it('asks Graph nothing until an admin allows pictures, and asks for the token again six hours later', async () => {
+  it('asks Graph nothing until an admin allows pictures, and asks for the token again six hours later, the last answer standing in meanwhile', async () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     microsoft('mila@northwind.test')
     graph['mila@northwind.test'] = { 'users/paul@northwind.test': jpeg('paul') }
@@ -326,7 +370,8 @@ describe('pictures from Microsoft', () => {
     vi.advanceTimersByTime(6 * 3600_000 - 1000)
     expect(await pictureOf('paul@northwind.test')).toBeUndefined()
     vi.advanceTimersByTime(2000)
-    expect(await pictureOf('paul@northwind.test')).toEqual({ type: 'image/jpeg', data: Buffer.from('paul') })
+    expect(await pictureOf('paul@northwind.test')).toBeUndefined()
+    await vi.waitFor(async () => expect(await pictureOf('paul@northwind.test')).toEqual({ type: 'image/jpeg', data: Buffer.from('paul') }))
   })
 
   it('asks for the token again ten minutes later when Microsoft can’t be reached', async () => {
@@ -367,7 +412,7 @@ describe('pictures from Microsoft', () => {
     google('me@gmail.com')
     microsoft('mila@northwind.test')
     people['me@gmail.com'] = { connections: { connections: [person('https://photos/paul', 'paul@northwind.test')] } }
-    expect(await pictureOf('paul@northwind.test')).toEqual({ url: 'https://photos/paul' })
+    expect(await photoOf('paul@northwind.test')).toEqual({ url: 'https://photos/paul' })
     expect(graphRequests).toEqual([])
   })
 

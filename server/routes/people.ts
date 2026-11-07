@@ -37,15 +37,12 @@ export function peopleRoutes(app: App, { broadcast }: Context) {
     res.json([...people.values()].sort((a, b) => b.weight - a.weight))
   })
 
-  // The picture for `address`: Google's (the UI is redirected to it) or Microsoft's (needs the account's token, so it is
-  // served from here). Without one the UI shows initials.
+  // The picture for `address`; without one the UI shows initials.
   app.get('/api/picture', async (req, res) => {
     const picture = await pictures.pictureOf(String(req.query.address ?? ''))
     // A miss is cached too, so a list of people with no pictures doesn't ask again for each.
     if (!picture) return res.status(404).set('cache-control', 'private, max-age=600').end()
-    res.set('cache-control', 'private, max-age=3600')
-    if ('url' in picture) res.redirect(picture.url)
-    else res.type(picture.type).send(picture.data)
+    res.set('cache-control', 'private, max-age=3600').type(picture.type).send(picture.data)
   })
 
   // Who someone is and how they relate to you, for the person panel (person.ts).

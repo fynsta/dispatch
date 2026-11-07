@@ -99,7 +99,7 @@ export const mocks = (() => {
       startSignIn: fn(() => ({ state: 'state-1', url: 'https://accounts.example.com/sign-in' })),
     },
     discover: { discover: fn(async () => ({ kind: 'password' })) },
-    pictures: { pictureOf: fn(async () => undefined), forget: fn(), savedContacts: fn(async () => new Map()), googleGroups: fn(async () => []), readContactsAgain: fn(async () => ({})), keepSavedNamesCurrent: fn() },
+    pictures: { pictureOf: fn(async () => undefined), forget: fn(), savedContacts: fn(async () => new Map()), googleGroups: fn(async () => []), readContactsAgain: fn(async () => ({})), keepContactsCurrent: fn() },
     identities: { identities: fn(async () => []), sender: fn(async (account) => ({ name: account.name, address: account.email })), forget: fn(), addressesOf: fn((account) => [account.email]) },
     unsubscribe: { unsubscribe: fn(async () => ({ how: 'none' })) },
     caller: { openExternal: fn(), onBadge: fn(), onNewMail: fn(), onRead: fn(), onAlert: fn() },

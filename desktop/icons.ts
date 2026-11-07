@@ -1,6 +1,6 @@
-import { nativeImage, net, WebContentsView } from 'electron'
+import { nativeImage, WebContentsView } from 'electron'
 import { hueFor, initialsOf } from '../server/colors.ts'
-import type { Photo } from '../server/contacts/vcard.ts'
+import type { PhotoData } from '../server/contacts/vcard.ts'
 import { language } from '../server/words.ts'
 
 // Notification icons: the sender's picture or initials for mail, a day tile in the calendar's color for an event, a tick
@@ -90,19 +90,15 @@ async function draw({ size, ...spec }: Icon & { size: number }): Promise<string>
   })
 }
 
-/** A picture as a data: URL the page can draw: Google's is fetched from its URL, Microsoft's and address books' are stored data. */
+/** A picture as a data: URL the page can draw. */
 async function pictureData(address: string, pictureOf: PictureOf) {
   const picture = await pictureOf(address).catch(() => null)
-  if (!picture) return null
-  if ('data' in picture) return `data:${picture.type};base64,${Buffer.from(picture.data).toString('base64')}`
-  const response = await net.fetch(picture.url)
-  if (!response.ok) return null
-  return `data:${response.headers.get('content-type') ?? 'image/jpeg'};base64,${Buffer.from(await response.arrayBuffer()).toString('base64')}`
+  return picture && `data:${picture.type};base64,${Buffer.from(picture.data).toString('base64')}`
 }
 
 const within = <T>(promise: Promise<T>, ms: number): Promise<T | undefined> => Promise.race([promise, new Promise<undefined>((resolve) => setTimeout(resolve, ms, undefined))])
 
-type PictureOf = (address: string) => Promise<Photo | undefined>
+type PictureOf = (address: string) => Promise<PhotoData | undefined>
 
 /** `pictureOf` asks the server for the picture of an address: only its process knows the accounts and address books. */
 export function iconMaker(pictureOf: PictureOf) {

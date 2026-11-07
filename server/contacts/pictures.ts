@@ -2,10 +2,12 @@ import type { Account } from '../accounts/accounts.ts'
 import * as addressBooks from './addressbooks.ts'
 import { onForget, onSignedInAgain } from '../forget.ts'
 import * as log from '../log.ts'
+import { t } from '../words.ts'
 import { waitingOf } from './writing.ts'
 import { keepSavedNames } from './saved-names.ts'
 import * as scheduler from '../scheduler.ts'
-import type { Photo } from './vcard.ts'
+import { photoFrom } from './vcard.ts'
+import type { Photo, PhotoData } from './vcard.ts'
 import { recordId } from './duplicates.ts'
 import type { ContactRecord } from './duplicates.ts'
 import { forgetChanges } from './changes.ts'
@@ -25,11 +27,39 @@ import type { AccountContacts } from '../api/people.js'
 // Results are kept for hours, failures for minutes.
 const FRESH = 6 * 3600_000
 const LIST_FRESH = 60_000
-const SAVED_NAMES_EVERY = 5 * 60_000
+const CURRENT_EVERY = 5 * 60_000
 const RETRY = 10 * 60_000
+const DOWNLOADED_FRESH = 7 * 24 * 3600_000
 
-/** The picture of whoever has `address`, if any source knows one: { url } from Google, { type, data } from Microsoft and CardDAV. */
-export async function pictureOf(address: string): Promise<Photo | undefined> {
+/** The picture of whoever has `address`, if any source knows one; one a source links to is downloaded once and kept, to show offline. */
+export async function pictureOf(address: string): Promise<PhotoData | undefined> {
+  const photo = await photoOf(address)
+  return photo && 'url' in photo ? download(photo.url) : photo
+}
+
+// By the link a source gives: the picture there.
+const downloads = keeper('downloaded pictures')
+
+/** The picture at `url`, downloaded once a week at most. */
+const download = (url: string) =>
+  downloads.get<PhotoData | undefined>(url, async () => {
+    const found = await photoFrom(await fetch(url))
+    if (!found) throw new Error(t('The picture could not be downloaded.'))
+    return found
+  }, { fresh: DOWNLOADED_FRESH, retry: RETRY, fallback: undefined, failed: (error) => log.failing('pictures download', 'pictures: could not download one', { error }) })
+
+/** Downloads every picture the contacts link to, one at a time, and forgets those no longer linked to. */
+export async function downloadPictures() {
+  const links = new Set<string>()
+  const add = (photo?: Photo | null) => photo && 'url' in photo && links.add(photo.url)
+  for (const { pictures } of await everyonesPeople()) for (const photo of pictures?.values() ?? []) add(photo)
+  for (const { photo } of (await savedInBooks()).values()) add(photo)
+  downloads.drop((url) => !links.has(url))
+  for (const url of links) await download(url)
+}
+
+/** The picture of whoever has `address` as its source gives it: { url } from Google, { type, data } from Microsoft and CardDAV. */
+export async function photoOf(address: string): Promise<Photo | undefined> {
   address = address.toLowerCase()
   if (!address.includes('@')) return
   for (const { pictures } of await Promise.all(withSources().filter(({ source }) => source.listsPictures).map(peopleOf))) {
@@ -110,7 +140,7 @@ const deleted: Map<string, number> = new Map() // `${account id} ${label}` → t
 export const labelDeleted = (accountId: string, id: string) => void deleted.set(`${accountId} ${id}`, Date.now() + DELETED_LISTED)
 
 // By `${account id} …`: its people, what it allows to be read, and whom it looked up.
-const kept = keeper()
+const kept = keeper('people')
 const ofAccount = (accountId: string) => (key: string) => key.startsWith(`${accountId} `)
 export type ReadNote = { count?: number; error?: string; allowed?: boolean }
 // The outcome of each account's last contact read (by account id), for the Address books sheet.
@@ -125,11 +155,17 @@ export async function accountContacts(): Promise<AccountContacts[]> {
   return sourced.map(({ account }) => ({ account: account.id, count: null, error: null, allowed: true, checked: null, ...read.get(account.id) }))
 }
 
-/** Reads the saved contacts now and every few minutes, so mail names people as they are saved even when nothing else reads them. */
-export function keepSavedNamesCurrent() {
-  const read = () => void savedContacts().catch((error) => log.warn('contacts: could not read the saved names', { error }))
-  read()
-  scheduler.every(SAVED_NAMES_EVERY, read)
+/**
+ * Reads the saved contacts now and every few minutes, so mail names people as they are saved even when nothing else
+ * reads them, and downloads their pictures, to show offline.
+ */
+export function keepContactsCurrent() {
+  const read = async () => {
+    await savedContacts().catch((error) => log.warn('contacts: could not read the saved names', { error }))
+    await downloadPictures().catch((error) => log.warn('contacts: could not download the pictures', { error }))
+  }
+  void read()
+  scheduler.every(CURRENT_EVERY, () => void read())
 }
 
 /** Re-reads an account's contacts now, e.g. after permission is granted. */
@@ -183,7 +219,6 @@ async function peopleOf({ account, source }: { account: Account; source: Contact
   }
   return keep('people', account, () => source.people(account), NONE, {
     fresh: LIST_FRESH,
-    standIn: true,
     found: (found) => noteRead(account, { count: savedCount(found.profiles), allowed: found.allowed }),
     failed: (error) => noteRead(account, { error: error.message }),
   })

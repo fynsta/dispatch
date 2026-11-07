@@ -23,14 +23,22 @@ export function readCards(text: string) {
     .filter((card) => card.addresses.length || (card.name && card.details.birthday))
 }
 
-export type Photo = { type: string; data: Buffer } | { url: string }
+export type Photo = PhotoData | { url: string }
+/** A picture's bytes. */
+export type PhotoData = { type: string; data: Buffer }
 /** A contact's picture as queued writes store it: bytes in base64. */
 export type Picture = { type: string; data: string }
 
 /** The picture in an HTTP response, or null for a failed response. */
-export async function pictureFrom(response: Response): Promise<Picture | null> {
+export async function photoFrom(response: Response): Promise<PhotoData | null> {
   if (!response.ok) return null
-  return { type: response.headers.get('content-type') ?? 'image/jpeg', data: Buffer.from(await response.arrayBuffer()).toString('base64') }
+  return { type: response.headers.get('content-type') ?? 'image/jpeg', data: Buffer.from(await response.arrayBuffer()) }
+}
+
+/** The picture in an HTTP response in base64, or null for a failed response. */
+export async function pictureFrom(response: Response): Promise<Picture | null> {
+  const photo = await photoFrom(response)
+  return photo && { type: photo.type, data: photo.data.toString('base64') }
 }
 /** `updated` is the card's REV as an ISO time. */
 export type Card = { uid: string | null; name: string; addresses: string[]; labels: AddressLabels; organization: string | null; department: string | null; title: string | null; photo: Photo | null; details: ContactDetails; updated: string | null }

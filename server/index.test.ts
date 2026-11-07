@@ -1665,16 +1665,7 @@ describe('counts, people and settings', () => {
     expect((await api('contacts')).body).toEqual([{ name: 'Carla', address: 'carla@example.com', weight: 2 }])
   })
 
-  it('sends the UI on to the picture Google has for an address, which the browser may keep for an hour', async () => {
-    pictures.pictureOf.mockResolvedValue({ url: 'https://lh3.googleusercontent.com/a/anna=s100' })
-    const response = await fetch(`${base}/api/picture?address=anna%40example.com`, { headers: { 'x-dispatch-token': token }, redirect: 'manual' })
-    expect(response.status).toBe(302)
-    expect(response.headers.get('location')).toBe('https://lh3.googleusercontent.com/a/anna=s100')
-    expect(response.headers.get('cache-control')).toBe('private, max-age=3600')
-    expect(pictures.pictureOf).toHaveBeenCalledWith('anna@example.com')
-  })
-
-  it('serves the picture Microsoft has for an address itself, as only the account’s token gets it', async () => {
+  it('serves the picture for an address, which the browser may keep for an hour', async () => {
     pictures.pictureOf.mockResolvedValue({ type: 'image/jpeg', data: Buffer.from('jpeg bytes') })
     const response = await fetch(`${base}/api/picture?address=paul%40northwind.test`, { headers: { 'x-dispatch-token': token }, redirect: 'manual' })
     expect(response.status).toBe(200)

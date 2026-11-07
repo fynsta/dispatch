@@ -219,6 +219,16 @@ from the address books.
   what waits names the group made, after a restart too. Refused, the changes to it go with it.
 - Adding, reading again and removing address books tell `address-books`.
 
+**Reads**, built in November 2026 in [kept.ts](../server/contacts/kept.ts). What the people area reads (each account's
+contacts, labels and the answers whether it may read them, CardDAV books, colleagues' pictures and profiles looked up one
+by one, directory answers) is kept in contacts.db's `kept` table, by keeper and key, as v8 serializes it, with until when
+it is fresh. A read answers from it at once, after a restart and offline too, and reads again behind once it is no
+longer fresh; once that read finds something else, the windows are told (`people`). Only a key expired on purpose (after
+a write, or Read again in the address books) waits for its read. Pictures a source links to (Google's, a CardDAV card's)
+are downloaded ahead, with the saved names every five minutes, and kept as bytes, so `/api/picture` serves them offline;
+those no longer linked to go. Google's sync tokens and Graph's delta links (`changes.ts`) are kept there too, so a read
+after a start asks only what changed. The queued writes lay over it as before (`waitingOf`).
+
 ## Accounts
 
 Removing an account answers once it is out of the settings and the windows are told (`accounts`); stopping its sync,

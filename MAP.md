@@ -111,7 +111,8 @@ Server and UI have a folder per area, under `server/` and `ui/src/`:
   blocking, saving, editing and groups for their accounts, behind what the windows show at once, in contacts.db
   (`db.ts`). `sources.ts` is where an account's contacts come from and go to, by its kind: Google's People API
   (`google.ts`) or Outlook through Graph (`outlook.ts`). `pictures.ts` gathers from them and the address books
-  (`addressbooks.ts`) someone's picture and profile and the contacts saved, keeping what they read with `kept.ts`.
+  (`addressbooks.ts`) someone's picture and profile and the contacts saved, keeping what they read, and the pictures
+  they link to, in contacts.db with `kept.ts`, which answers from it first and reads again behind.
   `person.ts` says who someone is and whom you owe an answer; `saved-names.ts` names the people in mail by the name
   saved for them, and `address-labels.ts` adds the label of the address they write from ("Prestige - Buchhaltung"),
   for the server and the window alike; `save-contact.ts` writes contacts and Google's labels,

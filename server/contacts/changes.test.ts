@@ -1,7 +1,21 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { platform, resetData } from '../../test/platform.ts'
 import { forgetChanges, googleList, graphDelta } from './changes.ts'
+import * as db from './db.ts'
 
-afterEach(() => forgetChanges('a1'))
+/** changes.ts as Dispatch has it after a restart: nothing in memory, contacts.db opened anew. */
+async function restarted() {
+  db.close()
+  vi.resetModules()
+  ;(await import('../platform.ts')).setPlatform(platform)
+  return import('./changes.ts')
+}
+
+afterEach(() => {
+  forgetChanges('a1')
+  db.close()
+  resetData()
+})
 
 describe('Google’s contacts by their sync token', () => {
   it('reads them whole the first time, then only what changed, taking out who was deleted', async () => {
@@ -14,6 +28,13 @@ describe('Google’s contacts by their sync token', () => {
     expect((await googleList('a1', 'connections', 'connections', get)).map((p) => p.names[0])).toEqual(['Anna', 'Ben'])
     expect((await googleList('a1', 'connections', 'connections', get)).map((p) => p.names[0])).toEqual(['Anna Weber', 'Clara'])
     expect(get).toHaveBeenCalledTimes(3)
+  })
+
+  it('asks only what changed after a restart, too', async () => {
+    const get = vi.fn(async (params: string[][]) => (Object.fromEntries(params).syncToken === 't1' ? { connections: [{ resourceName: 'people/b', names: ['Ben'] }], nextSyncToken: 't2' } : { connections: [{ resourceName: 'people/a', names: ['Anna'] }], nextSyncToken: 't1' }))
+    await googleList('a1', 'connections', 'connections', get)
+    expect((await (await restarted()).googleList('a1', 'connections', 'connections', get)).map((p) => p.names[0])).toEqual(['Anna', 'Ben'])
+    expect(get.mock.calls.at(-1)![0]).toContainEqual(['syncToken', 't1'])
   })
 
   it('reads them whole again once Google no longer knows the token, and after the account is forgotten', async () => {
@@ -42,6 +63,13 @@ describe('Outlook’s contacts by Graph’s delta', () => {
     })
     expect((await graphDelta('a1', 'f1', first, get)).map((c) => c.displayName)).toEqual(['Anna', 'Ben'])
     expect((await graphDelta('a1', 'f1', first, get)).map((c) => c.displayName)).toEqual(['Ben Fischer'])
+  })
+
+  it('asks only what changed after a restart, too', async () => {
+    const get = vi.fn(async (url: string) => (url === 'delta1' ? { value: [{ id: '2', displayName: 'Ben' }], '@odata.deltaLink': 'delta2' } : { value: [{ id: '1', displayName: 'Anna' }], '@odata.deltaLink': 'delta1' }))
+    await graphDelta('a1', 'f1', first, get)
+    expect((await (await restarted()).graphDelta('a1', 'f1', first, get)).map((c) => c.displayName)).toEqual(['Anna', 'Ben'])
+    expect(get).toHaveBeenLastCalledWith('delta1')
   })
 
   it('reads the folder whole again where Graph no longer knows the delta link', async () => {

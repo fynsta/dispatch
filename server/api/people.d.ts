@@ -137,7 +137,7 @@ export type NewAddressBook = { kind: 'carddav' | 'ldap'; url?: string; username?
 
 export type Routes = {
   'GET /api/contacts': { answer: Contact[] }
-  // The picture, or a redirect to Google's; 404 when there is none.
+  // The picture's bytes; 404 when there is none.
   'GET /api/picture': { query: { address: string }; answer: Elsewhere }
   'GET /api/person': { query: { address: string }; answer: PersonInfo }
   // Where each of `people` (comma-separated addresses) seems to be, by lowercased address; those with no evidence are omitted.
