@@ -37,8 +37,14 @@ const LARGEST = 5_000_000
 export async function photoFrom(response: Response): Promise<PhotoData | null> {
   const type = (response.headers.get('content-type') ?? 'image/jpeg').split(';')[0].trim().toLowerCase()
   if (!response.ok || !IMAGE_TYPES.includes(type) || Number(response.headers.get('content-length')) > LARGEST) return null
-  const data = Buffer.from(await response.arrayBuffer())
-  return data.length > LARGEST ? null : { type, data }
+  const chunks: Uint8Array[] = []
+  let size = 0
+  for await (const chunk of response.body ?? []) {
+    size += chunk.length
+    if (size > LARGEST) return null
+    chunks.push(chunk)
+  }
+  return { type, data: Buffer.concat(chunks) }
 }
 
 /** The picture in an HTTP response in base64, or null for a failed response. */

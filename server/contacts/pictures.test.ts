@@ -39,6 +39,9 @@ const fetch = vi.fn(async (url, init) => {
   const { host, pathname, searchParams } = new URL(url)
   if (host === 'photos') {
     if (offline) throw new TypeError('fetch failed')
+    const moved = { '/moved': 'https://photos/ivy', '/away': 'http://photos/gus' }[pathname]
+    if (moved) return new Response(null, { status: 302, headers: { location: moved } })
+    if (pathname === '/huge') return new Response(Buffer.alloc(6_000_000), { headers: { 'content-type': 'image/jpeg' } })
     return new Response(Buffer.from(`picture ${pathname}`), { headers: { 'content-type': pathname === '/drawing' ? 'image/svg+xml' : 'image/jpeg' } })
   }
   if (host === 'graph.microsoft.com') {
@@ -266,6 +269,18 @@ describe('pictures from Google', () => {
     expect(await pictureOf('gus@example.com')).toBeUndefined()
     expect(await pictureOf('hana@example.com')).toBeUndefined()
     expect(fetch.mock.calls.map(([url]) => String(url))).not.toContain('http://photos/gus')
+  })
+
+  it('follows a picture’s redirects only to https, and stops reading one too large', async () => {
+    google('me@gmail.com')
+    people['me@gmail.com'] = { connections: { connections: [person('https://photos/moved', 'ivy@example.com'), person('https://photos/away', 'jan@example.com'), person('https://photos/huge', 'kai@example.com')] } }
+    expect(await pictureOf('ivy@example.com')).toEqual({ type: 'image/jpeg', data: Buffer.from('picture /ivy') })
+    expect(await pictureOf('jan@example.com')).toBeUndefined()
+    expect(await pictureOf('kai@example.com')).toBeUndefined()
+    const asked = fetch.mock.calls.filter(([url]) => String(url).includes('//photos/'))
+    expect(asked.map(([url]) => String(url))).not.toContain('http://photos/gus')
+    // Redirects are the downloader's to follow, or fetch would follow them anywhere.
+    expect(asked.every(([, init]) => init?.redirect === 'manual')).toBe(true)
   })
 
   it('tries a picture that could not be downloaded again later', async () => {

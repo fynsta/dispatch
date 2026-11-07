@@ -31,6 +31,7 @@ const CURRENT_EVERY = 5 * 60_000
 const RETRY = 10 * 60_000
 const DOWNLOADED_FRESH = 7 * 24 * 3600_000
 const DOWNLOAD_TIMEOUT = 30_000
+const MOST_REDIRECTS = 5
 
 /** The picture of whoever has `address`, if any source knows one; one a source links to is downloaded once and kept, to show offline. */
 export async function pictureOf(address: string): Promise<PhotoData | undefined> {
@@ -43,11 +44,25 @@ const downloads = keeper('downloaded pictures')
 
 /** The picture at `url`, downloaded once a week at most; only over https, as a card's link may point anywhere. */
 const download = async (url: string) =>
-  !url.startsWith('https://') ? undefined : downloads.get<PhotoData | undefined>(url, async () => {
-    const found = await photoFrom(await fetch(url, { signal: AbortSignal.timeout(DOWNLOAD_TIMEOUT) }))
+  !secure(url) ? undefined : downloads.get<PhotoData | undefined>(url, async () => {
+    const response = await fetchSecurely(url)
+    const found = response && (await photoFrom(response))
     if (!found) throw new Error(t('The picture could not be downloaded.'))
     return found
   }, { fresh: DOWNLOADED_FRESH, retry: RETRY, fallback: undefined, failed: (error) => log.failing('pictures download', 'pictures: could not download one', { error }) })
+
+const secure = (url: string) => url.startsWith('https://')
+
+/** What `url` answers, following a few redirects, each only to https; null where one leads elsewhere. */
+async function fetchSecurely(url: string) {
+  for (let hops = 0; hops <= MOST_REDIRECTS && secure(url); hops++) {
+    const response = await fetch(url, { redirect: 'manual', signal: AbortSignal.timeout(DOWNLOAD_TIMEOUT) })
+    const next = response.status >= 300 && response.status < 400 && response.headers.get('location')
+    if (!next) return response
+    url = new URL(next, url).href
+  }
+  return null
+}
 
 /** Downloads every picture the contacts link to, one at a time, and forgets those no longer linked to. */
 export async function downloadPictures() {
