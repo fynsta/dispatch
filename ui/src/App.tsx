@@ -5,23 +5,11 @@ import {
   SquarePen,
   UserPlus,
 } from 'lucide-react'
-import { useEffect, useMemo, useRef, useState, type DragEvent } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { hueOf } from '../../server/colors.ts'
 import { Accounts } from './settings/Accounts'
 import { t } from './i18n'
-import {
-  call,
-  CONTACTS,
-  FEEDS,
-  type Account,
-  type Draft,
-  type Invite,
-  type Saved,
-  type Settings,
-  type Summary,
-  focusedWindow,
-} from './api'
-import { carriesFiles } from './compose/Composer'
+import { call, CONTACTS, FEEDS, focusedWindow } from './api'
 import { folderName, roleName } from './mail/folders'
 import { parseLink, resolveLink } from './links'
 import { focusBack } from './focusBack'
@@ -29,10 +17,8 @@ import type { Command } from './components/Palette'
 import type { ReaderControl } from './mail/Reader'
 import { useImages } from './mail/reading'
 import type { View } from './mail/Sidebar'
-import { draggingMail, droppedMail } from './mail/mailfiles'
 import { shown } from './keys'
 import type { Thread } from './mail/threads'
-import type { TourName } from './components/Tour'
 import { feedActions } from './app/feeds'
 import { folderActions } from './app/folders'
 import { outboxActions } from './app/outbox'
@@ -48,7 +34,6 @@ import { plainWords, useFound } from './app/useFound'
 import { useHandoff } from './app/useHandoff'
 import { useOpenedOut } from './app/useOpenedOut'
 import { useRoom } from './app/useRoom'
-import type { Live } from './app/tours'
 import { useBooking } from './app/useBooking'
 import { useCalendar } from './app/useCalendar'
 import { useCompose } from './app/useCompose'
@@ -69,6 +54,13 @@ import { appNavigation } from './app/navigation'
 import { useServerEvents } from './app/useServerEvents'
 import { useKeyboard } from './app/useKeyboard'
 import { MailList } from './app/list'
+import type { Account } from '../../server/api/accounts.js'
+import type { Draft, Saved } from '../../server/api/compose.js'
+import type { Invite } from '../../server/api/calendar.js'
+import type { Settings } from '../../server/api/settings.js'
+import type { Summary } from '../../server/api/mail.js'
+import { useFileDrop } from './app/useFileDrop'
+import { useTour } from './app/useTour'
 
 export function App() {
   return (
@@ -96,7 +88,7 @@ function Main() {
     unread, splitUnread, refreshUnread, scheduled,
     refreshScheduled, outbox, refreshOutbox, setDesktop, notify,
   } = data
-  const { overlay, setOverlay } = screen
+  const { setOverlay } = screen
   const { section, closeApart, view, setView, search, setSearch, searchText, setSearchText, viewRole } = looking
   const shared = useShared()
   // With a reading pane, mail opens beside the list (right or below) instead of replacing it.
@@ -113,19 +105,6 @@ function Main() {
   const [lone, setLone] = useState(false)
   // The ID of a message of the conversation a lone window shows.
   const loneOpened = useRef<string | null>(null)
-  // The tour being taken: the window tour (which starts with the first account's inbox), the AI tour, or one of a part of the app; all are in ⌘K (`TOURS`).
-  const [touring, setTouring] = useState<TourName | null>(null)
-  const tourState = useRef({ calendars: 0, contacts: null as number | null, contactFilter: '', search: '', searches: 0 })
-  const tourLive: Live = {
-    calendars: () => tourState.current.calendars,
-    contacts: () => tourState.current.contacts,
-    contactFilter: () => tourState.current.contactFilter,
-    search: () => tourState.current.search,
-    searches: () => tourState.current.searches,
-  }
-  // Whether the composer has a contact group's people to move to Bcc, and a counter for ⌘K → Move to Bcc requests.
-  const [exposed, setExposed] = useState(false)
-  const [bccRequest, setBccRequest] = useState(0)
   const [safetyVersion, setSafetyVersion] = useState(0)
   /** Fetches mail again, for its warnings and what they hold back (its bookings, its page) to be worked out anew. */
   const recheckSafety = () => {
@@ -217,7 +196,6 @@ function Main() {
     refreshTemplates,
     editDraft,
     compose,
-    composeWith,
     showDraft,
     openWindow,
     writeTo,
@@ -230,7 +208,7 @@ function Main() {
 
   // Mail as files: print, save and import.
   const files = useMailFiles({ reader, images, show })
-  const { look, download, importFolder, importFiles, importInput } = files
+  const { look, download, importFolder, importInput } = files
 
   // When the list stays visible beside the person panel, the panel shows the people of the selected conversation;
   // a feed item has nobody to show.
@@ -376,29 +354,7 @@ function Main() {
     if (m) setOverlay({ name: 'source', summary: m })
   }
 
-  // Files dragged over the window: dropping starts a message with them, or imports them when they are mail files
-  // (into the folder shown). An overlay across the window says which.
-  const [filesOver, setFilesOver] = useState<'compose' | 'import' | null>(null)
-  const takesFiles = (e: DragEvent) => carriesFiles(e) && !composing && !overlay && Boolean(writingAccount() || importFolder())
-  const dropping = {
-    onDragOver: (e: DragEvent) => {
-      if (!takesFiles(e)) return
-      e.preventDefault()
-      setFilesOver(importFolder() && draggingMail(e.dataTransfer) ? 'import' : 'compose')
-    },
-    onDragLeave: (e: DragEvent) => !e.currentTarget.contains(e.relatedTarget as Node | null) && setFilesOver(null),
-    onDrop: (e: DragEvent) => {
-      setFilesOver(null)
-      if (!takesFiles(e)) return
-      e.preventDefault()
-      const files = [...e.dataTransfer.files]
-      const mail = importFolder() ? droppedMail(e.dataTransfer) : Promise.resolve(null)
-      mail.then((found) => {
-        if (found) importFiles(found)
-        else if (writingAccount()) composeWith(files)
-      })
-    },
-  }
+  const fileDrop = useFileDrop({ writingAccount, files, composer })
 
   /** Handles a dispatch: link (from Shortcuts or a script): opens the composer, a search or a folder, but leaves a message being written alone. */
   function openLink(url: string) {
@@ -445,11 +401,6 @@ function Main() {
     if (when === 'open') flag([summary], 'seen', true)
     else if (when === 'later') readLater.current.push(setTimeout(() => flag([summary], 'seen', true), 3000))
   }
-
-  // Record a taken tour so Settings stops offering it; ⌘K still lists it.
-  useEffect(() => {
-    if (touring && !settings.toursTaken?.includes(touring)) saveSettings({ toursTaken: [...(settings.toursTaken ?? []), touring] })
-  }, [touring])
 
   const settingsOps = settingsActions({
     setDesktop, notify, saveSettings, setSettings, refreshIdentities, settings, setAccounts, refreshAccounts,
@@ -498,7 +449,6 @@ function Main() {
     isGmail,
     shownLabels,
     openRowMenu,
-    feedsCannot,
   } = triage
 
   /** ⌘K's command for a conversation from a mailing list: mute the list. */
@@ -673,17 +623,25 @@ function Main() {
   // A shortcut's first key formatted for hints and tours.
   const kb = (id: string) => k(id) && <kbd key={id}>{shown(k(id)!)}</kbd>
 
+  const tour = useTour({
+    calendars: calendar.calendars.filter((c) => c.writable && !c.hidden).length,
+    contacts: people.contacts?.length ?? null,
+    contactFilter: people.contactFilter,
+    search,
+    searches: searches.length,
+  })
+
   // Everything the window builders need: the hooks' results and the values derived from them above.
   const scope: AppScope = {
     data, screen, looking, list, composer, triage, files, saved, nav, windows, outboxOps, settingsOps, calendar, tasks,
-    people, booking, feedOps, folderOps,
-    accounts: accounts ?? [], accountsOf, answering, arrived, asking, bccRequest, besideList, collapse, cramped, dictating,
-    dismissWarning, dropping, elsewhere, exposed, feedOfView, feedIcons, filesOver, fresh, inContacts, inFeeds, isFeed, kb,
+    people, booking, feedOps, folderOps, tour, fileDrop,
+    accounts: accounts ?? [], accountsOf, answering, arrived, asking, besideList, collapse, cramped, dictating,
+    dismissWarning, elsewhere, feedOfView, feedIcons, fresh, inContacts, inFeeds, isFeed, kb,
     labelling, listCommands, listHeight, listWidth, listed, lone, mailOnly, marksRead, measureRoom, measured,
     open, openedOut, openConversationLength, openMail, pane, panelMax, peopleOn, picked, readOnOpen, reader, refresh,
-    removeInvite, answeredInvite, room, safetyVersion, sash, section, sections, saveSidebar, sendAndDone, setBccRequest, setDragged, setExposed,
-    setTouring, show, showOriginal, sidebar, sizeOf, spamLabel, squeezed, startAt, subtitle, title, together,
-    hideSidebar, toggleSidebar, touring, tourLive, images,
+    removeInvite, answeredInvite, room, safetyVersion, sash, section, sections, saveSidebar, sendAndDone, setDragged,
+    show, showOriginal, sidebar, sizeOf, spamLabel, squeezed, startAt, subtitle, title, together,
+    hideSidebar, toggleSidebar, images,
   }
 
   if (!accounts) return <div className="app"><div className="empty app-loading"><span className="spinner" /></div></div>
@@ -692,7 +650,7 @@ function Main() {
       <div className="app">
         <div className="scrim welcome">
           <div className="sheet">
-            <Accounts accounts={[]} onChanged={() => (setTouring('window'), refreshAccounts())} />
+            <Accounts accounts={[]} onChanged={() => (tour.setTouring('window'), refreshAccounts())} />
           </div>
         </div>
       </div>
@@ -710,14 +668,5 @@ function Main() {
       }}
     />
   )
-  // The latest values the tour steps read while they are being watched.
-  tourState.current = {
-    calendars: calendar.calendars.filter((c) => c.writable && !c.hidden).length,
-    contacts: people.contacts?.length ?? null,
-    contactFilter: people.contactFilter,
-    search,
-    searches: searches.length,
-  }
-
   return <AppLayout {...scope} messageList={messageList} overlays={<AppOverlays {...scope} commands={() => appCommands(scope)} />} />
 }

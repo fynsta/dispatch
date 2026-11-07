@@ -1,62 +1,12 @@
-/*
- * Formatted mail. The composer writes Markdown, which also reads fine as plain text: **bold**, *italic*,
- * [links](https://…), lists, > quotes, # headings and ![images](cid:…) (parsed by markdown.ts). It is sent as HTML with
- * a plain-text alternative generated from that HTML.
- */
+// HTML read as a document, as plain text and as Markdown: mail's, feeds', events' and websites' alike.
 import { convert } from 'html-to-text'
 import { parseHTML } from 'linkedom'
-import { QUOTE_START, WRITTEN_START } from './markdown.ts'
-import { quoteIn, isAttribution, runsToEnd } from './quoting.ts'
-
-export { inline, isFormatted, markdownToHtml, messageHtml, plainOf } from './markdown.ts'
 
 /** A document of an HTML fragment, such as a message's HTML, inside a body of its own. */
 export const documentOf = (html: string) => parseHTML(`<!doctype html><html><body>${html}</body></html>`).document
 
 /** The links of HTML, each its `href` (trimmed) and the element. */
 export const linksIn = (html: string) => [...documentOf(html).querySelectorAll('a[href]')].map((element) => ({ href: element.getAttribute('href')!.trim(), element }))
-
-/** The quoted original in a saved draft's HTML (mailparser gives `false` for a draft without HTML). */
-export function quoteOf(html: string | false | null | undefined) {
-  if (typeof html !== 'string') return undefined
-  const at = html.indexOf(QUOTE_START)
-  if (at < 0) return undefined
-  return html.slice(at + QUOTE_START.length, html.lastIndexOf('</div>'))
-}
-
-/**
- * Converts a draft written (or edited) by another mail program for the composer: the written text as Markdown (from
- * its HTML) and the quoted original at its end. The plain-text part isn't used, since unlike Dispatch's it isn't
- * Markdown (Gmail's is wrapped and runs the quote into the text). Null for drafts Dispatch saved or without HTML.
- */
-export function draftOfHtml(html: string | false | null | undefined) {
-  if (typeof html !== 'string' || html.includes(QUOTE_START) || html.trimStart().startsWith(WRITTEN_START)) return null
-  const document = documentOf(html)
-  const quote = quoteIn(document)
-  let start: ChildNode | null = quote
-  // The attribution ("On Monday, Anna <anna@example.com> wrote:") belongs to the quote; for Outlook it is the rule drawn above its header.
-  const before = quote?.previousElementSibling
-  if (before && (runsToEnd(quote) ? before.matches('hr') : isAttribution(before)))
-    start = before
-  // Everything from the quote's start to the end of the message is the quote.
-  const quoted: ChildNode[] = []
-  for (
-    let from = start, parent = start?.parentNode;
-    parent;
-    from = parent.nextSibling, parent = parent === document.body ? null : parent.parentNode
-  ) {
-    for (let next = from; next;) {
-      const after = next.nextSibling
-      if (next.nodeType === 1 || (next.textContent as string).trim()) quoted.push(next)
-      next.remove()
-      next = after
-    }
-  }
-  return {
-    text: htmlToMarkdown(document.body.innerHTML).trim(),
-    quote: quoted.map((n) => (n as Element).outerHTML ?? n.textContent).join('\n') || undefined,
-  }
-}
 
 /** Plain-text version of HTML: links with their URLs, images by alt text, quotes prefixed with `>`. */
 export function htmlToText(html: string | null | undefined): string {

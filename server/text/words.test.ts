@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { afterEach, describe, expect, it } from 'vitest'
-import { GERMAN, language, setLanguage, systemLanguage, t, tn } from './words.ts'
+import { GERMAN, language, setLanguage, t, tn } from './words.ts'
+import { systemLanguage } from './i18n.ts'
 
 afterEach(() => setLanguage('en'))
 
@@ -40,15 +41,15 @@ describe('words', () => {
   // What main.ts, desktop/ and the server say themselves, marked t('…'), tn(n, '…', '…') or phrase('…'); bookpage.ts speaks to the
   // people who book, in their browser's language, from a table of its own, and keys.ts's shortcuts are named by the window alone.
   const SOURCES = [
-    ['main.ts', readFileSync(new URL('../main.ts', import.meta.url), 'utf8')],
-    ...readdirSync(new URL('../desktop', import.meta.url))
+    ['main.ts', readFileSync(new URL('../../main.ts', import.meta.url), 'utf8')],
+    ...readdirSync(new URL('../../desktop', import.meta.url))
       .filter((file) => !file.endsWith('.test.ts'))
-      .map((file) => [`desktop/${file}`, readFileSync(new URL(`../desktop/${file}`, import.meta.url), 'utf8')]),
+      .map((file) => [`desktop/${file}`, readFileSync(new URL(`../../desktop/${file}`, import.meta.url), 'utf8')]),
     // With / between folders on Windows too, where readdirSync gives \.
-    ...readdirSync(new URL('.', import.meta.url), { recursive: true })
+    ...readdirSync(new URL('..', import.meta.url), { recursive: true })
       .map((file) => file.replaceAll('\\', '/'))
       .filter((file) => file.endsWith('.ts') && !/\.test\.ts$|\.d\.ts$|(^|\/)(words|bookpage|rolldown\.config)\.ts$|^keys\.ts$|\/data\//.test(file))
-      .map((file) => [file, readFileSync(new URL(file, import.meta.url), 'utf8')]),
+      .map((file) => [file, readFileSync(new URL(`../${file}`, import.meta.url), 'utf8')]),
   ]
   const QUOTED = String.raw`'((?:[^'\\]|\\.)+)'`
   // A context closing the call, as in t('Save', undefined, 'file'), as ui/src/i18n.test.ts reads it.
@@ -100,7 +101,7 @@ describe('words', () => {
     // The server's process gone, which the app quits for, saying so in its log.
     'desktop/server.ts: The server stopped',
     // What ImapFlow says for a connection gone, which reach.ts knows it by.
-    'mail/mail.ts: Connection not available',
+    'mail/changes.ts: Connection not available',
     // Caught where it is thrown.
     'trust/smime.ts: not signed data',
     // A sync of an account taken away ends with it, caught in the syncer, and never shown.

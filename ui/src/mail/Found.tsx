@@ -1,9 +1,13 @@
 import { CalendarDays, CircleCheck, Users, type LucideIcon } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
-import { displayName, type Account, type CalendarInfo, type Correspondent, type Task, type TaskList } from '../api'
-import { msOf, whenOf, type Occurrence } from '../calendar/calendar'
+import { displayName } from '../api'
+import { msOf, whenOf } from '../calendar/calendar'
 import { locale, t, tn } from '../i18n'
 import { dueText, late, listColor, listName } from '../tasks/tasks'
+import type { Account } from '../../../server/api/accounts.js'
+import type { CalendarInfo, Occurrence } from '../../../server/api/calendar.js'
+import type { Correspondent } from '../../../server/api/people.js'
+import type { Task, TaskList } from '../../../server/api/tasks.js'
 
 // How many items of each group show before "Show more".
 const SHOWN = 3

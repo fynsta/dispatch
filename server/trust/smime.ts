@@ -14,9 +14,9 @@ import { parseHeaderValue } from 'nodemailer/lib/mime-funcs'
 import * as pkijs from 'pkijs'
 import type { Security } from '../api/trust.js'
 import * as keychain from './keychain.ts'
-import { contentOf, decoded, entity, signedParts, valueOf, withContent } from '../mail/mime.ts'
-import { computer } from '../system.ts'
-import { language, t } from '../words.ts'
+import { contentOf, decoded, entity, signedParts, valueOf, withContent } from '../text/mime.ts'
+import { computer } from '../text/system.ts'
+import { language, t } from '../text/words.ts'
 
 /**
  * S/MIME: verifies signed mail, decrypts mail encrypted to a certificate the user imported, signs outgoing mail with it

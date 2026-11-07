@@ -1,11 +1,11 @@
 // Fetching the followed feeds when they are due, and saving what is new or corrected in them, with their sites' icons.
 import * as log from '../log.ts'
 import { dueAgain, fetched, fetchInto, leftAlone, rounds } from '../syncing.ts'
-import { get, getImage, type Options } from '../http.ts'
-import { shownHost } from '../hosts.ts'
+import { get, getImage, type Options } from '../net/http.ts'
+import { shownHost } from '../net/hosts.ts'
 import { iconLinks, readFeed, type Feed as Read, type Item } from './rss.ts'
 import type { Loop } from '../scheduler.ts'
-import { t } from '../words.ts'
+import { t } from '../text/words.ts'
 import { ALL, FOLDER } from './folders.ts'
 import { data, feedOf, FEEDS, inTransaction, type FeedRow, type ItemRow } from './store.ts'
 

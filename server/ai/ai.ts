@@ -3,10 +3,11 @@ import { getSecret, hasSecret, removeSecret, setSecret } from '../secrets.ts'
 import { listAccounts } from '../accounts/accounts.ts'
 import { settings, updateSettings } from '../settings.ts'
 import * as log from '../log.ts'
-import { computer } from '../system.ts'
+import { computer } from '../text/system.ts'
 import { refusal } from '../refusal.ts'
-import { phrase, t } from '../words.ts'
+import { t } from '../text/words.ts'
 import type { AiChanges, AiProvider, AiState } from '../api/ai.js'
+import { phrase } from '../text/i18n.ts'
 
 /*
  * Talks to a language model with the user's own key: Anthropic, OpenAI, Google, or any server that speaks OpenAI's API

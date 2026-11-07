@@ -8,7 +8,7 @@ import { readSoon, savedRecords } from './pictures.ts'
 import * as addressBooks from './addressbooks.ts'
 import { contactPicture, lineOf, mayChange, nameOf } from './save-contact.ts'
 import { say, told, wait, waitingOf } from './writing.ts'
-import { t } from '../words.ts'
+import { t } from '../text/words.ts'
 
 /*
  * Keeps one person's contacts in several accounts in sync after a merge (merge.ts) links them. On each read, every copy
@@ -27,32 +27,31 @@ const GONE = 3
 type Member = { id: string; place: Where; seen: { fingerprint: string; content: Content } | null; missing: number }
 export type Link = { id: string; members: Member[] }
 
-const links = (): Link[] => settings().contactLinks ?? []
-const keep = (list: Link[]) => updateSettings({ contactLinks: list.filter((l) => l.members.length > 1) })
-// Read and restore the links; a merge's Undo restores them.
-export { links as linksNow, keep as putBack }
+export const contactLinks = (): Link[] => settings().contactLinks ?? []
+/** Keeps `list` as the links, without those left with one copy; a merge's Undo puts back the ones it read before. */
+export const saveLinks = (list: Link[]) => updateSettings({ contactLinks: list.filter((l) => l.members.length > 1) })
 
 /** Links the surviving copies of a merge, one per account, into one link together with any links they were already in. Returns its id. */
 export function link(places: Where[]) {
   const ids = new Set(places.map(recordId))
-  const joined = links().filter((l) => l.members.some((m) => ids.has(m.id)))
+  const joined = contactLinks().filter((l) => l.members.some((m) => ids.has(m.id)))
   const members = [...joined.flatMap((l) => l.members).filter((m) => !ids.has(m.id)), ...places.map((place) => ({ id: recordId(place), place, seen: null, missing: 0 }))]
   const id = randomUUID()
-  keep([...links().filter((l) => !joined.includes(l)), { id, members }])
+  saveLinks([...contactLinks().filter((l) => !joined.includes(l)), { id, members }])
   return id
 }
 
 /** Whether `records` are all in one link, which keeps them in sync. */
-export const linked = (records: ContactRecord[]) => links().some((l) => records.every((r) => l.members.some((m) => m.id === r.id)))
+export const linked = (records: ContactRecord[]) => contactLinks().some((l) => records.every((r) => l.members.some((m) => m.id === r.id)))
 
 /** The places of the copies linked with contact `id`, excluding itself; empty when it isn't linked. */
-export const linkedWith = (id: string): Where[] => links().find((l) => l.members.some((m) => m.id === id))?.members.filter((m) => m.id !== id).map((m) => m.place) ?? []
+export const linkedWith = (id: string): Where[] => contactLinks().find((l) => l.members.some((m) => m.id === id))?.members.filter((m) => m.id !== id).map((m) => m.place) ?? []
 
 /** Removes the link of contact `id`; copies stay as they are and aren't offered as duplicates again. Returns the member ids, or null if unlinked. */
 export function unlink(id: string) {
-  const found = links().find((l) => l.members.some((m) => m.id === id))
+  const found = contactLinks().find((l) => l.members.some((m) => m.id === id))
   if (!found) return null
-  keep(links().filter((l) => l !== found))
+  saveLinks(contactLinks().filter((l) => l !== found))
   return found.members.map((m) => m.id)
 }
 
@@ -67,12 +66,12 @@ export function syncLinks(records?: ContactRecord[]) {
 const changedSince = (m: Member, r: ContactRecord | undefined) => Boolean(r && m.seen && m.seen.fingerprint !== fingerprint(r))
 
 async function compare(given?: ContactRecord[]) {
-  if (!links().length) return
+  if (!contactLinks().length) return
   let records = given ?? (await savedRecords())
   // Re-read the links' places before propagating a change: their last read may be minutes old, and writing from it
   // would overwrite newer changes.
   const known = new Map(records.map((r) => [r.id, r]))
-  const stale = links().filter((l) => l.members.some((m) => changedSince(m, known.get(m.id))))
+  const stale = contactLinks().filter((l) => l.members.some((m) => changedSince(m, known.get(m.id))))
   if (stale.length) {
     await readAgain(stale.flatMap((l) => l.members.map((m) => m.place)))
     records = await savedRecords()
@@ -82,7 +81,7 @@ async function compare(given?: ContactRecord[]) {
   const writing = new Set(waitingOf('edit').map((a) => a.link).filter(Boolean))
   const updated = new Map<string, Link>()
   let wrote = false
-  for (const l of links()) {
+  for (const l of contactLinks()) {
     if (writing.has(l.id)) continue
     const here = l.members.flatMap((m) => (byId.has(m.id) ? [{ m, r: byId.get(m.id) as ContactRecord }] : []))
     const edits: { r: ContactRecord; edits: Edits }[] = here.flatMap(({ m, r }) => {
@@ -125,8 +124,8 @@ async function compare(given?: ContactRecord[]) {
     })
   }
   // Links a merge made or undid in the meantime stay as they are.
-  const now = links()
-  keep(now.map((l) => updated.get(l.id) ?? l))
+  const now = contactLinks()
+  saveLinks(now.map((l) => updated.get(l.id) ?? l))
   if (wrote) told()
 }
 

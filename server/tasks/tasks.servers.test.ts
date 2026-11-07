@@ -8,6 +8,10 @@ import { saveAccount } from '../accounts/accounts.ts'
 import * as caldav from '../calendar/caldav.ts'
 import * as tasks from './tasks.ts'
 import { settled } from './waiting.ts'
+import * as reading from './reading.ts'
+import * as db from './db.ts'
+import * as syncing from './syncing.ts'
+import * as tasksWaiting from './waiting.ts'
 
 beforeAll(() => serversReady())
 
@@ -43,27 +47,27 @@ let path
 let listId
 // Accounts made by the tests before stay saved; each test looks at its own.
 const mine = (l) => l.source === account.id || l.source === 'local'
-const ownList = () => tasks.lists().find((l) => l.source === account.id).id
+const ownList = () => reading.lists().find((l) => l.source === account.id).id
 beforeEach(async () => {
   account = testAccount()
   await makeCollection('Calendar', ['VEVENT'])
   path = await makeCollection('Reminders', ['VTODO'])
   saveAccount({ ...account, calendar: { url: await caldav.find(account, CALDAV) } })
-  tasks.open(mkdtempSync(join(tmpdir(), 'dispatch-tasks-')))
+  db.open(mkdtempSync(join(tmpdir(), 'dispatch-tasks-')))
 })
-afterEach(() => tasks.close())
+afterEach(() => db.close())
 
 describe('an account’s task lists on its CalDAV server', () => {
   it('finds the lists that hold tasks, and the tasks another app put there', async () => {
     await put(path, 'plants', todo('plants', 'Water the plants', ['DUE;VALUE=DATE:20261023', 'PRIORITY:1']))
     await put(path, 'old', todo('old', 'Back up the laptop', ['STATUS:COMPLETED', 'COMPLETED:20261021T100000Z']))
-    expect(await tasks.refreshNow(account.id)).toBe(true)
-    expect(tasks.lists().filter(mine).map((l) => [l.name, l.source])).toEqual([
+    expect(await syncing.refreshNow(account.id)).toBe(true)
+    expect(reading.lists().filter(mine).map((l) => [l.name, l.source])).toEqual([
       ['Reminders', account.id],
       ['On this Mac', 'local'],
     ])
     listId = ownList()
-    expect(tasks.all().map((t) => [t.title, t.due, t.important, Boolean(t.done)])).toEqual(
+    expect(reading.all().map((t) => [t.title, t.due, t.important, Boolean(t.done)])).toEqual(
       expect.arrayContaining([
         ['Water the plants', '2026-10-23', true, false],
         ['Back up the laptop', null, false, true],
@@ -72,7 +76,7 @@ describe('an account’s task lists on its CalDAV server', () => {
   })
 
   it('makes, changes and deletes tasks on the server, where other apps see them', async () => {
-    await tasks.refreshNow(account.id)
+    await syncing.refreshNow(account.id)
     listId = ownList()
     const mail = { messageId: '<q4@acme.de>', accountId: account.id, subject: 'Q4 roadmap review', from: 'Anna Weber', date: '2026-10-20T14:42:00.000Z' }
     const made = await tasks.create(listId, { title: 'Check the cost estimate', due: '2026-10-23' }, { mail })
@@ -83,7 +87,7 @@ describe('an account’s task lists on its CalDAV server', () => {
     expect(ics).toContain('URL:mid:q4%40acme.de')
 
     const step = await tasks.create(listId, { title: 'Ask Lea for the figures', parent: made.id })
-    expect(step.parent).toBe(tasks.all().find((t) => t.title === 'Check the cost estimate').id)
+    expect(step.parent).toBe(reading.all().find((t) => t.title === 'Check the cost estimate').id)
 
     const done = await tasks.change(made.id, { done: true, title: 'Check the cost estimate in the sheet' })
     expect(done).toMatchObject({ title: 'Check the cost estimate in the sheet', done: expect.any(String), mail })
@@ -92,12 +96,12 @@ describe('an account’s task lists on its CalDAV server', () => {
     expect(ics).toContain('STATUS:COMPLETED')
 
     // A Mac that knows nothing of the mail but the server's mid: URL still links the task to it.
-    tasks.close()
-    tasks.open(mkdtempSync(join(tmpdir(), 'dispatch-tasks-')))
-    await tasks.refreshNow(account.id)
-    expect(tasks.all().find((t) => t.title.startsWith('Check')).mail).toEqual({ messageId: '<q4@acme.de>', accountId: null, subject: null, from: null, address: null, date: null })
+    db.close()
+    db.open(mkdtempSync(join(tmpdir(), 'dispatch-tasks-')))
+    await syncing.refreshNow(account.id)
+    expect(reading.all().find((t) => t.title.startsWith('Check')).mail).toEqual({ messageId: '<q4@acme.de>', accountId: null, subject: null, from: null, address: null, date: null })
 
-    const parent = tasks.all().find((t) => t.title.startsWith('Check'))
+    const parent = reading.all().find((t) => t.title.startsWith('Check'))
     const gone = await tasks.remove(parent.id)
     expect(gone.map((t) => t.title)).toEqual(['Check the cost estimate in the sheet', 'Ask Lea for the figures'])
     await settled()
@@ -109,9 +113,9 @@ describe('an account’s task lists on its CalDAV server', () => {
 
   it('moves a task to the list on this Mac, and back', async () => {
     await put(path, 'plants', todo('plants', 'Water the plants'))
-    await tasks.refreshNow(account.id)
+    await syncing.refreshNow(account.id)
     listId = ownList()
-    const moved = await tasks.change(tasks.all().find((t) => t.list === listId).id, { list: 'local' })
+    const moved = await tasks.change(reading.all().find((t) => t.list === listId).id, { list: 'local' })
     expect(moved).toMatchObject({ list: 'local', title: 'Water the plants' })
     await settled()
     expect(await onServer(path)).toEqual([])
@@ -124,11 +128,11 @@ describe('an account’s task lists on its CalDAV server', () => {
   it('keeps what is changed while the server can’t be reached, and puts it there in order once it answers', async () => {
     await put(path, 'plants', todo('plants', 'Water the plants'))
     await put(path, 'old', todo('old', 'Back up the laptop'))
-    await tasks.refreshNow(account.id)
+    await syncing.refreshNow(account.id)
     listId = ownList()
-    const named = (title) => tasks.all().find((t) => t.title === title)
+    const named = (title) => reading.all().find((t) => t.title === title)
     const heard = []
-    tasks.onWrite({ notice: (text) => heard.push(text) })
+    tasksWaiting.onWrite({ notice: (text) => heard.push(text) })
     vi.stubGlobal('fetch', async () => {
       throw new TypeError('fetch failed', { cause: Object.assign(new Error('connect ECONNREFUSED'), { code: 'ECONNREFUSED' }) })
     })
@@ -138,7 +142,7 @@ describe('an account’s task lists on its CalDAV server', () => {
       await tasks.remove((await tasks.create(listId, { title: 'Never sent' })).id)
       await tasks.change(named('Water the plants').id, { done: true })
       await tasks.remove(named('Back up the laptop').id)
-      expect(tasks.all().filter((t) => t.list === listId).map((t) => [t.title, t.important, Boolean(t.done)]).sort()).toEqual([
+      expect(reading.all().filter((t) => t.list === listId).map((t) => [t.title, t.important, Boolean(t.done)]).sort()).toEqual([
         ['Send Anna the contract', true, false],
         ['Water the plants', false, true],
       ])
@@ -146,13 +150,13 @@ describe('an account’s task lists on its CalDAV server', () => {
     } finally {
       vi.unstubAllGlobals()
     }
-    await tasks.refreshNow(account.id)
+    await syncing.refreshNow(account.id)
     await settled()
     const ics = await onServer(path)
     expect(ics).toHaveLength(2)
     expect(ics.find((t) => t.includes('Send Anna the contract'))).toContain('PRIORITY:1')
     expect(ics.find((t) => t.includes('Water the plants'))).toContain('STATUS:COMPLETED')
-    expect(tasks.lists().find((l) => l.id === listId).waiting).toBe(false)
+    expect(reading.lists().find((l) => l.id === listId).waiting).toBe(false)
     expect(heard.at(-1)).toBe(`${account.email} is back. What you changed in its tasks meanwhile is done.`)
   })
 
@@ -174,8 +178,8 @@ describe('an account’s task lists on its CalDAV server', () => {
 
     it('puts a change made meanwhile after it', async () => {
       await put(path, 'plants', todo('plants', 'Water the plants'))
-      await tasks.refreshNow(account.id)
-      const plants = tasks.all().find((t) => t.title === 'Water the plants')
+      await syncing.refreshNow(account.id)
+      const plants = reading.all().find((t) => t.title === 'Water the plants')
       const { reached, letGo } = holdPuts()
       await tasks.change(plants.id, { title: 'Water the plants on the balcony' })
       await reached
@@ -188,7 +192,7 @@ describe('an account’s task lists on its CalDAV server', () => {
     })
 
     it('deletes a task deleted while it is being made', async () => {
-      await tasks.refreshNow(account.id)
+      await syncing.refreshNow(account.id)
       const { reached, letGo } = holdPuts()
       const made = await tasks.create(ownList(), { title: 'Never kept' })
       await reached
@@ -196,14 +200,14 @@ describe('an account’s task lists on its CalDAV server', () => {
       letGo()
       await settled()
       expect(await onServer(path)).toEqual([])
-      expect(tasks.all().map((t) => t.title)).not.toContain('Never kept')
+      expect(reading.all().map((t) => t.title)).not.toContain('Never kept')
     })
   })
 
   it('forgets an account’s lists when it goes', async () => {
-    await tasks.refreshNow(account.id)
-    expect(tasks.lists().filter(mine).length).toBe(2)
-    tasks.forget(account.id)
-    expect(tasks.lists().filter(mine).map((l) => l.id)).toEqual(['local'])
+    await syncing.refreshNow(account.id)
+    expect(reading.lists().filter(mine).length).toBe(2)
+    db.forget(account.id)
+    expect(reading.lists().filter(mine).map((l) => l.id)).toEqual(['local'])
   })
 })

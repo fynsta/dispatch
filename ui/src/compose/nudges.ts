@@ -1,6 +1,7 @@
-import { addressIn, domainOf, organisationOf } from '../../../server/mail/addresses.ts'
-import type { Contact, Draft } from '../api'
+import { addressIn, domainOf, organisationOf } from '../../../server/text/addresses.ts'
 import { recipients } from './drafts'
+import type { Contact } from '../../../server/api/people.js'
+import type { Draft } from '../../../server/api/compose.js'
 
 /** Recipient count from which a reply to all triggers a nudge. */
 export const MANY_RECIPIENTS = 8

@@ -1,6 +1,4 @@
-import type { Dispatch, DragEvent, JSX, RefObject, SetStateAction } from 'react'
-import type { Account, Draft, Folder, Invite, Saved, Settings, Sizes, Summary } from '../api'
-import type { TourName } from '../components/Tour'
+import type { Dispatch, JSX, RefObject, SetStateAction } from 'react'
 import type { Command } from '../components/Palette'
 import type { ReaderControl } from '../mail/Reader'
 import type { Images } from '../mail/reading'
@@ -17,7 +15,6 @@ import { useData } from './data'
 import { useList } from './listing'
 import { useScreen } from './screen'
 import { useView } from './view'
-import type { Live } from './tours'
 import { useBooking } from './useBooking'
 import { useCalendar } from './useCalendar'
 import { useCompose, type Answering } from './useCompose'
@@ -27,6 +24,13 @@ import { usePeople } from './usePeople'
 import { useSearches } from './useSearches'
 import { useTasks } from './useTasks'
 import { useTriage } from './useTriage'
+import { useTour } from './useTour'
+import { useFileDrop } from './useFileDrop'
+import type { Account } from '../../../server/api/accounts.js'
+import type { Draft, Saved } from '../../../server/api/compose.js'
+import type { Folder, Summary } from '../../../server/api/mail.js'
+import type { Invite } from '../../../server/api/calendar.js'
+import type { Settings, Sizes } from '../../../server/api/settings.js'
 
 /**
  * Everything App passes to `appCommands`, `AppOverlays`, `AppLayout` and `shortcut`: its hooks' results as returned,
@@ -52,6 +56,8 @@ export type AppScope = {
   booking: ReturnType<typeof useBooking>
   feedOps: ReturnType<typeof feedActions>
   folderOps: ReturnType<typeof folderActions>
+  tour: ReturnType<typeof useTour>
+  fileDrop: ReturnType<typeof useFileDrop>
   // Derived by App.
   // Accounts once loaded; App renders nothing before.
   accounts: Account[]
@@ -59,18 +65,14 @@ export type AppScope = {
   answering: () => Answering | undefined
   arrived: boolean
   asking: boolean
-  bccRequest: number
   besideList: boolean
   collapse: (id: string) => void
   cramped: boolean
   dictating: boolean
   dismissWarning: (how: { messageId: string } | { sender: string }) => void
-  dropping: { onDragOver: (e: DragEvent) => void; onDragLeave: (e: DragEvent) => void | false; onDrop: (e: DragEvent) => void }
   elsewhere: boolean
-  exposed: boolean
   feedOfView: Folder | undefined
   feedIcons: Map<string, string | null | undefined>
-  filesOver: 'compose' | 'import' | null
   fresh: { label: string; key: string; icon: JSX.Element; run: () => void }
   inContacts: boolean
   inFeeds: boolean
@@ -106,10 +108,7 @@ export type AppScope = {
   safetyVersion: number
   sash: (name: keyof Sizes, max?: number) => { min: number; max: number; onSize: (size: number | null) => void; onDone: (size: number | null) => void }
   sendAndDone: (draft: Draft, saved: Promise<Saved | undefined>, thread: Thread) => void
-  setBccRequest: Dispatch<SetStateAction<number>>
   setDragged: Dispatch<SetStateAction<Sizes>>
-  setExposed: Dispatch<SetStateAction<boolean>>
-  setTouring: Dispatch<SetStateAction<TourName | null>>
   show: (next: View) => void
   showOriginal: () => void
   sidebar: { hidden?: boolean; collapsed?: string[]; accounts?: string[]; folders?: Record<string, string[]> }
@@ -123,8 +122,6 @@ export type AppScope = {
   /** Hides or shows the sidebar: in a window opened at one place, there alone. */
   hideSidebar: (hidden: boolean) => void
   toggleSidebar: () => void
-  touring: TourName | null
-  tourLive: Live
   images: Images
   saveSidebar: (changes: NonNullable<Settings['sidebar']>) => void
 }

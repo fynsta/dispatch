@@ -8,6 +8,8 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import * as calendars from './calendar/calendars.ts'
 import { doer, settled as peopleSettled } from './contacts/writing.ts'
 import * as kept from './mail/kept.ts'
+import * as writing from './calendar/writing.ts'
+import * as sources from './calendar/sources.ts'
 
 const FILES = ['routes/mail.ts', 'routes/compose.ts', 'routes/later.ts', 'routes/calendar.ts', 'routes/people.ts', 'routes/tasks.ts', 'routes/feeds.ts', 'routes/accounts.ts']
 
@@ -36,6 +38,8 @@ const QUIET = {
   'POST /api/contacts/merge/undo': 'tells every window as it calls the merge off (merge.test.ts)',
   'POST /api/contacts/duplicates/apart': 'tells every window as it remembers (merge.test.ts)',
   'POST /api/contacts/unlink': 'tells every window as it stops syncing (merge.test.ts)',
+  'POST /api/contacts/copy': 'tells every window as it waits, as editing does (copies.test.ts)',
+  'POST /api/contacts/keep-apart': 'tells every window as it remembers (copies.test.ts)',
   'POST /api/sizes': 'only reads',
   'POST /api/conversation': 'only reads',
   'POST /api/unsubscribe': 'writes to the list, not to the mail',
@@ -73,9 +77,9 @@ beforeAll(() => new Promise((resolve) => feed.listen(0, '127.0.0.1', resolve)))
 afterAll(() => feed.close())
 const walk = lunch.replace('UID:lunch', 'UID:walk').replace(/\r\nORGANIZER.*\r\nATTENDEE.*/, '')
 const occurrence = (uid = 'walk') => calendars.occurrenceOf(home(), uid).id
-const home = () => calendars.writable()[0].id
+const home = () => writing.writable()[0].id
 async function withCalendar() {
-  calendars.addSource('told', (a) => a?.email === 'one@example.com', {
+  sources.addSource('told', (a) => a?.email === 'one@example.com', {
     calendars: async () => [{ remote: '/home/', name: 'Home', writable: true }],
     changes: async () => ({ cursor: null, all: [{ href: '/home/lunch.ics', ics: lunch }, { href: '/home/walk.ics', ics: walk }] }),
     create: async () => ({}),
@@ -227,7 +231,7 @@ describe('telling the windows', () => {
     expect(await next(stream, type)).toMatchObject({ type })
     stream.close()
     await settled()
-    await calendars.settled()
+    await writing.settled()
     await peopleSettled()
   })
 })

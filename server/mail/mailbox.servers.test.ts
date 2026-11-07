@@ -5,10 +5,10 @@ import { saveAccount } from '../accounts/accounts.ts'
 import { deliver, eventually, raw, seeder, serversReady, SIEVE, testAccount } from '../../test/mail-servers.ts'
 import { settled } from '../contacts/writing.ts'
 import { block, unblock } from './block.ts'
-import * as mail from './mail.ts'
 import * as mailbox from './mailbox.ts'
 import * as rules from './rules.ts'
 import * as sieve from './sieve.ts'
+import * as connections from './connections.ts'
 
 let account
 let client
@@ -32,7 +32,7 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await client?.logout()
-  await mail.forget(account.id)
+  await connections.forget(account.id)
 })
 
 describe('Sieve on Dovecot', () => {
@@ -112,7 +112,7 @@ describe('filters Dispatch runs, for a host without Sieve', () => {
 
   afterAll(async () => {
     await otherClient?.logout()
-    await mail.forget(other.id)
+    await connections.forget(other.id)
   })
 
   it('runs them on what came while Dispatch was closed, from where they last ran', async () => {

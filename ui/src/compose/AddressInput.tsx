@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ClipboardEvent, type DragEvent, type KeyboardEvent, type ReactNode } from 'react'
-import { fold, variants } from '../../../server/fold.ts'
-import { call, formatPerson, type Contact, type ContactGroup, type GroupAddress } from '../api'
-import { addressIn } from '../../../server/mail/addresses.ts'
+import { fold, variants } from '../../../server/text/fold.ts'
+import { call, formatPerson } from '../api'
+import { addressIn } from '../../../server/text/addresses.ts'
 import { isRecipient, recipients } from './drafts'
 import { groupKind, loadGroupAddresses } from '../people/groups'
 import { t, tn } from '../i18n'
@@ -12,6 +12,7 @@ import { Avatar } from '../components/Avatar'
 import { ContextMenu } from '../components/ContextMenu'
 import type { Command } from '../components/Palette'
 import { personOf, RecipientEditor, type Part } from './RecipientEditor'
+import type { Contact, ContactGroup, GroupAddress } from '../../../server/api/people.js'
 
 /** Offset where the chip part of the field ends: just after the last comma, semicolon or line break outside quotes and <…>. */
 function chipsEnd(line: string) {

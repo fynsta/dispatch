@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { pack } from './mail.ts'
+import { pack } from './imap.ts'
 
 describe('pack', () => {
   it('writes runs of UIDs as ranges, in order and once each', () => {

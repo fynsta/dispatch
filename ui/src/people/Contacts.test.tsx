@@ -3,9 +3,9 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { recipientsIn } from '../../../test/recipients'
 import { account, day, emit, FakeServer, mail } from '../../../test/fake-backend'
-import type { ContactGroup, Correspondent, PersonInfo } from '../api'
 import { App } from '../App'
 import { byNextBirthday, filterContacts, memberRows } from './Contacts'
+import type { ContactGroup, Correspondent, PersonInfo } from '../../../server/api/people.js'
 
 const me = account('a1', 'me@example.com', 'Me')
 const anna = { name: 'Anna Schmidt', address: 'anna@acme.example' }

@@ -2,7 +2,7 @@
 // Keychain's key does this.
 import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto'
 import { readFileSync } from 'node:fs'
-import { t } from './words.ts'
+import { t } from './text/words.ts'
 import type { Secrets } from './platform.ts'
 
 /** The 32-byte base64 key from DISPATCH_KEY_FILE (e.g. a Docker secret) or DISPATCH_KEY. It lives apart from the data, so a copy of the data alone doesn't open the accounts. */

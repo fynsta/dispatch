@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
-import type { Task, TaskList } from '../api'
 import { dueCount, dueText, groupsOf, late, listFor, listName, matches, reordered, tasksByMail, tasksOnDay, withOrder } from './tasks'
 import { clock } from '../times'
+import type { Task, TaskList } from '../../../server/api/tasks.js'
 
 // Thursday 22 October 2026, 13:00 in Berlin.
 const now = new Date(2026, 9, 22, 13)

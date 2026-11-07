@@ -2,8 +2,8 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { account, FakeServer, Refusal } from '../../../test/fake-backend'
 import { AiSettings, OFF } from './Ai'
-import type { AiState } from '../api'
 import { setLanguage } from '../i18n'
+import type { AiState } from '../../../server/api/ai.js'
 
 const me = account('a1', 'me@example.com', 'Me')
 const work = account('a2', 'me@work.org', 'Me at work')

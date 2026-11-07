@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { Summary } from '../api'
 import { FileViewer } from './FileViewer'
+import type { Summary } from '../../../server/api/mail.js'
 
 const summary = { accountId: 'a1', folder: 'INBOX', uid: 7 } as Summary
 const files = [

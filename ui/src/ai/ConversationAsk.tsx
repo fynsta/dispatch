@@ -1,9 +1,11 @@
 import { CircleCheck, Sparkles } from 'lucide-react'
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
-import { apiStream, type Summary, type VoiceState } from '../api'
+import { apiStream } from '../api'
 import { DictationStrip, useSpokenLine } from '../voice/Dictation'
 import { t, tx } from '../i18n'
 import { composingKey } from '../keys'
+import type { Summary } from '../../../server/api/mail.js'
+import type { VoiceState } from '../../../server/api/voice.js'
 
 type Exchange = { question: string; answer: string; running: boolean; error: string | null; kept?: boolean }
 

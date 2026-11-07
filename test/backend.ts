@@ -8,15 +8,13 @@ import { join } from 'node:path'
 import { afterAll, beforeAll, beforeEach, expect, vi } from 'vitest'
 import { resetData } from './platform.ts'
 import { listAccounts, saveAccount } from '../server/accounts/accounts.ts'
-import * as calendars from '../server/calendar/calendars.ts'
-import * as feeds from '../server/feeds/feeds.ts'
 import { startServer } from '../server/index.ts'
 import * as cache from '../server/mail/cache.ts'
 import * as outbox from '../server/mail/outbox.ts'
-import * as reach from '../server/reach.ts'
-import * as tasks from '../server/tasks/tasks.ts'
-
-export { mocks }
+import * as reach from '../server/net/reach.ts'
+import * as copy from '../server/calendar/copy.ts'
+import * as store from '../server/feeds/store.ts'
+import * as db from '../server/tasks/db.ts'
 
 export const { mail, smtp, schedule, oauth, pictures, identities, caller, calendarAccess } = mocks
 export const token = 'secret-token'
@@ -60,9 +58,9 @@ afterAll(async () => {
 
 beforeEach(() => {
   // A database a test left open would stay behind on Windows, which won't delete it open.
-  tasks.close()
-  calendars.close()
-  feeds.close()
+  db.close()
+  copy.close()
+  store.close()
   cache.close()
   resetData()
   // As the app does, the server has a copy of mail, which keeps what waits in the outbox. It is a folder of its own, as

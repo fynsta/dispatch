@@ -1,8 +1,8 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { account, day, FakeServer, mail } from '../../test/fake-backend'
-import type { VoiceState } from './api'
 import { App } from './App'
+import type { VoiceState } from '../../server/api/voice.js'
 
 // No microphone: the audio layer says what dictation started with.
 const started = vi.hoisted(() => [] as { language: string; names: string[] }[])

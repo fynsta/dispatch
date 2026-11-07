@@ -10,9 +10,9 @@
  * made from) is also Dispatch's own: `withTasks` turns it into those Message-IDs before anything else reads the query.
  */
 
-import { fold as folded, has as hasText, variants } from '../fold.ts'
+import { fold as folded, has as hasText, variants } from './text/fold.ts'
 import type { SearchObject } from 'imapflow'
-import type { Person } from '../api/mail.js'
+import type { Person } from './api/mail.js'
 
 export type Token = { negated: boolean; key: string | null; value: string; raw: string }
 
@@ -214,7 +214,7 @@ function criterion({ key, value }: Token, now: Date, own: string[] = []): Search
     case 'rfc822msgid':
       return { header: { 'message-id': value.replace(/^<|>$/g, '') } }
     case 'is': {
-      // Bulk mail is recognized from its headers (see isBulk in mail.ts).
+      // Bulk mail is recognized from its headers (see isBulk in mail/messages.ts).
       if (value.toLowerCase() === 'bulk') return { or: [{ header: { 'list-id': true } }, { header: { 'list-unsubscribe': true } }] }
       const flags: Record<string, SearchObject> = { unread: { seen: false }, read: { seen: true }, starred: { flagged: true }, flagged: { flagged: true } }
       const flag = flags[value.toLowerCase()]

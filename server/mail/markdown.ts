@@ -1,12 +1,13 @@
+
+
 /*
  * Markdown to HTML for outgoing mail: **bold**, *italic*, ~~struck~~, `code`, [links](https://…), lists, > quotes,
  * # headings and ![images](cid:…). Line breaks are preserved: a single newline is a line break, as in plain mail.
  * Self-contained so the composer's editor can parse Markdown with the same rules (ui/src/compose/rich.ts).
  */
-/** Escapes text for use in an HTML element or quoted attribute (also valid in XML). */
-export const escapeHtml = (text: unknown): string => String(text ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
+import { escapeHtml } from '../text/escape.ts'
 
-const QUOTE_STYLE = 'margin:0 0 0 .8ex;border-left:1px solid #ccc;padding-left:1ex'
+const QUOTE_STYLE ='margin:0 0 0 .8ex;border-left:1px solid #ccc;padding-left:1ex'
 const LIST_ITEM = /^( *)([-*+]|\d{1,9}[.)])\s+/
 const QUOTED = /^ {0,3}>/
 const HEADING = /^ {0,3}(#{1,3})[ \t]+(.*?)[ \t]*$/

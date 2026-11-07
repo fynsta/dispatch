@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import type { Message } from '../api'
 import { shownAbove } from './MessageFiles'
+import type { Message } from '../../../server/api/mail.js'
 
 const file = (filename: string, contentType: string) => ({ index: 0, filename, contentType, size: 1 })
 const message = (fields: Partial<Message>) => fields as Message

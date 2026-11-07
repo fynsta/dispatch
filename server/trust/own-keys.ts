@@ -1,7 +1,7 @@
 import { readData, writeData } from '../files.ts'
 import { onForget } from '../forget.ts'
 import { seal, unseal } from '../secrets.ts'
-import { t } from '../words.ts'
+import { t } from '../text/words.ts'
 import type { Certificate, PgpKey } from '../api/accounts.js'
 
 // Each account's own S/MIME certificate and PGP key (at most one of each), used to sign its mail and to decrypt mail sent to it.

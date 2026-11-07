@@ -1,12 +1,14 @@
 import { CalendarClock } from 'lucide-react'
 import { useEffect, useMemo, useState, type KeyboardEvent } from 'react'
-import { call, type BookingLink, type CalendarInfo, type FreeTimes } from '../api'
+import { call } from '../api'
 import { useCalled } from '../useCalled'
 import { lengthText } from './BookingSettings'
 import { locale, t } from '../i18n'
 import { clock } from '../times'
 import { Switch } from '../components/Controls'
 import { Dialog } from '../components/Dialog'
+import type { BookingLink, FreeTimes } from '../../../server/api/link.js'
+import type { CalendarInfo } from '../../../server/api/calendar.js'
 
 const DAYS = 14
 

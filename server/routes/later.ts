@@ -1,10 +1,10 @@
 import { getAccount } from '../accounts/accounts.ts'
 import { jobs } from '../mail/schedule.ts'
-import * as link from '../link.ts'
+import * as handedJobs from '../mail/handedJobs.ts'
 import { discardCopies } from '../mail/outgoing.ts'
 import * as schedule from '../mail/schedule.ts'
 import { undoMove } from '../mail/moving.ts'
-import { t } from '../words.ts'
+import { t } from '../text/words.ts'
 import { isTime, misfit, withRest } from './shared.ts'
 import type { App } from '../api/later.js'
 import type { Restored } from '../api/mail.js'
@@ -12,7 +12,7 @@ import type { Restored } from '../api/mail.js'
 /** Routes for deferred actions: snoozing, sending later, reminders, and undoing moves. */
 export function laterRoutes(app: App) {
   // This Mac's jobs plus those of the linked Dispatch server.
-  const allJobs = () => [...link.remoteJobs(), ...jobs()]
+  const allJobs = () => [...handedJobs.remoteJobs(), ...jobs()]
   app.get('/api/scheduled', (req, res) => res.json(schedule.list(allJobs())))
 
   app.get('/api/reminders', (req, res) => res.json(schedule.reminders(allJobs())))
@@ -36,7 +36,7 @@ export function laterRoutes(app: App) {
 
   // Removes a message from the schedule and returns it as a draft to keep editing.
   app.post('/api/unschedule', async (req, res) => {
-    const draft = schedule.unschedule(req.body.id) ?? (await link.take(req.body.id))?.draft
+    const draft = schedule.unschedule(req.body.id) ?? (await handedJobs.take(req.body.id))?.draft
     if (!draft) return res.status(404).json({ error: t('That message has been sent already.') })
     res.json(draft)
   })
@@ -59,7 +59,7 @@ export function laterRoutes(app: App) {
   })
 
   app.post('/api/unremind', async (req, res) => {
-    if (!schedule.unremind(req.body.id) && !(await link.take(req.body.id))) return res.status(404).json({ error: t('That reminder has gone already.') })
+    if (!schedule.unremind(req.body.id) && !(await handedJobs.take(req.body.id))) return res.status(404).json({ error: t('That reminder has gone already.') })
     res.json({})
   })
 }

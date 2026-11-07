@@ -1,5 +1,5 @@
 import { BrowserWindow, Notification, powerMonitor } from 'electron'
-import { language, t } from '../server/words.ts'
+import { language, t } from '../server/text/words.ts'
 import { iconMaker } from './icons.ts'
 import type { Summary } from '../server/api/mail.js'
 import type { Occurrence } from '../server/api/calendar.js'

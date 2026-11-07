@@ -1,10 +1,13 @@
 import { useEffect, useState } from 'react'
-import { call, events, type Account, type Draft, type Identity, type Settings, type TemplateInfo } from '../api'
+import { call, events } from '../api'
 import { applyAppearance } from '../mail/appearance'
 import { setLanguage, t, useLanguage } from '../i18n'
 import { Composer } from './Composer'
 import { focusBack } from '../focusBack'
 import { Tooltip } from '../components/Tooltip'
+import type { Account, Identity } from '../../../server/api/accounts.js'
+import type { Draft, TemplateInfo } from '../../../server/api/compose.js'
+import type { Settings } from '../../../server/api/settings.js'
 
 /**
  * A draft in its own window (Mac app): just the composer. Sending hands the draft to the main window, which sends it

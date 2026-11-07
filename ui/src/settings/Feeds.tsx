@@ -1,9 +1,12 @@
 import { Download, Plus, Upload } from 'lucide-react'
 import { useRef, useState, type ChangeEvent } from 'react'
-import { call, opmlUrl, type FeedClick, type Imported, type ListOrder } from '../api'
+import { call, opmlUrl } from '../api'
 import { t, tn } from '../i18n'
 import { shown } from '../keys'
 import { Choice, Hint, Switch } from '../components/Controls'
+import type { FeedClick } from '../../../server/api/settings.js'
+import type { Imported } from '../../../server/api/feeds.js'
+import type { ListOrder } from '../../../server/api/mail.js'
 
 /**
  * Settings → Feeds (once Sections turns feeds on): item order, what a click on an item does, where item pages open,

@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import { gunzipSync, gzipSync } from 'node:zlib'
 import { listAccounts, type Account } from '../accounts/accounts.ts'
 import { actionOf } from './actions.ts'
-import { named } from './addresses.ts'
+import { named } from '../text/addresses.ts'
 import { fromMail } from '../contacts/saved-names.ts'
 import { dataDir } from '../platform.ts'
 import { counted, inTransaction, setDatabase, uidsOf } from './cacheDb.ts'
@@ -16,13 +16,10 @@ import { openStore } from '../store.ts'
 import type { DatabaseSync } from 'node:sqlite'
 import type { Folder, Person } from '../api/mail.js'
 
-export { emailIdOf, emailIdsOf, gmailCopies, putEmailIds, wantingEmailIds } from './cacheGmail.ts'
-export { conversation, page, pageAfter, search, searchPage, unseen, withAddress } from './cachePages.ts'
-
 /*
  * The local mail cache, cache/mail.db in the app data folder (see CACHE.md). Per account, folder and UID it holds what
  * the list shows of a message, its plain text where recent, its HTML where newer still, and a full-text index of the
- * text. sync.ts fills it from the servers and mail.ts changes it whenever it changes the servers; until `open` nothing is
+ * text. sync.ts fills it from the servers and changes.ts changes it whenever it changes the servers; until `open` nothing is
  * stored, and the outbox, which keeps what waits beside it, can do nothing.
  */
 
@@ -323,7 +320,7 @@ function peopleColumns(m: { from?: Person; to?: Person[]; cc?: Person[]; bcc?: P
   return [JSON.stringify(m.from ?? {}), JSON.stringify(m.to ?? []), ...fields, fields.filter(Boolean).join(', ')]
 }
 
-/** A message summary as mail.ts produces it for storing: list fields plus Cc, Bcc, Reply-To, an attachment flag and whatever else was fetched. */
+/** A message summary as messages.ts produces it for storing: list fields plus Cc, Bcc, Reply-To, an attachment flag and whatever else was fetched. */
 export type Summarised = {
 uid: number; messageId?: string|null; threadId?: string|null; parents?: string[]; from: Person; to?: Person[]
 cc?: Person[]; bcc?: Person[]; replyTo?: Person[]; subject?: string; date: string; seen?: boolean; starred?: boolean
@@ -333,7 +330,7 @@ origin?: Person|null; meeting?: boolean; list?: string
 }
 
 /**
- * Stores a folder's messages as mail.ts summarises them (with cc, bcc and attachment flag), and with `body` their plain
+ * Stores a folder's messages as messages.ts summarises them (with cc, bcc and attachment flag), and with `body` their plain
  * text. An already stored message is updated; its plain text is kept unless given, and so is its preview once its HTML is
  * stored, since that may have produced a better one (see putHtml).
  */

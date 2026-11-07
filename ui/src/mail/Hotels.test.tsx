@@ -1,9 +1,9 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { account, FakeServer, mail } from '../../../test/fake-backend'
-import type { Hotel, Message } from '../api'
 import { setLanguage } from '../i18n'
 import { HotelsCard } from './Hotels'
+import type { Hotel, Message } from '../../../server/api/mail.js'
 
 afterEach(() => (setLanguage('en'), vi.unstubAllGlobals()))
 

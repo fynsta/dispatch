@@ -1,10 +1,11 @@
 import { Bookmark, Cake, Hash, Plus, Reply, Settings2, Users, type LucideIcon } from 'lucide-react'
 import type { MouseEvent } from 'react'
-import type { ContactGroup } from '../api'
 import { NavGroup, NavItem, SideNav } from '../components/SideNav'
-import { phrase, t } from '../i18n'
+import { t } from '../i18n'
 import { titled, useKey } from '../keys'
 import type { ContactsShown } from './Contacts'
+import type { ContactGroup } from '../../../server/api/people.js'
+import { phrase } from '../../../server/text/i18n.ts'
 
 const SHOWN: { shown: Exclude<ContactsShown, 'groups'>; label: string; icon: LucideIcon; title?: string }[] = [
   { shown: 'all', label: phrase('Everyone'), icon: Users },

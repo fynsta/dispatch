@@ -1,6 +1,6 @@
-import { htmlToText } from './format.ts'
+import { htmlToText } from '../text/html.ts'
 import { parseHTML } from 'linkedom'
-import { languagesOf, wordsFor } from '../languages.ts'
+import { languagesOf, wordsFor } from '../text/languages.ts'
 
 /*
  * Extracts the one-time code from a message (sign-in, verification, 2FA) so it can be shown above the mail for copying.

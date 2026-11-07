@@ -1,6 +1,8 @@
-import { FEEDS, type Account, type DraftReply, type Folder, type MailingList, type Muted, type Person } from '../api'
+import { FEEDS } from '../api'
 import { mayIn } from './folders'
 import type { Thread } from './threads'
+import type { Account } from '../../../server/api/accounts.js'
+import type { DraftReply, Folder, MailingList, Muted, Person } from '../../../server/api/mail.js'
 
 /** What the facts about conversations are worked out from: the window's folders, accounts, drafts, muted mail and the role of the list shown. */
 export type Known = {

@@ -2,10 +2,9 @@ import { randomUUID } from 'node:crypto'
 import { getAccount, listAccounts } from '../accounts/accounts.ts'
 import { jobs } from '../mail/schedule.ts'
 import * as cache from '../mail/cache.ts'
-import { draftOfHtml, quoteOf } from '../mail/format.ts'
+import { draftOfHtml, quoteOf } from '../mail/drafts.ts'
 import * as kept from '../mail/kept.ts'
 import * as log from '../log.ts'
-import * as mail from '../mail/mail.ts'
 import { readMessage } from '../mail/reading.ts'
 import * as outbox from '../mail/outbox.ts'
 import { upload } from '../mail/cloudfiles.ts'
@@ -13,14 +12,16 @@ import { closedTo, documentName } from '../mail/doclinks.ts'
 import * as schedule from '../mail/schedule.ts'
 import * as sync from '../mail/sync.ts'
 import * as templates from '../mail/templates.ts'
-import { t } from '../words.ts'
+import { t } from '../text/words.ts'
 import { newestCopy, saveDraft, sendNow } from '../mail/outgoing.ts'
 import { isTime, type Context } from './shared.ts'
 import type { App, Saved } from '../api/compose.js'
 import type { AddressObject, EmailAddress } from 'mailparser'
+import * as drafts from '../mail/drafts.ts'
+import * as connections from '../mail/connections.ts'
 
 /** Routes for writing: drafts, kept drafts, templates, sending and the outbox, and the names and access of linked files. */
-export function composeRoutes(app: App, { broadcast, held }: Context) {
+export function composeRoutes(app: App, { broadcast }: Context) {
   // The name of the shared document a link pasted into the composer points to, looked up through the message's account first, then the others.
   app.get('/api/links/name', async (req, res) => {
     const first = String(req.query.account ?? '')
@@ -53,7 +54,7 @@ export function composeRoutes(app: App, { broadcast, held }: Context) {
     const person = ({ name, address }: EmailAddress) => (!name ? address : `${/[,;:<>@"()[\]\\]/.test(name) ? `"${name.replace(/(["\\])/g, '\\$1')}"` : name} <${address}>`)
     const list = (field: AddressObject | AddressObject[] | undefined) => [field ?? []].flat().flatMap((addresses) => addresses.value).flatMap((entry) => entry.group ?? [entry]).filter((entry) => entry.address).map(person).join(', ')
     const from = parsed.from?.value[0]?.address?.toLowerCase()
-    // A draft written in Gmail or another program is read from its HTML (format.ts).
+    // A draft written in Gmail or another program is read from its HTML (mail/drafts.ts).
     const elsewhere = draftOfHtml(parsed.html)
     res.json({
       accountId: account,
@@ -170,7 +171,7 @@ export function composeRoutes(app: App, { broadcast, held }: Context) {
       if (queued && outbox.cancel(queued)) continue
       if (!raw) continue
       const account = getAccount(accountId)
-      const at = await mail.saveDraft(account, raw, null)
+      const at = await drafts.saveDraft(account, raw, null)
       sync.soon(account, at.folder)
       restored.push({ accountId, ...at })
     }
@@ -219,7 +220,7 @@ export function composeRoutes(app: App, { broadcast, held }: Context) {
   // Retries the offline accounts now instead of waiting for the next half-minute retry.
   app.post('/api/outbox/retry', async (req, res) => {
     const accounts = listAccounts().filter((account) => outbox.holding(account.id))
-    const results = await Promise.allSettled(accounts.map((account) => (outbox.waits(account.id) ? outbox.flush(account.id) : mail.reconnect(account))))
+    const results = await Promise.allSettled(accounts.map((account) => (outbox.waits(account.id) ? outbox.flush(account.id) : connections.reconnect(account))))
     res.json({ offline: accounts.filter((account, index) => results[index].status === 'rejected').map((account) => account.id) })
   })
 }

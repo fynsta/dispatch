@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { mail } from '../../../test/fake-backend'
-import { FEEDS, type Message, type Summary } from '../api'
+import { FEEDS } from '../api'
 import { pdfName, printDocument, type Printed } from './print'
+import type { Message, Summary } from '../../../server/api/mail.js'
 
 const anna = { name: 'Anna Schmidt', address: 'anna@example.com' }
 const ben = { name: 'Ben Okafor', address: 'ben@example.com' }

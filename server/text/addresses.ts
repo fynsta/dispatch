@@ -1,6 +1,6 @@
 // Address rules shared by the server (rejects bad input) and the window (marks bad input while typing), and what an
 // address's parts say: its domain, whether anyone reads it, whether it is at a consumer mail provider.
-import { fold } from '../fold.ts'
+import { fold } from './fold.ts'
 
 /**
  * Whether `text` is a single bare address: one @ with text on both sides and no space, quote, bracket, comma or semicolon.

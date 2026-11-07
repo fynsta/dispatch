@@ -1,14 +1,14 @@
 import { ArrowUp, Plus, X } from 'lucide-react'
 import { useState, type FormEvent, type KeyboardEvent } from 'react'
-import { isAddress } from '../../../server/mail/addresses.ts'
+import { isAddress } from '../../../server/text/addresses.ts'
 import { cleanLabels } from '../../../server/contacts/address-labels.ts'
 import type { AddressLabels } from '../../../server/contacts/address-labels.ts'
 import type { ContactDetails } from '../../../server/contacts/details.ts'
-import type { PersonInfo } from '../api'
 import { detailsOf, draftOf, EditDetails } from './EditDetails'
 import { Avatar } from '../components/Avatar'
 import { t } from '../i18n'
 import { composingKey, shown as keyShown } from '../keys'
+import type { PersonInfo } from '../../../server/api/people.js'
 
 /** The editable fields of a saved contact; `addresses` has the main address first, and `labels` their labels. */
 export type ContactFields = { name: string; organization: string; title: string; addresses: string[]; labels: AddressLabels; details: ContactDetails }

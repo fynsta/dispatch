@@ -1,14 +1,16 @@
 import { CircleAlert, CircleDot, Folder as FolderIcon, FolderOpen, Plus, Rss, Settings2, Star, Sun, type LucideIcon } from 'lucide-react'
 import { useRef, useState, type DragEvent, type MouseEvent, type ReactElement } from 'react'
-import { FEEDS, type Folder } from '../api'
+import { FEEDS } from '../api'
 import { ContextMenu } from '../components/ContextMenu'
 import type { Command } from '../components/Palette'
 import { NavFolder, NavItem, SideNav } from '../components/SideNav'
-import { phrase, t } from '../i18n'
+import { t } from '../i18n'
 import { useKey } from '../keys'
 import { FeedIcon } from '../components/FeedIcon'
-import { foldKey } from './folders'
 import type { View } from './Sidebar'
+import type { Folder } from '../../../server/api/mail.js'
+import { phrase } from '../../../server/text/i18n.ts'
+import { foldKey } from '../../../server/mail/foldernames.ts'
 
 const FEED_ICONS: Record<string, LucideIcon> = { inbox: Rss, today: Sun, unread: CircleDot, starred: Star }
 /** English names of the feeds' own folders by role, as the server has them; translated with `t` for display. */

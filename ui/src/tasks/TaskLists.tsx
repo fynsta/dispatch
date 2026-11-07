@@ -2,11 +2,13 @@ import { CircleAlert, CircleCheck, RotateCw } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { AllowAccess } from '../settings/Access'
 import { Connection, Offer } from '../settings/Connections'
-import { accountName, call, type Account, type TaskList } from '../api'
+import { accountName, call } from '../api'
 import { t } from '../i18n'
 import { computer, mac } from '../platform'
 import { AccountBadge } from '../mail/Sidebar'
 import { listColor, listName } from './tasks'
+import type { Account } from '../../../server/api/accounts.js'
+import type { TaskList } from '../../../server/api/tasks.js'
 
 const SOURCE = { google: 'Google Tasks', microsoft: 'Microsoft To Do' } as const
 

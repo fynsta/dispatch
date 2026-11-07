@@ -200,7 +200,7 @@ their how-tos.
 ## Release
 
 Raise `version` in `package.json`, commit, and push a tag `v<version>`, such as `v0.3.0`. CI makes a GitHub release of
-the installers with the `latest*.yml` files installed apps update from (`server/updates.ts`); the repository has to be
+the installers with the `latest*.yml` files installed apps update from (`server/system/updates.ts`); the repository has to be
 public for them to find it. A Mac build can't update itself until it is signed with a Developer ID and notarized.
 
 The website is `site/`; pushing it to `main` deploys it.

@@ -1,11 +1,12 @@
 import { getSecret } from '../secrets.ts'
 import { getDomain } from 'tldts'
-import { absolute, escape, hrefOf, request as davRequest, responses, sameSite, syncCollection, syncedOrByEtags, textOf, xml, type RequestOptions } from '../dav.ts'
-import { hostOf } from '../hosts.ts'
-import { t } from '../words.ts'
+import { absolute, hrefOf, request as davRequest, responses, sameSite, syncCollection, syncedOrByEtags, textOf, xml, type RequestOptions } from '../net/dav.ts'
+import { hostOf } from '../net/hosts.ts'
+import { t } from '../text/words.ts'
 import type { Account } from '../accounts/accounts.ts'
 import type { Server } from '../api/accounts.js'
 import type { CalendarRow, OccurrenceKey, Resource } from './copy.ts'
+import { escapeHtml as escape } from '../text/escape.ts'
 
 /*
  * Calendars of password accounts on a CalDAV server (RFC 4791), e.g. iCloud, Fastmail, Nextcloud. The server is found

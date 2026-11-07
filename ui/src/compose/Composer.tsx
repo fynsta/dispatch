@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ChangeEvent, type KeyboardEvent } from 'react'
-import { call, type Account, type Draft, type Identity, type Person, type Saved, type Snippet, type TemplateInfo, type VoiceState } from '../api'
+import { call } from '../api'
 import { markForwards } from '../mail/forwards'
 import { namesIn, namesInQuote, textOfHtml } from '../voice/spoken'
 import { useDarkScheme } from '../mail/appearance'
@@ -21,11 +21,11 @@ import { useDictatedText } from './useDictatedText'
 import { useGroupExposure } from './useGroupExposure'
 import { useClosedLinks } from './useClosedLinks'
 import { usePreSendQuestions, type Asking } from './usePreSendQuestions'
-
-export type { Asking, Attaching, Stored }
-export type { Offer, Typing } from './snippets'
-export { carriesFiles, read } from './useComposerFiles'
-export { newPassword } from './useMessageSecurity'
+import type { Account, Identity } from '../../../server/api/accounts.js'
+import type { Draft, Saved, TemplateInfo } from '../../../server/api/compose.js'
+import type { Person } from '../../../server/api/mail.js'
+import type { Snippet } from '../../../server/api/settings.js'
+import type { VoiceState } from '../../../server/api/voice.js'
 
 type Props = {
   draft: Draft

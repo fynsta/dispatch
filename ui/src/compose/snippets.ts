@@ -1,11 +1,13 @@
 import { useState } from 'react'
-import { fold } from '../../../server/fold.ts'
-import { call, type Draft, type Snippet, type Template, type TemplateInfo } from '../api'
+import { fold } from '../../../server/text/fold.ts'
+import { call } from '../api'
 import { signatureOf, swapSignature, withFirstName } from './drafts'
 import type { RichText } from './Editor'
 import { t } from '../i18n'
 import { stepOf, stepped } from '../listKeys'
 import type * as React from 'react'
+import type { Draft, Template, TemplateInfo } from '../../../server/api/compose.js'
+import type { Snippet } from '../../../server/api/settings.js'
 
 /** A `;` plus the start of a snippet's or template's name typed in the body, from `start` to the caret at `end`. */
 export type Typing = { start: number; end: number; name: string }

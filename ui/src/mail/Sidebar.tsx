@@ -1,14 +1,17 @@
 import { Bookmark, Check, CircleAlert, Clock, CloudOff, FileText, Folder as FolderIcon, FolderOpen, Hash, Inbox, Layers, Mails, MessagesSquare, Plus, RefreshCw, Send, Settings2, ShieldAlert, Star, Tag, Trash2, X, type LucideIcon } from 'lucide-react'
 import { Fragment, useRef, useState, type CSSProperties, type DragEvent, type MouseEvent, type ReactElement } from 'react'
 import { hueOf } from '../../../server/colors.ts'
-import { accountName, shownColor, type Account, type Folder } from '../api'
+import { accountName, shownColor } from '../api'
 import { ContextMenu } from '../components/ContextMenu'
 import { NavFolder, NavGroup, NavItem, SideNav } from '../components/SideNav'
-import { folderName, foldKey, GMAIL_OWN, hasRole, mayIn, moved, roleName, sidebarFolders, unfoldedFolders } from './folders'
+import { folderName, hasRole, mayIn, moved, roleName, sidebarFolders, unfoldedFolders } from './folders'
 import { t } from '../i18n'
 import type { Command } from '../components/Palette'
 import { shown, useKey } from '../keys'
 import { mac } from '../platform'
+import type { Account } from '../../../server/api/accounts.js'
+import type { Folder } from '../../../server/api/mail.js'
+import { foldKey, GMAIL_OWN } from '../../../server/mail/foldernames.ts'
 
 /**
  * A list of mail: an account's folder; without `folder`, one account's inbox (or all accounts' inbox without

@@ -1,7 +1,7 @@
 import type { ChildProcessWithoutNullStreams } from 'node:child_process'
 import { repeatOf } from '../calendar/ical.ts'
-import { helper } from '../helper.ts'
-import { t } from '../words.ts'
+import { helper } from '../system/helper.ts'
+import { t } from '../text/words.ts'
 import type { Changes, FoundList, RemindersAccount, SourceFields, SourceTask, TaskAccount } from './sources.ts'
 import type { ListRow } from './db.ts'
 

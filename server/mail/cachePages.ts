@@ -1,6 +1,6 @@
 // Cache reads shaped for the list: pages of a folder or inbox split, search results, conversations and a person's mail.
 // cache.ts owns the database and re-exports these, so callers go through it.
-import { fold as folded } from '../fold.ts'
+import { fold as folded } from '../text/fold.ts'
 import { fromMail } from '../contacts/saved-names.ts'
 import { counted, database } from './cacheDb.ts'
 import { like, matching } from './cacheQuery.ts'
@@ -210,7 +210,7 @@ export function searchPage(accountId: string, places: Place[], text: string, { a
 /** The files a list summary names, left out when there are none. */
 export const listedFiles = (files: NonNullable<Summary['files']>) => (files.length ? { files } : {})
 
-/** A cached message as a list summary, matching what mail.ts produces for live messages. */
+/** A cached message as a list summary, matching what messages.ts produces for live messages. */
 export function summary(row: MessageRow): Summary {
   return {
     id: `${row.account}:${row.folder}:${row.uid}`,

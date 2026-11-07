@@ -1,24 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import {
-  accountName,
-  call,
-  displayName,
-  FEEDS,
-  formatPerson,
-  itemOf,
-  type Account,
-  type AddressBook,
-  type ContactGroup,
-  type Cursor,
-  type Draft,
-  type Moved,
-  type Page,
-  type Person,
-  type PersonFile,
-  type PersonInfo,
-  type Settings,
-  type Summary,
-} from '../api'
+import { accountName, call, displayName, FEEDS, formatPerson, itemOf } from '../api'
 import type { ContactFields } from '../people/EditContact'
 import { withAll, type ContactRow, type ContactsShown } from '../people/Contacts'
 import { stepped } from '../listKeys'
@@ -37,6 +18,11 @@ import { useScreen } from './screen'
 import { idsOf, KIND_NAMES } from './shared'
 import { imagesAllowed } from '../mail/reading'
 import { useCalled } from '../useCalled'
+import type { Account } from '../../../server/api/accounts.js'
+import type { AddressBook, ContactGroup, PersonFile, PersonInfo } from '../../../server/api/people.js'
+import type { Cursor, Moved, Page, Person, Summary } from '../../../server/api/mail.js'
+import type { Draft } from '../../../server/api/compose.js'
+import type { Settings } from '../../../server/api/settings.js'
 
 /**
  * The person panel (see PERSON.md) and People (called Contacts in the code): who a conversation is with, what is known

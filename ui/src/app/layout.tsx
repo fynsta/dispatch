@@ -35,14 +35,15 @@ import type * as React from 'react'
 /** The window layout: rail, sidebar, list with the reader beside or below it (or the calendar, Tasks or People), side panels, sashes, and `overlays` on top. */
 export function AppLayout(scope: AppLayoutScope) {
   const { keymap } = scope.data
-  const { sizeOf, dropping, listWidth, listHeight, overlays } = scope
+  const { sizeOf, listWidth, listHeight, overlays } = scope
+  const { dropping, filesOver } = scope.fileDrop
   // A sidebar that was dragged down to nothing (the rail replaces it) reopens at its default width.
   const sidebarWidth = sizeOf('sidebar') > 0 && sizeOf('sidebar') < SIZES.sidebar[1] ? SIZES.sidebar[0] : sizeOf('sidebar')
   return (
     <Keys.Provider value={keymap}>
     <ZonesProvider settings={scope.data.settings} onSave={scope.data.saveSettings}>
     <div
-      className={['app', mac && navigator.userAgent.includes('Electron') && 'electron', sizeOf('sidebar') === 0 && 'sidebar-hiding', scope.filesOver && 'taking-files'].filter(Boolean).join(' ')}
+      className={['app', mac && navigator.userAgent.includes('Electron') && 'electron', sizeOf('sidebar') === 0 && 'sidebar-hiding', filesOver && 'taking-files'].filter(Boolean).join(' ')}
       {...dropping}
       style={
         {
@@ -625,7 +626,7 @@ function hintsFooter(scope: AppLayoutScope) {
 export type AppLayoutScope = SidebarScope &
   Pick<
     AppScope,
-    | 'composer' | 'files' | 'filesOver' | 'list' | 'nav' | 'sizeOf' | 'dropping' | 'listWidth' | 'listHeight' | 'sections'
+    | 'composer' | 'files' | 'fileDrop' | 'list' | 'nav' | 'sizeOf' | 'listWidth' | 'listHeight' | 'sections'
     | 'hideSidebar' | 'sash' | 'setDragged' | 'title' | 'subtitle' | 'lone' | 'arrived' | 'mailOnly' | 'spamLabel' | 'answering'
     | 'picked' | 'listed' | 'marksRead' | 'labelling' | 'elsewhere' | 'asking' | 'inFeeds' | 'inContacts' | 'fresh' | 'besideList'
     | 'pane' | 'measured' | 'cramped' | 'squeezed' | 'measureRoom' | 'room' | 'feedIcons' | 'kb' | 'startAt' | 'safetyVersion'

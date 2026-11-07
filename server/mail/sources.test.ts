@@ -11,13 +11,15 @@ import { saveAccount } from '../accounts/accounts.ts'
 import { setSecret } from '../secrets.ts'
 import { updateSettings } from '../settings.ts'
 import * as cache from './cache.ts'
-import * as mail from './mail.ts'
-import * as reach from '../reach.ts'
+import * as reach from '../net/reach.ts'
 import * as calendars from '../calendar/calendars.ts'
 import { parse } from './messages.ts'
 import { firstFound, restOf, sourceOf } from './sources.ts'
-import { filesOf, gmailAddsUntil, readMessage } from './reading.ts'
+import { filesOf, readMessage } from './reading.ts'
+import { gmailAddsUntil } from '../bookings/inMail.ts'
 import * as sync from './sync.ts'
+import * as connections from './connections.ts'
+import * as mailMessages from './messages.ts'
 
 vi.mock('imapflow', () => import('../../test/fake-imap.ts'))
 
@@ -33,7 +35,7 @@ beforeEach(() => {
 })
 
 afterEach(async () => {
-  await mail.forget(account.id)
+  await connections.forget(account.id)
   cache.close()
 })
 
@@ -165,7 +167,7 @@ describe('recent mail with attachments, offline', () => {
     } finally {
       await sync.stopAll()
     }
-    await mail.forget(account.id)
+    await connections.forget(account.id)
   }
 
   it('opens in full from the copy, attachments and all, and shows the original as it came', async () => {
@@ -178,8 +180,8 @@ describe('recent mail with attachments, offline', () => {
       const message = await sourceOf(account.id).message('INBOX', 1, { peek: true })
       expect(message).toMatchObject({ subject: 'Ticket', attachments: [{ filename: 'ticket.pdf', contentType: 'application/pdf' }] })
       // What /api/attachment, Save all and Show original read.
-      expect((await mail.message(account, 'INBOX', 1)).attachments[0].content.toString()).toBe('%PDF-1.4 ticket')
-      expect(await mail.source(account, 'INBOX', 1)).toBe(source)
+      expect((await mailMessages.message(account, 'INBOX', 1)).attachments[0].content.toString()).toBe('%PDF-1.4 ticket')
+      expect(await mailMessages.source(account, 'INBOX', 1)).toBe(source)
     } finally {
       reach.reset()
     }
@@ -251,7 +253,7 @@ describe('a message the server won’t send', () => {
     } finally {
       await sync.stopAll()
     }
-    await mail.forget(account.id)
+    await connections.forget(account.id)
     host.refuseLogin = '[ALERT] Too many simultaneous connections. (Failure)'
     const message = await sourceOf(account.id).message('INBOX', 1, { peek: true })
     expect(message).toMatchObject({ hints: [expect.stringContaining('could not confirm')], offline: true })
@@ -274,7 +276,7 @@ describe('a message the server won’t send', () => {
     } finally {
       await sync.stopAll()
     }
-    await mail.forget(account.id)
+    await connections.forget(account.id)
     host.refuseLogin = '[ALERT] Too many simultaneous connections. (Failure)'
     cache.putBodies(account.id, 'INBOX', new Map([[1, 'Hi there']]))
     expect(await sourceOf(account.id).message('INBOX', 1, { peek: true })).toMatchObject({ replyTo: [{ name: 'Support', address: 'support@example.com' }], offline: true })

@@ -3,8 +3,8 @@ import { movedRule } from './recur.ts'
 import { attachLine, block, calendarOf, cn, components, contentLine, DAY, day, escapeText, first, fold, instantOf, knownZone, linksFile, midOf, stamp, text, time, wallIn, wallMs, wallTime, zoneBlock, type Component, type Line, type Wall } from './ical.ts'
 import { occurrencesOf } from './recur.ts'
 import { ruleOfParts, ruleParts } from './rrule.ts'
-import { isAddress } from '../mail/addresses.ts'
-import { t } from '../words.ts'
+import { isAddress } from '../text/addresses.ts'
+import { t } from '../text/words.ts'
 import type { EventDraft } from '../api/calendar.js'
 
 /*

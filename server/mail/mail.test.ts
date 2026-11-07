@@ -10,9 +10,18 @@ import { addWoken } from './woken.ts'
 import { peopleKeys } from '../trust/keys.ts'
 import { savePgp } from '../trust/own-keys.ts'
 import * as cache from './cache.ts'
-import * as mail from './mail.ts'
 import { accessToken } from '../accounts/oauth.ts'
 import * as pgp from '../trust/pgp.ts'
+import * as cachePages from './cachePages.ts'
+import * as mailConnections from './connections.ts'
+import * as mailFolders from './folders.ts'
+import * as mailImap from './imap.ts'
+import * as changes from './changes.ts'
+import * as finding from './finding.ts'
+import * as drafts from './drafts.ts'
+import * as correspondents from './correspondents.ts'
+import * as mailWatch from './watch.ts'
+import * as mailMessages from './messages.ts'
 
 vi.mock('imapflow', () => import('../../test/fake-imap.ts'))
 vi.mock('../accounts/oauth.ts', () => ({ accessToken: vi.fn(async () => 'access-token') }))
@@ -55,34 +64,34 @@ beforeEach(() => {
 
 afterEach(async () => {
   vi.useRealTimers()
-  await Promise.all(made.splice(0).map((a) => mail.forget(a.id)))
+  await Promise.all(made.splice(0).map((a) => mailConnections.forget(a.id)))
   resetData()
 })
 
 describe('connecting', () => {
   it('uses TLS on port 993', async () => {
     const account = imapAccount()
-    await mail.folders(account)
+    await mailFolders.folders(account)
     expect(host.connections[0].options).toMatchObject({ host: 'imap.example.com', port: 993, secure: true, doSTARTTLS: undefined, logger: false })
   })
 
   it('logs in with the password, as the username or else the address', async () => {
-    await mail.folders(imapAccount())
+    await mailFolders.folders(imapAccount())
     expect(host.connections[0].options.auth).toEqual({ user: 'me@example.com', pass: 'secret' })
-    await mail.folders(imapAccount({ username: 'me' }))
+    await mailFolders.folders(imapAccount({ username: 'me' }))
     expect(host.connections[1].options.auth).toEqual({ user: 'me', pass: 'secret' })
   })
 
   it('logs in to Google with an access token', async () => {
     const account = gmailAccount()
-    await mail.folders(account)
+    await mailFolders.folders(account)
     expect(accessToken).toHaveBeenCalledWith(account)
     expect(gmail.connections[0].options.auth).toEqual({ user: 'me@gmail.com', accessToken: 'access-token' })
   })
 
   it('verifies a password and logs out again', async () => {
     const account = imapAccount()
-    await mail.verify(account, 'typed')
+    await mailImap.verify(account, 'typed')
     const [client] = host.connections
     expect(client.options.auth).toEqual({ user: 'me@example.com', pass: 'typed' })
     expect(client.loggedOut).toBe(true)
@@ -90,38 +99,38 @@ describe('connecting', () => {
 
   it('fails verification when the host refuses', async () => {
     host.failConnect = 1
-    await expect(mail.verify(imapAccount(), 'wrong')).rejects.toThrow('ECONNREFUSED')
+    await expect(mailImap.verify(imapAccount(), 'wrong')).rejects.toThrow('ECONNREFUSED')
   })
 
   it('keeps one connection per account, made once for requests at the same time', async () => {
     const account = imapAccount()
-    await Promise.all([mail.folders(account), mail.unread(account), mail.page(account, 'INBOX')])
-    await mail.unread(account)
+    await Promise.all([mailFolders.folders(account), changes.unread(account), finding.page(account, 'INBOX')])
+    await changes.unread(account)
     expect(host.connections).toHaveLength(1)
   })
 
   it('connects again once the connection has dropped', async () => {
     const account = imapAccount()
-    await mail.unread(account)
+    await changes.unread(account)
     host.connections[0].drop()
-    await mail.unread(account)
+    await changes.unread(account)
     expect(host.connections).toHaveLength(2)
   })
 
   it('tries again after a failed connection', async () => {
     const account = imapAccount()
     host.failConnect = 1
-    await expect(mail.unread(account)).rejects.toThrow('ECONNREFUSED')
-    await expect(mail.unread(account)).resolves.toBe(0)
+    await expect(changes.unread(account)).rejects.toThrow('ECONNREFUSED')
+    await expect(changes.unread(account)).resolves.toBe(0)
     expect(host.connections).toHaveLength(2)
   })
 
   it('forgets an account: logs out and drops what it knew', async () => {
     const account = imapAccount()
-    await mail.folders(account)
-    await mail.forget(account.id)
+    await mailFolders.folders(account)
+    await mailConnections.forget(account.id)
     expect(host.connections[0].loggedOut).toBe(true)
-    await mail.folderFor(account, 'sent')
+    await mailFolders.folderFor(account, 'sent')
     expect(host.connections).toHaveLength(2)
     expect(host.called('list')).toHaveLength(2)
   })
@@ -136,26 +145,26 @@ describe('connection security', () => {
     ['localhost', 993, { secure: true, doSTARTTLS: undefined }],
   ])('%s:%i connects with %o', async (name, port, expected) => {
     const server = new FakeHost(name)
-    await mail.folders(imapAccount({ imap: { host: name, port } }))
+    await mailFolders.folders(imapAccount({ imap: { host: name, port } }))
     expect(server.connections[0].options).toMatchObject(expected)
   })
 })
 
 describe('page', () => {
   it('is empty for an empty folder', async () => {
-    expect(await mail.page(imapAccount(), 'INBOX')).toEqual({ messages: [], next: null, left: 0 })
+    expect(await finding.page(imapAccount(), 'INBOX')).toEqual({ messages: [], next: null, left: 0 })
   })
 
   it('fetches the newest 50 and says where the next page ends', async () => {
     host.add('INBOX', Array.from({ length: 120 }, (_, i) => ({ subject: `Message ${i + 1}` })))
     const account = imapAccount()
-    const first = await mail.page(account, 'INBOX')
+    const first = await finding.page(account, 'INBOX')
     expect(first.messages.map((m) => m.uid)).toEqual(Array.from({ length: 50 }, (_, i) => 71 + i))
     expect(first.next).toBe(70)
-    const second = await mail.page(account, 'INBOX', first.next)
+    const second = await finding.page(account, 'INBOX', first.next)
     expect(second.messages[0].uid).toBe(21)
     expect(second.next).toBe(20)
-    const last = await mail.page(account, 'INBOX', second.next)
+    const last = await finding.page(account, 'INBOX', second.next)
     expect(last.messages.map((m) => m.uid)).toEqual(Array.from({ length: 20 }, (_, i) => i + 1))
     expect(last.next).toBeNull()
   })
@@ -163,11 +172,11 @@ describe('page', () => {
   it('brings the count up to date for the newest page only', async () => {
     const account = imapAccount()
     host.add('INBOX', [{}, {}])
-    await mail.page(account, 'INBOX')
+    await finding.page(account, 'INBOX')
     host.add('INBOX', {})
-    await mail.page(account, 'INBOX', 2)
+    await finding.page(account, 'INBOX', 2)
     expect(host.called('noop')).toHaveLength(1)
-    const newest = await mail.page(account, 'INBOX')
+    const newest = await finding.page(account, 'INBOX')
     expect(host.called('noop')).toHaveLength(2)
     expect(newest.messages.map((m) => m.uid)).toEqual([1, 2, 3])
   })
@@ -175,7 +184,7 @@ describe('page', () => {
   it('stops at the end of a mailbox that shrank', async () => {
     const account = imapAccount()
     host.add('INBOX', [{}, {}])
-    expect((await mail.page(account, 'INBOX', 40)).messages).toHaveLength(2)
+    expect((await finding.page(account, 'INBOX', 40)).messages).toHaveLength(2)
   })
 })
 
@@ -185,7 +194,7 @@ describe('search', () => {
     host.add('Archive', { subject: 'Lunch last year', date: day(2) })
     host.add('Junk', { subject: 'Lunch deals' })
     const account = imapAccount()
-    const found = await mail.search(account, 'INBOX', 'lunch')
+    const found = await finding.search(account, 'INBOX', 'lunch')
     expect(found.map((m) => [m.folder, m.uid])).toEqual([
       ['INBOX', 3],
       ['Archive', 1],
@@ -201,7 +210,7 @@ describe('search', () => {
   it('searches Gmail’s inbox and All Mail with Gmail’s own syntax, a message in both once, from the inbox', async () => {
     gmail.add('INBOX', [{ subject: 'Lunch today', messageId: '<today@x>' }, { subject: 'In the inbox' }])
     gmail.add('[Gmail]/All Mail', [{ subject: 'Lunch today', messageId: '<today@x>' }, { subject: 'Lunch' }, { subject: 'Other' }])
-    const found = await mail.search(gmailAccount(), 'INBOX', 'lunch')
+    const found = await finding.search(gmailAccount(), 'INBOX', 'lunch')
     expect(found.map((m) => [m.folder, m.subject]).sort()).toEqual([
       ['INBOX', 'Lunch today'],
       ['[Gmail]/All Mail', 'Lunch'],
@@ -214,13 +223,13 @@ describe('search', () => {
 
   it('returns the newest 50 matches of a folder', async () => {
     host.add('INBOX', Array.from({ length: 60 }, () => ({ subject: 'Match' })))
-    const found = await mail.search(imapAccount(), 'INBOX', 'match')
+    const found = await finding.search(imapAccount(), 'INBOX', 'match')
     expect(found).toHaveLength(50)
     expect([found[0].uid, found.at(-1).uid]).toEqual([60, 11])
   })
 
   it('finds nothing without fetching', async () => {
-    expect(await mail.search(imapAccount(), 'INBOX', 'nothing')).toEqual([])
+    expect(await finding.search(imapAccount(), 'INBOX', 'nothing')).toEqual([])
     expect(host.called('fetchAll')).toHaveLength(0)
   })
 })
@@ -233,7 +242,7 @@ describe('conversation', () => {
     host.add('Drafts', { messageId: '<4@x>', inReplyTo: '<3@x>', references: '<1@x> <2@x> <3@x>', date: day(5) })
     host.add('INBOX', { messageId: '<other@x>', date: day(4) })
     host.add('Junk', { messageId: '<spam@x>', references: '<1@x>', date: day(4) })
-    const found = await mail.conversation(imapAccount(), 'INBOX', { ids: ['<3@x>', '<1@x>', '<2@x>'] })
+    const found = await finding.conversation(imapAccount(), 'INBOX', { ids: ['<3@x>', '<1@x>', '<2@x>'] })
     expect(found.map((m) => [m.folder, m.messageId])).toEqual([
       ['Archive', '<1@x>'],
       ['Sent', '<2@x>'],
@@ -245,7 +254,7 @@ describe('conversation', () => {
   it('shows a message found in two folders once, from the folder itself', async () => {
     host.add('INBOX', { messageId: '<1@x>', date: day(1) })
     host.add('Archive', { messageId: '<1@x>', date: day(1) })
-    const found = await mail.conversation(imapAccount(), 'INBOX', { ids: ['<1@x>'] })
+    const found = await finding.conversation(imapAccount(), 'INBOX', { ids: ['<1@x>'] })
     expect(found.map((m) => m.folder)).toEqual(['INBOX'])
   })
 
@@ -254,7 +263,7 @@ describe('conversation', () => {
       { messageId: null, inReplyTo: '<1@x>', date: day(2) },
       { messageId: null, inReplyTo: '<1@x>', date: day(3) },
     ])
-    expect(await mail.conversation(imapAccount(), 'INBOX', { ids: ['<1@x>'] })).toHaveLength(2)
+    expect(await finding.conversation(imapAccount(), 'INBOX', { ids: ['<1@x>'] })).toHaveLength(2)
   })
 
   it('finds a Gmail conversation by its thread ID in the folder and All Mail', async () => {
@@ -264,7 +273,7 @@ describe('conversation', () => {
       { messageId: '<b@x>', threadId: 'T', date: day(2) },
       { messageId: '<c@x>', threadId: 'U', date: day(3) },
     ])
-    const found = await mail.conversation(gmailAccount(), 'INBOX', { threadId: 'T', ids: ['<b@x>'] })
+    const found = await finding.conversation(gmailAccount(), 'INBOX', { threadId: 'T', ids: ['<b@x>'] })
     expect(found.map((m) => [m.folder, m.messageId])).toEqual([
       ['[Gmail]/All Mail', '<a@x>'],
       ['INBOX', '<b@x>'],
@@ -278,7 +287,7 @@ describe('conversation', () => {
       { messageId: '<a@x>', threadId: 'T', date: day(1) },
       { messageId: '<b@x>', threadId: 'U', inReplyTo: '<a@x>', references: '<a@x>', date: day(2) },
     ])
-    const found = await mail.conversation(gmailAccount(), 'INBOX', { threadId: 'U', ids: ['<b@x>', '<a@x>'] })
+    const found = await finding.conversation(gmailAccount(), 'INBOX', { threadId: 'U', ids: ['<b@x>', '<a@x>'] })
     expect(found.map((m) => [m.folder, m.messageId])).toEqual([
       ['[Gmail]/All Mail', '<a@x>'],
       ['INBOX', '<b@x>'],
@@ -291,7 +300,7 @@ describe('conversation', () => {
       { messageId: '<a@x>', threadId: 'T', date: day(1), labels: ['\\Inbox'] },
       { messageId: '<b@x>', threadId: 'T', date: day(2), labels: ['\\Draft'] },
     ])
-    const found = await mail.conversation(gmailAccount(), 'INBOX', { threadId: 'T', ids: ['<a@x>'] })
+    const found = await finding.conversation(gmailAccount(), 'INBOX', { threadId: 'T', ids: ['<a@x>'] })
     expect(found.map((m) => [m.messageId, m.draft])).toEqual([
       ['<a@x>', false],
       ['<b@x>', true],
@@ -300,12 +309,12 @@ describe('conversation', () => {
 
   it('looks only at the first 40 IDs', async () => {
     const ids = Array.from({ length: 50 }, (_, i) => `<${i}@x>`)
-    await mail.conversation(imapAccount(), 'INBOX', { ids })
+    await finding.conversation(imapAccount(), 'INBOX', { ids })
     expect(host.called('search')[0].args[0].or).toHaveLength(120)
   })
 
   it('is empty without IDs or a thread', async () => {
-    expect(await mail.conversation(imapAccount(), 'INBOX', { ids: [] })).toEqual([])
+    expect(await finding.conversation(imapAccount(), 'INBOX', { ids: [] })).toEqual([])
     expect(host.called('search')).toHaveLength(0)
   })
 })
@@ -314,27 +323,27 @@ describe('flags', () => {
   it('sets and clears a flag on several messages', async () => {
     host.add('INBOX', [{}, {}, {}])
     const account = imapAccount()
-    await mail.setFlag(account, 'INBOX', [1, 3], '\\Flagged', true)
+    await changes.setFlag(account, 'INBOX', [1, 3], '\\Flagged', true)
     expect(host.messages('INBOX').map((m) => m.flags.has('\\Flagged'))).toEqual([true, false, true])
-    await mail.setFlag(account, 'INBOX', [1], '\\Flagged', false)
+    await changes.setFlag(account, 'INBOX', [1], '\\Flagged', false)
     expect(host.messages('INBOX').map((m) => m.flags.has('\\Flagged'))).toEqual([false, false, true])
   })
 
   it('counts the unread messages in the inbox', async () => {
     host.add('INBOX', [{}, { flags: ['\\Seen'] }, {}])
     host.add('Archive', {})
-    expect(await mail.unread(imapAccount())).toBe(2)
+    expect(await changes.unread(imapAccount())).toBe(2)
   })
 
   it('hears of new mail before counting while its connection has the inbox open', async () => {
     const account = imapAccount()
     host.add('INBOX', {})
     host.add('Archive', {})
-    await mail.page(account, 'Archive', 1)
-    await mail.unread(account)
+    await finding.page(account, 'Archive', 1)
+    await changes.unread(account)
     expect(host.called('noop')).toHaveLength(0)
-    await mail.page(account, 'INBOX', 1)
-    await mail.unread(account)
+    await finding.page(account, 'INBOX', 1)
+    await changes.unread(account)
     expect(host.called('noop')).toHaveLength(1)
   })
 })
@@ -344,14 +353,14 @@ describe('mail the connection has not been told of', () => {
   const items = (messages) => messages.map((m) => ({ uid: m.uid, messageId: m.envelope.messageId }))
   const arrive = async (account, path) => {
     gmail.add(path, {})
-    await mail.page(account, path, 1) // the shared connection selects the folder, knowing the one message
+    await finding.page(account, path, 1) // the shared connection selects the folder, knowing the one message
     return gmail.add(path, { messageId: '<new@x>' }) // arrives through another connection, after
   }
 
   it('flags mail that has just arrived', async () => {
     const account = gmailAccount()
     const fresh = await arrive(account, 'INBOX')
-    await mail.setFlag(account, 'INBOX', [fresh.uid], '\\Flagged', true)
+    await changes.setFlag(account, 'INBOX', [fresh.uid], '\\Flagged', true)
     expect(fresh.flags.has('\\Flagged')).toBe(true)
   })
 
@@ -359,24 +368,24 @@ describe('mail the connection has not been told of', () => {
     const account = gmailAccount()
     const fresh = await arrive(account, '[Gmail]/Trash')
     gmail.lateExists = 1
-    expect(await mail.move(account, '[Gmail]/Trash', items([fresh]), { role: 'trash' })).toBeNull()
+    expect(await changes.move(account, '[Gmail]/Trash', items([fresh]), { role: 'trash' })).toBeNull()
     expect(gmail.messages('[Gmail]/Trash').map((m) => m.uid)).toEqual([1])
   })
 
   it('labels a conversation that has just arrived', async () => {
     const account = gmailAccount()
     gmail.add('[Gmail]/All Mail', {})
-    await mail.page(account, '[Gmail]/All Mail', 1)
+    await finding.page(account, '[Gmail]/All Mail', 1)
     const fresh = gmail.add('[Gmail]/All Mail', { messageId: '<new@x>', threadId: 'tn' })
     gmail.lateExists = 1
-    await mail.label(account, [{ threadId: 'tn', ids: ['<new@x>'] }], { add: ['Work'] })
+    await changes.label(account, [{ threadId: 'tn', ids: ['<new@x>'] }], { add: ['Work'] })
     expect(fresh.labels.has('Work')).toBe(true)
   })
 
   it('moves mail that has just arrived', async () => {
     const account = gmailAccount()
     const fresh = await arrive(account, 'INBOX')
-    await mail.move(account, 'INBOX', items([fresh]), { role: 'trash' })
+    await changes.move(account, 'INBOX', items([fresh]), { role: 'trash' })
     expect(gmail.messages('INBOX').map((m) => m.uid)).toEqual([1])
     expect(gmail.messages('[Gmail]/Trash')).toHaveLength(1)
   })
@@ -389,7 +398,7 @@ describe('move', () => {
     host.add('Archive', {})
     const messages = host.add('INBOX', [{ messageId: '<1@x>' }, { messageId: '<2@x>' }, {}])
     const account = imapAccount()
-    const undo = await mail.move(account, 'INBOX', items(messages.slice(0, 2)), { role: 'archive' })
+    const undo = await changes.move(account, 'INBOX', items(messages.slice(0, 2)), { role: 'archive' })
     expect(undo).toEqual({
       accountId: account.id,
       from: 'Archive',
@@ -406,34 +415,34 @@ describe('move', () => {
   it('moves to a folder by its path', async () => {
     host.addFolder({ path: 'Projects' })
     const messages = host.add('INBOX', [{}])
-    const undo = await mail.move(imapAccount(), 'INBOX', items(messages), { path: 'Projects' })
+    const undo = await changes.move(imapAccount(), 'INBOX', items(messages), { path: 'Projects' })
     expect(undo.from).toBe('Projects')
     expect(host.messages('Projects')).toHaveLength(1)
   })
 
   it('archives on Gmail by moving to All Mail', async () => {
     const messages = gmail.add('INBOX', [{}])
-    const undo = await mail.move(gmailAccount(), 'INBOX', items(messages), { role: 'archive' })
+    const undo = await changes.move(gmailAccount(), 'INBOX', items(messages), { role: 'archive' })
     expect(undo.from).toBe('[Gmail]/All Mail')
     expect(gmail.messages('INBOX')).toHaveLength(0)
   })
 
   it('deletes for good what is deleted in Trash', async () => {
     const messages = host.add('Trash', [{}, {}])
-    expect(await mail.move(imapAccount(), 'Trash', items(messages.slice(0, 1)), { role: 'trash' })).toBeNull()
+    expect(await changes.move(imapAccount(), 'Trash', items(messages.slice(0, 1)), { role: 'trash' })).toBeNull()
     expect(host.messages('Trash').map((m) => m.uid)).toEqual([2])
   })
 
   it('deletes for good what is deleted in Spam, as Gmail does, not to Trash', async () => {
     const messages = host.add('Junk', [{}, {}])
-    expect(await mail.move(imapAccount(), 'Junk', items(messages.slice(0, 1)), { role: 'trash' })).toBeNull()
+    expect(await changes.move(imapAccount(), 'Junk', items(messages.slice(0, 1)), { role: 'trash' })).toBeNull()
     expect(host.messages('Junk').map((m) => m.uid)).toEqual([2])
     expect(host.messages('Trash')).toHaveLength(0)
   })
 
   it('does nothing for a move to the folder the messages are in', async () => {
     const messages = host.add('Archive', [{}])
-    expect(await mail.move(imapAccount(), 'Archive', items(messages), { role: 'archive' })).toBeNull()
+    expect(await changes.move(imapAccount(), 'Archive', items(messages), { role: 'archive' })).toBeNull()
     expect(host.messages('Archive')).toHaveLength(1)
     expect(host.called('messageMove')).toHaveLength(0)
     expect(host.called('messageDelete')).toHaveLength(0)
@@ -442,26 +451,26 @@ describe('move', () => {
   it('says when there is no folder for the role', async () => {
     host = new FakeHost('imap.example.com', { folders: IMAP_FOLDERS.filter((f) => f.path !== 'Junk') })
     const messages = host.add('INBOX', [{}])
-    await expect(mail.move(imapAccount(), 'INBOX', items(messages), { role: 'spam' })).rejects.toThrow('me@example.com has no Spam folder.')
+    await expect(changes.move(imapAccount(), 'INBOX', items(messages), { role: 'spam' })).rejects.toThrow('me@example.com has no Spam folder.')
   })
 
   it('says when the host refuses the move', async () => {
     host.refuseMove = true
     const messages = host.add('INBOX', [{}])
-    await expect(mail.move(imapAccount(), 'INBOX', items(messages), { role: 'archive' })).rejects.toThrow('The server would not move the messages.')
+    await expect(changes.move(imapAccount(), 'INBOX', items(messages), { role: 'archive' })).rejects.toThrow('The server would not move the messages.')
   })
 
   it('leaves the new UIDs out where the host does not give them', async () => {
     host = new FakeHost('imap.example.com', { uidplus: false })
     const messages = host.add('INBOX', [{ messageId: '<1@x>' }])
-    const undo = await mail.move(imapAccount(), 'INBOX', items(messages), { role: 'archive' })
+    const undo = await changes.move(imapAccount(), 'INBOX', items(messages), { role: 'archive' })
     expect(undo.messages).toEqual([{ was: 1, uid: undefined, messageId: '<1@x>' }])
   })
 
   it('deletes in Trash only what it was asked to where the host has no UID EXPUNGE, leaving what another app marked deleted', async () => {
     host = new FakeHost('imap.example.com', { uidplus: false })
     const [marked, doomed] = host.add('Trash', [{ flags: ['\\Deleted'] }, {}])
-    await mail.move(imapAccount(), 'Trash', items([doomed]), { role: 'trash' })
+    await changes.move(imapAccount(), 'Trash', items([doomed]), { role: 'trash' })
     expect(host.messages('Trash')).toEqual([marked])
     expect([...marked.flags]).toEqual(['\\Deleted'])
   })
@@ -469,7 +478,7 @@ describe('move', () => {
   it('moves by copying and deleting where the host has no MOVE, leaving what another app marked deleted', async () => {
     host = new FakeHost('imap.example.com', { uidplus: false, move: false })
     const [marked, archived] = host.add('INBOX', [{ flags: ['\\Deleted'] }, { messageId: '<2@x>' }])
-    const undo = await mail.move(imapAccount(), 'INBOX', items([archived]), { role: 'archive' })
+    const undo = await changes.move(imapAccount(), 'INBOX', items([archived]), { role: 'archive' })
     expect(undo.messages).toEqual([{ was: 2, uid: undefined, messageId: '<2@x>' }])
     expect(host.messages('INBOX')).toEqual([marked])
     expect([...marked.flags]).toEqual(['\\Deleted'])
@@ -481,7 +490,7 @@ describe('move', () => {
     host = new FakeHost('imap.example.com', { move: false })
     host.add('Archive', {})
     const messages = host.add('INBOX', [{ messageId: '<1@x>' }])
-    const undo = await mail.move(imapAccount(), 'INBOX', items(messages), { role: 'archive' })
+    const undo = await changes.move(imapAccount(), 'INBOX', items(messages), { role: 'archive' })
     expect(undo.messages).toEqual([{ was: 1, uid: 2, messageId: '<1@x>' }])
     expect(host.messages('INBOX')).toHaveLength(0)
   })
@@ -489,7 +498,7 @@ describe('move', () => {
   it('says when the host refuses to delete in Trash, and the copy keeps the messages', async () => {
     host.refuseExpunge = true
     const messages = host.add('Trash', [{}])
-    await expect(mail.move(imapAccount(), 'Trash', items(messages), { role: 'trash' })).rejects.toThrow('The server would not delete the messages.')
+    await expect(changes.move(imapAccount(), 'Trash', items(messages), { role: 'trash' })).rejects.toThrow('The server would not delete the messages.')
     expect(host.messages('Trash')).toHaveLength(1)
   })
 })
@@ -500,8 +509,8 @@ describe('restore', () => {
   it('moves messages back by their UIDs and gives their new ones', async () => {
     const account = imapAccount()
     const messages = host.add('INBOX', [{ messageId: '<1@x>' }, { messageId: '<2@x>' }])
-    const undo = await mail.move(account, 'INBOX', items(messages), { role: 'trash' })
-    expect(await mail.restore(account, undo)).toEqual([
+    const undo = await changes.move(account, 'INBOX', items(messages), { role: 'trash' })
+    expect(await changes.restore(account, undo)).toEqual([
       { was: 1, uid: 3 },
       { was: 2, uid: 4 },
     ])
@@ -514,8 +523,8 @@ describe('restore', () => {
     host.add('Archive', [{}, {}])
     const account = imapAccount()
     const messages = host.add('INBOX', [{ messageId: '<1@x>' }])
-    const undo = await mail.move(account, 'INBOX', items(messages), { role: 'archive' })
-    expect(await mail.restore(account, undo)).toEqual([{ was: 1, uid: 2 }])
+    const undo = await changes.move(account, 'INBOX', items(messages), { role: 'archive' })
+    expect(await changes.restore(account, undo)).toEqual([{ was: 1, uid: 2 }])
     expect(host.messages('INBOX').map((m) => m.envelope.messageId)).toEqual(['<1@x>'])
     expect(host.messages('Archive')).toHaveLength(2)
   })
@@ -524,7 +533,7 @@ describe('restore', () => {
     host = new FakeHost('imap.example.com', { uidplus: false })
     const account = imapAccount()
     const messages = host.add('INBOX', [{ messageId: '<1@x>' }])
-    const undo = await mail.move(account, 'INBOX', items(messages), { role: 'archive' })
+    const undo = await changes.move(account, 'INBOX', items(messages), { role: 'archive' })
     const search = ImapFlow.prototype.search
     const spy = vi.spyOn(ImapFlow.prototype, 'search').mockImplementation(function (...args) {
       if (this.mailbox.path === 'INBOX') return Promise.reject(Object.assign(new Error('Connection not available'), { code: 'NoConnection' }))
@@ -532,7 +541,7 @@ describe('restore', () => {
     })
     try {
       // Asked again, the server would have nothing left to move: the next sync of the inbox brings them.
-      expect(await mail.restore(account, undo)).toEqual([{ was: 1, uid: null }])
+      expect(await changes.restore(account, undo)).toEqual([{ was: 1, uid: null }])
       expect(host.messages('INBOX').map((m) => m.envelope.messageId)).toEqual(['<1@x>'])
     } finally {
       spy.mockRestore()
@@ -542,7 +551,7 @@ describe('restore', () => {
   it('skips messages it cannot find', async () => {
     host = new FakeHost('imap.example.com', { uidplus: false })
     const account = imapAccount()
-    const restored = await mail.restore(account, { accountId: account.id, from: 'Archive', to: 'INBOX', messages: [{ was: 1, messageId: '<gone@x>' }, { was: 2, messageId: null }] })
+    const restored = await changes.restore(account, { accountId: account.id, from: 'Archive', to: 'INBOX', messages: [{ was: 1, messageId: '<gone@x>' }, { was: 2, messageId: null }] })
     expect(restored).toEqual([])
     expect(host.called('messageMove')).toHaveLength(0)
   })
@@ -550,8 +559,8 @@ describe('restore', () => {
   it('brings archived Gmail mail back by its Inbox label, leaving it in All Mail', async () => {
     const account = gmailAccount()
     const messages = gmail.add('INBOX', [{ messageId: '<1@x>' }])
-    const undo = await mail.move(account, 'INBOX', items(messages), { role: 'archive' })
-    const restored = await mail.restore(account, undo)
+    const undo = await changes.move(account, 'INBOX', items(messages), { role: 'archive' })
+    const restored = await changes.restore(account, undo)
     expect(gmail.called('messageFlagsAdd')[0].args).toEqual(['1', ['\\Inbox'], { uid: true, useLabels: true }])
     expect(gmail.called('messageMove')).toHaveLength(1)
     expect(gmail.messages('[Gmail]/All Mail')).toHaveLength(1)
@@ -563,8 +572,8 @@ describe('restore', () => {
     gmail.addFolder({ path: 'Projects' })
     const account = gmailAccount()
     const messages = gmail.add('Projects', [{ messageId: '<1@x>' }])
-    const undo = await mail.move(account, 'Projects', items(messages), { path: '[Gmail]/All Mail' })
-    await mail.restore(account, undo)
+    const undo = await changes.move(account, 'Projects', items(messages), { path: '[Gmail]/All Mail' })
+    await changes.restore(account, undo)
     expect(gmail.called('messageFlagsAdd')[0].args[1]).toEqual(['Projects'])
     expect(gmail.messages('Projects')).toHaveLength(1)
   })
@@ -584,11 +593,11 @@ describe('restore', () => {
   ])('marks Gmail mail done from %s by taking it out of the inbox, keeping its label and star, and Z puts it back', async (path, copy) => {
     const account = gmailAccount()
     const copies = starredAtWork()
-    const undo = await mail.move(account, path, items([copies[copy]]), { role: 'archive' })
+    const undo = await changes.move(account, path, items([copies[copy]]), { role: 'archive' })
     expect(where()).toEqual(['Work', '[Gmail]/Starred', '[Gmail]/All Mail'])
     expect([...gmail.messages('[Gmail]/All Mail')[0].labels]).toEqual(['Work'])
     expect(gmail.messages('[Gmail]/All Mail')[0].flags.has('\\Flagged')).toBe(true)
-    await mail.restore(account, undo)
+    await changes.restore(account, undo)
     expect(where()).toEqual(['INBOX', 'Work', '[Gmail]/Starred', '[Gmail]/All Mail'])
   })
 
@@ -606,7 +615,7 @@ describe('restore', () => {
       gmail.slowIndex = true
       const copies = starredAtWork()
       keepIds(account, { INBOX: gmail.messages('INBOX')[0], Work: copies.work })
-      const undo = await mail.move(account, 'Work', items([copies.work]), { role: 'archive' })
+      const undo = await changes.move(account, 'Work', items([copies.work]), { role: 'archive' })
       expect(where()).toEqual(['Work', '[Gmail]/Starred', '[Gmail]/All Mail'])
       expect(undo).not.toBeNull()
     } finally {
@@ -621,8 +630,8 @@ describe('restore', () => {
       gmail.slowIndex = true
       const copies = starredAtWork()
       keepIds(account, { INBOX: gmail.messages('INBOX')[0] })
-      const undo = await mail.move(account, 'Work', items([copies.work]), { role: 'archive' })
-      await mail.restore(account, { ...undo, messages: undo.messages.map((m) => ({ ...m, uid: undefined })) })
+      const undo = await changes.move(account, 'Work', items([copies.work]), { role: 'archive' })
+      await changes.restore(account, { ...undo, messages: undo.messages.map((m) => ({ ...m, uid: undefined })) })
       expect(where()).toEqual(['INBOX', 'Work', '[Gmail]/Starred', '[Gmail]/All Mail'])
     } finally {
       cache.close()
@@ -632,8 +641,8 @@ describe('restore', () => {
   it('marks nothing done on Gmail from a label of mail no longer in the inbox', async () => {
     const account = gmailAccount()
     const copies = starredAtWork()
-    await mail.move(account, 'INBOX', items(gmail.messages('INBOX')), { role: 'archive' })
-    expect(await mail.move(account, 'Work', items([copies.work]), { role: 'archive' })).toBeNull()
+    await changes.move(account, 'INBOX', items(gmail.messages('INBOX')), { role: 'archive' })
+    expect(await changes.move(account, 'Work', items([copies.work]), { role: 'archive' })).toBeNull()
     expect(where()).toEqual(['Work', '[Gmail]/Starred', '[Gmail]/All Mail'])
   })
 
@@ -642,7 +651,7 @@ describe('restore', () => {
     const account = gmailAccount()
     const [message] = gmail.add('[Gmail]/All Mail', [{ messageId: '<1@x>', labels: ['Snoozed'] }])
     const snoozed = gmail.put('Snoozed', message)
-    const undo = await mail.move(account, 'Snoozed', items([snoozed]), { role: 'archive' })
+    const undo = await changes.move(account, 'Snoozed', items([snoozed]), { role: 'archive' })
     expect(undo.to).toBe('Snoozed')
     expect(gmail.messages('Snoozed')).toEqual([])
   })
@@ -650,8 +659,8 @@ describe('restore', () => {
   it('moves Gmail mail back from Trash, which is not a label', async () => {
     const account = gmailAccount()
     const messages = gmail.add('INBOX', [{ messageId: '<1@x>' }])
-    const undo = await mail.move(account, 'INBOX', items(messages), { role: 'trash' })
-    await mail.restore(account, undo)
+    const undo = await changes.move(account, 'INBOX', items(messages), { role: 'trash' })
+    await changes.restore(account, undo)
     expect(gmail.called('messageFlagsAdd')).toHaveLength(0)
     expect(gmail.messages('INBOX')).toHaveLength(1)
     expect(gmail.messages('[Gmail]/Trash')).toHaveLength(0)
@@ -675,20 +684,20 @@ describe('labels', () => {
 
   it('lists a Gmail message with its own labels, not Gmail’s', async () => {
     conversation()
-    const { messages } = await mail.page(gmailAccount(), 'INBOX')
+    const { messages } = await finding.page(gmailAccount(), 'INBOX')
     expect(messages.map((m) => m.labels)).toEqual([['Work'], []])
   })
 
   it('lists no labels where the host has none', async () => {
     host.add('INBOX', [{}])
-    const { messages } = await mail.page(imapAccount(), 'INBOX')
+    const { messages } = await finding.page(imapAccount(), 'INBOX')
     expect(messages[0]).not.toHaveProperty('labels')
   })
 
   it('puts labels on every message of a conversation, found in All Mail by its thread, without moving it', async () => {
     conversation()
     const account = gmailAccount()
-    await mail.label(account, [{ threadId: 't1', ids: ['<2@x>'] }], { add: ['Travel'], remove: [] })
+    await changes.label(account, [{ threadId: 't1', ids: ['<2@x>'] }], { add: ['Travel'], remove: [] })
     expect(gmail.called('messageFlagsAdd').at(-1).args).toEqual(['1:2', ['Travel'], { uid: true, useLabels: true }])
     expect(gmail.called('messageFlagsAdd').at(-1).path).toBe('[Gmail]/All Mail')
     expect(gmail.messages('Travel').map((m) => m.envelope.messageId)).toEqual(['<1@x>', '<2@x>'])
@@ -699,7 +708,7 @@ describe('labels', () => {
 
   it('takes a label off, which takes the conversation out of its folder only', async () => {
     conversation()
-    await mail.label(gmailAccount(), [{ threadId: 't1', ids: [] }], { add: [], remove: ['Work'] })
+    await changes.label(gmailAccount(), [{ threadId: 't1', ids: [] }], { add: [], remove: ['Work'] })
     expect(gmail.messages('Work')).toEqual([])
     expect(gmail.messages('INBOX')).toHaveLength(2)
     expect([...gmail.messages('INBOX')[0].labels]).toEqual(['\\Inbox'])
@@ -708,7 +717,7 @@ describe('labels', () => {
   it('finds a conversation without a thread ID by its Message-IDs', async () => {
     gmail.addFolder({ path: 'Travel' })
     gmail.add('[Gmail]/All Mail', [{ messageId: '<1@x>' }, { messageId: '<2@x>' }])
-    await mail.label(gmailAccount(), [{ threadId: null, ids: ['<2@x>'] }], { add: ['Travel'], remove: [] })
+    await changes.label(gmailAccount(), [{ threadId: null, ids: ['<2@x>'] }], { add: ['Travel'], remove: [] })
     expect(gmail.messages('Travel').map((m) => m.envelope.messageId)).toEqual(['<2@x>'])
   })
 
@@ -720,7 +729,7 @@ describe('labels', () => {
       gmail.slowIndex = true
       const [message] = gmail.add('[Gmail]/All Mail', [{ messageId: '<1@x>' }])
       cache.put(account.id, '[Gmail]/All Mail', [{ uid: message.uid, messageId: '<1@x>', emailId: message.emailId, from: {}, date: new Date().toISOString() }])
-      await mail.label(account, [{ threadId: null, ids: ['<1@x>'] }], { add: ['Travel'], remove: [] })
+      await changes.label(account, [{ threadId: null, ids: ['<1@x>'] }], { add: ['Travel'], remove: [] })
       expect(gmail.messages('Travel').map((m) => m.envelope.messageId)).toEqual(['<1@x>'])
     } finally {
       cache.close()
@@ -728,7 +737,7 @@ describe('labels', () => {
   })
 
   it('has no labels for hosts with folders', async () => {
-    await expect(mail.label(imapAccount(), [{ threadId: null, ids: ['<1@x>'] }], { add: ['Work'] })).rejects.toThrow('has folders, not labels')
+    await expect(changes.label(imapAccount(), [{ threadId: null, ids: ['<1@x>'] }], { add: ['Work'] })).rejects.toThrow('has folders, not labels')
   })
 })
 
@@ -736,7 +745,7 @@ describe('sent mail and drafts', () => {
   const raw = Buffer.from(rawMessage({ subject: 'Written' }))
 
   it('files a copy of sent mail, read, in Sent', async () => {
-    await mail.saveToSent(imapAccount(), raw)
+    await drafts.saveToSent(imapAccount(), raw)
     const [copy] = host.messages('Sent')
     expect(copy.envelope.subject).toBe('Written')
     expect([...copy.flags]).toEqual(['\\Seen'])
@@ -744,20 +753,20 @@ describe('sent mail and drafts', () => {
 
   it('files nothing without a Sent folder', async () => {
     host = new FakeHost('imap.example.com', { folders: [{ path: 'INBOX' }] })
-    await mail.saveToSent(imapAccount(), raw)
+    await drafts.saveToSent(imapAccount(), raw)
     expect(host.called('append')).toHaveLength(0)
   })
 
   it('saves a draft, read, in Drafts and says where', async () => {
     const account = imapAccount()
-    expect(await mail.saveDraft(account, raw, null)).toEqual({ folder: 'Drafts', uid: 1, uidvalidity: '1' })
+    expect(await drafts.saveDraft(account, raw, null)).toEqual({ folder: 'Drafts', uid: 1, uidvalidity: '1' })
     expect([...host.messages('Drafts')[0].flags]).toEqual(['\\Draft', '\\Seen'])
   })
 
   it('replaces the version saved before', async () => {
     const account = imapAccount()
-    const first = await mail.saveDraft(account, raw, null)
-    const second = await mail.saveDraft(account, raw, first)
+    const first = await drafts.saveDraft(account, raw, null)
+    const second = await drafts.saveDraft(account, raw, first)
     expect(second).toEqual({ folder: 'Drafts', uid: 2, uidvalidity: '1' })
     expect(host.messages('Drafts').map((m) => m.uid)).toEqual([2])
   })
@@ -767,11 +776,11 @@ describe('sent mail and drafts', () => {
     cache.open(mkdtempSync(join(tmpdir(), 'dispatch-mail-')))
     try {
       cache.saveFolder(account.id, 'Drafts', { uidvalidity: '1', complete: true })
-      const first = await mail.saveDraft(account, raw, null)
-      expect(await mail.draftCount(account)).toBe(1)
-      await mail.saveDraft(account, raw, first)
-      expect(await mail.draftCount(account)).toBe(1)
-      expect(cache.page(account.id, 'Drafts', 0, 10).map((m) => [m.uid, m.subject])).toEqual([[2, 'Written']])
+      const first = await drafts.saveDraft(account, raw, null)
+      expect(await drafts.draftCount(account)).toBe(1)
+      await drafts.saveDraft(account, raw, first)
+      expect(await drafts.draftCount(account)).toBe(1)
+      expect(cachePages.page(account.id, 'Drafts', 0, 10).map((m) => [m.uid, m.subject])).toEqual([[2, 'Written']])
     } finally {
       cache.close()
     }
@@ -783,56 +792,56 @@ describe('sent mail and drafts', () => {
     // The connection dropped after the server took it: the composer never heard where it was.
     host.add('Drafts', { messageId: '<draft.k1@example.com>', subject: 'Draft', body: 'First' })
     const other = host.add('Drafts', { subject: 'Another draft' })
-    expect(await mail.saveDraft(account, draft('Second'), null)).toMatchObject({ uid: 3 })
+    expect(await drafts.saveDraft(account, draft('Second'), null)).toMatchObject({ uid: 3 })
     expect(host.messages('Drafts')).toEqual([other, expect.objectContaining({ uid: 3 })])
   })
 
   it('leaves another draft be that has the earlier version’s UID in a Drafts made anew', async () => {
     const account = imapAccount()
-    const first = await mail.saveDraft(account, raw, null)
+    const first = await drafts.saveDraft(account, raw, null)
     // The server made Drafts anew (another UIDVALIDITY), and its UIDs start again: UID 1 is now another draft. It hangs up
     // on the connection that had the old one open.
     Object.assign(host.box('Drafts'), { messages: [], nextUid: 1, uidValidity: 2n })
     host.clients.forEach((client) => client.drop())
     const other = host.add('Drafts', { subject: 'Another draft' })
-    await mail.saveDraft(account, raw, first)
+    await drafts.saveDraft(account, raw, first)
     expect(host.messages('Drafts')).toContain(other)
   })
 
   it('finds the saved draft by its Message-ID where the host does not give its UID', async () => {
     host = new FakeHost('imap.example.com', { uidplus: false })
     host.add('Drafts', {})
-    expect(await mail.saveDraft(imapAccount(), raw, null)).toEqual({ folder: 'Drafts', uid: 2, uidvalidity: '1' })
+    expect(await drafts.saveDraft(imapAccount(), raw, null)).toEqual({ folder: 'Drafts', uid: 2, uidvalidity: '1' })
   })
 
   it('replaces the version saved before where the host does not give UIDs', async () => {
     host = new FakeHost('imap.example.com', { uidplus: false })
     const account = imapAccount()
-    const first = await mail.saveDraft(account, Buffer.from(rawMessage({ subject: 'Draft', body: 'First' })), null)
-    await mail.saveDraft(account, Buffer.from(rawMessage({ subject: 'Draft', body: 'Second' })), first)
+    const first = await drafts.saveDraft(account, Buffer.from(rawMessage({ subject: 'Draft', body: 'First' })), null)
+    await drafts.saveDraft(account, Buffer.from(rawMessage({ subject: 'Draft', body: 'Second' })), first)
     expect(host.messages('Drafts').map((m) => m.source.toString())).toEqual([expect.stringContaining('Second')])
   })
 
   it('gives no UID where the host does not say it and the draft has no Message-ID', async () => {
     host = new FakeHost('imap.example.com', { uidplus: false })
-    expect(await mail.saveDraft(imapAccount(), Buffer.from(rawMessage({ messageId: null })), null)).toEqual({ folder: 'Drafts', uid: null })
+    expect(await drafts.saveDraft(imapAccount(), Buffer.from(rawMessage({ messageId: null })), null)).toEqual({ folder: 'Drafts', uid: null })
   })
 
   it('says when there is no Drafts folder', async () => {
     host = new FakeHost('imap.example.com', { folders: [{ path: 'INBOX' }] })
-    await expect(mail.saveDraft(imapAccount(), raw, null)).rejects.toThrow('me@example.com has no Drafts folder.')
+    await expect(drafts.saveDraft(imapAccount(), raw, null)).rejects.toThrow('me@example.com has no Drafts folder.')
   })
 
   it('deletes a discarded draft', async () => {
     host.add('Drafts', [{}, {}])
-    await mail.discardDraft(imapAccount(), { folder: 'Drafts', uid: 1 })
+    await drafts.discardDraft(imapAccount(), { folder: 'Drafts', uid: 1 })
     expect(host.messages('Drafts').map((m) => m.uid)).toEqual([2])
     expect(host.messages('Trash')).toHaveLength(0)
   })
 
   it('discards a Gmail draft through Trash, so All Mail does not keep it', async () => {
     gmail.add('[Gmail]/Drafts', {})
-    await mail.discardDraft(gmailAccount(), { folder: '[Gmail]/Drafts', uid: 1 })
+    await drafts.discardDraft(gmailAccount(), { folder: '[Gmail]/Drafts', uid: 1 })
     expect(gmail.messages('[Gmail]/Drafts')).toHaveLength(0)
     expect(gmail.messages('[Gmail]/Trash')).toHaveLength(0)
     expect(gmail.called('messageDelete')[0].path).toBe('[Gmail]/Trash')
@@ -841,18 +850,18 @@ describe('sent mail and drafts', () => {
   it('says when the host refuses to delete a discarded draft', async () => {
     host.refuseExpunge = true
     host.add('Drafts', [{}])
-    await expect(mail.discardDraft(imapAccount(), { folder: 'Drafts', uid: 1 })).rejects.toThrow('The server would not delete the messages.')
+    await expect(drafts.discardDraft(imapAccount(), { folder: 'Drafts', uid: 1 })).rejects.toThrow('The server would not delete the messages.')
   })
 
   it('discards a draft where the host has no UID EXPUNGE, leaving what another app marked deleted', async () => {
     host = new FakeHost('imap.example.com', { uidplus: false })
     const [marked] = host.add('Drafts', [{ flags: ['\\Deleted'] }, {}])
-    await mail.discardDraft(imapAccount(), { folder: 'Drafts', uid: 2 })
+    await drafts.discardDraft(imapAccount(), { folder: 'Drafts', uid: 2 })
     expect(host.messages('Drafts')).toEqual([marked])
   })
 
   it('discards nothing that was never saved', async () => {
-    await mail.discardDraft(imapAccount(), { folder: 'Drafts', uid: null })
+    await drafts.discardDraft(imapAccount(), { folder: 'Drafts', uid: null })
     expect(host.calls).toHaveLength(0)
   })
 })
@@ -875,7 +884,7 @@ describe('contacts', () => {
       { from: 'bounce@lists.example' },
       { from: 'postmaster@example.com' },
     ])
-    const people = await mail.contacts(imapAccount())
+    const people = await correspondents.contacts(imapAccount())
     expect(people.toSorted((a, b) => b.weight - a.weight)).toEqual([
       { name: 'Carla', address: 'carla@example.com', weight: 7 },
       { name: 'David Lee', address: 'david@example.com', weight: 3 },
@@ -885,25 +894,25 @@ describe('contacts', () => {
 
   it('reads only the newest 500 messages of each folder', async () => {
     host.add('INBOX', [...Array.from({ length: 5 }, () => ({ from: 'old@example.com' })), ...Array.from({ length: 500 }, () => ({ from: 'new@example.com' }))])
-    const people = await mail.contacts(imapAccount())
+    const people = await correspondents.contacts(imapAccount())
     expect(people).toEqual([{ name: '', address: 'new@example.com', weight: 500 }])
   })
 
   it('works without a Sent folder and with empty folders', async () => {
     host = new FakeHost('imap.example.com', { folders: [{ path: 'INBOX' }] })
-    expect(await mail.contacts(imapAccount())).toEqual([])
+    expect(await correspondents.contacts(imapAccount())).toEqual([])
   })
 
   it('remembers them for 15 minutes', async () => {
     vi.useFakeTimers({ now: day(1), toFake: ['Date'] })
     host.add('INBOX', { from: 'anna@example.com' })
     const account = imapAccount()
-    await mail.contacts(account)
+    await correspondents.contacts(account)
     host.add('INBOX', { from: 'ben@example.com' })
     vi.setSystemTime(day(1).getTime() + 14 * 60_000)
-    expect((await mail.contacts(account)).map((p) => p.address)).toEqual(['anna@example.com'])
+    expect((await correspondents.contacts(account)).map((p) => p.address)).toEqual(['anna@example.com'])
     vi.setSystemTime(day(1).getTime() + 16 * 60_000)
-    expect((await mail.contacts(account)).map((p) => p.address)).toEqual(['anna@example.com', 'ben@example.com'])
+    expect((await correspondents.contacts(account)).map((p) => p.address)).toEqual(['anna@example.com', 'ben@example.com'])
   })
 })
 
@@ -912,17 +921,17 @@ describe('why a message would not come', () => {
   const failed = (responseText, code) => Object.assign(new Error('Command failed'), { responseText, code })
 
   it('says in words what the server answered', () => {
-    expect(mail.failedWhy(gmail, failed('[ALERT] Too many simultaneous connections. (Failure)')).message).toBe(
+    expect(changes.failedWhy(gmail, failed('[ALERT] Too many simultaneous connections. (Failure)')).message).toBe(
       'Gmail has too many connections open for me@gmail.com just now, from Dispatch and the other apps and devices that read it. Try again in a few minutes.',
     )
-    expect(mail.failedWhy(gmail, failed('Temporary system problem.  Please try again later. e09e53db590de')).message).toMatch(/^Gmail has a passing problem/)
-    expect(mail.failedWhy(gmail, Object.assign(new Error('Connection not available'), { code: 'NoConnection' })).message).toBe('Gmail broke off the connection before it sent this message. Try again in a moment.')
-    expect(mail.failedWhy({ kind: 'password', email: 'me@example.com', imap: { host: 'mail.example.com' } }, failed('Message is too large (Failure)')).message).toBe('mail.example.com wouldn’t send this message: “Message is too large.”')
+    expect(changes.failedWhy(gmail, failed('Temporary system problem.  Please try again later. e09e53db590de')).message).toMatch(/^Gmail has a passing problem/)
+    expect(changes.failedWhy(gmail, Object.assign(new Error('Connection not available'), { code: 'NoConnection' })).message).toBe('Gmail broke off the connection before it sent this message. Try again in a moment.')
+    expect(changes.failedWhy({ kind: 'password', email: 'me@example.com', imap: { host: 'mail.example.com' } }, failed('Message is too large (Failure)')).message).toBe('mail.example.com wouldn’t send this message: “Message is too large.”')
   })
 
   it('leaves an error the server said nothing more of as it was', () => {
     const error = new Error('Something else')
-    expect(mail.failedWhy(gmail, error)).toBe(error)
+    expect(changes.failedWhy(gmail, error)).toBe(error)
   })
 })
 
@@ -931,7 +940,7 @@ describe('watch', () => {
 
   it('idles in the inbox on a connection of its own, from the moment it opens it', async () => {
     const account = imapAccount()
-    mail.watch(account, () => {})
+    mailWatch.watch(account, () => {})
     await settle()
     const [watcher] = watcherOf(host)
     expect(watcher.options.maxIdleTime).toBe(4 * 60_000)
@@ -944,7 +953,7 @@ describe('watch', () => {
     const account = imapAccount()
     host.add('INBOX', { subject: 'Before' })
     const onNew = vi.fn()
-    mail.watch(account, onNew)
+    mailWatch.watch(account, onNew)
     await settle()
     host.add('INBOX', [{ subject: 'First' }, { subject: 'Read elsewhere', flags: ['\\Seen'] }])
     host.add('INBOX', { subject: 'Second' })
@@ -958,7 +967,7 @@ describe('watch', () => {
     const account = imapAccount()
     host.add('INBOX', [{ subject: 'Old one' }, { subject: 'Old two' }])
     const onNew = vi.fn()
-    mail.watch(account, onNew)
+    mailWatch.watch(account, onNew)
     await settle()
     // EXISTS 3 is heard, then EXPUNGE 1 before the new mail is fetched: it is message 2 now, though still UID 3.
     host.add('INBOX', { subject: 'New mail' })
@@ -971,7 +980,7 @@ describe('watch', () => {
   it('leaves out the rows of flags changed while it fetches, which have no message in them', async () => {
     const account = imapAccount()
     const onNew = vi.fn()
-    mail.watch(account, onNew)
+    mailWatch.watch(account, onNew)
     await settle()
     // A message moved back to the inbox is marked unread at once: the server's answer holds that FETCH as a row of its own.
     host.flagRows = true
@@ -984,7 +993,7 @@ describe('watch', () => {
   it('hands on mail again that it could not handle, with the next that arrives', async () => {
     const account = imapAccount()
     const onNew = vi.fn().mockRejectedValueOnce(new Error('Could not move it'))
-    mail.watch(account, onNew)
+    mailWatch.watch(account, onNew)
     await settle()
     host.add('INBOX', { subject: 'Lost' })
     await vi.waitFor(() => expect(onNew).toHaveBeenCalledTimes(1))
@@ -997,7 +1006,7 @@ describe('watch', () => {
   it('says nothing when mail leaves', async () => {
     const account = imapAccount()
     const onNew = vi.fn()
-    mail.watch(account, onNew)
+    mailWatch.watch(account, onNew)
     await settle()
     watcherOf(host)[0].emit('exists', { path: 'INBOX', count: 0, prevCount: 1 })
     await settle()
@@ -1008,7 +1017,7 @@ describe('watch', () => {
   it('closes a connection that signed in but could not open the inbox, and tries again with another', async () => {
     vi.useFakeTimers()
     host.failOpen = 1
-    mail.watch(imapAccount(), () => {})
+    mailWatch.watch(imapAccount(), () => {})
     await vi.advanceTimersByTimeAsync(0)
     const [failed] = watcherOf(host)
     expect(failed.loggedOut).toBe(true)
@@ -1021,7 +1030,7 @@ describe('watch', () => {
   it('waits longer for each time it signs in but cannot open the inbox', async () => {
     vi.useFakeTimers()
     host.failOpen = 2
-    mail.watch(imapAccount(), () => {})
+    mailWatch.watch(imapAccount(), () => {})
     await vi.advanceTimersByTimeAsync(0)
     await vi.advanceTimersByTimeAsync(30_000)
     expect(watcherOf(host)).toHaveLength(2)
@@ -1036,7 +1045,7 @@ describe('watch', () => {
     vi.useFakeTimers()
     host.add('INBOX', { subject: 'Before' })
     const onNew = vi.fn()
-    mail.watch(imapAccount(), onNew)
+    mailWatch.watch(imapAccount(), onNew)
     await vi.advanceTimersByTimeAsync(0)
     watcherOf(host)[0].drop()
     host.add('INBOX', [{ subject: 'While down' }, { subject: 'Read meanwhile', flags: ['\\Seen'] }])
@@ -1053,7 +1062,7 @@ describe('watch', () => {
     vi.useFakeTimers()
     host.add('INBOX', { subject: 'Before' })
     const onNew = vi.fn()
-    mail.watch(imapAccount(), onNew)
+    mailWatch.watch(imapAccount(), onNew)
     await vi.advanceTimersByTimeAsync(0)
     watcherOf(host)[0].drop()
     host.box('INBOX').uidValidity = 99n
@@ -1066,11 +1075,11 @@ describe('watch', () => {
 
   it('logs out every connection when Dispatch quits, the shared ones and those idling', async () => {
     const account = imapAccount()
-    mail.watch(account, () => {})
-    await mail.folders(account)
+    mailWatch.watch(account, () => {})
+    await mailFolders.folders(account)
     await settle()
     expect(host.clients.size).toBe(2)
-    await mail.closeAll()
+    await mailConnections.closeAll()
     expect(host.connections.every((c) => c.loggedOut)).toBe(true)
     expect(host.clients.size).toBe(0)
   })
@@ -1081,7 +1090,7 @@ describe('watch', () => {
     try {
       cache.saveFolder(account.id, 'INBOX', { uidvalidity: '1' })
       // Muted, it leaves the inbox at once.
-      mail.watch(account, async (a, messages) => messages.filter((m) => m.subject !== 'Muted'))
+      mailWatch.watch(account, async (a, messages) => messages.filter((m) => m.subject !== 'Muted'))
       await settle()
       host.add('INBOX', [
         { subject: 'Hello', body: 'Hi there' },
@@ -1107,12 +1116,12 @@ describe('watch', () => {
       cache.put(account.id, 'Scheduled', [{ ...fields, uid: 7, messageId: '<updates@notion.so>', subject: 'Updates', date: day(1).toISOString() }])
       host.add('INBOX', [{ subject: 'Newer', messageId: '<newer@x>', date: day(20) }])
       cache.put(account.id, 'INBOX', [{ ...fields, uid: 1, messageId: '<newer@x>', subject: 'Newer', date: day(20).toISOString(), seen: true }])
-      mail.watch(account, async (a, messages) => messages)
+      mailWatch.watch(account, async (a, messages) => messages)
       await settle()
       // As Outlook moves it back at the time it was snoozed until.
       host.add('INBOX', [{ subject: 'Updates', messageId: '<updates@notion.so>', date: day(1) }])
       await vi.waitFor(() => expect(cache.kept(account.id, 'INBOX', 2)).toBeTruthy())
-      expect(cache.pageAfter(account.id, 'INBOX', null, 50).messages.map((m) => m.subject)).toEqual(['Updates', 'Newer'])
+      expect(cachePages.pageAfter(account.id, 'INBOX', null, 50).messages.map((m) => m.subject)).toEqual(['Updates', 'Newer'])
     } finally {
       cache.close()
     }
@@ -1120,8 +1129,8 @@ describe('watch', () => {
 
   it('watches each account once', async () => {
     const account = imapAccount()
-    mail.watch(account, () => {})
-    mail.watch(account, () => {})
+    mailWatch.watch(account, () => {})
+    mailWatch.watch(account, () => {})
     await settle()
     expect(host.connections).toHaveLength(1)
   })
@@ -1129,7 +1138,7 @@ describe('watch', () => {
   it('tries again after 30 seconds, waiting twice as long each time up to ten minutes', async () => {
     vi.useFakeTimers()
     host.down = true
-    mail.watch(imapAccount(), () => {})
+    mailWatch.watch(imapAccount(), () => {})
     await vi.advanceTimersByTimeAsync(0)
     const attempts = [host.connections.length]
     for (const wait of [29_999, 1, 60_000, 120_000, 240_000, 480_000, 599_999, 1, 600_000]) {
@@ -1151,10 +1160,10 @@ describe('watch', () => {
     vi.useFakeTimers()
     const account = imapAccount()
     const onNew = vi.fn()
-    mail.watch(account, onNew)
+    mailWatch.watch(account, onNew)
     await vi.advanceTimersByTimeAsync(0)
     const [watcher] = watcherOf(host)
-    await mail.forget(account.id)
+    await mailConnections.forget(account.id)
     expect(watcher.loggedOut).toBe(true)
     host.add('INBOX', {})
     await vi.advanceTimersByTimeAsync(20 * 60_000)
@@ -1164,8 +1173,8 @@ describe('watch', () => {
 
   it('logs out a connection that comes up after the account was forgotten', async () => {
     const account = imapAccount()
-    mail.watch(account, () => {})
-    await mail.forget(account.id)
+    mailWatch.watch(account, () => {})
+    await mailConnections.forget(account.id)
     await settle()
     expect(host.connections[0].loggedOut).toBe(true)
   })
@@ -1174,9 +1183,9 @@ describe('watch', () => {
     vi.useFakeTimers()
     host.down = true
     const account = imapAccount()
-    mail.watch(account, () => {})
+    mailWatch.watch(account, () => {})
     await vi.advanceTimersByTimeAsync(0)
-    await mail.forget(account.id)
+    await mailConnections.forget(account.id)
     await vi.advanceTimersByTimeAsync(60 * 60_000)
     expect(host.connections).toHaveLength(1)
   })
@@ -1196,7 +1205,7 @@ describe('folders', () => {
         { path: 'Gone', flags: ['\\NonExistent'] },
       ],
     })
-    expect(await mail.folders(imapAccount())).toEqual([
+    expect(await mailFolders.folders(imapAccount())).toEqual([
       { path: 'INBOX', name: 'INBOX', role: 'inbox', parent: null },
       { path: 'Sent', name: 'Sent', role: 'sent', parent: null },
       { path: 'Drafts', name: 'Drafts', role: 'drafts', parent: null },
@@ -1213,9 +1222,9 @@ describe('folders', () => {
   it('counts the drafts an account has, 0 where it has no Drafts', async () => {
     host = new FakeHost('imap.example.com')
     host.add('Drafts', [{ flags: ['\\Draft', '\\Seen'] }, { flags: ['\\Draft', '\\Seen'] }])
-    expect(await mail.draftCount(imapAccount())).toBe(2)
+    expect(await drafts.draftCount(imapAccount())).toBe(2)
     host = new FakeHost('imap.example.com', { folders: [{ path: 'INBOX' }] })
-    expect(await mail.draftCount(imapAccount())).toBe(0)
+    expect(await drafts.draftCount(imapAccount())).toBe(0)
   })
 
   it('lists the conversations the copy of Drafts answers, leaving out drafts that start one', async () => {
@@ -1225,7 +1234,7 @@ describe('folders', () => {
     try {
       const draft = (uid, fields) => ({ uid, subject: 'Draft', date: new Date(Date.UTC(2026, 0, uid)).toISOString(), draft: true, seen: true, from: { address: 'me@example.com' }, to: [], ...fields })
       cache.put(account.id, 'Drafts', [draft(1, { parents: ['<a@x>', '<b@x>'] }), draft(2, { threadId: '77' })])
-      expect(await mail.draftReplies(account)).toEqual([{ threadId: null, ids: ['<a@x>', '<b@x>'] }])
+      expect(await drafts.draftReplies(account)).toEqual([{ threadId: null, ids: ['<a@x>', '<b@x>'] }])
     } finally {
       cache.close()
     }
@@ -1237,7 +1246,7 @@ describe('folders', () => {
     try {
       const draft = { uid: 1, subject: 'Re: Ports', date: new Date(Date.UTC(2026, 0, 1)).toISOString(), draft: true, seen: true, from: { address: 'me@example.com' }, to: [], parents: [], threadId: '77' }
       cache.put(account.id, '[Gmail]/Drafts', [draft])
-      expect(await mail.draftReplies(account)).toEqual([{ threadId: '77', ids: [] }])
+      expect(await drafts.draftReplies(account)).toEqual([{ threadId: '77', ids: [] }])
     } finally {
       cache.close()
     }
@@ -1248,12 +1257,12 @@ describe('folders', () => {
     const account = imapAccount()
     cache.open(mkdtempSync(join(tmpdir(), 'dispatch-mail-')))
     try {
-      await mail.folders(account)
+      await mailFolders.folders(account)
       // As Dispatch starts again: the copy is kept, what was listed in this run is not.
-      await mail.forget(account.id)
+      await mailConnections.forget(account.id)
       const listed = host.called('list').length
-      expect(await mail.folderFor(account, 'archive')).toBe('Archive')
-      expect((await mail.folderTree(account)).list.map((f) => f.path)).toContain('Archive')
+      expect(await mailFolders.folderFor(account, 'archive')).toBe('Archive')
+      expect((await mailFolders.folderTree(account)).list.map((f) => f.path)).toContain('Archive')
       expect(host.called('list')).toHaveLength(listed)
     } finally {
       cache.close()
@@ -1264,7 +1273,7 @@ describe('folders', () => {
     host = new FakeHost('imap.example.com', {
       folders: [{ path: 'INBOX' }, { path: 'Projects' }, { path: 'Projects/Pitch Night' }, { path: 'Clients', flags: ['\\Noselect'] }, { path: 'Clients/Acme' }],
     })
-    expect((await mail.folders(imapAccount())).map((f) => [f.path, f.parent])).toEqual([
+    expect((await mailFolders.folders(imapAccount())).map((f) => [f.path, f.parent])).toEqual([
       ['INBOX', null],
       ['Projects', null],
       ['Projects/Pitch Night', 'Projects'],
@@ -1273,7 +1282,7 @@ describe('folders', () => {
   })
 
   it('knows Gmail’s folders by their special use', async () => {
-    const folders = await mail.folders(gmailAccount())
+    const folders = await mailFolders.folders(gmailAccount())
     expect(folders.map((f) => [f.name, f.role])).toEqual([
       ['INBOX', 'inbox'],
       ['All Mail', 'all'],
@@ -1291,39 +1300,39 @@ describe('folders', () => {
       folders: [...GMAIL_FOLDERS.filter((f) => f.path !== '[Gmail]'), { path: '[Gmail]', flags: ['\\HasChildren'] }, { path: '[Gmail]/Wichtig', flags: ['\\HasNoChildren', '\\Important'] }],
     })
     const account = gmailAccount()
-    const folders = await mail.folders(account)
+    const folders = await mailFolders.folders(account)
     expect(folders.map((f) => f.path)).not.toContain('[Gmail]')
     expect(folders.find((f) => f.path === '[Gmail]/Wichtig').role).toBe('important')
-    await expect(mail.deleteFolder(account, '[Gmail]/Wichtig')).rejects.toThrow('stays as it is')
+    await expect(mailFolders.deleteFolder(account, '[Gmail]/Wichtig')).rejects.toThrow('stays as it is')
     expect(gmail.called('mailboxDelete')).toHaveLength(0)
   })
 
   it('finds the folder for a role, listing the folders once', async () => {
     const account = imapAccount()
-    expect(await mail.folderFor(account, 'sent')).toBe('Sent')
-    expect(await mail.folderFor(account, 'trash')).toBe('Trash')
-    expect(await mail.folderFor(account, 'snoozed')).toBeUndefined()
+    expect(await mailFolders.folderFor(account, 'sent')).toBe('Sent')
+    expect(await mailFolders.folderFor(account, 'trash')).toBe('Trash')
+    expect(await mailFolders.folderFor(account, 'snoozed')).toBeUndefined()
     expect(host.called('list')).toHaveLength(1)
   })
 
   it('makes a Snoozed folder the first time', async () => {
     const account = imapAccount()
-    expect(await mail.snoozeFolder(account)).toBe('Snoozed')
-    expect(await mail.folderFor(account, 'snoozed')).toBe('Snoozed')
-    expect(await mail.snoozeFolder(account)).toBe('Snoozed')
+    expect(await mailFolders.snoozeFolder(account)).toBe('Snoozed')
+    expect(await mailFolders.folderFor(account, 'snoozed')).toBe('Snoozed')
+    expect(await mailFolders.snoozeFolder(account)).toBe('Snoozed')
     expect(host.called('mailboxCreate')).toHaveLength(1)
   })
 
   it('names it Dispatch Snoozed where the host keeps Snoozed for itself', async () => {
     host.refuseCreate.add('Snoozed')
     const account = imapAccount()
-    expect(await mail.snoozeFolder(account)).toBe('Dispatch Snoozed')
-    expect(await mail.folderFor(account, 'snoozed')).toBe('Dispatch Snoozed')
+    expect(await mailFolders.snoozeFolder(account)).toBe('Dispatch Snoozed')
+    expect(await mailFolders.folderFor(account, 'snoozed')).toBe('Dispatch Snoozed')
   })
 
   it('says so when the host refuses both names', async () => {
     host.refuseCreate.add('Snoozed').add('Dispatch Snoozed')
-    await expect(mail.snoozeFolder(imapAccount())).rejects.toThrow('me@example.com would not let Dispatch make a Snoozed folder.')
+    await expect(mailFolders.snoozeFolder(imapAccount())).rejects.toThrow('me@example.com would not let Dispatch make a Snoozed folder.')
   })
 })
 
@@ -1331,15 +1340,15 @@ describe('whose a folder is', () => {
   const client = { namespaces: { personal: [{ prefix: '', delimiter: '/' }], other: [{ prefix: 'Shared/', delimiter: '/' }], shared: [{ prefix: 'Public/', delimiter: '/' }] } }
 
   it('is another user’s in the namespace of other users’ folders, their inbox at its top', () => {
-    expect(mail.sharedOf(client, 'Shared/team@acme.de')).toEqual({ owner: 'team@acme.de', inbox: true })
-    expect(mail.sharedOf(client, 'Shared/team@acme.de/Support/2026')).toEqual({ owner: 'team@acme.de', inbox: false })
+    expect(mailFolders.sharedOf(client, 'Shared/team@acme.de')).toEqual({ owner: 'team@acme.de', inbox: true })
+    expect(mailFolders.sharedOf(client, 'Shared/team@acme.de/Support/2026')).toEqual({ owner: 'team@acme.de', inbox: false })
   })
 
   it('is no one’s in a namespace of public folders, and the user’s own elsewhere', () => {
-    expect(mail.sharedOf(client, 'Public/Announcements')).toEqual({ owner: null, inbox: false })
-    expect(mail.sharedOf(client, 'Shared notes')).toBeNull()
-    expect(mail.sharedOf(client, 'INBOX')).toBeNull()
-    expect(mail.sharedOf({}, 'Shared/team@acme.de')).toBeNull()
+    expect(mailFolders.sharedOf(client, 'Public/Announcements')).toEqual({ owner: null, inbox: false })
+    expect(mailFolders.sharedOf(client, 'Shared notes')).toBeNull()
+    expect(mailFolders.sharedOf(client, 'INBOX')).toBeNull()
+    expect(mailFolders.sharedOf({}, 'Shared/team@acme.de')).toBeNull()
   })
 
   it('asks what the user may do in a shared folder by its name as the host has it, non-ASCII too', async () => {
@@ -1347,7 +1356,7 @@ describe('whose a folder is', () => {
     host.addFolder({ path: 'Shared/anna/Entwürfe' })
     // An IMAP4rev1 host knows the folder as Shared/anna/Entw&APw-rfe (RFC 3501's modified UTF-7).
     host.rights = { 'Shared/anna/Entw&APw-rfe': 'lrs' }
-    const folders = await mail.folders(imapAccount())
+    const folders = await mailFolders.folders(imapAccount())
     expect(folders.find((f) => f.path === 'Shared/anna/Entwürfe').rights).toBe('lrs')
   })
 })
@@ -1394,15 +1403,15 @@ describe('Outlook’s folders', () => {
   afterEach(() => vi.unstubAllGlobals())
 
   it('shows only the folders Graph lists as mail, and those with a role', async () => {
-    expect((await mail.folders(outlookAccount())).map((f) => f.path)).toEqual(['INBOX', 'Sent', 'Drafts', 'Archive', 'Junk', 'Trash', 'INBOX/Newsletters', 'Verlauf der Unterhaltung'])
+    expect((await mailFolders.folders(outlookAccount())).map((f) => f.path)).toEqual(['INBOX', 'Sent', 'Drafts', 'Archive', 'Junk', 'Trash', 'INBOX/Newsletters', 'Verlauf der Unterhaltung'])
   })
 
   it('gives Outlook’s own folders a role, which keeps them from being changed, and leaves out its Outbox', async () => {
     const account = outlookAccount()
-    const folders = await mail.folders(account)
+    const folders = await mailFolders.folders(account)
     expect(folders.find((f) => f.path === 'Verlauf der Unterhaltung').role).toBe('history')
     expect(folders.find((f) => f.path === 'INBOX/Newsletters').role).toBeNull()
-    await expect(mail.deleteFolder(account, 'Verlauf der Unterhaltung')).rejects.toThrow('stays as it is')
+    await expect(mailFolders.deleteFolder(account, 'Verlauf der Unterhaltung')).rejects.toThrow('stays as it is')
   })
 
   it('snoozes into Outlook’s Scheduled folder, where Outlook snoozes too, rather than a Snoozed folder of its own', async () => {
@@ -1410,35 +1419,35 @@ describe('Outlook’s folders', () => {
     host.addFolder({ path: 'Erneut erinnern aktiviert' })
     host.addFolder({ path: 'Snoozed' })
     graphFolders['me/mailFolders'].push({ id: 's', displayName: 'Erneut erinnern aktiviert' }, { id: 'z', displayName: 'Snoozed' })
-    const folders = await mail.folders(account)
+    const folders = await mailFolders.folders(account)
     expect(folders.filter((f) => f.role === 'snoozed').map((f) => f.path)).toEqual(['Erneut erinnern aktiviert'])
     expect(folders.find((f) => f.path === 'Snoozed').role).toBeNull()
-    expect(await mail.snoozeFolder(account)).toBe('Erneut erinnern aktiviert')
+    expect(await mailFolders.snoozeFolder(account)).toBe('Erneut erinnern aktiviert')
   })
 
   it('says why the server won’t delete a folder with folders it doesn’t show', async () => {
     const account = outlookAccount()
     host.refuseDelete = 'The mailbox has inferiors.'
-    await expect(mail.deleteFolder(account, 'INBOX/Newsletters')).rejects.toThrow('me@northwind.test’s server won’t delete INBOX/Newsletters: it holds folders the server doesn’t show.')
+    await expect(mailFolders.deleteFolder(account, 'INBOX/Newsletters')).rejects.toThrow('me@northwind.test’s server won’t delete INBOX/Newsletters: it holds folders the server doesn’t show.')
   })
 
   it('shows them all while Graph refuses, and asks again only later', async () => {
     refuse = true
     const account = outlookAccount()
-    expect(await mail.folders(account)).toHaveLength(OUTLOOK.length)
+    expect(await mailFolders.folders(account)).toHaveLength(OUTLOOK.length)
     const times = asked.mock.calls.length
-    await mail.folders(account)
+    await mailFolders.folders(account)
     expect(asked.mock.calls.length).toBe(times)
   })
 
   it('asks Graph again for a folder it hasn’t seen, as one just made', async () => {
     const account = outlookAccount()
-    await mail.folders(account)
-    await mail.folders(account)
+    await mailFolders.folders(account)
+    await mailFolders.folders(account)
     const times = asked.mock.calls.length
     host.addFolder({ path: 'Projects' })
     graphFolders['me/mailFolders'].push({ id: 'p', displayName: 'Projects' })
-    expect((await mail.folders(account)).map((f) => f.path)).toContain('Projects')
+    expect((await mailFolders.folders(account)).map((f) => f.path)).toContain('Projects')
     expect(asked.mock.calls.length).toBeGreaterThan(times)
   })
 })
@@ -1447,7 +1456,7 @@ describe('Exchange’s own folders', () => {
   const folder = (name, parent = null, role = null) => ({ path: parent ? `${parent}/${name}` : name, name, role, parent })
 
   it('are marked by Graph’s names for them, in a German mailbox as in an English one', () => {
-    const shown = mail.exchangeOwn([
+    const shown = mailFolders.exchangeOwn([
       folder('INBOX', null, 'inbox'),
       folder('Gesendete Elemente', null, 'sent'),
       folder('Gelöschte Elemente', null, 'trash'),
@@ -1477,14 +1486,14 @@ describe('Exchange’s own folders', () => {
   it('are named so where the server greets as Exchange, and left as they are on other servers', async () => {
     const folders = [{ path: 'INBOX', specialUse: '\\Inbox' }, { path: 'Gesendete Elemente', specialUse: '\\Sent' }, { path: 'Unterhaltungsverlauf' }, { path: 'Archiv' }]
     host = new FakeHost('imap.example.com', { folders, greeting: 'The Microsoft Exchange IMAP4 service is ready. [TQBOADIAUABSADAA]' })
-    expect((await mail.folders(imapAccount())).map((f) => [f.path, f.builtIn, f.role])).toEqual([
+    expect((await mailFolders.folders(imapAccount())).map((f) => [f.path, f.builtIn, f.role])).toEqual([
       ['INBOX', undefined, 'inbox'],
       ['Gesendete Elemente', 'sentitems', 'sent'],
       ['Unterhaltungsverlauf', 'conversationhistory', 'history'],
       ['Archiv', 'archive', 'archive'],
     ])
     host = new FakeHost('imap.example.com', { folders, greeting: 'Dovecot ready.' })
-    expect((await mail.folders(imapAccount())).map((f) => [f.path, f.builtIn, f.role])).toEqual([
+    expect((await mailFolders.folders(imapAccount())).map((f) => [f.path, f.builtIn, f.role])).toEqual([
       ['INBOX', undefined, 'inbox'],
       ['Gesendete Elemente', undefined, 'sent'],
       ['Unterhaltungsverlauf', undefined, null],
@@ -1493,46 +1502,46 @@ describe('Exchange’s own folders', () => {
   })
 
   it('is a Microsoft account’s mailbox whatever its server says', () => {
-    expect(mail.isExchange({ kind: 'microsoft' }, { greeting: '' })).toBe(true)
-    expect(mail.isExchange({ kind: 'password' }, { greeting: 'The Microsoft Exchange IMAP4 service is ready.' })).toBe(true)
-    expect(mail.isExchange({ kind: 'password' }, { greeting: 'Dovecot ready.' })).toBe(false)
+    expect(mailFolders.isExchange({ kind: 'microsoft' }, { greeting: '' })).toBe(true)
+    expect(mailFolders.isExchange({ kind: 'password' }, { greeting: 'The Microsoft Exchange IMAP4 service is ready.' })).toBe(true)
+    expect(mailFolders.isExchange({ kind: 'password' }, { greeting: 'Dovecot ready.' })).toBe(false)
   })
 })
 
 describe('folders of the user’s own', () => {
-  const paths = async (account) => (await mail.folders(account)).map((f) => f.path).filter((p) => !['INBOX', 'Sent', 'Drafts', 'Archive', 'Junk', 'Trash'].includes(p))
+  const paths = async (account) => (await mailFolders.folders(account)).map((f) => f.path).filter((p) => !['INBOX', 'Sent', 'Drafts', 'Archive', 'Junk', 'Trash'].includes(p))
 
   it('makes one at the top, or in another, with the server’s delimiter', async () => {
     const account = imapAccount()
-    expect(await mail.makeFolder(account, '  Clients ')).toBe('Clients')
-    expect(await mail.makeFolder(account, 'Acme', 'Clients')).toBe('Clients/Acme')
-    expect(await mail.makeFolder(account, 'Receipts', 'INBOX')).toBe('INBOX/Receipts')
+    expect(await mailFolders.makeFolder(account, '  Clients ')).toBe('Clients')
+    expect(await mailFolders.makeFolder(account, 'Acme', 'Clients')).toBe('Clients/Acme')
+    expect(await mailFolders.makeFolder(account, 'Receipts', 'INBOX')).toBe('INBOX/Receipts')
     expect(await paths(account)).toEqual(['Clients', 'Clients/Acme', 'INBOX/Receipts'])
-    expect((await mail.folders(account)).find((f) => f.path === 'Clients/Acme')).toMatchObject({ name: 'Acme', parent: 'Clients', role: null })
+    expect((await mailFolders.folders(account)).find((f) => f.path === 'Clients/Acme')).toMatchObject({ name: 'Acme', parent: 'Clients', role: null })
   })
 
   it('refuses a name that is empty, has the delimiter in it or is taken, and a folder in Sent', async () => {
     const account = imapAccount()
-    await mail.makeFolder(account, 'Clients')
-    await expect(mail.makeFolder(account, ' ')).rejects.toThrow('A folder needs a name.')
-    await expect(mail.makeFolder(account, 'a/b')).rejects.toThrow('A folder’s name can’t have “/” in it.')
-    await expect(mail.makeFolder(account, 'clients')).rejects.toThrow('There is a folder “clients” already.')
-    await expect(mail.makeFolder(account, 'Old', 'Sent')).rejects.toThrow('Folders can’t go in Sent.')
-    await expect(mail.makeFolder(account, 'Old', 'Nowhere')).rejects.toThrow('me@example.com has no folder “Nowhere”.')
+    await mailFolders.makeFolder(account, 'Clients')
+    await expect(mailFolders.makeFolder(account, ' ')).rejects.toThrow('A folder needs a name.')
+    await expect(mailFolders.makeFolder(account, 'a/b')).rejects.toThrow('A folder’s name can’t have “/” in it.')
+    await expect(mailFolders.makeFolder(account, 'clients')).rejects.toThrow('There is a folder “clients” already.')
+    await expect(mailFolders.makeFolder(account, 'Old', 'Sent')).rejects.toThrow('Folders can’t go in Sent.')
+    await expect(mailFolders.makeFolder(account, 'Old', 'Nowhere')).rejects.toThrow('me@example.com has no folder “Nowhere”.')
   })
 
   it('refuses on Gmail, before the folder shows, the names Gmail would, and makes a tab a space, as Gmail does', () => {
     const gmail = { id: 'g', kind: 'google', email: 'me@gmail.com' }
     const tree = { list: [{ path: 'Work', name: 'Work', role: null, parent: null }], delimiter: '/' }
-    expect(mail.newFolder(gmail, tree, 'Two\twords').path).toBe('Two words')
-    expect(() => mail.newFolder(gmail, tree, 'Two  words')).toThrow('Gmail takes no two spaces in a row in a label’s name.')
-    expect(() => mail.renamedFolder(gmail, tree, 'Work', { name: 'Job  2' })).toThrow('no two spaces')
-    expect(mail.newFolder(gmail, tree, 'x'.repeat(225)).path).toHaveLength(225)
-    expect(() => mail.newFolder(gmail, tree, 'x'.repeat(226))).toThrow('Gmail takes labels of up to 225 characters.')
+    expect(mailFolders.newFolder(gmail, tree, 'Two\twords').path).toBe('Two words')
+    expect(() => mailFolders.newFolder(gmail, tree, 'Two  words')).toThrow('Gmail takes no two spaces in a row in a label’s name.')
+    expect(() => mailFolders.renamedFolder(gmail, tree, 'Work', { name: 'Job  2' })).toThrow('no two spaces')
+    expect(mailFolders.newFolder(gmail, tree, 'x'.repeat(225)).path).toHaveLength(225)
+    expect(() => mailFolders.newFolder(gmail, tree, 'x'.repeat(226))).toThrow('Gmail takes labels of up to 225 characters.')
     // Nested, the label is its whole path.
-    expect(() => mail.newFolder(gmail, tree, 'x'.repeat(221), 'Work')).toThrow('up to 225 characters')
+    expect(() => mailFolders.newFolder(gmail, tree, 'x'.repeat(221), 'Work')).toThrow('up to 225 characters')
     // Other hosts take what Gmail would not.
-    expect(mail.newFolder(imapAccount(), tree, 'Two  words').path).toBe('Two  words')
+    expect(mailFolders.newFolder(imapAccount(), tree, 'Two  words').path).toBe('Two  words')
   })
 
   it('renames one with the folders in it, and the copy’s messages follow', async () => {
@@ -1540,7 +1549,7 @@ describe('folders of the user’s own', () => {
     host.addFolder({ path: 'Clients' })
     host.addFolder({ path: 'Clients/Acme' })
     host.add('Clients/Acme', { subject: 'Quote' })
-    expect(await mail.renameFolder(account, 'Clients', { name: 'Customers' })).toEqual({
+    expect(await mailFolders.renameFolder(account, 'Clients', { name: 'Customers' })).toEqual({
       path: 'Customers',
       moved: [
         { from: 'Clients', to: 'Customers' },
@@ -1555,8 +1564,8 @@ describe('folders of the user’s own', () => {
     const account = imapAccount()
     host.addFolder({ path: 'Clients' })
     host.addFolder({ path: 'Acme' })
-    expect((await mail.renameFolder(account, 'Acme', { parent: 'Clients' })).path).toBe('Clients/Acme')
-    expect((await mail.renameFolder(account, 'Clients/Acme', { parent: null, name: 'Acme Inc' })).path).toBe('Acme Inc')
+    expect((await mailFolders.renameFolder(account, 'Acme', { parent: 'Clients' })).path).toBe('Clients/Acme')
+    expect((await mailFolders.renameFolder(account, 'Clients/Acme', { parent: null, name: 'Acme Inc' })).path).toBe('Acme Inc')
     expect(await paths(account)).toEqual(['Clients', 'Acme Inc'])
   })
 
@@ -1565,10 +1574,10 @@ describe('folders of the user’s own', () => {
     host.addFolder({ path: 'Clients' })
     host.addFolder({ path: 'Clients/Acme' })
     host.addFolder({ path: 'Snoozed' })
-    await expect(mail.renameFolder(account, 'Sent', { name: 'Outbox' })).rejects.toThrow('Sent is one of the folders mail goes to by itself')
-    await expect(mail.renameFolder(account, 'INBOX', { name: 'In' })).rejects.toThrow('is one of the folders mail goes to by itself')
-    await expect(mail.renameFolder(account, 'Snoozed', { name: 'Later' })).rejects.toThrow('Snoozed is one of the folders')
-    await expect(mail.renameFolder(account, 'Clients', { parent: 'Clients/Acme' })).rejects.toThrow('A folder can’t go inside itself.')
+    await expect(mailFolders.renameFolder(account, 'Sent', { name: 'Outbox' })).rejects.toThrow('Sent is one of the folders mail goes to by itself')
+    await expect(mailFolders.renameFolder(account, 'INBOX', { name: 'In' })).rejects.toThrow('is one of the folders mail goes to by itself')
+    await expect(mailFolders.renameFolder(account, 'Snoozed', { name: 'Later' })).rejects.toThrow('Snoozed is one of the folders')
+    await expect(mailFolders.renameFolder(account, 'Clients', { parent: 'Clients/Acme' })).rejects.toThrow('A folder can’t go inside itself.')
     expect(host.called('mailboxRename')).toHaveLength(0)
   })
 
@@ -1579,21 +1588,21 @@ describe('folders of the user’s own', () => {
     host.addFolder({ path: 'Clientele' })
     host.add('Clients', [{ subject: 'One' }, { subject: 'Two' }])
     host.add('Clients/Acme', { subject: 'Three' })
-    expect(await mail.folderSize(account, 'Clients')).toEqual({ folders: 2, messages: 3 })
-    expect(await mail.deleteFolder(account, 'Clients')).toEqual(['Clients/Acme', 'Clients'])
+    expect(await mailFolders.folderSize(account, 'Clients')).toEqual({ folders: 2, messages: 3 })
+    expect(await mailFolders.deleteFolder(account, 'Clients')).toEqual(['Clients/Acme', 'Clients'])
     expect(await paths(account)).toEqual(['Clientele'])
-    await expect(mail.deleteFolder(account, 'Trash')).rejects.toThrow('Trash is one of the folders')
+    await expect(mailFolders.deleteFolder(account, 'Trash')).rejects.toThrow('Trash is one of the folders')
   })
 
   it('renames and deletes Gmail labels, nested ones too', async () => {
     const account = gmailAccount()
     gmail.addFolder({ path: 'Work' })
     gmail.addFolder({ path: 'Work/Projects' })
-    expect((await mail.renameFolder(account, 'Work', { name: 'Job' })).path).toBe('Job')
+    expect((await mailFolders.renameFolder(account, 'Work', { name: 'Job' })).path).toBe('Job')
     expect(gmail.mailboxes.has('Job/Projects')).toBe(true)
-    await expect(mail.renameFolder(account, '[Gmail]/All Mail', { name: 'Everything' })).rejects.toThrow('is one of the folders')
-    await expect(mail.makeFolder(account, 'Receipts', 'INBOX')).rejects.toThrow('Folders can’t go in the inbox here.')
-    expect(await mail.deleteFolder(account, 'Job')).toEqual(['Job/Projects', 'Job'])
+    await expect(mailFolders.renameFolder(account, '[Gmail]/All Mail', { name: 'Everything' })).rejects.toThrow('is one of the folders')
+    await expect(mailFolders.makeFolder(account, 'Receipts', 'INBOX')).rejects.toThrow('Folders can’t go in the inbox here.')
+    expect(await mailFolders.deleteFolder(account, 'Job')).toEqual(['Job/Projects', 'Job'])
   })
 })
 
@@ -1601,7 +1610,7 @@ describe('emptyFolder', () => {
   it('deletes everything in the folder for good and says how much', async () => {
     host.add('Trash', [{}, {}])
     host.add('INBOX', [{}])
-    expect(await mail.emptyFolder(imapAccount(), 'Trash')).toBe(2)
+    expect(await changes.emptyFolder(imapAccount(), 'Trash')).toBe(2)
     expect(host.messages('Trash')).toHaveLength(0)
     expect(host.messages('INBOX')).toHaveLength(1)
   })
@@ -1609,7 +1618,7 @@ describe('emptyFolder', () => {
   it('says when the host refuses', async () => {
     host.refuseExpunge = true
     host.add('Trash', [{}])
-    await expect(mail.emptyFolder(imapAccount(), 'Trash')).rejects.toThrow('The server would not delete the messages.')
+    await expect(changes.emptyFolder(imapAccount(), 'Trash')).rejects.toThrow('The server would not delete the messages.')
   })
 })
 
@@ -1628,7 +1637,7 @@ describe('summaries', () => {
       body: 'See you there.',
     })
     const account = imapAccount()
-    const [summary] = (await mail.page(account, 'INBOX')).messages
+    const [summary] = (await finding.page(account, 'INBOX')).messages
     expect(summary).toEqual({
       id: `${account.id}:INBOX:1`,
       accountId: account.id,
@@ -1658,7 +1667,7 @@ describe('summaries', () => {
 
   it('date a message by its Date header when the server’s arrival date is none ImapFlow can read, rather than failing the page', async () => {
     host.add('INBOX', [{ subject: 'Odd server', date: day(3), internalDate: '3rd of Oct, ten o’clock' }, { subject: 'Fine', date: day(4) }])
-    const { messages } = await mail.page(imapAccount(), 'INBOX')
+    const { messages } = await finding.page(imapAccount(), 'INBOX')
     expect(messages.map((m) => [m.subject, m.date])).toEqual([
       ['Odd server', day(3).toISOString()],
       ['Fine', day(4).toISOString()],
@@ -1667,19 +1676,19 @@ describe('summaries', () => {
 
   it('says whether the user has answered or forwarded a message', async () => {
     host.add('INBOX', { flags: ['\\Answered', '$Forwarded'] })
-    const [summary] = (await mail.page(imapAccount(), 'INBOX')).messages
+    const [summary] = (await finding.page(imapAccount(), 'INBOX')).messages
     expect(summary).toMatchObject({ answered: true, forwarded: true })
   })
 
   it('takes the thread ID the host gives and marks drafts', async () => {
     host.add('INBOX', { threadId: 'T1', flags: ['\\Draft'] })
-    const [summary] = (await mail.page(imapAccount(), 'INBOX')).messages
+    const [summary] = (await finding.page(imapAccount(), 'INBOX')).messages
     expect(summary).toMatchObject({ threadId: 'T1', draft: true, seen: false, starred: false, parents: [] })
   })
 
   it('lists the In-Reply-To parent when References leave it out', async () => {
     host.add('INBOX', { inReplyTo: '<parent@example.com>' })
-    const [summary] = (await mail.page(imapAccount(), 'INBOX')).messages
+    const [summary] = (await finding.page(imapAccount(), 'INBOX')).messages
     expect(summary.parents).toEqual(['<parent@example.com>'])
   })
 
@@ -1691,8 +1700,8 @@ describe('summaries', () => {
     const woke = hoursAgo(2)
     addWoken({ accountId: account.id, folder: 'INBOX', messageId: '<woke@example.com>', at: woke })
     addWoken({ accountId: 'someone else', folder: 'Archive', messageId: '<woke@example.com>', at: hoursAgo(1) })
-    expect((await mail.page(account, 'INBOX')).messages[0].woke).toBe(woke)
-    expect((await mail.page(account, 'Archive')).messages[0].woke).toBeNull()
+    expect((await finding.page(account, 'INBOX')).messages[0].woke).toBe(woke)
+    expect((await finding.page(account, 'Archive')).messages[0].woke).toBeNull()
   })
 
   it('previews HTML mail as text, without the links and images in brackets', async () => {
@@ -1701,13 +1710,13 @@ describe('summaries', () => {
       encoding: 'quoted-printable',
       body: '<p>Gr=C3=BC=C3=9Fe   aus <a href=3D"https://example.com/x">Berlin</a></p>\r\n<p><img src=3D"https://example.com/a.png" alt=3D"Bild"> und mehr</p>',
     })
-    const [summary] = (await mail.page(imapAccount(), 'INBOX')).messages
+    const [summary] = (await finding.page(imapAccount(), 'INBOX')).messages
     expect(summary.snippet).toBe('Grüße aus Berlin Bild und mehr')
   })
 
   it('previews mailto links without the address in brackets', async () => {
     host.add('INBOX', { contentType: 'text/html', body: '<p>Write to <a href="mailto:a@example.com">us</a> today</p>' })
-    const [summary] = (await mail.page(imapAccount(), 'INBOX')).messages
+    const [summary] = (await finding.page(imapAccount(), 'INBOX')).messages
     expect(summary.snippet).toBe('Write to us today')
   })
 
@@ -1716,19 +1725,19 @@ describe('summaries', () => {
       contentType: 'multipart/alternative; boundary="b"',
       body: '--b\r\nContent-Type: text/plain; charset=utf-8\r\n\r\nPlain words.\r\n--b\r\nContent-Type: text/html\r\n\r\n<p>HTML words.</p>\r\n--b--',
     })
-    const [summary] = (await mail.page(imapAccount(), 'INBOX')).messages
+    const [summary] = (await finding.page(imapAccount(), 'INBOX')).messages
     expect(summary.snippet).toBe('Plain words.')
   })
 
   it('previews plain text that holds a stray HTML tag without it', async () => {
     host.add('INBOX', { body: '<link rel=stylesheet href=https://example.com/font.css>\r\nThe Economist\r\n\r\nWrite to <jo@example.com> or 2 < 3' })
-    const [summary] = (await mail.page(imapAccount(), 'INBOX')).messages
+    const [summary] = (await finding.page(imapAccount(), 'INBOX')).messages
     expect(summary.snippet).toBe('The Economist Write to <jo@example.com> or 2 < 3')
   })
 
   it('keeps the preview to 240 characters on one line', async () => {
     host.add('INBOX', { body: `${'word '.repeat(100)}\r\n\r\n${'more '.repeat(100)}` })
-    const [summary] = (await mail.page(imapAccount(), 'INBOX')).messages
+    const [summary] = (await finding.page(imapAccount(), 'INBOX')).messages
     expect(summary.snippet).toHaveLength(240)
     expect(summary.snippet).not.toContain('\n')
   })
@@ -1736,13 +1745,13 @@ describe('summaries', () => {
   it('previews mail from hosts that leave out the blank line after the headers', async () => {
     host = new FakeHost('imap.example.com', { headersEnd: '' })
     host.add('INBOX', { encoding: 'base64', body: Buffer.from('Encoded words.').toString('base64') })
-    const [summary] = (await mail.page(imapAccount(), 'INBOX')).messages
+    const [summary] = (await finding.page(imapAccount(), 'INBOX')).messages
     expect(summary.snippet).toBe('Encoded words.')
   })
 
   it('has an empty preview for an empty body', async () => {
     host.add('INBOX', { body: '' })
-    const [summary] = (await mail.page(imapAccount(), 'INBOX')).messages
+    const [summary] = (await finding.page(imapAccount(), 'INBOX')).messages
     expect(summary.snippet).toBe('')
   })
 })
@@ -1750,7 +1759,7 @@ describe('summaries', () => {
 describe('message', () => {
   it('parses the message and marks it read', async () => {
     host.add('INBOX', { subject: 'Hello', body: 'Hi there.' })
-    const parsed = await mail.message(imapAccount(), 'INBOX', 1)
+    const parsed = await mailMessages.message(imapAccount(), 'INBOX', 1)
     expect(parsed.subject).toBe('Hello')
     expect(parsed.text.trim()).toBe('Hi there.')
     expect([...host.messages('INBOX')[0].flags]).toEqual(['\\Seen'])
@@ -1781,7 +1790,7 @@ describe('message', () => {
     it('keeps the key a file attached to mail brings for its sender', async () => {
       const lena = await pgp.generate({ name: 'Lena', address: 'lena@example.com' })
       host.add('INBOX', { source: keyMail('Lena <lena@example.com>', lena.publicKey) })
-      const parsed = await mail.message(imapAccount(), 'INBOX', 1)
+      const parsed = await mailMessages.message(imapAccount(), 'INBOX', 1)
       expect(parsed.attachments.map((a) => a.filename)).toEqual(['Key.asc'])
       expect(peopleKeys().pgp['lena@example.com']).toMatchObject({ key: lena.publicKey, from: 'attachment' })
     })
@@ -1789,7 +1798,7 @@ describe('message', () => {
     it('keeps no key for another address than the sender’s', async () => {
       const lena = await pgp.generate({ name: 'Lena', address: 'lena@example.com' })
       host.add('INBOX', { source: keyMail('Mallory <mallory@example.com>', lena.publicKey) })
-      await mail.message(imapAccount(), 'INBOX', 1)
+      await mailMessages.message(imapAccount(), 'INBOX', 1)
       expect(peopleKeys().pgp).toEqual({})
     })
 
@@ -1802,7 +1811,7 @@ describe('message', () => {
       const written = Buffer.from(`From: Lena <lena@example.com>\r\nTo: Me <me@example.com>, ben@example.com\r\nSubject: Us three\r\nMIME-Version: 1.0\r\nContent-Type: text/plain\r\n\r\nHello both.\r\n`)
       const told = [{ address: 'ben@example.com', key: ben.publicKey }, { address: 'me@example.com', key: me.publicKey }]
       host.add('INBOX', { source: await pgp.encrypt(written, [me.publicKey, ben.publicKey], undefined, told) })
-      const parsed = await mail.message(account, 'INBOX', 1)
+      const parsed = await mailMessages.message(account, 'INBOX', 1)
       expect(parsed.text.trim()).toBe('Hello both.')
       expect(peopleKeys().pgp['ben@example.com']).toMatchObject({ key: (await pgp.readPublicKey(ben.publicKey)).key, from: 'gossip' })
       // Not the account's own, which it has.
@@ -1812,7 +1821,7 @@ describe('message', () => {
 
   it('leaves a message unread when it is only fetched ahead', async () => {
     host.add('INBOX', { subject: 'Hello' })
-    const parsed = await mail.message(imapAccount(), 'INBOX', 1, { peek: true })
+    const parsed = await mailMessages.message(imapAccount(), 'INBOX', 1, { peek: true })
     expect(parsed.subject).toBe('Hello')
     expect([...host.messages('INBOX')[0].flags]).toEqual([])
     expect(host.called('messageFlagsAdd')).toHaveLength(0)
@@ -1820,41 +1829,41 @@ describe('message', () => {
 
   it('leaves a read message’s flags alone', async () => {
     host.add('INBOX', { flags: ['\\Seen'] })
-    await mail.message(imapAccount(), 'INBOX', '1')
+    await mailMessages.message(imapAccount(), 'INBOX', '1')
     expect(host.called('messageFlagsAdd')).toHaveLength(0)
   })
 
   it('says when the message is gone', async () => {
-    await expect(mail.message(imapAccount(), 'INBOX', 9)).rejects.toThrow('This message is gone; it may have been moved.')
+    await expect(mailMessages.message(imapAccount(), 'INBOX', 9)).rejects.toThrow('This message is gone; it may have been moved.')
   })
 
   it('reads the List-Unsubscribe headers without marking the message read', async () => {
     host.add('INBOX', { headers: ['List-Unsubscribe: <https://example.com/u>', 'List-Unsubscribe-Post: List-Unsubscribe=One-Click'] })
-    const headers = await mail.listHeaders(imapAccount(), 'INBOX', 1)
+    const headers = await finding.listHeaders(imapAccount(), 'INBOX', 1)
     expect(headers).toContain('List-Unsubscribe: <https://example.com/u>')
     expect(headers).toContain('List-Unsubscribe-Post: List-Unsubscribe=One-Click')
     expect(host.messages('INBOX')[0].flags.size).toBe(0)
   })
 
   it('says when the message whose headers are asked for is gone', async () => {
-    await expect(mail.listHeaders(imapAccount(), 'INBOX', 9)).rejects.toThrow('This message is gone')
+    await expect(finding.listHeaders(imapAccount(), 'INBOX', 9)).rejects.toThrow('This message is gone')
   })
 })
 
 describe('the sender’s offset from UTC', () => {
   it('is read from the Date header, as the sender’s clock gave it', () => {
-    expect(mail.zoneIn('Date: Wed, 22 Oct 2026 16:40:00 +0200\r\n')).toBe('+0200')
-    expect(mail.zoneIn('Subject: Hi\r\nDate: Wed, 22 Oct 2026 09:40:00 -0500 (CDT)\r\n')).toBe('-0500')
-    expect(mail.zoneIn('Date: Wed, 22 Oct 2026 14:40:00 GMT\r\n')).toBe('+0000')
-    expect(mail.zoneIn('Date: Wed, 22 Oct 2026 14:40:00 -0000\r\n')).toBe('')
-    expect(mail.zoneIn('Subject: No date\r\n')).toBe('')
+    expect(mailMessages.zoneIn('Date: Wed, 22 Oct 2026 16:40:00 +0200\r\n')).toBe('+0200')
+    expect(mailMessages.zoneIn('Subject: Hi\r\nDate: Wed, 22 Oct 2026 09:40:00 -0500 (CDT)\r\n')).toBe('-0500')
+    expect(mailMessages.zoneIn('Date: Wed, 22 Oct 2026 14:40:00 GMT\r\n')).toBe('+0000')
+    expect(mailMessages.zoneIn('Date: Wed, 22 Oct 2026 14:40:00 -0000\r\n')).toBe('')
+    expect(mailMessages.zoneIn('Subject: No date\r\n')).toBe('')
   })
 
   it('comes with each message kept in the copy', async () => {
     host.add('INBOX', { date: 'Wed, 30 Sep 2026 17:00:00 +0530' })
     const account = imapAccount()
-    const { uidvalidity } = await mail.arrivedSince(account, '', 0)
-    const [summary] = (await mail.arrivedSince(account, uidvalidity, 0)).messages
+    const { uidvalidity } = await finding.arrivedSince(account, '', 0)
+    const [summary] = (await finding.arrivedSince(account, uidvalidity, 0)).messages
     expect(summary).toMatchObject({ zone: '+0530', date: '2026-09-30T11:30:00.000Z' })
   })
 })
@@ -1867,7 +1876,7 @@ describe('the images HTML shows from its own parts', () => {
 
   it('are those the HTML names by cid:, by Content-ID in any case, up to the limits', () => {
     const html = '<img src="cid:logo"> <img src="cid:Photo%20One"> <img src="cid:small">'
-    const found = mail.imageParts(
+    const found = mailMessages.imageParts(
       related({ id: '<LOGO>' }, { id: '<photo one>' }, { id: '<unused>' }, { id: '<huge>', size: 600 * 1024 }, { id: '<small>', type: 'application/pdf' }, {}),
       html,
     )
@@ -1875,14 +1884,14 @@ describe('the images HTML shows from its own parts', () => {
     // Past 2 MB a message's images stop.
     const many = Array.from({ length: 6 }, (_, i) => ({ id: `<i${i}>`, size: 400 * 1024 }))
     const all = many.map((m) => `cid:${m.id.slice(1, -1)}`).join(' ')
-    expect(mail.imageParts(related(...many), all)).toHaveLength(5)
+    expect(mailMessages.imageParts(related(...many), all)).toHaveLength(5)
   })
 })
 
 describe('Show original', () => {
   it('reads 8-bit mail in an older charset as text, not as replacement characters', () => {
-    expect(mail.sourceText(Buffer.from('Subject: Grüße\r\n\r\nschön', 'utf8'))).toBe('Subject: Grüße\r\n\r\nschön')
-    expect(mail.sourceText(Buffer.from('Subject: Grüße\r\n\r\nschön', 'latin1'))).toBe('Subject: Grüße\r\n\r\nschön')
+    expect(mailMessages.sourceText(Buffer.from('Subject: Grüße\r\n\r\nschön', 'utf8'))).toBe('Subject: Grüße\r\n\r\nschön')
+    expect(mailMessages.sourceText(Buffer.from('Subject: Grüße\r\n\r\nschön', 'latin1'))).toBe('Subject: Grüße\r\n\r\nschön')
   })
 })
 
@@ -1890,14 +1899,14 @@ describe('a message as it came', () => {
   it('is read over the connection opening mail uses, rather than one of its own, and left unread', async () => {
     const account = imapAccount()
     host.add('INBOX', [{ subject: 'One' }, { subject: 'Two' }])
-    await mail.message(account, 'INBOX', 1, { peek: true })
-    expect((await mail.original(account, 'INBOX', 2)).toString()).toContain('Subject: Two')
+    await mailMessages.message(account, 'INBOX', 1, { peek: true })
+    expect((await mailMessages.original(account, 'INBOX', 2)).toString()).toContain('Subject: Two')
     expect(host.connections).toHaveLength(1)
     expect(host.messages('INBOX')[1].flags.has('\\Seen')).toBe(false)
   })
 
   it('is null for one that is gone', async () => {
     host.add('INBOX', [{ subject: 'One' }])
-    expect(await mail.original(imapAccount(), 'INBOX', 9)).toBe(null)
+    expect(await mailMessages.original(imapAccount(), 'INBOX', 9)).toBe(null)
   })
 })

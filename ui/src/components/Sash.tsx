@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type PointerEvent } from 'react'
-import { phrase, t } from '../i18n'
+import { t } from '../i18n'
+import { phrase } from '../../../server/text/i18n.ts'
 
 /** Aria labels by `label`, as whole phrases so each language can word them freely. */
 const NAMES: Record<string, string> = {

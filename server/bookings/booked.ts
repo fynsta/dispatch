@@ -1,13 +1,14 @@
 import { listAccounts, type Account } from '../accounts/accounts.ts'
 import * as calendars from '../calendar/calendars.ts'
 import { linkOf } from '../calendar/links.ts'
-import { historyOf } from '../bookings/flightChanges.ts'
-import { appointmentOf, flightOf, stayOf, tableOf, trainOf } from '../bookings/inCalendar.ts'
-import * as cache from './cache.ts'
-import { firstFound, sourceOf } from './sources.ts'
+import { historyOf } from './flightChanges.ts'
+import { appointmentOf, flightOf, stayOf, tableOf, trainOf } from './inCalendar.ts'
+import * as cache from '../mail/cache.ts'
+import { firstFound, sourceOf } from '../mail/sources.ts'
 import type { Booked, Flight, Summary } from '../api/mail.js'
 import type { Booking, CalendarEvent } from '../api/calendar.js'
 import type { TaskMail } from '../api/tasks.js'
+import * as reading from '../calendar/reading.ts'
 
 const DAY_MS = 86_400_000
 
@@ -43,7 +44,7 @@ function bookedBy(event: CalendarEvent): { kind: keyof Booked; words: string[] }
  * (`changed`). Null if no mail has it. `writtenTo` is passed on to sources' `message`.
  */
 export async function bookingOf(id: string, writtenTo: (() => Set<string>) | undefined): Promise<Booking | null> {
-  const event = calendars.event(id)
+  const event = reading.event(id)
   if (!event) return null
   // The booking in the message that matches this event.
   const bookedIn: (accountId: string, m: { folder: string; uid: number }, kind: keyof Booked) => Promise<Booked[keyof Booked][number] | undefined> = async (accountId, m, kind): Promise<Booked[keyof Booked][number] | undefined> =>

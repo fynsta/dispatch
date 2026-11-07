@@ -1,23 +1,25 @@
 import { randomUUID } from 'node:crypto'
 import { addWoken } from './woken.ts'
-import { messageIdFor } from './addresses.ts'
+import { messageIdFor } from '../text/addresses.ts'
 import { getAccount, listAccounts, type Account } from '../accounts/accounts.ts'
 import { readData, writeData } from '../files.ts'
 import * as log from '../log.ts'
-import * as mail from './mail.ts'
 import { moveFrom, onMoved } from './moving.ts'
 import * as outbox from './outbox.ts'
-import * as reach from '../reach.ts'
+import * as reach from '../net/reach.ts'
 import * as scheduler from '../scheduler.ts'
 import * as smtp from './send.ts'
 import { afterSent, failureOf, nameOf, onSent, reason, sentNotice, type Failure } from './sending.ts'
-import { t } from '../words.ts'
+import { t } from '../text/words.ts'
 import type { Draft, Sent } from '../api/compose.js'
 import type { Action, Moved } from './outbox.ts'
 import type { Loop } from '../scheduler.ts'
 import type { Broadcast } from '../events.js'
 import type { Conversation, Summary } from '../api/mail.js'
 import type { Refused } from './send.ts'
+import * as folders from './folders.ts'
+import * as changes from './changes.ts'
+import * as mailDrafts from './drafts.ts'
 
 /*
  * Deferred jobs, stored in schedule.json and run on time while Dispatch runs, or as soon as it starts again:
@@ -76,7 +78,7 @@ let emit: Broadcast = () => {}
 let deliver: ((draft: Draft) => Promise<Sent>) | null = null
 // Callers waiting for the outcome of each held message: { resolve, reject } by its ID.
 const waiting: Map<string, Waiting> = new Map()
-// Jobs left for another instance to run, e.g. the linked Dispatch server (link.ts), which takes them over.
+// Jobs left for another instance to run, e.g. the linked Dispatch server, which handedJobs.ts hands them to.
 let elsewhere: (job: Job) => boolean = (): boolean => false
 
 const changed = () => emit({ type: 'scheduled' })
@@ -151,7 +153,7 @@ export async function snooze(threads: Conversation[], at: string) {
   for (const { items, ids = [], threadId = null } of threads) {
     const account = getAccount(items[0].accountId)
     // In a mailbox others also read, moving the mail would snooze it for them too.
-    if (account.via || (await mail.isShared(account, items[0].folder))) {
+    if (account.via || (await folders.isShared(account, items[0].folder))) {
       const id = randomUUID()
       const messages = items.map((m) => ({ uid: m.uid, messageId: m.messageId ?? null }))
       update((list) => [...list.filter((j) => !(j.kind === 'snooze-here' && j.accountId === account.id && j.folder === items[0].folder && j.messages.some(matches(items)))), { id, kind: 'snooze-here', at, accountId: account.id, folder: items[0].folder, messages, ids, threadId }])
@@ -409,8 +411,8 @@ async function followUp(job: Remind) {
   const account = getAccount(job.accountId)
   const name = job.subject ? t('“{subject}”', { subject: job.subject }) : t('your message')
   try {
-    if (!(await mail.answeredBySomeone(account, job.messageId))) {
-      const back = await mail.sentToInbox(account, job.messageId)
+    if (!(await changes.answeredBySomeone(account, job.messageId))) {
+      const back = await changes.sentToInbox(account, job.messageId)
       if (back) addWoken({ accountId: account.id, folder: 'INBOX', messageId: job.messageId, at: new Date().toISOString() })
       emit({ type: 'notice', text: back ? t('No reply yet to {name}; it is back in your inbox.', { name }) : t('No reply yet to {name}.', { name }), alert: true })
       if (back) emit({ type: 'mail', accountId: account.id })
@@ -423,7 +425,7 @@ async function followUp(job: Remind) {
 }
 
 /** Puts a message that didn't go back in its account's Drafts. */
-const backInDrafts = async (account: Account, draft: Draft) => mail.saveDraft(account, await smtp.compose(account, draft, { forDrafts: true }))
+const backInDrafts = async (account: Account, draft: Draft) => mailDrafts.saveDraft(account, await smtp.compose(account, draft, { forDrafts: true }))
 
 /** What to say of a message put back in Drafts after it failed with `error`, `gone` if it may have gone nonetheless. */
 const notSent = (draft: Draft, gone: boolean, error: string) =>

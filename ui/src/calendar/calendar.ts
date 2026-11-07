@@ -2,8 +2,9 @@ import type { CSSProperties } from 'react'
 import type { Occurrence } from '../../../server/api/calendar.js'
 import { ruleOfParts, ruleParts } from '../../../server/calendar/rrule.ts'
 import { dayKey } from '../../../server/tasks/due.ts'
-import { language, listed, locale, phrase, t, tn } from '../i18n'
+import { language, listed, locale, t, tn } from '../i18n'
 import { clock, stamp } from '../times'
+import { phrase } from '../../../server/text/i18n.ts'
 
 // Date math and layout for the calendar views. Times are in the local zone; an all-day event's start and end are days
 // (YYYY-MM-DD) and its end is the day after its last (iCalendar semantics).
@@ -20,8 +21,6 @@ export function stateOf(o: Occurrence) {
   if (o.answer === 'declined') return ['declined']
   return [o.answer === 'tentative' && 'tentative', o.answer === 'needs-action' && 'unanswered', !o.busy && 'free']
 }
-
-export type { Occurrence }
 
 export type Mode = 'day' | 'week' | 'month' | 'agenda'
 
@@ -62,7 +61,6 @@ export const keyOf = (o: Occurrence) => (o.part ? `${o.id} ${o.part}` : o.id)
 export const startOfDay = (date: Date) => new Date(date.getFullYear(), date.getMonth(), date.getDate())
 export const addDays = (date: Date, days: number) => new Date(date.getFullYear(), date.getMonth(), date.getDate() + days)
 export const sameDay = (a: Date, b: Date) => a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate()
-export { dayKey }
 
 /** First day of the week in the locale: 0 for Sunday, 1 for Monday, ...; Monday when the system doesn't say. */
 export function firstDayOfWeek(locale?: string): number {

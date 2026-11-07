@@ -1,6 +1,6 @@
 import { getDomain } from 'tldts'
-import { domainOf } from './addresses.ts'
-import { first, itemsOf } from './markup.ts'
+import { domainOf } from '../text/addresses.ts'
+import { first, itemsOf } from '../text/markup.ts'
 
 /*
  * Button for the page a message points to ("View Pull Request", "Track package"). Senders declare it as a schema.org

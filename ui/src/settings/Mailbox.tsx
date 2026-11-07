@@ -1,12 +1,16 @@
 import { Pencil, Plus, Trash2, X } from 'lucide-react'
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from 'react'
-import { accountName, call, type Account, type Audience, type AutoReply, type Filter, type FilterThen, type FilterWhen, type Filters, type Folder, type SavedSearch } from '../api'
+import { accountName, call } from '../api'
 import { AllowAccess } from './Access'
 import { Dialog } from '../components/Dialog'
 import { folderName } from '../mail/folders'
-import { phrase, t } from '../i18n'
+import { t } from '../i18n'
 import { titled } from '../keys'
 import { whenOf } from '../mail/searches'
+import type { Account } from '../../../server/api/accounts.js'
+import type { Audience, AutoReply, Filter, FilterThen, FilterWhen, Filters, Folder } from '../../../server/api/mail.js'
+import type { SavedSearch } from '../../../server/api/settings.js'
+import { phrase } from '../../../server/text/i18n.ts'
 
 /*
  * Settings stored with the mailbox itself (see server/mail/mailbox.ts): the auto-reply and the filters that sort new

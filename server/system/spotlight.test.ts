@@ -2,9 +2,9 @@ import { existsSync, mkdtempSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { listAccounts, removeAccount, saveAccount } from './accounts/accounts.ts'
-import { updateSettings } from './settings.ts'
-import * as cache from './mail/cache.ts'
+import { listAccounts, removeAccount, saveAccount } from '../accounts/accounts.ts'
+import { updateSettings } from '../settings.ts'
+import * as cache from '../mail/cache.ts'
 import * as spotlight from './spotlight.ts'
 
 // The stand-in for dispatch-spotlight keeps what it is given in a file of the test's own.
@@ -34,7 +34,7 @@ const record = ({ uid = ++made, subject = 'Hello', date = ago(1), ...rest } = {}
 let account
 beforeEach(() => {
   const dir = mkdtempSync(join(tmpdir(), 'dispatch-spotlight-'))
-  process.env.DISPATCH_SPOTLIGHT_HELPER = join(import.meta.dirname, '..', 'test', 'fake-spotlight.ts')
+  process.env.DISPATCH_SPOTLIGHT_HELPER = join(import.meta.dirname, '..', '..', 'test', 'fake-spotlight.ts')
   process.env.DISPATCH_FAKE_SPOTLIGHT = join(dir, 'spotlight.json')
   cache.open(join(dir, 'cache'))
   saveAccount({ kind: 'password', name: 'Me', email: 'me@example.com', username: 'me@example.com', imap: { host: 'imap.example.com', port: 993 }, smtp: { host: 'smtp.example.com', port: 465 } })

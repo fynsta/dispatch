@@ -5,16 +5,20 @@ import { onForget, onSignedInAgain } from '../forget.ts'
 import { logOut } from './imap.ts'
 import { providerOf } from './providers.ts'
 import * as log from '../log.ts'
-import * as mail from './mail.ts'
 import * as outbox from './outbox.ts'
 import * as scheduler from '../scheduler.ts'
 import { during } from '../stalls.ts'
-import { t } from '../words.ts'
-import { wokenElsewhere } from './woken.ts'
+import { t } from '../text/words.ts'
+import { wokenElsewhere } from './watch.ts'
 import type { FetchMessageObject as Fetched, FetchQueryObject as Query, MailboxObject, SearchObject, StatusObject, ImapFlow } from 'imapflow'
-import { headOf } from './mime.ts'
+import { headOf } from '../text/mime.ts'
 import type { FolderState as State } from './cache.ts'
 import type { Loop } from '../scheduler.ts'
+import * as cacheGmail from './cacheGmail.ts'
+import * as finding from './finding.ts'
+import * as mailFolders from './folders.ts'
+import * as imap from './imap.ts'
+import * as mailMessages from './messages.ts'
 
 /*
  * Keeps the local mail cache (cache.ts) in sync with the servers, one folder at a time per account, over a dedicated
@@ -70,7 +74,7 @@ type Found = { gone: number[]; missing: number[]; flags: number; allFlags?: bool
 // A message the server fails on with SUMMARY (Gmail does this for some: "BYE System Error") is retried with less:
 // first without the start of its text, then without the header fields and structure too.
 const without = (query: Query, ...keys: string[]): Query => Object.fromEntries(Object.entries(query).filter(([key]) => !keys.includes(key)))
-const less = () => [without(mail.SUMMARY, 'bodyParts'), without(mail.SUMMARY, 'bodyParts', 'headers', 'bodyStructure')]
+const less = () => [without(finding.SUMMARY, 'bodyParts'), without(finding.SUMMARY, 'bodyParts', 'headers', 'bodyStructure')]
 
 // After a server hangs up on a fetch, wait before reconnecting, longer each time: after a few in a row Gmail refuses all
 // sign-ins for a while ("Temporary system problem"). After HANG_UPS in one folder sync the rest waits for the next sync,
@@ -116,7 +120,7 @@ onSignedInAgain(stop)
 export async function everything(account: Account) {
   if (!onChange) return
   try {
-    const list = (await mail.folders(account)).filter((f) => providerOf(account).syncs(f.role))
+    const list = (await mailFolders.folders(account)).filter((f) => providerOf(account).syncs(f.role))
     const rank = (f: { role: string | null }) => (FIRST_ROLES.includes(f.role as string) ? FIRST_ROLES.indexOf(f.role as string) : FIRST_ROLES.length)
     await Promise.all(list.toSorted((a, b) => rank(a) - rank(b)).map((f) => soon(account, f.path)))
   } catch (error) {
@@ -286,14 +290,14 @@ async function eachKept<F, V>(account: Account, syncer: Syncer, path: string, ui
 }
 
 /** Fetches with `query` and returns the results keyed by UID. */
-const byUid = (query: Query): Fetch<Fetched> => async (client, uids) => new Map((await client.fetchAll(mail.pack(uids), query, { uid: true })).map((m) => [m.uid, m]))
+const byUid = (query: Query): Fetch<Fetched> => async (client, uids) => new Map((await client.fetchAll(imap.pack(uids), query, { uid: true })).map((m) => [m.uid, m]))
 
 /**
  * Fetches the headers of new messages (SUMMARY), with fewer fields for messages the server fails on, passing each part to
  * `keep` as it arrives; a message that still fails is skipped in this and later syncs until Dispatch restarts.
  */
 async function headersOf(account: Account, syncer: Syncer, path: string, uids: number[], keep: (fetched: Map<number, Fetched>) => unknown) {
-  const failed = await tolerant(account, syncer, path, uids, byUid(mail.SUMMARY), keep)
+  const failed = await tolerant(account, syncer, path, uids, byUid(finding.SUMMARY), keep)
   for (const uid of failed) {
     let got = false
     for (const [i, query] of less().entries()) {
@@ -321,7 +325,7 @@ async function connection(account: Account, syncer: Syncer) {
   const open = await syncer.client?.catch(() => null)
   if (open?.usable) return open
   // With QRESYNC, selecting a folder reports what changed since the last sync.
-  const connecting = mail.connection(account, { qresync: true })
+  const connecting = imap.connection(account, { qresync: true })
   syncer.client = connecting
   const client = await connecting
   // A released connection is closed later, after the next may have opened; it still needs to log out.
@@ -384,7 +388,7 @@ async function sync(account: Account, syncer: Syncer, path: string) {
   const { gone, flags } = found
   const wanted = found.missing.filter((uid) => !syncer.skipped.has(`${path} ${uid}`))
   const keep = async (fetched: Map<number, Fetched>) => {
-    const summarised = await mail.summaries(account, path, [...fetched.values()], { full: true })
+    const summarised = await mailMessages.summaries(account, path, [...fetched.values()], { full: true })
     cache.put(account.id, path, summarised)
     if (path === 'INBOX') wokenElsewhere(account.id, summarised.map((m) => m.messageId))
     // An interrupted first sync resumes from here next time.
@@ -459,9 +463,9 @@ async function resynced(account: Account, client: ImapFlow, path: string, state:
   const there = [...known].filter((uid) => uid > 0).length
   if (there - gone.length + missing.length !== box.exists) return null
   cache.remove(account.id, path, gone)
-  const inDrafts = mail.isDrafts(account.id, path)
+  const inDrafts = mailMessages.isDrafts(account.id, path)
   const changed = new Set(touched.untouched([...flagged.keys()]))
-  const flags = cache.putFlags(account.id, path, new Map([...flagged].filter(([uid]) => changed.has(uid)).map(([uid, list]) => [uid, mail.flagsOf({ flags: list }, inDrafts)])))
+  const flags = cache.putFlags(account.id, path, new Map([...flagged].filter(([uid]) => changed.has(uid)).map(([uid, list]) => [uid, mailMessages.flagsOf({ flags: list }, inDrafts)])))
   return { gone, missing, flags, state, qresync: true }
 }
 
@@ -511,14 +515,14 @@ async function changedFlags(account: Account, client: ImapFlow, path: string, st
   } else if ((all = allFlagsDue(state))) {
     fetched = await client.fetchAll('1:*', query)
   } else {
-    fetched = await client.fetchAll(mail.pack(uids.toSorted((a, b) => b - a).slice(0, FLAGS)), query, { uid: true })
+    fetched = await client.fetchAll(imap.pack(uids.toSorted((a, b) => b - a).slice(0, FLAGS)), query, { uid: true })
   }
   live()
   const changed = new Set(touched.untouched(fetched.map((m) => m.uid)))
   fetched = fetched.filter((m) => changed.has(m.uid))
-  const inDrafts = mail.isDrafts(account.id, path)
-  const flags = cache.putFlags(account.id, path, new Map(fetched.filter((m) => m.flags).map((m) => [m.uid, mail.flagsOf(m, inDrafts)])))
-  return { flags: flags + cache.putLabels(account.id, path, new Map(fetched.flatMap((m): [number, string[]][] => (m.labels ? [[m.uid, mail.ownLabels(m.labels)]] : [])))), all }
+  const inDrafts = mailMessages.isDrafts(account.id, path)
+  const flags = cache.putFlags(account.id, path, new Map(fetched.filter((m) => m.flags).map((m) => [m.uid, mailMessages.flagsOf(m, inDrafts)])))
+  return { flags: flags + cache.putLabels(account.id, path, new Map(fetched.flatMap((m): [number, string[]][] => (m.labels ? [[m.uid, mailMessages.ownLabels(m.labels)]] : [])))), all }
 }
 
 /** Fetches the HTML of the newest messages that lack stored HTML, up to HTMLS; returns how many. */
@@ -528,7 +532,7 @@ async function recentHtml(account: Account, syncer: Syncer, path: string) {
   while (done < HTMLS) {
     const uids = cache.wantingHtml(account.id, path, since, Math.min(100, HTMLS - done))
     if (!uids.length) break
-    await eachKept(account, syncer, path, uids, mail.htmlOf, (html) => html, '', (html) => cache.putHtml(account.id, path, html))
+    await eachKept(account, syncer, path, uids, mailMessages.htmlOf, (html) => html, '', (html) => cache.putHtml(account.id, path, html))
     done += uids.length
   }
   return done
@@ -545,7 +549,7 @@ async function recentImages(account: Account, syncer: Syncer, path: string) {
     const wanting = cache.wantingImages(account.id, path, since, Math.min(50, IMAGES - done))
     if (!wanting.length) break
     const of = new Map(wanting.map((w) => [w.uid, w]))
-    const fetch = (client: ImapFlow, uids: number[]) => mail.imagesOf(client, uids.map((uid) => of.get(uid)!))
+    const fetch = (client: ImapFlow, uids: number[]) => mailMessages.imagesOf(client, uids.map((uid) => of.get(uid)!))
     await eachKept(account, syncer, path, [...of.keys()], fetch, (images) => images, [], (images) => cache.putImages(account.id, path, images))
     done += wanting.length
   }
@@ -564,8 +568,8 @@ async function recentSources(account: Account, syncer: Syncer, path: string) {
   while (since && done < SOURCES && cache.sourceBytes() < SOURCES_TOTAL) {
     const uids = cache.wantingSources(account.id, path, since, Math.min(50, SOURCES - done))
     if (!uids.length) break
-    const whole = async (m: Parameters<typeof mail.piecesOf>[0]) => ({ source: m.source, ...(await mail.piecesOf(m)) })
-    await eachKept(account, syncer, path, uids, mail.sourcesOf, whole, null, (kept) => {
+    const whole = async (m: Parameters<typeof mailMessages.piecesOf>[0]) => ({ source: m.source, ...(await mailMessages.piecesOf(m)) })
+    await eachKept(account, syncer, path, uids, mailMessages.sourcesOf, whole, null, (kept) => {
       cache.putSources(account.id, path, new Map([...kept].map(([uid, m]) => [uid, m?.source ?? null])))
       const of = <P extends 'body' | 'headers' | 'html' | 'images' | 'files'>(piece: P) => new Map([...kept].flatMap(([uid, m]): [number, NonNullable<typeof m>[P]][] => (m ? [[uid, m[piece]]] : [])))
       cache.putBodies(account.id, path, of('body'))
@@ -586,8 +590,8 @@ async function recentBodies(account: Account, syncer: Syncer, path: string) {
   while (done < BODIES) {
     const uids = cache.wantingBodies(account.id, path, since, Math.min(100, BODIES - done))
     if (!uids.length) break
-    const read = async (m: Fetched) => ({ body: (await mail.bodyText(m)).slice(0, mail.BODY_MOST), headers: headOf(m.headers?.toString() ?? '') })
-    await eachKept(account, syncer, path, uids, byUid(mail.BODY), read, { body: '', headers: '' }, (kept) => {
+    const read = async (m: Fetched) => ({ body: (await mailMessages.bodyText(m)).slice(0, mailMessages.BODY_MOST), headers: headOf(m.headers?.toString() ?? '') })
+    await eachKept(account, syncer, path, uids, byUid(finding.BODY), read, { body: '', headers: '' }, (kept) => {
       cache.putBodies(account.id, path, new Map([...kept].map(([uid, m]) => [uid, m.body])))
       cache.putHeaders(account.id, path, new Map([...kept].map(([uid, m]) => [uid, m.headers])))
     })
@@ -606,7 +610,7 @@ async function senderZones(account: Account, syncer: Syncer, path: string) {
   while (done < ZONES) {
     const uids = cache.wantingZones(account.id, path, since, Math.min(1000, ZONES - done))
     if (!uids.length) break
-    const date = (m: Fetched) => mail.zoneIn(m.headers?.toString() ?? '')
+    const date = (m: Fetched) => mailMessages.zoneIn(m.headers?.toString() ?? '')
     await eachKept(account, syncer, path, uids, byUid({ uid: true, headers: ['date'] }), date, '', (zones) => cache.putZones(account.id, path, zones))
     done += uids.length
   }
@@ -622,7 +626,7 @@ async function meetingMail(account: Account, syncer: Syncer, path: string) {
   while (done < MEETINGS) {
     const uids = cache.wantingMeetings(account.id, path, Math.min(1000, MEETINGS - done))
     if (!uids.length) break
-    await eachKept(account, syncer, path, uids, byUid({ uid: true, bodyStructure: true, headers: ['content-class'] }), mail.aboutMeeting, false, (meetings) => cache.putMeetings(account.id, path, meetings))
+    await eachKept(account, syncer, path, uids, byUid({ uid: true, bodyStructure: true, headers: ['content-class'] }), mailMessages.aboutMeeting, false, (meetings) => cache.putMeetings(account.id, path, meetings))
     done += uids.length
   }
   return done
@@ -634,8 +638,8 @@ async function meetingMail(account: Account, syncer: Syncer, path: string) {
  */
 async function emailIds(account: Account, syncer: Syncer, path: string) {
   let done = 0
-  for (let uids: number[]; (uids =cache.wantingEmailIds(account.id, path, 5000)).length; done += uids.length) {
-    await eachKept(account, syncer, path, uids, byUid({ uid: true, emailId: true }), (m) => m.emailId ?? '', '', (ids) => cache.putEmailIds(account.id, path, ids))
+  for (let uids: number[]; (uids =cacheGmail.wantingEmailIds(account.id, path, 5000)).length; done += uids.length) {
+    await eachKept(account, syncer, path, uids, byUid({ uid: true, emailId: true }), (m) => m.emailId ?? '', '', (ids) => cacheGmail.putEmailIds(account.id, path, ids))
   }
   return done
 }
@@ -646,7 +650,7 @@ async function attachedFiles(account: Account, syncer: Syncer, path: string) {
   while (done < FILES) {
     const uids = cache.wantingFiles(account.id, path, Math.min(100, FILES - done))
     if (!uids.length) break
-    const names = (m: Fetched) => mail.filesIn(m.bodyStructure)
+    const names = (m: Fetched) => mailMessages.filesIn(m.bodyStructure)
     await eachKept(account, syncer, path, uids, byUid({ uid: true, bodyStructure: true }), names, [], (files) => cache.putFiles(account.id, path, files))
     done += uids.length
   }

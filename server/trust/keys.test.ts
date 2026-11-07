@@ -8,7 +8,7 @@ import { generate } from './pgp.ts'
 import { readIdentity } from './smime.ts'
 
 // The names of the tests' addresses (example.test) lead nowhere in DNS, so the tests answer them from a stand-in for fetch; an address by number is still judged as it is.
-vi.mock('../public-only.ts', async (original) => {
+vi.mock('../net/public-only.ts', async (original) => {
   const { pointsInside } = await original()
   return { fetchPublic: async (url, init) => (pointsInside(url) ? Promise.reject(Object.assign(new Error(), { code: 'PRIVATE' })) : fetch(url, init)) }
 })

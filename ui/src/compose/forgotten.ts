@@ -1,4 +1,4 @@
-import { languagesOf, wordsFor } from '../../../server/languages.ts'
+import { languagesOf, wordsFor } from '../../../server/text/languages.ts'
 import { forwardedStart } from '../../../server/mail/quoting.ts'
 
 /**

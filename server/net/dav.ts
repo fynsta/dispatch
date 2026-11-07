@@ -1,11 +1,11 @@
 import { XMLParser } from 'fast-xml-parser'
 import { getDomain } from 'tldts'
-import { t } from './words.ts'
+import { t } from '../text/words.ts'
 import { hostOf } from './hosts.ts'
 import { AGENT } from './http.ts'
 import { notReached } from './reach.ts'
-import { refusal } from './refusal.ts'
-import { escapeHtml as escape } from './mail/markdown.ts'
+import { refusal } from '../refusal.ts'
+import { escapeHtml as escape } from '../text/escape.ts'
 
 /*
  * WebDAV client shared by CalDAV (caldav.js) and CardDAV (carddav.js): authenticated requests (basic auth) and
@@ -149,7 +149,6 @@ export const textOf = (value: any): string => String((value && typeof value === 
 export const xml = (body: string) => `<?xml version="1.0" encoding="utf-8"?>\n${body}`
 export const hrefOf = (value: any): string | null => (typeof value === 'object' ? [value?.href].flat()[0] : value) ?? null
 export const absolute = (href: string, base: string | URL) => new URL(href, base).href
-export { escape }
 /** The privilege names in a response's current-user-privilege-set. */
 export const privilegesOf = (props: Props): string[] => (props['current-user-privilege-set']?.privilege ?? []).flatMap((p: unknown) => Object.keys(Object(p)))
 /** Whether a collection is writable; true when the server lists no privileges. */

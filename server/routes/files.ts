@@ -4,14 +4,16 @@ import { basename } from 'node:path'
 import { getAccount, listAccounts } from '../accounts/accounts.ts'
 import * as log from '../log.ts'
 import { backup } from '../mail/backup.ts'
-import * as mail from '../mail/mail.ts'
 import { lookOf } from '../mail/filekinds.ts'
 import { fileName, mboxEntry, messagesIn } from '../mail/mailfiles.ts'
 import { saveFiles } from '../mail/save-files.ts'
 import { listedFiles, readMessage } from '../mail/reading.ts'
-import { language, t } from '../words.ts'
+import { language, t } from '../text/words.ts'
 import { attachmentAt, inert, linesOf, misfit, needsApp, type Context } from './shared.ts'
 import type { App, MessageAt } from '../api/files.js'
+import * as mailMessages from '../mail/messages.ts'
+import * as changes from '../mail/changes.ts'
+import * as mailFolders from '../mail/folders.ts'
 
 /** The page to print or save as PDF, as the window's print.ts made it, with the addresses it may load from the web. */
 const page = (body: { html?: unknown; allowed?: unknown }): [html: string, allowed: string[]] => [String(body.html ?? ''), (Array.isArray(body.allowed) ? body.allowed : []).map(String)]
@@ -28,7 +30,7 @@ export function filesRoutes(app: App, { broadcast, desktop, handed }: Context) {
   // The raw message, for "Show original".
   app.get('/api/source', async (req, res) => {
     const { account, folder, uid } = req.query
-    res.json({ source: await mail.source(getAccount(account), folder, uid) })
+    res.json({ source: await mailMessages.source(getAccount(account), folder, uid) })
   })
 
   // A message as an .eml file named after its subject, to keep or open in another app.
@@ -36,7 +38,7 @@ export function filesRoutes(app: App, { broadcast, desktop, handed }: Context) {
     const chosen = req.query.selection && taken(req.query.selection)?.[0]
     if (req.query.selection && !chosen) return res.status(404).json({ error: t('Those messages are no longer to be had. Save them again.') })
     const { account, folder, uid } = chosen ? { account: chosen.accountId, folder: chosen.folder, uid: chosen.uid } : (req.query as MessageAt)
-    const source = await mail.original(getAccount(account), folder, Number(uid))
+    const source = await mailMessages.original(getAccount(account), folder, Number(uid))
     if (!source) return res.status(404).json({ error: t('This message is gone; it may have been moved.') })
     // Parse only the headers for the subject; it may be encoded or in another charset.
     const end = source.indexOf('\r\n\r\n')
@@ -69,7 +71,7 @@ export function filesRoutes(app: App, { broadcast, desktop, handed }: Context) {
       for (const [key, group] of groups) {
         const [accountId, folder] = JSON.parse(key)
         const uids = group.some((item) => item.uid === undefined) ? undefined : group.map((item) => Number(item.uid))
-        for await (const message of mail.sources(getAccount(accountId), folder, uids)) {
+        for await (const message of mailMessages.sources(getAccount(accountId), folder, uids)) {
           if (!message.source) continue
           if (!res.write(mboxEntry(message.source, message.internalDate, message.flags))) await once((res as any), 'drain')
           if (res.destroyed) return
@@ -90,7 +92,7 @@ export function filesRoutes(app: App, { broadcast, desktop, handed }: Context) {
     const { account: accountId, folder, name } = req.query
     const account = getAccount(accountId)
     try {
-      const counts = await mail.importInto(account, folder, messagesIn(req as unknown as AsyncIterable<Uint8Array>), {
+      const counts = await changes.importInto(account, folder, messagesIn(req as unknown as AsyncIterable<Uint8Array>), {
         name,
         onProgress: (imported) => imported % 250 === 0 && broadcast({ type: 'notice', text: t('Importing… {n} messages so far', { n: imported.toLocaleString(language()) }) }),
       })
@@ -128,7 +130,7 @@ export function filesRoutes(app: App, { broadcast, desktop, handed }: Context) {
         accounts,
         format,
         include,
-        reading: { folders: mail.folders, sources: (account, path, options) => mail.sources(account, path, undefined, options) },
+        reading: { folders: mailFolders.folders, sources: (account, path, options) => mailMessages.sources(account, path, undefined, options) },
         signal: stop.signal,
         onFolder: (account, path) => say({ folder: path, account: account.label || account.email }),
         onMessages: (messages) => messages % 25 === 0 && say({ messages }),

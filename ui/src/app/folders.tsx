@@ -1,5 +1,5 @@
 import type { RefObject } from 'react'
-import { accountName, call, FOLDER_COLORS, mboxUrl, type Account, type Folder, type FolderSize } from '../api'
+import { accountName, call, FOLDER_COLORS, mboxUrl } from '../api'
 import { refusal } from '../../../server/mail/foldernames.ts'
 import { Confirm } from '../components/Confirm'
 import { folderName, mayIn } from '../mail/folders'
@@ -9,6 +9,8 @@ import { named, type Command } from '../components/Palette'
 import type { View } from '../mail/Sidebar'
 import type { Data } from './data'
 import { KIND_NAMES, type Shared, type Trash } from './shared'
+import type { Account } from '../../../server/api/accounts.js'
+import type { Folder, FolderSize } from '../../../server/api/mail.js'
 
 /** Asks for a folder name in the palette; ↵ takes the typed text. When `refused` returns a reason (see folderRefuses) it is shown instead and ↵ does nothing. */
 export function askFolderName(

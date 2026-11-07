@@ -1,5 +1,5 @@
 // The folders feeds are grouped in, made in the sidebar or brought by OPML.
-import { t } from '../words.ts'
+import { t } from '../text/words.ts'
 import { data, feedOf, inTransaction } from './store.ts'
 
 // Paths of the folders that span every feed, and the prefix of a feed folder's path.

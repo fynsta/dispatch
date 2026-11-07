@@ -1,12 +1,15 @@
-import { call, FEEDS, type Feed, type Folder, type Settings } from '../api'
+import { call, FEEDS } from '../api'
 import type { Bodies } from '../mail/bodies'
 import { t, tn } from '../i18n'
 import { named, type Command } from '../components/Palette'
 import { feedName } from '../mail/FeedsSidebar'
-import { foldKey } from '../mail/folders'
 import type { View } from '../mail/Sidebar'
 import { askFolderName } from './folders'
 import type { Shared } from './shared'
+import type { Feed } from '../../../server/api/feeds.js'
+import type { Folder } from '../../../server/api/mail.js'
+import type { Settings } from '../../../server/api/settings.js'
+import { foldKey } from '../../../server/mail/foldernames.ts'
 
 /**
  * Feed actions: the sidebar's context menu for feeds and feed folders, mark all read, follow/unfollow, and turning

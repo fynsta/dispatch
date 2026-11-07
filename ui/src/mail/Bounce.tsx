@@ -1,10 +1,12 @@
 import { MailX } from 'lucide-react'
 import { useState } from 'react'
-import { call, type Bounce } from '../api'
+import { call } from '../api'
 import { useCalled } from '../useCalled'
-import { phrase, t, tn } from '../i18n'
+import { t, tn } from '../i18n'
 import { when } from '../calendar/meetingTimes'
 import { Note } from '../components/Note'
+import type { Bounce } from '../../../server/api/mail.js'
+import { phrase } from '../../../server/text/i18n.ts'
 
 // Delivery failure reasons, keyed by the codes bounce.ts derives from the report.
 const WHY: Record<string, string> = {

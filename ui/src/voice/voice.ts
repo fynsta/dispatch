@@ -1,7 +1,8 @@
-import { apiBytes, apiLines, call, type Heard, type VoiceDownload, type VoiceEngine, type VoiceLanguage, type VoiceSession } from '../api'
+import { apiBytes, apiLines, call } from '../api'
 import { t } from '../i18n'
 // A file of its own, never inlined as a data: address, which the page's script-src 'self' would refuse.
 import worklet from './pcm-worklet.js?url&no-inline'
+import type { Heard, VoiceDownload, VoiceEngine, VoiceLanguage, VoiceSession } from '../../../server/api/voice.js'
 
 /*
  * Dictation audio: captures the microphone in the page on every system as 16 kHz PCM, posts it to the local server

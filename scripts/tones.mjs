@@ -4,7 +4,7 @@
 
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { TONES } from '../server/tones.ts'
+import { TONES } from '../server/system/tones.ts'
 
 const RATE = 44_100
 

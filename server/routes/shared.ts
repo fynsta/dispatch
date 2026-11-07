@@ -4,13 +4,13 @@ import { pgpInfo, smimeInfo } from '../trust/own-keys.ts'
 import { restOf, sourceOf } from '../mail/sources.ts'
 import { attachmentName, readMessage } from '../mail/reading.ts'
 import { refusal } from '../refusal.ts'
-import { t } from '../words.ts'
+import { t } from '../text/words.ts'
 import type { MailAccount } from '../mail/imap.ts'
 import type { Conversation } from '../api/mail.js'
 import type { SavedSearch } from '../api/settings.js'
-import type { Broadcast, ServerEvent, Tell } from '../events.js'
+import type { Broadcast, Tell } from '../events.js'
 import type { Abilities, Unread } from '../api/desktop.js'
-import type { Named } from '../notified.ts'
+import type { Named } from '../system/notified.ts'
 import type { Res } from '../api/routes.js'
 
 /** What index.ts passes to each area's routes; what reaches the windows is checked against events.d.ts and server/api/. */
@@ -28,7 +28,6 @@ export type Context = {
   fetchFeeds: () => unknown
   fetchReputation: () => unknown
   fetchTasks: () => unknown
-  held: ServerEvent[]
   host: string
   listening: () => number | undefined
   openExternal?: (url: string) => unknown

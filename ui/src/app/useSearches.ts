@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import { accountName, call, CONTACTS, FEEDS, type Cursor, type Page, type SavedSearch, type Summary } from '../api'
+import { accountName, call, CONTACTS, FEEDS } from '../api'
 import { folderName, roleName } from '../mail/folders'
 import { t } from '../i18n'
 import { named, type Command } from '../components/Palette'
@@ -10,6 +10,8 @@ import { useData } from './data'
 import { useList } from './listing'
 import { useScreen } from './screen'
 import { useView } from './view'
+import type { Cursor, Page, Summary } from '../../../server/api/mail.js'
+import type { SavedSearch } from '../../../server/api/settings.js'
 
 /**
  * Saved searches, stored in settings and listed under Searches in the sidebar and in ⌘K. A search that splits an inbox

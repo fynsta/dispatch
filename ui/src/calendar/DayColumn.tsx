@@ -1,9 +1,10 @@
 import { Fragment, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
-import { addDays, eventStyle, HOUR, keyOf, layoutDay, minuteOn, minutesOfDay, msOf, sameDay, startOfDay, stateOf, whenOf, type Occurrence } from './calendar'
+import { addDays, eventStyle, HOUR, keyOf, layoutDay, minuteOn, minutesOfDay, msOf, sameDay, startOfDay, stateOf, whenOf } from './calendar'
 import type { Pending } from './eventDrafts'
 import { EventName } from './EventName'
 import { t } from '../i18n'
 import { clock } from '../times'
+import type { Occurrence } from '../../../server/api/calendar.js'
 
 // Dragging snaps to this many minutes.
 export const SNAP = 15

@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react'
-import { call, type BookingLink, type BookingState } from '../api'
+import { call } from '../api'
 import { locale, t } from '../i18n'
 import { named, type Command } from '../components/Palette'
 import { useData } from './data'
 import { useScreen } from './screen'
+import type { BookingLink, BookingState } from '../../../server/api/link.js'
 
 /**
  * Booking state and commands; nothing shows until Dispatch has a server people book through (see AVAILABILITY.md).

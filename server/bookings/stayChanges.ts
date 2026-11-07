@@ -1,6 +1,6 @@
 import { keepStays, staysBesides, unreadStays } from '../mail/cacheBookings.ts'
 import type { Besides } from '../mail/cacheBookings.ts'
-import { domainOf } from '../mail/addresses.ts'
+import { domainOf } from '../text/addresses.ts'
 import { related } from '../trust/domains.ts'
 import { sameName } from './bookings.ts'
 import { staysIn } from './hotels.ts'

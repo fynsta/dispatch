@@ -1,14 +1,16 @@
-import { listAccounts, type Account } from '../accounts/accounts.ts'
-import { settings } from '../settings.ts'
-import * as identities from '../accounts/identities.ts'
-import { perAccount } from '../accounts/peraccount.ts'
-import * as feeds from '../feeds/feeds.ts'
-import { badgeOf } from '../notifications.ts'
-import * as cache from './cache.ts'
-import * as mail from './mail.ts'
-import { feedsOn } from './sources.ts'
-import { inboxOf, noisyOf, splitsOf } from './splits.ts'
-import type { Unread } from '../api/desktop.js'
+import { listAccounts, type Account } from './accounts/accounts.ts'
+import { settings } from './settings.ts'
+import * as identities from './accounts/identities.ts'
+import { perAccount } from './accounts/peraccount.ts'
+import { badgeOf } from './system/notifications.ts'
+import * as cache from './mail/cache.ts'
+import { feedsOn } from './feeds/source.ts'
+import { inboxOf, noisyOf, splitsOf } from './mail/splits.ts'
+import type { Unread } from './api/desktop.js'
+import * as reading from './feeds/reading.ts'
+import * as cachePages from './mail/cachePages.ts'
+import * as changes from './mail/changes.ts'
+import * as mailDrafts from './mail/drafts.ts'
 
 /** Shared mailboxes excluded from notifications; they are also excluded from the Dock and menu bar counts. */
 export const quietAccounts = (): Account[] => listAccounts().filter((a: Account) => a.via && settings().notifications?.left?.includes(a.id))
@@ -18,7 +20,7 @@ const sharedUnseen = (account: Account) =>
   Object.fromEntries(
     (cache.folderList(account.id) ?? [])
       .filter((f) => f.shared)
-      .map((f) => [f.path, cache.unseen(account.id, f.path)] as const)
+      .map((f) => [f.path, cachePages.unseen(account.id, f.path)] as const)
       .filter(([, n]) => n > 0),
   )
 
@@ -31,23 +33,23 @@ export async function unreadCounts({ withSplitMail, onBadge, withdrawRead }: { w
   const searches = await withSplitMail(settings().searches)
   // An account that fails counts as zero.
   const counts: { accountId: string; unread?: number; loud?: number; splits?: Record<string, number> }[] = await perAccount('unread', listAccounts(), async (account: Account) => {
-    const unread = await mail.unread(account)
+    const unread = await changes.unread(account)
     // Splits are counted only once the whole inbox is cached ('' is the inbox's own list); the Dock count skips quiet splits.
     if (!cache.folder(account.id, 'INBOX')?.complete || !splitsOf(searches, account.id).length) return { accountId: account.id, unread, loud: unread }
     const splits = Object.fromEntries(
-      [{ id: '' }, ...splitsOf(searches, account.id)].map((s) => [s.id, cache.unseen(account.id, 'INBOX', inboxOf(searches, account.id, s.id, identities.addressesOf(account)))]),
+      [{ id: '' }, ...splitsOf(searches, account.id)].map((s) => [s.id, cachePages.unseen(account.id, 'INBOX', inboxOf(searches, account.id, s.id, identities.addressesOf(account)))]),
     )
     const noisy = noisyOf(searches, account.id, identities.addressesOf(account))
-    return { accountId: account.id, unread, splits, loud: noisy ? cache.unseen(account.id, 'INBOX', noisy) : unread }
+    return { accountId: account.id, unread, splits, loud: noisy ? cachePages.unseen(account.id, 'INBOX', noisy) : unread }
   })
   const quiet = new Set(quietAccounts().map((a) => a.id))
   const total = counts.reduce((sum, c) => sum + (quiet.has(c.accountId) ? 0 : (c.loud ?? 0)), 0)
   onBadge?.(badgeOf(settings(), total))
   withdrawRead()
   // Drafts per account, shown beside Drafts in the sidebar (drafts are never unread).
-  const drafts = Object.fromEntries(await Promise.all(listAccounts().map(async (a: Account) => [a.id, await mail.draftCount(a).catch(() => 0)])))
+  const drafts = Object.fromEntries(await Promise.all(listAccounts().map(async (a: Account) => [a.id, await mailDrafts.draftCount(a).catch(() => 0)])))
   // Conversations that have a reply draft, which the list marks.
-  const replies = Object.fromEntries(await Promise.all(listAccounts().map(async (a: Account) => [a.id, await mail.draftReplies(a).catch(() => [])])))
+  const replies = Object.fromEntries(await Promise.all(listAccounts().map(async (a: Account) => [a.id, await mailDrafts.draftReplies(a).catch(() => [])])))
   // Feeds are counted separately (total and per feed); the Dock count is mail only.
   return {
     total,
@@ -56,6 +58,6 @@ export async function unreadCounts({ withSplitMail, onBadge, withdrawRead }: { w
     shared: Object.fromEntries(listAccounts().map((a: Account) => [a.id, sharedUnseen(a)])),
     drafts,
     replies,
-    feeds: feedsOn() ? feeds.unread() : {},
+    feeds: feedsOn() ? reading.unread() : {},
   }
 }

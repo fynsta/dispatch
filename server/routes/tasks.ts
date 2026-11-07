@@ -3,12 +3,15 @@ import { showTasks } from '../accounts/allowed.ts'
 import { tasksOn, updateSettings } from '../settings.ts'
 import * as cache from '../mail/cache.ts'
 import * as log from '../log.ts'
-import * as mail from '../mail/mail.ts'
 import * as tasks from '../tasks/tasks.ts'
 import * as appleReminders from '../tasks/reminders.ts'
-import { t } from '../words.ts'
+import { t } from '../text/words.ts'
 import { inert, shown, type Context } from './shared.ts'
 import type { App, Task } from '../api/tasks.js'
+import * as reading from '../tasks/reading.ts'
+import * as syncing from '../tasks/syncing.ts'
+import * as files from '../tasks/files.ts'
+import * as db from '../tasks/db.ts'
 
 /** Routes for tasks: lists, tasks, their files and reminders. */
 export function tasksRoutes(app: App, { broadcast, openExternal, remindersShown }: Context) {
@@ -26,7 +29,7 @@ export function tasksRoutes(app: App, { broadcast, openExternal, remindersShown 
   }
   // `reminders`: whether Apple's Reminders can be shown here (a Mac) and whether they are.
   app.get('/api/tasks', (req, res) =>
-    res.json({ lists: tasks.lists(), tasks: tasks.all().map(withMail), reminders: { here: appleReminders.available(), shown: remindersShown() } }),
+    res.json({ lists: reading.lists(), tasks: reading.all().map(withMail), reminders: { here: appleReminders.available(), shown: remindersShown() } }),
   )
 
   // Shows Apple's Reminders once the user allows access when macOS asks. If refused, `privacy` is set: macOS asks only
@@ -38,15 +41,15 @@ export function tasksRoutes(app: App, { broadcast, openExternal, remindersShown 
     }
     updateSettings({ reminders: true })
     log.info('tasks: Reminders shown')
-    await tasks.showReminders(tasksOn())
+    await syncing.showReminders(tasksOn())
     broadcast({ type: 'tasks' })
-    res.json({ lists: tasks.lists() })
+    res.json({ lists: reading.lists() })
   })
   app.delete('/api/tasks/reminders', async (req, res) => {
     updateSettings({ reminders: false })
-    await tasks.showReminders(false)
+    await syncing.showReminders(false)
     broadcast({ type: 'tasks' })
-    res.json({ lists: tasks.lists() })
+    res.json({ lists: reading.lists() })
   })
   app.post('/api/tasks/reminders/privacy', (req, res) => {
     openExternal?.('x-apple.systempreferences:com.apple.preference.security?Privacy_Reminders')
@@ -56,7 +59,7 @@ export function tasksRoutes(app: App, { broadcast, openExternal, remindersShown 
   app.post('/api/tasks', async (req, res) => {
     const { list, mail: from, ...fields } = req.body
     const mail = from?.messageId ? from : undefined
-    const task = await tasks.create(String(list ?? tasks.firstList()), fields, { mail })
+    const task = await tasks.create(String(list ?? reading.firstList()), fields, { mail })
     broadcast({ type: 'tasks' })
     res.json(withMail(task))
   })
@@ -69,19 +72,19 @@ export function tasksRoutes(app: App, { broadcast, openExternal, remindersShown 
 
   // A task's files: add one (filename, contentType, bytes in base64), remove one, or fetch one to open or save.
   app.post('/api/tasks/:id/files', async (req, res) => {
-    const task = await tasks.attach(req.params.id, req.body)
+    const task = await files.attach(req.params.id, req.body)
     broadcast({ type: 'tasks' })
     res.json(withMail(task))
   })
 
   app.delete('/api/tasks/:id/files/:file', async (req, res) => {
-    const task = await tasks.detach(req.params.id, req.params.file)
+    const task = await files.detach(req.params.id, req.params.file)
     broadcast({ type: 'tasks' })
     res.json(withMail(task))
   })
 
   app.get('/api/tasks/files/:file', async (req, res) => {
-    const file = await tasks.file(req.params.file)
+    const file = await files.file(req.params.file)
     if (!file) return res.status(404).json({ error: t('That file is no longer there.') })
     inert(res).attachment(file.name).type(file.type).send(file.content)
   })
@@ -105,7 +108,7 @@ export function tasksRoutes(app: App, { broadcast, openExternal, remindersShown 
 
   app.delete('/api/accounts/:id/tasks', (req, res) => {
     const { tasks: _, ...account } = getAccount(req.params.id)
-    tasks.forget(account.id)
+    db.forget(account.id)
     const saved = saveAccount({ ...account, tasks: false })
     broadcast({ type: 'tasks' })
     res.json(shown(saved))
@@ -137,7 +140,7 @@ export function tasksRoutes(app: App, { broadcast, openExternal, remindersShown 
   })
 
   app.post('/api/tasks/refresh', async (req, res) => {
-    const changed = await tasks.refreshNow()
+    const changed = await syncing.refreshNow()
     if (changed) broadcast({ type: 'tasks' })
     res.json({ changed })
   })

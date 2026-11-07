@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import fontkit from '@cantoo/fontkit'
 import { BlobWriter, Uint8ArrayReader, ZipWriter } from '@zip.js/zip.js'
 import { PDFDocument, StandardFonts } from '@cantoo/pdf-lib'
-import { t } from '../words.ts'
+import { t } from '../text/words.ts'
 
 /**
  * Password-protected files: detects them in incoming mail (the provider's virus check can't look inside) and creates

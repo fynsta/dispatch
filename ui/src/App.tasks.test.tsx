@@ -1,8 +1,8 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { account, emit, FakeServer, mail } from '../../test/fake-backend'
-import type { Task } from './api'
 import { App } from './App'
+import type { Task } from '../../server/api/tasks.js'
 
 const me = account('a1', 'me@example.com', 'Me')
 const anna = { name: 'Anna Weber', address: 'anna@acme.de' }

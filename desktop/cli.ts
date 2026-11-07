@@ -1,6 +1,6 @@
 import { accessSync, chmodSync, constants, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { delimiter, join, resolve } from 'node:path'
-import { t } from '../server/words.ts'
+import { t } from '../server/text/words.ts'
 
 /*
  * Installs the `dispatch` command (server/cli.ts) as a shell script in a folder on the user's PATH. The script uses

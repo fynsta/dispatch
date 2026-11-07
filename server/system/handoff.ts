@@ -1,6 +1,6 @@
-import { graphMessages } from './accounts/apis.ts'
-import * as log from './log.ts'
-import type { MailAccount } from './mail/imap.ts'
+import { graphMessages } from '../accounts/apis.ts'
+import * as log from '../log.ts'
+import type { MailAccount } from '../mail/imap.ts'
 
 /*
  * Handoff (macOS): offers the open conversation to the user's other devices (main.ts). Another Mac with Dispatch opens it

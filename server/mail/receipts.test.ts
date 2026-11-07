@@ -8,7 +8,7 @@ import { filesOf } from './reading.ts'
 
 afterEach(() => resetData())
 
-// Mail as mail.ts parses it.
+// Mail as messages.ts parses it.
 const parse = (source) => simpleParser(Buffer.from(source.replace(/\r?\n/g, '\r\n')), { keepDeliveryStatus: true })
 
 const asking = ({ to = 'Me <me@example.com>', returnPath = 'anna@example.org', asks = 'Anna <anna@example.org>', from = 'Anna <anna@example.org>' } = {}) =>

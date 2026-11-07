@@ -1,11 +1,13 @@
 import type * as React from 'react'
 import { useEffect, useRef, useState, type DragEvent } from 'react'
-import { call, type Account, type Attachment, type Draft } from '../api'
+import { call } from '../api'
 import { t } from '../i18n'
 import { useAsked } from '../useCalled'
 import { type RichText } from './Editor'
 import { filesLimit, filesSize, largestOf, size } from './largest'
 import type { Edit } from './rich'
+import type { Account } from '../../../server/api/accounts.js'
+import type { Attachment, Draft } from '../../../server/api/compose.js'
 
 /** A forward's files while they load: their names are known at once; sending, sending later and closing wait for the promise. */
 export type Attaching = { names: string[]; files: Promise<Attachment[] | Error> }

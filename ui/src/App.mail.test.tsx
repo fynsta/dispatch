@@ -3,7 +3,8 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { day, emit, FakeServer, FOLDERS, mail, Refusal, account } from '../../test/fake-backend'
 import { describe as describeTime, parse } from './times'
-import { anna, ben, shop, inbox, twoAccounts, start, rows, subjects, selected, picked, toast, title, press, go, reading, focusedAsShown, paletteItems, field, recipientsIn, itemsOf, inSentence, header, palette, searchField, item, command, openFolder, runCommand, toasted, typeInPalette, sidebarRow, railItem, sidebar, folderItems, dragTo, chipNames } from '../../test/app'
+import { anna, ben, shop, inbox, twoAccounts, start, rows, subjects, selected, picked, toast, title, press, go, reading, focusedAsShown, paletteItems, field, itemsOf, inSentence, header, palette, searchField, item, command, openFolder, runCommand, toasted, typeInPalette, sidebarRow, railItem, sidebar, folderItems, dragTo, chipNames } from '../../test/app'
+import { recipientsIn } from '../../test/recipients.ts'
 
 // Acting on mail: done, deleted, picked, snoozed, mailing lists replied to and muted, unsubscribed from, printed, imported and exported.
 

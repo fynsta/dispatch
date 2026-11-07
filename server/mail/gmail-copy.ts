@@ -1,7 +1,8 @@
 import { randomInt } from 'node:crypto'
 import * as cache from './cache.ts'
-import * as mail from './mail.ts'
 import type { Account } from '../accounts/accounts.ts'
+import * as cacheGmail from './cacheGmail.ts'
+import * as folders from './folders.ts'
 
 /*
  * On Gmail a message exists once and appears in every folder at the same time: folders are views of its labels. Inbox
@@ -31,7 +32,7 @@ const standIn = () => -randomInt(1, 2 ** 31)
 
 /** The account's special Gmail folders by role (inbox defaults to 'INBOX'). */
 export async function rolesOf(account: Account): Promise<Roles> {
-  const paths: (string | null | undefined)[] = await Promise.all(ROLES.map((role) => mail.folderFor(account, role)))
+  const paths: (string | null | undefined)[] = await Promise.all(ROLES.map((role) => folders.folderFor(account, role)))
   const roles = Object.fromEntries(ROLES.map((role, i) => [role, paths[i] ?? null]))
   roles.inbox ??= 'INBOX'
   return (roles as Roles)
@@ -43,7 +44,7 @@ const roleIn: (roles: Roles, path: string) => string | null = (roles, path): str
 /** The state of each message with these Gmail IDs, reconstructed from cached copies; messages with no cached copy are omitted. */
 export function statesOf(account: Account, roles: Roles, emailIds: string[]) {
   const states: Map<string, State> = new Map()
-  for (const row of cache.gmailCopies(account.id, emailIds)) {
+  for (const row of cacheGmail.gmailCopies(account.id, emailIds)) {
     const state = states.get(row.emailId) ?? { emailId: row.emailId, inbox: false, trash: false, spam: false, draft: false, sent: false, gone: false, labels: [], flags: {}, at: {} }
     const role = roleIn(roles, row.folder)
     state.at[row.folder] = row.uid
@@ -115,7 +116,7 @@ function foldersOf(state: State, roles: Roles): string[] {
  * placeholder.
  */
 export function reconcile(account: Account, roles: Roles, state: State) {
-  const copies = cache.gmailCopies(account.id, [state.emailId])
+  const copies = cacheGmail.gmailCopies(account.id, [state.emailId])
   if (!copies.length) return
   const wanted = new Set(foldersOf(state, roles).filter((path) => cache.folder(account.id, path)))
   const source = copies[0]
@@ -123,7 +124,7 @@ export function reconcile(account: Account, roles: Roles, state: State) {
     if (!copies.some((c) => c.folder === path)) cache.copy(account.id, source.folder, path, [{ from: source.uid, to: state.at?.[path] ?? standIn() }], { keep: true })
   }
   for (const c of copies) if (!wanted.has(c.folder)) cache.remove(account.id, c.folder, [c.uid])
-  for (const c of cache.gmailCopies(account.id, [state.emailId])) {
+  for (const c of cacheGmail.gmailCopies(account.id, [state.emailId])) {
     cache.putLabels(account.id, c.folder, new Map([[c.uid, state.labels.filter((l) => l !== c.folder)]]))
     for (const [flag, name] of Object.entries(FLAG_NAMES)) if (state.flags[name] !== undefined) cache.setFlag(account.id, c.folder, [c.uid], flag, state.flags[name])
   }

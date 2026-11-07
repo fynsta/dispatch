@@ -7,8 +7,8 @@ import { fileURLToPath } from 'node:url'
 import { startServerProcess } from './desktop/server.ts'
 import { safeName } from './server/mail/save-files.ts'
 import { drawable } from './server/mail/filekinds.ts'
-import { createUpdates } from './server/updates.ts'
-import { setLanguage, t } from './server/words.ts'
+import { createUpdates } from './server/system/updates.ts'
+import { setLanguage, t } from './server/text/words.ts'
 import { passwordStore } from './desktop/keyring.ts'
 import { installCli } from './desktop/cli.ts'
 import { forget, tell } from './desktop/connections.ts'
@@ -65,7 +65,7 @@ app.on('open-url', (event, url) => openLink(url) && event.preventDefault())
 
 // Handoff and Spotlight pass Dispatch an activity to continue: a conversation another Mac's Dispatch was reading
 // (HANDOFF, identified by Message-ID and account), or a message found in Spotlight, whose item is the dispatch: link
-// that opens it (server/spotlight.ts). Both open like that link. assets/Info.plist lists the two in NSUserActivityTypes.
+// that opens it (server/system/spotlight.ts). Both open like that link. assets/Info.plist lists the two in NSUserActivityTypes.
 const HANDOFF = 'com.fynsta.dispatch.conversation'
 const SPOTLIGHT = 'com.apple.corespotlightitem'
 /** Returns the dispatch: link for an activity; `info` is the system's userInfo, untyped. */
@@ -82,7 +82,7 @@ app.on('continue-activity', (event, type, info) => {
 
 /**
  * Offers the conversation open in the front window to the user's other devices as `{ messageId, account, webpage }`:
- * another Mac's Dispatch opens it, a device without Dispatch opens the webmail page if server/handoff.ts found one.
+ * another Mac's Dispatch opens it, a device without Dispatch opens the webmail page if server/system/handoff.ts found one.
  * With nothing open, nothing is offered.
  */
 function reading(what: Parameters<NonNullable<Abilities['reading']>>[0]) {
@@ -341,7 +341,7 @@ const windowsInPage: NonNullable<Abilities['windows']> = {
   view: (id, link) => server.broadcast({ type: 'demo-window', id, open: true, main: true, link }),
 }
 
-// Self-update works on Windows and for the Linux AppImage (server/updates.ts); not yet on a Mac, which needs a Developer
+// Self-update works on Windows and for the Linux AppImage (server/system/updates.ts); not yet on a Mac, which needs a Developer
 // ID signature, nor for a .deb, which the package manager owns. Changes reach the windows as 'update' events.
 // electron-updater is imported lazily because it reads the app's own files when it loads.
 let updates: ReturnType<typeof createUpdates> | null = null

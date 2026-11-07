@@ -1,5 +1,6 @@
-import { call, type Booked, type Message, type Summary } from '../api'
+import { call } from '../api'
 import { isQuoted, quotedMessage } from './quoted'
+import type { Booked, Message, Summary } from '../../../server/api/mail.js'
 
 /**
  * A cache of message bodies, plus background prefetching so opening a message shows it at once.

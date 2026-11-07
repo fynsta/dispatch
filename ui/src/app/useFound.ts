@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState } from 'react'
-import type { Correspondent, Task } from '../api'
 import { useCalled } from '../useCalled'
-import type { Occurrence } from '../calendar/calendar'
 import type { FoundElse } from '../mail/Found'
 import { filterContacts } from '../people/Contacts'
 import { matches, topLevel } from '../tasks/tasks'
+import type { Correspondent } from '../../../server/api/people.js'
+import type { Task } from '../../../server/api/tasks.js'
+import type { Occurrence } from '../../../server/api/calendar.js'
 
 /** A mail search's plain words, without operators like from: or is:, which only apply to mail. */
 export const plainWords = (searched: string) => searched.replace(/(^|\s)-?[\w-]+:("[^"]*"|\S+)/g, ' ').trim()

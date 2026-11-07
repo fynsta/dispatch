@@ -1,7 +1,9 @@
 import { CalendarDays, CircleCheck, Inbox, Rss, Users, type LucideIcon } from 'lucide-react'
-import { CONTACTS, FEEDS, type Settings } from '../api'
-import { phrase, t } from '../i18n'
+import { CONTACTS, FEEDS } from '../api'
+import { t } from '../i18n'
 import type { View } from '../mail/Sidebar'
+import type { Settings } from '../../../server/api/settings.js'
+import { phrase } from '../../../server/text/i18n.ts'
 
 export type SectionId = 'mail' | 'calendar' | 'tasks' | 'people' | 'feeds'
 

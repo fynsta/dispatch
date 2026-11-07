@@ -9,16 +9,23 @@ import { providerOf } from './providers.ts'
 import * as gmailCopy from './gmail-copy.ts'
 import * as junkReport from './junkreport.ts'
 import * as log from '../log.ts'
-import * as mail from './mail.ts'
 import * as mailbox from './mailbox.ts'
-import * as reach from '../reach.ts'
+import * as reach from '../net/reach.ts'
 import { queue, waitingTable } from '../queue.ts'
 import * as scheduler from '../scheduler.ts'
-import { phrase, t, tn } from '../words.ts'
+import { t, tn } from '../text/words.ts'
 import type { Roles, State, Taken } from './gmail-copy.ts'
 import type { Folder, Moved as ApiMoved } from '../api/mail.js'
 import type { ServerEvent } from '../events.js'
 import type { ImapFlow } from 'imapflow'
+import { phrase } from '../text/i18n.ts'
+import * as cacheGmail from './cacheGmail.ts'
+import * as changes from './changes.ts'
+import * as mailFolders from './folders.ts'
+import * as connections from './connections.ts'
+import * as mailMessages from './messages.ts'
+import * as drafts from './drafts.ts'
+import * as imap from './imap.ts'
 
 /*
  * User actions on mail (copy-first, see docs/COPY-FIRST.md): the cache changes immediately, every window is told, and
@@ -193,7 +200,7 @@ export async function flag(account: Account, path: string, uids: (number | strin
   if (!uids.length) return
   const numbers = uids.map(Number)
   const subjects = subjectsOf(account, path, numbers)
-  const gmail = await onGmail(account, cache.emailIdsOf(account.id, { folder: path, uids: numbers }), (state) => gmailCopy.flagged(state, flag, value))
+  const gmail = await onGmail(account, cacheGmail.emailIdsOf(account.id, { folder: path, uids: numbers }), (state) => gmailCopy.flagged(state, flag, value))
   keep(() => {
     cache.setFlag(account.id, path, numbers, flag, value)
     return { kind: 'flag', accountId: account.id, folder: path, uids: numbers, flag, value, subjects, uidvalidity: validity(account.id, path), ...gmail() }
@@ -218,19 +225,19 @@ export async function markOriginal(account: Account, messageId: string, mark: Fl
  */
 export async function move(account: Account, path: string, messages: { uid: number; messageId?: string | null }[], to: To): Promise<Moved | null> {
   // On Gmail, Done from a label, Starred or Important also removes the inbox copies (as mail.move does), found here in the cache.
-  if (mail.isGmailDone(account, path, to) && path !== (await mail.folderFor(account, 'snoozed'))) {
+  if (changes.isGmailDone(account, path, to) && path !== (await mailFolders.folderFor(account, 'snoozed'))) {
     const inInbox = messages.flatMap((m) => {
       const uid = m.messageId ? cache.uidWith(account.id, 'INBOX', m.messageId) : null
       return uid != null ? [{ uid, messageId: m.messageId }] : []
     })
     return inInbox.length ? move(account, 'INBOX', inInbox, to) : null
   }
-  const destination = to.path ?? (await mail.destinationFor(account, path, (to.role as string)))
-  if (!destination) throw mail.noFolder(account, to.role as string)
+  const destination = to.path ?? (await mailFolders.destinationFor(account, path, (to.role as string)))
+  if (!destination) throw mailFolders.noFolder(account, to.role as string)
   const uids = messages.map((m) => m.uid)
   const subjects = subjectsOf(account, path, uids)
   const uidvalidity = validity(account.id, path)
-  const gmail = await onGmail(account, cache.emailIdsOf(account.id, { folder: path, uids }), (state, roles) => gmailCopy.moved(state, roles, path, destination))
+  const gmail = await onGmail(account, cacheGmail.emailIdsOf(account.id, { folder: path, uids }), (state, roles) => gmailCopy.moved(state, roles, path, destination))
   if (destination === path) {
     if (to.role !== 'trash') return null
     const gone = messages.map((m) => ({ was: m.uid, uid: m.uid, messageId: m.messageId ?? null }))
@@ -269,7 +276,7 @@ export async function restore(account: Account, move: Moved, { wake = false } = 
   // retries anything it refuses, rather than leave the conversation in Snoozed with nothing to wake it.
   if (wake && !holding(account.id)) {
     try {
-      return await mail.restore(account, { ...resolved, messages: resolved.messages.map((m) => (m.uid != null && m.uid < 0 ? { ...m, uid: null } : m)) })
+      return await changes.restore(account, { ...resolved, messages: resolved.messages.map((m) => (m.uid != null && m.uid < 0 ? { ...m, uid: null } : m)) })
     } catch (error) {
       if (!reach.unreachable(error)) throw error
       // Nothing is queued for it (otherwise it wouldn't have been tried); falling through queues the move back and marks the account offline.
@@ -277,11 +284,11 @@ export async function restore(account: Account, move: Moved, { wake = false } = 
     }
   }
   // On Gmail, mail archived to All Mail is still there once it has its label back.
-  const keepThere = providerOf(account).labels && resolved.from === (await mail.folderFor(account, 'all'))
+  const keepThere = providerOf(account).labels && resolved.from === (await mailFolders.folderFor(account, 'all'))
   const back = resolved.messages.map((m) => ({ ...m, stand: standIn() }))
   const uids = (back.map((m) => m.uid).filter(Boolean) as number[])
   const subjects = subjectsOf(account, resolved.from, uids)
-  const gmail = await onGmail(account, cache.emailIdsOf(account.id, { folder: resolved.from, uids }), (state, roles) => gmailCopy.moved(state, roles, resolved.from, resolved.to))
+  const gmail = await onGmail(account, cacheGmail.emailIdsOf(account.id, { folder: resolved.from, uids }), (state, roles) => gmailCopy.moved(state, roles, resolved.from, resolved.to))
   keep(() => {
     cache.copy(account.id, resolved.from, resolved.to, back.flatMap((m) => (m.uid ? [{ from: m.uid, to: m.stand }] : [])), { keep: keepThere })
     return { kind: 'restore', accountId: account.id, move: { from: resolved.from, to: resolved.to, messages: back }, keep: keepThere, subjects, uidvalidity: validity(account.id, resolved.from), ...(wake && { wake }), ...gmail() }
@@ -292,7 +299,7 @@ export async function restore(account: Account, move: Moved, { wake = false } = 
 /** Adds and removes Gmail labels on conversations, like mail.label. */
 export async function label(account: Account, conversations: Thread[], { add = [], remove = [] }: { add?: string[]; remove?: string[] }, subjects: string[] = []) {
   if (!conversations.length || (!add.length && !remove.length)) return
-  const gmail = await onGmail(account, cache.emailIdsOf(account.id, { conversations }), (state, roles) => gmailCopy.labelled(state, roles, { add, remove }))
+  const gmail = await onGmail(account, cacheGmail.emailIdsOf(account.id, { conversations }), (state, roles) => gmailCopy.labelled(state, roles, { add, remove }))
   keep(() => {
     cache.label(account.id, conversations, { add, remove })
     return { kind: 'label', accountId: account.id, conversations, add, remove, subjects, ...gmail() }
@@ -303,7 +310,7 @@ export async function label(account: Account, conversations: Thread[], { add = [
 export async function discard(account: Account, saved: { folder: string; uid: number | string | null; uidvalidity?: string } | null | undefined, { read = false } = {}) {
   if (!saved?.uid) return null
   const uid = Number(saved.uid)
-  const gmail = await onGmail(account, cache.emailIdsOf(account.id, { folder: saved.folder, uids: [uid] }), gmailCopy.gone)
+  const gmail = await onGmail(account, cacheGmail.emailIdsOf(account.id, { folder: saved.folder, uids: [uid] }), gmailCopy.gone)
   const uidvalidity = saved.uidvalidity ?? validity(account.id, saved.folder)
   return keep(() => {
     cache.remove(account.id, saved.folder, [uid])
@@ -328,18 +335,18 @@ export function color(account: Account, path: string, color: string | null) {
 
 /** The account's Snoozed folder as mail.snoozeFolder finds or creates it; a missing folder is created on the server afterwards. */
 export async function snoozeFolder(account: Account): Promise<string> {
-  return (await mail.folderFor(account, 'snoozed')) || make(account, (tree) => ({ ...mail.newFolder(account, tree, 'Snoozed'), role: 'snoozed' }))
+  return (await mailFolders.folderFor(account, 'snoozed')) || make(account, (tree) => ({ ...mailFolders.newFolder(account, tree, 'Snoozed'), role: 'snoozed' }))
 }
 
 /** Creates a folder like mail.makeFolder; returns its path. */
-export const makeFolder = (account: Account, name: string, parent: string | null = null) => make(account, (tree) => mail.newFolder(account, tree, name, parent))
+export const makeFolder = (account: Account, name: string, parent: string | null = null) => make(account, (tree) => mailFolders.newFolder(account, tree, name, parent))
 
 /** Adds the folder `folderIn` gives to the copy's folder list and queues creating it on the server; returns its path. */
 async function make(account: Account, folderIn: (tree: Tree) => AccountFolder) {
-  const tree = await mail.folderTree(account)
+  const tree = await mailFolders.folderTree(account)
   const made = folderIn(tree)
   keep(() => {
-    mail.keepFolders(account, [...tree.list, made])
+    mailFolders.keepFolders(account, [...tree.list, made])
     return { kind: 'make', accountId: account.id, path: made.path }
   })
   return made.path
@@ -347,12 +354,12 @@ async function make(account: Account, folderIn: (tree: Tree) => AccountFolder) {
 
 /** Renames or moves a folder like mail.renameFolder, with the same return value. */
 export async function renameFolder(account: Account, path: string, change: { name?: string; parent?: string | null } = {}) {
-  const tree = await mail.folderTree(account)
-  const renamed = mail.renamedFolder(account, tree, path, change)
+  const tree = await mailFolders.folderTree(account)
+  const renamed = mailFolders.renamedFolder(account, tree, path, change)
   if (renamed.path === path) return { path, moved: [] }
   keep(() => {
     cache.renameFolder(account.id, path, renamed.path, tree.delimiter)
-    mail.keepFolders(account, renameIn(tree.list, renamed.moved, path, renamed))
+    mailFolders.keepFolders(account, renameIn(tree.list, renamed.moved, path, renamed))
     return { kind: 'rename', accountId: account.id, from: path, to: renamed.path, moved: renamed.moved }
   })
   return { path: renamed.path, moved: renamed.moved }
@@ -360,11 +367,11 @@ export async function renameFolder(account: Account, path: string, change: { nam
 
 /** Deletes a folder and its subfolders like mail.deleteFolder; returns the paths deleted. */
 export async function deleteFolder(account: Account, path: string) {
-  const tree = await mail.folderTree(account)
-  const paths: string[] = mail.doomedFolders(account, tree, path)
+  const tree = await mailFolders.folderTree(account)
+  const paths: string[] = mailFolders.doomedFolders(account, tree, path)
   keep(() => {
     for (const p of paths) cache.dropFolder(account.id, p)
-    mail.keepFolders(account, tree.list.filter((f: Folder) => !paths.includes(f.path)))
+    mailFolders.keepFolders(account, tree.list.filter((f: Folder) => !paths.includes(f.path)))
     return { kind: 'delete', accountId: account.id, paths, folders: tree.list.filter((f: Folder) => paths.includes(f.path)) }
   })
   return paths
@@ -440,14 +447,14 @@ function putBackInCopy(action: Action) {
   // Restore the folder list.
   if (['make', 'rename', 'delete'].includes(action.kind)) {
     const account = getAccount(accountId)
-    const list = mail.keptFolders(account)
-    if (action.kind === 'make') mail.keepFolders(account, list.filter((f: Folder) => f.path !== action.path))
-    if (action.kind === 'delete') mail.keepFolders(account, [...list, ...action.folders])
+    const list = mailFolders.keptFolders(account)
+    if (action.kind === 'make') mailFolders.keepFolders(account, list.filter((f: Folder) => f.path !== action.path))
+    if (action.kind === 'delete') mailFolders.keepFolders(account, [...list, ...action.folders])
     if (action.kind === 'rename') {
       const delimiter = cache.folderDelimiter(accountId) ?? '/'
       const back = { path: action.from, name: (action.from.split(delimiter).at(-1) as string), parent: action.from.includes(delimiter) ? action.from.slice(0, action.from.lastIndexOf(delimiter)) : null }
       cache.renameFolder(accountId, action.to, action.from, delimiter)
-      mail.keepFolders(account, renameIn(list, action.moved.map((m) => ({ from: m.to, to: m.from })), action.to, back))
+      mailFolders.keepFolders(account, renameIn(list, action.moved.map((m) => ({ from: m.to, to: m.from })), action.to, back))
     }
   }
   return back
@@ -531,7 +538,7 @@ const accounts = queue({
       if ((error as { code?: string }).code !== 'NO_ACCOUNT') throw error
       return (forget(accountId), null)
     }
-    await mail.reconnect(account)
+    await connections.reconnect(account)
     reach.cameBack(accountId)
     // `missing`: paths of folders that were to be created or renamed but weren't.
     return { account, check: validities(account), missing: [] }
@@ -597,7 +604,7 @@ export function flush(accountId: string): Promise<number> {
 function probe() {
   for (const account of (listAccounts() as Account[])) {
     if (waits(account.id)) flush(account.id).catch(() => {})
-    else if (reach.isDown(account.id)) mail.reconnect(account).catch(() => {})
+    else if (reach.isDown(account.id)) connections.reconnect(account).catch(() => {})
   }
 }
 
@@ -643,18 +650,18 @@ const given = (uid: number | null | undefined): uid is number => uid != null && 
 async function replay(account: Account, action: Action) {
   if (action.kind === 'flag') {
     const uids = action.uids.filter(given)
-    if (uids.length) await mail.setFlag(account, action.folder, uids, action.flag, action.value)
+    if (uids.length) await changes.setFlag(account, action.folder, uids, action.flag, action.value)
   } else if (action.kind === 'label') {
-    await mail.label(account, action.conversations, action)
+    await changes.label(account, action.conversations, action)
   } else if (action.kind === 'discard') {
     if (!given(action.uid)) return
     if (action.read) {
-      const raw = await mail.original(account, action.folder, action.uid).catch((error) => (reach.unreachable(error) ? Promise.reject(error) : null))
+      const raw = await mailMessages.original(account, action.folder, action.uid).catch((error) => (reach.unreachable(error) ? Promise.reject(error) : null))
       if (raw) for (const listener of discarding) listener(action.id, raw)
     }
-    await mail.discardDraft(account, { folder: action.folder, uid: action.uid })
+    await drafts.discardDraft(account, { folder: action.folder, uid: action.uid })
   } else if (action.kind === 'empty') {
-    await mail.emptyFolder(account, action.folder)
+    await changes.emptyFolder(account, action.folder)
   } else if (action.kind === 'color') {
     await mailbox.setFolderColor(account, action.path, action.color)
   } else if (action.kind === 'move') {
@@ -662,11 +669,11 @@ async function replay(account: Account, action: Action) {
     const present = action.messages.filter((m): m is MoveAction['messages'][number] & { was: number } => given(m.was))
     if (!present.length) return
     const items = present.map((m) => ({ uid: m.was, messageId: m.messageId }))
-    if (action.destination === action.folder) return void (await mail.move(account, action.folder, items, action.to))
-    const record = await mail.move(account, action.folder, items, { path: action.destination })
+    if (action.destination === action.folder) return void (await changes.move(account, action.folder, items, action.to))
+    const record = await changes.move(account, action.folder, items, { path: action.destination })
     // The server has moved them: one not found afterwards (e.g. the connection fails now) is left for the next sync to
     // bring in, since retrying the move would find nothing to move.
-    const find = (messageId: string) => mail.uidFor(account, action.destination, messageId).catch((error) => (log.warn('outbox: could not find a message moved', { account: account.id, error }), null))
+    const find = (messageId: string) => changes.uidFor(account, action.destination, messageId).catch((error) => (log.warn('outbox: could not find a message moved', { account: account.id, error }), null))
     for (const m of present) {
       const uid = record?.messages.find((r) => r.was === m.was)?.uid ?? (m.messageId ? await find(m.messageId) : null)
       if (!m.kept) settle(account.id, action.destination, m.uid, uid ?? null)
@@ -674,17 +681,17 @@ async function replay(account: Account, action: Action) {
     void junkReport.reportMoved(account, action.folder, action.destination, present.map((m) => m.messageId))
   } else if (action.kind === 'restore') {
     const { from, to, messages } = action.move
-    const restored = await mail.restore(account, { from, to, messages: messages.map(({ was, uid, messageId }) => ({ was, uid: given(uid) ? uid : null, messageId })) })
+    const restored = await changes.restore(account, { from, to, messages: messages.map(({ was, uid, messageId }) => ({ was, uid: given(uid) ? uid : null, messageId })) })
     for (const m of messages) settle(account.id, to, m.stand, restored.find((r: { was: number; uid?: number | null }) => r.was === m.was)?.uid ?? null)
     void junkReport.reportMoved(account, from, to, messages.map((m) => m.messageId))
   } else if (action.kind === 'make') {
-    await mail.makeFolderOnServer(account, action.path)
+    await mailFolders.makeFolderOnServer(account, action.path)
   } else if (action.kind === 'rename') {
-    await mail.renameFolderOnServer(account, action.from, action.to)
-    await mail.folders(account)
+    await mailFolders.renameFolderOnServer(account, action.from, action.to)
+    await mailFolders.folders(account)
     emit({ type: 'folders', accountId: account.id, moved: action.moved })
   } else if (action.kind === 'delete') {
-    await mail.deleteFoldersOnServer(account, action.paths)
+    await mailFolders.deleteFoldersOnServer(account, action.paths)
     emit({ type: 'folders', accountId: account.id, moved: action.paths.map((from) => ({ from, to: null })) })
   }
 }
@@ -705,7 +712,7 @@ function validities(account: Account) {
   return {
     async of(path: string) {
       try {
-        client ??= mail.connection(account)
+        client ??= imap.connection(account)
         const status = await (await client).status(path, { uidValidity: true })
         return status ? String(status.uidValidity) : null
       } catch (error) {

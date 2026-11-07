@@ -1,8 +1,8 @@
 import { useEffect, useRef, type KeyboardEvent } from 'react'
 import { Dialog } from '../components/Dialog'
 import { AllowAccess } from '../settings/Access'
-import type { Account } from '../api'
 import { t } from '../i18n'
+import type { Account } from '../../../server/api/accounts.js'
 
 /*
  * Prompt shown by Save to contacts or Keep a copy when the account lacks permission (see server/contacts/save-contact.ts):

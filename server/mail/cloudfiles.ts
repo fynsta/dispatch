@@ -5,15 +5,16 @@
  * the organisation disallows public links (`scope`).
  */
 import { graphToken, needsAccess } from '../accounts/apis.ts'
-import { domainOf, organisationOf } from './addresses.ts'
+import { domainOf, organisationOf } from '../text/addresses.ts'
 import { isPersonalMicrosoft } from '../accounts/discover.ts'
 import { GRAPH, UPLOAD_SCOPE } from '../accounts/graph.ts'
 import * as log from '../log.ts'
 import { accessToken, GOOGLE_UPLOAD_SCOPE, hasScope } from '../accounts/oauth.ts'
 import { refusal } from '../refusal.ts'
-import { phrase, t } from '../words.ts'
+import { t } from '../text/words.ts'
 import type { Account } from '../accounts/accounts.ts'
 import type { Shared } from '../api/compose.js'
+import { phrase } from '../text/i18n.ts'
 
 const FOLDER = 'Dispatch'
 const DRIVE = 'https://www.googleapis.com/drive/v3/'

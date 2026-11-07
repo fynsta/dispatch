@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react'
-import { call, type GroupAddress, type Person } from '../api'
+import { call } from '../api'
 import { useAsked } from '../useCalled'
 import { t } from '../i18n'
+import type { GroupAddress } from '../../../server/api/people.js'
+import type { Person } from '../../../server/api/mail.js'
 
 // Cache of the server's known group addresses (see groups.js), keyed by address. Refetched after ten minutes or on
 // `askGroupAddressesAgain` (new mail may reveal more).

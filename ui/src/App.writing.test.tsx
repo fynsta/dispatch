@@ -4,7 +4,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { account, day, emit, FakeServer, FOLDERS, mail, Refusal } from '../../test/fake-backend'
 import type { RichText } from './compose/Editor'
 import { parse } from './times'
-import { me, anna, ben, shop, self, inbox, files, twoAccounts, start, rows, subjects, selected, toast, title, press, go, reading, focusedAsShown,paletteItems, field, recipientsIn, body, chips, chipNames, arriving, itemsOf, inSentence, header, palette, item, command, typeInPalette, sidebar, openFolder, runCommand, toasted, folderItems } from '../../test/app'
+import { me, anna, ben, shop, self, inbox, files, twoAccounts, start, rows, subjects, selected, toast, title, press, go, reading, focusedAsShown, paletteItems, field, body, chips, chipNames, arriving, itemsOf, inSentence, header, palette, item, command, typeInPalette, sidebar, openFolder, runCommand, toasted, folderItems } from '../../test/app'
+import { recipientsIn } from '../../test/recipients.ts'
 
 // Writing and sending: the composer, Undo, drafts in windows of their own, templates, and mail sent offline.
 

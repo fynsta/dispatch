@@ -1,8 +1,11 @@
 import { Plus, Trash2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
-import { isAddress } from '../../../server/mail/addresses.ts'
-import { accountName, type Account, type Identity, type Settings } from '../api'
-import { phrase, t } from '../i18n'
+import { isAddress } from '../../../server/text/addresses.ts'
+import { accountName } from '../api'
+import { t } from '../i18n'
+import type { Account, Identity } from '../../../server/api/accounts.js'
+import type { Settings } from '../../../server/api/settings.js'
+import { phrase } from '../../../server/text/i18n.ts'
 
 type Typed = { name: string; email: string }
 type Changes = Required<Pick<Settings, 'identities' | 'signatures'>>

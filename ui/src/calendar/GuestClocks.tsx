@@ -1,11 +1,13 @@
 import { Globe } from 'lucide-react'
 import { useState } from 'react'
-import { displayName, type Person, type Whereabouts } from '../api'
+import { displayName } from '../api'
 import { useCalled } from '../useCalled'
 import { t } from '../i18n'
 import { clockIn, placeName, wallOf } from './calendar'
 import { placed, useZones, whyThere } from './zones'
 import { ZonePicker } from './ZonePicker'
+import type { Person } from '../../../server/api/mail.js'
+import type { Whereabouts } from '../../../server/api/people.js'
 
 /**
  * Guest chip clocks: the local time for each guest when an event starts at `at` in `zone`. `clock(address)` renders the

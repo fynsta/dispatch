@@ -4,8 +4,8 @@ const { resolveMx } = vi.hoisted(() => ({ resolveMx: vi.fn() }))
 vi.mock('node:dns/promises', () => ({ resolveMx }))
 
 import { discover, googleServers, loginError, microsoftServers, passwordNote } from './discover.ts'
-import { here } from '../system.ts'
-import { setLanguage } from '../words.ts'
+import { here } from '../text/system.ts'
+import { setLanguage } from '../text/words.ts'
 
 const GOOGLE = { kind: 'google', imap: { host: 'imap.gmail.com', port: 993 }, smtp: { host: 'smtp.gmail.com', port: 465 } }
 const WORK = { kind: 'microsoft', imap: { host: 'outlook.office365.com', port: 993 }, smtp: { host: 'smtp.office365.com', port: 587 } }

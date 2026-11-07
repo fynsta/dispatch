@@ -1,14 +1,15 @@
-import { call, shownColor, type Folder, type Summary } from '../api'
+import { call, shownColor } from '../api'
 import { t, tn } from '../i18n'
 import { shown } from '../keys'
 import { named } from '../components/Palette'
-import { GMAIL_OWN } from '../mail/folders'
 import type { Thread } from '../mail/threads'
 import { useData } from './data'
 import { useList } from './listing'
 import { useScreen } from './screen'
 import { useView } from './view'
 import { idsOf, labelsOn, many } from './shared'
+import type { Folder, Summary } from '../../../server/api/mail.js'
+import { GMAIL_OWN } from '../../../server/mail/foldernames.ts'
 
 /**
  * Gmail's labels on conversations: L's palette of them, adding and taking them off with Z to undo, and how the list and

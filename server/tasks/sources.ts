@@ -1,6 +1,6 @@
 // Resolves where a list's tasks come from: its account, the source that reads and writes it, and whether it is writable.
 import { listAccounts } from '../accounts/accounts.ts'
-import { t } from '../words.ts'
+import { t } from '../text/words.ts'
 import * as davtasks from './davtasks.ts'
 import { LOCAL, listRow, type ListRow } from './db.ts'
 import * as gtasks from './gtasks.ts'

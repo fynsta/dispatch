@@ -1,14 +1,7 @@
 import { cloneElement, isValidElement, useSyncExternalStore, type ReactNode } from 'react'
-import { englishOf, fill, translated, systemLanguage as supported, type Language, type Table, type Vars } from '../../server/i18n.ts'
+import { englishOf, fill, translated, systemLanguage as supported, type Language, type Table, type Vars } from '../../server/text/i18n.ts'
 import { GERMAN } from './locales/de'
 import { store, stored } from './stored'
-
-/**
- * Translation of the app's text into the language picked in Settings → General, or the system's, from the window's
- * tables (`locales/de/*.ts`) by the rules in server/i18n.ts. Constants translated later at the point of display are
- * marked with `phrase`, so the tables' test finds them.
- */
-export { phrase, type Language } from '../../server/i18n.ts'
 export const LANGUAGES: [Language, string][] = [
   ['en', 'English'],
   ['de', 'Deutsch'],

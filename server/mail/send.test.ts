@@ -17,7 +17,7 @@ const { createTransport, transport, saveToSent, accessToken, sendMime } = vi.hoi
   return { transport, createTransport: vi.fn(() => transport), saveToSent: vi.fn(async () => {}), accessToken: vi.fn(async () => 'access-token'), sendMime: vi.fn(async () => {}) }
 })
 vi.mock('nodemailer', () => ({ default: { createTransport } }))
-vi.mock('./mail.ts', async (importOriginal) => ({ ...(await importOriginal()), saveToSent }))
+vi.mock('./drafts.ts', async (importOriginal) => ({ ...(await importOriginal()), saveToSent }))
 vi.mock('../accounts/oauth.ts', () => ({ accessToken }))
 vi.mock('../accounts/graph.ts', async (importOriginal) => ({ ...(await importOriginal()), sendMime }))
 

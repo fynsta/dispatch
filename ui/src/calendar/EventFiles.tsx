@@ -1,9 +1,11 @@
 import { FileText, Plus, X } from 'lucide-react'
 import { useRef, useState, type DragEvent } from 'react'
-import { call, type Account, type EventFile } from '../api'
-import { carriesFiles, read } from '../compose/Composer'
+import { call } from '../api'
 import { t } from '../i18n'
 import { AllowAccess } from '../settings/Access'
+import type { Account } from '../../../server/api/accounts.js'
+import type { EventFile } from '../../../server/api/calendar.js'
+import { carriesFiles, read } from '../compose/useComposerFiles'
 
 /** Links to an event's files; in the editor (`onRemove`) each has a × to remove it. */
 export function FileLinks({ files, onRemove }: { files: EventFile[]; onRemove?: (file: EventFile) => void }) {

@@ -2,11 +2,13 @@ import { ArrowRight, ChevronRight, Plus } from 'lucide-react'
 import { useEffect, useState, type FormEvent } from 'react'
 import { AccountSettings, type AccountChanges } from './AccountSettings'
 import { Back } from '../components/Controls'
-import { phrase, t } from '../i18n'
-import { accountName, call, type Account, type Discovery, type NewAccount, type Server } from '../api'
+import { t } from '../i18n'
+import { accountName, call } from '../api'
 import { ServiceIcon, SERVICE_NAMES, type Service } from './Services'
 import { AccountBadge } from '../mail/Sidebar'
 import { WelcomeArt } from './Welcome'
+import { phrase } from '../../../server/text/i18n.ts'
+import type { Account, Discovery, NewAccount, Server } from '../../../server/api/accounts.js'
 
 type Step =
   | { name: 'list' }

@@ -1,22 +1,27 @@
 import { getAccount, listAccounts } from '../accounts/accounts.ts'
-import { settings } from '../settings.ts'
 import * as cache from './cache.ts'
 import * as calendars from '../calendar/calendars.ts'
 import { keepLinks } from '../calendar/links.ts'
-import * as feeds from '../feeds/feeds.ts'
-import { addressesOf, identities } from '../accounts/identities.ts'
-import { checked, enrich, fromCopy, messageOf, readMessage } from './reading.ts'
+import { identities } from '../accounts/identities.ts'
+import { enrich, fromCopy, messageOf, readMessage } from './reading.ts'
+import { checked } from './checked.ts'
 import { learnOrganizer, meetingOfMail } from './invitations.ts'
-import * as mail from './mail.ts'
 import * as outbox from './outbox.ts'
 import { providerOf } from './providers.ts'
 import { roleSearch } from './foldernames.ts'
-import { serversOnly, tokens } from './query.ts'
+import { serversOnly, tokens } from '../query.ts'
 import * as sync from './sync.ts'
 import type { MailAccount } from './imap.ts'
-import type { Conversation, Folder, Item, Message, Summary } from '../api/mail.js'
+import type { Conversation, Folder, Item, Message, Moved, Summary } from '../api/mail.js'
+import type { Back, To } from './outbox.ts'
 import type { Split } from './splits.ts'
 import type { Parsed } from './messages.ts'
+import * as cachePages from './cachePages.ts'
+import * as reading from '../calendar/reading.ts'
+import * as mailFolders from './folders.ts'
+import * as finding from './finding.ts'
+import * as changes from './changes.ts'
+import * as mailMessages from './messages.ts'
 
 type ConversationOf = { threadId?: string | null; ids?: string[] }
 type Paged = { messages: Summary[]; next: string | number | null; left?: number }
@@ -24,9 +29,10 @@ type Paged = { messages: Summary[]; next: string | number | null; left?: number 
 export type MessageOptions = { peek?: boolean; whole?: boolean; writtenTo?: () => Set<string> }
 
 /**
- * Where messages come from: each mail account (via mail.ts and the copy in cache.ts) and the feeds (feeds.ts). Routes
- * that list, read and flag messages talk to a source whatever its kind, and move them through moving.ts; mail-only
- * features (reply, drafts, snooze, mute) stay in mail.ts and the accounts. `email` is how errors name it.
+ * Where messages come from: each mail account (via the IMAP modules and the copy in cache.ts) and the sources other
+ * areas add, such as the feeds (feeds/source.ts). Routes that list, read and flag messages talk to a source whatever its
+ * kind, and move them through moving.ts; mail-only features (reply, drafts, snooze, mute) stay with the accounts.
+ * `email` is how errors name it.
  */
 export type Source = {
   id: string
@@ -39,18 +45,20 @@ export type Source = {
   inFolder(path: string, of: ConversationOf): Promise<Summary[]>
   setFlag(path: string, uids: (number | string)[], flag: keyof typeof FLAGS, value: boolean): Promise<unknown>
   unread(): Promise<number>
+  move(folder: string, items: Item[], to: To): Promise<Moved | null>
+  restore(move: Moved): Promise<Back[] | null>
 } & ({ kind: 'mail'; account: MailAccount } | { kind: 'feeds' })
 
-export const FEEDS = feeds.ID
+const added: Map<string, { source: Source; shown: () => boolean }> = new Map()
 
-/** Whether feeds are enabled in Settings → Feeds: off until switched on, but on for anyone who followed feeds before the switch existed. */
-export const feedsOn = () => settings().feeds ?? feeds.list().length > 0
+/** Adds a source besides the mail accounts, listed while `shown` says so. */
+export const addSource = (source: Source, shown: () => boolean) => void added.set(source.id, { source, shown })
 
-/** Every source: the mail accounts, then the feeds when they are enabled and at least one is followed. */
-export const all = (): Source[] => [...listAccounts().map(mailSource), ...(feedsOn() && feeds.list().length ? [feedSource] : [])]
+/** Every source: the mail accounts, then the sources added that are shown. */
+export const all = (): Source[] => [...listAccounts().map(mailSource), ...[...added.values()].filter((a) => a.shown()).map((a) => a.source)]
 
 /** The source with this ID; throws for an account that no longer exists. */
-export const sourceOf = (id: string): Source => (id === FEEDS ? feedSource : mailSource(getAccount(id)))
+export const sourceOf = (id: string): Source => added.get(id)?.source ?? mailSource(getAccount(id))
 
 /**
  * Where a role is listed for an account: a folder, or a search where there is no folder (Gmail's Done, see roleSearch);
@@ -59,7 +67,7 @@ export const sourceOf = (id: string): Source => (id === FEEDS ? feedSource : mai
 export async function roleView(account: MailAccount, role: string): Promise<{ path?: string; query?: string } | null> {
   const query = roleSearch(account.kind, role)
   if (query) return { query }
-  const path = await mail.folderFor(account, role).catch(() => undefined)
+  const path = await mailFolders.folderFor(account, role).catch(() => undefined)
   if (path) return { path }
   if (role === 'starred') return { query: 'is:starred' }
   return null
@@ -97,7 +105,7 @@ function mailSource(account: MailAccount): Source {
     email: account.email,
     kind: 'mail' as const,
     account,
-    folders: () => mail.shownFolders(account),
+    folders: () => mailFolders.shownFolders(account),
     // A folder whose cache is complete answers from it (and syncs); its cursor is then `cache:` plus the last message
     // loaded. With `split`, the inbox's mail is that of the named splits (splits.ts), which the cache can evaluate; until
     // the inbox is fully cached, a split is its search on the server and the inbox's own list is the whole inbox.
@@ -116,11 +124,11 @@ function mailSource(account: MailAccount): Source {
         return {
           messages:
             at == null
-              ? await mail.search(account, path, `${split.queries[split.homes[0]]} in:inbox`, split.own, size)
+              ? await finding.search(account, path, `${split.queries[split.homes[0]]} in:inbox`, split.own, size)
               : [],
           next: null,
         }
-      return mail.page(account, path, at, oldest, size)
+      return finding.page(account, path, at, oldest, size)
     },
     search: (path: string, q: string, deep?: boolean, at?: string | null, most?: number) => find(account, path, q, deep, at, most),
     async message(path: string, uid: number | string, { peek, writtenTo = () => new Set<string>() }: MessageOptions = {}): Promise<Message> {
@@ -138,40 +146,23 @@ function mailSource(account: MailAccount): Source {
       return messageOf(parsed, found)
     },
     async conversation(path: string, { threadId, ids }: ConversationOf) {
-      const folders = cache.isOpen() ? await mail.conversationFolders(account, path) : []
+      const folders = cache.isOpen() ? await finding.conversationFolders(account, path) : []
       if (folders.length && folders.every((p) => cache.folder(account.id, p)?.complete))
-        return cache.conversation(account.id, folders, { threadId, ids })
-      return mail.conversation(account, path, { threadId, ids })
+        return cachePages.conversation(account.id, folders, { threadId, ids })
+      return finding.conversation(account, path, { threadId, ids })
     },
     // The conversation's messages that are in `path` itself, from the cache where it holds the whole folder.
     async inFolder(path: string, { threadId, ids }: ConversationOf) {
       if (cache.isOpen() && cache.folder(account.id, path)?.complete)
-        return cache.conversation(account.id, [path], { threadId, ids })
-      return mail.inConversation(account, path, { threadId, ids })
+        return cachePages.conversation(account.id, [path], { threadId, ids })
+      return finding.inConversation(account, path, { threadId, ids })
     },
     // Changes the server can't receive yet are queued in the outbox and shown as done in the cache.
     setFlag: (path: string, uids: (number | string)[], flag: keyof typeof FLAGS, value: boolean) => outbox.flag(account, path, uids, FLAGS[flag], value),
-    unread: () => mail.unread(account),
+    unread: () => changes.unread(account),
+    move: (folder: string, items: Item[], to: To) => outbox.move(account, folder, items, to),
+    restore: (move: Moved) => outbox.restore(account, move),
   }
-}
-
-const feedSource = {
-  id: FEEDS,
-  email: 'Feeds',
-  kind: 'feeds' as const,
-  folders: async () => feeds.folders(),
-  // Loading the first page of a feed folder fetches its feeds, like a mail folder syncing; see feeds.soon.
-  page: async (path: string, at?: string | number | null, split?: Split | null, oldest?: boolean) => {
-    if (at == null) feeds.soon(path).catch(() => {})
-    return feeds.page(path, at, oldest)
-  },
-  search: async (path: string, q: string, deep?: boolean, at?: string | null, most?: number) => ({ messages: feeds.search(path, q, undefined, most), deeper: undefined }),
-  message: async (path: string, uid: number | string, { peek, whole }: MessageOptions = {}): Promise<Message> => feeds.message(uid, { peek, whole }),
-  // Each feed item is its own conversation.
-  conversation: async () => [],
-  inFolder: async () => [],
-  setFlag: async (path: string, uids: (number | string)[], flag: string, value: boolean) => feeds.setFlag(uids, flag, value),
-  unread: async () => feeds.unread().INBOX,
 }
 
 /**
@@ -185,7 +176,7 @@ async function onServer(account: MailAccount, split?: Split | null) {
   const queries = await Promise.all(
     split.queries.map(async (q) => {
       if (!serversOnly(q, { labels })) return q
-      const found = await mail.search(account, 'INBOX', `${q} in:inbox`, split.own, SPLIT_MOST)
+      const found = await finding.search(account, 'INBOX', `${q} in:inbox`, split.own, SPLIT_MOST)
       return (
         found
           .flatMap((m) => (m.messageId ? [`rfc822msgid:${m.messageId.replace(/^<|>$/g, '')}`] : []))
@@ -203,7 +194,7 @@ function kept(account: MailAccount, path: string, at: string | number | null | u
   const after = key
     ? { date: key.slice(0, key.lastIndexOf(' ')), uid: Number(key.slice(key.lastIndexOf(' ') + 1)) }
     : null
-  const { messages, left } = cache.pageAfter(account.id, path, after, size, split, oldest)
+  const { messages, left } = cachePages.pageAfter(account.id, path, after, size, split, oldest)
   const last = messages.at(-1)
   return { messages, next: left && last ? `cache:${last.woke ?? last.date} ${last.uid}` : null, left }
 }
@@ -223,20 +214,20 @@ async function find(account: MailAccount, path: string, q: string, deep?: boolea
   // As for a folder's list: a cursor from a cache that is gone ends the search.
   if (String(at ?? '').startsWith('cache:') && !cache.folder(account.id, 'INBOX')?.complete)
     return { messages: [], next: null, left: 0 }
-  const server = () => mail.searchPage(account, path, q, at, own, most)
+  const server = () => finding.searchPage(account, path, q, at, own, most)
   if (
     !cache.folder(account.id, 'INBOX')?.complete ||
     serversOnly(q, providerOf(account)) ||
     (!deep && String(at ?? '').startsWith('imap:'))
   )
     return server()
-  const places = await mail.searchFolders(account, path, q, { wide: true })
+  const places = await finding.searchFolders(account, path, q, { wide: true })
   const known = places.filter((p) => cache.folder(account.id, p.path))
   // A folder the cache doesn't hold (e.g. a Gmail label) is searched entirely on the server.
   const everywhere = known.length < places.length
-  if (deep) return mail.searchPage(account, path, everywhere ? q : `${q} before:${sync.textSince()}`, at, own, most)
+  if (deep) return finding.searchPage(account, path, everywhere ? q : `${q} before:${sync.textSince()}`, at, own, most)
   const after = at ? JSON.parse(String(at).slice('cache:'.length)) : null
-  const { messages, left } = cache.searchPage(account.id, known, q, { after, own, most })
+  const { messages, left } = cachePages.searchPage(account.id, known, q, { after, own, most })
   const last = messages.at(-1)
   return {
     messages,
@@ -267,12 +258,12 @@ export async function firstFound<T>(accounts: MailAccount[], query: string, read
  * holds it. Only works while the calendar still holds the cancelled event.
  */
 export async function callingOff(id: string): Promise<Item | null> {
-  const event = calendars.event(id)
+  const event = reading.event(id)
   const organizer = event?.cancelled && event.organizer?.address
   const account = organizer && listAccounts().find((a: MailAccount) => a.id === calendars.accountIdOf(event.calendar))
   if (!account) return null
   const found = await firstFound([account], `in:inbox from:${organizer} "${event.summary.replace(/"/g, '')}"`, async (account, m) => {
-    const parsed = await mail.message(account, m.folder, m.uid, { peek: true }).catch(() => null)
+    const parsed = await mailMessages.message(account, m.folder, m.uid, { peek: true }).catch(() => null)
     return parsed && (await meetingOfMail(account, parsed))?.event === id
   })
   return found && { accountId: found.account.id, folder: found.m.folder, uid: found.m.uid, messageId: found.m.messageId ?? null }

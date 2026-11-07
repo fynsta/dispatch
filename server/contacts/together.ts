@@ -1,4 +1,4 @@
-import { takesNoReplies } from '../mail/addresses.ts'
+import { takesNoReplies } from '../text/addresses.ts'
 import type { Profile } from './sources.ts'
 
 /**

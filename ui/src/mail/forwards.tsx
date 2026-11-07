@@ -6,7 +6,7 @@
 
 import { Forward } from 'lucide-react'
 import type { ReactNode } from 'react'
-import { displayName, type Person } from '../api'
+import { displayName } from '../api'
 import { Avatar } from '../components/Avatar'
 import { hueFor, initialsOf } from '../../../server/colors.ts'
 import { t } from '../i18n'
@@ -14,6 +14,7 @@ import { stamp } from '../times'
 import { forwardInText, mayForward, wrapForwards, type ForwardHeader } from '../../../server/mail/forwarded.ts'
 import { linkify } from './links'
 import { Named, recipientName } from './Recipients'
+import type { Person } from '../../../server/api/mail.js'
 
 type Own = (person: Person) => boolean
 

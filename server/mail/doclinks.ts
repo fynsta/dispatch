@@ -7,7 +7,7 @@
  */
 import { FILES_SCOPE, GRAPH } from '../accounts/graph.ts'
 import * as log from '../log.ts'
-import { domainOf } from './addresses.ts'
+import { domainOf } from '../text/addresses.ts'
 import { accessToken, GOOGLE_DRIVE_SCOPE, hasScope } from '../accounts/oauth.ts'
 import type { Account } from '../accounts/accounts.ts'
 

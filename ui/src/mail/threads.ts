@@ -1,4 +1,5 @@
-import type { Person, Summary } from '../api'
+
+import type { Person, Summary } from '../../../server/api/mail.js'
 
 /** A conversation: the messages of one folder that belong together, oldest first. */
 export type Thread = {

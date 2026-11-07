@@ -5,7 +5,7 @@ import { identities } from '../accounts/identities.ts'
 import { profileOf, savedContacts } from './pictures.ts'
 import { together } from './together.ts'
 import { labelled } from './address-labels.ts'
-import { isFreeMail, isRobot, takesNoReplies } from '../mail/addresses.ts'
+import { isFreeMail, isRobot, takesNoReplies } from '../text/addresses.ts'
 import { search as searchEvents } from '../calendar/reading.ts'
 import { nameOf } from './save-contact.ts'
 import { linkedWith } from './links.ts'
@@ -17,6 +17,7 @@ import type { Account } from '../accounts/accounts.ts'
 import type { Correspondent } from '../api/people.js'
 import type { Profile } from './sources.ts'
 import type { Summary } from '../api/mail.js'
+import * as cachePages from '../mail/cachePages.ts'
 
 // What the person panel shows (see PERSON.md): who someone is, from the contacts pictures.ts reads, and what you have to
 // do with each other, from the local mail cache of every account, without asking a server.
@@ -58,7 +59,7 @@ export async function personOf(address: string) {
   const messages = accounts
     .flatMap((account) => {
       const skip = (cache.folderList(account.id) ?? []).filter((f) => LEFT_OUT.includes(f.role)).map((f) => f.path)
-      return [...theirs].flatMap((a) => cache.withAddress(account.id, a, skip))
+      return [...theirs].flatMap((a) => cachePages.withAddress(account.id, a, skip))
     })
     .filter((m) => !m.draft && !seen.has(`${m.accountId} ${m.messageId ?? m.id}`) && seen.add(`${m.accountId} ${m.messageId ?? m.id}`))
     .sort((a, b) => b.date.localeCompare(a.date))

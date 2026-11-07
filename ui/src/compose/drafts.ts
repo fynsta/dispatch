@@ -1,8 +1,12 @@
-import { addressIn, isAddress } from '../../../server/mail/addresses.ts'
-import { escapeHtml as escape, isFormatted, messageHtml, plainOf } from '../../../server/mail/markdown.ts'
-import { formatPerson, type Account, type Draft, type Identity, type Message, type Person, type Summary } from '../api'
+import { addressIn, isAddress } from '../../../server/text/addresses.ts'
+import { isFormatted, messageHtml, plainOf } from '../../../server/mail/markdown.ts'
+import { formatPerson } from '../api'
 import { locale, t } from '../i18n'
 import { plainAsMarkdown } from './rich'
+import { escapeHtml as escape } from '../../../server/text/escape.ts'
+import type { Account, Identity } from '../../../server/api/accounts.js'
+import type { Draft } from '../../../server/api/compose.js'
+import type { Message, Person, Summary } from '../../../server/api/mail.js'
 
 /** `list` replies to the mailing list's List-Post address. */
 export type ReplyKind = 'reply' | 'all' | 'list' | 'forward'

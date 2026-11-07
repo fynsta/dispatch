@@ -1,7 +1,7 @@
 import { chmodSync, mkdirSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
-import { fold } from './fold.ts'
+import { fold } from './text/fold.ts'
 import { watch } from './stalls.ts'
 
 /*

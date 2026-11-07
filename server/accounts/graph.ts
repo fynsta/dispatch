@@ -1,4 +1,4 @@
-import { t } from '../words.ts'
+import { t } from '../text/words.ts'
 
 /** Microsoft Graph's v1.0 API, which a path given to askGraph is asked of. */
 export let GRAPH = 'https://graph.microsoft.com/v1.0/'

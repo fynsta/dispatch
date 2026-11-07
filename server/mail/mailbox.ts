@@ -1,19 +1,20 @@
 import { randomUUID } from 'node:crypto'
-import { domainOf, isAddress, organisationOf } from './addresses.ts'
+import { domainOf, isAddress, organisationOf } from '../text/addresses.ts'
 import { onForget, onSignedInAgain } from '../forget.ts'
 import { localRules, saveLocalRules } from './rules.ts'
 import { settings, updateSettings } from '../settings.ts'
 import { forgetGraphFolders, gmail, graph, graphFolders, type GraphFolders } from '../accounts/apis.ts'
-import { htmlToMarkdown, htmlToText, markdownToHtml } from './format.ts'
+import { htmlToMarkdown, htmlToText } from '../text/html.ts'
 import { identities } from '../accounts/identities.ts'
 import * as log from '../log.ts'
-import * as mail from './mail.ts'
 import * as sieve from './sieve.ts'
 import { providerOf } from './providers.ts'
-import { t } from '../words.ts'
+import { t } from '../text/words.ts'
 import { foldKey } from './foldernames.ts'
 import type { Audience, AutoReply, AutoReplyState, Filter, Filters, FilterThen, FilterWhen, Keeper } from '../api/mail.js'
 import type { Account } from '../accounts/accounts.ts'
+import { markdownToHtml } from './markdown.ts'
+import * as mailFolders from './folders.ts'
 
 /*
  * Mailbox settings stored with the account's mail on the host, so they work while Dispatch is closed and in every other app:
@@ -308,7 +309,7 @@ async function cleanRule(account: Account, rule: Pick<Rule, 'when' | 'then'>, ca
   }
   if (then.folder) {
     delete then.archive
-    const folder = (await mail.folders(account)).find((f) => f.path === then.folder)
+    const folder = (await mailFolders.folders(account)).find((f) => f.path === then.folder)
     if (!folder) throw new Error(t('{account} has no folder “{folder}”.', { account: account.email, folder: then.folder }))
     if (['inbox', 'drafts', 'sent', 'trash', 'spam', 'all', 'starred'].includes(folder.role ?? '')) throw new Error(t('A filter moves mail to a folder of your own, Archive or Trash.'))
   }
@@ -534,7 +535,7 @@ async function saveSieve(account: Account, change: Partial<SieveState>) {
   const state = { ...(await sieveState(account)), ...change }
   const can = await sieve.available(account)
   const addresses = (await identities(account)).map((i) => i.email)
-  const paths = { archive: await mail.folderFor(account, 'archive'), trash: await mail.folderFor(account, 'trash'), spam: await mail.folderFor(account, 'spam') }
+  const paths = { archive: await mailFolders.folderFor(account, 'archive'), trash: await mailFolders.folderFor(account, 'trash'), spam: await mailFolders.folderFor(account, 'spam') }
   await sieve.putActive(account, SCRIPT, (active: string | null) => sieveScript({ ...state, include: active ?? state.include ?? null }, { extensions: can?.extensions ?? [], addresses, paths, domain: domainOf(account.email) }))
 }
 

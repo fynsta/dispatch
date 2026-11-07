@@ -1,5 +1,5 @@
 import { BrowserWindow, Menu, nativeTheme } from 'electron'
-import { t } from '../server/words.ts'
+import { t } from '../server/text/words.ts'
 
 /** What every window of the app's page opens with: the theme's background while the page loads, and a sandbox. */
 export const pageLook = () => ({

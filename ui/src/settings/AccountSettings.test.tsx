@@ -3,7 +3,8 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AccountSettings } from './AccountSettings'
 import { AdvancedSettings } from './Settings'
-import type { Account, Settings } from '../api'
+import type { Account } from '../../../server/api/accounts.js'
+import type { Settings } from '../../../server/api/settings.js'
 
 const work: Account = { id: 'a2', kind: 'microsoft', name: 'Me Myself', email: 'me@work.org' }
 const home: Account = { id: 'a1', kind: 'password', name: '', email: 'me@example.com' }

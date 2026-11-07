@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
-import { displayName, type Invite, type Span } from '../api'
+import { displayName } from '../api'
 import { useCalled } from '../useCalled'
 import { DatePicker } from '../components/DatePicker'
 import { TimePicker } from '../components/TimePicker'
@@ -7,6 +7,7 @@ import { t } from '../i18n'
 import { describe } from '../times'
 import { hereZone, instantIn, wallOf } from './calendar'
 import { useGuestClocks } from './GuestClocks'
+import type { Invite, Span } from '../../../server/api/calendar.js'
 
 /**
  * Form on an invitation card to propose another time: day and time pickers like the editor's, starting at the first free

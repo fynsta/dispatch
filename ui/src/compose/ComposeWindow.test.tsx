@@ -2,10 +2,10 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { account, emit, FakeEvents, FakeServer } from '../../../test/fake-backend'
-import type { Draft } from '../api'
 import type { RichText } from './Editor'
 import { ComposeWindow } from './ComposeWindow'
 import { parse } from '../times'
+import type { Draft } from '../../../server/api/compose.js'
 
 const me = account('a1', 'me@example.com', 'Me')
 const draft: Draft = { accountId: 'a1', to: 'anna@example.com', cc: '', bcc: '', subject: 'Lunch?', text: 'Friday?', attachments: [], saved: { accountId: 'a1', folder: 'Drafts', uid: 7 } }

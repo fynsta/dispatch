@@ -3,7 +3,6 @@ import { askGoogle, googlePages, lacksScope, needsAccess } from '../accounts/api
 import type { Call } from '../accounts/apis.ts'
 import { GOOGLE_CONTACTS_WRITE_SCOPE, hasScope } from '../accounts/oauth.ts'
 import * as log from '../log.ts'
-import { phrase } from '../words.ts'
 import type { AddressLabels } from './address-labels.ts'
 import { googleList } from './changes.ts'
 import { GOOGLE_DETAILS, googleDetails, googleFields } from './contactfields.ts'
@@ -14,6 +13,7 @@ import type { ContactRecord } from './duplicates.ts'
 import type { ContactSource, Fields, Label, People, Profile, Unaddressed } from './sources.ts'
 import { pictureFrom } from './vcard.ts'
 import type { Photo, Picture } from './vcard.ts'
+import { phrase } from '../text/i18n.ts'
 
 // A Google account's people, from the People API: its own profile, its contacts and its other contacts (people it has
 // mailed), with pictures, names, other addresses, and contacts' organisations and titles; and its labels. Writing them

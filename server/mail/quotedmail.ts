@@ -1,10 +1,10 @@
 import type { Person } from '../api/mail.js'
-import { nameOf } from './addresses.ts'
+import { nameOf } from '../text/addresses.ts'
 import { headerIn, personIn, trimStart } from './forwarded.ts'
 import { QUOTES, headerAt, linesWithNodes, quoteStart, type Line } from './quoting.ts'
-import { wordsFor } from '../languages.ts'
-import { datesIn, timesOn } from '../dates.ts'
-import { VOCABULARY } from '../vocabulary.ts'
+import { wordsFor } from '../text/languages.ts'
+import { datesIn, timesOn } from '../text/dates.ts'
+import { VOCABULARY } from '../text/vocabulary.ts'
 
 /*
  * The earlier mails a reply quotes, read back out of its quote, so a conversation can show mail the user never got.

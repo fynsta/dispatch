@@ -1,11 +1,11 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { Person, Summary } from '../api'
 import { MessageList, shortDate } from './MessageList'
 import { clock } from '../times'
 import { threadsOf, type Thread } from './threads'
 import { applyAppearance } from './appearance'
+import type { Person, Summary } from '../../../server/api/mail.js'
 
 const me = { name: 'Me', address: 'me@example.com' }
 const anna = { name: 'Anna Schmidt', address: 'anna@example.com' }

@@ -11,14 +11,18 @@ const { mail, smtp } = vi.hoisted(() => ({
   mail: { folderFor: vi.fn(), isShared: vi.fn(), move: vi.fn(), setFlag: vi.fn(), restore: vi.fn(), saveDraft: vi.fn(), reconnect: vi.fn(), uidFor: vi.fn(), isGmailDone: vi.fn(), connection: vi.fn() },
   smtp: { send: vi.fn(), compose: vi.fn() },
 }))
-vi.mock('./mail.ts', () => mail)
+vi.mock('./folders.ts', async (original) => ({ ...(await original()), ...mail }))
+vi.mock('./changes.ts', async (original) => ({ ...(await original()), ...mail }))
+vi.mock('./drafts.ts', async (original) => ({ ...(await original()), ...mail }))
+vi.mock('./connections.ts', async (original) => ({ ...(await original()), ...mail }))
+vi.mock('./imap.ts', async (original) => ({ ...(await original()), ...mail }))
 vi.mock('./send.ts', () => smtp)
 
 import * as outbox from './outbox.ts'
-import * as reach from '../reach.ts'
+import * as reach from '../net/reach.ts'
 import * as schedule from './schedule.ts'
 import * as scheduler from '../scheduler.ts'
-import { setLanguage } from '../words.ts'
+import { setLanguage } from '../text/words.ts'
 
 const NOW = new Date('2026-10-21T10:00:00Z')
 const iso = (ms) => new Date(NOW.getTime() + ms).toISOString()

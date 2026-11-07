@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react'
 import type { ServerEvent as Event } from '../../../server/events.js'
-import { events, type Draft } from '../api'
+import { events } from '../api'
 import { t } from '../i18n'
 import { shown } from '../keys'
 import type { View } from '../mail/Sidebar'
@@ -15,6 +15,7 @@ import { useCompose } from './useCompose'
 import { listKey } from './useMailList'
 import { usePeople } from './usePeople'
 import { useTasks } from './useTasks'
+import type { Draft } from '../../../server/api/compose.js'
 
 /** An event from /api/events, with `Draft` as the window's own draft type. */
 export type ServerEvent = Event<Draft>

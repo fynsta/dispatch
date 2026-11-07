@@ -19,21 +19,22 @@ import { understood } from '../ai/said.ts'
 import * as cache from '../mail/cache.ts'
 import * as calendars from '../calendar/calendars.ts'
 import * as log from '../log.ts'
-import * as mail from '../mail/mail.ts'
 import { sourceOf } from '../mail/sources.ts'
 import { keyOf, suggestingTasks, summarizing, tasksIn, textOf } from '../ai/summary.ts'
 import { TRANSLATE_LIMIT, translating } from '../ai/translate.ts'
 import * as appleTranslation from '../translation/apple.ts'
 import { translatorOf } from '../translation/translators.ts'
-import { writtenIn } from '../languages.ts'
+import { writtenIn } from '../text/languages.ts'
 import { writing } from '../ai/write.ts'
-import { t } from '../words.ts'
+import { t } from '../text/words.ts'
 import { failsWith, linesOf, type Context } from './shared.ts'
 import type { MailAccount } from '../mail/imap.ts'
 import type { Person, Summary } from '../api/mail.js'
 import type { App, StreamPart, WriteRequest } from '../api/ai.js'
 import type { Res } from '../api/routes.js'
 import type { SavedSearch } from '../api/settings.js'
+import * as calendarReading from '../calendar/reading.ts'
+import * as copy from '../calendar/copy.ts'
 
 /** Routes for AI: settings, writing, summaries, translating, task suggestions, and asking the mail. */
 export function aiRoutes(app: App, { desktop, withTaskMail }: Context) {
@@ -209,7 +210,7 @@ export function aiRoutes(app: App, { desktop, withTaskMail }: Context) {
     const languages = req.acceptsLanguages()
     const me = accounts[0] ?? { email: '' }
     const search = (query: string) => searchMail(accounts, query)
-    const searchEvents = (query: string) => calendars.search(query, new Date(), { except: ai.state().left })
+    const searchEvents = (query: string) => calendarReading.search(query, new Date(), { except: ai.state().left })
     const read = (list: { summary: Summary }[]) =>
       Promise.all(
         list.map(async (hit) => ({
@@ -230,7 +231,7 @@ export function aiRoutes(app: App, { desktop, withTaskMail }: Context) {
       say({ queries, sources: listed() })
       if (!hits.length && !events.length) return
       const messages = await read(hits)
-      const sources = () => [...messages, ...events.map((hit) => ({ event: calendars.event(hit.event.id) ?? hit.event }))]
+      const sources = () => [...messages, ...events.map((hit) => ({ event: calendarReading.event(hit.event.id) ?? hit.event }))]
       // What they say may point to more (such as a booking code): run follow-up searches while they find something new.
       const context = searchContext(accounts, languages)
       for (let round = 0; round < FOLLOWS; round++) {
@@ -325,8 +326,7 @@ export function aiRoutes(app: App, { desktop, withTaskMail }: Context) {
       people: [...people.values()].sort((a, b) => b.count - a.count),
       folders,
       calendars: calendarOn()
-        ? calendars
-            .list()
+        ? copy.list()
             .filter((calendar) => !calendar.hidden && !ai.state().left.includes(calendar.source))
             .map((calendar) => calendar.name)
         : [],
@@ -360,7 +360,7 @@ export function aiRoutes(app: App, { desktop, withTaskMail }: Context) {
       tries.map(async (query) => ({
         query,
         mail: await searchMail(accounts, query),
-        events: calendarOn() ? calendars.search(query, new Date(), { except: ai.state().left }) : [],
+        events: calendarOn() ? calendarReading.search(query, new Date(), { except: ai.state().left }) : [],
       })),
     )
     for (const { query, mail, events } of tried)

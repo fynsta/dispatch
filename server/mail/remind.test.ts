@@ -8,7 +8,8 @@ const { mail, smtp } = vi.hoisted(() => ({
   mail: { answeredBySomeone: vi.fn(), sentToInbox: vi.fn(), saveDraft: vi.fn(), setFlag: vi.fn(), restore: vi.fn() },
   smtp: { send: vi.fn(), compose: vi.fn() },
 }))
-vi.mock('./mail.ts', () => mail)
+vi.mock('./changes.ts', async (original) => ({ ...(await original()), ...mail }))
+vi.mock('./drafts.ts', async (original) => ({ ...(await original()), ...mail }))
 vi.mock('./send.ts', () => smtp)
 
 import * as schedule from './schedule.ts'

@@ -3,10 +3,10 @@ import { createHash, X509Certificate } from 'node:crypto'
 import { promisify } from 'node:util'
 import { readData, writeData } from '../files.ts'
 import * as log from '../log.ts'
-import { fetchPublic } from '../public-only.ts'
+import { fetchPublic } from '../net/public-only.ts'
 import { readPublicKey, readPublicKeys, unusable as unusableKey } from './pgp.ts'
 import { addressesOf, unusable } from './smime.ts'
-import { t } from '../words.ts'
+import { t } from '../text/words.ts'
 import type { Attachment } from 'mailparser'
 
 /**

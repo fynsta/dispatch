@@ -4,9 +4,10 @@ import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { raw, seeder, serversReady, testAccount } from '../../test/mail-servers.ts'
 import * as cache from './cache.ts'
-import * as mail from './mail.ts'
 import * as mute from './mute.ts'
 import * as outbox from './outbox.ts'
+import * as connections from './connections.ts'
+import * as finding from './finding.ts'
 
 let account
 let client
@@ -20,17 +21,17 @@ beforeAll(async () => {
 })
 
 afterAll(async () => {
-  await mail.forget(account.id)
+  await connections.forget(account.id)
   await client.logout()
   cache.close()
 })
 
 const put = async (subject, fields = {}, flags = []) => {
   await client.append('INBOX', raw({ to: account.email, subject, ...fields }), flags)
-  return (await mail.page(account, 'INBOX')).messages.find((m) => m.subject === subject)
+  return (await finding.page(account, 'INBOX')).messages.find((m) => m.subject === subject)
 }
 // What the server has, once what waits in the outbox is done there.
-const subjectsIn = async (folder) => (await outbox.ready(account.id), (await mail.page(account, folder)).messages.map((m) => m.subject).sort())
+const subjectsIn = async (folder) => (await outbox.ready(account.id), (await finding.page(account, folder)).messages.map((m) => m.subject).sort())
 const itemOf = (m) => ({ accountId: m.accountId, folder: m.folder, uid: m.uid, messageId: m.messageId })
 
 describe('mute against Dovecot', () => {
@@ -50,7 +51,7 @@ describe('mute against Dovecot', () => {
     const other = await arrived('Something else', '<else@test.local>')
     expect(await mute.muffle(account, [reply, other])).toEqual([other])
     expect(await subjectsIn('INBOX')).toEqual(['Something else'])
-    const done = (await mail.page(account, 'Archive')).messages
+    const done = (await finding.page(account, 'Archive')).messages
     expect(done.map((m) => [m.subject, m.seen]).sort()).toEqual([
       ['Re: Reply-all storm', true],
       ['Reply-all storm', false],
@@ -79,7 +80,7 @@ describe('mute against Dovecot', () => {
     const { uid } = await client.append('INBOX', raw({ to: account.email, subject: 'New thread on the list', headers: list }), [])
     const arrived = { uid, messageId: '<new@test.local>', parents: [], threadId: null, list: 'dev.lists.example.org' }
     expect(await mute.muffle(account, [arrived])).toEqual([])
-    const done = (await mail.page(account, 'Archive')).messages.filter((m) => m.list === 'dev.lists.example.org')
+    const done = (await finding.page(account, 'Archive')).messages.filter((m) => m.list === 'dev.lists.example.org')
     expect(done.map((m) => [m.subject, m.seen]).sort()).toEqual([
       ['Build is red', false],
       ['New thread on the list', true],

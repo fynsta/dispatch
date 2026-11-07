@@ -2,18 +2,20 @@ import { listAccounts } from '../accounts/accounts.ts'
 import { calendarOn, settings, tasksOn, updateSettings } from '../settings.ts'
 import * as ai from '../ai/ai.ts'
 import * as calendars from '../calendar/calendars.ts'
-import * as feeds from '../feeds/feeds.ts'
 import * as identities from '../accounts/identities.ts'
 import * as log from '../log.ts'
-import { FEEDS, feedsOn } from '../mail/sources.ts'
-import * as spotlight from '../spotlight.ts'
+import { feedsOn } from '../feeds/source.ts'
+import { ID as FEEDS } from '../feeds/store.ts'
+import * as spotlight from '../system/spotlight.ts'
 import * as appleTranslation from '../translation/apple.ts'
 import * as sync from '../mail/sync.ts'
 import { exportSettings, importSettings, PORTABLE } from '../settings-file.ts'
 import * as voice from '../voice/voice.ts'
-import { t } from '../words.ts'
+import { t } from '../text/words.ts'
 import type { App, Settings } from '../api/settings.js'
 import type { Context } from './shared.ts'
+import * as store from '../feeds/store.ts'
+import * as following from '../feeds/following.ts'
 
 /** Routes for reading and changing settings, and for exporting and importing them as a file. */
 export function settingsRoutes(app: App, { broadcast, desktop, fetchCalendars, fetchFeeds, fetchReputation, fetchTasks, recount, speak }: Context) {
@@ -46,14 +48,14 @@ export function settingsRoutes(app: App, { broadcast, desktop, fetchCalendars, f
   // (when any are followed; an OPML file without feeds is omitted) are imported like an OPML import, and calendars are
   // refreshed to pick up the names and colours it sets.
   app.get('/api/settings/file', (req, res) => {
-    res.attachment('Dispatch settings.json').type('application/json').send(exportSettings({ opml: feeds.list().length ? feeds.exportOpml() : '' }))
+    res.attachment('Dispatch settings.json').type('application/json').send(exportSettings({ opml: store.list().length ? following.exportOpml() : '' }))
   })
   app.post('/api/settings/file', async (req, res) => {
     const { opml, ...result } = importSettings(String(req.body.text ?? ''))
     const imported = settings()
     settingsChanged(Object.fromEntries(PORTABLE.filter((key) => key in imported).map((key) => [key, imported[key]])))
     if (calendarOn()) calendars.refreshNow().then((changed) => changed && broadcast({ type: 'calendar' })).catch(() => {})
-    const followed = opml ? await feeds.importOpml(opml) : null
+    const followed = opml ? await following.importOpml(opml) : null
     if (followed?.added) broadcast({ type: 'mail', accountId: FEEDS })
     log.info('settings: imported a settings file', { settings: result.settings, templates: result.templates, missing: result.missing.length, feeds: followed?.added ?? 0 })
     res.json({ ...result, feeds: followed?.added ?? 0, shown: await shownSettings() })

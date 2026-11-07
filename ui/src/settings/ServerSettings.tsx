@@ -1,9 +1,10 @@
 import { useEffect, useState, type KeyboardEvent } from 'react'
-import { call, type ServerState } from '../api'
+import { call } from '../api'
 import { t, tn } from '../i18n'
 import { computer } from '../platform'
 import { Hint } from '../components/Controls'
-import { hostOf } from '../../../server/hosts.ts'
+import { hostOf } from '../../../server/net/hosts.ts'
+import type { ServerState } from '../../../server/api/link.js'
 
 /**
  * Settings → Dispatch server: link this Mac to the user's own Dispatch server by address and token, then show whether

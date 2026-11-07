@@ -1,10 +1,11 @@
 import { answers } from './answers.ts'
 import { settings } from '../settings.ts'
 import { dayIn, freeTimes } from './availability.ts'
-import { between, event, inCalendar } from './calendars.ts'
+import { between, inCalendar } from './calendars.ts'
 import { msOf } from './copy.ts'
 import { DAY } from './ical.ts'
 import type { Invite } from '../api/calendar.js'
+import { event } from './reading.ts'
 
 /*
  * Counter-proposals. For a guest's proposed time for a meeting the user organizes (an iMIP COUNTER): who proposed it,

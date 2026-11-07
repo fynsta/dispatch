@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { call, displayName, FEEDS, FOLDER_COLORS, type Task, type TaskList, type TaskMail } from '../api'
+import { call, displayName, FEEDS, FOLDER_COLORS } from '../api'
 import { Confirm } from '../components/Confirm'
 import { named, type Command } from '../components/Palette'
 import { t, tn } from '../i18n'
@@ -13,6 +13,7 @@ import { useList } from './listing'
 import { useScreen } from './screen'
 import { useView } from './view'
 import { useTaskActions } from '../tasks/taskActions'
+import type { Task, TaskList, TaskMail } from '../../../server/api/tasks.js'
 
 /** The mail a task made from a conversation links to: its newest message with a Message-ID; undefined without one. */
 export function mailOf(thread: Thread): TaskMail | undefined {

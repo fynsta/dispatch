@@ -1,6 +1,6 @@
 import { STAMP } from '../accounts/notice.ts'
-import { escapeHtml as escape } from '../mail/markdown.ts'
 import type { about, cancelling } from './booking.ts'
+import { escapeHtml as escape } from '../text/escape.ts'
 
 /*
  * The public booking pages served by a Dispatch server (see booking.ts and AVAILABILITY.md). Rendered fully server-side

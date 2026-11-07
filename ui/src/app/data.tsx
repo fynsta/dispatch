@@ -1,19 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from 'react'
-import {
-  accountName,
-  call,
-  type Account,
-  type DraftReply,
-  type Folder,
-  type Identity,
-  type KeptDraft,
-  type Muted,
-  type Outbox,
-  type Person,
-  type Reminder,
-  type Scheduled,
-  type Settings,
-} from '../api'
+import { accountName, call } from '../api'
 import { applyAppearance } from '../mail/appearance'
 import { bodyStore, type Bodies } from '../mail/bodies'
 import { folderName, inOrder } from '../mail/folders'
@@ -21,8 +7,13 @@ import { setLanguage, t, useLanguage } from '../i18n'
 import type { Keymap } from '../../../server/keys.ts'
 import { keymapOf } from '../keys'
 import { hideSplash } from '../splash'
-import type { Desktop } from './shared'
 import { useToasting, type Toasting } from './toast'
+import type { Account, Identity } from '../../../server/api/accounts.js'
+import type { DraftReply, Folder, Muted, Person } from '../../../server/api/mail.js'
+import type { KeptDraft, Outbox } from '../../../server/api/compose.js'
+import type { Reminder, Scheduled } from '../../../server/api/later.js'
+import type { Settings } from '../../../server/api/settings.js'
+import type { Desktop } from '../../../server/api/desktop.js'
 
 /*
  * Server data as the window shows it: accounts, folders, counts, settings and queued sends, with the toast's notify. Read through

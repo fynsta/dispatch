@@ -3,42 +3,34 @@ import { listAccounts } from '../accounts/accounts.ts'
 import { ownAddresses } from '../accounts/identities.ts'
 import { settings } from '../settings.ts'
 import * as cache from './cache.ts'
-import * as calendars from '../calendar/calendars.ts'
 import { actionOf } from './actions.ts'
 import { fromMail } from '../contacts/saved-names.ts'
 import { codeOf } from './codes.ts'
-import { headerIn, headOf } from './mime.ts'
-import { attachedFor, flightsIn, spanned } from '../bookings/flights.ts'
-import { inFull, withChanges } from '../bookings/flightChanges.ts'
-import { hotelsIn } from '../bookings/hotels.ts'
-import { bookedEvents, flightEvents, stayEvents } from '../bookings/inCalendar.ts'
-import { withStayChanges } from '../bookings/stayChanges.ts'
-import { GMAIL_ADDS } from '../bookings/bookings.ts'
-import { appointmentsIn, restaurantsIn, ticketsIn } from '../bookings/reservations.ts'
-import { trainsIn } from '../bookings/trains.ts'
-import { passesOf } from '../bookings/passes.ts'
-import { eventsIn } from '../calendar/invite.ts'
+import { headerIn, headOf } from '../text/mime.ts'
+import { attachedFor } from '../bookings/flights.ts'
+import { bookedIn, gmailAddsUntil } from '../bookings/inMail.ts'
+import { checked } from './checked.ts'
 import { bounceOf, isOriginal, isReport } from './bounce.ts'
 import { isReceiptPart, receiptAsked, receiptOf } from './receipts.ts'
 import { invitationOf, inviteOf, meetingAsk } from './invitations.ts'
 import { listOf } from './lists.ts'
-import { writtenIn } from '../languages.ts'
+import { writtenIn } from '../text/languages.ts'
 import { ownOf } from './own.ts'
 import { fileName } from './mailfiles.ts'
-import * as mail from './mail.ts'
 import * as outbox from './outbox.ts'
-import { providerOf } from './providers.ts'
 import { deceptiveLinks, hintsOf, validatedMark } from '../trust/phishing.ts'
 import { listedLinks } from '../trust/reputation.ts'
 import { standingWarnings } from '../trust/warnings.ts'
 import { isLocked } from '../trust/protect.ts'
-import * as reach from '../reach.ts'
+import * as reach from '../net/reach.ts'
 import * as log from '../log.ts'
 import type { MailAccount } from './imap.ts'
 import type { Message, Person } from '../api/mail.js'
 import { parse, type Parsed } from './messages.ts'
 import { pagesOfEach } from './pages.ts'
 import type { AddressObject, Attachment } from 'mailparser'
+import * as messages from './messages.ts'
+import * as changes from './changes.ts'
 
 type Field = AddressObject | AddressObject[] | undefined
 type Bounce = Awaited<ReturnType<typeof bounceOf>>
@@ -52,16 +44,6 @@ const people = (field: Field) =>
     .flatMap((v) => v.group ?? [v])
     .map(fromMail)
 
-/** The result of a safety check on a message, or `none` if the check itself fails, so a message crafted to break it still opens. */
-export function checked<T, N>(what: string, check: () => T, none: N): T | N {
-  try {
-    return check()
-  } catch (error) {
-    log.warn(`message: could not check ${what}`, { error })
-    return none
-  }
-}
-
 const markRead = (account: MailAccount, path: string, uid: number) => {
   if (!cache.kept(account.id, path, uid)?.seen) outbox.flag(account, path, [uid], '\\Seen', true).catch(() => {})
 }
@@ -72,11 +54,11 @@ const markRead = (account: MailAccount, path: string, uid: number) => {
  */
 export async function readMessage(account: MailAccount, path: string, uid: number | string, { peek = false } = {}): Promise<Parsed> {
   try {
-    const parsed = await mail.message(account, path, uid, { peek })
+    const parsed = await messages.message(account, path, uid, { peek })
     if (parsed.kept && !peek) markRead(account, path, Number(uid))
     return parsed
   } catch (error) {
-    throw reach.unreachable(error) ? error : mail.failedWhy(account, error as Error)
+    throw reach.unreachable(error) ? error : changes.failedWhy(account, error as Error)
   }
 }
 
@@ -94,25 +76,6 @@ export async function fromCopy(account: MailAccount, path: string, uid: number |
   const parsed = await parse(Buffer.from(`${m.headers}\r\n\r\n`))
   // Must not replace the server's version, which opening the message again fetches once the server is reachable.
   return { ...parsed, html: m.html || false, text: m.body ?? m.snippet ?? '', security: null, offline: true }
-}
-
-// Readers for each kind of booking besides flights and stays, keyed by the name used in the message's `booked` data.
-const READERS = { trains: trainsIn, restaurants: restaurantsIn, tickets: ticketsIn, appointments: appointmentsIn }
-
-/** The kinds of booking a message may contain (see Booked in api/mail.d.ts). */
-export const BOOKED = ['flights', 'hotels', ...(Object.keys(READERS) as (keyof typeof READERS)[])] as const
-
-/**
- * ISO time until which Gmail may still add this message's booking to the calendar: for mail of a Google account whose
- * calendars contain Gmail-created events, that arrived in the last few minutes and books something with no event yet;
- * null otherwise. Calendars are to be fetched more often until then so the event shows as soon as Gmail creates it.
- */
-export function gmailAddsUntil(account: MailAccount, date: string | Date | undefined, bookings: { event?: unknown }[]) {
-  const until = new Date(date ?? NaN).getTime() + GMAIL_ADDS
-  if (!providerOf(account).addsBookings || !(until > Date.now()) || !bookings.some((b) => !b.event)) return null
-  // If Gmail has created no events, "Events from Gmail" is off in Google Calendar or the mail books nothing Gmail reads.
-  if (!calendars.gmailMakesEvents(account.id)) return null
-  return new Date(until).toISOString()
 }
 
 /** What `enrich` finds in a message. */
@@ -140,7 +103,7 @@ export async function enrich(parsed: Parsed, account: MailAccount, known: Set<st
   const mark = checked('its brand mark', () => validatedMark(parsed, account), null)
   const standing = standingWarnings({ messageId: parsed.messageId, sender: sender ?? '', hints, whenTrusted, deceptive }, settings())
   const trusted = !standing.hints.length && !standing.deceptive.length && !unsafeLinks.length
-  const bookings = trusted ? await booked(parsed, account, sender) : { flights: [], hotels: [], others: {} }
+  const bookings = trusted ? await bookedIn(parsed, account, people(parsed.from)[0]) : { flights: [], hotels: [], others: {} }
   const { flights, hotels, others } = bookings
   const holds = Object.fromEntries(Object.entries({ flights, hotels, ...others }).map(([kind, found]) => [kind, found.filter((b: object) => !('cancelled' in b))]))
   const receipt = await receiptOf(parsed)
@@ -170,30 +133,6 @@ export async function enrich(parsed: Parsed, account: MailAccount, known: Set<st
     language: checked('its language', () => writtenIn(ownOf(parsed)), undefined),
     list: listOf((parsed.headerLines ?? []).map((l) => l.line).join('\n')),
   }
-}
-
-/** The flights, stays and other bookings (trains, tables, tickets and appointments, kinds with none left out) a message makes. */
-async function booked(parsed: Parsed, account: MailAccount, sender: string | undefined) {
-  const said = { html: parsed.html, text: parsed.text, subject: parsed.subject, date: parsed.date }
-  const mine = { messageId: parsed.messageId, sent: parsed.date }
-  const passes = await passesOf(parsed.attachments)
-  const flights = checked(
-    'its flights',
-    () => {
-      const named = { ...said, sender: people(parsed.from)[0]?.name }
-      const read = flightsIn({ ...named, passes, events: eventsIn(parsed.attachments) }, flightEvents, (made) => inFull(account.id, { ...named, ...mine }, made)).map(spanned)
-      return withChanges(account.id, { ...named, ...mine, address: sender }, read)
-    },
-    [],
-  )
-  const hotels = checked('its hotels', () => withStayChanges(account.id, { ...mine, address: sender }, hotelsIn(said, stayEvents)), [])
-  const others = Object.fromEntries(
-    Object.entries(READERS).flatMap(([kind, readIn]) => {
-      const found = checked(`its ${kind}`, () => readIn(said, (from, to, items) => bookedEvents(kind, from, to, items)), [])
-      return found.length ? [[kind, found]] : []
-    }),
-  )
-  return { flights, hotels, others }
 }
 
 /** A parsed message as the reader shows it, with what `enrich` found in it. */

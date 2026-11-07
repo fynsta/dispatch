@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import type { Account, Identity, Message } from '../api'
 import { markdownToHtml } from '../../../server/mail/markdown.ts'
 import { blankDraft, firstName, forwardAllDraft, identityFor, isRecipient, recipients, replyAs, replyDraft, signatureBlock, signatureOf, swapSignature, withFirstName } from './drafts'
+import type { Account, Identity } from '../../../server/api/accounts.js'
+import type { Message } from '../../../server/api/mail.js'
 
 const account: Account = { id: 'me', kind: 'password', name: 'Me', email: 'Me@Example.com' }
 const me = { name: 'Me', address: 'me@example.com' }

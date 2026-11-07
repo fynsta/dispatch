@@ -158,7 +158,7 @@ it), and replying as the group is Gmail's send-as, which Dispatch already reads.
 
 Dovecot, Fastmail and others share folders through IMAP's NAMESPACE (*Other users*, *Shared*). They show under the
 account below a **Shared** heading, and the rights the server gives (ACL's `MYRIGHTS`, RFC 4314) decide what is offered:
-a folder you may only read has no Done, move or delete. **Built** ([server/mail/mail.ts](../server/mail/mail.ts) `sharedOf`,
+a folder you may only read has no Done, move or delete. **Built** ([server/mail/folders.ts](../server/mail/folders.ts) `sharedOf`,
 `rightsIn`, `destinationFor`; `ui/src/mail/folders.ts` `mayIn`), as found against Dovecot 2.4 with a shared namespace in
 `test/dovecot.conf`:
 

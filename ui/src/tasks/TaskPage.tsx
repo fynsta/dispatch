@@ -1,8 +1,7 @@
 import { Bell, CalendarDays, Check, Clock, FolderInput, GripVertical, Mail, Paperclip, Plus, Repeat, Star, Trash2, UserRound, X } from 'lucide-react'
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type RefObject } from 'react'
-import { taskFileUrl, type Account, type Task, type TaskFile, type TaskList, type TaskMail } from '../api'
+import { taskFileUrl } from '../api'
 import { Editor } from '../compose/Editor'
-import { carriesFiles } from '../compose/Composer'
 import { MailCard } from '../components/MailCard'
 import { Action } from '../mail/Toolbar'
 import { size } from '../compose/largest'
@@ -11,6 +10,9 @@ import { composingKey, titled, useKey } from '../keys'
 import { dueText, late, listColor, listName, reordered, stepsOf } from './tasks'
 import { repeatText } from '../calendar/calendar'
 import type { TaskActions } from './TasksView'
+import type { Account } from '../../../server/api/accounts.js'
+import type { Task, TaskFile, TaskList, TaskMail } from '../../../server/api/tasks.js'
+import { carriesFiles } from '../compose/useComposerFiles'
 
 /*
  * The selected task's page in the Tasks view: action buttons, title and fields, notes, steps, files and the conversation

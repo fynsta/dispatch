@@ -1,14 +1,17 @@
 import { Download, MicOff, Sparkles } from 'lucide-react'
 import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react'
-import { call, type AiState, type Heard, type SpeechProvider, type VoiceChanges, type VoiceDownload, type VoiceEngine, type VoiceLanguage, type VoiceState } from '../api'
+import { call } from '../api'
 import { size } from '../compose/largest'
 import { commandOf, fitted, withNames, type Command } from './spoken'
-import { phrase, t, tn, tx } from '../i18n'
+import { t, tn, tx } from '../i18n'
 import { shown, titled } from '../keys'
 import { computer, mac, system } from '../platform'
 import { Choice, Hint, Switch } from '../components/Controls'
 import { download, listen, VoiceError, type Listening } from './voice'
 import { store, stored } from '../stored'
+import type { AiState } from '../../../server/api/ai.js'
+import type { Heard, SpeechProvider, VoiceChanges, VoiceDownload, VoiceEngine, VoiceLanguage, VoiceState } from '../../../server/api/voice.js'
+import { phrase } from '../../../server/text/i18n.ts'
 
 /*
  * Dictation (⌘D): the hook that listens and delivers what is heard, the strip below the text that shows its state

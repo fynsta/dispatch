@@ -1,6 +1,6 @@
 import { CaseSensitive, ChevronDown, ChevronUp, CornerDownRight, Forward, Pencil, Quote, Reply, ReplyAll, Send, ShieldCheck, TextSearch, Trash2, X } from 'lucide-react'
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as KeyEvent, type ReactNode, type RefObject } from 'react'
-import { displayName, FEEDS, type Account, type EventDraft, type Invite, type Message, type Person, type Summary, type TaskSuggestion, type VoiceState } from '../api'
+import { displayName, FEEDS } from '../api'
 import { useAsked } from '../useCalled'
 import type { QuickLook } from './FileViewer'
 import { ConversationAsk } from '../ai/ConversationAsk'
@@ -27,7 +27,12 @@ import { composingKey, shown as shownKey, titled, useKey } from '../keys'
 import { MessageBody } from './MessageBody'
 import { FIELDS, Named, Recipients, recipientName, type Field } from './Recipients'
 import { linkCommands, type Images } from './reading'
-import { shownHost } from '../../../server/hosts.ts'
+import { shownHost } from '../../../server/net/hosts.ts'
+import type { Account } from '../../../server/api/accounts.js'
+import type { EventDraft, Invite } from '../../../server/api/calendar.js'
+import type { Message, Person, Summary } from '../../../server/api/mail.js'
+import type { TaskSuggestion } from '../../../server/api/ai.js'
+import type { VoiceState } from '../../../server/api/voice.js'
 
 /** The app's handle on the reader: forwards shortcuts, reports the focused message, and says what to print. */
 export type ReaderControl = {

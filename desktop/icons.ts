@@ -1,7 +1,7 @@
 import { nativeImage, WebContentsView } from 'electron'
 import { hueFor, initialsOf } from '../server/colors.ts'
 import type { PhotoData } from '../server/contacts/vcard.ts'
-import { language } from '../server/words.ts'
+import { language } from '../server/text/words.ts'
 
 // Notification icons: the sender's picture or initials for mail, a day tile in the calendar's color for an event, a tick
 // in the list's color for a task. They are drawn on a canvas in a hidden page that no window list shows; the page is

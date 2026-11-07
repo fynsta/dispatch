@@ -1,7 +1,8 @@
 import { getSecret, hasSecret, removeSecret, setSecret } from '../secrets.ts'
-import { computer } from '../system.ts'
-import { phrase, t } from '../words.ts'
+import { computer } from '../text/system.ts'
+import { t } from '../text/words.ts'
 import type { SpeechProvider } from '../api/voice.js'
+import { phrase } from '../text/i18n.ts'
 
 /*
  * Speech providers using the user's own key, like AI (ai.ts): audio goes from here to the chosen provider, phrase by

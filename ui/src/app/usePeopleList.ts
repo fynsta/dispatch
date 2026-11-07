@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { call, type AddressBook, type ContactGroup, type Correspondent, type DirectoryPerson } from '../api'
+import { call } from '../api'
 import { stepped } from '../listKeys'
 import { byNextBirthday, filterContacts, memberRows, sortByName, type ContactRow, type ContactsShown } from '../people/Contacts'
 import type { NewContactFields } from '../people/NewContact'
 import { useCalled, useDirectory } from '../useCalled'
 import { useData } from './data'
+import type { AddressBook, ContactGroup, Correspondent, DirectoryPerson } from '../../../server/api/people.js'
 
 /** A company-directory entry as People lists it: no mail with them yet and not a saved contact. */
 const fromDirectory = (p: DirectoryPerson): Correspondent => ({

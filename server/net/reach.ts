@@ -4,7 +4,7 @@
  * hold the user's changes meanwhile. A rejected password or sign-in is not unreachability: retrying wouldn't help.
  */
 
-import { t } from './words.ts'
+import { t } from '../text/words.ts'
 
 // Error codes that Node, ImapFlow, Nodemailer and fetch use for a connection that failed or dropped.
 const CODES = new Set(

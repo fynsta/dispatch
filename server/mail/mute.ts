@@ -2,12 +2,14 @@ import { randomUUID } from 'node:crypto'
 import { getAccount, type Account } from '../accounts/accounts.ts'
 import { readData, writeData } from '../files.ts'
 import { onForget } from '../forget.ts'
+import { handOver } from '../link.ts'
 import * as cache from './cache.ts'
-import * as mail from './mail.ts'
 import { intoInbox, moveFrom, onMoved } from './moving.ts'
 import * as outbox from './outbox.ts'
 import type { Conversation, Item } from '../api/mail.js'
 import type { Moved } from './outbox.ts'
+import * as finding from './finding.ts'
+import * as changes from './changes.ts'
 
 const DONE = { role: 'archive' }
 
@@ -27,6 +29,9 @@ export type Arrived = { uid: number; messageId: string | null; threadId?: string
 
 export const muted = (): Entry[] => readData('muted.json', [])
 export const saveMuted = (list: Entry[]) => writeData('muted.json', list)
+
+// The linked Dispatch server mutes new mail as this Mac would.
+handOver('muted', () => ({ muted: muted() }), { muted: [] })
 onForget((id: string) => saveMuted(muted().filter((e) => e.accountId !== id)))
 
 const matches = (entry: Entry, { threadId, ids = [], list }: { threadId?: string | null; ids?: string[]; list?: string }) =>
@@ -90,7 +95,7 @@ async function muteList(threads: Conversation[], { accountId, id, name }: { acco
   // Also move the rest of the list's inbox mail, asking the server only while the copy can't tell it all; later arrivals are muted anyway.
   const taken = new Set(threads.flatMap((t) => t.items.map((i) => i.messageId)))
   const kept = cache.inList(account.id, 'INBOX', id)
-  const rest = kept.whole ? kept.messages : await mail.inList(account, 'INBOX', id).catch(() => kept.messages)
+  const rest = kept.whole ? kept.messages : await finding.inList(account, 'INBOX', id).catch(() => kept.messages)
   const more = rest.filter((m) => !taken.has(m.messageId)).map((m) => ({ accountId: account.id, folder: 'INBOX', uid: m.uid, messageId: m.messageId }))
   if (more.length) {
     const moved = await moveFrom(account, 'INBOX', more, DONE)
@@ -127,9 +132,9 @@ export async function muffle<M extends Arrived>(account: Account, messages: M[])
       return more.length ? { ...e, ids: [...new Set([...e.ids, ...(more.filter(Boolean) as string[])])] } : e
     }),
   )
-  await mail.refresh(account, 'INBOX')
-  await mail.setFlag(account, 'INBOX', hits.map((m) => m.uid), '\\Seen', true)
-  await mail.move(account, 'INBOX', hits.map((m) => ({ uid: m.uid, messageId: m.messageId })), { role: 'archive' })
+  await changes.refresh(account, 'INBOX')
+  await changes.setFlag(account, 'INBOX', hits.map((m) => m.uid), '\\Seen', true)
+  await changes.move(account, 'INBOX', hits.map((m) => ({ uid: m.uid, messageId: m.messageId })), { role: 'archive' })
   return messages.filter((m) => !hits.includes(m))
 }
 
@@ -137,7 +142,7 @@ export async function muffle<M extends Arrived>(account: Account, messages: M[])
 export async function sweep(account: Account) {
   let count = 0
   for (const entry of muted().filter((e) => e.accountId === account.id)) {
-    const found: Arrived[] = await (entry.list ? mail.inList(account, 'INBOX', entry.list) : mail.inConversation(account, 'INBOX', entry))
+    const found: Arrived[] = await (entry.list ? finding.inList(account, 'INBOX', entry.list) : finding.inConversation(account, 'INBOX', entry))
     count += found.length - (await muffle(account, found)).length
   }
   return count

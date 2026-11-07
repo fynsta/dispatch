@@ -17,15 +17,19 @@ import * as smtp from '../mail/send.ts'
 import { callingOff } from '../mail/sources.ts'
 import { inviteOf, meetingIn, meetingOfMail } from '../mail/invitations.ts'
 import { readMessage } from '../mail/reading.ts'
-import * as tasks from '../tasks/tasks.ts'
-import { t } from '../words.ts'
+import { t } from '../text/words.ts'
 import { writtenTo } from '../mail/written.ts'
 import { isTime, misfit, shown, type Context } from './shared.ts'
-import { bookingOf } from '../mail/booked.ts'
+import { bookingOf } from '../bookings/booked.ts'
 import type { MailAccount } from '../mail/imap.ts'
 import type { ParsedMail } from 'mailparser'
 import type { Person } from '../api/mail.js'
 import type { App, Invite, Rsvp } from '../api/calendar.js'
+import * as writing from '../calendar/writing.ts'
+import * as reading from '../calendar/reading.ts'
+import * as sources from '../calendar/sources.ts'
+import * as copy from '../calendar/copy.ts'
+import * as db from '../tasks/db.ts'
 
 /** Routes for calendars and events: showing, creating and changing them, and answering invitations. */
 export function calendarRoutes(app: App, { broadcast, openExternal }: Context) {
@@ -45,14 +49,14 @@ export function calendarRoutes(app: App, { broadcast, openExternal }: Context) {
     // answer is given once the copy has it; a server that refuses puts the copy back and says so in a notice.
     const inCalendar = calendarOn() && (invite.event ?? calendars.inCalendar(account.id, invite.uid, { at: invite.occurrence ?? null }))
     if (inCalendar) {
-      await calendars.respond(inCalendar, answer, { tell, which: invite.occurrence ? 'one' : 'all' })
+      await writing.respond(inCalendar, answer, { tell, which: invite.occurrence ? 'one' : 'all' })
       saveAnswer(`${account.id} ${invite.uid}`, { answer, calendar: answer })
       log.info('rsvp: answered in the calendar', { account: account.id, answer })
       return res.json({ answer, calendar: true })
     }
     if (!ics) return res.status(400).json({ error: t('There is no invitation to answer here.') })
     const unsaved = tell ? await mailAnswer(account, parsed, ics, invite, organizer, answer) : null
-    saveAnswer(`${account.id} ${invite.uid}`, { answer, calendar: calendars.answerOf(account.id, invite.uid) })
+    saveAnswer(`${account.id} ${invite.uid}`, { answer, calendar: reading.answerOf(account.id, invite.uid) })
     // Lets other windows showing the invitation show the answer.
     broadcast({ type: 'calendar' })
     log.info('rsvp: answered', { account: account.id, answer })
@@ -74,15 +78,15 @@ export function calendarRoutes(app: App, { broadcast, openExternal }: Context) {
     const proposed = { start: new Date(start).toISOString(), end: new Date(end).toISOString() }
     const proposalComment = comment.slice(0, 2000)
     const inCalendar = calendarOn() && calendars.inCalendar(account.id, invite.uid)
-    if (inCalendar && calendars.kindOf(account.id) === 'microsoft') {
+    if (inCalendar && sources.kindOf(account.id) === 'microsoft') {
       const answer = invite.answer === 'declined' ? 'declined' : 'tentative'
-      await calendars.respond(inCalendar, answer, { proposal: { ...proposed, comment: proposalComment } })
+      await writing.respond(inCalendar, answer, { proposal: { ...proposed, comment: proposalComment } })
       saveAnswer(`${account.id} ${invite.uid}`, { answer, calendar: answer, proposed })
       log.info('rsvp: proposed a new time in the calendar', { account: account.id })
       return res.json({ answer })
     }
     const answer = invite.answer ?? 'tentative'
-    if (inCalendar && !invite.answer) await calendars.respond(inCalendar, answer)
+    if (inCalendar && !invite.answer) await writing.respond(inCalendar, answer)
     const me = await ownAddress(account, invite.attendees)
     const at = new Date(start).toLocaleString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZoneName: 'short' })
     const unsaved = await mailAbout(account, parsed, {
@@ -93,7 +97,7 @@ export function calendarRoutes(app: App, { broadcast, openExternal }: Context) {
       ics: counterTo(ics, me, answer, { ...proposed, comment: proposalComment }),
       said: [`Proposed: ${at}`, proposalComment].join('\n\n'),
     })
-    saveAnswer(`${account.id} ${invite.uid}`, { answer, calendar: calendars.answerOf(account.id, invite.uid), proposed })
+    saveAnswer(`${account.id} ${invite.uid}`, { answer, calendar: reading.answerOf(account.id, invite.uid), proposed })
     broadcast({ type: 'calendar' })
     log.info('rsvp: proposed a new time', { account: account.id })
     res.json(unsaved ? { answer, warning: unsavedWarning(unsaved) } : { answer })
@@ -111,7 +115,7 @@ export function calendarRoutes(app: App, { broadcast, openExternal }: Context) {
     const key = keyOf(account.id, proposal)
     if (move) {
       if (!proposal.event) return res.status(400).json({ error: t('The meeting is not in your calendar.') })
-      await calendars.change(proposal.event, draftOf({ start: proposal.start, end: proposal.end }), { which: proposal.occurrence ? 'one' : 'all' })
+      await writing.change(proposal.event, draftOf({ start: proposal.start, end: proposal.end }), { which: proposal.occurrence ? 'one' : 'all' })
       saveAnswer(key, { moved: proposal.was ?? null })
     } else {
       const me = await ownAddress(account, proposal.organizer ? [proposal.organizer] : [])
@@ -159,7 +163,7 @@ export function calendarRoutes(app: App, { broadcast, openExternal }: Context) {
   app.delete('/api/accounts/:id/calendar', (req, res) => {
     const { calendar: _, ...account } = getAccount(req.params.id)
     calendars.forget(account.id)
-    tasks.forget(account.id)
+    db.forget(account.id)
     const saved = saveAccount({ ...account, calendar: null })
     broadcast({ type: 'calendar' })
     broadcast({ type: 'tasks' })
@@ -167,7 +171,7 @@ export function calendarRoutes(app: App, { broadcast, openExternal }: Context) {
   })
 
   // The shown calendars (calendars.ts): subscribing by address, renaming, recoloring and hiding.
-  app.get('/api/calendars', (req, res) => res.json(calendars.list()))
+  app.get('/api/calendars', (req, res) => res.json(copy.list()))
 
   app.post('/api/calendars', async (req, res) => {
     const calendar = await calendars.subscribe(req.body.url, { name: req.body.name })
@@ -202,7 +206,7 @@ export function calendarRoutes(app: App, { broadcast, openExternal }: Context) {
   })
 
   // Events matching a search, shown above the mail results in the search field.
-  app.get('/api/occurrences/search', (req, res) => res.json(calendarOn() ? withBookings(calendars.search(String(req.query.q ?? ''))) : []))
+  app.get('/api/occurrences/search', (req, res) => res.json(calendarOn() ? withBookings(reading.search(String(req.query.q ?? ''))) : []))
 
   // Shows a place (an event's, or a hotel a message books) in Maps, or in Google Maps off the Mac.
   app.post('/api/maps', (req, res) => {
@@ -216,7 +220,7 @@ export function calendarRoutes(app: App, { broadcast, openExternal }: Context) {
   app.get('/api/places', async (req, res) => res.json(await places(String(req.query.q ?? '')).catch(() => [])))
 
   app.get('/api/event', (req, res) => {
-    const event = calendars.event(req.query.id)
+    const event = reading.event(req.query.id)
     if (!event) return res.status(404).json({ error: t('That event is no longer in the calendar.') })
     res.json(event)
   })
@@ -230,7 +234,7 @@ export function calendarRoutes(app: App, { broadcast, openExternal }: Context) {
     const known = listAccounts().find((candidate) => candidate.id === account)
     if (!known) return res.json({ invite: null, calendars: false })
     const invite = await meetingIn(known, { uid, start, subject, topic, organizer, name, messageId })
-    res.json({ invite, calendars: calendars.list().some((calendar) => calendar.source === known.id) })
+    res.json({ invite, calendars: copy.list().some((calendar) => calendar.source === known.id) })
   })
 
   // Free times to propose instead of a meeting's time (timesFor).
@@ -251,20 +255,20 @@ export function calendarRoutes(app: App, { broadcast, openExternal }: Context) {
   // Creating, changing, deleting and answering events in the calendars Dispatch can write to (calendars.ts). A draft has
   // the shape events.ts defines; `which` says whether a change to a repeating event applies to this occurrence ('one'),
   // this and later ones ('following'), or all.
-  app.get('/api/calendars/writable', (req, res) => res.json(calendars.writable()))
+  app.get('/api/calendars/writable', (req, res) => res.json(writing.writable()))
   const WHICH = ['one', 'following', 'all']
 
   // Each changes the copy and responds at once; the calendar's server is updated in the background, which notifies the
   // windows and mails the guests.
   app.post('/api/event', async (req, res) => {
     const { calendar, ...fields } = req.body
-    const { id } = await calendars.create(calendar, draftOf(fields))
+    const { id } = await writing.create(calendar, draftOf(fields))
     res.json({ id })
   })
 
   app.patch('/api/event', async (req, res) => {
     const { id, which, ...fields } = req.body
-    await calendars.change(id, draftOf(fields), { which: which && WHICH.includes(which) ? which : 'all' })
+    await writing.change(id, draftOf(fields), { which: which && WHICH.includes(which) ? which : 'all' })
     res.json({})
   })
 
@@ -272,7 +276,7 @@ export function calendarRoutes(app: App, { broadcast, openExternal }: Context) {
   app.delete('/api/event', async (req, res) => {
     const { id, which, done } = req.body
     const calling = done ? await callingOff(String(id)) : null
-    await calendars.remove(String(id), { which: which && WHICH.includes(which) ? which : 'all' })
+    await writing.remove(String(id), { which: which && WHICH.includes(which) ? which : 'all' })
     if (calling) {
       await moveMail([calling], 'archive')
       broadcast({ type: 'mail', accountId: calling.accountId })
@@ -282,7 +286,7 @@ export function calendarRoutes(app: App, { broadcast, openExternal }: Context) {
 
   app.post('/api/event/answer', async (req, res) => {
     const { id, answer, tell, which } = req.body
-    await calendars.respond(id, answer, { tell: tell !== false, which: which === 'one' ? 'one' : 'all' })
+    await writing.respond(id, answer, { tell: tell !== false, which: which === 'one' ? 'one' : 'all' })
     res.json({ answer })
   })
 }

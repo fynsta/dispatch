@@ -1,4 +1,5 @@
-import type { Summary } from '../api'
+
+import type { Summary } from '../../../server/api/mail.js'
 
 /*
  * Reply structure of a conversation, from the Message-IDs each message names in References and In-Reply-To

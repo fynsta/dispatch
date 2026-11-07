@@ -1,12 +1,13 @@
-import * as mail from './mail.ts'
+
 import * as outbox from './outbox.ts'
 import { providerOf } from './providers.ts'
-import * as reach from '../reach.ts'
+import * as reach from '../net/reach.ts'
 import * as sync from './sync.ts'
-import { t } from '../words.ts'
+import { t } from '../text/words.ts'
 import type { Account } from '../accounts/accounts.ts'
 import type { Draft } from '../api/compose.js'
 import type { Refused } from './send.ts'
+import * as folders from './folders.ts'
 
 /*
  * What every way of sending shares, whether the window sends now or the schedule sends later: what a failed send means,
@@ -69,8 +70,7 @@ export async function afterSent(account: Account, draft: Draft, messageId?: stri
   for (const step of steps) step({ account, draft, messageId })
   if (draft.inReplyTo) await outbox.markOriginal(account, draft.inReplyTo)
   if (draft.forwarding) await outbox.markOriginal(account, draft.forwarding, '$Forwarded')
-  mail
-    .folderFor(account, providerOf(account).keptIn('sent'))
+  folders.folderFor(account, providerOf(account).keptIn('sent'))
     .then((path) => (path ? sync.soon(account, path) : undefined))
     .catch(() => {})
 }

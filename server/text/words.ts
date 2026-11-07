@@ -6,8 +6,6 @@
  */
 import { fill, translated, systemLanguage, type Language, type Table, type Vars } from './i18n.ts'
 
-export { phrase, systemLanguage, type Language, type Vars } from './i18n.ts'
-
 /** German translations, keyed by the English text, or `context|text` where a context sets one apart. */
 export const GERMAN = {
   // main.ts: notifications, alerts and windows.

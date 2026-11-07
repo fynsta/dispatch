@@ -1,6 +1,6 @@
 // The backend over HTTP: who may ask it, signing in, accounts, mail, drafts and sending, triage, events, feeds,
 // calendars and booking, tasks, the Mac app's abilities, AI and dictation.
-import { mail, smtp, oauth, pictures, identities, caller, token, base, port, shortcutsKey, api, events, withHost, account, summary, mocks, schedule, staticDir, server, broadcast, tell, close, settled, draftAt, calendarAccess, taskAction, mailAction, scheduleEvents, sendHeld } from '../test/backend.ts'
+import { mail, smtp, oauth, pictures, identities, caller, token, base, port, shortcutsKey, api, events, withHost, account, summary, schedule, staticDir, server, broadcast, tell, close, settled, draftAt, calendarAccess, taskAction, mailAction, scheduleEvents, sendHeld } from '../test/backend.ts'
 import { mkdtempSync, chmodSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, basename } from 'node:path'
@@ -23,8 +23,12 @@ import * as tasks from './tasks/tasks.ts'
 import { remindersFile } from '../test/fake-reminders.ts'
 import { translateFile } from '../test/fake-translate.ts'
 import { mapsLink } from './calendar/maps.ts'
-import * as feeds from './feeds/feeds.ts'
 import * as keptHere from './mail/kept.ts'
+import { mocks } from '../test/backend-mocks.ts'
+import * as copy from './calendar/copy.ts'
+import * as calendarReading from './calendar/reading.ts'
+import * as db from './tasks/db.ts'
+import * as store from './feeds/store.ts'
 
 describe('Shortcuts', () => {
   const ask = async (path, key = shortcutsKey, method = 'GET') => {
@@ -653,7 +657,7 @@ describe('folders and messages', () => {
 
   it('lists a split by has:task as search finds it, by the mail tasks were made from', async () => {
     const one = account('one@example.com')
-    tasks.close()
+    db.close()
     await api('tasks', { list: 'local', title: 'Reply', mail: { messageId: '<q4@acme.de>', accountId: one.id, subject: 'Q4', from: 'Anna', date: '2026-10-20T14:42:00.000Z' } })
     await api('settings', { searches: [{ id: 's1', name: 'Tasks', query: 'has:task', split: true }] })
     mail.search.mockResolvedValue([])
@@ -742,7 +746,7 @@ describe('folders of the user’s own', () => {
 
   it('clears Trash after what waits for the account before it, so that nothing on its way out goes with it', async () => {
     const one = gmailOf('one@gmail.com')
-    const reach = await import('./reach.ts')
+    const reach = await import('./net/reach.ts')
     reach.wentDown(one.id)
     await api('flag', { items: [{ accountId: one.id, folder: 'Trash', uid: 5 }], flag: 'seen', value: true })
     expect(mail.setFlag).not.toHaveBeenCalled()
@@ -1897,8 +1901,8 @@ describe('feeds', () => {
   afterAll(() => site.close())
   // The app data folder is emptied before each test, and the feeds' database opens again in it. It is closed before
   // that, as Windows won't delete it open.
-  beforeAll(() => feeds.close())
-  afterEach(() => feeds.close())
+  beforeAll(() => store.close())
+  afterEach(() => store.close())
 
   it('follows a feed, which then has folders of its own beside the accounts', async () => {
     const one = account('one@example.com')
@@ -2109,7 +2113,7 @@ describe('calendars', () => {
   })
   afterAll(() => site.close())
   // The app data folder is emptied before each test; the calendars' database opens again in it.
-  beforeEach(() => calendars.close())
+  beforeEach(() => copy.close())
 
   it('follows a calendar, lists what happens in it, reads an event and says what clashes', async () => {
     const { body: calendar } = await api('calendars', { url })
@@ -2163,7 +2167,7 @@ describe('booking pages', () => {
     await new Promise((resolve) => pagesServer.close(resolve))
   })
   beforeEach(() => {
-    calendars.close()
+    copy.close()
     booking.resetLimits()
   })
   const all = { 0: [['00:00', '24:00']], 1: [['00:00', '24:00']], 2: [['00:00', '24:00']], 3: [['00:00', '24:00']], 4: [['00:00', '24:00']], 5: [['00:00', '24:00']], 6: [['00:00', '24:00']] }
@@ -2343,7 +2347,7 @@ describe('a server of its own without the UI', () => {
 
 describe('tasks', () => {
   // The app data folder is emptied before each test; the tasks' database opens again in it.
-  beforeEach(() => tasks.close())
+  beforeEach(() => db.close())
 
   it('lists the list on this Mac, and makes, changes, deletes and makes again a task from mail', async () => {
     const mail = { messageId: '<q4@acme.de>', accountId: 'a1', subject: 'Q4 roadmap review', from: 'Anna Weber', date: '2026-10-20T14:42:00.000Z' }
@@ -3496,8 +3500,8 @@ describe('AI', () => {
       'PUT',
     )
     const searched = []
-    const search = vi.spyOn(calendars, 'search')
-    const list = vi.spyOn(calendars, 'list').mockReturnValue([
+    const search = vi.spyOn(calendarReading, 'search')
+    const list = vi.spyOn(copy, 'list').mockReturnValue([
       { id: 'c1', source: me.id, name: 'Private', hidden: false },
       { id: 'c2', source: work.id, name: 'Board', hidden: false },
     ])

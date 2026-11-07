@@ -4,7 +4,7 @@ import { useEffect, useState, type CSSProperties, type MouseEvent, type ReactNod
 import { withAll } from './Contacts'
 import { ContactFacts } from './ContactFacts'
 import { AllowAccess } from '../settings/Access'
-import { displayName, type Account, type Person, type PersonFile, type PersonInfo, type Summary, type Whereabouts } from '../api'
+import { displayName } from '../api'
 import { placeName, wallOf } from '../calendar/calendar'
 import { placed, useZones, whyThere } from '../calendar/zones'
 import { ZonePicker } from '../calendar/ZonePicker'
@@ -20,6 +20,9 @@ import { clock } from '../times'
 import { size } from '../compose/largest'
 import { Action } from '../mail/Toolbar'
 import { HeadActions } from '../components/SectionHead'
+import type { Account } from '../../../server/api/accounts.js'
+import type { Person, Summary } from '../../../server/api/mail.js'
+import type { PersonFile, PersonInfo, Whereabouts } from '../../../server/api/people.js'
 
 /** A keyboard-navigable row of the panel: a conversation or a file. */
 export type PersonRow = { kind: 'conversation'; summary: Summary } | { kind: 'file'; file: PersonFile }

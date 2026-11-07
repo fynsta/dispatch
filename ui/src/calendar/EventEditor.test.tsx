@@ -1,8 +1,9 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { account, FakeServer } from '../../../test/fake-backend'
-import type { Account, CalendarEvent, CalendarInfo } from '../api'
 import { EventEditor } from './EventEditor'
+import type { Account } from '../../../server/api/accounts.js'
+import type { CalendarEvent, CalendarInfo } from '../../../server/api/calendar.js'
 
 afterEach(() => vi.unstubAllGlobals())
 

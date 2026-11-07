@@ -4,7 +4,6 @@
  */
 
 import { trimQuoteDocument } from '../../../server/mail/quoting.ts'
-export { trimTextQuote } from '../../../server/mail/quoting.ts'
 
 /** The HTML without its trailing quote, or null when there is no quote to hide. */
 export function trimQuote(html: string, subject = ''): string | null {

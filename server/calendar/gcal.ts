@@ -5,11 +5,12 @@ import { FROM_GMAIL, NO_ALARM, splitRule, timeLine as zonedLine } from './events
 import { addressesOf } from '../accounts/identities.ts'
 import { GOOGLE_CALENDAR_SCOPES, GOOGLE_FREE_BUSY_SCOPE, hasScope } from '../accounts/oauth.ts'
 import { movedRule } from './recur.ts'
-import { phrase, t } from '../words.ts'
+import { t } from '../text/words.ts'
 import type { CalendarAccount, Changes, RemoteCalendar, Synced, Target } from './caldav.ts'
 import type { CalendarRow, Resource } from './copy.ts'
 import type { Answering, EventDraft, Rsvp, Span, Which } from '../api/calendar.js'
 import type { Written } from './sources.ts'
+import { phrase } from '../text/i18n.ts'
 
 /*
  * Calendars of Google accounts via the Google Calendar API, using the token the account signed in with: the calendars

@@ -2,13 +2,13 @@ import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import * as calendars from './calendars.ts'
 import { keepLinks, linkOf, withBookings } from './links.ts'
+import * as copy from './copy.ts'
 
-beforeEach(() => calendars.open(mkdtempSync(join(tmpdir(), 'dispatch-links-'))))
-afterEach(() => calendars.close())
+beforeEach(() => copy.open(mkdtempSync(join(tmpdir(), 'dispatch-links-'))))
+afterEach(() => copy.close())
 
-const eventOf = (uid) => ({ id: calendars.idOf({ calendar: 'c1', href: `${uid}.ics`, uid, key: '' }), start: '2026-12-09T14:10:00.000Z', end: '2026-12-09T19:50:00.000Z', summary: 'Flight to Doha (QR 124)' })
+const eventOf = (uid) => ({ id: copy.idOf({ calendar: 'c1', href: `${uid}.ics`, uid, key: '' }), start: '2026-12-09T14:10:00.000Z', end: '2026-12-09T19:50:00.000Z', summary: 'Flight to Doha (QR 124)' })
 
 describe('which message booked which event', () => {
   it('keeps the events a message’s bookings have, by their UID, and what of the message each is', () => {

@@ -1,8 +1,8 @@
 import { ArrowUpRight, Bookmark, Check, Combine, Ellipsis, Search, SquarePen, UserPlus, X } from 'lucide-react'
 import { Fragment, useRef, type KeyboardEvent, type MouseEvent, type RefObject } from 'react'
-import { has } from '../../../server/fold.ts'
+import { has } from '../../../server/text/fold.ts'
 import { nextBirthday } from '../../../server/contacts/details.ts'
-import { displayName, type ContactGroup, type Correspondent } from '../api'
+import { displayName } from '../api'
 import { locale, t, tn } from '../i18n'
 import { shown as keyShown, titled, useKey } from '../keys'
 import { useListKeys } from '../listKeys'
@@ -12,6 +12,7 @@ import { Avatar } from '../components/Avatar'
 import { Empty } from '../components/EmptyArt'
 import { FindButton, FindField } from '../components/FindField'
 import { SectionHead } from '../components/SectionHead'
+import type { ContactGroup, Correspondent } from '../../../server/api/people.js'
 
 /** Contacts whose name, addresses or organisation contain every word of `filter`, in their original order. */
 export function filterContacts(contacts: Correspondent[], filter: string) {

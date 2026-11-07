@@ -9,7 +9,7 @@ import * as log from '../log.ts'
 import { dataDir } from '../platform.ts'
 import * as scheduler from '../scheduler.ts'
 import type { Loop } from '../scheduler.ts'
-import { t } from '../words.ts'
+import { t } from '../text/words.ts'
 import type { VoiceState } from '../api/voice.js'
 
 /*

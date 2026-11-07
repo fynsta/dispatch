@@ -1,12 +1,13 @@
 import { Download } from 'lucide-react'
 import { useLayoutEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react'
-import { attachmentUrl, thumbnailUrl, type Message, type Summary } from '../api'
+import { attachmentUrl, thumbnailUrl } from '../api'
 import { dragOut, FileCard, looking } from '../components/FileCard'
 import { hasPages, isPicture } from '../../../server/mail/filekinds.ts'
 import { t } from '../i18n'
 import { titled, useKey } from '../keys'
 import { size } from '../compose/largest'
 import type { QuickLook } from './FileViewer'
+import type { Message, Summary } from '../../../server/api/mail.js'
 
 type File = Message['attachments'][number]
 

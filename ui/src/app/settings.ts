@@ -1,9 +1,12 @@
 import type * as React from 'react'
-import { call, type Account, type Settings } from '../api'
-import { phrase, t } from '../i18n'
+import { call } from '../api'
+import { t } from '../i18n'
 import { system } from '../platform'
 import type { AccountChanges } from '../settings/AccountSettings'
-import type { Desktop } from './shared'
+import type { Account } from '../../../server/api/accounts.js'
+import type { Settings } from '../../../server/api/settings.js'
+import { phrase } from '../../../server/text/i18n.ts'
+import type { Desktop } from '../../../server/api/desktop.js'
 
 /** Notice shown when asking to become the default mail app didn't finish: the system prompts, or the user must pick Dispatch. */
 const NOT_YET = {

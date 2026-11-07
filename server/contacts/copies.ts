@@ -1,6 +1,6 @@
 import { getAccount, listAccounts } from '../accounts/accounts.ts'
 import { settings, updateSettings } from '../settings.ts'
-import { t } from '../words.ts'
+import { t } from '../text/words.ts'
 import * as log from '../log.ts'
 import type { Where } from './duplicates.ts'
 import { link } from './links.ts'

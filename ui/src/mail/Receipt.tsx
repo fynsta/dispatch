@@ -1,10 +1,11 @@
 import { MailCheck } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { call, type Message, type Receipt, type Summary } from '../api'
+import { call } from '../api'
 import { t } from '../i18n'
 import { when } from '../calendar/meetingTimes'
 import { Note } from '../components/Note'
 import { Strip } from '../components/Strip'
+import type { Message, Receipt, Summary } from '../../../server/api/mail.js'
 
 /** Read-receipt requests answered during this run, by message ID (cached message bodies still say they ask until refetched). */
 const answered = new Map<string, 'sent' | 'refused'>()

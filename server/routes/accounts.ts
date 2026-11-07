@@ -5,14 +5,14 @@ import { notice } from '../accounts/notice.ts'
 import { forgetAccount } from '../accounts/removing.ts'
 import { signedInAgain } from '../forget.ts'
 import * as log from '../log.ts'
-import * as mail from '../mail/mail.ts'
 import { finishSignIn, PERMISSIONS, permissions, signInStatus, startSignIn, type SignIn } from '../accounts/oauth.ts'
 import { addShared, onAccountsChanged } from '../accounts/shared.ts'
 import * as smtp from '../mail/send.ts'
-import { t } from '../words.ts'
+import { t } from '../text/words.ts'
 import { misfit, servers, shown, type Context } from './shared.ts'
 import type { MailAccount } from '../mail/imap.ts'
 import type { App, NewAccount } from '../api/accounts.js'
+import * as imap from '../mail/imap.ts'
 
 /** Routes for accounts: adding, changing and removing them, server discovery, and signing in to Google and Microsoft. */
 export function accountsRoutes(app: App, { broadcast, listening, openExternal, watchAll }: Context) {
@@ -46,7 +46,7 @@ export function accountsRoutes(app: App, { broadcast, listening, openExternal, w
       throw loginError(error, account, which)
     })
     try {
-      await check('imap', mail.verify)
+      await check('imap', imap.verify)
       await check('smtp', smtp.verify)
     } catch (error) {
       const refused = (error as Error & { servers?: boolean })

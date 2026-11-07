@@ -7,17 +7,18 @@ import { bookedPage, cancelledPage, cancelPage, closedPage, homePage, languageOf
 import * as calendars from './calendars.ts'
 import { draftOf } from './events.ts'
 import type { Broadcast } from '../events.js'
+import * as copy from './copy.ts'
+import * as writing from './writing.ts'
 
 const ownerOfCalendar = (id: string) =>
-  listAccounts().find((a: Account) => a.id === calendars.list().find((c) => c.id === id)?.source) ?? null
+  listAccounts().find((a: Account) => a.id === copy.list().find((c) => c.id === id)?.source) ?? null
 
 /** Connects the booking server (booking.ts) to the calendars: busy times, event creation and removal, notices, owner mail. */
 export function startBooking({ broadcast }: { broadcast: Broadcast }) {
   booking.start({
     // Default for Settings → Booking's "Busy in": visible calendars count, hidden ones don't. Settings stores only overrides.
     counting: (busy) =>
-      calendars
-        .list()
+      copy.list()
         .filter((c) => busy[c.id] ?? !c.hidden)
         .map((c) => c.id),
     busy: (from, to, ids) =>
@@ -32,13 +33,13 @@ export function startBooking({ broadcast }: { broadcast: Broadcast }) {
     // Booked once the server has created the event; the booking stores its UID. The queue sends the invitation and
     // notifies the app if that fails.
     create: async (calendar, draft) => {
-      const { uid } = await (await calendars.create(calendar, draftOf(draft))).done
+      const { uid } = await (await writing.create(calendar, draftOf(draft))).done
       return { uid }
     },
     occurrence: (calendar, uid) => calendars.occurrenceOf(calendar, uid),
     remove: async (calendar, uid, { untold } = {}) => {
       const occurrence = calendars.occurrenceOf(calendar, uid)
-      if (occurrence) await (await calendars.remove(occurrence.id, { untold })).done
+      if (occurrence) await (await writing.remove(occurrence.id, { untold })).done
     },
     notice: (text) => broadcast({ type: 'notice', text, alert: true, booking: true }),
     // The booking stands even if this mail fails; the notice above has already told the user.

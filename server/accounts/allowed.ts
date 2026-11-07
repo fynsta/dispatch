@@ -12,9 +12,10 @@ import { calendarOn, settings, tasksOn } from '../settings.ts'
 import * as gtasks from '../tasks/gtasks.ts'
 import * as mstodo from '../tasks/mstodo.ts'
 import * as tasks from '../tasks/tasks.ts'
-import { t } from '../words.ts'
+import { t } from '../text/words.ts'
 import type { Broadcast } from '../events.js'
 import type { MailAccount } from '../mail/imap.ts'
+import * as syncing from '../tasks/syncing.ts'
 
 /*
  * What an account allows besides its mail, shown once allowed: its calendars, a Google or Microsoft account's tasks, an
@@ -22,8 +23,9 @@ import type { MailAccount } from '../mail/imap.ts'
  * with `onShown`.
  */
 
-const { hooks, onWrite: onShown } = hookable<{ changed: Broadcast }>({ changed: () => {} })
-export { onShown }
+const shown = hookable<{ changed: Broadcast }>({ changed: () => {} })
+const hooks = shown.hooks
+export const onShown = shown.onWrite
 
 /**
  * Shows an account's calendars: from the provider for Google and Microsoft (once allowed), from the host's CalDAV
@@ -38,7 +40,7 @@ export async function showCalendars(account: MailAccount, url?: string, { quietl
   await calendars.refreshNow(account.id, { list: true })
   hooks.changed({ type: 'calendar' })
   // The same CalDAV server may hold the account's tasks.
-  if (tasksOn()) await tasks.refreshNow(account.id).then((changed) => changed && hooks.changed({ type: 'tasks' }))
+  if (tasksOn()) await syncing.refreshNow(account.id).then((changed) => changed && hooks.changed({ type: 'tasks' }))
   return saved
 }
 
@@ -55,7 +57,7 @@ export async function showTasks(account: MailAccount, { quietly = false } = {}) 
   if (quietly && current.tasks !== undefined) return current
   const saved = saveAccount({ ...current, tasks: true })
   log.info('tasks: shown for an account', { account: account.id })
-  await tasks.refreshNow(account.id)
+  await syncing.refreshNow(account.id)
   hooks.changed({ type: 'tasks' })
   return saved
 }

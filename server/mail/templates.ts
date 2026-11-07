@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { readData, writeData } from '../files.ts'
-import { t } from '../words.ts'
+import { t } from '../text/words.ts'
 import type { Draft, Template, TemplateInfo } from '../api/compose.js'
 
 /*

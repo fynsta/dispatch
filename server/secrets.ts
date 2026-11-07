@@ -1,6 +1,6 @@
 import { readData, writeData } from './files.ts'
 import { secrets } from './platform.ts'
-import { t } from './words.ts'
+import { t } from './text/words.ts'
 
 // Passwords, OAuth refresh tokens and API keys, keyed by the ID of what they belong to: an account, or e.g. an AI
 // provider (ai.ts). Each is sealed with the platform's `secrets` (in the app, a key macOS keeps in the Keychain).

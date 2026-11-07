@@ -1,5 +1,5 @@
 import { BrowserWindow, Menu, nativeImage, screen, Tray, type MenuItemConstructorOptions, type Rectangle } from 'electron'
-import { t } from '../server/words.ts'
+import { t } from '../server/text/words.ts'
 import { pageLook } from './windows.ts'
 import type { ServerEvent } from '../server/events.js'
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import type { Person, Summary } from '../api'
 import { pickedAfter, senderOf, threadsOf } from './threads'
+import type { Person, Summary } from '../../../server/api/mail.js'
 
 let uid = 0
 const message = (fields: Partial<Summary> = {}): Summary => {

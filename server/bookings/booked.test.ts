@@ -1,38 +1,43 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { standIn } from '../../test/stand-in.ts'
+import * as accounts from '../accounts/accounts.ts'
+import * as identities from '../accounts/identities.ts'
+import * as calendars from '../calendar/calendars.ts'
+import * as links from '../calendar/links.ts'
+import * as reading from '../calendar/reading.ts'
+import * as cache from '../mail/cache.ts'
+import * as finding from '../mail/finding.ts'
+import * as sources from '../mail/sources.ts'
+import { bookingOf } from './booked.ts'
+import * as flightChanges from './flightChanges.ts'
 
-// The event asked about, the accounts, what each search finds, what each message books and the copy of mail, as the tests set them.
-const state = vi.hoisted(() => ({ event: null, accounts: [], found: {}, booked: {}, searched: [], kept: {}, links: {}, histories: {} }))
-
-vi.mock('../calendar/calendars.ts', async (actual) => ({
-  ...(await actual()),
-  event: () => state.event,
-  accountIdOf: (id) => (id === 'mine' ? 'work' : undefined),
-}))
-vi.mock('../accounts/accounts.ts', () => ({ listAccounts: () => state.accounts }))
-vi.mock('../accounts/identities.ts', () => ({ addressesOf: (a) => [a.email] }))
-// No inbox is whole in the copy here, so each search goes to the server.
-vi.mock('./mail.ts', () => ({
-  searchPage: async (account, path, query) => (state.searched.push([account.id, query]), { messages: state.found[account.id] ?? [], next: null, left: 0 }),
-}))
-vi.mock('../calendar/links.ts', () => ({ linkOf: (uid) => state.links[uid] ?? null }))
-vi.mock('./cache.ts', () => ({ withMessageId: (accountId, id) => state.kept[`${accountId} ${id}`] ?? null, folder: () => null }))
-vi.mock('./sources.ts', async (actual) => ({ ...(await actual()), sourceOf: () => ({ message: async (folder, uid) => state.booked[uid] ?? {} }) }))
-vi.mock('../bookings/flightChanges.ts', async (actual) => ({ ...(await actual()), historyOf: (accountId, id) => state.histories[`${accountId} ${id}`] ?? null }))
-
-const { bookingOf } = await import('./booked.ts')
+vi.mock('../accounts/accounts.ts', { spy: true })
+vi.mock('../accounts/identities.ts', { spy: true })
+vi.mock('../calendar/calendars.ts', { spy: true })
+vi.mock('../calendar/links.ts', { spy: true })
+vi.mock('../calendar/reading.ts', { spy: true })
+vi.mock('../mail/cache.ts', { spy: true })
+vi.mock('../mail/finding.ts', { spy: true })
+vi.mock('../mail/sources.ts', { spy: true })
+vi.mock('./flightChanges.ts', { spy: true })
 
 const flight = { id: 'qr124', calendar: 'mine', summary: 'Flight to Doha (QR 124)', start: '2026-12-09T13:45:00.000Z', allDay: false }
 const message = (uid, subject) => ({ uid, folder: '[Gmail]/All Mail', messageId: `<${uid}@qatar>`, subject, from: { name: 'Qatar Airways', address: 'booking@qatarairways.com' }, date: '2026-10-02T08:00:00.000Z' })
 
+// The event asked about, the accounts, what each search finds, what each message books and the copy of mail, as the tests set them.
+let state
 beforeEach(() => {
-  state.event = flight
-  state.accounts = [{ id: 'home', email: 'me@gmail.com' }, { id: 'work', email: 'me@work.com' }]
-  state.found = {}
-  state.booked = {}
-  state.searched = []
-  state.kept = {}
-  state.links = {}
-  state.histories = {}
+  state = { event: flight, accounts: [{ id: 'home', email: 'me@gmail.com' }, { id: 'work', email: 'me@work.com' }], found: {}, booked: {}, searched: [], kept: {}, links: {}, histories: {} }
+  standIn(reading, { event: () => state.event })
+  standIn(calendars, { accountIdOf: (id) => (id === 'mine' ? 'work' : undefined) })
+  standIn(accounts, { listAccounts: () => state.accounts })
+  standIn(identities, { addressesOf: (a) => [a.email] })
+  // No inbox is whole in the copy here, so each search goes to the server.
+  standIn(finding, { searchPage: async (account, path, query) => (state.searched.push([account.id, query]), { messages: state.found[account.id] ?? [], next: null, left: 0 }) })
+  standIn(links, { linkOf: (uid) => state.links[uid] ?? null })
+  standIn(cache, { withMessageId: (accountId, id) => state.kept[`${accountId} ${id}`] ?? null, folder: () => null })
+  standIn(sources, { sourceOf: () => ({ message: async (folder, uid) => state.booked[uid] ?? {} }) })
+  standIn(flightChanges, { historyOf: (accountId, id) => state.histories[`${accountId} ${id}`] ?? null })
 })
 
 describe('the mail that booked an event', () => {

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { unreachable } from '../reach.ts'
+import { unreachable } from '../net/reach.ts'
 import { askGoogle, askGraph, asMailbox, googlePages, graphPages, graphToken, lacksScope } from './apis.ts'
 
 const oauth = vi.hoisted(() => ({ accessToken: vi.fn(), hasScope: vi.fn() }))

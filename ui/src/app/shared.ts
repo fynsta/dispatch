@@ -1,19 +1,15 @@
 import type { Dispatch, SetStateAction } from 'react'
-import { itemOf, type Account, type Folder, type FolderSize, type Message, type Person, type Settings, type Summary, type TaskList } from '../api'
+import { itemOf } from '../api'
 import { startOfDay } from '../calendar/calendar'
 import type { Command } from '../components/Palette'
 import type { Section } from '../settings/Settings'
 import type { Thread } from '../mail/threads'
 import { describe, type Choice } from '../times'
 import { locale } from '../i18n'
-
-// Each part of App has its own hook (useCalendar, useTasks, …). They share state through four providers instead of
-// arguments: `useData` (data.tsx: server data, settings, toast), `useScreen` (screen.tsx: overlay, undos), `useView`
-// (view.tsx: view and search) and `useList` (listing.tsx: the list and open conversation). Parts that aren't hooks
-// are given `useShared()`'s `Shared`.
-
-/** Desktop-only features, from GET /api/desktop. */
-export type { Desktop } from '../api'
+import type { Account } from '../../../server/api/accounts.js'
+import type { Folder, FolderSize, Message, Summary } from '../../../server/api/mail.js'
+import type { Settings } from '../../../server/api/settings.js'
+import type { TaskList } from '../../../server/api/tasks.js'
 
 export type Overlay =
   | { name: 'palette'; text?: string; commands?: Command[]; placeholder?: string; typed?: (text: string) => Command | string | null }

@@ -1,9 +1,11 @@
 import { X } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
-import { accountName, type Account, type AddressBook } from '../api'
+import { accountName } from '../api'
 import { Dialog } from '../components/Dialog'
 import { t } from '../i18n'
 import { titled } from '../keys'
+import type { Account } from '../../../server/api/accounts.js'
+import type { AddressBook } from '../../../server/api/people.js'
 
 export type NewContactFields = { name: string; address: string; organization: string }
 

@@ -3,9 +3,9 @@ import type { Call } from '../accounts/apis.ts'
 import { TASKS_SCOPE } from '../accounts/graph.ts'
 import { repeatOf } from '../calendar/ical.ts'
 import { ruleParts } from '../calendar/rrule.ts'
-import { phrase } from '../words.ts'
 import type { Account, Changes, FoundFile, FoundList, FoundTask, SourceFields, SourceTask } from './sources.ts'
 import type { ListRow } from './db.ts'
+import { phrase } from '../text/i18n.ts'
 
 /*
  * Microsoft To Do tasks through Graph, using a separate token for TASKS_SCOPE (like calendars, see mscal.ts). The

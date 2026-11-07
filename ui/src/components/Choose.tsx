@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
-import { has } from '../../../server/fold.ts'
+import { has } from '../../../server/text/fold.ts'
 import { composingKey } from '../keys'
 import { useListKeys } from '../listKeys'
 import { Dialog } from './Dialog'

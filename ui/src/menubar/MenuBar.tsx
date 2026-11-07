@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { call, type Settings } from '../api'
+import { call } from '../api'
 import { idsOf } from '../app/shared'
 import { Avatar } from '../components/Avatar'
 import { setLanguage, t, tn, useLanguage } from '../i18n'
 import { keymapOf, keyOf, shown } from '../keys'
 import { applyAppearance } from '../mail/appearance'
 import type { MenuBarMail as Mail } from '../../../server/api/desktop.js'
+import type { Settings } from '../../../server/api/settings.js'
 
 /** Reload interval in milliseconds while the popover is open, to pick up mail that arrived or was read elsewhere. */
 const AGAIN = 20_000

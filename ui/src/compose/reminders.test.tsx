@@ -2,9 +2,9 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { account, FakeServer } from '../../../test/fake-backend'
-import type { Draft } from '../api'
 import { Composer } from './Composer'
 import { describe as describeTime, remindChoices } from '../times'
+import type { Draft } from '../../../server/api/compose.js'
 
 const me = account('a1', 'me@example.com', 'Me')
 const blank: Draft = { accountId: 'a1', to: 'anna@example.com', cc: '', bcc: '', subject: 'Contract', text: '', attachments: [] }

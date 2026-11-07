@@ -12,6 +12,7 @@ import { setSecret } from './secrets.ts'
 import { settings, updateSettings } from './settings.ts'
 import * as calendars from './calendar/calendars.ts'
 import * as link from './link.ts'
+import * as handedJobs from './mail/handedJobs.ts'
 import { mainCalendar } from './calendar/bookingSettings.ts'
 import * as scheduler from './scheduler.ts'
 
@@ -154,14 +155,14 @@ describe('a server that sends the request on elsewhere', () => {
 
 describe('what the server can run', () => {
   it('leaves a message to sign or encrypt, one being sent or held for Undo, and a snooze moved offline to this Mac', () => {
-    expect(link.handable(send())).toBe(true)
-    expect(link.handable(send({ draft: { sign: true } }))).toBe(false)
-    expect(link.handable(send({ draft: { encrypt: true } }))).toBe(false)
-    expect(link.handable(send({ sending: '2026-10-21T10:00:00Z' }))).toBe(false)
-    expect(link.handable(send({ held: true }))).toBe(false)
-    expect(link.handable(snooze(11))).toBe(true)
-    expect(link.handable(snooze(-5))).toBe(false)
-    expect(link.handable({ id: 'r', kind: 'remind' })).toBe(true)
+    expect(handedJobs.handable(send())).toBe(true)
+    expect(handedJobs.handable(send({ draft: { sign: true } }))).toBe(false)
+    expect(handedJobs.handable(send({ draft: { encrypt: true } }))).toBe(false)
+    expect(handedJobs.handable(send({ sending: '2026-10-21T10:00:00Z' }))).toBe(false)
+    expect(handedJobs.handable(send({ held: true }))).toBe(false)
+    expect(handedJobs.handable(snooze(11))).toBe(true)
+    expect(handedJobs.handable(snooze(-5))).toBe(false)
+    expect(handedJobs.handable({ id: 'r', kind: 'remind' })).toBe(true)
   })
 })
 
@@ -254,9 +255,9 @@ describe('linked', () => {
   it('takes a job back from the server to write on, and tells it of snoozed mail moved here', async () => {
     saveJobs([send(), snooze(12)])
     await link.link(url, 'tok')
-    expect((await link.take('send-1')).draft.subject).toBe('Hi')
-    expect(await link.take('send-1')).toBeNull()
-    link.forget(account.id, 'Snoozed', [{ uid: 12, messageId: '<1@x>', subject: 'not sent' }])
+    expect((await handedJobs.take('send-1')).draft.subject).toBe('Hi')
+    expect(await handedJobs.take('send-1')).toBeNull()
+    handedJobs.forget(account.id, 'Snoozed', [{ uid: 12, messageId: '<1@x>', subject: 'not sent' }])
     await new Promise((resolve) => setTimeout(resolve, 100))
     expect(held.forgot).toEqual([{ accountId: account.id, folder: 'Snoozed', items: [{ uid: 12, messageId: '<1@x>' }] }])
   })

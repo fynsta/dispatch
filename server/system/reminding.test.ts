@@ -1,28 +1,32 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { standIn } from '../../test/stand-in.ts'
+import * as accounts from '../accounts/accounts.ts'
+import * as calendars from '../calendar/calendars.ts'
+import * as copy from '../calendar/copy.ts'
+import * as scheduler from '../scheduler.ts'
+import * as shown from '../settings.ts'
+import * as reading from '../tasks/reading.ts'
+import * as when from '../tasks/when.ts'
+import { startReminding } from './reminding.ts'
 
-// The settings, and an event and a task coming due at each look, stand in for what accounts.ts, calendars.js and tasks.js keep.
-const shown = vi.hoisted(() => ({ settings: {} }))
-vi.mock('./settings.ts', () => ({ settings: () => shown.settings }))
-vi.mock('./accounts/accounts.ts', () => ({ listAccounts: () => [{ id: 'a1', color: 145 }] }))
-vi.mock('./calendar/calendars.ts', () => ({
-  due: () => [{ id: 'e1', calendar: 'c1', summary: 'Standup' }],
-  list: () => [{ id: 'c1', source: 'a1', color: null }],
-}))
-vi.mock('./tasks/tasks.ts', () => ({
-  due: () => [{ id: 't1', list: 'l1', title: 'Call the bank' }],
-  lists: () => [{ id: 'l1', source: 'local', color: '#e03a22' }],
-  morningDue: () => false,
-  dueToday: () => [],
-}))
-
-const { startReminding } = await import('./reminding.ts')
-const scheduler = await import('./scheduler.ts')
+vi.mock('../settings.ts', { spy: true })
+vi.mock('../accounts/accounts.ts', { spy: true })
+vi.mock('../calendar/calendars.ts', { spy: true })
+vi.mock('../calendar/copy.ts', { spy: true })
+vi.mock('../tasks/when.ts', { spy: true })
+vi.mock('../tasks/reading.ts', { spy: true })
 
 afterEach(() => (scheduler.stopAll(), vi.useRealTimers()))
 
+// The settings, and an event and a task coming due at each look, stand in for what the accounts, calendars and task lists keep.
 function remind(settings) {
   vi.useFakeTimers()
-  shown.settings = settings
+  standIn(shown, { settings: () => settings })
+  standIn(accounts, { listAccounts: () => [{ id: 'a1', color: 145 }] })
+  standIn(calendars, { due: () => [{ id: 'e1', calendar: 'c1', summary: 'Standup' }] })
+  standIn(copy, { list: () => [{ id: 'c1', source: 'a1', color: null }] })
+  standIn(when, { due: () => [{ id: 't1', list: 'l1', title: 'Call the bank' }], morningDue: () => false, dueToday: () => [] })
+  standIn(reading, { lists: () => [{ id: 'l1', source: 'local', color: '#e03a22' }] })
   const onReminder = vi.fn()
   const onTaskReminder = vi.fn()
   startReminding({ onReminder, onTaskReminder, calendarOn: () => true, tasksOn: () => true })

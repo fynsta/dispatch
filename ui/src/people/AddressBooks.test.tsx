@@ -2,7 +2,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { account, FakeServer, Refusal } from '../../../test/fake-backend'
 import { AddressBookSettings } from './AddressBooks'
-import type { AccountContacts, AddressBook } from '../api'
+import type { AccountContacts, AddressBook } from '../../../server/api/people.js'
 
 const icloud = account('a1', 'me@icloud.com')
 const google = { ...account('a2', 'me@gmail.com'), kind: 'google' as const }

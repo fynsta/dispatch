@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent } from 'react'
-import { call, CONTACTS, FEEDS, type Cursor, type Summary } from '../api'
+import { call, CONTACTS, FEEDS } from '../api'
 import type { View } from '../mail/Sidebar'
 import { hideSplash } from '../splash'
 import { t } from '../i18n'
@@ -8,6 +8,7 @@ import { useData } from './data'
 import { useView } from './view'
 import { idsOf, newestFirst, oldestFirst, sizeKey } from './shared'
 import { useAsked, useCalled } from '../useCalled'
+import type { Cursor, Summary } from '../../../server/api/mail.js'
 
 /** Identifies the list a view and search show, so a message waiting to open can be tied to it. */
 export const listKey = (view: View, search: string) => JSON.stringify([view.account ?? null, view.folder ?? null, view.role ?? null, view.split ?? null, search])

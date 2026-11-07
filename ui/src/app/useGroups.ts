@@ -1,11 +1,14 @@
 import { useCallback, useState } from 'react'
-import { isAddress } from '../../../server/mail/addresses.ts'
-import { call, displayName, type Account, type AddressBook, type ContactGroup, type Person } from '../api'
+import { isAddress } from '../../../server/text/addresses.ts'
+import { call, displayName } from '../api'
 import { forgetGroups, loadGroups } from '../compose/AddressInput'
 import type { ContactPlace } from '../people/NewContact'
 import { t, tn } from '../i18n'
 import { named, type Command } from '../components/Palette'
 import type { Overlay } from './shared'
+import type { Account } from '../../../server/api/accounts.js'
+import type { AddressBook, ContactGroup } from '../../../server/api/people.js'
+import type { Person } from '../../../server/api/mail.js'
 
 /**
  * Contact groups (Google labels and CardDAV groups, see GROUPS.md): the list shown in People, plus creating, renaming

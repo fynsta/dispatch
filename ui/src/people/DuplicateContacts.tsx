@@ -1,7 +1,7 @@
 import { Check, Mail, X } from 'lucide-react'
 import { useEffect, useState, type KeyboardEvent } from 'react'
 import { gains, mergedOf, planOf } from '../../../server/contacts/duplicates.ts'
-import { call, type Account, type DuplicateGroup } from '../api'
+import { call } from '../api'
 import { Avatar } from '../components/Avatar'
 import { Dialog } from '../components/Dialog'
 import { Empty } from '../components/EmptyArt'
@@ -9,6 +9,8 @@ import { listed, t, tn } from '../i18n'
 import { titled } from '../keys'
 import { AllowAccess } from '../settings/Access'
 import { ContactFacts } from './ContactFacts'
+import type { Account } from '../../../server/api/accounts.js'
+import type { DuplicateGroup } from '../../../server/api/people.js'
 
 type Contact = DuplicateGroup['records'][number]
 /** A merge error; `accountId` is set when that account hasn't allowed Dispatch to change its contacts. */

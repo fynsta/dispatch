@@ -1,8 +1,8 @@
 import { listAccounts } from '../accounts/accounts.ts'
 import { organizersZones } from '../calendar/zones.ts'
-import * as cache from '../mail/cache.ts'
 import { learnt, type Told } from './learnt-zones.ts'
 import type { Whereabouts } from '../api/people.js'
+import * as cachePages from '../mail/cachePages.ts'
 
 /*
  * Guesses each person's time zone for the event editor's guests and the person panel, from: the zone Exchange gives for
@@ -45,7 +45,7 @@ const placesAll = () => (places ??= Intl.supportedValuesOf('timeZone').filter((z
 /** The UTC offsets (`zone`, e.g. "+0900") of their recent mail, newest first. Skips bulk mail and +0000, which Exchange and many services write regardless of the sender's zone. */
 function sentBy(address: string) {
   return listAccounts()
-    .flatMap((account) => cache.withAddress(account.id, address))
+    .flatMap((account) => cachePages.withAddress(account.id, address))
     .filter((m) => m.from?.address?.toLowerCase() === address && m.zone && m.zone !== '+0000' && !m.bulk && !m.draft)
     .sort((a, b) => b.date.localeCompare(a.date))
     .slice(0, SAMPLE)

@@ -8,7 +8,7 @@
 //
 // Labels and groups are English, marked with `phrase` for the window's translation tests; only the window displays them.
 
-import { phrase } from './i18n.ts'
+import { phrase } from './text/i18n.ts'
 
 /** Where a shortcut works: the mail list, a conversation being read, the calendar, Tasks or People. */
 export type Place = 'list' | 'reading' | 'calendar' | 'tasks' | 'people'

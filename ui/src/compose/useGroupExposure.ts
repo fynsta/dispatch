@@ -1,9 +1,10 @@
 import type * as React from 'react'
 import { useEffect, useMemo, useState } from 'react'
-import type { ContactGroup, Draft } from '../api'
-import { addressIn } from '../../../server/mail/addresses.ts'
+import { addressIn } from '../../../server/text/addresses.ts'
 import { loadGroups } from './AddressInput'
 import { recipients } from './drafts'
+import type { ContactGroup } from '../../../server/api/people.js'
+import type { Draft } from '../../../server/api/compose.js'
 
 // Number of members of one contact group allowed in To and Cc before the composer warns.
 const EXPOSED = 10

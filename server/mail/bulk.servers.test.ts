@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { raw, seeder, serversReady, testAccount } from '../../test/mail-servers.ts'
-import * as mail from './mail.ts'
+import * as connections from './connections.ts'
+import * as finding from './finding.ts'
 
 let account
 let client
@@ -12,7 +13,7 @@ beforeAll(async () => {
 })
 
 afterAll(async () => {
-  await mail.forget(account.id)
+  await connections.forget(account.id)
   await client.logout()
 })
 
@@ -27,7 +28,7 @@ describe('bulk mail against Dovecot', () => {
     await put('Auto', { from: 'Server <ops@example.com>', headers: ['Auto-Submitted: auto-generated'] })
     await put('Not auto', { from: 'Ben <ben@example.com>', headers: ['Auto-Submitted: no'] })
     await put('To myself', { from: `Me <${account.email}>`, headers: ['List-Id: Mine <mine.example.com>'] })
-    const { messages } = await mail.page(account, 'INBOX')
+    const { messages } = await finding.page(account, 'INBOX')
     expect(Object.fromEntries(messages.map((m) => [m.subject, m.bulk]))).toEqual({
       'From Anna': false,
       Newsletter: true,

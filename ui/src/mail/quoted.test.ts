@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import type { Message, Summary } from '../api'
 import { quotedMails } from '../../../server/mail/quotedmail.ts'
 import { isQuoted, quotedMessage, withQuoted } from './quoted'
+import type { Message, Summary } from '../../../server/api/mail.js'
 
 const mailsOf = (html: string, subject = 'Re: Plan') => quotedMails(new DOMParser().parseFromString(html, 'text/html'), subject, new Date('2026-11-04T09:00:00Z'))
 const text = (html: string) => new DOMParser().parseFromString(html, 'text/html').body.textContent!.replace(/\s+/g, ' ').trim()

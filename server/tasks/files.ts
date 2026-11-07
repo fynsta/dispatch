@@ -1,7 +1,7 @@
 // A task's files (see FILES in db.ts): adding, removing and fetching them.
 import { randomUUID } from 'node:crypto'
 import * as log from '../log.ts'
-import { t } from '../words.ts'
+import { t } from '../text/words.ts'
 import { data, row, type FileRow } from './db.ts'
 import { task } from './reading.ts'
 import { writerFor } from './sources.ts'

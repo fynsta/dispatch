@@ -3,8 +3,8 @@ import libqp from 'libqp'
 import addressparser from 'nodemailer/lib/addressparser'
 import { parseHeaderValue } from 'nodemailer/lib/mime-funcs'
 import * as openpgp from 'openpgp'
-import { contentOf, crlfWhereBare, decoded, entity, partsOf, signedParts, valueOf, valuesOf, withContent } from '../mail/mime.ts'
-import { t } from '../words.ts'
+import { contentOf, crlfWhereBare, decoded, entity, partsOf, signedParts, valueOf, valuesOf, withContent } from '../text/mime.ts'
+import { t } from '../text/words.ts'
 import type { Security } from '../api/trust.js'
 
 /**

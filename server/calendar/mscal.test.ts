@@ -10,10 +10,13 @@ vi.mock('../accounts/oauth.ts', () => oauth)
 const { saveAccount } = await import('../accounts/accounts.ts')
 const { saveCalendarChoices } = await import('./choices.ts')
 const calendars = await import('./calendars.ts')
+const copy = await import('./copy.ts')
+const reading = await import('./reading.ts')
+const writing = await import('./writing.ts')
 const mscal = await import('./mscal.ts')
 const { fold } = await import('./ical.ts')
 const { CALENDAR_SCOPE } = await import('../accounts/graph.ts')
-const { unreachable } = await import('../reach.ts')
+const { unreachable } = await import('../net/reach.ts')
 const { useGraph } = await import('../accounts/graph.ts')
 
 // Graph as the tests have it: the calendars, and each one's occurrences in two pages, then a delta link that lists what
@@ -125,10 +128,10 @@ beforeEach(() => {
   attached = {}
   oauth.accessToken.mockImplementation(async () => 'token')
   saveCalendarChoices({ subscriptions: [], names: {}, colors: {}, hidden: [] })
-  calendars.open(mkdtempSync(join(tmpdir(), 'dispatch-mscal-')))
+  copy.open(mkdtempSync(join(tmpdir(), 'dispatch-mscal-')))
   saveAccount(account)
 })
-afterEach(() => calendars.close())
+afterEach(() => copy.close())
 
 const found = (from = soon - HOUR, to = soon + 30 * 24 * HOUR) => calendars.between(from, to)
 const summaries = (...span) => found(...span).map((o) => o.summary)
@@ -186,7 +189,7 @@ describe('Microsoft calendars', () => {
 
   it('shows every page of occurrences over the span, with how the account answered and the link to join', async () => {
     await calendars.refreshNow()
-    expect(calendars.list().map((c) => [c.name, c.source, c.color, c.writable])).toEqual([
+    expect(copy.list().map((c) => [c.name, c.source, c.color, c.writable])).toEqual([
       ['Calendar', 'm1', '#e74856', true],
       ['Team', 'm1', null, false],
     ])
@@ -198,8 +201,8 @@ describe('Microsoft calendars', () => {
     expect(later.start).toBe(new Date(soon + 7 * 24 * HOUR + 2 * HOUR).toISOString())
     expect(lunchFound).toMatchObject({ busy: false, location: 'Café Rosa', answer: null })
     expect(tripFound).toMatchObject({ allDay: true, start: day(soon + 2 * 24 * HOUR), end: day(soon + 4 * 24 * HOUR) })
-    expect(calendars.event(standup.id)).toMatchObject({ meeting: 'https://teams.microsoft.com/l/meetup-join/19%3ameeting', organizer: { name: 'Anna', address: 'anna@northwind.test' } })
-    expect(calendars.event(lunchFound.id)).toMatchObject({ description: 'See you there.' })
+    expect(reading.event(standup.id)).toMatchObject({ meeting: 'https://teams.microsoft.com/l/meetup-join/19%3ameeting', organizer: { name: 'Anna', address: 'anna@northwind.test' } })
+    expect(reading.event(lunchFound.id)).toMatchObject({ description: 'See you there.' })
   })
 
   it('shows the OneDrive and SharePoint files an event links to, asked of Graph’s beta, but not the files it holds', async () => {
@@ -210,7 +213,7 @@ describe('Microsoft calendars', () => {
     ]
     await calendars.refreshNow()
     const lunchFound = found().find((o) => o.summary.startsWith('Lunch'))
-    expect(calendars.event(lunchFound.id).files).toEqual([{ name: 'Menu.docx', url: 'https://contoso-my.sharepoint.com/personal/me/Documents/Menu.docx', type: null }])
+    expect(reading.event(lunchFound.id).files).toEqual([{ name: 'Menu.docx', url: 'https://contoso-my.sharepoint.com/personal/me/Documents/Menu.docx', type: null }])
     // The standup links to none, and isn't asked.
     expect(asked.filter((a) => a.path.includes('/attachments')).map((a) => a.path)).toEqual(['/beta/me/events/lunch/attachments', '/beta/me/events/lunch/attachments/ref-1'])
   })
@@ -230,7 +233,7 @@ describe('Microsoft calendars', () => {
     expect(first).toMatchObject({ uid: 'planning@outlook', location: 'Room 2', repeats: true, answer: 'tentative', busy: true })
     expect(third).toMatchObject({ uid: 'planning@outlook', start: new Date(soon + 14 * 24 * HOUR).toISOString() })
     expect(changed.start).toBe(new Date(soon + 7 * 24 * HOUR).toISOString())
-    expect(calendars.event(first.id)).toMatchObject({ description: 'Agenda in the drive.', reminders: [10], meeting: 'https://teams.microsoft.com/l/meetup-join/19%3ameeting', organizer: { address: 'anna@northwind.test' } })
+    expect(reading.event(first.id)).toMatchObject({ description: 'Agenda in the drive.', reminders: [10], meeting: 'https://teams.microsoft.com/l/meetup-join/19%3ameeting', organizer: { address: 'anna@northwind.test' } })
     // The series is asked for once a sync, and not again for occurrences with a title of their own.
     expect(asked.filter((a) => a.path === '/me/events/planning-series')).toHaveLength(1)
     expect(asked.filter((a) => a.path === '/me/events/planning-1')).toHaveLength(1)
@@ -241,7 +244,7 @@ describe('Microsoft calendars', () => {
     occurrences['AAMk-cal'] = [stored['standup-series'], { id: 'standup-0', type: 'occurrence', seriesMasterId: 'standup-series', start: graphTime(soon), end: graphTime(soon + HOUR / 4) }]
     await calendars.refreshNow()
     expect(summaries()).toEqual(['Standup'])
-    expect(calendars.data().prepare('SELECT count(*) AS n FROM resources WHERE calendar = ?').get(found()[0].calendar).n).toBe(1)
+    expect(copy.data().prepare('SELECT count(*) AS n FROM resources WHERE calendar = ?').get(found()[0].calendar).n).toBe(1)
     expect(calendars.invitedIn(account.id, 'standup-series', new Date(soon).toISOString())).toMatchObject({ uid: 'standup@outlook', repeats: true })
     expect(calendars.invitedIn(account.id, 'standup-series', new Date(soon + HOUR).toISOString())).toBeNull()
   })
@@ -267,8 +270,8 @@ describe('Microsoft calendars', () => {
     ]
     await calendars.refreshNow()
     const [lunchFound, tripFound] = found()
-    expect(calendars.event(lunchFound.id).description).toBe(long.replace('\r\n', '\n'))
-    expect(calendars.event(tripFound.id).description).toBe('Pack boots\n\nThe hut <https://maps.example/hut>')
+    expect(reading.event(lunchFound.id).description).toBe(long.replace('\r\n', '\n'))
+    expect(reading.event(tripFound.id).description).toBe('Pack boots\n\nThe hut <https://maps.example/hut>')
   })
 
   it('takes in what the delta link says changed: a moved occurrence, one removed, and one called off, which stays', async () => {
@@ -299,7 +302,7 @@ describe('Microsoft calendars', () => {
   it('leaves Microsoft accounts whose calendars are not shown alone', async () => {
     saveAccount({ ...account, calendar: null })
     await calendars.refreshNow()
-    expect(calendars.list()).toEqual([])
+    expect(copy.list()).toEqual([])
     expect(asked).toEqual([])
   })
 })
@@ -309,7 +312,7 @@ describe('the zones of Microsoft events', () => {
     const flight = { ...lunch, id: 'flight', iCalUId: 'flight@outlook', subject: 'Flight to Tokyo', start: graphTime(soon), end: graphTime(soon + 12 * HOUR), originalStartTimeZone: 'W. Europe Standard Time', originalEndTimeZone: 'Asia/Tokyo' }
     occurrences['AAMk-cal'] = [flight, { ...lunch, originalStartTimeZone: 'Somewhere Standard Time', originalEndTimeZone: 'Somewhere Standard Time' }]
     await calendars.refreshNow()
-    const [shown, plain] = calendars.between(soon - HOUR, soon + 13 * HOUR).map((o) => calendars.event(o.id))
+    const [shown, plain] = calendars.between(soon - HOUR, soon + 13 * HOUR).map((o) => reading.event(o.id))
     expect(shown).toMatchObject({ start: new Date(soon).toISOString(), end: new Date(soon + 12 * HOUR).toISOString(), timeZone: 'Europe/Berlin', endTimeZone: 'Asia/Tokyo' })
     expect(plain).toMatchObject({ start: new Date(soon + 3 * HOUR).toISOString(), timeZone: null, endTimeZone: null })
   })
@@ -433,20 +436,20 @@ describe('writing to Microsoft calendars', () => {
     stored['standup-1'] = weekly(1, moved)
     await calendars.refreshNow()
     const [standup, , , later] = found()
-    const answers = () => [calendars.event(standup.id).answer, calendars.event(later.id).answer]
-    await (await calendars.respond(standup.id, 'accepted')).given()
-    await calendars.settled()
+    const answers = () => [reading.event(standup.id).answer, reading.event(later.id).answer]
+    await (await writing.respond(standup.id, 'accepted')).given()
+    await writing.settled()
     expect(written.slice(-2)).toEqual([
       { method: 'POST', path: '/me/events/standup-series/accept', body: { sendResponse: true } },
       { method: 'POST', path: '/me/events/standup-1/accept', body: { sendResponse: true } },
     ])
     expect(answers()).toEqual(['accepted', 'accepted'])
-    await (await calendars.respond(later.id, 'declined', { which: 'one' })).given()
+    await (await writing.respond(later.id, 'declined', { which: 'one' })).given()
     expect(written.at(-1)).toEqual({ method: 'POST', path: '/me/events/standup-1/decline', body: { sendResponse: true } })
     expect(answers()).toEqual(['accepted', 'declined'])
     written = []
-    await (await calendars.respond(standup.id, 'tentative')).given()
-    await calendars.settled()
+    await (await writing.respond(standup.id, 'tentative')).given()
+    await writing.settled()
     expect(written).toEqual([
       { method: 'POST', path: '/me/events/standup-series/tentativelyAccept', body: { sendResponse: true } },
       { method: 'POST', path: '/me/events/standup-1/tentativelyAccept', body: { sendResponse: true } },
@@ -519,7 +522,7 @@ describe('writing to Microsoft calendars', () => {
     occurrences['AAMk-cal'] = [{ id: 'planning-0', type: 'occurrence', seriesMasterId: 'planning-series', start: graphTime(soon), end: graphTime(soon + HOUR) }]
     await calendars.refreshNow()
     const [found] = calendars.between(soon - HOUR, soon + 2 * HOUR)
-    expect(calendars.event(found.id)).toMatchObject({ summary: 'Planning', repeats: true, repeat: 'FREQ=WEEKLY;INTERVAL=2;BYDAY=MO,TH' })
+    expect(reading.event(found.id)).toMatchObject({ summary: 'Planning', repeats: true, repeat: 'FREQ=WEEKLY;INTERVAL=2;BYDAY=MO,TH' })
   })
 
   it('makes an event repeat, and changes the rule of a series', async () => {
@@ -592,7 +595,7 @@ describe('writing to Microsoft calendars', () => {
     occurrences['AAMk-cal'] = [weekly(0, { seriesMasterId: 'standup-series', reminderMinutesBeforeStart: 15, isReminderOn: true }), { ...lunch, isReminderOn: false }]
     await calendars.refreshNow()
     const [standup, lunchShown] = calendars.between(soon - HOUR, soon + 24 * HOUR)
-    expect(calendars.event(standup.id).reminders).toEqual([15])
-    expect(calendars.event(lunchShown.id).reminders).toEqual([])
+    expect(reading.event(standup.id).reminders).toEqual([15])
+    expect(reading.event(lunchShown.id).reminders).toEqual([])
   })
 })

@@ -4,26 +4,30 @@ import { settings } from '../settings.ts'
 import * as cache from '../mail/cache.ts'
 import * as identities from '../accounts/identities.ts'
 import * as log from '../log.ts'
-import * as mail from '../mail/mail.ts'
 import * as mailbox from '../mail/mailbox.ts'
-import { moveMail } from '../mail/moving.ts'
 import * as mute from '../mail/mute.ts'
 import * as outbox from '../mail/outbox.ts'
 import * as schedule from '../mail/schedule.ts'
 import * as smtp from '../mail/send.ts'
-import { all as allSources, FEEDS, restOf, roleView, sourceOf, type Source } from '../mail/sources.ts'
-import { BOOKED, readMessage } from '../mail/reading.ts'
+import { all as allSources, restOf, roleView, sourceOf, type Source } from '../mail/sources.ts'
+import { moveMail } from '../mail/moving.ts'
+import { ID as FEEDS } from '../feeds/store.ts'
+import { readMessage } from '../mail/reading.ts'
+import { BOOKED } from '../bookings/inMail.ts'
 import { providerOf } from '../mail/providers.ts'
 import { askedBy, receiptFor } from '../mail/receipts.ts'
 import { inboxOf } from '../mail/splits.ts'
 import * as sync from '../mail/sync.ts'
 import { unsubscribe } from '../mail/unsubscribe.ts'
-import { t } from '../words.ts'
+import { t } from '../text/words.ts'
 import { perAccount } from '../accounts/peraccount.ts'
 import { refusal } from '../refusal.ts'
 import { writtenTo } from '../mail/written.ts'
 import { byFolder, misfit, withRest, type Context } from './shared.ts'
 import type { App, Booked, Summary, View } from '../api/mail.js'
+import * as cachePages from '../mail/cachePages.ts'
+import * as mailFolders from '../mail/folders.ts'
+import * as finding from '../mail/finding.ts'
 
 /** Routes for mail: folders, the mailbox's own settings, lists, reading, and message actions (flags, moves, labels, mute). */
 export function mailRoutes(app: App, { broadcast, withSplitMail, withTaskMail, withdrawRead }: Context) {
@@ -66,8 +70,8 @@ export function mailRoutes(app: App, { broadcast, withSplitMail, withTaskMail, w
   // How many folders and messages deleting a folder or clearing Trash would remove; the UI asks before doing it.
   app.get('/api/folders/size', async (req, res) => {
     const account = getAccount(req.query.account)
-    const trash = await mail.folderFor(account, 'trash')
-    res.json(await mail.folderSize(account, req.query.path, { own: req.query.path !== trash }))
+    const trash = await mailFolders.folderFor(account, 'trash')
+    res.json(await mailFolders.folderSize(account, req.query.path, { own: req.query.path !== trash }))
   })
 
   app.post('/api/folders/delete', async (req, res) => {
@@ -80,7 +84,7 @@ export function mailRoutes(app: App, { broadcast, withSplitMail, withTaskMail, w
   // Clear Trash: permanently deletes everything in an account's Trash, and nothing in any other folder.
   app.post('/api/folders/empty', async (req, res) => {
     const account = getAccount(req.body.accountId)
-    const trash = await mail.folderFor(account, 'trash')
+    const trash = await mailFolders.folderFor(account, 'trash')
     if (!trash || trash !== req.body.path) throw refusal(400, t('Only Trash can be cleared.'))
     // Like every action it runs at the server after the pending ones, so a message moved out of Trash, or restored by
     // undoing its delete, has already left it.
@@ -245,10 +249,10 @@ export function mailRoutes(app: App, { broadcast, withSplitMail, withTaskMail, w
       if (accountId === FEEDS || !cache.isOpen() || !listAccounts().some((candidate) => candidate.id === accountId)) continue
       const account = getAccount(accountId)
       const at = `${accountId}\n${folder}`
-      if (!where.has(at)) where.set(at, await mail.conversationFolders(account, folder).catch(() => []))
+      if (!where.has(at)) where.set(at, await finding.conversationFolders(account, folder).catch(() => []))
       const folders = where.get(at) ?? []
       if (!folders.length || !folders.every((p) => cache.folder(accountId, p)?.complete)) continue
-      sizes[key] = cache.conversation(accountId, folders, { threadId, ids: ids ?? [] }).filter((m) => !m.draft).length
+      sizes[key] = cachePages.conversation(accountId, folders, { threadId, ids: ids ?? [] }).filter((m) => !m.draft).length
     }
     res.json({ sizes })
   })
@@ -263,7 +267,7 @@ export function mailRoutes(app: App, { broadcast, withSplitMail, withTaskMail, w
   app.post('/api/unsubscribe', async (req, res) => {
     const { accountId, folder, uid } = req.body
     const account = getAccount(accountId)
-    res.json(await unsubscribe(account, await mail.listHeaders(account, folder, uid)))
+    res.json(await unsubscribe(account, await finding.listHeaders(account, folder, uid)))
   })
 
   app.post('/api/flag', async (req, res) => {

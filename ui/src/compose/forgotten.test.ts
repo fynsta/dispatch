@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import type { Account, Message } from '../api'
 import { replyDraft, signatureBlock } from './drafts'
 import { mentionsAttachment, ownText } from './forgotten'
 import { setLanguage } from '../i18n'
+import type { Account } from '../../../server/api/accounts.js'
+import type { Message } from '../../../server/api/mail.js'
 
 const account: Account = { id: 'me', kind: 'password', name: 'Me', email: 'me@example.com' }
 const message = (fields: Partial<Message> = {}): Message => ({

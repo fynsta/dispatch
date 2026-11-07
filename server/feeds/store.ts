@@ -3,7 +3,7 @@ import { dataDir } from '../platform.ts'
 import { lazyStore, openStore } from '../store.ts'
 import type { Kind } from '../syncing.ts'
 import { isAbout, readable, showsPictures, textFromHtml } from './rss.ts'
-import { t } from '../words.ts'
+import { t } from '../text/words.ts'
 import type { DatabaseSync } from 'node:sqlite'
 import type { Feed } from '../api/feeds.js'
 

@@ -1,14 +1,17 @@
 import { CalendarCheck2, CalendarClock, CalendarDays, CalendarX2, Trash2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { call, displayName, itemOf, type Invite, type Message, type Occurrence, type Person, type Rsvp, type Span, type Summary } from '../api'
+import { call, displayName, itemOf } from '../api'
 import { useCalled } from '../useCalled'
-import { phrase, t, tn } from '../i18n'
+import { t, tn } from '../i18n'
 import { Note, type Tone } from '../components/Note'
 import { shown } from '../keys'
 import { clock, describe } from '../times'
 import { NewTime } from './NewTime'
 import { dayAndHours, when } from './meetingTimes'
 import { Changed, ChangedMail } from '../mail/Booked'
+import type { Invite, Occurrence, Rsvp, Span } from '../../../server/api/calendar.js'
+import type { Message, Person, Summary } from '../../../server/api/mail.js'
+import { phrase } from '../../../server/text/i18n.ts'
 
 const ANSWERS = [
   ['accepted', phrase('Yes')],

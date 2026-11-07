@@ -1,11 +1,14 @@
 import { useState, type ReactNode } from 'react'
-import { call, type Booked, type BookedEvent, type EventDraft, type TaskMail } from '../api'
+import { call } from '../api'
 import { EventKindIcon } from '../components/EventKindIcon'
 import { MailCard } from '../components/MailCard'
 import { locale, t } from '../i18n'
 import { mac } from '../platform'
 import { Confirm } from '../components/Confirm'
 import { clock } from '../times'
+import type { Booked, BookedEvent } from '../../../server/api/mail.js'
+import type { EventDraft } from '../../../server/api/calendar.js'
+import type { TaskMail } from '../../../server/api/tasks.js'
 
 /** The date part of a booking time ('2026-12-09', the date at the airport or hotel) as local noon, so weekday and date are that day's. */
 export const dayOf = (time: string) => new Date(`${time.slice(0, 10)}T12:00`)

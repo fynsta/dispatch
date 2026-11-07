@@ -1,4 +1,4 @@
-import { fold } from '../fold.ts'
+import { fold } from '../text/fold.ts'
 import { cleanLabels } from './address-labels.ts'
 import type { AddressLabels } from './address-labels.ts'
 import { placeLines } from './details.ts'

@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
-import { call, type Summary } from '../api'
+import { call } from '../api'
 import type { Thread } from '../mail/threads'
 import { idsOf, oldestFirst } from './shared'
+import type { Summary } from '../../../server/api/mail.js'
 
 /**
  * Conversations expanded in the list to show their messages (Settings → Appearance → Conversations in the list). The

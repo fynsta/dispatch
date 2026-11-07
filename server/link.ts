@@ -1,39 +1,26 @@
 import { createHash } from 'node:crypto'
-import { bookingDefaults, bookingSettings } from './calendar/bookingSettings.ts'
-import { calendarChoices } from './calendar/choices.ts'
 import { getSecret, hasSecret, removeSecret, setSecret } from './secrets.ts'
-import { jobs, saveJobs, type Job } from './mail/schedule.ts'
-import { addWoken } from './mail/woken.ts'
-import { listAccounts, type Account } from './accounts/accounts.ts'
-import { localRules } from './mail/rules.ts'
-import { muted } from './mail/mute.ts'
-import { onMoved } from './mail/moving.ts'
-import { oauthClients } from './accounts/oauth.ts'
 import { refusal } from './refusal.ts'
 import { readData, writeData } from './files.ts'
 import { calendarOn, settings, updateSettings } from './settings.ts'
 import * as log from './log.ts'
 import { during } from './stalls.ts'
 import * as scheduler from './scheduler.ts'
-import { computer } from './system.ts'
-import { t } from './words.ts'
+import { computer } from './text/system.ts'
+import { t } from './text/words.ts'
 import type { Broadcast, ServerEvent } from './events.js'
-import type { BookingHanded, ServerState } from './api/link.js'
+import type { ServerState } from './api/link.js'
 
 /*
  * Links this Mac to the user's own Dispatch server (standalone.ts, in Docker), which stays awake while the Mac sleeps.
- * Once linked, the Mac hands over every account with its password or sign-in, Dispatch's own filters, the muted
- * conversations and every job in schedule.json (snoozes, mail to send later, reminders). The server runs them and applies
- * mute and the filters to new mail; the Mac stops running them but keeps reading, syncing and searching its own copy.
- *
- * Jobs are created here and handed over as soon as the server answers; they then leave this Mac, so each job runs in one
- * place only. Jobs the server can't do stay here: a message being sent, one to sign or encrypt (the keys stay on the
- * Mac), and a snooze moved offline whose messages have no UIDs yet. Changes are handed over again every 20 seconds, or
- * at once via `soon`. The server's own news (sent, not sent, no reply yet) is relayed to the window.
+ * Once linked, the Mac hands over what each area adds here: its accounts with their passwords or sign-ins, Dispatch's
+ * own filters, the muted conversations, and every job in schedule.json (snoozes, mail to send later, reminders), which
+ * mail/handedJobs.ts hands over and fetches back. The server runs them and applies mute and the filters to new mail; the
+ * Mac stops running them but keeps reading, syncing and searching its own copy. What changed is handed over again every
+ * 20 seconds, or at once via `soon`. The server's own news (sent, not sent, no reply yet) is relayed to the window.
  *
  * Booking time (AVAILABILITY.md) also goes through the server once it has a public address: the Mac hands over the
- * calendars it follows and Settings → Booking (calendar/bookingSettings.ts), and creates and lists the links for a
- * message there.
+ * calendars it follows and Settings → Booking, and creates and lists the links for a message there.
  *
  * Settings hold { server: { url, public } }; the token is stored like the passwords, under TOKEN.
  */
@@ -41,22 +28,119 @@ import type { BookingHanded, ServerState } from './api/link.js'
 const TOKEN = 'dispatch-server'
 const EVERY = 20_000
 
-// What this Mac last handed the server, as hashes ({ accounts: { [id]: hash }, oauth, muted, rules, … }), so only
-// changes are sent again.
-type Handed = { accounts?: Record<string, string>; oauth?: string; muted?: string; rules?: string; calendars?: string; booking?: string }
+/**
+ * What an area hands the server. `hand` hands over what changed since the last time and returns a failure to report
+ * once everything else is handed over, or throws to stop; `takeBack` clears it from the server when this Mac unlinks;
+ * `hear` hears the server's news; `status` adds to what Settings shows.
+ */
+export type Part = {
+  hand(): Promise<unknown>
+  takeBack?(): Promise<unknown>
+  hear?(event: ServerEvent): unknown
+  status?(): Partial<ServerState & { linked: true }>
+}
+
+// Settings go first, then what they are for (the accounts), then what runs on those (the jobs); unlinking takes them
+// back the other way round.
+const STAGES = ['settings', 'accounts', 'jobs'] as const
+const parts: Record<(typeof STAGES)[number], Part[]> = { settings: [], accounts: [], jobs: [] }
+
+export const addPart = (stage: (typeof STAGES)[number], part: Part) => void parts[stage].push(part)
+
+const inOrder = () => STAGES.flatMap((stage) => parts[stage])
+
+// What this Mac last handed the server, as hashes by what it is, so only changes are sent again.
+type Handed = { pieces?: Record<string, string>; each?: Record<string, Record<string, string>> }
 
 const handedOver = (): Handed => readData('link.json', {})
 const saveHandedOver = (state: Handed) => writeData('link.json', state)
+const hash = (value: unknown) => createHash('sha256').update(JSON.stringify(value)).digest('base64url')
+
+/** Hands the server `read()` at /api/link/`key` whenever it changes (none when it is null), and `none` on unlinking. */
+export function handOver(key: string, read: () => object | null, none?: object) {
+  addPart('settings', {
+    async hand() {
+      const body = read()
+      if (!body || hash(body) === handedOver().pieces?.[key]) return
+      await call('PUT', `/api/link/${key}`, body)
+      const handed = handedOver()
+      saveHandedOver({ ...handed, pieces: { ...handed.pieces, [key]: hash(body) } })
+    },
+    ...(none && { takeBack: () => call('PUT', `/api/link/${key}`, none) }),
+  })
+}
+
+/**
+ * Hands the server each of `items()` at /api/link/`key`/:id whenever it changes, and removes those gone. One whose body
+ * can't be read, or that the server refuses, doesn't hold up the others; `counted` names the field of Settings that
+ * counts them.
+ */
+export function handOverEach(key: string, items: () => { id: string; body: () => object }[], counted?: 'accounts') {
+  const kept = () => handedOver().each?.[key] ?? {}
+  const remove = (id: string) => call('DELETE', `/api/link/${key}/${encodeURIComponent(id)}`)
+  const keep = (sums: Record<string, string>) => {
+    const handed = handedOver()
+    saveHandedOver({ ...handed, each: { ...handed.each, [key]: sums } })
+  }
+  addPart('accounts', {
+    async hand() {
+      const sums = { ...kept() }
+      const listed = items()
+      let failure: unknown = null
+      try {
+        for (const item of listed) {
+          let body: object
+          try {
+            body = item.body()
+          } catch (error) {
+            failure ??= error
+            log.warn(`link: could not read one of ${key} to hand over`, { id: item.id, error })
+            continue
+          }
+          if (sums[item.id] === hash(body)) continue
+          try {
+            await call('PUT', `/api/link/${key}/${encodeURIComponent(item.id)}`, body)
+          } catch (error) {
+            // Continue after an error response; an unreachable server would fail every later call too.
+            if (!(error as { status?: number }).status) throw error
+            failure ??= error
+            log.warn(`link: the Dispatch server refused one of ${key}`, { id: item.id, error })
+            continue
+          }
+          sums[item.id] = hash(body)
+          log.info(`link: handed one of ${key} to the Dispatch server`, { id: item.id })
+        }
+        for (const id of Object.keys(sums)) {
+          if (listed.some((item) => item.id === id)) continue
+          await remove(id)
+          delete sums[id]
+        }
+      } finally {
+        keep(sums)
+      }
+      return failure
+    },
+    async takeBack() {
+      for (const id of Object.keys(kept())) await remove(id)
+    },
+    ...(counted && { status: () => ({ [counted]: Object.keys(kept()).length }) }),
+  })
+}
 
 let emit: Broadcast = () => {}
 let timer: scheduler.Loop | null = null
 let ticking: Promise<unknown> | null = null
 let again = false
 let events: scheduler.Loop | null = null // the server's news stream, while linked
-let remote: Job[] = [] // the server's jobs as last fetched
 let state: { reachable: boolean | null; error: string | null; at: string | null } = { reachable: null, error: null, at: null }
 
 export const linked = () => Boolean(settings().server?.url) && hasSecret(TOKEN)
+
+/** The address people outside use to reach the server, once set. */
+export const publicAddress = () => (linked() ? (settings().server?.public ?? null) : null)
+
+/** Tells the windows what a part heard from the server or changed here. */
+export const announce = (event: ServerEvent) => emit(event)
 
 /** Whether `url` may carry passwords: HTTPS, or HTTP only to this machine or a Tailscale address (the traffic stays local or encrypted). */
 export function safe(url: string) {
@@ -95,9 +179,6 @@ export function publicProblem(url: string) {
   return null
 }
 
-/** The address people outside use to reach the server, once set. */
-export const publicAddress = () => (linked() ? (settings().server?.public ?? null) : null)
-
 /** Whether booking is available: linked to a server with a public address, and calendars on. */
 export const bookable = () => Boolean(publicAddress()) && calendarOn()
 
@@ -131,14 +212,6 @@ export async function answersAt(address: string) {
   }
 }
 
-/** What the server receives of Settings → Booking: settings with defaults and this Mac's time zone, the link and the address. */
-function bookingHanded(): BookingHanded {
-  if (!bookable()) return { settings: null }
-  const { settings: own = {}, personal } = bookingSettings()
-  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone
-  return { settings: { ...bookingDefaults(), ...own, zone }, personal, address: publicAddress() }
-}
-
 /** A booking request to the server; throws a readable error, including when not linked. */
 export async function booking(method: string, path: string, body?: unknown) {
   if (!bookable()) throw refusal(409, t('Booking needs a Dispatch server with a public address.'))
@@ -146,11 +219,10 @@ export async function booking(method: string, path: string, body?: unknown) {
   return call(method, `/api/link/booking${path}`, body)
 }
 
-const hash = (value: unknown) => createHash('sha256').update(JSON.stringify(value)).digest('base64url')
 const base = () => (settings().server as { url: string }).url.replace(/\/+$/, '')
 
 /** A request to the server; throws the server's error message. */
-async function call(method: string, path: string, body?: unknown, { url = base(), token = getSecret(TOKEN) } = {}): Promise<any> {
+export async function call(method: string, path: string, body?: unknown, { url = base(), token = getSecret(TOKEN) } = {}): Promise<any> {
   // The token and the handed-over data (including passwords) go only to the linked server, never to a redirect target.
   const res = await fetch(`${url}${path}`, {
     method,
@@ -167,14 +239,6 @@ async function call(method: string, path: string, body?: unknown, { url = base()
   if (res.status === 401) throw refusal(401, t('The server didn’t take the token.'))
   if (!res.ok) throw refusal(res.status, answer.error ?? t('The server answered {status}.', { status: res.status }))
   return answer
-}
-
-/** Whether the server could do `job` without this Mac. */
-export function handable(job: Job) {
-  // A message held for undo stays on this Mac, which sends or recalls it.
-  if (job.kind === 'send') return !job.sending && !job.held && !job.draft.sign && !job.draft.encrypt
-  if (job.kind === 'snooze') return job.messages.every((message) => (message.uid ?? 0) > 0)
-  return true
 }
 
 /**
@@ -201,71 +265,34 @@ export async function link(url: string, token: string) {
   return status()
 }
 
+const backwards = () => [...STAGES].reverse().flatMap((stage) => parts[stage])
+
 /**
- * Unlinks: the server's jobs return to this Mac and the accounts handed over are removed from the server. With
- * `anyway`, unlinks even if the server is unreachable, leaving its data there.
+ * Unlinks: what was handed over is taken back from the server, the jobs it runs back to this Mac. With `anyway`,
+ * unlinks even if the server is unreachable, leaving its data there.
  */
 export async function unlink({ anyway = false } = {}) {
   if (!linked()) return
   try {
-    for (const job of await call('GET', '/api/link/jobs')) {
-      const back = await call('DELETE', `/api/link/jobs/${encodeURIComponent(job.id)}`).catch(() => null)
-      if (back?.job && !jobs().some((existing) => existing.id === back.job.id)) saveJobs([...jobs(), back.job])
-    }
-    for (const id of Object.keys(handedOver().accounts ?? {})) await call('DELETE', `/api/link/accounts/${encodeURIComponent(id)}`)
-    await call('PUT', '/api/link/muted', { muted: [] })
-    await call('PUT', '/api/link/rules', { rules: {} })
-    await call('PUT', '/api/link/booking', { settings: null })
+    for (const part of backwards()) await part.takeBack?.()
   } catch (error) {
     if (!anyway) throw new Error(t('The server can’t be reached to take back what it runs ({error}).', { error: (error as Error).message }))
   }
   stopListening()
-  remote = []
   state = { reachable: null, error: null, at: null }
   updateSettings({ server: undefined })
   removeSecret(TOKEN)
   saveHandedOver({})
   log.info('link: unlinked from the Dispatch server')
-  emit({ type: 'scheduled' })
 }
 
 /** For Settings: the server, whether it answers, and how much still waits on this Mac. */
 export function status(): ServerState {
   if (!linked()) return { linked: false }
   const server = settings().server as { url: string; public?: string }
-  return {
-    linked: true,
-    url: server.url,
-    public: server.public ?? null,
-    ...state,
-    waiting: jobs().filter(handable).length,
-    accounts: Object.keys(handedOver().accounts ?? {}).length,
-    jobs: remote.length,
-  }
+  const counts = Object.assign({ accounts: 0, jobs: 0, waiting: 0 }, ...inOrder().map((part) => part.status?.() ?? {}))
+  return { linked: true, url: server.url, public: server.public ?? null, ...state, ...counts }
 }
-
-/** The server's jobs as last fetched; the schedule lists them with this Mac's own. */
-export const remoteJobs = () => (linked() ? remote : [])
-
-/** Takes a job back from the server to edit or drop it; null if it has gone or is being sent. */
-export async function take(id: string) {
-  if (!linked()) return null
-  const { job } = await call('DELETE', `/api/link/jobs/${encodeURIComponent(id)}`).catch((error) => {
-    if (error.status === 404) return {}
-    throw error
-  })
-  remote = remote.filter((remoteJob) => remoteJob.id !== id)
-  return job ?? null
-}
-
-/** Tells the server that messages left a folder here, so they're no longer snoozed there. */
-export function forget(accountId: string, folder: string, items: { uid?: number | null; messageId?: string | null }[]) {
-  if (!linked() || !remote.some((job) => job.kind === 'snooze' && job.accountId === accountId && job.from === folder)) return
-  call('POST', '/api/link/forget', { accountId, folder, items: items.map(({ uid, messageId }) => ({ uid, messageId })) })
-    .then(() => fetchJobs())
-    .catch((error) => log.warn('link: could not tell the server that snoozed mail moved', { account: accountId, error }))
-}
-onMoved(({ accountId, folder, items }) => forget(accountId, folder, items))
 
 /** Starts handing over every 20 seconds and whenever `soon` is called; `onEvent` receives the server's news. */
 export function start(onEvent: Broadcast) {
@@ -285,14 +312,14 @@ export function soon() {
   pending = scheduler.after(500, () => tick())
 }
 
-/** Hands the server what changed since last time: accounts, sign-in clients, muted conversations, filters, then jobs. */
+/** Hands the server what changed since last time, stage by stage. */
 function tick() {
   if (!linked()) return Promise.resolve()
   if (ticking) {
     again = true
     return ticking
   }
-  ticking = during('link', handOver)
+  ticking = during('link', handAll)
     .then(() => (state = { reachable: true, error: null, at: new Date().toISOString() }))
     .catch((error) => {
       if (state.error !== error.message) log.warn('link: could not hand over to the Dispatch server', { error })
@@ -306,83 +333,14 @@ function tick() {
   return ticking
 }
 
-async function handOver() {
-  const previous = handedOver()
-  const handed: Handed & { accounts: Record<string, string> } = { accounts: { ...previous.accounts } }
+async function handAll() {
   let failure: unknown = null
-  const save = () => saveHandedOver({ ...previous, ...handed })
-  try {
-    const accounts: Account[] = listAccounts()
-    if (accounts.some((account) => account.kind !== 'password')) {
-      const clients = oauthClients()
-      if (hash(clients) !== previous.oauth) (await call('PUT', '/api/link/oauth', { clients }), (handed.oauth = hash(clients)))
-    }
-    // Accounts a shared mailbox opens through go first: the server finds them by `via`, and the shared mailbox has no
-    // secret of its own. An account the server refuses, or whose secret can't be read, doesn't block the others.
-    for (const account of [...accounts.filter((candidate) => !candidate.via), ...accounts.filter((candidate) => candidate.via)]) {
-      let secret: string | undefined
-      try {
-        secret = account.via ? undefined : getSecret(account.id)
-      } catch (error) {
-        failure ??= error
-        log.warn('link: no secret to hand over for an account', { account: account.id, error })
-        continue
-      }
-      const sum = hash([account, secret])
-      if (previous.accounts?.[account.id] === sum) continue
-      try {
-        await call('PUT', `/api/link/accounts/${encodeURIComponent(account.id)}`, { account, ...(secret !== undefined && { secret }) })
-      } catch (error) {
-        // Continue after an error response; an unreachable server would fail every later call too.
-        if (!(error as { status?: number }).status) throw error
-        failure ??= error
-        log.warn('link: the Dispatch server refused an account', { account: account.id, error })
-        continue
-      }
-      handed.accounts[account.id] = sum
-      log.info('link: handed an account to the Dispatch server', { account: account.id })
-    }
-    for (const id of Object.keys(handed.accounts)) {
-      if (accounts.some((account) => account.id === id)) continue
-      await call('DELETE', `/api/link/accounts/${encodeURIComponent(id)}`)
-      delete handed.accounts[id]
-    }
-    const quiet = muted()
-    if (hash(quiet) !== previous.muted) (await call('PUT', '/api/link/muted', { muted: quiet }), (handed.muted = hash(quiet)))
-    const rules = localRules()
-    if (hash(rules) !== previous.rules) (await call('PUT', '/api/link/rules', { rules }), (handed.rules = hash(rules)))
-    // Followed, renamed and hidden calendars and subscriptions, so the server computes the same free times.
-    const choices = calendarChoices()
-    if (hash(choices) !== previous.calendars) (await call('PUT', '/api/link/calendars', { choices }), (handed.calendars = hash(choices)))
-    const book = bookingHanded()
-    if (hash(book) !== previous.booking) (await call('PUT', '/api/link/booking', book), (handed.booking = hash(book)))
-  } finally {
-    save()
+  for (const part of inOrder()) {
+    const failed = await part.hand()
+    failure ??= failed
   }
-  // A job leaves this Mac only once the server has it; jobs created meanwhile stay.
-  const handing = jobs().filter(handable)
-  if (handing.length) {
-    await call('POST', '/api/link/jobs', { jobs: handing })
-    const ids = new Set(handing.map((job) => job.id))
-    saveJobs(jobs().filter((job) => !ids.has(job.id)))
-    log.info('link: handed jobs to the Dispatch server', { jobs: handing.length })
-  }
-  await fetchJobs()
-  // Rethrow a deferred failure now that the rest has been handed over.
+  // A failure deferred by a part is reported now that the rest has been handed over.
   if (failure) throw failure
-}
-
-async function fetchJobs() {
-  const before = hash(remote)
-  remote = await call('GET', '/api/link/jobs')
-  if (hash(remote) !== before) emit({ type: 'scheduled' })
-  await fetchWoken()
-}
-
-/** Mail the server woke from snoozing goes to the top of the list here too. */
-async function fetchWoken() {
-  const added = addWoken(...(await call('GET', '/api/link/woken')))
-  for (const accountId of new Set(added.map((w) => w.accountId))) emit({ type: 'mail', accountId })
 }
 
 /** Streams the server's news while linked and relays it to the window: mail sent or not, replies not received. */
@@ -398,10 +356,10 @@ function listen() {
       let rest = ''
       for await (const chunk of res.body!.pipeThrough(new TextDecoderStream())) {
         rest += chunk
-        const parts = rest.split('\n\n')
-        rest = parts.pop() as string
-        for (const part of parts) {
-          const data = part.split('\n').find((line) => line.startsWith('data: '))
+        const messages = rest.split('\n\n')
+        rest = messages.pop() as string
+        for (const message of messages) {
+          const data = message.split('\n').find((line) => line.startsWith('data: '))
           if (data) heard(JSON.parse(data.slice(6)))
         }
       }
@@ -421,6 +379,6 @@ function stopListening() {
 
 function heard(event: ServerEvent) {
   log.recovered('link-events')
-  if (event.type === 'scheduled') return fetchJobs().catch(() => {})
   if (event.type === 'notice') emit(event)
+  for (const part of inOrder()) part.hear?.(event)
 }

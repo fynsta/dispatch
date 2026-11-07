@@ -116,7 +116,7 @@
     "productName": "Dispatch",
     "asarUnpack": [
       "server/cli.ts",
-      "server/shortcuts.ts"
+      "server/system/shortcuts.ts"
     ],
     "directories": {
       "output": "dist/installers"

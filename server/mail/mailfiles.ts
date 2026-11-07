@@ -1,7 +1,7 @@
 /*
  * Mail as files, as exchanged with other mail apps: .eml (one message), Apple Mail's .emlx, and mbox (many messages in
  * one file, exported and imported by Apple Mail, Thunderbird and Google Takeout). Dispatch writes .eml and mbox and
- * reads all three into a folder (see `importInto` in mail.ts).
+ * reads all three into a folder (see `importInto` in changes.ts).
  *
  * mbox uses the mboxrd variant: each message starts with a "From " line, and any body line starting with "From " (after
  * any number of ">") gets one more ">" prefix, which reading removes.
@@ -13,8 +13,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { pipeline } from 'node:stream/promises'
 import { archiveKind, archiveMessages } from './archives.ts'
-import { crlf, headerIn } from './mime.ts'
-import { t } from '../words.ts'
+import { crlf, headerIn } from '../text/mime.ts'
+import { t } from '../text/words.ts'
 
 const NL = 10
 

@@ -1,9 +1,11 @@
 import { Copy, Plus, RotateCw, Trash2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { call, type BookingChanges, type BookingState, type CalendarInfo } from '../api'
+import { call } from '../api'
 import { locale, t, tn } from '../i18n'
 import { useCalled } from '../useCalled'
 import { Choice, Hint, Switch } from '../components/Controls'
+import type { BookingChanges, BookingState } from '../../../server/api/link.js'
+import type { CalendarInfo } from '../../../server/api/calendar.js'
 
 /**
  * Settings → Booking, available once Dispatch is linked to a server with a public address (see AVAILABILITY.md):

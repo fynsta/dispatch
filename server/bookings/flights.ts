@@ -1,11 +1,11 @@
 import { instantOf as instantIn, wallIn as clockIn } from '../calendar/ical.ts'
 import { AFTER, calledOff, callsOff, eventOf, sentOf, short, valueAfter, type BookingEvent, type Mail } from './bookings.ts'
 import { airlines, airports, flightsNamed, fromText, numbersIn } from './itineraries.ts'
-import { BEFORE, DAY_MS } from '../dates.ts'
+import { BEFORE, DAY_MS } from '../text/dates.ts'
 import { linesOf } from './text.ts'
-import { first, itemsOf, wall, type Item } from '../mail/markup.ts'
+import { first, itemsOf, wall, type Item } from '../text/markup.ts'
 import { fromPass } from './passes.ts'
-import { languagesOf, patternsFor, wordsFor } from '../languages.ts'
+import { languagesOf, patternsFor, wordsFor } from '../text/languages.ts'
 import type { Flight } from '../api/mail.js'
 
 /*

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest'
-import { setLanguage } from '../words.ts'
+import { setLanguage } from '../text/words.ts'
 import { noFolder } from './folders.ts'
 
 afterEach(() => setLanguage('en'))

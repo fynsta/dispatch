@@ -1,4 +1,5 @@
-import type { Sizes } from '../api'
+
+import type { Sizes } from '../../../server/api/settings.js'
 
 /** Per panel: default, minimum and maximum width (height for listHeight) in pixels. */
 export const SIZES: Record<keyof Sizes, [standard: number, min: number, max: number]> = {

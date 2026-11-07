@@ -11,7 +11,7 @@
  * A name that starts with the whole query ranks first, and an exact name before a longer one.
  */
 
-import { fold, variants } from '../../server/fold.ts'
+import { fold, variants } from '../../server/text/fold.ts'
 
 /** Synonym groups (English and German): typing one word finds the others in its group. */
 export const WORDS: string[][] = [
@@ -68,7 +68,7 @@ export const WORDS: string[][] = [
   ['encryption', 'encrypt', 'encrypted', 'verschlüsselung', 'verschlüsseln', 'verschlüsselt'],
 ]
 
-/** Lower-cases and strips accents for comparison: "Löschen" becomes "loschen", "Straße" "strasse" (see server/fold.ts). */
+/** Lower-cases and strips accents for comparison: "Löschen" becomes "loschen", "Straße" "strasse" (see server/text/fold.ts). */
 export const plain = (s: string) => fold(s)
 
 const wordsOf = (s: string) => plain(s).split(/[^\p{L}\p{N}]+/u).filter(Boolean)

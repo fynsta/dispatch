@@ -5,7 +5,8 @@ import { resetData } from '../../test/platform.ts'
 import { saveAccount } from '../accounts/accounts.ts'
 import { add, waiting } from './db.ts'
 import { changeGroup, changeLabel, contactGroups, newGroup } from './groups.ts'
-import { onWrite, reset, resume, settled, standsIn } from './writing.ts'
+import { onWrite, reset, resume, settled } from './writing.ts'
+import { standsIn } from '../queue.ts'
 
 // The account's labels at Google, which `held` holds the answers of until let go, and refuses with `refuse`.
 const google = vi.hoisted(() => ({ labels: [], held: null, refuse: null, made: 0 }))

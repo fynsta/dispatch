@@ -1,4 +1,4 @@
-import { day as dayOf, tokens } from '../mail/query.ts'
+import { day as dayOf, tokens } from '../query.ts'
 
 /*
  * Parses natural-language search (`?` in the search field, English or German) into Dispatch's query syntax (query.ts)

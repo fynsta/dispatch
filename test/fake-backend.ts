@@ -2,35 +2,16 @@
 // and /api/events as a stand-in that tests push events into.
 import { act } from '@testing-library/react'
 import { vi } from 'vitest'
-import {
-  FEEDS,
-  formatPerson,
-  type Account,
-  type AutoReply,
-  type Booking,
-  type CalendarEvent,
-  type CalendarInfo,
-  type Contact,
-  type ContactGroup,
-  type Draft,
-  type Filter,
-  type Folder,
-  type Identity,
-  type Imported,
-  type Message,
-  type Moved,
-  type Muted,
-  type Occurrence,
-  type Offered,
-  type Outbox,
-  type Reminder,
-  type Scheduled,
-  type Settings,
-  type Summary,
-  type Task,
-  type TaskList,
-  type Template,
-} from '../ui/src/api'
+import { FEEDS, formatPerson } from '../ui/src/api'
+import type { Account, Identity } from '../server/api/accounts.js'
+import type { AutoReply, Filter, Folder, Message, Moved, Muted, Summary } from '../server/api/mail.js'
+import type { Booking, CalendarEvent, CalendarInfo, Occurrence } from '../server/api/calendar.js'
+import type { Contact, ContactGroup } from '../server/api/people.js'
+import type { Draft, Outbox, Template } from '../server/api/compose.js'
+import type { Imported, Offered } from '../server/api/feeds.js'
+import type { Reminder, Scheduled } from '../server/api/later.js'
+import type { Settings } from '../server/api/settings.js'
+import type { Task, TaskList } from '../server/api/tasks.js'
 
 /** A request the UI made, and what it was answered. */
 export type Call = { method: string; path: string; params: URLSearchParams; body: any; result?: any }

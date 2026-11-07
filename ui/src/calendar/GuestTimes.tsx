@@ -1,10 +1,14 @@
 import { useState, type MouseEvent } from 'react'
-import { displayName, type Account, type FreeBusy, type Person, type Span } from '../api'
+import { displayName } from '../api'
 import { useCalled } from '../useCalled'
 import { locale, t } from '../i18n'
 import { AllowAccess } from '../settings/Access'
 import { describe } from '../times'
-import { addDays, dayKey, minuteOn, msOf, startOfDay } from './calendar'
+import { addDays, minuteOn, msOf, startOfDay } from './calendar'
+import type { Account } from '../../../server/api/accounts.js'
+import type { FreeBusy, Span } from '../../../server/api/calendar.js'
+import type { Person } from '../../../server/api/mail.js'
+import { dayKey } from '../../../server/tasks/due.ts'
 
 const HOUR = 3_600_000
 const HALF_HOUR = HOUR / 2

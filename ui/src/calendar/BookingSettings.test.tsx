@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { BookingSettings } from './BookingSettings'
-import type { CalendarInfo } from '../api'
+import type { CalendarInfo } from '../../../server/api/calendar.js'
 
 const HOURS = { 1: [['09:00', '17:00']] }
 const CALENDARS = [

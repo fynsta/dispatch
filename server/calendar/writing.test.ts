@@ -7,6 +7,10 @@ import { saveCalendarChoices } from './choices.ts'
 import * as calendars from './calendars.ts'
 import { fold } from './ical.ts'
 import { flush } from './writing.ts'
+import * as sources from './sources.ts'
+import * as copy from './copy.ts'
+import * as writing from './writing.ts'
+import * as reading from './reading.ts'
 
 const crlf = (lines) => lines.join('\r\n') + '\r\n'
 const ics = (...events) => crlf(['BEGIN:VCALENDAR', 'VERSION:2.0', ...events.flatMap((e) => ['BEGIN:VEVENT', ...e, 'END:VEVENT']), 'END:VCALENDAR'])
@@ -41,7 +45,7 @@ let notices
 let mailed
 
 beforeAll(() => {
-  calendars.addSource('queued', (a) => a?.id === 'queue', {
+  sources.addSource('queued', (a) => a?.id === 'queue', {
     calendars: async () => [{ remote: '/cal/home/', name: 'Home', writable: true }],
     changes: async (owner, calendar) => {
       if (unfetched) throw Object.assign(new Error('connect ECONNREFUSED'), { code: 'ECONNREFUSED' })
@@ -81,7 +85,7 @@ beforeEach(async () => {
   dir = mkdtempSync(join(tmpdir(), 'dispatch-writing-'))
   saveCalendarChoices({ subscriptions: [], names: {}, colors: {}, hidden: [] })
   saveAccount(account)
-  calendars.open(dir)
+  copy.open(dir)
   stored = { '/cal/home/lunch.ics': ics(lunch) }
   asked = []
   refuse = null
@@ -94,19 +98,19 @@ beforeEach(async () => {
   told = []
   notices = []
   mailed = []
-  calendars.onWrite({ changed: (event) => told.push(event), notice: (text, alert) => notices.push({ text, alert }), mailGuests: async (owner, mail) => mailed.push(...mail) })
+  writing.onWrite({ changed: (event) => told.push(event), notice: (text, alert) => notices.push({ text, alert }), mailGuests: async (owner, mail) => mailed.push(...mail) })
   await calendars.refreshNow()
 })
 afterEach(async () => {
   gate.open()
-  await calendars.settled()
-  calendars.close()
+  await writing.settled()
+  copy.close()
 })
 
 describe('a change to an event', () => {
   it('is in the copy at once and told of, while its server still has it to do, and mails the guests once it has', async () => {
     const [shown] = calendars.between(soon - HOUR, soon + 2 * HOUR)
-    await calendars.change(shown.id, { summary: 'Brunch' })
+    await writing.change(shown.id, { summary: 'Brunch' })
     expect(summaries()).toEqual(['Brunch'])
     expect(told).toEqual([{ type: 'calendar' }])
     expect(asked).toEqual([['update', '/cal/home/lunch.ics', '"' + ics(lunch).length + '"', 'Brunch']])
@@ -115,7 +119,7 @@ describe('a change to an event', () => {
     expect(await calendars.refreshNow()).toBe(false)
     expect(summaries()).toEqual(['Brunch'])
     gate.open()
-    await calendars.settled()
+    await writing.settled()
     expect(stored['/cal/home/lunch.ics']).toContain('SUMMARY:Brunch')
     expect(summaries()).toEqual(['Brunch'])
     expect(told.at(-1)).toEqual({ type: 'calendar' })
@@ -123,41 +127,41 @@ describe('a change to an event', () => {
   })
 
   it('shows a new event at once by a stand-in, which becomes the event its server made', async () => {
-    const [home] = calendars.writable()
-    const { id, done } = await calendars.create(home.id, { summary: 'Dentist', start: new Date(soon + 3 * HOUR).toISOString(), end: new Date(soon + 4 * HOUR).toISOString(), guests: [{ name: '', address: 'bo@example.com' }] })
+    const [home] = writing.writable()
+    const { id, done } = await writing.create(home.id, { summary: 'Dentist', start: new Date(soon + 3 * HOUR).toISOString(), end: new Date(soon + 4 * HOUR).toISOString(), guests: [{ name: '', address: 'bo@example.com' }] })
     expect(summaries()).toEqual(['Lunch', 'Dentist'])
-    expect(calendars.event(id)).toMatchObject({ summary: 'Dentist', writable: true })
+    expect(reading.event(id)).toMatchObject({ summary: 'Dentist', writable: true })
     // Changed before its server has made it, the change is to the event made.
-    await calendars.change(id, { summary: 'Dentist, later' })
+    await writing.change(id, { summary: 'Dentist, later' })
     expect(summaries()).toEqual(['Lunch', 'Dentist, later'])
     gate.open()
     const { uid } = await done
-    await calendars.settled()
+    await writing.settled()
     expect(asked.map((a) => a.slice(0, 2))).toEqual([['create', 'Dentist'], ['update', `/cal/home/${uid}.ics`]])
     expect(mailed).toEqual([{ method: 'REQUEST', summary: 'Dentist' }])
     const made = calendars.between(soon - HOUR, soon + 24 * HOUR).find((o) => o.uid === uid)
     expect(made).toMatchObject({ summary: 'Dentist, later' })
     expect(told.find((e) => e.renamed)).toEqual({ type: 'calendar', renamed: { [id]: made.id } })
     // Asked for by the stand-in's ID still, as by a window that asked before it heard, it is the event made.
-    expect(calendars.event(id)).toMatchObject({ id: made.id, summary: 'Dentist, later' })
-    await calendars.change(id, { summary: 'Dentist, at last' })
-    await calendars.settled()
+    expect(reading.event(id)).toMatchObject({ id: made.id, summary: 'Dentist, later' })
+    await writing.change(id, { summary: 'Dentist, at last' })
+    await writing.settled()
     expect(asked.at(-1)).toEqual(['update', `/cal/home/${uid}.ics`, expect.anything(), 'Dentist, at last'])
   })
 
   it('stays made, as its server answered, when the fetch after it doesn’t list it yet', async () => {
     cursored = true
     await calendars.refreshNow()
-    const [home] = calendars.writable()
-    const { done } = await calendars.create(home.id, { summary: 'Dentist', start: new Date(soon + 3 * HOUR).toISOString(), end: new Date(soon + 4 * HOUR).toISOString() })
+    const [home] = writing.writable()
+    const { done } = await writing.create(home.id, { summary: 'Dentist', start: new Date(soon + 3 * HOUR).toISOString(), end: new Date(soon + 4 * HOUR).toISOString() })
     gate.open()
     const { uid } = await done
-    await calendars.settled()
+    await writing.settled()
     expect(calendars.between(soon - HOUR, soon + 24 * HOUR).map((o) => [o.summary, o.uid])).toEqual([['Lunch', 'lunch'], ['Dentist', uid]])
   })
 
   it('is kept, and so is a new event’s stand-in, when a fetch begun before them answers with what the server had', async () => {
-    const [home] = calendars.writable()
+    const [home] = writing.writable()
     let begun
     let open
     slow = { begun: () => begun(), held: new Promise((resolve) => (open = resolve)) }
@@ -165,24 +169,24 @@ describe('a change to an event', () => {
     const fetching = calendars.refresh(home.id)
     await started
     const [shown] = calendars.between(soon - HOUR, soon + 2 * HOUR)
-    await calendars.change(shown.id, { summary: 'Brunch' })
-    await calendars.create(home.id, { summary: 'Dentist', start: new Date(soon + 3 * HOUR).toISOString(), end: new Date(soon + 4 * HOUR).toISOString() })
+    await writing.change(shown.id, { summary: 'Brunch' })
+    await writing.create(home.id, { summary: 'Dentist', start: new Date(soon + 3 * HOUR).toISOString(), end: new Date(soon + 4 * HOUR).toISOString() })
     slow = null
     open()
     const changed = await fetching
     expect(summaries()).toEqual(['Brunch', 'Dentist'])
     expect(changed).toBe(false)
     gate.open()
-    await calendars.settled()
+    await writing.settled()
     expect(summaries()).toEqual(['Brunch', 'Dentist'])
   })
 
   it('is put to its server with the ETag the change before it left, rather than the one it was read with', async () => {
     const [shown] = calendars.between(soon - HOUR, soon + 2 * HOUR)
-    await calendars.change(shown.id, { summary: 'Brunch' })
-    await calendars.change(calendars.between(soon - HOUR, soon + 2 * HOUR)[0].id, { summary: 'Dinner' })
+    await writing.change(shown.id, { summary: 'Brunch' })
+    await writing.change(calendars.between(soon - HOUR, soon + 2 * HOUR)[0].id, { summary: 'Dinner' })
     gate.open()
-    await calendars.settled()
+    await writing.settled()
     expect(asked.map((a) => a[2])).toEqual([`"${ics(lunch).length}"`, '"Brunch"'])
     expect(summaries()).toEqual(['Dinner'])
   })
@@ -210,29 +214,29 @@ describe('a change to an event', () => {
     it('goes out of the copy at once, all of it', async () => {
       await seed()
       expect(summaries()).toEqual(['Lunch', 'Standup', 'Standup', 'Standup'])
-      await calendars.remove(standups()[1].id, { which: 'all' })
+      await writing.remove(standups()[1].id, { which: 'all' })
       expect(summaries()).toEqual(['Lunch'])
     })
 
     it.each(['all', 'following'])('is made to repeat differently, for %s, without the occurrence repeating on its own', async (which) => {
       await seed()
-      await calendars.change(standups()[1].id, { repeat: 'FREQ=DAILY;COUNT=5' }, { which })
+      await writing.change(standups()[1].id, { repeat: 'FREQ=DAILY;COUNT=5' }, { which })
       expect(standups()).toHaveLength(3)
     })
 
     it('moves its other occurrences when it changes from timed to all-day', async () => {
       await seed()
       const day = new Date(standups()[1].start).toISOString().slice(0, 10)
-      await calendars.change(standups()[1].id, { allDay: true, start: day, end: new Date(Date.parse(day) + 24 * HOUR).toISOString().slice(0, 10) }, { which: 'all' })
+      await writing.change(standups()[1].id, { allDay: true, start: day, end: new Date(Date.parse(day) + 24 * HOUR).toISOString().slice(0, 10) }, { which: 'all' })
       expect(standups().map((o) => o.allDay)).toEqual([true, true, true])
     })
 
     it('is told apart in the copy once one occurrence changed alone, so answering all answers that one by itself', async () => {
       await seed()
-      await calendars.change(standups()[1].id, { summary: 'Standup, later' }, { which: 'one' })
-      await calendars.respond(standups()[0].id, 'accepted', { which: 'all' })
+      await writing.change(standups()[1].id, { summary: 'Standup, later' }, { which: 'one' })
+      await writing.respond(standups()[0].id, 'accepted', { which: 'all' })
       gate.open()
-      await calendars.settled()
+      await writing.settled()
       expect(asked.filter((a) => a[0] === 'respond').map((a) => a[1])).toEqual(['/cal/home/standup-1.ics', '/cal/home/standup-2.ics'])
     })
   })
@@ -243,18 +247,18 @@ describe('an answer to an invitation', () => {
     stored = { '/cal/home/offsite.ics': ics(['UID:offsite', `DTSTART:${stamp(soon)}`, `DTEND:${stamp(soon + HOUR)}`, 'SUMMARY:Offsite', 'ORGANIZER:mailto:anna@example.com', 'ATTENDEE;PARTSTAT=NEEDS-ACTION:mailto:me@example.com']) }
     await calendars.refreshNow()
     const [shown] = calendars.between(soon - HOUR, soon + 2 * HOUR)
-    const took = (await calendars.respond(shown.id, 'accepted')).given()
+    const took = (await writing.respond(shown.id, 'accepted')).given()
     gate.open()
     await took
     expect(asked).toEqual([['respond', '/cal/home/offsite.ics', 'accepted']])
     refuse = 'The Id is invalid.'
-    await expect((await calendars.respond(shown.id, 'declined')).given()).rejects.toThrow('The Id is invalid.')
+    await expect((await writing.respond(shown.id, 'declined')).given()).rejects.toThrow('The Id is invalid.')
     refuse = null
     away = true
-    await (await calendars.respond(shown.id, 'tentative')).given()
-    expect(calendars.event(shown.id)?.answer).toBe('tentative')
+    await (await writing.respond(shown.id, 'tentative')).given()
+    expect(reading.event(shown.id)?.answer).toBe('tentative')
     away = false
-    await flush(calendars.writable()[0].id)
+    await flush(writing.writable()[0].id)
   })
 })
 
@@ -262,11 +266,11 @@ describe('a change its server refuses', () => {
   it('comes back as the server has it, with one notice that says what was not done', async () => {
     refuse = 'Gone at the server'
     const [shown] = calendars.between(soon - HOUR, soon + 2 * HOUR)
-    const { done } = await calendars.remove(shown.id)
+    const { done } = await writing.remove(shown.id)
     expect(summaries()).toEqual([])
     gate.open()
     await expect(done).rejects.toThrow('Gone at the server')
-    await calendars.settled()
+    await writing.settled()
     expect(summaries()).toEqual(['Lunch'])
     expect(notices).toEqual([{ text: 'me@example.com would not do this: Delete “Lunch” (Gone at the server).', alert: true }])
     expect(mailed).toEqual([])
@@ -278,10 +282,10 @@ describe('a change its server refuses', () => {
     refuse = 'Gone at the server'
     unfetched = true
     const [shown] = calendars.between(soon - HOUR, soon + 2 * HOUR)
-    const { done } = await calendars.remove(shown.id)
+    const { done } = await writing.remove(shown.id)
     gate.open()
     await expect(done).rejects.toThrow('Gone at the server')
-    await calendars.settled()
+    await writing.settled()
     expect(summaries()).toEqual([])
     unfetched = false
     await calendars.refreshNow()
@@ -290,12 +294,12 @@ describe('a change its server refuses', () => {
 
   it('takes what waited to change an event it would not make with it', async () => {
     refuse = 'No room'
-    const [home] = calendars.writable()
-    const { id } = await calendars.create(home.id, { summary: 'Dentist', start: new Date(soon + 3 * HOUR).toISOString(), end: new Date(soon + 4 * HOUR).toISOString() })
-    const { done } = await calendars.change(id, { summary: 'Dentist, later' })
+    const [home] = writing.writable()
+    const { id } = await writing.create(home.id, { summary: 'Dentist', start: new Date(soon + 3 * HOUR).toISOString(), end: new Date(soon + 4 * HOUR).toISOString() })
+    const { done } = await writing.change(id, { summary: 'Dentist, later' })
     gate.open()
     await expect(done).rejects.toThrow('No room')
-    await calendars.settled()
+    await writing.settled()
     expect(asked).toEqual([['create', 'Dentist']])
     expect(summaries()).toEqual(['Lunch'])
     expect(notices).toHaveLength(1)
@@ -307,19 +311,19 @@ describe('a change its server can’t be reached for', () => {
     away = true
     gate.open()
     const [shown] = calendars.between(soon - HOUR, soon + 2 * HOUR)
-    await calendars.change(shown.id, { summary: 'Brunch' })
-    await calendars.settled()
-    await calendars.change(calendars.between(soon - HOUR, soon + 2 * HOUR)[0].id, { summary: 'Dinner' })
-    await calendars.settled()
+    await writing.change(shown.id, { summary: 'Brunch' })
+    await writing.settled()
+    await writing.change(calendars.between(soon - HOUR, soon + 2 * HOUR)[0].id, { summary: 'Dinner' })
+    await writing.settled()
     expect(notices).toEqual([{ text: 'me@example.com can’t be reached. Dispatch makes your changes to its calendar once it can.', alert: undefined }])
     expect(asked).toHaveLength(1)
     // Quit and started again: what waits is still there, and so is the copy as it was changed.
-    calendars.close()
-    calendars.open(dir)
+    copy.close()
+    copy.open(dir)
     expect(summaries()).toEqual(['Dinner'])
     away = false
-    await flush(calendars.writable()[0].id)
-    await calendars.settled()
+    await flush(writing.writable()[0].id)
+    await writing.settled()
     expect(asked.slice(1).map((a) => a[3])).toEqual(['Brunch', 'Dinner'])
     expect(summaries()).toEqual(['Dinner'])
     expect(notices.at(-1).text).toBe('me@example.com is back. What you changed in its calendar meanwhile is done.')

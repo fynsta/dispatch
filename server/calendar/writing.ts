@@ -9,7 +9,7 @@ import { randomUUID } from 'node:crypto'
 import { addressesOf } from '../accounts/identities.ts'
 import * as log from '../log.ts'
 import { hookable, queue, REFUSED, SAID, standIn, standsIn, waitingTable, type Ran } from '../queue.ts'
-import { phrase, t } from '../words.ts'
+import { t } from '../text/words.ts'
 import { calendarRow, current, data, fetchWhole, fromId, idOf, inTransaction, keepReminders, list, ownReminders, putInCopy, rename, UNFOLDED } from './copy.ts'
 import { keptBy } from './reminders.ts'
 import { meOf, type Mail } from './davWriting.ts'
@@ -23,8 +23,7 @@ import type { CalendarRow, OccurrenceRow, WaitingRow, Resource, ResourceRow } fr
 import type { Account, Draft, Proposal, Written } from './sources.ts'
 import type { Broadcast } from '../events.js'
 import type { Target } from './caldav.ts'
-
-export type { Mail }
+import { phrase } from '../text/i18n.ts'
 
 /**
  * A queued server operation as stored in `waiting`, with the event's `title` for notices. A "this and following" change

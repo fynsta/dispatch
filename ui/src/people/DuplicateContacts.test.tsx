@@ -2,8 +2,8 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { noDetails } from '../../../server/contacts/details.ts'
 import { account, FakeServer, Refusal } from '../../../test/fake-backend'
-import type { DuplicateGroup } from '../api'
 import { DuplicateContacts } from './DuplicateContacts'
+import type { DuplicateGroup } from '../../../server/api/people.js'
 
 const contact = (id: string, fields: Partial<DuplicateGroup['records'][number]>) => ({ id, place: { account: 'a1', contact: id }, where: 'me@gmail.com', name: '', addresses: [], labels: {}, organization: null, title: null, photo: false, details: noDetails(), ...fields })
 const anna: DuplicateGroup = {

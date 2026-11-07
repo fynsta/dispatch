@@ -1,6 +1,7 @@
 import { useEffect, type DependencyList } from 'react'
 import type { All, Answer, Args } from '../../server/api/routes.js'
-import { call, type DirectoryPerson } from './api'
+import { call } from './api'
+import type { DirectoryPerson } from '../../server/api/people.js'
 
 type Asking = {
   /** How long to wait first, for what is still being typed. */

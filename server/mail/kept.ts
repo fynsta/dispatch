@@ -3,9 +3,9 @@ import { closeSync, fsyncSync, mkdirSync, openSync, readdirSync, readFileSync, r
 import { join } from 'node:path'
 import * as log from '../log.ts'
 import { dataDir } from '../platform.ts'
-import * as reach from '../reach.ts'
+import * as reach from '../net/reach.ts'
 import * as scheduler from '../scheduler.ts'
-import { t } from '../words.ts'
+import { t } from '../text/words.ts'
 import type { Draft, Saved } from '../api/compose.js'
 
 /*

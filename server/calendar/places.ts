@@ -1,4 +1,4 @@
-import { language } from '../words.ts'
+import { language } from '../text/words.ts'
 
 // Photon (OpenStreetMap geocoder for search-as-you-type, no API key). Demos point DISPATCH_PHOTON at a stand-in
 // (scripts/demo/photon.mjs).

@@ -1,8 +1,8 @@
 import { randomUUID } from 'node:crypto'
 import { isDay, repeatOf } from '../calendar/ical.ts'
 import * as log from '../log.ts'
-import { computer } from '../system.ts'
-import { t } from '../words.ts'
+import { computer } from '../text/system.ts'
+import { t } from '../text/words.ts'
 import { LOCAL, data, deleteRow, dropList, inTransaction, listRow, row, type FileRow, type ListRow, type PositionRow, type TaskRow } from './db.ts'
 import { refresh, taskIdFor } from './fetching.ts'
 import { attach, attachCopy, file, type Opened } from './files.ts'
@@ -12,14 +12,6 @@ import { current, making, reaching, remoteOf, unwaitTask, wait } from './waiting
 import { dayKey } from './due.ts'
 import { nextOf } from './when.ts'
 import type { GoneTask, ListFields, Task, TaskFields, TaskMail, TaskUpload } from '../api/tasks.js'
-export { close, data, forget, open } from './db.ts'
-export { refresh } from './fetching.ts'
-export { LARGEST, attach, detach, file } from './files.ts'
-export { all, firstList, lists, mailWithTasks, task } from './reading.ts'
-export { REMINDERS } from './sources.ts'
-export { refreshNow, showReminders, start, stop } from './syncing.ts'
-export { onWrite } from './waiting.ts'
-export { due, dueToday, morningDue, nextDue, nextRepeat, remindAt } from './when.ts'
 
 /*
  * Tasks (see TASKS.md), stored in tasks.db (db.ts) beside the settings. Two kinds of list live there:

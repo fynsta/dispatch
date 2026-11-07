@@ -1,11 +1,14 @@
-import { shortName, type Account, type Task, type TaskList } from '../api'
+import { shortName } from '../api'
 import { listColor as colorOfList } from '../../../server/colors.ts'
-import { has } from '../../../server/fold.ts'
-import { isDueBy } from '../../../server/tasks/due.ts'
-import { addDays, dayKey, msOf, sameDay, startOfDay } from '../calendar/calendar'
-import { locale, phrase, t } from '../i18n'
+import { has } from '../../../server/text/fold.ts'
+import { isDueBy, dayKey } from '../../../server/tasks/due.ts'
+import { addDays, msOf, sameDay, startOfDay } from '../calendar/calendar'
+import { locale, t } from '../i18n'
 import { computer } from '../platform'
 import { ahead, clock, dayText, describe, type TaskLine } from '../times'
+import type { Account } from '../../../server/api/accounts.js'
+import type { Task, TaskList } from '../../../server/api/tasks.js'
+import { phrase } from '../../../server/text/i18n.ts'
 
 /*
  * Task grouping and display helpers (see TASKS.md): which tasks each view mode shows and how, and how a task's due day,

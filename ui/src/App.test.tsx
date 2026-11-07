@@ -1,10 +1,10 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { day, dropEvents, emit, FakeServer, FOLDERS, mail, occurrence, Refusal, account } from '../../test/fake-backend'
-import type { Summary } from './api'
 import { App } from './App'
 import { me, anna, ben, inbox, files, twoAccounts, start, rows, subjects, selected, picked, toast, title, press, go, reading, field, body, header, searchField, command, sidebar, railItem, folderItems, runCommand, toasted, typeInPalette, paletteItems, palette, sheet, openFolder, item, dragTo, chipNames } from '../../test/app'
 import { applyAppearance } from './mail/appearance'
+import type { Summary } from '../../server/api/mail.js'
 
 afterEach(() => {
   vi.unstubAllGlobals()

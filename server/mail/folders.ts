@@ -4,11 +4,12 @@ import { graphFolders } from '../accounts/apis.ts'
 import * as cache from './cache.ts'
 import { cleaned, deletesForGood, EXCHANGE_NAMES, GMAIL_OWN, OUTLOOK_ROLES, refusal, ROLE_NAMES } from './foldernames.ts'
 import * as log from '../log.ts'
-import * as reach from '../reach.ts'
-import { phrase, t } from '../words.ts'
+import * as reach from '../net/reach.ts'
+import { t } from '../text/words.ts'
 import { about, clients, imap, inMailbox, type MailAccount } from './imap.ts'
 import type { ImapFlow, ListResponse, NamespaceObject } from 'imapflow'
 import type { Folder, FolderSize } from '../api/mail.js'
+import { phrase } from '../text/i18n.ts'
 
 export type AccountFolder = Folder & { shared?: { role?: string | null } }
 

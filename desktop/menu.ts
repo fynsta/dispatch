@@ -1,6 +1,6 @@
 import { app, Menu, type BrowserWindow, type MenuItemConstructorOptions } from 'electron'
 import { commanded, keymap } from '../server/keys.ts'
-import { language, t } from '../server/words.ts'
+import { language, t } from '../server/text/words.ts'
 import type { ServerEvent } from '../server/events.js'
 import type { Abilities } from '../server/api/desktop.js'
 

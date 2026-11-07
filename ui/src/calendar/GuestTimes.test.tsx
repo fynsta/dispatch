@@ -1,9 +1,9 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { account, FakeServer, Refusal } from '../../../test/fake-backend'
-import type { FreeBusy } from '../api'
 import { describe as dayAndTime } from '../times'
 import { GuestTimes } from './GuestTimes'
+import type { FreeBusy } from '../../../server/api/calendar.js'
 
 const me = { ...account('g1', 'me@gmail.com', 'Me'), kind: 'google' as const }
 const anna = { name: 'Anna', address: 'anna@example.com' }

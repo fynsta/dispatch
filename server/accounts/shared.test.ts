@@ -10,7 +10,7 @@ import { addShared, sharedOf } from './shared.ts'
 const oauth = vi.hoisted(() => ({ mayUse: vi.fn(), accessToken: vi.fn(async () => 'token') }))
 vi.mock('./oauth.ts', async (importOriginal) => ({ ...(await importOriginal()), ...oauth }))
 const mail = vi.hoisted(() => ({ connection: vi.fn() }))
-vi.mock('../mail/mail.ts', async (importOriginal) => ({ ...(await importOriginal()), ...mail }))
+vi.mock('../mail/imap.ts', async (importOriginal) => ({ ...(await importOriginal()), ...mail }))
 
 const microsoft = () =>
   saveAccount({ kind: 'microsoft', name: 'Fynn', email: 'fynn@company.com', username: 'fynn@company.com', imap: { host: 'outlook.office365.com', port: 993 }, smtp: { host: 'smtp.office365.com', port: 587 } })

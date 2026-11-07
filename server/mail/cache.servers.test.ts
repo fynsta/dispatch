@@ -1,4 +1,4 @@
-// The copy of mail on this Mac against Dovecot: how sync.js fills it, how mail.ts keeps it in step, and how the backend reads it.
+// The copy of mail on this Mac against Dovecot: how sync.js fills it, how changes.ts keeps it in step, and how the backend reads it.
 import { mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -7,10 +7,15 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { eventually, raw, seeder, serversReady, testAccount } from '../../test/mail-servers.ts'
 import * as cache from './cache.ts'
 import { startServer } from '../index.ts'
-import * as mail from './mail.ts'
-import { headOf } from './mime.ts'
+import { headOf } from '../text/mime.ts'
 import * as outbox from './outbox.ts'
 import * as sync from './sync.ts'
+import * as cachePages from './cachePages.ts'
+import * as connections from './connections.ts'
+import * as mailMessages from './messages.ts'
+import * as finding from './finding.ts'
+import * as changes from './changes.ts'
+import * as mailFolders from './folders.ts'
 
 const TOKEN = 'test-token'
 const YEAR = 365 * 24 * 3600_000
@@ -34,7 +39,7 @@ async function api(path, body) {
 const query = (params) => new URLSearchParams(params).toString()
 const put = async (folder, message, flags = ['\\Seen']) => (await client.append(folder, raw({ to: account.email, ...message }), flags, message.date)).uid
 const subjects = (messages) => messages.map((m) => m.subject).sort()
-const kept = (path) => subjects(cache.page(account.id, path, 0, 500))
+const kept = (path) => subjects(cachePages.page(account.id, path, 0, 500))
 // Removes a message the way another mail app would, which Dispatch hears of only from the server.
 async function expunge(folder, uid) {
   const lock = await client.getMailboxLock(folder)
@@ -112,7 +117,7 @@ beforeAll(async () => {
 afterAll(async () => {
   await stream?.cancel().catch(() => {})
   await sync.stopAll()
-  await mail.forget(account.id)
+  await connections.forget(account.id)
   await client.logout()
   cache.close()
 })
@@ -123,14 +128,14 @@ describe('the copy of mail against Dovecot', () => {
     expect(kept('Sent')).toEqual(['Re: Budget for Q3'])
     expect(kept('Archive')).toEqual(['Budget for 2024'])
     expect(cache.folder(account.id, 'INBOX')).toMatchObject({ complete: true, uidvalidity: expect.any(String), modseq: expect.any(String) })
-    expect(cache.search(account.id, [{ path: 'INBOX' }], 'quarterly').map((m) => m.subject)).toEqual(['Budget for Q3'])
+    expect(cachePages.search(account.id, [{ path: 'INBOX' }], 'quarterly').map((m) => m.subject)).toEqual(['Budget for Q3'])
     // Mail older than a year keeps its headers only.
-    expect(cache.search(account.id, [{ path: 'Archive' }], 'ancient')).toEqual([])
-    expect(cache.search(account.id, [{ path: 'Archive' }], 'budget')).toHaveLength(1)
+    expect(cachePages.search(account.id, [{ path: 'Archive' }], 'ancient')).toEqual([])
+    expect(cachePages.search(account.id, [{ path: 'Archive' }], 'budget')).toHaveLength(1)
   })
 
   it('follows what changed on the server: new mail, flags and what went', async () => {
-    const [lunch] = cache.page(account.id, 'INBOX', 0, 50)
+    const [lunch] = cachePages.page(account.id, 'INBOX', 0, 50)
     const added = await put('INBOX', { subject: 'Offsite plans' }, [])
     const lock = await client.getMailboxLock('INBOX')
     try {
@@ -138,11 +143,11 @@ describe('the copy of mail against Dovecot', () => {
     } finally {
       lock.release()
     }
-    await expunge('Sent', cache.page(account.id, 'Sent', 0, 1)[0].uid)
+    await expunge('Sent', cachePages.page(account.id, 'Sent', 0, 1)[0].uid)
     // The connection idling in the inbox may have started the sync already; either way, this one comes after it.
     await sync.soon(account, 'INBOX')
     await sync.soon(account, 'Sent')
-    expect(cache.page(account.id, 'INBOX', 0, 50).map((m) => [m.uid, m.subject, m.starred])).toEqual([
+    expect(cachePages.page(account.id, 'INBOX', 0, 50).map((m) => [m.uid, m.subject, m.starred])).toEqual([
       [added, 'Offsite plans', false],
       [lunch.uid, 'Lunch?', true],
       [expect.any(Number), 'Budget for Q3', false],
@@ -158,7 +163,7 @@ describe('the copy of mail against Dovecot', () => {
     try {
       expect(await sync.soon(account, 'INBOX')).toBe(0)
       expect(opened).not.toHaveBeenCalled()
-      const lunch = cache.page(account.id, 'INBOX', 0, 50).find((m) => m.subject === 'Lunch?')
+      const lunch = cachePages.page(account.id, 'INBOX', 0, 50).find((m) => m.subject === 'Lunch?')
       const lock = await client.getMailboxLock('INBOX')
       try {
         await (lunch.starred ? client.messageFlagsRemove : client.messageFlagsAdd).call(client, String(lunch.uid), ['\\Flagged'], { uid: true })
@@ -167,7 +172,7 @@ describe('the copy of mail against Dovecot', () => {
       }
       expect(await sync.soon(account, 'INBOX')).toBe(1)
       expect(opened).toHaveBeenCalledWith('INBOX', expect.anything())
-      expect(cache.page(account.id, 'INBOX', 0, 50).find((m) => m.uid === lunch.uid).starred).toBe(!lunch.starred)
+      expect(cachePages.page(account.id, 'INBOX', 0, 50).find((m) => m.uid === lunch.uid).starred).toBe(!lunch.starred)
     } finally {
       opened.mockRestore()
     }
@@ -178,7 +183,7 @@ describe('the copy of mail against Dovecot', () => {
     await put('Archive', { subject: 'Board pack' })
     await sync.soon(account, 'Archive')
     const state = cache.folder(account.id, 'Archive')
-    const [pack, minutes] = cache.page(account.id, 'Archive', 0, 50).filter((m) => m.subject !== 'Budget for 2024')
+    const [pack, minutes] = cachePages.page(account.id, 'Archive', 0, 50).filter((m) => m.subject !== 'Budget for 2024')
     const lock = await client.getMailboxLock('Archive')
     try {
       await client.messageFlagsAdd(String(pack.uid), ['\\Flagged'], { uid: true })
@@ -197,7 +202,7 @@ describe('the copy of mail against Dovecot', () => {
       opened.mockRestore()
       searched.mockRestore()
     }
-    expect(cache.page(account.id, 'Archive', 0, 50).map((m) => [m.uid, m.subject, m.starred])).toEqual([
+    expect(cachePages.page(account.id, 'Archive', 0, 50).map((m) => [m.uid, m.subject, m.starred])).toEqual([
       [added, 'Agenda', false],
       [pack.uid, 'Board pack', true],
       [expect.any(Number), 'Budget for 2024', false],
@@ -211,11 +216,11 @@ describe('the copy of mail against Dovecot', () => {
   })
 
   it('keeps the HTML of recent mail, also from a message of several parts', async () => {
-    const [plan] = cache.page(account.id, 'Shared files', 0, 50)
+    const [plan] = cachePages.page(account.id, 'Shared files', 0, 50)
     expect(cache.kept(account.id, 'Shared files', plan.uid).html).toContain('<p>The plan, and our logo:')
     // Its own image is kept too, and shown from the copy as a data: URI; the PDF and the inline photo with a name are files, not that.
     expect(cache.kept(account.id, 'Shared files', plan.uid).html).toContain('<img src="data:image/png;base64,iVBORw0KGgo=">')
-    expect(cache.kept(account.id, 'INBOX', cache.page(account.id, 'INBOX', 0, 50).find((m) => m.subject === 'Lunch?').uid).html).toBeNull()
+    expect(cache.kept(account.id, 'INBOX', cachePages.page(account.id, 'INBOX', 0, 50).find((m) => m.subject === 'Lunch?').uid).html).toBeNull()
   })
 
   it('works out a whole message’s text, HTML, images and files as fetching each of them gives them', async () => {
@@ -226,21 +231,21 @@ describe('the copy of mail against Dovecot', () => {
       contentType: 'multipart/alternative; boundary="alt"',
       body: ['--alt', 'Content-Type: text/plain; charset=utf-8', '', 'Grüße aus Hamburg', '--alt', 'Content-Type: text/html; charset=utf-8', 'Content-Transfer-Encoding: quoted-printable', '', '<p>Gr=C3=BC=C3=9Fe aus <b>Hamburg</b></p>', '--alt--'].join('\r\n'),
     })
-    const [shared] = cache.page(account.id, 'Shared files', 0, 50)
+    const [shared] = cachePages.page(account.id, 'Shared files', 0, 50)
     for (const [folder, uids] of [['Pieces', [1, 2]], ['Shared files', [shared.uid]]]) {
       const lock = await client.getMailboxLock(folder)
       try {
-        const whole = await mail.sourcesOf(client, uids)
+        const whole = await mailMessages.sourcesOf(client, uids)
         for (const uid of uids) {
-          const html = (await mail.htmlOf(client, [uid])).get(uid)
-          const [text] = await client.fetchAll(String(uid), mail.BODY, { uid: true })
+          const html = (await mailMessages.htmlOf(client, [uid])).get(uid)
+          const [text] = await client.fetchAll(String(uid), finding.BODY, { uid: true })
           const [structure] = await client.fetchAll(String(uid), { uid: true, bodyStructure: true }, { uid: true })
-          expect(await mail.piecesOf(whole.get(uid))).toEqual({
-            body: (await mail.bodyText(text)).slice(0, mail.BODY_MOST),
+          expect(await mailMessages.piecesOf(whole.get(uid))).toEqual({
+            body: (await mailMessages.bodyText(text)).slice(0, mailMessages.BODY_MOST),
             headers: headOf(text.headers.toString()),
             html,
-            images: (await mail.imagesOf(client, [{ uid, html }])).get(uid),
-            files: mail.filesIn(structure.bodyStructure),
+            images: (await mailMessages.imagesOf(client, [{ uid, html }])).get(uid),
+            files: mailMessages.filesIn(structure.bodyStructure),
           })
         }
       } finally {
@@ -251,19 +256,19 @@ describe('the copy of mail against Dovecot', () => {
 
   it('counts unread mail from the copy', async () => {
     const unread = await api('unread')
-    expect(unread.accounts[account.id]).toBe(cache.unseen(account.id, 'INBOX'))
+    expect(unread.accounts[account.id]).toBe(cachePages.unseen(account.id, 'INBOX'))
     expect(unread.accounts[account.id]).toBeGreaterThan(0)
   })
 
   it('changes with what Dispatch does on the server', async () => {
-    const offsite = cache.page(account.id, 'INBOX', 0, 50).find((m) => m.subject === 'Offsite plans')
-    await mail.setFlag(account, 'INBOX', [offsite.uid], '\\Seen', true)
-    expect(cache.page(account.id, 'INBOX', 0, 1)[0].seen).toBe(true)
-    const undo = await mail.move(account, 'INBOX', [{ uid: offsite.uid, messageId: offsite.messageId }], { role: 'archive' })
+    const offsite = cachePages.page(account.id, 'INBOX', 0, 50).find((m) => m.subject === 'Offsite plans')
+    await changes.setFlag(account, 'INBOX', [offsite.uid], '\\Seen', true)
+    expect(cachePages.page(account.id, 'INBOX', 0, 1)[0].seen).toBe(true)
+    const undo = await changes.move(account, 'INBOX', [{ uid: offsite.uid, messageId: offsite.messageId }], { role: 'archive' })
     expect(kept('INBOX')).not.toContain('Offsite plans')
-    expect(cache.page(account.id, 'Archive', 0, 50).map((m) => [m.uid, m.subject])).toContainEqual([undo.messages[0].uid, 'Offsite plans'])
-    const [back] = await mail.restore(account, undo)
-    expect(cache.page(account.id, 'INBOX', 0, 1).map((m) => [m.uid, m.subject])).toEqual([[back.uid, 'Offsite plans']])
+    expect(cachePages.page(account.id, 'Archive', 0, 50).map((m) => [m.uid, m.subject])).toContainEqual([undo.messages[0].uid, 'Offsite plans'])
+    const [back] = await changes.restore(account, undo)
+    expect(cachePages.page(account.id, 'INBOX', 0, 1).map((m) => [m.uid, m.subject])).toEqual([[back.uid, 'Offsite plans']])
     expect(kept('Archive')).toEqual(['Budget for 2024'])
     // The server agrees.
     expect(await sync.soon(account, 'INBOX')).toBe(0)
@@ -288,7 +293,7 @@ describe('the copy of mail against Dovecot', () => {
   // In a folder no connection idles in, Dispatch hears of a change only when it syncs.
   it('lists a folder from the copy, and again once the sync the list started has changed it', async () => {
     const list = async () => subjects((await api(`messages?${query({ account: account.id, folder: 'Projects' })}`)).messages)
-    await expunge('Projects', cache.page(account.id, 'Projects', 0, 1)[0].uid)
+    await expunge('Projects', cachePages.page(account.id, 'Projects', 0, 1)[0].uid)
     events.length = 0
     expect(await list()).toEqual(['Second'])
     await eventually(() => events.some((e) => e.type === 'mail' && e.accountId === account.id))
@@ -339,8 +344,8 @@ describe('the copy of mail against Dovecot', () => {
   })
 
   it('keeps the names of attachments, as the reader lists them', async () => {
-    const [plan] = cache.page(account.id, 'Shared files', 0, 50)
-    const [kept] = cache.withAddress(account.id, 'lea@brandt.example')
+    const [plan] = cachePages.page(account.id, 'Shared files', 0, 50)
+    const [kept] = cachePages.withAddress(account.id, 'lea@brandt.example')
     expect(kept.files).toEqual([
       { name: 'plan.pdf', size: 300, type: 'application/pdf' },
       { name: 'site.jpg', size: expect.any(Number), type: 'image/jpeg' },
@@ -376,13 +381,13 @@ describe('the copy of mail against Dovecot', () => {
     expect(kept(acme.path)).toEqual([])
     // The next sync finds the copy as the server has it, under the new paths.
     expect(await sync.soon(account, inside)).toBe(0)
-    expect(cache.search(account.id, [{ path: inside }], 'widgets').map((m) => m.subject)).toEqual(['Acme quote'])
+    expect(cachePages.search(account.id, [{ path: inside }], 'widgets').map((m) => m.subject)).toEqual(['Acme quote'])
     expect(await api(`folders/size?${query({ account: account.id, path: renamed.path })}`)).toEqual({ folders: 2, messages: 2 })
     expect((await api('folders/delete', { accountId: account.id, path: renamed.path })).deleted).toEqual([inside, renamed.path])
     expect(kept(renamed.path)).toEqual([])
     expect(kept(inside)).toEqual([])
     expect(cache.folder(account.id, inside)).toBeNull()
-    expect((await mail.folders(account)).map((f) => f.path)).not.toContain(renamed.path)
+    expect((await mailFolders.folders(account)).map((f) => f.path)).not.toContain(renamed.path)
   })
 
   it('opens recent mail from the copy, files and all, and marks it read on the server behind it', async () => {
@@ -431,7 +436,7 @@ describe('the copy of mail against Dovecot', () => {
     const uid = await put('Lists', { subject: 'Weekly news', headers: ['List-Unsubscribe: <https://news.example/u>', 'List-Unsubscribe-Post: List-Unsubscribe=One-Click'] })
     await sync.everything(account)
     await expunge('Lists', uid)
-    const headers = await mail.listHeaders(account, 'Lists', uid)
+    const headers = await finding.listHeaders(account, 'Lists', uid)
     expect(headers).toContain('List-Unsubscribe: <https://news.example/u>')
     expect(headers).toContain('List-Unsubscribe-Post: List-Unsubscribe=One-Click')
   })

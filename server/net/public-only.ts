@@ -3,7 +3,7 @@ import { BlockList, isIP } from 'node:net'
 import type { LookupFunction } from 'node:net'
 import { Agent, fetch } from 'undici'
 import type { RequestInit } from 'undici'
-import { t } from './words.ts'
+import { t } from '../text/words.ts'
 
 /*
  * URLs that come from mail or a site (an unsubscribe link, a feed icon) may reach only the public internet, never this

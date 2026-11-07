@@ -2,7 +2,8 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { account, day, emit, mail, type FakeServer } from '../../test/fake-backend'
 import { App } from './App'
-import { me, anna, ben, inbox, files, twoAccounts, start, picked, title, press, reading, paletteItems, field, recipientsIn, body, header, searchField, palette, item, command, typeInPalette, sidebarRow, railItem, sidebar, toasted } from '../../test/app'
+import { me, anna, ben, inbox, files, twoAccounts, start, picked, title, press, reading, paletteItems, field, body, header, searchField, palette, item, command, typeInPalette, sidebarRow, railItem, sidebar, toasted } from '../../test/app'
+import { recipientsIn } from '../../test/recipients.ts'
 
 // What the Mac app hands the window, links and commands from the menu bar, and windows of their own in the app.
 

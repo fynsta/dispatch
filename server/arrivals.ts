@@ -3,22 +3,22 @@ import { onForget, onSignedInAgain } from './forget.ts'
 import { settings } from './settings.ts'
 import * as identities from './accounts/identities.ts'
 import * as cache from './mail/cache.ts'
-import * as link from './link.ts'
+import { linked } from './link.ts'
 import * as log from './log.ts'
-import * as mail from './mail/mail.ts'
 import { intoInbox, moveMail, onMoved } from './mail/moving.ts'
 import * as mute from './mail/mute.ts'
-import { isVip, previewOf, snoozeUntil, toNotify } from './notifications.ts'
-import * as notifiedMail from './notified.ts'
+import { isVip, previewOf, snoozeUntil, toNotify } from './system/notifications.ts'
+import * as notifiedMail from './system/notified.ts'
 import * as rules from './mail/rules.ts'
 import * as schedule from './mail/schedule.ts'
 import { writtenTo } from './mail/written.ts'
 import * as sync from './mail/sync.ts'
-import * as unread from './mail/unread.ts'
-import type { Listed } from './mail/mail.ts'
+import * as unread from './unread.ts'
 import type { SavedSearch } from './api/settings.js'
 import type { Broadcast, Item } from './events.d.ts'
-import type { Named } from './notified.ts'
+import type { Named } from './system/notified.ts'
+import type { Listed } from './mail/finding.ts'
+import * as mailWatch from './mail/watch.ts'
 
 /** Mail that arrived while the inbox was not watched counts as news only if it is younger than this (ten minutes). */
 const LATE_NEWS = 10 * 60_000
@@ -97,10 +97,10 @@ export function startArrivals({
       if (!synced.has(account.id)) (synced.add(account.id), sync.everything(account))
       showWhatIsAllowed(account)
       const changed = (account: Account) => sync.soon(account, 'INBOX', { heard: true })
-      mail.watch(account, async (account, arrived, { uidvalidity, late }: { uidvalidity?: string; late?: boolean } = {}) => {
+      mailWatch.watch(account, async (account, arrived, { uidvalidity, late }: { uidvalidity?: string; late?: boolean } = {}) => {
         // Linked to a Dispatch server, the server moves muted and filtered mail; here it is only left unannounced and marked
         // as filtered, so unlinking doesn't run the filters again on mail put back in the inbox.
-        if (link.linked()) {
+        if (linked()) {
           if (uidvalidity) rules.ran(account, uidvalidity, arrived)
           const staying = arrived.filter((m) => !mute.isMuted(account, m) && !rules.movesOut(account, m))
           announce(account, staying, { late })
@@ -116,7 +116,7 @@ export function startArrivals({
         // The watcher keeps what stays in the inbox in the copy.
         return messages
       }, changed)
-      if (swept.has(account.id) || link.linked()) return
+      if (swept.has(account.id) || linked()) return
       swept.add(account.id)
       mute
         .sweep(account)

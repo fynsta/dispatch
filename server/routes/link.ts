@@ -15,9 +15,10 @@ import { signedInAgain } from '../forget.ts'
 import * as schedule from '../mail/schedule.ts'
 import { invitationOf } from '../mail/invitations.ts'
 import { woken } from '../mail/woken.ts'
-import { t } from '../words.ts'
+import { t } from '../text/words.ts'
 import { failsWith, misfit, servers, type Context } from './shared.ts'
 import type { App } from '../api/link.js'
+import * as writing from '../calendar/writing.ts'
 
 /** Routes for the user's own Dispatch server: linking from the Mac, what the server receives, and booking. */
 export function linkRoutes(app: App, { broadcast, host, watchAll }: Context) {
@@ -39,7 +40,7 @@ export function linkRoutes(app: App, { broadcast, host, watchAll }: Context) {
     if (!link.bookable()) return res.json({ available: false })
     const { settings: own = {}, personal } = bookingSettings()
     // Each account's main calendar, which a link from its mail books into.
-    const writable = calendars.writable()
+    const writable = writing.writable()
     const main = Object.fromEntries(listAccounts().map((account) => [account.id, mainCalendar(account.id, writable)]).filter(([, id]) => id))
     res.json({ available: true, settings: { ...bookingDefaults(), ...own }, personal, url: `${link.publicAddress()}/book/${personal.id}`, main })
   })
@@ -139,7 +140,7 @@ export function linkRoutes(app: App, { broadcast, host, watchAll }: Context) {
   })
   app.get('/api/link/booking/links', (req, res) => res.json(booking.openLinks()))
   app.post('/api/link/booking/links', (req, res) => {
-    if (req.body.calendar && !calendars.writable().some((calendar) => calendar.id === req.body.calendar)) return res.status(400).json({ error: t('That calendar can’t be booked into from here.') })
+    if (req.body.calendar && !writing.writable().some((calendar) => calendar.id === req.body.calendar)) return res.status(400).json({ error: t('That calendar can’t be booked into from here.') })
     res.json(booking.makeLink(req.body))
   })
   app.delete('/api/link/booking/links/:id', (req, res) => (booking.closeLink(req.params.id), res.json({})))

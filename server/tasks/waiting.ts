@@ -1,10 +1,11 @@
 // Queue of task changes waiting for an account's server: stored in order and sent in the background (see queue.ts).
 import * as log from '../log.ts'
 import { hookable, queue, REFUSED, SAID, standIns, type Ran } from '../queue.ts'
-import { phrase, t } from '../words.ts'
+import { t } from '../text/words.ts'
 import { data, deleteRow, inTransaction, listRow, waiting, waitsFor, type FileRow, type ListRow, type TaskRow, type WaitingRow } from './db.ts'
 import { refresh, setFiles, taskIdFor } from './fetching.ts'
 import { REMINDERS, accountOf, sourceOf, type Account, type Source, type SourceFields, type TaskAccount } from './sources.ts'
+import { phrase } from '../text/i18n.ts'
 
 /** A queued change (see WAITING in db.ts) with its task's `title`. The optional fields let callers read them from any action. */
 export type Action = ({ kind: 'create'; task: string; fields: SourceFields; parent: string|null; mail: { messageId: string; subject: string|null} |null} |

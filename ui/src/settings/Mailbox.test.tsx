@@ -1,8 +1,9 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { Account, AutoReplyState, Filters, Folder } from '../api'
 import { AutoReplySheet, describeFilter, FiltersSheet, NewFilterSheet } from './Mailbox'
+import type { Account } from '../../../server/api/accounts.js'
+import type { AutoReplyState, Filters, Folder } from '../../../server/api/mail.js'
 
 const gmail: Account = { id: 'g', kind: 'google', name: 'Gina', email: 'gina@gmail.com' }
 const imap: Account = { id: 'p', kind: 'password', name: 'Pat', email: 'pat@example.com' }

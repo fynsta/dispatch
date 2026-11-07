@@ -1,6 +1,6 @@
 import { createServer } from 'node:net'
 import { afterEach, describe, expect, it } from 'vitest'
-import * as reach from '../reach.ts'
+import * as reach from '../net/reach.ts'
 import { available, forget, parseResponse } from './sieve.ts'
 
 const parse = (text) => parseResponse(Buffer.from(text))

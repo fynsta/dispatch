@@ -1,9 +1,12 @@
 import { Languages } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
-import { apiStream, call, type Settings, type StreamPart, type Summary } from '../api'
+import { apiStream, call } from '../api'
 import { languageName, readingLanguage, t } from '../i18n'
 import { Strip } from '../components/Strip'
 import { canTranslate, sameLanguage, translatorOf, type Translator } from '../../../server/translation/translators.ts'
+import type { Settings } from '../../../server/api/settings.js'
+import type { StreamPart } from '../../../server/api/ai.js'
+import type { Summary } from '../../../server/api/mail.js'
 
 // In-memory cache keyed by message, language and translator, so showing a translation again makes no request.
 const translations = new Map<string, string>()

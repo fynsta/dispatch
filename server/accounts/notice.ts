@@ -1,5 +1,6 @@
-import { escapeHtml as escape } from '../mail/markdown.ts'
-import { language } from '../words.ts'
+
+import { language } from '../text/words.ts'
+import { escapeHtml as escape } from '../text/escape.ts'
 
 /*
  * The page the browser shows when Google or Microsoft redirects back after sign-in: whether it worked, what the provider

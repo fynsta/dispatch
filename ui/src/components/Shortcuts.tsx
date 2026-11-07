@@ -1,8 +1,9 @@
 import { Fragment, useContext } from 'react'
-import { phrase, t } from '../i18n'
+import { t } from '../i18n'
 import type { Keymap } from '../../../server/keys.ts'
 import { Keys, shown } from '../keys'
 import { Dialog } from './Dialog'
+import { phrase } from '../../../server/text/i18n.ts'
 
 // A line of the sheet: [shortcut IDs from keys.ts, or fixed keys written out, label]. Texts are English; `t` translates.
 type Line = [string[] | string, string]

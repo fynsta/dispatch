@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import type { SavedSearch } from '../api'
 import { completions, recentOf, savedOf, savedShown, splitsIn, suggested, unreadIn, viewOf, wantsPeople, whenOf, withRecent } from './searches'
+import type { SavedSearch } from '../../../server/api/settings.js'
 
 const lunch = { id: 's1', name: 'Lunch', query: 'lunch' }
 const work = { id: 's2', name: 'From Ben at work', query: 'from:ben', account: 'a2', folder: 'Archive' }

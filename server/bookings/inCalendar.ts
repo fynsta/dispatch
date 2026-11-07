@@ -1,9 +1,10 @@
-import { between, event } from '../calendar/calendars.ts'
+import { between } from '../calendar/calendars.ts'
 import { msOf } from '../calendar/copy.ts'
-import { languagesOf, patternsFor } from '../languages.ts'
+import { languagesOf, patternsFor } from '../text/languages.ts'
 import { sameName } from './bookings.ts'
 import { matchesStay } from './hotels.ts'
 import type { Occurrence } from '../api/calendar.js'
+import { event } from '../calendar/reading.ts'
 
 /*
  * The events Gmail puts in the calendars for what mail books, found by the names their titles carry ("Flight to Doha

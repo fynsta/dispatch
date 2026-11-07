@@ -1,4 +1,4 @@
-// An IMAP host in memory, and the ImapFlow client mail.ts talks to it with: just what mail.ts uses, as ImapFlow answers it.
+// An IMAP host in memory, and the ImapFlow client the mail modules talk to it with: just what they use, as ImapFlow answers it.
 import { EventEmitter } from 'node:events'
 import addressparser from 'nodemailer/lib/addressparser'
 

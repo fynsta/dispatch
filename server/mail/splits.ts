@@ -8,7 +8,7 @@
  * the wanted queries, -1 for the inbox's own list) and `own`, the account's addresses that `me` stands for.
  */
 
-import { matches, type Matched } from './query.ts'
+import { matches, type Matched } from '../query.ts'
 import type { SavedSearch } from '../api/settings.js'
 
 export type Split = { queries: string[]; homes: number[]; own: string[] }

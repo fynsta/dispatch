@@ -22,7 +22,7 @@ const mocks = vi.hoisted(() => ({
   identities: { identities: vi.fn(async (account) => [{ email: account.email }]) },
 }))
 vi.mock('../accounts/oauth.ts', () => mocks.oauth)
-vi.mock('./mail.ts', () => mocks.mail)
+vi.mock('./folders.ts', async (original) => ({ ...(await original()), ...mocks.mail }))
 vi.mock('./sieve.ts', () => mocks.sieve)
 vi.mock('../accounts/identities.ts', () => mocks.identities)
 

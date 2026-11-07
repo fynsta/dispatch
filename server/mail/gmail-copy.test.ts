@@ -23,10 +23,15 @@ const { mail } = vi.hoisted(() => ({
     connection: vi.fn(),
   },
 }))
-vi.mock('./mail.ts', async (original) => ({ ...(await original()), ...mail }))
+vi.mock('./folders.ts', async (original) => ({ ...(await original()), ...mail }))
+vi.mock('./changes.ts', async (original) => ({ ...(await original()), ...mail }))
+vi.mock('./drafts.ts', async (original) => ({ ...(await original()), ...mail }))
+vi.mock('./connections.ts', async (original) => ({ ...(await original()), ...mail }))
+vi.mock('./imap.ts', async (original) => ({ ...(await original()), ...mail }))
 
 import * as outbox from './outbox.ts'
-import * as reach from '../reach.ts'
+import * as reach from '../net/reach.ts'
+import * as cacheGmail from './cacheGmail.ts'
 
 const ROLES = { inbox: 'INBOX', all: '[Gmail]/All Mail', trash: '[Gmail]/Trash', spam: '[Gmail]/Spam', drafts: '[Gmail]/Drafts', sent: '[Gmail]/Sent Mail', starred: '[Gmail]/Starred' }
 const { all: ALL, trash: TRASH, spam: SPAM, drafts: DRAFTS } = ROLES
@@ -42,11 +47,10 @@ const has = (...copies) => copies.forEach(([folder, records]) => cache.put(gmail
 
 /** Where the copy has the message: each folder, ★ starred, • unread, {its labels there}. */
 const where = () =>
-  cache
-    .gmailCopies(gmail.id, ['e1'])
+  cacheGmail.gmailCopies(gmail.id, ['e1'])
     .map((r) => `${r.folder}${r.starred ? '★' : ''}${r.seen ? '' : '•'}${r.labels.length ? `{${r.labels}}` : ''}`)
     .sort()
-const uidIn = (folder) => cache.gmailCopies(gmail.id, ['e1']).find((r) => r.folder === folder)?.uid
+const uidIn = (folder) => cacheGmail.gmailCopies(gmail.id, ['e1']).find((r) => r.folder === folder)?.uid
 const item = (folder) => [{ uid: uidIn(folder), messageId: '<lunch@example.com>' }]
 
 beforeEach(() => {

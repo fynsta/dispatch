@@ -1,7 +1,9 @@
 import { createContext, useContext, useMemo, type ReactNode } from 'react'
-import type { Settings, Whereabouts } from '../api'
-import { phrase, t } from '../i18n'
+import { t } from '../i18n'
 import { hereZone } from './calendar'
+import type { Settings } from '../../../server/api/settings.js'
+import type { Whereabouts } from '../../../server/api/people.js'
+import { phrase } from '../../../server/text/i18n.ts'
 
 /** The user's zone settings: the week view's second zone, and the zone picked per person (keyed by lowercased address). */
 type Zones = { gutter: string | null; picked: Record<string, string>; pick: (address: string, zone: string | null) => void }

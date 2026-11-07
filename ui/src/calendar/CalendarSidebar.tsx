@@ -1,6 +1,6 @@
 import { CalendarClock, Settings2 } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
-import { accountName, type Account, type CalendarInfo, type TaskList } from '../api'
+import { accountName } from '../api'
 import { MonthGrid } from '../components/DatePicker'
 import { CheckDot, NavGroup, NavItem, SideNav } from '../components/SideNav'
 import { t } from '../i18n'
@@ -8,6 +8,9 @@ import { useKey } from '../keys'
 import { AccountBadge } from '../mail/Sidebar'
 import { listColor, listGroups, ownName, soleList } from '../tasks/tasks'
 import { colorOf } from './Calendars'
+import type { Account } from '../../../server/api/accounts.js'
+import type { CalendarInfo } from '../../../server/api/calendar.js'
+import type { TaskList } from '../../../server/api/tasks.js'
 
 /** Key of the subscriptions group in `collapsed`; account groups use the account ID. */
 const SUBSCRIPTIONS = 'calendar:subscriptions'

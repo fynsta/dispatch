@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
-import type { Person } from '../api'
 import { ForwardedText, markForwards } from './forwards'
+import type { Person } from '../../../server/api/mail.js'
 
 const nobody = () => false
 const parse = (html: string) => new DOMParser().parseFromString(html, 'text/html')

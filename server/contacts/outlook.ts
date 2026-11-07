@@ -4,7 +4,7 @@ import type { Call } from '../accounts/apis.ts'
 import { CONTACTS_SCOPE, CONTACTS_WRITE_SCOPE, graphUser, notConsented, PHOTO_SCOPE, PROFILE_SCOPE } from '../accounts/graph.ts'
 import { accessToken } from '../accounts/oauth.ts'
 import * as log from '../log.ts'
-import { phrase, t } from '../words.ts'
+import { t } from '../text/words.ts'
 import { labelIn, labelled } from './address-labels.ts'
 import type { AddressLabels } from './address-labels.ts'
 import { graphDelta } from './changes.ts'
@@ -15,6 +15,7 @@ import type { ContactRecord } from './duplicates.ts'
 import type { ContactSource, Fields, People, Profile, Unaddressed } from './sources.ts'
 import { nameParts } from './vcard.ts'
 import type { Photo, Picture } from './vcard.ts'
+import { phrase } from '../text/i18n.ts'
 
 // A Microsoft work account's people, from Graph: its Outlook contacts, read once the account grants Contacts.Read (which
 // users can grant themselves), from every contact folder as Outlook lists them under Your contacts; and, one person at a

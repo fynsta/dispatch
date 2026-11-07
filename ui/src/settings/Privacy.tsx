@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react'
-import { call, type LinkSafety, type Settings } from '../api'
+import { call } from '../api'
 import { Choice, Hint, Switch } from '../components/Controls'
 import { t } from '../i18n'
 import { SetAside } from './Settings'
+import type { LinkSafety } from '../../../server/api/trust.js'
+import type { Settings } from '../../../server/api/settings.js'
 
 /** What mail may learn about reading it (images, read receipts), and checking its links against PhishTank. Saved on each change. */
 export function PrivacySettings({ settings, onSave }: { settings: Settings; onSave: (changes: Partial<Settings>) => void }) {

@@ -93,7 +93,7 @@ delete, coalesced per resource; for Google and Microsoft the task to make, chang
 own (`w…`) until the server gives it one (`renamed`, told the windows so the task picked follows it), and in To Do a file
 to add or take away, shown as being added meanwhile. Anything changed after waits behind it, and the account's lists are
 not fetched meanwhile, which would take the changes back. Then the lists are fetched again, whole after a refusal. While
-the server can't be reached (`unreachable` in [reach.js](../server/reach.ts)), what waits stays, each round and Fetch
+the server can't be reached (`unreachable` in [reach.ts](../server/net/reach.ts)), what waits stays, each round and Fetch
 again try it again (`flush`), and Tasks says the list's changes wait; what the server refuses is dropped and told of.
 Apple's Reminders answer on this Mac, and are changed there first.
 

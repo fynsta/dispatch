@@ -1,10 +1,11 @@
 import { CalendarDays, Check, CircleCheck, Sparkles } from 'lucide-react'
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
-import type { Summary, TaskSuggestion } from '../api'
 import { t, tx } from '../i18n'
 import { useListKeys } from '../listKeys'
 import { dueText } from '../tasks/tasks'
 import { useCalled } from '../useCalled'
+import type { Summary } from '../../../server/api/mail.js'
+import type { TaskSuggestion } from '../../../server/api/ai.js'
 
 const ARROW_OF: Record<string, string> = { j: 'ArrowDown', k: 'ArrowUp' }
 

@@ -1,8 +1,9 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { delivered, deliveredRaw, seeder, serversReady, testAccount } from '../../test/mail-servers.ts'
 import { inviteText, readInvite, replyTo } from './invite.ts'
-import * as mail from '../mail/mail.ts'
 import * as smtp from '../mail/send.ts'
+import * as connections from '../mail/connections.ts'
+import * as messages from '../mail/messages.ts'
 
 let account
 let client
@@ -14,7 +15,7 @@ beforeAll(async () => {
 })
 
 afterAll(async () => {
-  await mail.forget(account.id)
+  await connections.forget(account.id)
   await client.logout()
 })
 
@@ -66,7 +67,7 @@ const invitation = (to) =>
 describe('invitations against Dovecot and Mailpit', () => {
   it('reads an invitation from the mailbox and sends the answer as a calendar reply', async () => {
     const { uid } = await client.append('INBOX', invitation(account.email), [])
-    const parsed = await mail.message(account, 'INBOX', uid)
+    const parsed = await messages.message(account, 'INBOX', uid)
     const ics = inviteText(parsed.attachments)
     expect(readInvite(ics)).toMatchObject({ method: 'REQUEST', summary: 'Q3 budget review', organizer: { address: 'anna@example.com' } })
 

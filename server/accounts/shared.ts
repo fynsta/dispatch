@@ -3,10 +3,11 @@ import { settings, updateSettings } from '../settings.ts'
 import { needsAccess } from './apis.ts'
 import { SHARED_READ_SCOPE, SHARED_SEND_SCOPE } from './graph.ts'
 import * as log from '../log.ts'
-import { isAddress } from '../mail/addresses.ts'
-import * as mail from '../mail/mail.ts'
+import { isAddress } from '../text/addresses.ts'
 import { mayUse } from './oauth.ts'
-import { phrase, t } from '../words.ts'
+import { t } from '../text/words.ts'
+import { phrase } from '../text/i18n.ts'
+import * as mailImap from '../mail/imap.ts'
 
 /*
  * Microsoft shared mailboxes (GROUPS.md). Each is an account of its own whose `via` is the ID of the Microsoft account
@@ -31,7 +32,7 @@ export async function addShared(parentId: string, email: string, name = '') {
   const known = listAccounts().find((candidate: Account) => candidate.email === email)
   const account = { ...(known && { id: known.id }), kind: ('microsoft' as const), via: parent.id, name: name.trim() || known?.name || '', email, username: email, imap: parent.imap, smtp: parent.smtp }
   try {
-    const client = await mail.connection({ ...account, id: known?.id ?? `${parent.id}-trying` })
+    const client = await mailImap.connection({ ...account, id: known?.id ?? `${parent.id}-trying` })
     await client.logout()
   } catch (error) {
     log.warn('shared: could not open a shared mailbox', { account: parent.id, error })

@@ -1,7 +1,7 @@
 import { CalendarDays, CircleAlert, Plus, RotateCw, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { calendarColor } from '../../../server/colors.ts'
-import { accountName, call, type Account, type CalendarInfo } from '../api'
+import { accountName, call } from '../api'
 import { AllowAccess } from '../settings/Access'
 import { Choice, Switch } from '../components/Controls'
 import { zoneChoices } from './ZonePicker'
@@ -11,6 +11,8 @@ import { SubscribeForm } from '../components/SubscribeForm'
 import { composingKey } from '../keys'
 import { shortDate } from '../mail/MessageList'
 import { AccountBadge } from '../mail/Sidebar'
+import type { Account } from '../../../server/api/accounts.js'
+import type { CalendarInfo } from '../../../server/api/calendar.js'
 
 /** Dialog to subscribe to a calendar by the URL of an .ics file or webcal:// link. */
 export function SubscribeCalendar({ onDone, onClose }: { onDone: (calendar: CalendarInfo) => void; onClose: () => void }) {

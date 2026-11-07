@@ -1,8 +1,10 @@
 import { listAccounts, type Account } from '../accounts/accounts.ts'
 import { settings, updateSettings } from '../settings.ts'
+import { bookable, handOver, publicAddress } from '../link.ts'
+import type { BookingHanded } from '../api/link.js'
 import { DEFAULTS } from './availability.ts'
 import { linkId } from './booking.ts'
-import * as calendars from './calendars.ts'
+import * as writing from './writing.ts'
 
 // Settings → Booking, kept in settings.json as { booking: { settings, personal: { id, open } } }, which link.ts hands
 // over to the user's Dispatch server.
@@ -21,7 +23,7 @@ export function bookingSettings() {
  * The account's main writable calendar, where bookings from its mail go: the one named after the account's address
  * (Google's own), else Outlook's or iCloud's default ("Calendar", "Kalender", "Home"), else the first; null if none.
  */
-export function mainCalendar(accountId: string, writable = calendars.writable()) {
+export function mainCalendar(accountId: string, writable = writing.writable()) {
   const account = listAccounts().find((candidate: Account) => candidate.id === accountId)
   const own = writable.filter((calendar) => calendar.source === accountId)
   if (!account || !own.length) return null
@@ -36,7 +38,7 @@ export function mainCalendar(accountId: string, writable = calendars.writable())
 export function bookingDefaults() {
   const first = listAccounts()[0]
   const name = first?.name || ''
-  const writable = calendars.writable()
+  const writable = writing.writable()
   const into = writable.find((calendar) => calendar.id === (first && mainCalendar(first.id, writable))) ?? writable[0]
   const kind = listAccounts().find((candidate: Account) => candidate.id === into?.source)?.kind
   return {
@@ -50,3 +52,13 @@ export function bookingDefaults() {
     line: 'Pick a time for a call.',
   }
 }
+
+/** What the server receives of Settings → Booking: settings with defaults and this Mac's time zone, the link and the address. */
+function bookingHanded(): BookingHanded {
+  if (!bookable()) return { settings: null }
+  const { settings: own = {}, personal } = bookingSettings()
+  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone
+  return { settings: { ...bookingDefaults(), ...own, zone }, personal, address: publicAddress() }
+}
+
+handOver('booking', bookingHanded, { settings: null })

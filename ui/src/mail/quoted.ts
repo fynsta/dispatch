@@ -1,5 +1,6 @@
-import type { Message, Summary } from '../api'
+
 import { quotedMails, type QuotedMail } from '../../../server/mail/quotedmail.ts'
+import type { Message, Summary } from '../../../server/api/mail.js'
 
 /*
  * Messages of a conversation that the user never got, read out of the quote of a later reply that they did get. The

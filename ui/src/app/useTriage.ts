@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
-import { call, displayName, itemOf, type Answer, type DraftReply, type MailingList, type Summary } from '../api'
-import { deletesForGood, folderName, mayIn } from '../mail/folders'
+import { call, displayName, itemOf } from '../api'
+import { folderName, mayIn } from '../mail/folders'
 import { t, tn } from '../i18n'
 import { named, type Command } from '../components/Palette'
 import { isFeed, threadFacts } from '../mail/threadFacts'
@@ -11,9 +11,12 @@ import { useList } from './listing'
 import { useScreen } from './screen'
 import { useView } from './view'
 import { conversationOf, many, newestFirst, timeOf, type Undo } from './shared'
-import { shownHost } from '../../../server/hosts.ts'
+import { shownHost } from '../../../server/net/hosts.ts'
 import { useLabels } from './useLabels'
 import { useMailDrag } from './useMailDrag'
+import type { Answer } from '../../../server/api/routes.js'
+import type { DraftReply, MailingList, Summary } from '../../../server/api/mail.js'
+import { deletesForGood } from '../../../server/mail/foldernames.ts'
 
 /** Where `move` sends conversations: a folder by role or path, Snoozed until a time, or Done and muted. */
 export type Destination = 'archive' | 'trash' | 'spam' | 'inbox' | { path: string } | { until: Date } | { mute: true; list?: MailingList }

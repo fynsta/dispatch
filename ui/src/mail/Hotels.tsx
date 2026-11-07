@@ -1,7 +1,9 @@
-import type { EventDraft, Hotel, Message, Summary } from '../api'
+
 import { t, tx } from '../i18n'
 import { at, BookedCard, Between, ChangedMail, dayIn, dayOf, End, said, whenIn } from './Booked'
 import { useBooked } from './Flights'
+import type { EventDraft } from '../../../server/api/calendar.js'
+import type { Hotel, Message, Summary } from '../../../server/api/mail.js'
 
 const nightsOf = (stay: Hotel) => Math.round((dayOf(stay.checkOut).getTime() - dayOf(stay.checkIn).getTime()) / 86_400_000)
 

@@ -1,11 +1,16 @@
 import { Paperclip, Plus, Trash2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
-import { call, type Account, type Settings, type Snippet, type TemplateInfo, type VoiceState } from '../api'
-import { phrase, t, tx } from '../i18n'
+import { call } from '../api'
+import { t, tx } from '../i18n'
 import { shown } from '../keys'
 import { system } from '../platform'
 import { DictationSettings } from '../voice/Dictation'
 import { Hint, Switch } from '../components/Controls'
+import type { Account } from '../../../server/api/accounts.js'
+import type { Settings, Snippet } from '../../../server/api/settings.js'
+import type { TemplateInfo } from '../../../server/api/compose.js'
+import type { VoiceState } from '../../../server/api/voice.js'
+import { phrase } from '../../../server/text/i18n.ts'
 
 
 type Writing = Required<Pick<Settings, 'signatures' | 'snippets'>>

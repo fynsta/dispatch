@@ -2,7 +2,7 @@ import { calendarChoices } from './choices.ts'
 import * as mscal from './mscal.ts'
 import { BIRTHDAY, BIRTHDAY_OF, FROM_GMAIL, seriesZone } from './events.ts'
 import { calendarOf, DAY, first, knownZone, messageOfMid, readEvent, text, type Component, type Line } from './ical.ts'
-import { matchesEvent } from '../mail/query.ts'
+import { matchesEvent } from '../query.ts'
 import { expand } from './recur.ts'
 import { alarmsOf, calendarRow, current, data, fromId, isMine, kept, list, MONTH, msOf, occurrencesIn, ownReminders, ownersOf, shape, type CalendarRow, type OccurrenceRow, type ResourceRow } from './copy.ts'
 import { kindOf, SUBSCRIPTION, writerOf } from './sources.ts'
@@ -68,7 +68,7 @@ const timed = (query: string) => /(^|\s)-?(before|after|since|older_than|newer_t
 export type Found = Parameters<typeof shape>[0] & { start_ms?: number; end_ms?: number; startMs?: number; endMs?: number }
 
 /**
- * Searches events of the shown calendars with the mail query syntax (`matchesEvent` in mail/query.ts). Each event
+ * Searches events of the shown calendars with the mail query syntax (`matchesEvent` in query.ts). Each event
  * contributes its next matching occurrence, else its last. Upcoming results come first (soonest first), then past ones
  * (latest first). Calendars whose source (account ID) is in `except` are skipped.
  */

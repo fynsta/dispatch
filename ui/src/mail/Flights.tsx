@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react'
-import type { Booked, EventDraft, Flight, Message, Summary } from '../api'
 import { useCalled } from '../useCalled'
 import { locale, t, tx } from '../i18n'
 import { AddToCalendar, at, Changed, ChangedMail, dayIn, dayOf, said, whenIn } from './Booked'
 import { EventKindIcon } from '../components/EventKindIcon'
+import type { Booked, Flight, Message, Summary } from '../../../server/api/mail.js'
+import type { EventDraft } from '../../../server/api/calendar.js'
 
 /** The bookings of one kind in a message; refetched when the calendars change (`version`) while one has no event yet, since Gmail adds events shortly after the mail arrives. */
 export function useBooked<K extends keyof Booked>(kind: K, message: Message, summary: Summary, version: number) {

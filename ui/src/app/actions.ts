@@ -2,9 +2,10 @@
 // (`shortcut`), the palette (`offer`) and the menu bar (`runAction`) all look it up here.
 import { mboxUrl } from '../api'
 import { named, type Command } from '../components/Palette'
-import { phrase, t, tn } from '../i18n'
+import { t, tn } from '../i18n'
 import { TASK_MODES, type TaskMode } from '../tasks/tasks'
 import type { AppScope } from './scope'
+import { phrase } from '../../../server/text/i18n.ts'
 
 /** What the actions read of App's scope. */
 export type ActionScope = Pick<

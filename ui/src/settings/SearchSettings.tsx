@@ -1,11 +1,12 @@
 import { Bell, BellOff, Filter, GripVertical, Plus, Trash2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
-import type { SavedSearch, Settings } from '../api'
-import { phrase, t, tx } from '../i18n'
+import { t, tx } from '../i18n'
 import { shown, useKey } from '../keys'
 import { system } from '../platform'
 import { savedOf, splittable, viewOf } from '../mail/searches'
 import { Choice, Switch } from '../components/Controls'
+import type { SavedSearch, Settings } from '../../../server/api/settings.js'
+import { phrase } from '../../../server/text/i18n.ts'
 
 // Tooltips for a split's bell, naming where each system shows Dispatch's unread count.
 const NOTIFIED = {

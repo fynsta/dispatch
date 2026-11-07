@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { resetData } from '../../test/platform.ts'
 import { noDetails } from './details.ts'
 import type { ContactRecord } from './duplicates.ts'
-import { link, linked, linkedWith, linksNow, syncLinks, unlink } from './links.ts'
+import { link, linked, linkedWith, contactLinks, syncLinks, unlink } from './links.ts'
 import { doer, onWrite, reset, settled, waitingOf } from './writing.ts'
 
 // What is written to the providers is save-contact.ts's: here each action is kept, and done once `release` lets it.
@@ -152,10 +152,10 @@ describe('keeping linked copies in sync', () => {
   it('lets a copy deleted leave its link, deleting nothing else, and drops a link of one', async () => {
     await sync([anna(gmail), anna(outlook), anna(icloud)])
     for (let i = 0; i < 3; i++) await sync([anna(gmail), anna(icloud)])
-    expect(linksNow()[0].members.map((m) => m.place)).toEqual([gmail, icloud])
+    expect(contactLinks()[0].members.map((m) => m.place)).toEqual([gmail, icloud])
     expect(linked([anna(gmail), anna(icloud)])).toBe(true)
     for (let i = 0; i < 3; i++) await sync([anna(gmail)])
-    expect(linksNow()).toEqual([])
+    expect(contactLinks()).toEqual([])
     expect(waitingOf('edit')).toEqual([])
   })
 

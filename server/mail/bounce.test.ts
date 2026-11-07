@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { bounceOf, reasonOf } from './bounce.ts'
 import { filesOf } from './reading.ts'
 
-// A report as mail.ts parses it, keeping its delivery-status part an attachment.
+// A report as messages.ts parses it, keeping its delivery-status part an attachment.
 const parse = (source) => simpleParser(Buffer.from(source.replace(/\n/g, '\r\n')), { keepDeliveryStatus: true })
 
 const report = ({ type = 'message/delivery-status', status, original = '' }) => `From: Mail Delivery Subsystem <mailer-daemon@googlemail.com>

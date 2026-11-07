@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import type { Account, Folder, Summary } from '../api'
 import { threadFacts, type Known } from './threadFacts'
 import { threadsOf, type Thread } from './threads'
+import type { Account } from '../../../server/api/accounts.js'
+import type { Folder, Summary } from '../../../server/api/mail.js'
 
 let uid = 0
 const message = (fields: Partial<Summary> = {}): Summary => {

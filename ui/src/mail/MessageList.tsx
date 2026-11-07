@@ -1,6 +1,6 @@
 import { AlarmClock, ArrowUpRight, Check, ChevronRight, CircleCheck, Forward, GitBranch, MailOpen, Paperclip, Reply, Star, Trash2 } from 'lucide-react'
 import { Fragment, useEffect, useRef, type CSSProperties, type DragEvent, type MouseEvent, type ReactNode } from 'react'
-import { displayName, FEEDS, type GroupAddress, type Person, type Summary } from '../api'
+import { displayName, FEEDS } from '../api'
 import { tipsOf } from './branches'
 import { groupOf, useGroupAddresses } from '../people/groups'
 import { locale, t } from '../i18n'
@@ -13,6 +13,8 @@ import { mac } from '../platform'
 import { useAppearance } from './appearance'
 import { SenderAvatar } from '../components/Avatar'
 import { Empty, type EmptyKind } from '../components/EmptyArt'
+import type { GroupAddress } from '../../../server/api/people.js'
+import type { Person, Summary } from '../../../server/api/mail.js'
 
 type Props = {
   threads: Thread[]

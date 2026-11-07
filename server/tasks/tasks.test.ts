@@ -7,64 +7,68 @@ import { calendarOf, readTodo } from '../calendar/ical.ts'
 import * as tasks from './tasks.ts'
 import { changeTodo, newTodo } from './todos.ts'
 import { midOf } from '../calendar/ical.ts'
-import { here } from '../system.ts'
-import { setLanguage } from '../words.ts'
+import { here } from '../text/system.ts'
+import { setLanguage } from '../text/words.ts'
+import * as db from './db.ts'
+import * as reading from './reading.ts'
+import * as when from './when.ts'
+import * as tasksFiles from './files.ts'
 
 let dir
 beforeEach(() => {
   dir = mkdtempSync(join(tmpdir(), 'dispatch-tasks-'))
-  tasks.open(dir)
+  db.open(dir)
 })
-afterEach(() => (tasks.close(), setLanguage('en')))
+afterEach(() => (db.close(), setLanguage('en')))
 
 const titles = (list) => list.map((t) => t.title)
 
 describe('the list on this Mac', () => {
   it('is there from the start, kept in a file of its own that only the user can read', () => {
-    expect(tasks.lists()).toEqual([{ id: 'local', source: 'local', kind: 'local', name: 'On this Mac', color: null, writable: true, hidden: false, keeps: { time: true, important: true, steps: true, reminder: true, repeat: true, files: true }, error: null, waiting: false }])
+    expect(reading.lists()).toEqual([{ id: 'local', source: 'local', kind: 'local', name: 'On this Mac', color: null, writable: true, hidden: false, keeps: { time: true, important: true, steps: true, reminder: true, repeat: true, files: true }, error: null, waiting: false }])
     if (process.platform !== 'win32') expect(statSync(join(dir, 'tasks.db')).mode & 0o777).toBe(0o600)
   })
 
   it('makes a task with what it is given, and keeps it when Dispatch opens again', async () => {
     const made = await tasks.create('local', { title: '  Make the passport appointment ', due: '2026-10-22', important: true })
     expect(made).toMatchObject({ list: 'local', title: 'Make the passport appointment', notes: '', due: '2026-10-22', important: true, done: null, parent: null, mail: null })
-    tasks.close()
-    tasks.open(dir)
-    expect(tasks.all()).toEqual([made])
+    db.close()
+    db.open(dir)
+    expect(reading.all()).toEqual([made])
   })
 
   it('keeps the tasks and the changes waiting for a server in a file of the first version, and takes up what came after', async () => {
     const made = await tasks.create('local', { title: 'Renew the passport' })
-    tasks.close()
+    db.close()
     const old = new DatabaseSync(join(dir, 'tasks.db'))
     old.exec(`DROP TRIGGER files_gone; DROP TABLE files; DROP TABLE positions; DROP TABLE typed; ALTER TABLE tasks DROP COLUMN assigned;
       ALTER TABLE links DROP COLUMN address; INSERT INTO waiting (source, list, action) VALUES ('account', 'list', '{}'); PRAGMA user_version = 1`)
     old.close()
-    tasks.open(dir)
-    expect(tasks.all()).toEqual([made])
-    expect(tasks.data().prepare('SELECT count(*) AS n FROM waiting').get().n).toBe(1)
-    expect(tasks.data().prepare('PRAGMA table_info(tasks)').all().map((c) => c.name)).toContain('assigned')
+    db.open(dir)
+    expect(reading.all()).toEqual([made])
+    expect(db.data().prepare('SELECT count(*) AS n FROM waiting').get().n).toBe(1)
+    expect(db.data().prepare('PRAGMA table_info(tasks)').all().map((c) => c.name)).toContain('assigned')
   })
 
   it('keeps the address of whom a task’s mail is from, and takes up a file of the second version without it', async () => {
     const mail = { messageId: '<offsite@acme.de>', accountId: 'a1', subject: 'Offsite', from: 'Anna Weber', address: 'anna@acme.de', date: null }
     const made = await tasks.create('local', { title: 'Book the room' }, { mail })
-    expect(tasks.all().find((t) => t.id === made.id).mail).toEqual(mail)
-    tasks.close()
+    expect(reading.all().find((t) => t.id === made.id).mail).toEqual(mail)
+    db.close()
     const old = new DatabaseSync(join(dir, 'tasks.db'))
     old.exec('ALTER TABLE links DROP COLUMN address; PRAGMA user_version = 2')
     old.close()
-    tasks.open(dir)
-    expect(tasks.all().find((t) => t.id === made.id).mail).toEqual({ ...mail, address: null })
+    db.open(dir)
+    expect(reading.all().find((t) => t.id === made.id).mail).toEqual({ ...mail, address: null })
   })
 
   it('is not made again from a newer Dispatch’s file, which this one cannot read', async () => {
     await tasks.create('local', { title: 'Renew the passport' })
-    tasks.close()
+    db.close()
     const newer = new DatabaseSync(join(dir, 'tasks.db'))
     newer.exec('PRAGMA user_version = 99')
     newer.close()
-    expect(() => tasks.open(dir)).toThrow('The tasks were saved by a newer Dispatch.')
+    expect(() => db.open(dir)).toThrow('The tasks were saved by a newer Dispatch.')
     const kept = new DatabaseSync(join(dir, 'tasks.db'))
     expect(kept.prepare('SELECT title FROM tasks').get().title).toBe('Renew the passport')
     kept.close()
@@ -106,9 +110,9 @@ describe('the list on this Mac', () => {
     const old = await tasks.create('local', { title: 'Old', done: true })
     await tasks.create('local', { title: 'Open' })
     const later = Date.now() + 40 * 86_400_000
-    expect(titles(tasks.all(later))).toEqual(['Open'])
-    expect(titles(tasks.all())).toEqual(['Old', 'Open'])
-    expect(tasks.task(old.id).done).toEqual(expect.any(String))
+    expect(titles(reading.all(later))).toEqual(['Open'])
+    expect(titles(reading.all())).toEqual(['Old', 'Open'])
+    expect(reading.task(old.id).done).toEqual(expect.any(String))
   })
 })
 
@@ -116,9 +120,9 @@ describe('hiding a list', () => {
   it('leaves its tasks out until it is shown again', async () => {
     await tasks.create('local', { title: 'Book the table' })
     expect(tasks.changeList('local', { hidden: true })).toMatchObject({ hidden: true })
-    expect(tasks.all()).toEqual([])
+    expect(reading.all()).toEqual([])
     tasks.changeList('local', { hidden: false })
-    expect(titles(tasks.all())).toEqual(['Book the table'])
+    expect(titles(reading.all())).toEqual(['Book the table'])
     expect(() => tasks.changeList('gone', { hidden: true })).toThrow('That list no longer exists.')
   })
   // The window shows what the server says as it comes.
@@ -133,7 +137,7 @@ describe('more lists on this Mac', () => {
   it('makes, renames, colors and deletes them, the first first and the others by name', async () => {
     const work = tasks.makeList({ name: ' Work ', color: '#3B82F6' })
     tasks.makeList({ name: 'Errands' })
-    expect(tasks.lists().map((l) => [l.name, l.kind, l.color])).toEqual([
+    expect(reading.lists().map((l) => [l.name, l.kind, l.color])).toEqual([
       ['On this Mac', 'local', null],
       ['Errands', 'local', null],
       ['Work', 'local', '#3b82f6'],
@@ -142,8 +146,8 @@ describe('more lists on this Mac', () => {
     const made = await tasks.create(work.id, { title: 'Order toner' })
     await tasks.create(work.id, { title: 'Ask IT', parent: made.id })
     expect(tasks.deleteList(work.id)).toBe(1)
-    expect(tasks.all()).toEqual([])
-    expect(tasks.lists().map((l) => l.name)).toEqual(['On this Mac', 'Errands'])
+    expect(reading.all()).toEqual([])
+    expect(reading.lists().map((l) => l.name)).toEqual(['On this Mac', 'Errands'])
   })
 
   it('refuses a list without a name, a color that is not one, and deleting the last', () => {
@@ -155,34 +159,34 @@ describe('more lists on this Mac', () => {
   it('keeps the first deleted once another is there, when Dispatch opens again', () => {
     const errands = tasks.makeList({ name: 'Errands' })
     tasks.deleteList('local')
-    tasks.close()
-    tasks.open(dir)
-    expect(tasks.lists().map((l) => l.id)).toEqual([errands.id])
-    expect(tasks.firstList()).toBe(errands.id)
+    db.close()
+    db.open(dir)
+    expect(reading.lists().map((l) => l.id)).toEqual([errands.id])
+    expect(reading.firstList()).toBe(errands.id)
   })
 })
 
 describe('order', () => {
-  const order = () => tasks.all().sort((a, b) => (a.position ?? Infinity) - (b.position ?? Infinity) || a.created.localeCompare(b.created)).map((t) => t.title)
+  const order = () => reading.all().sort((a, b) => (a.position ?? Infinity) - (b.position ?? Infinity) || a.created.localeCompare(b.created)).map((t) => t.title)
 
   it('puts tasks in another order among themselves, leaving the rest where they were, and new ones last', async () => {
     for (const title of ['Milk', 'Bread', 'Eggs', 'Coffee']) await tasks.create('local', { title }), await new Promise((r) => setTimeout(r, 2))
     expect(order()).toEqual(['Milk', 'Bread', 'Eggs', 'Coffee'])
-    const id = (title) => tasks.all().find((t) => t.title === title).id
+    const id = (title) => reading.all().find((t) => t.title === title).id
     tasks.order([id('Coffee'), id('Bread')])
     expect(order()).toEqual(['Milk', 'Coffee', 'Eggs', 'Bread'])
     tasks.order([id('Eggs'), id('Milk'), id('Coffee')])
     expect(order()).toEqual(['Eggs', 'Milk', 'Coffee', 'Bread'])
     await tasks.create('local', { title: 'Butter' })
     expect(order()).toEqual(['Eggs', 'Milk', 'Coffee', 'Bread', 'Butter'])
-    tasks.close()
-    tasks.open(dir)
+    db.close()
+    db.open(dir)
     expect(order()).toEqual(['Eggs', 'Milk', 'Coffee', 'Bread', 'Butter'])
   })
 
   it('keeps a task’s place when it is deleted and given back, or moved to another list', async () => {
     for (const title of ['Milk', 'Bread', 'Eggs']) await tasks.create('local', { title }), await new Promise((r) => setTimeout(r, 2))
-    const id = (title) => tasks.all().find((t) => t.title === title).id
+    const id = (title) => reading.all().find((t) => t.title === title).id
     tasks.order([id('Eggs'), id('Milk')])
     expect(order()).toEqual(['Eggs', 'Bread', 'Milk'])
     await tasks.restore(await tasks.remove(id('Eggs')))
@@ -221,10 +225,10 @@ describe('steps', () => {
     await tasks.create('local', { title: 'Ask Jonas', parent: slides.id })
     const gone = await tasks.remove(slides.id)
     expect(titles(gone)).toEqual(['Slides', 'Usage numbers', 'Ask Jonas'])
-    expect(tasks.all()).toEqual([])
+    expect(reading.all()).toEqual([])
     const back = await tasks.restore(gone)
     expect(back).toMatchObject({ title: 'Slides', due: '2026-10-23', mail: { messageId: '<offsite@acme.de>', subject: 'Offsite' } })
-    const steps = tasks.all().filter((t) => t.parent === back.id)
+    const steps = reading.all().filter((t) => t.parent === back.id)
     expect(steps.map((s) => [s.title, Boolean(s.done)])).toEqual([
       ['Usage numbers', true],
       ['Ask Jonas', false],
@@ -319,11 +323,11 @@ describe('reminders', () => {
     await tasks.create('local', { title: 'Call Anna', due: new Date(at(10)).toISOString() })
     const flight = await tasks.create('local', { title: 'Check in', due: '2026-10-23', remind: new Date(at(18)).toISOString() })
     await tasks.create('local', { title: 'No time', due: '2026-10-22' })
-    expect(titles(tasks.due(at(9, 59), at(10)))).toEqual(['Call Anna'])
-    expect(tasks.due(at(10), at(10, 1))).toEqual([])
-    expect(titles(tasks.due(at(17, 59), at(18)))).toEqual(['Check in'])
+    expect(titles(when.due(at(9, 59), at(10)))).toEqual(['Call Anna'])
+    expect(when.due(at(10), at(10, 1))).toEqual([])
+    expect(titles(when.due(at(17, 59), at(18)))).toEqual(['Check in'])
     await tasks.change(flight.id, { done: true })
-    expect(tasks.due(at(17, 59), at(18))).toEqual([])
+    expect(when.due(at(17, 59), at(18))).toEqual([])
     await expect(tasks.create('local', { title: 'Bad', remind: 'tomorrow' })).rejects.toThrow('That is not a time to remind at.')
   })
 
@@ -333,15 +337,15 @@ describe('reminders', () => {
     await tasks.create('local', { title: 'Receipts', due: '2026-10-20' })
     await tasks.create('local', { title: 'Later', due: '2026-10-23' })
     await tasks.create('local', { title: 'Done', due: '2026-10-22', done: true })
-    expect(tasks.dueToday(new Date(at(9))).map((t) => t.title)).toEqual(['Receipts', 'Offsite'])
+    expect(when.dueToday(new Date(at(9))).map((t) => t.title)).toEqual(['Receipts', 'Offsite'])
   })
 
   it('tells the morning once a day, from its time on', () => {
-    expect(tasks.morningDue('09:00', new Date(at(8, 59)))).toBe(false)
-    expect(tasks.morningDue('09:00', new Date(at(11)))).toBe(true)
-    expect(tasks.morningDue('09:00', new Date(at(12)))).toBe(false)
-    expect(tasks.morningDue('09:00', new Date(2026, 9, 23, 9))).toBe(true)
-    expect(tasks.morningDue('later', new Date(2026, 9, 24, 9))).toBe(false)
+    expect(when.morningDue('09:00', new Date(at(8, 59)))).toBe(false)
+    expect(when.morningDue('09:00', new Date(at(11)))).toBe(true)
+    expect(when.morningDue('09:00', new Date(at(12)))).toBe(false)
+    expect(when.morningDue('09:00', new Date(2026, 9, 23, 9))).toBe(true)
+    expect(when.morningDue('later', new Date(2026, 9, 24, 9))).toBe(false)
   })
 
   it('writes a reminder as an alarm at its time, and reads one relative to when the task is due', () => {
@@ -367,8 +371,8 @@ describe('repeating tasks', () => {
     await tasks.create('local', { title: 'Fill the can', parent: plants.id, done: true })
     const done = await tasks.change(plants.id, { done: true })
     expect(done).toMatchObject({ repeat: null, done: expect.any(String), next: expect.any(String) })
-    expect(tasks.task(done.next)).toMatchObject({ title: 'Water the plants', due: inDays(7), repeat: 'FREQ=WEEKLY', done: null })
-    expect(tasks.all().filter((t) => t.parent === done.next).map((t) => [t.title, t.done])).toEqual([['Fill the can', null]])
+    expect(reading.task(done.next)).toMatchObject({ title: 'Water the plants', due: inDays(7), repeat: 'FREQ=WEEKLY', done: null })
+    expect(reading.all().filter((t) => t.parent === done.next).map((t) => [t.title, t.done])).toEqual([['Fill the can', null]])
   })
 
   it('makes the next one today or later for one done late, and moves its reminder as far', async () => {
@@ -376,14 +380,14 @@ describe('repeating tasks', () => {
     const remind = new Date(`${late}T08:00:00`).toISOString()
     const pills = await tasks.create('local', { title: 'Vitamins', due: late, repeat: 'FREQ=DAILY', remind })
     const { next } = await tasks.change(pills.id, { done: true })
-    expect(tasks.task(next)).toMatchObject({ due: today, remind: new Date(`${today}T08:00:00`).toISOString() })
+    expect(reading.task(next)).toMatchObject({ due: today, remind: new Date(`${today}T08:00:00`).toISOString() })
   })
 
   it('moves the reminder of a task with no day to the day the next one is due', async () => {
     const remind = new Date(`${today}T08:00:00`).toISOString()
     const pills = await tasks.create('local', { title: 'Vitamins', repeat: 'FREQ=DAILY', remind })
     const { next } = await tasks.change(pills.id, { done: true })
-    expect(tasks.task(next)).toMatchObject({ due: inDays(1), remind: new Date(`${inDays(1)}T08:00:00`).toISOString() })
+    expect(reading.task(next)).toMatchObject({ due: inDays(1), remind: new Date(`${inDays(1)}T08:00:00`).toISOString() })
   })
 
   it('keeps its reminder at the same time of day when the next one is on a day the clocks change', async () => {
@@ -393,7 +397,7 @@ describe('repeating tasks', () => {
       try {
         const pills = await tasks.create('local', { title: 'Vitamins', due: late, repeat: 'FREQ=DAILY', remind: new Date(`${late}T08:00:00`).toISOString() })
         const { next: made } = await tasks.change(pills.id, { done: true })
-        expect(tasks.task(made)).toMatchObject({ due: next, remind: new Date(`${next}T08:00:00`).toISOString() })
+        expect(reading.task(made)).toMatchObject({ due: next, remind: new Date(`${next}T08:00:00`).toISOString() })
       } finally {
         vi.useRealTimers()
       }
@@ -406,7 +410,7 @@ describe('repeating tasks', () => {
     const ticked = async (id, day) => {
       vi.useFakeTimers({ now: new Date(`${day}T12:00:00`), toFake: ['Date'] })
       try {
-        return tasks.task((await tasks.change(id, { done: true })).next)
+        return reading.task((await tasks.change(id, { done: true })).next)
       } finally {
         vi.useRealTimers()
       }
@@ -418,8 +422,8 @@ describe('repeating tasks', () => {
   })
 
   it('keeps a month’s day where it can, and refuses what is not a way to repeat', async () => {
-    expect(tasks.nextDue('2027-01-31', 'FREQ=MONTHLY', new Date(2027, 0, 1))).toBe('2027-02-28')
-    expect(tasks.nextDue('2027-01-15', 'FREQ=YEARLY;INTERVAL=2', new Date(2027, 0, 1))).toBe('2029-01-15')
+    expect(when.nextDue('2027-01-31', 'FREQ=MONTHLY', new Date(2027, 0, 1))).toBe('2027-02-28')
+    expect(when.nextDue('2027-01-15', 'FREQ=YEARLY;INTERVAL=2', new Date(2027, 0, 1))).toBe('2029-01-15')
     await expect(tasks.create('local', { title: 'Odd', repeat: 'FREQ=SECONDLY' })).rejects.toThrow('That is not a way to repeat.')
   })
 
@@ -427,35 +431,35 @@ describe('repeating tasks', () => {
     // Ticked off on the 31st of January, then on the 28th of February: the next is due on the 31st of March.
     const rent = await tasks.create('local', { title: 'Pay the rent', due: '2027-01-31', repeat: 'FREQ=MONTHLY' })
     const { next: inFebruary } = await tasks.change(rent.id, { done: true })
-    expect(tasks.task(inFebruary)).toMatchObject({ due: '2027-02-28' })
+    expect(reading.task(inFebruary)).toMatchObject({ due: '2027-02-28' })
     const { next: inMarch } = await tasks.change(inFebruary, { done: true })
-    expect(tasks.task(inMarch)).toMatchObject({ due: '2027-03-31' })
+    expect(reading.task(inMarch)).toMatchObject({ due: '2027-03-31' })
 
-    const february = tasks.nextRepeat('2027-01-31', 'FREQ=MONTHLY', new Date(2027, 0, 1))
+    const february = when.nextRepeat('2027-01-31', 'FREQ=MONTHLY', new Date(2027, 0, 1))
     expect(february).toEqual({ due: '2027-02-28', repeat: 'FREQ=MONTHLY;BYMONTHDAY=-1' })
-    expect(tasks.nextDue(february.due, february.repeat, new Date(2027, 1, 1))).toBe('2027-03-31')
+    expect(when.nextDue(february.due, february.repeat, new Date(2027, 1, 1))).toBe('2027-03-31')
     // The 30th is the last of the days up to it, the 29th of February the last of February.
-    const thirtieth = tasks.nextRepeat('2027-01-30', 'FREQ=MONTHLY', new Date(2027, 0, 1))
+    const thirtieth = when.nextRepeat('2027-01-30', 'FREQ=MONTHLY', new Date(2027, 0, 1))
     expect(thirtieth).toEqual({ due: '2027-02-28', repeat: 'FREQ=MONTHLY;BYMONTHDAY=28,29,30;BYSETPOS=-1' })
-    expect(tasks.nextDue(thirtieth.due, thirtieth.repeat, new Date(2027, 1, 1))).toBe('2027-03-30')
-    const leap = tasks.nextRepeat('2028-02-29', 'FREQ=YEARLY', new Date(2028, 0, 1))
+    expect(when.nextDue(thirtieth.due, thirtieth.repeat, new Date(2027, 1, 1))).toBe('2027-03-30')
+    const leap = when.nextRepeat('2028-02-29', 'FREQ=YEARLY', new Date(2028, 0, 1))
     expect(leap).toEqual({ due: '2029-02-28', repeat: 'FREQ=YEARLY;BYMONTH=2;BYMONTHDAY=28,29;BYSETPOS=-1' })
-    expect(tasks.nextDue('2031-02-28', leap.repeat, new Date(2031, 0, 1))).toBe('2032-02-29')
+    expect(when.nextDue('2031-02-28', leap.repeat, new Date(2031, 0, 1))).toBe('2032-02-29')
   })
 
   it('follows the days a rule picks, and ends where it says', async () => {
     // Every weekday, from a Friday; Monday, Wednesday and Friday; the first Monday of the month.
-    expect(tasks.nextDue('2027-01-08', 'FREQ=DAILY;BYDAY=MO,TU,WE,TH,FR', new Date(2027, 0, 1))).toBe('2027-01-11')
-    expect(tasks.nextDue('2027-01-06', 'FREQ=WEEKLY;BYDAY=MO,WE,FR', new Date(2027, 0, 1))).toBe('2027-01-08')
-    expect(tasks.nextDue('2027-01-04', 'FREQ=MONTHLY;BYDAY=1MO', new Date(2027, 0, 1))).toBe('2027-02-01')
-    expect(tasks.nextDue('2027-01-04T09:30:00.000Z', 'FREQ=WEEKLY;BYDAY=MO,TH', new Date(2027, 0, 1))).toBe('2027-01-07T09:30:00.000Z')
-    expect(tasks.nextDue('2027-01-04', 'FREQ=WEEKLY;UNTIL=20270110', new Date(2027, 0, 1))).toBeNull()
-    expect(tasks.nextRepeat('2027-01-04', 'FREQ=WEEKLY;COUNT=3', new Date(2027, 0, 1))).toEqual({ due: '2027-01-11', repeat: 'FREQ=WEEKLY;COUNT=2' })
+    expect(when.nextDue('2027-01-08', 'FREQ=DAILY;BYDAY=MO,TU,WE,TH,FR', new Date(2027, 0, 1))).toBe('2027-01-11')
+    expect(when.nextDue('2027-01-06', 'FREQ=WEEKLY;BYDAY=MO,WE,FR', new Date(2027, 0, 1))).toBe('2027-01-08')
+    expect(when.nextDue('2027-01-04', 'FREQ=MONTHLY;BYDAY=1MO', new Date(2027, 0, 1))).toBe('2027-02-01')
+    expect(when.nextDue('2027-01-04T09:30:00.000Z', 'FREQ=WEEKLY;BYDAY=MO,TH', new Date(2027, 0, 1))).toBe('2027-01-07T09:30:00.000Z')
+    expect(when.nextDue('2027-01-04', 'FREQ=WEEKLY;UNTIL=20270110', new Date(2027, 0, 1))).toBeNull()
+    expect(when.nextRepeat('2027-01-04', 'FREQ=WEEKLY;COUNT=3', new Date(2027, 0, 1))).toEqual({ due: '2027-01-11', repeat: 'FREQ=WEEKLY;COUNT=2' })
     // One done late moves on past the times it missed, as many fewer to go.
-    expect(tasks.nextRepeat('2027-01-04', 'FREQ=WEEKLY;COUNT=5', new Date(2027, 0, 20))).toEqual({ due: '2027-01-25', repeat: 'FREQ=WEEKLY;COUNT=2' })
-    expect(tasks.nextDue('2027-01-04', 'FREQ=WEEKLY;COUNT=1', new Date(2027, 0, 1))).toBeNull()
+    expect(when.nextRepeat('2027-01-04', 'FREQ=WEEKLY;COUNT=5', new Date(2027, 0, 20))).toEqual({ due: '2027-01-25', repeat: 'FREQ=WEEKLY;COUNT=2' })
+    expect(when.nextDue('2027-01-04', 'FREQ=WEEKLY;COUNT=1', new Date(2027, 0, 1))).toBeNull()
     // An UNTIL at a time in UTC ends it at that instant for a task due at a time: 08:00 here is 07:00 UTC.
-    const daily = (until) => tasks.nextDue('2026-10-26T07:00:00.000Z', `FREQ=DAILY;UNTIL=${until}`, new Date('2026-10-26T10:00:00Z'))
+    const daily = (until) => when.nextDue('2026-10-26T07:00:00.000Z', `FREQ=DAILY;UNTIL=${until}`, new Date('2026-10-26T10:00:00Z'))
     expect(daily('20261027T070000Z')).toBe('2026-10-27T07:00:00.000Z')
     expect(daily('20261027T060000Z')).toBeNull()
     expect(daily('20261027T080000')).toBe('2026-10-27T07:00:00.000Z')
@@ -464,11 +468,11 @@ describe('repeating tasks', () => {
     // Ticked off, the next keeps the whole rule; the last makes none.
     const standup = await tasks.create('local', { title: 'Write the standup notes', due: inDays(1), repeat: 'FREQ=DAILY;BYDAY=MO,TU,WE,TH,FR;COUNT=2' })
     const { next } = await tasks.change(standup.id, { done: true })
-    expect(tasks.task(next)).toMatchObject({ repeat: 'FREQ=DAILY;BYDAY=MO,TU,WE,TH,FR;COUNT=1' })
+    expect(reading.task(next)).toMatchObject({ repeat: 'FREQ=DAILY;BYDAY=MO,TU,WE,TH,FR;COUNT=1' })
     const last = await tasks.change(next, { done: true })
     expect(last).toMatchObject({ repeat: 'FREQ=DAILY;BYDAY=MO,TU,WE,TH,FR;COUNT=1', done: expect.any(String) })
     expect(last).not.toHaveProperty('next')
-    expect(tasks.all().filter((t) => !t.done)).toEqual([])
+    expect(reading.all().filter((t) => !t.done)).toEqual([])
   })
 
   it('keeps repeating when moved to another list', async () => {
@@ -514,29 +518,29 @@ describe('files', () => {
 
   it('keeps a file on a task on this Mac, gives it back whole, and takes it away', async () => {
     const made = await tasks.create('local', { title: 'Send Anna the contract' })
-    const withFile = await tasks.attach(made.id, pdf)
+    const withFile = await tasksFiles.attach(made.id, pdf)
     expect(withFile.attachments).toEqual([{ id: expect.any(String), name: 'contract.pdf', type: 'application/pdf', size: 15 }])
-    expect(tasks.all()[0].attachments).toEqual(withFile.attachments)
-    const file = await tasks.file(withFile.attachments[0].id)
+    expect(reading.all()[0].attachments).toEqual(withFile.attachments)
+    const file = await tasksFiles.file(withFile.attachments[0].id)
     expect(file).toMatchObject({ name: 'contract.pdf', type: 'application/pdf' })
     expect(file.content.toString()).toBe('%PDF-1.4 signed')
-    expect((await tasks.detach(made.id, withFile.attachments[0].id)).attachments).toEqual([])
-    expect(await tasks.file(withFile.attachments[0].id)).toBeNull()
+    expect((await tasksFiles.detach(made.id, withFile.attachments[0].id)).attachments).toEqual([])
+    expect(await tasksFiles.file(withFile.attachments[0].id)).toBeNull()
   })
 
   it('keeps them when Dispatch opens again, and loses them with the task', async () => {
     const made = await tasks.create('local', { title: 'Send Anna the contract' })
-    const { attachments } = await tasks.attach(made.id, pdf)
-    tasks.close()
-    tasks.open(dir)
-    expect((await tasks.file(attachments[0].id)).content.toString()).toBe('%PDF-1.4 signed')
+    const { attachments } = await tasksFiles.attach(made.id, pdf)
+    db.close()
+    db.open(dir)
+    expect((await tasksFiles.file(attachments[0].id)).content.toString()).toBe('%PDF-1.4 signed')
     await tasks.remove(made.id)
-    expect(await tasks.file(attachments[0].id)).toBeNull()
+    expect(await tasksFiles.file(attachments[0].id)).toBeNull()
   })
 
   it('gives them back when a delete is undone', async () => {
     const made = await tasks.create('local', { title: 'Send Anna the contract' })
-    await tasks.attach(made.id, pdf)
+    await tasksFiles.attach(made.id, pdf)
     const back = await tasks.restore(await tasks.remove(made.id))
     expect(back.attachments).toMatchObject([{ name: 'contract.pdf', size: 15 }])
   })
@@ -544,15 +548,15 @@ describe('files', () => {
   it('refuses what is not a file, one too large, and a step’s', async () => {
     const made = await tasks.create('local', { title: 'Send Anna the contract' })
     const step = await tasks.create('local', { title: 'Sign', parent: made.id })
-    await expect(tasks.attach(made.id, { ...pdf, content: '***' })).rejects.toThrow('That file could not be read.')
-    await expect(tasks.attach(made.id, { ...pdf, content: '' })).rejects.toThrow('That file could not be read.')
-    await expect(tasks.attach(step.id, pdf)).rejects.toThrow('A step can’t have files.')
-    await expect(tasks.attach(made.id, { ...pdf, content: Buffer.alloc(tasks.LARGEST + 1).toString('base64') })).rejects.toThrow('too large')
+    await expect(tasksFiles.attach(made.id, { ...pdf, content: '***' })).rejects.toThrow('That file could not be read.')
+    await expect(tasksFiles.attach(made.id, { ...pdf, content: '' })).rejects.toThrow('That file could not be read.')
+    await expect(tasksFiles.attach(step.id, pdf)).rejects.toThrow('A step can’t have files.')
+    await expect(tasksFiles.attach(made.id, { ...pdf, content: Buffer.alloc(tasksFiles.LARGEST + 1).toString('base64') })).rejects.toThrow('too large')
   })
 
   it('names a file safely, whatever the name it came with', async () => {
     const made = await tasks.create('local', { title: 'Send Anna the contract' })
-    expect((await tasks.attach(made.id, { ...pdf, filename: '../a"b\n.pdf' })).attachments[0].name).toBe('.._a_b_.pdf')
+    expect((await tasksFiles.attach(made.id, { ...pdf, filename: '../a"b\n.pdf' })).attachments[0].name).toBe('.._a_b_.pdf')
   })
 
   it('writes a file into a task as an inline ATTACH, reads it back, and takes it out again', () => {

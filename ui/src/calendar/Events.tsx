@@ -1,8 +1,7 @@
 import { useEffect, useState } from 'react'
-import { call, type Account, type Booking, type CalendarEvent,type CalendarInfo, type EventDraft, type Rsvp, type Which as Occurrences } from '../api'
-import { dayKey, type Occurrence } from './calendar'
+import { call } from '../api'
 import { Ask, Confirm, type Answer } from '../components/Confirm'
-import { phrase, t } from '../i18n'
+import { t } from '../i18n'
 import { shown } from '../keys'
 import { dayText, describe } from '../times'
 import { EventEditor } from './EventEditor'
@@ -11,6 +10,10 @@ import { QuickEvent } from './QuickEvent'
 import { flightText } from '../mail/Flights'
 import { stayText } from '../mail/Hotels'
 import { appointmentText, tableText, ticketText, trainText } from '../mail/Bookings'
+import type { Account } from '../../../server/api/accounts.js'
+import type { Booking, CalendarEvent, CalendarInfo, EventDraft, Rsvp, Which as Occurrences, Occurrence } from '../../../server/api/calendar.js'
+import { dayKey } from '../../../server/tasks/due.ts'
+import { phrase } from '../../../server/text/i18n.ts'
 
 /*
  * Creating and changing events: quick entry from a typed line ("Lunch with Anna tomorrow 12:30 at Café Rosa"), the full

@@ -1,8 +1,9 @@
 import type { ReactNode } from 'react'
-import type { Appointment, Booked, EventDraft, Message, Restaurant, Summary, Ticket, Train } from '../api'
 import { t, tx } from '../i18n'
 import { at, BookedCard, Between, dayIn, End, said, whenIn } from './Booked'
 import { length, useBooked } from './Flights'
+import type { Appointment, Booked, Message, Restaurant, Summary, Ticket, Train } from '../../../server/api/mail.js'
+import type { EventDraft } from '../../../server/api/calendar.js'
 
 type Props = { message: Message; summary: Summary; version: number; onShowEvent?: (start: string, id: string) => void; onAddEvents?: (drafts: Partial<EventDraft>[]) => void }
 

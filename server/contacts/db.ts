@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { dataDir } from '../platform.ts'
 import { lazyStore, openStore } from '../store.ts'
 import { waitingTable } from '../queue.ts'
-import { t } from '../words.ts'
+import { t } from '../text/words.ts'
 import type { NewAction } from './writing.ts'
 
 const VERSION = 2

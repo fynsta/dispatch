@@ -1,4 +1,4 @@
-import { htmlToText } from '../mail/format.ts'
+import { htmlToText } from '../text/html.ts'
 import type { WriteRequest } from '../api/ai.js'
 
 /*

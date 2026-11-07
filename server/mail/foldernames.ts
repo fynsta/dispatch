@@ -2,9 +2,9 @@
 // them, and the rules for folder names, checked by the server before creating or renaming a folder (folders.ts) and by
 // the window while typing (ui/src/app/folders.tsx), so the window never accepts a name the server refuses. The words are
 // English, marked with `phrase` for the translation tests; each side translates them from its own table
-// (server/words.ts, ui/src/locales).
+// (server/text/words.ts, ui/src/locales).
 
-import { phrase } from '../i18n.ts'
+import { phrase } from '../text/i18n.ts'
 
 /** A folder's key in the sidebar's `collapsed` settings while it is folded; the server carries it along when the folder is renamed. */
 export const foldKey = (accountId: string, path: string): string => `${accountId}:${path}`

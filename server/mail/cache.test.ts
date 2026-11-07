@@ -8,6 +8,8 @@ import { saveAccount } from '../accounts/accounts.ts'
 import * as cache from './cache.ts'
 import { database } from './cacheDb.ts'
 import { keepSavedNames } from '../contacts/saved-names.ts'
+import * as cachePages from './cachePages.ts'
+import * as cacheGmail from './cacheGmail.ts'
 
 let dir
 let made = 0
@@ -17,7 +19,7 @@ function record({ uid = ++made, subject = 'Hello', from = { name: 'Anna Schmidt'
   return { uid, messageId: `<m${uid}@example.com>`, parents: [], threadId: null, from, to: [{ name: 'Me', address: 'me@example.com' }], cc: [], bcc: [], subject, date, seen: true, starred: false, draft: false, bulk: false, attachment: false, snippet: '', ...rest }
 }
 const subjects = (messages) => messages.map((m) => m.subject).sort()
-const search = (query, places = [{ path: 'INBOX' }, { path: 'Archive' }, { path: 'Sent' }]) => subjects(cache.search('a', places, query, new Date('2026-10-21T12:00:00Z')))
+const search = (query, places = [{ path: 'INBOX' }, { path: 'Archive' }, { path: 'Sent' }]) => subjects(cachePages.search('a', places, query, new Date('2026-10-21T12:00:00Z')))
 
 beforeEach(() => {
   dir = mkdtempSync(join(tmpdir(), 'dispatch-cache-'))
@@ -30,7 +32,7 @@ describe('the copy of mail', () => {
   it('keeps nothing until it is open', () => {
     cache.close()
     cache.put('a', 'INBOX', [record()])
-    expect(cache.page('a', 'INBOX', 0, 50)).toEqual([])
+    expect(cachePages.page('a', 'INBOX', 0, 50)).toEqual([])
     expect(cache.folder('a', 'INBOX')).toBeNull()
   })
 
@@ -42,7 +44,7 @@ describe('the copy of mail', () => {
   it('lists a folder newest first, a page at a time, as the list shows messages', () => {
     cache.put('a', 'INBOX', [record({ uid: 1, subject: 'Old', date: '2026-10-01T10:00:00.000Z' }), record({ uid: 2, subject: 'New', date: '2026-10-02T10:00:00.000Z' })])
     cache.put('a', 'Archive', [record({ uid: 3, subject: 'Done' })])
-    const [first, second] = cache.page('a', 'INBOX', 0, 50)
+    const [first, second] = cachePages.page('a', 'INBOX', 0, 50)
     expect(first).toEqual({
       id: 'a:INBOX:2',
       accountId: 'a',
@@ -65,58 +67,58 @@ describe('the copy of mail', () => {
       snippet: '',
     })
     expect(second.subject).toBe('Old')
-    expect(cache.page('a', 'INBOX', 1, 50).map((m) => m.uid)).toEqual([1])
-    expect(cache.page('b', 'INBOX', 0, 50)).toEqual([])
+    expect(cachePages.page('a', 'INBOX', 1, 50).map((m) => m.uid)).toEqual([1])
+    expect(cachePages.page('b', 'INBOX', 0, 50)).toEqual([])
   })
 
   it('pages a folder after the last message listed, newest or oldest first, with how many come after', () => {
     cache.put('a', 'INBOX', [1, 2, 3, 4, 5].map((uid) => record({ uid, subject: `M${uid}`, date: `2026-10-0${uid}T10:00:00.000Z` })))
-    const first = cache.pageAfter('a', 'INBOX', null, 2)
+    const first = cachePages.pageAfter('a', 'INBOX', null, 2)
     expect(first.messages.map((m) => m.uid)).toEqual([5, 4])
     expect(first.left).toBe(3)
     // One of those listed moved away meanwhile: the next page is still the two after them.
     cache.remove('a', 'INBOX', [5])
-    expect(cache.pageAfter('a', 'INBOX', first.messages[1], 2).messages.map((m) => m.uid)).toEqual([3, 2])
-    const oldest = cache.pageAfter('a', 'INBOX', null, 2, undefined, true)
+    expect(cachePages.pageAfter('a', 'INBOX', first.messages[1], 2).messages.map((m) => m.uid)).toEqual([3, 2])
+    const oldest = cachePages.pageAfter('a', 'INBOX', null, 2, undefined, true)
     expect(oldest.messages.map((m) => m.uid)).toEqual([1, 2])
-    expect(cache.pageAfter('a', 'INBOX', oldest.messages[1], 2, undefined, true)).toMatchObject({ messages: [{ uid: 3 }, { uid: 4 }], left: 0 })
+    expect(cachePages.pageAfter('a', 'INBOX', oldest.messages[1], 2, undefined, true)).toMatchObject({ messages: [{ uid: 3 }, { uid: 4 }], left: 0 })
   })
 
   it('brings a message up to date and keeps its plain text', () => {
     cache.put('a', 'INBOX', [record({ uid: 1, body: 'the quarterly numbers' })])
     cache.put('a', 'INBOX', [record({ uid: 1, subject: 'Changed', seen: false })])
-    expect(cache.page('a', 'INBOX', 0, 50)).toMatchObject([{ subject: 'Changed', seen: false }])
+    expect(cachePages.page('a', 'INBOX', 0, 50)).toMatchObject([{ subject: 'Changed', seen: false }])
     expect(search('quarterly')).toEqual(['Changed'])
   })
 
   it('says when messages came back from snoozing', () => {
     cache.put('a', 'INBOX', [record({ uid: 1 })])
     addWoken({ accountId: 'a', folder: 'INBOX', messageId: '<m1@example.com>', at: '2026-10-20T08:00:00.000Z' })
-    expect(cache.page('a', 'INBOX', 0, 50)[0].woke).toBe('2026-10-20T08:00:00.000Z')
+    expect(cachePages.page('a', 'INBOX', 0, 50)[0].woke).toBe('2026-10-20T08:00:00.000Z')
   })
 
   it('lists a message back from snoozing at the top, by when it came back, however old it is', () => {
     cache.put('a', 'INBOX', Array.from({ length: 60 }, (_, i) => record({ uid: i + 1, date: new Date(Date.UTC(2026, 8, 1) + i * 3600_000).toISOString() })))
     // The oldest of them, from below the first page, woke after the newest came.
     addWoken({ accountId: 'a', folder: 'INBOX', messageId: '<m1@example.com>', at: '2026-10-20T08:00:00.000Z' })
-    const first = cache.pageAfter('a', 'INBOX', null, 50)
+    const first = cachePages.pageAfter('a', 'INBOX', null, 50)
     expect(first.messages[0]).toMatchObject({ uid: 1, woke: '2026-10-20T08:00:00.000Z' })
     expect(first.messages.slice(1, 3).map((m) => m.uid)).toEqual([60, 59])
     expect(first.left).toBe(10)
-    const second = cache.pageAfter('a', 'INBOX', first.messages.at(-1), 50)
+    const second = cachePages.pageAfter('a', 'INBOX', first.messages.at(-1), 50)
     expect(second.messages.map((m) => m.uid)).toEqual([11, 10, 9, 8, 7, 6, 5, 4, 3, 2])
     expect(second.left).toBe(0)
     // Oldest first, it comes last.
-    const oldest = cache.pageAfter('a', 'INBOX', null, 59, undefined, true)
+    const oldest = cachePages.pageAfter('a', 'INBOX', null, 59, undefined, true)
     expect(oldest.messages.map((m) => m.uid)).toEqual(Array.from({ length: 59 }, (_, i) => i + 2))
-    expect(cache.pageAfter('a', 'INBOX', oldest.messages.at(-1), 59, undefined, true).messages.map((m) => m.uid)).toEqual([1])
+    expect(cachePages.pageAfter('a', 'INBOX', oldest.messages.at(-1), 59, undefined, true).messages.map((m) => m.uid)).toEqual([1])
   })
 
   it('sets flags, and counts what changed', () => {
     cache.put('a', 'INBOX', [record({ uid: 1, seen: false }), record({ uid: 2, seen: true })])
     expect(cache.setFlag('a', 'INBOX', [1, 2], '\\Seen', true)).toBe(1)
     expect(cache.putFlags('a', 'INBOX', new Map([[1, new Set(['\\Flagged'])], [2, new Set(['\\Seen'])]]))).toBe(1)
-    expect(cache.page('a', 'INBOX', 0, 50).map((m) => [m.uid, m.seen, m.starred])).toEqual([[2, true, false], [1, false, true]])
+    expect(cachePages.page('a', 'INBOX', 0, 50).map((m) => [m.uid, m.seen, m.starred])).toEqual([[2, true, false], [1, false, true]])
   })
 
   it('says whether a message is read, as another app may have marked it, or that it is not there', () => {
@@ -132,25 +134,25 @@ describe('the copy of mail', () => {
     expect(cache.putFlags('a', 'INBOX', new Map([[1, new Set(['\\Answered', '$Forwarded'])], [2, new Set()]]))).toBe(2)
     expect(cache.setFlag('a', 'INBOX', [2], '\\Answered', true)).toBe(1)
     expect(cache.setFlag('a', 'INBOX', [2], '$Forwarded', true)).toBe(1)
-    expect(cache.page('a', 'INBOX', 0, 50).map((m) => [m.uid, m.answered, m.forwarded])).toEqual([[2, true, true], [1, true, true]])
+    expect(cachePages.page('a', 'INBOX', 0, 50).map((m) => [m.uid, m.answered, m.forwarded])).toEqual([[2, true, true], [1, true, true]])
   })
 
   it('moves messages to another folder under their UIDs there, and drops those whose UID is not known', () => {
     cache.put('a', 'INBOX', [record({ uid: 1, subject: 'Kept', body: 'budget', parents: ['<x@example.com>'] }), record({ uid: 2, subject: 'Unknown' })])
     cache.copy('a', 'INBOX', 'Archive', [{ from: 1, to: 11 }, { from: 2 }])
-    expect(cache.page('a', 'INBOX', 0, 50)).toEqual([])
-    expect(cache.page('a', 'Archive', 0, 50).map((m) => [m.uid, m.subject])).toEqual([[11, 'Kept']])
+    expect(cachePages.page('a', 'INBOX', 0, 50)).toEqual([])
+    expect(cachePages.page('a', 'Archive', 0, 50).map((m) => [m.uid, m.subject])).toEqual([[11, 'Kept']])
     // What was found of it is found there now.
     expect(search('budget')).toEqual(['Kept'])
-    expect(cache.conversation('a', ['Archive'], { ids: ['<x@example.com>'] }).map((m) => m.uid)).toEqual([11])
+    expect(cachePages.conversation('a', ['Archive'], { ids: ['<x@example.com>'] }).map((m) => m.uid)).toEqual([11])
   })
 
   it('copies, keeping the message where it was, in place of one there with that UID', () => {
     cache.put('a', 'All', [record({ uid: 5, subject: 'In All Mail' })])
     cache.put('a', 'INBOX', [record({ uid: 9, subject: 'Stale' })])
     cache.copy('a', 'All', 'INBOX', [{ from: 5, to: 9 }], { keep: true })
-    expect(subjects(cache.page('a', 'All', 0, 50))).toEqual(['In All Mail'])
-    expect(subjects(cache.page('a', 'INBOX', 0, 50))).toEqual(['In All Mail'])
+    expect(subjects(cachePages.page('a', 'All', 0, 50))).toEqual(['In All Mail'])
+    expect(subjects(cachePages.page('a', 'INBOX', 0, 50))).toEqual(['In All Mail'])
     expect(search('stale', [{ path: 'INBOX' }])).toEqual([])
   })
 
@@ -186,9 +188,9 @@ describe('the copy of mail', () => {
   it('counts the unread messages of a folder', () => {
     cache.put('a', 'INBOX', [record({ uid: 1, seen: false }), record({ uid: 2, seen: false }), record({ uid: 3 })])
     cache.put('a', 'Archive', [record({ uid: 4, seen: false })])
-    expect(cache.unseen('a', 'INBOX')).toBe(2)
+    expect(cachePages.unseen('a', 'INBOX')).toBe(2)
     cache.setFlag('a', 'INBOX', [1], '\\Seen', true)
-    expect(cache.unseen('a', 'INBOX')).toBe(1)
+    expect(cachePages.unseen('a', 'INBOX')).toBe(1)
   })
 
   it('keeps the HTML of messages, compressed, and gives it with the message', () => {
@@ -215,7 +217,7 @@ describe('the copy of mail', () => {
     cache.putHtml('a', 'INBOX', new Map([[1, '<div class="preheader" style="display: none !important;">Also: Germany’s chancellor goes East</div><p>Hi</p>'], [2, '<p>Plain words.</p>']]))
     // Fetched again with the start of its text, it keeps the line.
     cache.put('a', 'INBOX', [record({ uid: 1, snippet: junk }), record({ uid: 2, snippet: 'Plain words.' })])
-    expect(cache.page('a', 'INBOX', 0, 50).map((m) => m.snippet).sort()).toEqual(['Also: Germany’s chancellor goes East', 'Plain words.'])
+    expect(cachePages.page('a', 'INBOX', 0, 50).map((m) => m.snippet).sort()).toEqual(['Also: Germany’s chancellor goes East', 'Plain words.'])
   })
 
   it('lets go of the text, HTML and images of older messages, which are not wanted again', () => {
@@ -258,12 +260,12 @@ describe('the copy of mail', () => {
     cache.put('a', 'INBOX', [record({ uid: 1, from: github }), record({ uid: 2 })])
     cache.putHtml('a', 'INBOX', new Map([[1, pr], [2, pr]]))
     // Only for the sender's own site: Anna's mail doesn't come from github.com.
-    expect(cache.page('a', 'INBOX', 0, 50).map((m) => [m.uid, m.action])).toEqual([
+    expect(cachePages.page('a', 'INBOX', 0, 50).map((m) => [m.uid, m.action])).toEqual([
       [2, undefined],
       [1, { name: 'View Pull Request', url: 'https://github.com/o/r/pull/7' }],
     ])
     cache.copy('a', 'INBOX', 'Archive', [{ from: 1, to: 9 }])
-    expect(cache.page('a', 'Archive', 0, 50)[0].action).toEqual({ name: 'View Pull Request', url: 'https://github.com/o/r/pull/7' })
+    expect(cachePages.page('a', 'Archive', 0, 50)[0].action).toEqual({ name: 'View Pull Request', url: 'https://github.com/o/r/pull/7' })
   })
 
   it('remembers what separates folders on each account', () => {
@@ -318,13 +320,13 @@ describe('the copy of mail', () => {
   it('keeps whom a forward passes on mail from, and finds it in the forwards a copy from before kept the text of', () => {
     const forward = '---------- Forwarded message ---------\nFrom: Anna Becker <anna@example.org>\nDate: Tue, 28 Oct 2026\nTo: Lea <lea@example.org>\n\nHi'
     cache.put('a', 'INBOX', [record({ uid: 1, origin: { name: 'Anna Becker', address: 'anna@example.org' } }), record({ uid: 2, subject: 'Fwd: Kept', body: forward }), record({ uid: 3 })])
-    expect(cache.page('a', 'INBOX', 0, 50).map((m) => [m.uid, m.origin])).toEqual([[3, undefined], [2, undefined], [1, { name: 'Anna Becker', address: 'anna@example.org' }]])
+    expect(cachePages.page('a', 'INBOX', 0, 50).map((m) => [m.uid, m.origin])).toEqual([[3, undefined], [2, undefined], [1, { name: 'Anna Becker', address: 'anna@example.org' }]])
     cache.close()
     const db = new DatabaseSync(join(dir, 'mail.db'))
     db.exec('ALTER TABLE messages DROP COLUMN headers; ALTER TABLE messages DROP COLUMN origin; ALTER TABLE messages DROP COLUMN meeting; ALTER TABLE messages DROP COLUMN list; PRAGMA user_version = 16')
     db.close()
     cache.open(dir)
-    expect(cache.page('a', 'INBOX', 0, 50).map((m) => [m.uid, m.origin])).toEqual([[3, undefined], [2, { name: 'Anna Becker', address: 'anna@example.org' }], [1, undefined]])
+    expect(cachePages.page('a', 'INBOX', 0, 50).map((m) => [m.uid, m.origin])).toEqual([[3, undefined], [2, { name: 'Anna Becker', address: 'anna@example.org' }], [1, undefined]])
   })
 
   it('gives the people in a copy from before their names as a person writes them', () => {
@@ -347,10 +349,10 @@ describe('the copy of mail', () => {
   it('names people as they are saved now, not as they were when their mail was kept', () => {
     cache.put('a', 'INBOX', [record({ uid: 1, from: { name: 'tom@example.org', address: 'tom@example.org' }, cc: [{ name: 'Tom', address: 'tom@example.org' }] })])
     keepSavedNames(new Map([['tom@example.org', { name: 'Tom Berger' }]]))
-    expect(cache.page('a', 'INBOX', 0, 50)[0].from).toEqual({ name: 'Tom Berger', address: 'tom@example.org' })
+    expect(cachePages.page('a', 'INBOX', 0, 50)[0].from).toEqual({ name: 'Tom Berger', address: 'tom@example.org' })
     expect(cache.kept('a', 'INBOX', 1)!.cc).toEqual([{ name: 'Tom Berger', address: 'tom@example.org' }])
     keepSavedNames(new Map())
-    expect(cache.page('a', 'INBOX', 0, 50)[0].from).toEqual({ name: '', address: 'tom@example.org' })
+    expect(cachePages.page('a', 'INBOX', 0, 50)[0].from).toEqual({ name: '', address: 'tom@example.org' })
   })
 
   it('keeps whether mail is about a meeting, and finds what a copy from before kept without it, newest first', () => {
@@ -366,7 +368,7 @@ describe('the copy of mail', () => {
     // A sync that fetches the message again without its structure keeps what was found before.
     cache.put('a', 'INBOX', [record({ uid: 1 })])
     expect(cache.wantingMeetings('a', 'INBOX', 10)).toEqual([])
-    expect(cache.withAddress('a', 'anna@example.com').map((m) => [m.uid, m.meeting])).toEqual([[3, false], [2, false], [1, true]])
+    expect(cachePages.withAddress('a', 'anna@example.com').map((m) => [m.uid, m.meeting])).toEqual([[3, false], [2, false], [1, true]])
   })
 
   it('keeps a copy made by the version before Gmail’s IDs, adding them to what it has', () => {
@@ -377,9 +379,9 @@ describe('the copy of mail', () => {
     db.close()
     cache.open(dir)
     expect(search('kept')).toEqual(['Kept'])
-    expect(cache.wantingEmailIds('a', 'INBOX', 10)).toEqual([1])
-    cache.putEmailIds('a', 'INBOX', new Map([[1, '17']]))
-    expect(cache.wantingEmailIds('a', 'INBOX', 10)).toEqual([])
+    expect(cacheGmail.wantingEmailIds('a', 'INBOX', 10)).toEqual([1])
+    cacheGmail.putEmailIds('a', 'INBOX', new Map([[1, '17']]))
+    expect(cacheGmail.wantingEmailIds('a', 'INBOX', 10)).toEqual([])
   })
 })
 
@@ -421,7 +423,7 @@ describe('a message in two folders, as on Gmail', () => {
     hasAll(11)
     cache.put('a', 'All', [record({ uid: 12, subject: 'Later', emailId: undefined, attachment: true })])
     expect(cache.kept('a', 'All', 12).body).toBeNull()
-    cache.putEmailIds('a', 'All', new Map([[12, '17']]))
+    cacheGmail.putEmailIds('a', 'All', new Map([[12, '17']]))
     hasAll(12, 'Later')
   })
 
@@ -451,7 +453,7 @@ describe('a message in two folders, as on Gmail', () => {
     let asked
     db.prepare = (sql) => ((asked = sql), prepare(sql))
     try {
-      cache.gmailCopies('a', ['17', '18'])
+      cacheGmail.gmailCopies('a', ['17', '18'])
     } finally {
       db.prepare = prepare
     }
@@ -467,11 +469,11 @@ describe('folders renamed', () => {
     cache.put('b', 'Clients', [record({ uid: 1, subject: 'Other account' })])
     cache.saveFolder('a', 'Clients/Acme', { uidvalidity: '7', complete: true })
     cache.renameFolder('a', 'Clients', 'Customers', '/')
-    expect(subjects(cache.page('a', 'Customers', 0, 50))).toEqual(['One'])
-    expect(subjects(cache.page('a', 'Customers/Acme', 0, 50))).toEqual(['Two'])
-    expect(cache.page('a', 'Clients', 0, 50)).toEqual([])
-    expect(subjects(cache.page('a', 'Clientele', 0, 50))).toEqual(['Three'])
-    expect(subjects(cache.page('b', 'Clients', 0, 50))).toEqual(['Other account'])
+    expect(subjects(cachePages.page('a', 'Customers', 0, 50))).toEqual(['One'])
+    expect(subjects(cachePages.page('a', 'Customers/Acme', 0, 50))).toEqual(['Two'])
+    expect(cachePages.page('a', 'Clients', 0, 50)).toEqual([])
+    expect(subjects(cachePages.page('a', 'Clientele', 0, 50))).toEqual(['Three'])
+    expect(subjects(cachePages.page('b', 'Clients', 0, 50))).toEqual(['Other account'])
     expect(cache.folder('a', 'Customers/Acme')).toMatchObject({ uidvalidity: '7', complete: true })
     expect(cache.folder('a', 'Clients/Acme')).toBeNull()
     expect(search('Two', [{ path: 'Customers/Acme' }])).toEqual(['Two'])
@@ -506,17 +508,17 @@ describe('conversations in the copy', () => {
   })
 
   it('follows replies to replies, oldest first', () => {
-    expect(cache.conversation('a', ['INBOX', 'Sent'], { ids: ['<1@x>'] }).map((m) => m.id)).toEqual(['a:INBOX:1', 'a:Sent:7', 'a:INBOX:3'])
-    expect(cache.conversation('a', ['INBOX', 'Sent'], { ids: ['<3@x>', '<2@x>'] })).toHaveLength(3)
+    expect(cachePages.conversation('a', ['INBOX', 'Sent'], { ids: ['<1@x>'] }).map((m) => m.id)).toEqual(['a:INBOX:1', 'a:Sent:7', 'a:INBOX:3'])
+    expect(cachePages.conversation('a', ['INBOX', 'Sent'], { ids: ['<3@x>', '<2@x>'] })).toHaveLength(3)
   })
 
   it('looks only in the folders it is given', () => {
-    expect(cache.conversation('a', ['INBOX'], { ids: ['<1@x>'] }).map((m) => m.uid)).toEqual([1])
+    expect(cachePages.conversation('a', ['INBOX'], { ids: ['<1@x>'] }).map((m) => m.uid)).toEqual([1])
   })
 
   it('goes by the host’s thread ID where there is one', () => {
     cache.put('a', 'All', [record({ uid: 20, threadId: 'T1', subject: 'One' }), record({ uid: 21, threadId: 'T1', subject: 'Two' }), record({ uid: 22, threadId: 'T2' })])
-    expect(subjects(cache.conversation('a', ['All'], { threadId: 'T1' }))).toEqual(['One', 'Two'])
+    expect(subjects(cachePages.conversation('a', ['All'], { threadId: 'T1' }))).toEqual(['One', 'Two'])
   })
 
   it('joins the threads Gmail split where a reply changed the subject, from either end', () => {
@@ -525,7 +527,7 @@ describe('conversations in the copy', () => {
       record({ uid: 31, threadId: 'T2', messageId: '<a@x>', parents: ['<q@x>'], subject: 'AW: Fragen / PID65121', date: '2026-11-06T13:25:00.000Z' }),
       record({ uid: 32, threadId: 'T2', messageId: '<b@x>', subject: 'AW: Fragen / PID65121', date: '2026-11-06T14:00:00.000Z' }),
     ])
-    const uids = (of: { threadId: string; ids: string[] }) => cache.conversation('a', ['All'], of).map((m) => m.uid)
+    const uids = (of: { threadId: string; ids: string[] }) => cachePages.conversation('a', ['All'], of).map((m) => m.uid)
     expect(uids({ threadId: 'T1', ids: ['<q@x>'] })).toEqual([30, 31, 32])
     expect(uids({ threadId: 'T2', ids: ['<a@x>', '<b@x>'] })).toEqual([30, 31, 32])
   })
@@ -608,7 +610,7 @@ describe('search in the copy', () => {
   it('shows a message in two folders once, from the first', () => {
     cache.put('a', 'Archive', [record({ uid: 200, subject: 'Twice', messageId: '<twice@x>' })])
     cache.put('a', 'INBOX', [record({ uid: 201, subject: 'Twice', messageId: '<twice@x>' })])
-    expect(cache.search('a', [{ path: 'INBOX' }, { path: 'Archive' }], 'twice').map((m) => m.id)).toEqual(['a:INBOX:201'])
+    expect(cachePages.search('a', [{ path: 'INBOX' }, { path: 'Archive' }], 'twice').map((m) => m.id)).toEqual(['a:INBOX:201'])
   })
 
   it('finds mail with someone: from, to or copied to them', () => {
@@ -623,7 +625,7 @@ describe('search in the copy', () => {
       record({ subject: 'From the members', from: { name: 'Club', address: 'members@club.org' }, to: [{ name: 'Me', address: 'alias@example.com' }] }),
     ])
     const own = ['me@example.com', 'alias@example.com']
-    const mine = (query) => subjects(cache.search('a', [{ path: 'INBOX' }, { path: 'Sent' }], query, new Date('2026-10-21T12:00:00Z'), own))
+    const mine = (query) => subjects(cachePages.search('a', [{ path: 'INBOX' }, { path: 'Sent' }], query, new Date('2026-10-21T12:00:00Z'), own))
     expect(mine('from:me')).toEqual(['Re: Budget for Q3'])
     expect(mine('-from:me subject:from')).toEqual(['From James', 'From the members'])
     expect(mine('to:me subject:from')).toEqual(['From James', 'From the members'])
@@ -640,10 +642,10 @@ describe('search in the copy', () => {
 
   it('lists a message with the files it holds, once their names are in', () => {
     cache.put('a', 'INBOX', [record({ uid: 300, subject: 'With a PDF', attachment: true }), record({ uid: 301, subject: 'Without' })])
-    expect(cache.page('a', 'INBOX', 0, 50).find((m) => m.uid === 300)?.files).toBeUndefined()
+    expect(cachePages.page('a', 'INBOX', 0, 50).find((m) => m.uid === 300)?.files).toBeUndefined()
     cache.putFiles('a', 'INBOX', new Map([[300, [{ name: 'Plan.pdf', size: 1200, type: 'application/pdf' }]]]))
-    expect(cache.page('a', 'INBOX', 0, 50).find((m) => m.uid === 300)?.files).toEqual([{ name: 'Plan.pdf', size: 1200, type: 'application/pdf' }])
-    expect(cache.page('a', 'INBOX', 0, 50).find((m) => m.uid === 301)?.files).toBeUndefined()
+    expect(cachePages.page('a', 'INBOX', 0, 50).find((m) => m.uid === 300)?.files).toEqual([{ name: 'Plan.pdf', size: 1200, type: 'application/pdf' }])
+    expect(cachePages.page('a', 'INBOX', 0, 50).find((m) => m.uid === 301)?.files).toBeUndefined()
   })
 
   it('finds attachments by their names', () => {
@@ -660,11 +662,11 @@ describe('search in the copy', () => {
     // The same messages in All Mail, as on Gmail, count once.
     cache.put('a', 'All', many.map((m) => ({ ...m, uid: m.uid + 5000 })))
     const places = [{ path: 'INBOX' }, { path: 'All' }]
-    const first = cache.searchPage('a', places, 'report')
+    const first = cachePages.searchPage('a', places, 'report')
     expect(first.messages).toHaveLength(200)
     expect(first.left).toBe(50)
     const last = first.messages.at(-1)
-    const second = cache.searchPage('a', places, 'report', { after: { date: last.date, uid: last.uid, id: last.messageId } })
+    const second = cachePages.searchPage('a', places, 'report', { after: { date: last.date, uid: last.uid, id: last.messageId } })
     expect(second).toMatchObject({ left: 0 })
     expect(second.messages).toHaveLength(50)
     expect(new Set([...first.messages, ...second.messages].map((m) => m.subject)).size).toBe(250)
@@ -672,9 +674,9 @@ describe('search in the copy', () => {
   })
 
   const pages = (places) => {
-    const first = cache.searchPage('a', places, 'report')
+    const first = cachePages.searchPage('a', places, 'report')
     const last = first.messages.at(-1)
-    const second = cache.searchPage('a', places, 'report', { after: { date: last.date, uid: last.uid, folder: last.folder, id: last.messageId } })
+    const second = cachePages.searchPage('a', places, 'report', { after: { date: last.date, uid: last.uid, folder: last.folder, id: last.messageId } })
     return { first, second, all: [...first.messages, ...second.messages] }
   }
 
@@ -714,7 +716,7 @@ describe('search in the copy', () => {
   })
 
   it('finds everything with no terms, newest first', () => {
-    expect(cache.search('a', [{ path: 'Sent' }, { path: 'Archive' }], '').map((m) => m.subject)).toEqual(['Re: Budget for Q3', 'Budget for Q2'])
+    expect(cachePages.search('a', [{ path: 'Sent' }, { path: 'Archive' }], '').map((m) => m.subject)).toEqual(['Re: Budget for Q3', 'Budget for Q2'])
   })
 })
 
@@ -731,7 +733,7 @@ describe('attachments in the copy', () => {
     // Kept as the message changes, and copied with it.
     cache.put('a', 'INBOX', [record({ uid: 2, attachment: true, seen: false })])
     cache.copy('a', 'INBOX', 'Archive', [{ from: 2, to: 7 }])
-    expect(cache.withAddress('a', 'anna@example.com').map((m) => [m.id, m.files])).toEqual([
+    expect(cachePages.withAddress('a', 'anna@example.com').map((m) => [m.id, m.files])).toEqual([
       ['a:Archive:7', [{ name: 'plan.pdf', size: 1200, type: 'application/pdf' }]],
       ['a:INBOX:3', []],
       ['a:INBOX:1', []],
@@ -776,7 +778,7 @@ describe('senders’ offsets from UTC', () => {
     cache.putZones('a', 'INBOX', new Map([[3, '-0500']]))
     // A sync that fetches the message again without one keeps what was fetched before.
     cache.put('a', 'INBOX', [record({ uid: 1 })])
-    expect(cache.withAddress('a', 'anna@example.com').map((m) => [m.uid, m.zone])).toEqual([
+    expect(cachePages.withAddress('a', 'anna@example.com').map((m) => [m.uid, m.zone])).toEqual([
       [3, '-0500'],
       [2, null],
       [1, '+0200'],
@@ -804,11 +806,11 @@ describe('Gmail labels in the copy', () => {
     cache.put('a', 'Work', [record({ uid: 21, messageId: '<m1@example.com>', threadId: 't1', labels: ['Work'] })])
     cache.put('a', 'Sent', [record({ uid: 31 })])
   })
-  const labels = (path) => cache.page('a', path, 0, 50).map((m) => m.labels)
+  const labels = (path) => cachePages.page('a', path, 0, 50).map((m) => m.labels)
 
   it('keeps each message’s labels, and none where the host has no labels', () => {
     expect(labels('INBOX')).toEqual([['Work']])
-    expect(cache.page('a', 'Sent', 0, 50)[0]).not.toHaveProperty('labels')
+    expect(cachePages.page('a', 'Sent', 0, 50)[0]).not.toHaveProperty('labels')
   })
 
   it('puts labels on every message of a conversation in every folder, and takes one off with its folder', () => {
@@ -817,7 +819,7 @@ describe('Gmail labels in the copy', () => {
     expect(labels('[Gmail]/All Mail')).toEqual([['Family', 'Travel'], ['Family', 'Travel', 'Work']])
     cache.label('a', [{ threadId: 't1', ids: [] }], { add: [], remove: ['Work'] })
     expect(labels('INBOX')).toEqual([['Family', 'Travel']])
-    expect(cache.page('a', 'Work', 0, 50)).toEqual([])
+    expect(cachePages.page('a', 'Work', 0, 50)).toEqual([])
   })
 
   it('finds a conversation without a thread ID by its messages’ IDs', () => {
@@ -879,13 +881,13 @@ describe('mail with someone', () => {
   })
 
   it('finds what is from, to or copied to the address, newest first, each message once', () => {
-    expect(cache.withAddress('a', 'anna.weber@acme.de', ['Trash']).map((m) => m.subject)).toEqual(['To Anna', 'From Anna', 'Copied'])
-    expect(cache.withAddress('a', 'anna.weber@acme.de').map((m) => m.subject)).toContain('Thrown away')
-    expect(cache.withAddress('b', 'anna.weber@acme.de').map((m) => m.subject)).toEqual(['Other account'])
+    expect(cachePages.withAddress('a', 'anna.weber@acme.de', ['Trash']).map((m) => m.subject)).toEqual(['To Anna', 'From Anna', 'Copied'])
+    expect(cachePages.withAddress('a', 'anna.weber@acme.de').map((m) => m.subject)).toContain('Thrown away')
+    expect(cachePages.withAddress('b', 'anna.weber@acme.de').map((m) => m.subject)).toEqual(['Other account'])
   })
 
   it('finds nothing for what is no address', () => {
-    expect(cache.withAddress('a', '@')).toEqual([])
+    expect(cachePages.withAddress('a', '@')).toEqual([])
   })
 })
 
@@ -899,7 +901,7 @@ describe('a split inbox in the copy', () => {
     ])
   })
   const queries = ['from:team.example', 'is:bulk']
-  const listed = (homes) => cache.page('a', 'INBOX', 0, 50, { queries, homes }).map((m) => m.subject)
+  const listed = (homes) => cachePages.page('a', 'INBOX', 0, 50, { queries, homes }).map((m) => m.subject)
 
   it('puts a message in the first split that finds it, and the rest in the inbox’s own list', () => {
     expect(listed([0])).toEqual(['Lunch?', 'Team digest'])
@@ -910,10 +912,10 @@ describe('a split inbox in the copy', () => {
   })
 
   it('counts the unread of each', () => {
-    expect(cache.unseen('a', 'INBOX', { queries, homes: [0] })).toBe(1)
-    expect(cache.unseen('a', 'INBOX', { queries, homes: [1] })).toBe(1)
-    expect(cache.unseen('a', 'INBOX', { queries, homes: [-1] })).toBe(1)
-    expect(cache.unseen('a', 'INBOX')).toBe(3)
+    expect(cachePages.unseen('a', 'INBOX', { queries, homes: [0] })).toBe(1)
+    expect(cachePages.unseen('a', 'INBOX', { queries, homes: [1] })).toBe(1)
+    expect(cachePages.unseen('a', 'INBOX', { queries, homes: [-1] })).toBe(1)
+    expect(cachePages.unseen('a', 'INBOX')).toBe(3)
   })
 
   it('reads me in a split as the account’s own addresses, as search does', () => {
@@ -921,7 +923,7 @@ describe('a split inbox in the copy', () => {
       record({ subject: 'To James', to: [{ name: 'James', address: 'james@example.com' }], date: '2026-10-08T09:00:00.000Z' }),
       record({ subject: 'To me', to: [{ name: 'Fynn', address: 'fynn@example.com' }], date: '2026-10-07T09:00:00.000Z' }),
     ])
-    const toMe = (homes) => cache.page('a', 'INBOX', 0, 50, { queries: ['to:me'], homes, own: ['fynn@example.com'] }).map((m) => m.subject)
+    const toMe = (homes) => cachePages.page('a', 'INBOX', 0, 50, { queries: ['to:me'], homes, own: ['fynn@example.com'] }).map((m) => m.subject)
     expect(toMe([0])).toEqual(['To me'])
     expect(toMe([-1])).not.toContain('To me')
     expect(toMe([-1])).toContain('To James')
@@ -949,7 +951,7 @@ describe('pages of a search', () => {
     const uids = []
     let after = null
     for (let i = 0; i < 5; i++) {
-      const page = cache.searchPage('a', [{ path: 'INBOX' }], 'report', { after, most: 2 })
+      const page = cachePages.searchPage('a', [{ path: 'INBOX' }], 'report', { after, most: 2 })
       uids.push(...page.messages.map((m) => m.uid))
       if (!page.left) break
       const last = page.messages.at(-1)
@@ -966,7 +968,7 @@ describe('search of non-ASCII text', () => {
       record({ uid: 2, subject: 'Lunch', from: { name: 'Bob', address: 'bob@example.com' } }),
     ]),
   )
-  const found = (query) => cache.search('a', [{ path: 'INBOX' }], query).map((m) => m.uid).sort()
+  const found = (query) => cachePages.search('a', [{ path: 'INBOX' }], query).map((m) => m.uid).sort()
 
   it('finds by an operator whatever the case or accents of letters beyond ASCII', () => {
     for (const query of ['subject:über', 'subject:UBER', 'from:jörg', 'from:MÜLLER', 'from:muller', 'label:ärzte', 'filename:übersicht']) expect(found(query), query).toEqual([1])

@@ -1,11 +1,12 @@
 // The Mac app: starting, links, spelling, notifications of mail, events and tasks, Shortcuts, Spotlight and Handoff, mail
 // links, printing, the menu bar, Quick Look, drafts' windows, alerts, the microphone, Windows and Linux, and updating.
-import { account, message, item, buttons, launch, fake, platform } from './test/main-app.ts'
+import { account, message, item, buttons, launch, platform } from './test/main-app.ts'
 import { installCli } from './desktop/cli.ts'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { fake } from './test/main-mocks.ts'
 
 // The command is linked into the folders of the user's own, which no test may touch.
 vi.mock('./desktop/cli.ts', async (original) => ({ ...(await original<typeof import('./desktop/cli.ts')>()), installCli: vi.fn() }))

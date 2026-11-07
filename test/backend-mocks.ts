@@ -42,7 +42,7 @@ export const mocks = (() => {
       folderFor: fn(async (account, role) => (role === 'trash' ? 'Trash' : null)),
       emptyFolder: fn(async () => 0),
       deleteFolder: fn(),
-      // What outbox.js changes the copy and the folder list by, before the server: as mail.ts says it for folders of
+      // What outbox.js changes the copy and the folder list by, before the server: as folders.ts says it for folders of
       // the user's own, with no Gmail and no folders shared.
       isGmailDone: fn(() => false),
       destinationFor: fn(async (account, path, role) => ({ archive: 'Archive', trash: 'Trash', inbox: 'INBOX', spam: 'Spam' })[role]),
@@ -113,7 +113,29 @@ export const mocks = (() => {
 for (const forget of [mocks.mail.forget, mocks.pictures.forget]) (onForget((id) => forget(id)), onSignedInAgain((id) => forget(id)))
 onSignedInAgain((id) => mocks.identities.forget(id))
 
-vi.mock('../server/mail/mail.ts', () => mocks.mail)
+// `mocks.mail` stands in for the IMAP side of every mail module: each keeps the rest of what it exports.
+function withMail(real: object, names: (keyof typeof mocks.mail)[]) {
+  return { ...real, ...Object.fromEntries(names.map((name) => [name, mocks.mail[name]])) }
+}
+vi.mock('../server/mail/imap.ts', async (importOriginal) => withMail(await importOriginal(), ['verify', 'connection']))
+vi.mock('../server/mail/messages.ts', async (importOriginal) => withMail(await importOriginal(), ['message', 'source', 'sources', 'original']))
+vi.mock('../server/mail/folders.ts', async (importOriginal) =>
+  withMail(await importOriginal(), [
+    'folders', 'shownFolders', 'onFoldersChanged', 'makeFolder', 'renameFolder', 'folderSize', 'folderFor', 'deleteFolder', 'destinationFor',
+    'noFolder', 'folderTree', 'keptFolders', 'keepFolders', 'newFolder', 'renamedFolder', 'doomedFolders', 'makeFolderOnServer',
+    'renameFolderOnServer', 'deleteFoldersOnServer',
+  ]),
+)
+vi.mock('../server/mail/finding.ts', async (importOriginal) =>
+  withMail(await importOriginal(), ['page', 'search', 'searchPage', 'conversation', 'conversationFolders', 'inConversation', 'listHeaders']),
+)
+vi.mock('../server/mail/drafts.ts', async (importOriginal) => withMail(await importOriginal(), ['discardDraft', 'saveDraft', 'draftCount', 'draftReplies']))
+vi.mock('../server/mail/changes.ts', async (importOriginal) =>
+  withMail(await importOriginal(), ['refresh', 'setFlag', 'move', 'restore', 'unread', 'emptyFolder', 'isGmailDone', 'uidFor']),
+)
+vi.mock('../server/mail/correspondents.ts', async (importOriginal) => withMail(await importOriginal(), ['contacts']))
+vi.mock('../server/mail/watch.ts', async (importOriginal) => withMail(await importOriginal(), ['watch']))
+vi.mock('../server/mail/connections.ts', async (importOriginal) => withMail(await importOriginal(), ['forget', 'reconnect', 'closeAll']))
 vi.mock('../server/mail/send.ts', () => mocks.smtp)
 // The jobs as they are kept stay as they are.
 vi.mock('../server/mail/schedule.ts', async (importOriginal) => {

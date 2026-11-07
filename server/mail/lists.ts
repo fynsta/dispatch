@@ -3,7 +3,7 @@
  * posting address, or NO for lists that take no mail (announcements).
  */
 
-import { headerIn } from './mime.ts'
+import { headerIn } from '../text/mime.ts'
 import type { MailingList } from '../api/mail.js'
 
 const valueIn = (headers: string, name: string) => headerIn(headers, name) ?? ''

@@ -1,6 +1,6 @@
-import { helper } from '../helper.ts'
+import { helper } from '../system/helper.ts'
 import * as log from '../log.ts'
-import { t } from '../words.ts'
+import { t } from '../text/words.ts'
 
 /*
  * Apple's translation on this Mac, through the dispatch-translate helper (native/translate.swift), which needs macOS 26.

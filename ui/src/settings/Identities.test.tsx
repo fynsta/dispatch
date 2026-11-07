@@ -1,8 +1,9 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
-import type { Account, Identity, Settings } from '../api'
 import { IdentitySettings } from './Identities'
+import type { Account, Identity } from '../../../server/api/accounts.js'
+import type { Settings } from '../../../server/api/settings.js'
 
 const accounts: Account[] = [
   { id: 'g', kind: 'google', name: 'Gina', email: 'gina@gmail.com' },

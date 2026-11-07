@@ -4,10 +4,11 @@ import { join } from 'node:path'
 import { readData, writeData } from '../files.ts'
 import { getAccount, listAccounts, saveAccountWithSecret, type Account } from './accounts.ts'
 import { getSecret, setSecret } from '../secrets.ts'
+import { handOver } from '../link.ts'
 import { googleServers, isPersonalMicrosoft, microsoftServers } from './discover.ts'
 import { CALENDAR_SCOPE, CONTACTS_SCOPE, CONTACTS_WRITE_SCOPE, FILES_SCOPE, GRAPH_SEND_SCOPE, MAIL_WRITE_SCOPE, MAILBOX_SCOPES, GROUP_MEMBERS_SCOPES, notConsented, PEOPLE_SCOPE, PHOTO_SCOPE, PROFILE_SCOPE, SHARED_CALENDAR_SCOPE, SHARED_READ_SCOPE, SHARED_SEND_SCOPE, TASKS_SCOPE, UPLOAD_SCOPE } from './graph.ts'
 import * as log from '../log.ts'
-import { t } from '../words.ts'
+import { t } from '../text/words.ts'
 import type { Permission as ApiPermission, SignIn as ApiSignIn } from '../api/accounts.js'
 
 // Changing Gmail's settings (auto-reply, filters, signatures) needs its own scope; reading them needs only the mail scope.
@@ -122,6 +123,9 @@ export type OauthClients = Partial<Record<Provider, { clientId?: string; clientS
 // A build made to send to someone (`npm run package:share`) bundles oauth.json in its Resources so it can sign in with
 // Google and Microsoft without anyone placing the file; a file in the app data takes precedence.
 export const oauthClients = (): OauthClients => readData('oauth.json', null) ?? bundledOauthClients()
+
+// The linked Dispatch server signs in to Google and Microsoft with the same clients.
+handOver('oauth', () => (listAccounts().some((account) => account.kind !== 'password') ? { clients: oauthClients() } : null))
 export const saveOauthClients = (clients: OauthClients) => writeData('oauth.json', clients)
 
 function bundledOauthClients(): OauthClients {

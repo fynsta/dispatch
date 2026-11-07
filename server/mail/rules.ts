@@ -1,10 +1,12 @@
 import { readData, writeData } from '../files.ts'
-import { has as hasText } from '../fold.ts'
+import { has as hasText } from '../text/fold.ts'
 import * as log from '../log.ts'
-import * as mail from './mail.ts'
+import { handOver } from '../link.ts'
 import type { Account } from '../accounts/accounts.ts'
 import type { Rule } from './mailbox.ts'
 import type { Person, Summary } from '../api/mail.js'
+import * as changes from './changes.ts'
+import * as finding from './finding.ts'
 
 /*
  * Client-side filters, for hosts without server-side rules (see mailbox.ts). They run on mail as it arrives in the
@@ -19,6 +21,9 @@ export type Marks = { [accountId: string]: { uidvalidity: string; uid: number } 
 // ({ uidvalidity, uid }).
 export const localRules = (): { [accountId: string]: Rule[] } => readData('rules.json', {})
 export const saveLocalRules = (rules: { [accountId: string]: Rule[] }) => writeData('rules.json', rules)
+
+// The linked Dispatch server files new mail by them as this Mac would.
+handOver('rules', () => ({ rules: localRules() }), { rules: {} })
 export const rulesRun = (): Marks => readData('rules-run.json', {})
 export const saveRulesRun = (marks: Marks) => writeData('rules-run.json', marks)
 
@@ -65,15 +70,15 @@ export async function apply<M extends Message>(account: Account, messages: M[]) 
     moves.set(to, [...(moves.get(to) ?? []), m])
   }
   if (!moves.size && !flags['\\Seen'].length && !flags['\\Flagged'].length) return messages
-  await mail.refresh(account, 'INBOX')
+  await changes.refresh(account, 'INBOX')
   for (const [flag, list] of Object.entries(flags)) {
-    if (list.length) await mail.setFlag(account, 'INBOX', list.map((m) => m.uid), flag, true)
+    if (list.length) await changes.setFlag(account, 'INBOX', list.map((m) => m.uid), flag, true)
   }
   const moved: Set<M> = new Set()
   for (const [to, list] of moves) {
     const [kind, value] = [to.slice(0, to.indexOf(':')), to.slice(to.indexOf(':') + 1)]
     try {
-      await mail.move(account, 'INBOX', list.map((m) => ({ uid: m.uid, messageId: m.messageId })), kind === 'role' ? { role: value } : { path: value })
+      await changes.move(account, 'INBOX', list.map((m) => ({ uid: m.uid, messageId: m.messageId })), kind === 'role' ? { role: value } : { path: value })
       list.forEach((m) => moved.add(m))
     } catch (error) {
       log.warn('rules: could not move mail as a filter says', { account: account.id, error })
@@ -100,7 +105,7 @@ export function ran(account: Account, uidvalidity: string, messages: { uid: numb
 export async function sweep(account: Account) {
   if (!(localRules()[account.id] ?? []).length) return 0
   const mark = rulesRun()[account.id]
-  const { uidvalidity, uidNext, messages } = await mail.arrivedSince(account, mark?.uidvalidity, mark?.uid)
+  const { uidvalidity, uidNext, messages } = await finding.arrivedSince(account, mark?.uidvalidity, mark?.uid)
   if (!mark || mark.uidvalidity !== uidvalidity) {
     saveRulesRun({ ...rulesRun(), [account.id]: { uidvalidity, uid: uidNext - 1 } })
     return 0

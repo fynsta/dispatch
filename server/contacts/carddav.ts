@@ -2,11 +2,12 @@ import { randomUUID } from 'node:crypto'
 import { getDomain } from 'tldts'
 import { getAccount } from '../accounts/accounts.ts'
 import { getSecret } from '../secrets.ts'
-import { absolute, escape, hrefOf, nameOf, request as davRequest, responses, sameSite, syncCollection, syncedOrByEtags, textOf, writable, xml, type RequestOptions } from '../dav.ts'
-import { hostOf } from '../hosts.ts'
+import { absolute, hrefOf, nameOf, request as davRequest, responses, sameSite, syncCollection, syncedOrByEtags, textOf, writable, xml, type RequestOptions } from '../net/dav.ts'
+import { hostOf } from '../net/hosts.ts'
 import { readCards, readGroups, withMember, writeCard, writeGroup, type Card } from './vcard.ts'
-import { t } from '../words.ts'
+import { t } from '../text/words.ts'
 import type { AddressBook } from '../api/people.js'
+import { escapeHtml as escape } from '../text/escape.ts'
 
 /*
  * CardDAV client (RFC 6352) for iCloud, Fastmail, Nextcloud, mailbox.org, Posteo and others. Discovers the server from the

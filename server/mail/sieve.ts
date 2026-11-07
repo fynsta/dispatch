@@ -2,11 +2,11 @@ import { connect as tcp, type Socket } from 'node:net'
 import { connect as tls } from 'node:tls'
 import { getSecret } from '../secrets.ts'
 import * as log from '../log.ts'
-import { isLocal } from './mail.ts'
-import { isDown, unreachable } from '../reach.ts'
-import { t } from '../words.ts'
+import { isDown, unreachable } from '../net/reach.ts'
+import { t } from '../text/words.ts'
 import type { MailAccount } from './imap.ts'
 import type { Server } from '../api/accounts.js'
+import { isLocal } from './imap.ts'
 
 /*
  * ManageSieve (RFC 5804): how hosts that filter with Sieve (e.g. Dovecot) accept filter and auto-reply scripts. It runs

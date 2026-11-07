@@ -1,14 +1,13 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { forwardRef, useEffect, type ComponentProps, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import type { Account, CalendarInfo, Task, TaskMail } from '../api'
 import { useCalled } from '../useCalled'
-import { addDays, daysOf, eventStyle, HOUR, hourIn, isAllDay, keyOf, movableIn, msOf, onDay, sameDay, spanOf, startOfDay, stateOf, step, titleOf, whenOf, withStayTimes, zoneName, type Mode, type Occurrence } from './calendar'
+import { addDays, daysOf, eventStyle, HOUR, hourIn, isAllDay, keyOf, movableIn, msOf, onDay, sameDay, spanOf, startOfDay, stateOf, step, titleOf, whenOf, withStayTimes, zoneName, type Mode } from './calendar'
 import { useGutterZone } from './zones'
 import { colorOf } from './Calendars'
 import { EventName } from './EventName'
 import { dayDraft, rangeDraft, slotDraft, writableOf, type Pending } from './eventDrafts'
 import type { EventActions } from './Events'
-import { locale, phrase, t } from '../i18n'
+import { locale, t } from '../i18n'
 import { clock } from '../times'
 import { Empty } from '../components/EmptyArt'
 import { Sash } from '../components/Sash'
@@ -19,6 +18,10 @@ import { DayTasks, takesTasks, type TaskActions, type TaskData } from '../tasks/
 import { DayColumn } from './DayColumn'
 import { store, stored } from '../stored'
 import { EventDetail, EventMenu } from './EventDetail'
+import type { Account } from '../../../server/api/accounts.js'
+import type { CalendarInfo, Occurrence } from '../../../server/api/calendar.js'
+import type { Task, TaskMail } from '../../../server/api/tasks.js'
+import { phrase } from '../../../server/text/i18n.ts'
 
 // The grid scrolls to the hour before now, but no later than this hour.
 const OPENS_AT = 8

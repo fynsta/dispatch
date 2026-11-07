@@ -1,13 +1,15 @@
 import { CalendarPlus, Clock, MapPin, Repeat } from 'lucide-react'
 import { useMemo, useState } from 'react'
-import type { Account, CalendarInfo, EventDraft } from '../api'
 import { QuickLine, QuickRead, type Sent } from '../components/QuickLine'
 import { locale, t, tx } from '../i18n'
 import { shown } from '../keys'
 import { parseEvent, type EventLine } from '../times'
-import { dayKey, msOf, repeatText, whenOf } from './calendar'
+import { msOf, repeatText, whenOf } from './calendar'
 import { colorOf } from './Calendars'
 import { defaultCalendar } from './eventDrafts'
+import type { Account } from '../../../server/api/accounts.js'
+import type { CalendarInfo, EventDraft } from '../../../server/api/calendar.js'
+import { dayKey } from '../../../server/tasks/due.ts'
 
 /** Converts a parsed line to a draft: one hour (or all day) from its start, plus its repeat rule. */
 function draftOf(line: EventLine): Partial<EventDraft> {

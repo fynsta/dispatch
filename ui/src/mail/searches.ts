@@ -1,8 +1,11 @@
 import { suggest } from '../compose/AddressInput'
-import { has } from '../../../server/fold.ts'
-import { CONTACTS, FEEDS, type Contact, type FilterWhen, type SavedSearch } from '../api'
-import { phrase } from '../i18n'
+import { has } from '../../../server/text/fold.ts'
+import { CONTACTS, FEEDS } from '../api'
 import type { View } from './Sidebar'
+import type { Contact } from '../../../server/api/people.js'
+import type { FilterWhen } from '../../../server/api/mail.js'
+import type { SavedSearch } from '../../../server/api/settings.js'
+import { phrase } from '../../../server/text/i18n.ts'
 
 /** The view a saved search runs in: the one it was saved in. */
 export const viewOf = (s: SavedSearch): View => ({ account: s.account, folder: s.folder, role: s.role })

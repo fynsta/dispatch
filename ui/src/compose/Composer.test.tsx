@@ -4,11 +4,12 @@ import type { ComponentProps } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { recipientsIn } from '../../../test/recipients'
 import { account, FakeServer, Refusal } from '../../../test/fake-backend'
-import type { Draft, Attachment, Message } from '../api'
 import { Composer } from './Composer'
 import { signatureBlock, replyDraft } from './drafts'
 import type { RichText } from './Editor'
 import { parse } from '../times'
+import type { Draft, Attachment } from '../../../server/api/compose.js'
+import type { Message } from '../../../server/api/mail.js'
 
 const me = account('a1', 'me@example.com', 'Me')
 const work = account('a2', 'me@work.org', 'Me at work')

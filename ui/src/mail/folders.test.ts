@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest'
-import type { Folder } from '../api'
 import { folderName, inOrder, mayIn, moved, sidebarFolders, unfoldedFolders } from './folders'
 import { setLanguage } from '../i18n'
+import type { Folder } from '../../../server/api/mail.js'
 
 const folder = (path: string, role: string | null = null, parent: string | null = null): Folder => ({ path, name: path.split(/[/.]/).at(-1)!, role, parent })
 const listed = (list: Folder[], order?: string[]) => sidebarFolders(list, order).map(({ folder, depth }) => `${'  '.repeat(depth)}${folderName(folder)}`)

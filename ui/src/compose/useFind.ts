@@ -1,10 +1,10 @@
 import type * as React from 'react'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
-import type { Draft } from '../api'
 import { composingKey } from '../keys'
 import type { RichText } from './Editor'
 import { matchesIn, nearest, replaceOne } from './find'
 import { textOf } from './rich'
+import type { Draft } from '../../../server/api/compose.js'
 
 /** Find and replace in the text: ⌘F finds, ⌥⌘F also replaces. The query is kept when the bar is reopened. */
 export function useFind(scope: UseFindScope) {

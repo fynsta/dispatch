@@ -9,7 +9,8 @@ const mail = vi.hoisted(() => ({
   move: vi.fn(async () => null),
   arrivedSince: vi.fn(),
 }))
-vi.mock('./mail.ts', () => mail)
+vi.mock('./changes.ts', async (original) => ({ ...(await original()), ...mail }))
+vi.mock('./finding.ts', async (original) => ({ ...(await original()), ...mail }))
 
 const { apply, matches, ran, sweep } = await import('./rules.ts')
 

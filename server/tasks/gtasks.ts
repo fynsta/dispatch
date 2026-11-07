@@ -1,9 +1,9 @@
 import { askGoogle, gmail, googlePages, needsAccess } from '../accounts/apis.ts'
 import type { Call } from '../accounts/apis.ts'
 import { GOOGLE_TASKS_SCOPE, hasScope } from '../accounts/oauth.ts'
-import { phrase } from '../words.ts'
 import type { Account, Changes, FoundList, FoundTask, SourceFields, SourceTask } from './sources.ts'
 import type { ListRow } from './db.ts'
+import { phrase } from '../text/i18n.ts'
 
 /*
  * Google accounts' tasks through the Google Tasks API, using the account's sign-in token once it grants

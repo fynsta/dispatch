@@ -1,11 +1,13 @@
 import { BookUser, Building2, CircleAlert, Plus, RotateCw, Trash2 } from 'lucide-react'
 import { useEffect, useState, type FormEvent } from 'react'
 import { AllowAccess } from '../settings/Access'
-import { accountName, call, type Account, type AccountContacts, type AddressBook, type NewAddressBook } from '../api'
+import { accountName, call } from '../api'
 import { Connection, Offer } from '../settings/Connections'
 import { t, tn } from '../i18n'
 import { shortDate } from '../mail/MessageList'
 import { AccountBadge } from '../mail/Sidebar'
+import type { Account } from '../../../server/api/accounts.js'
+import type { AccountContacts, AddressBook, NewAddressBook } from '../../../server/api/people.js'
 
 type Adding = Required<Omit<NewAddressBook, 'account'>> & { account?: string }
 

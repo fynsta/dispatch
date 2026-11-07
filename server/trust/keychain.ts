@@ -1,5 +1,5 @@
-import { helper } from '../helper.ts'
-import { t } from '../words.ts'
+import { helper } from '../system/helper.ts'
+import { t } from '../text/words.ts'
 
 /*
  * S/MIME identities in the macOS Keychain (where Apple Mail keeps them), accessed through the Security framework by

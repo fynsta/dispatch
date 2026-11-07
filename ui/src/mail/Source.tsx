@@ -1,9 +1,9 @@
 import { Copy } from 'lucide-react'
 import { useState } from 'react'
-import { type Summary } from '../api'
 import { useCalled } from '../useCalled'
 import { Dialog } from '../components/Dialog'
 import { t } from '../i18n'
+import type { Summary } from '../../../server/api/mail.js'
 
 // Characters shown on screen; longer sources are truncated there, but Copy copies everything.
 const SHOWN = 500_000

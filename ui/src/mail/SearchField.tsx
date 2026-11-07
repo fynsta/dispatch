@@ -1,10 +1,13 @@
 import { BookmarkPlus, Clock, Columns2, CornerDownRight, Search, X } from 'lucide-react'
 import { Fragment, useEffect, useId, useRef, useState } from 'react'
-import { call, type Contact, type SavedSearch } from '../api'
-import { phrase, t } from '../i18n'
+import { call } from '../api'
+import { t } from '../i18n'
 import { composingKey, titled } from '../keys'
 import { useListKeys } from '../listKeys'
 import { completions, recentOf, suggested, wantsPeople, type Completion } from './searches'
+import type { Contact } from '../../../server/api/people.js'
+import type { SavedSearch } from '../../../server/api/settings.js'
+import { phrase } from '../../../server/text/i18n.ts'
 
 type Props = {
   text: string

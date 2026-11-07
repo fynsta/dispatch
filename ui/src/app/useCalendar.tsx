@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { call, type CalendarInfo, type Invite, type Message } from '../api'
+import { call } from '../api'
 import { startOfDay, type Mode } from '../calendar/calendar'
 import type { CalendarHandle } from '../calendar/CalendarView'
 import { useEventActions } from '../calendar/Events'
@@ -10,6 +10,8 @@ import { useData } from './data'
 import { useList } from './listing'
 import { useScreen } from './screen'
 import { useView } from './view'
+import type { CalendarInfo, Invite } from '../../../server/api/calendar.js'
+import type { Message } from '../../../server/api/mail.js'
 
 /**
  * Calendar state: the calendar shown in place of the list, the calendars (reloaded, with `calendarVersion` bumped, when

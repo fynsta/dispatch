@@ -72,7 +72,7 @@ export type Settings = {
   badge?: 'count' | 'dot' | 'none'
   /** Whether to show the unread count in the menu bar (the tray off the Mac), with the newest unread mail a click away. Off unless set. */
   menuBar?: boolean
-  /** Settings → Notifications (server/notifications.ts). */
+  /** Settings → Notifications (server/system/notifications.ts). */
   notifications?: Notifications
   /** Whether the composer underlines misspelled words, with suggestions on right-click (Settings → Writing). On unless turned off. */
   spellcheck?: boolean

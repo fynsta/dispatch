@@ -1,7 +1,9 @@
-import { escapeHtml as escape } from '../../../server/mail/markdown.ts'
-import { FEEDS, formatPerson, type Message, type Person, type Summary } from '../api'
+
+import { FEEDS, formatPerson } from '../api'
 import { language, locale, t, tn } from '../i18n'
 import { trackersIn, withoutTrackers } from './images'
+import { escapeHtml as escape } from '../../../server/text/escape.ts'
+import type { Message, Person, Summary } from '../../../server/api/mail.js'
 
 /** A message to print; `images` is whether its remote images show in the reader, in which case they print too. */
 export type Printed = { summary: Summary; message: Message; images: boolean }

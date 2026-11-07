@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { htmlToMarkdown, htmlToText, inline, isFormatted, markdownToHtml, messageHtml, plainOf, quoteOf } from './format.ts'
+import { htmlToMarkdown, htmlToText } from './html.ts'
+import { quoteOf } from '../mail/drafts.ts'
+import { inline, isFormatted, markdownToHtml, messageHtml, plainOf } from '../mail/markdown.ts'
 
 describe('inline', () => {
   it('writes bold, italic, struck-out text and code', () => {

@@ -1,5 +1,5 @@
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { expect, it } from 'vitest'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { expect } from 'vitest'
 import { account, day, FakeServer, mail } from './fake-backend'
 import { App } from '../ui/src/App'
 import type { RichText } from '../ui/src/compose/Editor'
@@ -87,7 +87,6 @@ export const focusedAsShown = (find: () => Element | null) =>
 export const paletteItems = () => [...document.querySelectorAll('.palette-item > span:first-child')].map((s) => s.textContent)
 export const field = (name: string) =>
   [...document.querySelectorAll('.composer .field')].find((f) => f.querySelector('span')?.textContent === name)?.querySelector('input, select') as HTMLInputElement | undefined
-export { recipientsIn } from './recipients'
 export const body = () => screen.getByPlaceholderText(/Write your message/) as RichText
 export const chips = () => [...document.querySelectorAll<HTMLElement>('.composer .file-card-wrap')]
 /** The names of the composer's files, as their cards show them. */

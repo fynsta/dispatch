@@ -1,8 +1,8 @@
 import { Mail } from 'lucide-react'
-import type { TaskMail } from '../api'
 import { locale, t } from '../i18n'
 import { titled } from '../keys'
 import { Avatar } from './Avatar'
+import type { TaskMail } from '../../../server/api/tasks.js'
 
 /** Card for the message a task or event came from; opens it. */
 export function MailCard({ mail, keys, onOpen }: { mail: TaskMail; keys?: string; onOpen: (mail: TaskMail) => void }) {

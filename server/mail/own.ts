@@ -1,4 +1,4 @@
-import { documentOf, htmlToText } from './format.ts'
+import { documentOf, htmlToText } from '../text/html.ts'
 import { forwardSubject, quotedStart, trimQuoteDocument } from './quoting.ts'
 
 /* A message's own text: what it adds, without the earlier messages it quotes. */

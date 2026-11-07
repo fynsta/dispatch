@@ -1,6 +1,8 @@
-import type { CalendarInfo, EventDraft } from '../api'
+
 import { store, stored } from '../stored'
-import { addDays, dayKey, startOfDay } from './calendar'
+import { addDays, startOfDay } from './calendar'
+import type { CalendarInfo, EventDraft } from '../../../server/api/calendar.js'
+import { dayKey } from '../../../server/tasks/due.ts'
 
 /** Time drawn for a new event while it is being created; `made` is set once saved, until the calendar shows it. */
 export type Pending = { start: string; end: string; made: boolean }

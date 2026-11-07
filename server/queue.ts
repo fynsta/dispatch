@@ -10,9 +10,10 @@
 import { randomUUID } from 'node:crypto'
 import type { DatabaseSync } from 'node:sqlite'
 import * as log from './log.ts'
-import { passing, unreachable } from './reach.ts'
+import { passing, unreachable } from './net/reach.ts'
 import * as scheduler from './scheduler.ts'
-import { phrase, t } from './words.ts'
+import { t } from './text/words.ts'
+import { phrase } from './text/i18n.ts'
 
 /** Attempts in total before an action the server keeps failing "just now" counts as refused. */
 export const TRIES = 10

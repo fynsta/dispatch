@@ -1,7 +1,9 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { raw, seeder, serversReady, testAccount } from '../../test/mail-servers.ts'
-import * as mail from '../mail/mail.ts'
 import { hintsOf } from './phishing.ts'
+import * as connections from '../mail/connections.ts'
+import * as changes from '../mail/changes.ts'
+import * as messages from '../mail/messages.ts'
 
 let account
 let client
@@ -13,7 +15,7 @@ beforeAll(async () => {
 })
 
 afterAll(async () => {
-  await mail.forget(account.id)
+  await connections.forget(account.id)
   await client.logout()
 })
 
@@ -21,8 +23,8 @@ afterAll(async () => {
 async function delivered(message, context = {}) {
   const { uid } = await client.append('INBOX', message)
   // Dispatch's connection may have the inbox open already, and sees the new message once it asks.
-  await mail.refresh(account, 'INBOX')
-  return hintsOf(await mail.message(account, 'INBOX', uid, { peek: true }), { account, ...context })
+  await changes.refresh(account, 'INBOX')
+  return hintsOf(await messages.message(account, 'INBOX', uid, { peek: true }), { account, ...context })
 }
 
 describe('phishing hints, read from Dovecot', () => {

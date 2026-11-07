@@ -1,8 +1,11 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { delivered, MAILPIT, serversReady, testAccount } from '../../test/mail-servers.ts'
-import { quoteOf } from './format.ts'
-import * as mail from './mail.ts'
+import { quoteOf } from './drafts.ts'
 import * as smtp from './send.ts'
+import * as connections from './connections.ts'
+import * as finding from './finding.ts'
+import * as mailMessages from './messages.ts'
+import * as drafts from './drafts.ts'
 
 let account
 
@@ -11,7 +14,7 @@ beforeAll(async () => {
   account = testAccount()
 })
 
-afterAll(() => mail.forget(account.id))
+afterAll(() => connections.forget(account.id))
 
 const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64')
 const quote = '<p>Anna wrote:</p><blockquote type="cite"><p>Lunch at <b>noon</b>, <i>not</i> one?</p></blockquote>'
@@ -40,15 +43,15 @@ describe('formatted mail against Dovecot and Mailpit', () => {
     expect(message.Attachments).toEqual([])
 
     // The copy in Sent shows the same, with the image in place.
-    const [sent] = (await mail.page(account, 'Sent')).messages
-    const parsed = await mail.message(account, 'Sent', sent.uid)
+    const [sent] = (await finding.page(account, 'Sent')).messages
+    const parsed = await mailMessages.message(account, 'Sent', sent.uid)
     expect(parsed.html).toContain('<strong>noon</strong>')
     expect(parsed.html).toContain(`src="data:image/png;base64,${png.toString('base64')}"`)
   })
 
   it('keeps a draft as Markdown, with its image and the original it quotes', async () => {
-    const { uid } = await mail.saveDraft(account, await smtp.compose(account, draft('Draft'), { forDrafts: true }))
-    const parsed = await mail.message(account, 'Drafts', uid)
+    const { uid } = await drafts.saveDraft(account, await smtp.compose(account, draft('Draft'), { forDrafts: true }))
+    const parsed = await mailMessages.message(account, 'Drafts', uid)
     expect(parsed.text.trim()).toBe(draft('Draft').text)
     expect(quoteOf(parsed.html)).toBe(quote)
     expect(parsed.attachments.map((a) => [a.cid, a.related])).toEqual([['table@dispatch', true]])

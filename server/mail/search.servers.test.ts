@@ -1,13 +1,14 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { raw, seeder, serversReady, testAccount } from '../../test/mail-servers.ts'
-import * as mail from './mail.ts'
+import * as finding from './finding.ts'
+import * as connections from './connections.ts'
 
 let account
 let client
 
 const put = async (folder, message, flags = ['\\Seen']) => (await client.append(folder, raw({ to: account.email, ...message }), flags, message.date)).uid
 const subjects = (messages) => messages.map((m) => m.subject).sort()
-const search = (query, path = 'INBOX') => mail.search(account, path, query).then(subjects)
+const search = (query, path = 'INBOX') => finding.search(account, path, query).then(subjects)
 
 beforeAll(async () => {
   await serversReady()
@@ -46,7 +47,7 @@ beforeAll(async () => {
 })
 
 afterAll(async () => {
-  await mail.forget(account.id)
+  await connections.forget(account.id)
   await client.logout()
 })
 
@@ -98,7 +99,7 @@ describe('search against Dovecot', () => {
     const pages = []
     let at = null
     do {
-      const page = await mail.searchPage(account, 'INBOX', 'pager', at, [], 2)
+      const page = await finding.searchPage(account, 'INBOX', 'pager', at, [], 2)
       pages.push(page.messages.map((m) => m.subject.slice(6)))
       at = page.next
     } while (at && pages.length < 10)

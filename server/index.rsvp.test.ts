@@ -3,6 +3,8 @@
 import { mail, smtp, api, account, settled } from '../test/backend.ts'
 import { describe, expect, it } from 'vitest'
 import * as calendars from './calendar/calendars.ts'
+import * as sources from './calendar/sources.ts'
+import * as writing from './calendar/writing.ts'
 
 const lunch = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'METHOD:REQUEST', 'BEGIN:VEVENT', 'UID:lunch', 'DTSTART:20991001T120000Z', 'DTEND:20991001T130000Z', 'SUMMARY:Lunch', 'ORGANIZER:mailto:anna@example.com', 'ATTENDEE;PARTSTAT=NEEDS-ACTION:mailto:one@example.com', 'END:VEVENT', 'END:VCALENDAR'].join('\r\n')
 
@@ -30,7 +32,7 @@ describe('answering an invitation by mail', () => {
     const stamp = (date) => date.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '')
     const weekly = lunch.replace('METHOD:REQUEST\r\n', '').replace('DTSTART:20991001T120000Z\r\nDTEND:20991001T130000Z', `DTSTART:${stamp(at(1))}\r\nDTEND:${stamp(at(1.04))}\r\nRRULE:FREQ=WEEKLY;COUNT=4`)
     const answered = []
-    calendars.addSource('home', (a) => a?.email === 'one@example.com', {
+    sources.addSource('home', (a) => a?.email === 'one@example.com', {
       calendars: async () => [{ remote: '/home/', name: 'Home', writable: true }],
       changes: async () => ({ cursor: null, all: [{ href: '/home/lunch.ics', ics: weekly }] }),
       create: async () => ({}),
@@ -44,7 +46,7 @@ describe('answering an invitation by mail', () => {
     await api('rsvp', { accountId: one.id, folder: 'INBOX', uid: 2, answer: 'declined' })
     mail.message.mockResolvedValue({ subject: 'Lunch', messageId: '<1@x>', attachments: [{ contentType: 'text/calendar', content: Buffer.from(weekly.replace('BEGIN:VEVENT', 'METHOD:REQUEST\r\nBEGIN:VEVENT')) }] })
     await api('rsvp', { accountId: one.id, folder: 'INBOX', uid: 1, answer: 'accepted' })
-    await calendars.settled()
+    await writing.settled()
     expect(answered).toEqual([
       [at(8).toISOString(), 'declined', 'one'],
       [at(1).toISOString(), 'accepted', 'all'],
@@ -61,7 +63,7 @@ describe('deleting a meeting called off', () => {
     .replace(/20991001/g, day)
   async function withCancelled() {
     const one = account('one@example.com')
-    calendars.addSource('home', (a) => a?.email === 'one@example.com', {
+    sources.addSource('home', (a) => a?.email === 'one@example.com', {
       calendars: async () => [{ remote: '/home/', name: 'Home', writable: true }],
       changes: async () => ({ cursor: null, all: [{ href: '/home/lunch.ics', ics: called.replace('METHOD:CANCEL\r\n', '') }] }),
       create: async () => ({}),
@@ -73,7 +75,7 @@ describe('deleting a meeting called off', () => {
     mail.folderFor.mockImplementation(async (account, role) => ({ archive: 'Archive', trash: 'Trash' })[role] ?? null)
     mail.search.mockResolvedValue([{ folder: 'INBOX', uid: 3, messageId: '<3@x>', subject: 'Cancelled: Lunch', from: { address: 'anna@example.com' }, date: '2099-09-30T10:00:00Z' }])
     mail.message.mockResolvedValue({ subject: 'Cancelled: Lunch', messageId: '<3@x>', from: { value: [{ address: 'anna@example.com', name: 'Anna' }] }, headers: new Map(), attachments: [{ contentType: 'text/calendar', content: Buffer.from(called) }] })
-    return { one, id: calendars.occurrenceOf(calendars.writable()[0].id, 'lunch').id }
+    return { one, id: calendars.occurrenceOf(writing.writable()[0].id, 'lunch').id }
   }
 
   it('marks the mail that called it off done, when deleted in the calendar', async () => {

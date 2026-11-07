@@ -1,6 +1,7 @@
-import type { Invite } from '../api'
+
 import { locale, t } from '../i18n'
 import { clock } from '../times'
+import type { Invite } from '../../../server/api/calendar.js'
 
 const day = (date: Date) => date.toLocaleDateString(locale(), { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })
 /** Local midnight of a YYYY-MM-DD day. */

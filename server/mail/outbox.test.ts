@@ -36,17 +36,23 @@ const { mail, mailbox } = vi.hoisted(() => ({
   },
   mailbox: { setFolderColor: vi.fn() },
 }))
-// What says where folders go, and keeps their list, is mail.ts's own; what asks the server is not.
-vi.mock('./mail.ts', async (original) => ({ ...(await original()), ...mail }))
+// What says where folders go, and keeps their list, is the modules' own; what asks the server is not.
+vi.mock('./folders.ts', async (original) => ({ ...(await original()), ...mail }))
+vi.mock('./changes.ts', async (original) => ({ ...(await original()), ...mail }))
+vi.mock('./drafts.ts', async (original) => ({ ...(await original()), ...mail }))
+vi.mock('./finding.ts', async (original) => ({ ...(await original()), ...mail }))
+vi.mock('./messages.ts', async (original) => ({ ...(await original()), ...mail }))
+vi.mock('./connections.ts', async (original) => ({ ...(await original()), ...mail }))
+vi.mock('./imap.ts', async (original) => ({ ...(await original()), ...mail }))
 vi.mock('./mailbox.ts', async (original) => ({ ...(await original()), ...mailbox }))
 const junkReport = vi.hoisted(() => ({ reportMoved: vi.fn() }))
 vi.mock('./junkreport.ts', () => junkReport)
-
-import { keepFolders, keptFolders } from './mail.ts'
 import * as mute from './mute.ts'
 import * as outbox from './outbox.ts'
-import * as reach from '../reach.ts'
+import * as reach from '../net/reach.ts'
 import * as schedule from './schedule.ts'
+import { keepFolders, keptFolders } from './folders.ts'
+import * as cachePages from './cachePages.ts'
 
 let account
 let events
@@ -71,7 +77,7 @@ const record = (uid, subject, rest = {}) => ({
   snippet: '',
   ...rest,
 })
-const inFolder = (path) => cache.page(account.id, path, 0, 50).map((m) => ({ uid: m.uid, subject: m.subject, seen: m.seen }))
+const inFolder = (path) => cachePages.page(account.id, path, 0, 50).map((m) => ({ uid: m.uid, subject: m.subject, seen: m.seen }))
 const notices = () => events.filter((e) => e.type === 'notice').map((e) => e.text)
 const moved = (was, uid) => ({ accountId: account.id, from: 'Archive', to: 'INBOX', messages: [{ was, uid, messageId: `<m${was}@example.com>` }] })
 
@@ -329,7 +335,7 @@ describe('while it cannot be reached', () => {
     cache.put(gmail.id, 'All Mail', [record(500, 'Lunch on Friday', { messageId: '<m1@example.com>' })])
     mail.folderFor.mockImplementation(async (a, role) => (role === 'all' ? 'All Mail' : null))
     const undo = await outbox.move(gmail, 'Work', [{ uid: 9, messageId: '<m1@example.com>' }], { role: 'archive' })
-    const inGmail = (path) => cache.page(gmail.id, path, 0, 50).map((m) => m.uid)
+    const inGmail = (path) => cachePages.page(gmail.id, path, 0, 50).map((m) => m.uid)
     expect([inGmail('INBOX'), inGmail('Work'), inGmail('All Mail')]).toEqual([[], [9], [500]])
     expect(undo).toMatchObject({ from: 'All Mail', to: 'INBOX', messages: [{ was: 1, uid: 500 }] })
     expect(outbox.list().waiting.at(-1)).toMatchObject({ accountId: gmail.id, what: 'Archive “Lunch on Friday”' })
@@ -411,10 +417,10 @@ describe('while it cannot be reached', () => {
     cache.put(account.id, 'INBOX', [record(3, 'Flights', { threadId: 't3', labels: ['Work'] })])
     await goOffline()
     await outbox.label(account, [{ threadId: 't3', ids: [] }], { add: ['Travel'], remove: ['Work'] }, ['Flights'])
-    expect(cache.page(account.id, 'INBOX', 0, 50).find((m) => m.uid === 3).labels).toEqual(['Travel'])
+    expect(cachePages.page(account.id, 'INBOX', 0, 50).find((m) => m.uid === 3).labels).toEqual(['Travel'])
     expect(outbox.list().waiting.at(-1).what).toBe('Label “Flights” Travel; Take Work off “Flights”')
     outbox.cancel(outbox.list().waiting.at(-1).id)
-    expect(cache.page(account.id, 'INBOX', 0, 50).find((m) => m.uid === 3).labels).toEqual(['Work'])
+    expect(cachePages.page(account.id, 'INBOX', 0, 50).find((m) => m.uid === 3).labels).toEqual(['Work'])
   })
 
   it('calls off a flag by setting it back', async () => {

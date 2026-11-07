@@ -1,11 +1,12 @@
 import { ChevronLeft, ChevronRight, Download } from 'lucide-react'
 import { useEffect, useState, type KeyboardEvent } from 'react'
-import { attachmentUrl, type Message, type Summary } from '../api'
+import { attachmentUrl } from '../api'
 import { Dialog } from '../components/Dialog'
 import { FileName } from '../components/FileCard'
 import { lookOf } from '../../../server/mail/filekinds.ts'
 import { t } from '../i18n'
 import { titled } from '../keys'
+import type { Message, Summary } from '../../../server/api/mail.js'
 
 type File = Message['attachments'][number]
 

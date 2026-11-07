@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { setLanguage } from '../i18n'
-import { clockIn, daysOf, dayKey, endOf, firstDayOfWeek, instantIn, isAllDay, keyOf, layoutDay, movableIn, onDay, repeatChoices, repeatText, sameRule, step, titleOf, wallOf, whenOf, withoutEnd, withStayTimes, type Occurrence } from './calendar'
+import { clockIn, daysOf, endOf, firstDayOfWeek, instantIn, isAllDay, keyOf, layoutDay, movableIn, onDay, repeatChoices, repeatText, sameRule, step, titleOf, wallOf, whenOf, withoutEnd, withStayTimes } from './calendar'
+import { dayKey } from '../../../server/tasks/due.ts'
+import type { Occurrence } from '../../../server/api/calendar.js'
 
 // The tests keep this Mac in Berlin.
 const at = (local: string) => new Date(local).toISOString()

@@ -3,8 +3,9 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import * as cache from '../mail/cache.ts'
-import { matchesEvent, scope } from '../mail/query.ts'
+import { matchesEvent, scope } from '../query.ts'
 import { tidied, understood } from './said.ts'
+import * as cachePages from '../mail/cachePages.ts'
 
 // A Wednesday at noon in Berlin, where the tests keep this Mac: this week began on Monday the 19th.
 const NOW = new Date('2026-10-21T10:00:00Z')
@@ -335,8 +336,7 @@ describe('what a phrase finds', () => {
   const mailFound = (said) => {
     const { places, text } = scope(read(said))
     const folders = places ? places.map((p) => ({ path: p === 'sent' ? 'Sent' : 'INBOX' })) : [{ path: 'INBOX' }, { path: 'Sent' }]
-    return cache
-      .search('a', folders, text, NOW)
+    return cachePages.search('a', folders, text, NOW)
       .map((m) => m.subject)
       .sort()
   }

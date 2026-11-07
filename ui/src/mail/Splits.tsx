@@ -1,14 +1,15 @@
 import { Check, Inbox, Pencil, Plus, Search, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import type { SavedSearch } from '../api'
 import { useCalled } from '../useCalled'
 import { Dialog } from '../components/Dialog'
-import { phrase, t, tn } from '../i18n'
+import { t, tn } from '../i18n'
 import { shown, titled } from '../keys'
 import { system } from '../platform'
 import { Hint, Switch } from '../components/Controls'
 import type { View } from './Sidebar'
 import { threadsOf, type Thread } from './threads'
+import type { SavedSearch } from '../../../server/api/settings.js'
+import { phrase } from '../../../server/text/i18n.ts'
 
 // Hints for whether a split's new mail counts in each system's unread indicator (named as in Settings → Notifications).
 const COUNTED = {

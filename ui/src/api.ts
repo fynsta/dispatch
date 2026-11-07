@@ -1,83 +1,10 @@
-import { phrase } from './i18n'
+
 
 import type { Account } from '../../server/api/accounts.js'
 import type { StreamPart } from '../../server/api/ai.js'
 import type { Person, Summary } from '../../server/api/mail.js'
 import type { All, Answer, Args, At, Body, Lines, Params, Streams } from '../../server/api/routes.js'
-
-// Re-exports the route types from server/api/ for the window's code.
-export type { Updates } from '../../server/events.js'
-export type { Answer } from '../../server/api/routes.js'
-export type { Account, Certificate, Discovery, Identity, KeychainIdentity, NewAccount, Permission, PgpKey, Server } from '../../server/api/accounts.js'
-export type {
-  AiCatalog,
-  AiChanges,
-  AiProvider,
-  AiState,
-  AskRequest,
-  Found,
-  StreamPart,
-  SummaryRequest,
-  TaskSuggestion,
-  TranslateRequest,
-  WriteRequest,
-} from '../../server/api/ai.js'
-export type { Booking, CalendarEvent, CalendarInfo, EventDraft, EventFile, EventKind, FreeBusy, Invite, Occurrence, Rsvp, Span, Which } from '../../server/api/calendar.js'
-export type { Attachment, ClosedLink, Draft, KeptDraft, Outbox, Saved, Sent, Template, TemplateInfo } from '../../server/api/compose.js'
-export type { Desktop, ShortcutsMessage, Unread } from '../../server/api/desktop.js'
-export type { Feed, Imported, Offered } from '../../server/api/feeds.js'
-export type { Reminder, Scheduled } from '../../server/api/later.js'
-export type { BookingChanges, BookingLink, BookingSettings, BookingState, FreeTimes, ServerState } from '../../server/api/link.js'
-export type {
-  Appointment,
-  Audience,
-  AutoReply,
-  AutoReplyState,
-  Booked,
-  BookedEvent,
-  Bounce,
-  Cursor,
-  DraftReply,
-  Filter,
-  Filters,
-  Flight,
-  FilterThen,
-  FilterWhen,
-  Folder,
-  FolderSize,
-  Hotel,
-  Keeper,
-  ListOrder,
-  MailingList,
-  Message,
-  Moved,
-  Muted,
-  Page,
-  Person,
-  Receipt,
-  Restaurant,
-  Summary,
-  Ticket,
-  Train,
-} from '../../server/api/mail.js'
-export type { AccountContacts, AddressBook, Contact, ContactGroup, Correspondent, DirectoryPerson, DuplicateGroup, GroupAddress, GroupPlace, NewAddressBook, PersonFile, PersonInfo, Whereabouts } from '../../server/api/people.js'
-export type { Appearance, FeedClick, Notifications, SavedSearch, Settings, SettingsImported, Sizes, Snippet } from '../../server/api/settings.js'
-export type { GoneTask, ListFields, Task, TaskFields, TaskFile, TaskList, TaskMail } from '../../server/api/tasks.js'
-export type { LinkSafety, Security } from '../../server/api/trust.js'
-export type {
-  DownloadLine,
-  Heard,
-  ListenLine,
-  ListenRequest,
-  ModelStatus,
-  SpeechProvider,
-  VoiceChanges,
-  VoiceDownload,
-  VoiceEngine,
-  VoiceLanguage,
-  VoiceSession,
-  VoiceState,
-} from '../../server/api/voice.js'
+import { phrase } from '../../server/text/i18n.ts'
 
 /** The account ID that feeds use in views, summaries, and the per-account folder and unread counts. */
 export const FEEDS = 'feeds'

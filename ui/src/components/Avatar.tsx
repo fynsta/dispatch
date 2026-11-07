@@ -1,7 +1,8 @@
 import { useState, type CSSProperties } from 'react'
 import { hueFor, initialsOf } from '../../../server/colors.ts'
-import { displayName, pictureUrl, type Person } from '../api'
+import { displayName, pictureUrl } from '../api'
 import { FeedIcon } from './FeedIcon'
+import type { Person } from '../../../server/api/mail.js'
 
 // Address -> time the server had no picture for it. Most people have none, and every list would ask again.
 const noPicture = new Map<string, number>()

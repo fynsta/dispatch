@@ -1,7 +1,7 @@
 // Colors of accounts, calendars, task lists and people, and people's initials. Shared by the window and the
 // notification icons (desktop/notify.ts). Color names are English, marked with `phrase`.
 
-import { phrase } from './i18n.ts'
+import { phrase } from './text/i18n.ts'
 
 type Colored = { id: string; color?: number | null }
 type Owned = { color?: string | null; source?: string } | undefined

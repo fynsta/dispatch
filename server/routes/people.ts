@@ -2,7 +2,6 @@ import { getAccount, listAccounts, saveAccount } from '../accounts/accounts.ts'
 import * as cache from '../mail/cache.ts'
 import * as addressBooks from '../contacts/addressbooks.ts'
 import { block, unblock } from '../mail/block.ts'
-import * as mail from '../mail/mail.ts'
 import { contactsOf, personOf, suggestionsOf } from '../contacts/person.ts'
 import { whereabouts } from '../contacts/zones.ts'
 import { mark } from '../contacts/no-answer.ts'
@@ -12,10 +11,11 @@ import { editContact, saveContact } from '../contacts/save-contact.ts'
 import { differentPeople, duplicates, mergeContacts, stopSyncing, undoMerge } from '../contacts/merge.ts'
 import { syncLinks } from '../contacts/links.ts'
 import { keepApart, keepCopy } from '../contacts/copies.ts'
-import { t } from '../words.ts'
+import { t } from '../text/words.ts'
 import { perAccount } from '../accounts/peraccount.ts'
 import type { App } from '../api/people.js'
 import type { Context } from './shared.ts'
+import * as correspondents from '../mail/correspondents.ts'
 
 /** Routes for people: contacts, pictures, the person panel, groups, blocking, address books and directories. */
 export function peopleRoutes(app: App, { broadcast }: Context) {
@@ -26,7 +26,7 @@ export function peopleRoutes(app: App, { broadcast }: Context) {
     const own = new Set(accounts.map((account) => account.email))
     const copied = accounts.filter((account) => cache.folder(account.id, 'INBOX')?.complete)
     const people = new Map()
-    const fetched = await perAccount('contacts', accounts.filter((account) => !copied.includes(account)), async (account) => ({ people: await mail.contacts(account) }))
+    const fetched = await perAccount('contacts', accounts.filter((account) => !copied.includes(account)), async (account) => ({ people: await correspondents.contacts(account) }))
     for (const result of [...(copied.length ? [{ people: await suggestionsOf(copied) }] : []), ...fetched]) {
       for (const person of result.people ?? []) {
         if (own.has(person.address)) continue

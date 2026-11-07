@@ -1,10 +1,12 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { FakeServer } from '../../../test/fake-backend'
-import type { Person, Settings, Whereabouts } from '../api'
 import { Hours } from './CalendarView'
 import { useGuestClocks } from './GuestClocks'
 import { ZonesProvider } from './zones'
+import type { Person } from '../../../server/api/mail.js'
+import type { Settings } from '../../../server/api/settings.js'
+import type { Whereabouts } from '../../../server/api/people.js'
 
 // The guests' chips, as the editor's field shows them.
 function Chips({ guests, at, zone }: { guests: (Person & { address: string })[]; at: Date; zone: string }) {

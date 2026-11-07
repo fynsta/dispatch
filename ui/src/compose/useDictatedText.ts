@@ -1,12 +1,13 @@
 import type * as React from 'react'
 import { useEffect, useRef, useState } from 'react'
-import type { Draft, VoiceState } from '../api'
 import { useDictation } from '../voice/Dictation'
 import { commandEdit, fitted, languageOf, type Command } from '../voice/spoken'
-import { addressIn } from '../../../server/mail/addresses.ts'
+import { addressIn } from '../../../server/text/addresses.ts'
 import type { RichText } from './Editor'
 import type { Edit } from './rich'
 import type { Writing } from './useWriteWithAi'
+import type { Draft } from '../../../server/api/compose.js'
+import type { VoiceState } from '../../../server/api/voice.js'
 
 type Scope = {
   voice?: VoiceState

@@ -3,7 +3,7 @@ import type { Account } from '../accounts/accounts.ts'
 import * as addressBooks from './addressbooks.ts'
 import { doer, say, told, wait } from './writing.ts'
 import * as log from '../log.ts'
-import { isAddress } from '../mail/addresses.ts'
+import { isAddress } from '../text/addresses.ts'
 import { forget, labelDeleted, recordAt, savedContacts } from './pictures.ts'
 import { applied, contentOf, editsOf, fingerprint } from './duplicates.ts'
 import type { Content } from './duplicates.ts'
@@ -15,7 +15,8 @@ import type { AddressLabels } from './address-labels.ts'
 import { cleanDetails, detailsRefusal } from './details.ts'
 import type { ContactDetails } from './details.ts'
 import type { Picture } from './vcard.ts'
-import { phrase, t } from '../words.ts'
+import { t } from '../text/words.ts'
+import { phrase } from '../text/i18n.ts'
 
 // Save to contacts: adds someone you have mail with as a new contact in a Google account's contacts or a Microsoft
 // account's Outlook, so the phone's address book has them too. Writes name, address and, where known, organisation.

@@ -1,7 +1,8 @@
 import { Check, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { call, type Account, type Permission } from '../api'
+import { call } from '../api'
 import { t } from '../i18n'
+import type { Account, Permission } from '../../../server/api/accounts.js'
 
 /*
  * The permissions Google or Microsoft granted an account beyond mail (see server/accounts/oauth.ts), and signing in

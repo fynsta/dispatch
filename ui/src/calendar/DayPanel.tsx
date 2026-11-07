@@ -1,7 +1,6 @@
 import { ChevronLeft, ChevronRight, X } from 'lucide-react'
 import { useLayoutEffect, useMemo, useRef, useState } from 'react'
-import type { Account, CalendarInfo, TaskMail } from '../api'
-import { addDays, HOUR, isAllDay, movableIn, onDay, sameDay, startOfDay, type Occurrence } from './calendar'
+import { addDays, HOUR, isAllDay, movableIn, onDay, sameDay, startOfDay } from './calendar'
 import { colorOf } from './Calendars'
 import { rangeDraft, slotDraft, writableOf, type Pending } from './eventDrafts'
 import type { EventActions } from './Events'
@@ -12,6 +11,9 @@ import { DayTasks } from '../tasks/TasksView'
 import { shown, titled, useKey } from '../keys'
 import { DayColumn } from './DayColumn'
 import { EventDetail } from './EventDetail'
+import type { Account } from '../../../server/api/accounts.js'
+import type { CalendarInfo, Occurrence } from '../../../server/api/calendar.js'
+import type { TaskMail } from '../../../server/api/tasks.js'
 
 /** A day's calendar beside the mail, in place of the person panel: today, or the day of the invitation being read, with its proposed time drawn over existing events. */
 export function DayPanel({

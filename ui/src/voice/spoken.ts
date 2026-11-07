@@ -1,5 +1,5 @@
-import { fold } from '../../../server/fold.ts'
-import type { VoiceLanguage } from '../api'
+import { fold } from '../../../server/text/fold.ts'
+import type { VoiceLanguage } from '../../../server/api/voice.js'
 
 /**
  * Dictation text handling, separate from capturing audio: spoken commands (English and German), language detection,

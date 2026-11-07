@@ -1,21 +1,21 @@
 import { getAccount } from '../accounts/accounts.ts'
 import { imip } from '../calendar/invite.ts'
-import { messageIdFor } from './addresses.ts'
+import { messageIdFor } from '../text/addresses.ts'
 import * as kept from './kept.ts'
 import * as log from '../log.ts'
-import * as mail from './mail.ts'
 import * as outbox from './outbox.ts'
-import * as reach from '../reach.ts'
+import * as reach from '../net/reach.ts'
 import * as schedule from './schedule.ts'
 import * as smtp from './send.ts'
 import { afterSent, failureOf, reason, sentNotice } from './sending.ts'
 import * as sync from './sync.ts'
-import { t } from '../words.ts'
+import { t } from '../text/words.ts'
 import type { Draft, Saved, Sent } from '../api/compose.js'
 import type { CalendarAccount } from '../calendar/caldav.ts'
-import type { Mail } from '../calendar/writing.ts'
 import type { MailAccount } from './imap.ts'
 import type { Refused } from './send.ts'
+import type { Mail } from '../calendar/davWriting.ts'
+import * as drafts from './drafts.ts'
 
 /*
  * Mail on its way out: a draft saved to Drafts, one save after another, and sent now, after which its saved copy goes;
@@ -32,7 +32,7 @@ async function saveToDrafts({ saved, kept: keptAs, ...draft }: Draft): Promise<S
   // Every version carries the same Message-ID, so a save can find copies of earlier versions the server stored unnoticed.
   const messageId = keptAs ? messageIdFor(account.email, `draft.${String(keptAs).replace(/[^\w.-]/g, '')}`) : undefined
   const raw = await smtp.compose(account, { ...draft, ...(messageId && { messageId }) }, { forDrafts: true })
-  const location = await mail.saveDraft(account, raw, saved?.accountId === account.id ? saved : null)
+  const location = await drafts.saveDraft(account, raw, saved?.accountId === account.id ? saved : null)
   if (saved && saved.accountId !== account.id) await outbox.discard(getAccount(saved.accountId), saved).catch(couldNotDiscard(saved))
   // mail.saveDraft already put it in the Drafts copy; the sync brings in its text.
   sync.soon(account, location.folder)

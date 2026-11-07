@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { resetData } from '../../test/platform.ts'
 import * as booking from './booking.ts'
 import { linkPage } from './bookpage.ts'
-import { setLanguage } from '../words.ts'
+import { setLanguage } from '../text/words.ts'
 
 // What DNS answers in `takesMail`'s tests, by type and domain: records, or an error's code.
 const zone = vi.hoisted(() => ({ answers: {} }))

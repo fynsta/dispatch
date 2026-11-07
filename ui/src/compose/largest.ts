@@ -1,6 +1,7 @@
 /** Attachment size limits, so the composer can warn before sending rather than the server after Undo has expired. */
-import { call, type Attachment } from '../api'
+import { call } from '../api'
 import { locale, t } from '../i18n'
+import type { Attachment } from '../../../server/api/compose.js'
 
 const MB = 1_000_000
 

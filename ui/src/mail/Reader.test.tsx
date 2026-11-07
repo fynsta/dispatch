@@ -2,7 +2,6 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import type { ComponentProps } from 'react'
 import { afterEach, describe, expect, it, vi, beforeEach } from 'vitest'
 import { account, day, FakeServer, mail, Refusal } from '../../../test/fake-backend'
-import type { Message, Summary } from '../api'
 import { applyAppearance } from './appearance'
 import { bodyStore, type Bodies } from './bodies'
 import { Reader, SignedMark, type ReaderControl } from './Reader'
@@ -11,6 +10,7 @@ import { threadsOf } from './threads'
 import { backArrows, SecurityNote, frameStyle, hasRemoteContent, keepSizes, opensOutside } from './MessageBody'
 import { linkText } from './links'
 import { keyOf } from '../keys'
+import type { Message, Summary } from '../../../server/api/mail.js'
 
 // The window that opens the UI hands it the server's token, which links to attachments carry.
 vi.hoisted(() => sessionStorage.setItem('token', 'secret'))

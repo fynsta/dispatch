@@ -17,9 +17,12 @@ const { saveAccount } = await import('../accounts/accounts.ts')
 const { saveCalendarChoices } = await import('./choices.ts')
 const { updateSettings } = await import('../settings.ts')
 const calendars = await import('./calendars.ts')
+const copy = await import('./copy.ts')
+const reading = await import('./reading.ts')
+const writing = await import('./writing.ts')
 const gcal = await import('./gcal.ts')
 const freebusy = await import('./freebusy.ts')
-const { unreachable } = await import('../reach.ts')
+const { unreachable } = await import('../net/reach.ts')
 
 // Google Calendar as the tests have it: the calendar list, and each calendar's events, which a sync token lists again
 // from where it was given, each calendar's its own. `changes` are what came since each token; a token in `gone` is one
@@ -111,10 +114,10 @@ beforeEach(() => {
   freeBusy = {}
   oauth.hasScope.mockResolvedValue(true)
   saveCalendarChoices({ subscriptions: [], names: {}, colors: {}, hidden: [] })
-  calendars.open(mkdtempSync(join(tmpdir(), 'dispatch-gcal-')))
+  copy.open(mkdtempSync(join(tmpdir(), 'dispatch-gcal-')))
   saveAccount(account)
 })
-afterEach(() => calendars.close())
+afterEach(() => copy.close())
 
 const summaries = (from = soon - HOUR, to = soon + 30 * 24 * HOUR) => calendars.between(from, to).map((o) => o.summary)
 
@@ -129,7 +132,7 @@ describe('Google calendars', () => {
 
   it('shows every page of events the first time, a repeating one with the occurrences it changes', async () => {
     await calendars.refreshNow()
-    expect(calendars.list().map((c) => [c.name, c.source, c.color])).toEqual([
+    expect(copy.list().map((c) => [c.name, c.source, c.color])).toEqual([
       ['Holidays in Germany', 'g1', '#16a765'],
       ['Mine', 'g1', '#9fe1e7'],
     ])
@@ -143,7 +146,7 @@ describe('Google calendars', () => {
     expect(found.find((o) => o.summary === 'Trip')).toMatchObject({ allDay: true, start: day(soon + 2 * 24 * HOUR) })
     // How the account answered, from its own guest line.
     expect(found[0]).toMatchObject({ answer: 'tentative', repeats: true })
-    expect(calendars.event(found[0].id)).toMatchObject({ meeting: 'https://meet.google.com/abc-defg-hij', organizer: { name: 'Anna', address: 'anna@example.com' } })
+    expect(reading.event(found[0].id)).toMatchObject({ meeting: 'https://meet.google.com/abc-defg-hij', organizer: { name: 'Anna', address: 'anna@example.com' } })
   })
 
   it('keeps a repeating event at its time in its own zone, across a change to winter time', async () => {
@@ -157,7 +160,7 @@ describe('Google calendars', () => {
     const flight = { id: 'tp350', iCalUID: 'tp350@google.com', status: 'confirmed', summary: 'Flight to Lisbon (TP 350)', start: { dateTime: iso(soon), timeZone: 'Europe/Berlin' }, end: { dateTime: iso(soon + 11 * HOUR), timeZone: 'Asia/Tokyo' } }
     events['me@gmail.com'] = [flight, lunch]
     await calendars.refreshNow()
-    const [shown, plain] = calendars.between(soon - HOUR, soon + 12 * HOUR).map((o) => calendars.event(o.id))
+    const [shown, plain] = calendars.between(soon - HOUR, soon + 12 * HOUR).map((o) => reading.event(o.id))
     expect(shown).toMatchObject({ start: iso(soon), end: iso(soon + 11 * HOUR), timeZone: 'Europe/Berlin', endTimeZone: 'Asia/Tokyo' })
     expect(plain).toMatchObject({ start: iso(soon + 3 * HOUR), timeZone: null, endTimeZone: null })
   })
@@ -195,7 +198,7 @@ describe('Google calendars', () => {
     events['me@gmail.com'] = [{ ...lunch, attachments: [{ fileUrl: 'https://drive.google.com/open?id=menu', title: 'Menu; "lunch"', mimeType: 'application/pdf', fileId: 'menu' }] }]
     await calendars.refreshNow()
     const [found] = calendars.between(soon - HOUR, soon + 30 * 24 * HOUR)
-    expect(calendars.event(found.id).files).toEqual([{ name: "Menu; 'lunch'", url: 'https://drive.google.com/open?id=menu', type: 'application/pdf' }])
+    expect(reading.event(found.id).files).toEqual([{ name: "Menu; 'lunch'", url: 'https://drive.google.com/open?id=menu', type: 'application/pdf' }])
   })
 
   it('leaves out the note Google gives other apps in place of what an event Gmail made says', async () => {
@@ -203,7 +206,7 @@ describe('Google calendars', () => {
     events['me@gmail.com'] = [{ ...lunch, id: 'flight', iCalUID: 'flight@google.com', eventType: 'fromGmail', summary: 'Flight to Lisbon', description: note }]
     await calendars.refreshNow()
     const [found] = calendars.between(soon - HOUR, soon + 30 * 24 * HOUR)
-    expect(calendars.event(found.id)).toMatchObject({ summary: 'Flight to Lisbon', location: 'Café Rosa', description: '', fromGmail: true, mine: true })
+    expect(reading.event(found.id)).toMatchObject({ summary: 'Flight to Lisbon', location: 'Café Rosa', description: '', fromGmail: true, mine: true })
   })
 
   it('leaves out the birthdays Google makes of the contacts’, which the Birthdays calendar has', async () => {
@@ -216,8 +219,8 @@ describe('Google calendars', () => {
     events['me@gmail.com'] = [{ ...lunch, id: 'flight', iCalUID: 'flight@google.com', eventType: 'fromGmail', summary: 'Flight to Lisbon', organizer: { email: 'me@gmail.com', self: true } }]
     await calendars.refreshNow()
     const [found] = calendars.between(soon - HOUR, soon + 30 * 24 * HOUR)
-    await expect(calendars.change(found.id, { summary: 'Flight to Porto' })).rejects.toThrow('Gmail made this event, so only its reminders can change. Edit makes it an event of your own.')
-    await expect(calendars.change(found.id, { reminders: [60] })).resolves.toBeTruthy()
+    await expect(writing.change(found.id, { summary: 'Flight to Porto' })).rejects.toThrow('Gmail made this event, so only its reminders can change. Edit makes it an event of your own.')
+    await expect(writing.change(found.id, { reminders: [60] })).resolves.toBeTruthy()
   })
 
   it('starts again from nothing when Google has forgotten its token', async () => {
@@ -253,7 +256,7 @@ describe('Google calendars', () => {
 
   it('finds the times the user and the guests are all free', async () => {
     await calendars.refreshNow()
-    const [mine] = calendars.list()
+    const [mine] = copy.list()
     // Anna is busy in the hour after the standup; the lunch is free time, the standup the user's own.
     freeBusy = { 'anna@example.com': { busy: [{ start: iso(soon + HOUR / 4), end: iso(soon + 1.25 * HOUR) }] } }
     updateSettings({ booking: { settings: { hours: Object.fromEntries([0, 1, 2, 3, 4, 5, 6].map((d) => [d, [['00:00', '24:00']]])) } } })
@@ -269,7 +272,7 @@ describe('Google calendars', () => {
   it('leaves Google accounts whose calendars are not shown alone', async () => {
     saveAccount({ ...account, calendar: null })
     await calendars.refreshNow()
-    expect(calendars.list()).toEqual([])
+    expect(copy.list()).toEqual([])
     expect(asked).toEqual([])
   })
 })
@@ -299,7 +302,7 @@ describe('writing to Google calendars', () => {
     events['me@gmail.com'] = [{ ...lunch, source }]
     await calendars.refreshNow()
     const [found] = calendars.between(soon - HOUR, soon + 30 * 24 * HOUR)
-    expect(calendars.event(found.id).mail).toBe('<znqjix/1@qatar.com>')
+    expect(reading.event(found.id).mail).toBe('<hbrwdk/1@qatar.com>')
   })
 
   it('links an event to Drive’s files alone, as Google keeps them', async () => {
@@ -478,15 +481,15 @@ describe('writing to Google calendars', () => {
     // Google answers with what it kept: the day before at 9:00, not 9:00 on the day, after the day has started.
     events['me@gmail.com'] = events['me@gmail.com'].map((e) => (e.id === 'trip' ? { ...e, reminders: { useDefault: false, overrides: [{ method: 'popup', minutes: 900 }] } } : e))
     changes['sync-1@me@gmail.com'] = events['me@gmail.com'].filter((e) => e.id === 'trip')
-    await calendars.change(shown().id, { reminders: [-540, 900] })
-    await calendars.settled()
+    await writing.change(shown().id, { reminders: [-540, 900] })
+    await writing.settled()
     expect(written.find((w) => w.method === 'PATCH').body.reminders).toEqual({ useDefault: false, overrides: [{ method: 'popup', minutes: 900 }] })
-    expect(calendars.event(shown().id).reminders).toEqual([900, -540])
+    expect(reading.event(shown().id).reminders).toEqual([900, -540])
     const nine = new Date(`${shown().start}T09:00:00`).getTime()
     expect(calendars.due(nine - 1, nine).map((o) => o.summary)).toEqual(['Trip'])
     // Taken away, Dispatch lets go of it too.
-    await calendars.change(shown().id, { reminders: [900] })
-    await calendars.settled()
+    await writing.change(shown().id, { reminders: [900] })
+    await writing.settled()
     expect(calendars.due(nine - 1, nine)).toEqual([])
   })
 
@@ -494,7 +497,7 @@ describe('writing to Google calendars', () => {
     events['me@gmail.com'] = [{ ...lunch, reminders: { useDefault: false, overrides: [{ method: 'popup', minutes: 30 }, { method: 'email', minutes: 60 }] } }, { ...trip, reminders: { useDefault: false } }]
     await calendars.refreshNow()
     const shown = calendars.between(soon - HOUR, soon + 30 * 24 * HOUR)
-    expect(shown.map((o) => [o.summary, calendars.event(o.id).reminders])).toEqual([
+    expect(shown.map((o) => [o.summary, reading.event(o.id).reminders])).toEqual([
       ['Lunch; with Lena, Jonas', [30]],
       ['Trip', []],
     ])

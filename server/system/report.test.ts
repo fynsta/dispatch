@@ -2,12 +2,12 @@ import { mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
-import { platform } from '../test/platform.ts'
+import { platform } from '../../test/platform.ts'
 
 const build = vi.hoisted(() => ({ builtFrom: vi.fn(() => '3d3e8e5') }))
-vi.mock('./build.ts', () => build)
+vi.mock('../build.ts', () => build)
 const log = vi.hoisted(() => ({ logFile: vi.fn(() => null) }))
-vi.mock('./log.ts', () => log)
+vi.mock('../log.ts', () => log)
 
 const { bugReport, REPORTS_TO } = await import('./report.ts')
 platform.version = '1.2.3'

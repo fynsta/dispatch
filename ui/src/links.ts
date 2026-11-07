@@ -1,10 +1,15 @@
-import { CONTACTS, FEEDS, type Account, type EventDraft, type Folder, type Identity } from './api'
-import { addDays, dayKey, startOfDay, type Mode } from './calendar/calendar'
-import { ROLE_NAMES, roleName } from './mail/folders'
+import { CONTACTS, FEEDS } from './api'
+import { addDays, startOfDay, type Mode } from './calendar/calendar'
+import { roleName } from './mail/folders'
 import { t } from './i18n'
 import { parseMailto, type MailLink } from './compose/mailto'
 import { TOGETHER, type View } from './mail/Sidebar'
 import { TASK_MODES, type TaskMode } from './tasks/tasks'
+import type { Account, Identity } from '../../server/api/accounts.js'
+import type { EventDraft } from '../../server/api/calendar.js'
+import type { Folder } from '../../server/api/mail.js'
+import { dayKey } from '../../server/tasks/due.ts'
+import { ROLE_NAMES } from '../../server/mail/foldernames.ts'
 
 /**
  * The dispatch: links Dispatch handles (used by Shortcuts, Raycast and scripts):

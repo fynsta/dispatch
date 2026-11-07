@@ -1,9 +1,7 @@
 import { t } from '../i18n'
-import type { Account, Person } from '../api'
 import { unreadIn } from '../mail/searches'
 import { SplitBanner, SplitTabs } from '../mail/Splits'
 import { emptyKindOf } from '../components/EmptyArt'
-import type { Occurrence } from '../calendar/calendar'
 import { Found, type FoundElse } from '../mail/Found'
 import { MessageList } from '../mail/MessageList'
 import type { View } from '../mail/Sidebar'
@@ -20,6 +18,9 @@ import { useSearches } from './useSearches'
 import { useTasks } from './useTasks'
 import { useTriage } from './useTriage'
 import type * as React from 'react'
+import type { Account } from '../../../server/api/accounts.js'
+import type { Person } from '../../../server/api/mail.js'
+import type { Occurrence } from '../../../server/api/calendar.js'
 
 /** The message list (replacing the reader, or beside/above it), with an inbox's splits as tabs above it; the tabs stay while a split is empty or loading. */
 export function MailList(scope: AppListScope) {

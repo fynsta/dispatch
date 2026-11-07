@@ -1,11 +1,11 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { Settings } from '../api'
 import { setLanguage } from '../i18n'
 import type { Keymap } from '../../../server/keys.ts'
 import { Keys, keymapOf } from '../keys'
 import { AdvancedSettings, findSettings, GeneralSettings, SettingsWindow } from './Settings'
 import { PrivacySettings } from './Privacy'
+import type { Settings } from '../../../server/api/settings.js'
 
 describe('Privacy', () => {
   it('shows images from everyone when asked, and takes a sender off the list of those always shown', () => {

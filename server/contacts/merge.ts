@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { takesNoReplies } from '../mail/addresses.ts'
+import { takesNoReplies } from '../text/addresses.ts'
 import { listAccounts } from '../accounts/accounts.ts'
 import type { Account } from '../accounts/accounts.ts'
 import type { DuplicateGroup } from '../api/people.js'
@@ -8,10 +8,10 @@ import { contentOf, duplicateGroups, inSync, mergedOf, planOf, recordId } from '
 import type { ContactRecord } from './duplicates.ts'
 import { savedRecords } from './pictures.ts'
 import { contactPicture, lineOf, mayChange, nameOf } from './save-contact.ts'
-import { link, linked, linkedWith, linksNow, putBack, syncLinks, unlink } from './links.ts'
+import { contactLinks, link, linked, linkedWith, saveLinks, syncLinks, unlink } from './links.ts'
 import type { Link } from './links.ts'
 import { callOff, told, wait, waitingOf } from './writing.ts'
-import { t } from '../words.ts'
+import { t } from '../text/words.ts'
 import * as log from '../log.ts'
 
 // Merges duplicate contacts: the same person saved twice, in one account or address book or in several. Copies within
@@ -75,7 +75,7 @@ export async function mergeContacts(keep: string, others: string[], hold = HOLD)
   const merge = randomUUID()
   const after = Date.now() + hold
   // Survivors in several accounts are linked, unless Undo cancels the merge.
-  undone.set(merge, linksNow())
+  undone.set(merge, contactLinks())
   const linkId = plan.length > 1 ? link(plan.map((p) => p.stays.place)) : undefined
   for (const { stays, gone } of plan) {
     wait({
@@ -107,7 +107,7 @@ export async function mergeContacts(keep: string, others: string[], hold = HOLD)
 export function undoMerge(id: string) {
   if (!callOff((a) => a.merge === id).length) throw new Error(t('That merge is done already.'))
   const before = undone.get(id)
-  if (before) putBack(before)
+  if (before) saveLinks(before)
   told()
 }
 

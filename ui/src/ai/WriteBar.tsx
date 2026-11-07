@@ -1,9 +1,10 @@
 import { Sparkles } from 'lucide-react'
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
-import { type VoiceState } from '../api'
 import { DictationStrip, useSpokenLine } from '../voice/Dictation'
-import { phrase, t, tx } from '../i18n'
+import { t, tx } from '../i18n'
 import { composingKey, shown } from '../keys'
+import type { VoiceState } from '../../../server/api/voice.js'
+import { phrase } from '../../../server/text/i18n.ts'
 
 /** What Write with AI does, chosen from the draft's state: write new text, write a reply, rewrite everything, or rewrite the selection. */
 export type WriteMode = 'new' | 'reply' | 'rewrite' | 'selection'

@@ -1,10 +1,11 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { account, FakeServer, mail } from '../../../test/fake-backend'
-import type { Invite, Message, Person } from '../api'
 import { InviteCard, MessageInvite } from './Invite'
 import { dayAndHours, when } from './meetingTimes'
 import { clock, describe as dayAndTime } from '../times'
+import type { Invite } from '../../../server/api/calendar.js'
+import type { Message, Person } from '../../../server/api/mail.js'
 
 const me = account('a1', 'me@example.com', 'Me')
 const isOwn = (p: Person) => p.address === me.email

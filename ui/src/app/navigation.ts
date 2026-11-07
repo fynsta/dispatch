@@ -1,9 +1,9 @@
 import { t } from '../i18n'
-import { call, CONTACTS, FEEDS, shortName, type Account, type Folder, type Found, type Settings, type Summary } from '../api'
+import { call, CONTACTS, FEEDS, shortName } from '../api'
 import { withRecent } from '../mail/searches'
 import { roleName } from '../mail/folders'
 import { roleSearch } from '../../../server/mail/foldernames.ts'
-import { msOf, type Occurrence } from '../calendar/calendar'
+import { msOf } from '../calendar/calendar'
 import { TOGETHER, type View } from '../mail/Sidebar'
 import { sectionOf, showsFeeds, showsPeople, type Section, type SectionId } from './sections'
 import type { Overlay } from './shared'
@@ -11,6 +11,11 @@ import { useCalendar } from './useCalendar'
 import { useMailList } from './useMailList'
 import { useTasks } from './useTasks'
 import type * as React from 'react'
+import type { Account } from '../../../server/api/accounts.js'
+import type { Folder, Summary } from '../../../server/api/mail.js'
+import type { Found } from '../../../server/api/ai.js'
+import type { Settings } from '../../../server/api/settings.js'
+import type { Occurrence } from '../../../server/api/calendar.js'
 
 /** Navigation: Go to, cycling inboxes, labels, and search (typed, asked in words, or found by Ask) and leaving it. */
 export function appNavigation(scope: AppNavigationScope) {

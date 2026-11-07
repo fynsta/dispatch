@@ -2,8 +2,10 @@ import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { FakeServer } from '../../../test/fake-backend'
-import type { Account, Settings, TemplateInfo } from '../api'
 import { WritingSettings } from './Writing'
+import type { Account } from '../../../server/api/accounts.js'
+import type { Settings } from '../../../server/api/settings.js'
+import type { TemplateInfo } from '../../../server/api/compose.js'
 
 const accounts: Account[] = [
   { id: 'a', kind: 'password', name: 'Anna', email: 'anna@example.com' },

@@ -9,7 +9,7 @@ import * as pgp from '../trust/pgp.ts'
 import * as keychain from '../trust/keychain.ts'
 import { chainFrom, describe as describeCertificate, keychainProblem, readIdentity } from '../trust/smime.ts'
 import { refusal } from '../refusal.ts'
-import { t } from '../words.ts'
+import { t } from '../text/words.ts'
 import type { App } from '../api/trust.js'
 
 /** Routes for S/MIME and PGP (an account's certificate and key, Keychain identities, others' keys) and link safety. */

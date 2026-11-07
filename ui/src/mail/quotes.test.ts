@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { trimQuote, trimTextQuote } from './quotes'
+import { trimQuote } from './quotes'
+import { trimTextQuote } from '../../../server/mail/quoting.ts'
 
 /** The text a trimmed message still shows. */
 const shown = (html: string | null) => (html === null ? null : new DOMParser().parseFromString(html, 'text/html').body.textContent!.replace(/\s+/g, ' ').trim())

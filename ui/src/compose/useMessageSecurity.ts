@@ -1,9 +1,11 @@
 import type * as React from 'react'
 import { useEffect, useState } from 'react'
-import { call, type Account, type Draft } from '../api'
+import { call } from '../api'
 import { listed, t } from '../i18n'
 import { useCalled } from '../useCalled'
 import { addressedTo } from './drafts'
+import type { Account } from '../../../server/api/accounts.js'
+import type { Draft } from '../../../server/api/compose.js'
 
 /** Whether the account has a certificate or PGP key for the draft's from address, which lets it sign and encrypt. */
 export function certified(accounts: Account[], d: Draft) {

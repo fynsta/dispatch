@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { call, itemOf, type Draft, type Message, type Saved, type Sent, type Summary, type TemplateInfo } from '../api'
-import { read, type Attaching, type Stored } from '../compose/Composer'
+import { call, itemOf } from '../api'
 import { addressesIn, blankDraft, forwardAllDraft, identityFor, replyAs, sentAs, signatureOf, withFirstName, type ReplyKind } from '../compose/drafts'
 import { t } from '../i18n'
 import { parseMailto, type MailLink } from '../compose/mailto'
@@ -15,6 +14,10 @@ import { useList } from './listing'
 import { useScreen } from './screen'
 import { useView } from './view'
 import { oldestFirst, timeOf, type Undo } from './shared'
+import type { Draft, Saved, Sent, TemplateInfo } from '../../../server/api/compose.js'
+import type { Message, Summary } from '../../../server/api/mail.js'
+import { read, type Attaching } from '../compose/useComposerFiles'
+import type { Stored } from '../compose/useDraftSaving'
 
 /**
  * The message in the composer, with any send error and the files of a forward still being fetched (`attaching`).
@@ -57,6 +60,10 @@ export function useCompose({
   composingNow.current = composing
   const [outgoing, setOutgoing] = useState<Outgoing[]>([])
   const [templates, setTemplates] = useState<TemplateInfo[]>([])
+  // Whether the composer has a contact group's people to move to Bcc, and a counter for ⌘K → Move to Bcc requests.
+  const [exposed, setExposed] = useState(false)
+  const [bccRequest, setBccRequest] = useState(0)
+  const askMoveToBcc = () => setBccRequest((n) => n + 1)
 
   /** The pending send for a draft, if it has one. */
   const outgoingOf = (m: Summary) => (m.draft ? outgoing.find((o) => o.ids.includes(m.id)) : undefined)
@@ -483,5 +490,9 @@ export function useCompose({
     openKept,
     editScheduled,
     closeComposer,
+    exposed,
+    setExposed,
+    bccRequest,
+    askMoveToBcc,
   }
 }

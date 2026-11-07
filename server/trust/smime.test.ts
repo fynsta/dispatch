@@ -3,7 +3,7 @@ import { X509Certificate } from 'node:crypto'
 import { describe, expect, it } from 'vitest'
 import { anchor, authority, der, encrypted, signed } from '../../test/smime.ts'
 import { encrypt, open, readIdentity, sign, trustedByRoots, unusable } from './smime.ts'
-import { here } from '../system.ts'
+import { here } from '../text/system.ts'
 
 const ca = authority()
 const alice = ca.person('Alice Example', 'alice@example.test')

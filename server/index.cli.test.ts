@@ -7,7 +7,7 @@ import { createServer } from 'node:http'
 import { simpleParser } from 'mailparser'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { dueOf, parse, run } from './cli.ts'
-import * as calendars from './calendar/calendars.ts'
+import * as copy from './calendar/copy.ts'
 
 const folder = mkdtempSync(join(tmpdir(), 'dispatch-cli-'))
 afterAll(() => rmSync(folder, { recursive: true, force: true }))
@@ -79,7 +79,7 @@ describe('reading', () => {
     )
     beforeAll(() => new Promise<void>((resolve) => site.listen(0, '127.0.0.1', resolve)))
     afterAll(() => void site.close())
-    beforeEach(() => calendars.close())
+    beforeEach(() => copy.close())
 
     it('lists the events of the days asked for', async () => {
       await api('calendars', { url: `http://127.0.0.1:${(site.address() as { port: number }).port}/team.ics` })

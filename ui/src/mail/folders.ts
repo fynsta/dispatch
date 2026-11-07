@@ -1,13 +1,13 @@
-import type { Account, Folder } from '../api'
+
 import { t } from '../i18n'
 import { EXCHANGE_NAMES, ROLE_NAMES, roleSearch } from '../../../server/mail/foldernames.ts'
+import type { Account } from '../../../server/api/accounts.js'
+import type { Folder } from '../../../server/api/mail.js'
 
 /** A role's display name, translated; for example "Sent" for every account's sent folder. */
 export const roleName = (role: string) => t(ROLE_NAMES[role] ?? role)
 // Sidebar order of the role folders.
 const ROLE_ORDER = ['inbox', 'starred', 'snoozed', 'important', 'drafts', 'sent', 'archive', 'all', 'spam', 'trash']
-
-export { deletesForGood, foldKey, GMAIL_OWN, ROLE_NAMES } from '../../../server/mail/foldernames.ts'
 
 /** Whether the account has `role`: a folder with that role, or a search standing in for it (Gmail's Done). */
 export const hasRole = (account: Account | undefined, list: Folder[] | undefined, role: string) =>

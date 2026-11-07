@@ -4,7 +4,7 @@ import { AccountSettings } from './AccountSettings'
 import { CalendarSettings } from '../calendar/Calendars'
 import { AutoReplySheet } from './Mailbox'
 import { TaskListSettings } from '../tasks/TaskLists'
-import type { Account } from '../api'
+import type { Account } from '../../../server/api/accounts.js'
 
 // What Microsoft lets no app change in a shared mailbox shows where it would be, rather than a button that fails.
 const work: Account = { id: 'w', kind: 'microsoft', name: 'Fynn', email: 'fynn@work.org' }

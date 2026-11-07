@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
-import { phrase, t } from '../i18n'
+import { t } from '../i18n'
+import { phrase } from '../../../server/text/i18n.ts'
 
 /** Every tour, each started from ⌘K as "Tour: <name>". Add new tours here. */
 export const TOURS = [

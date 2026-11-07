@@ -34,8 +34,10 @@ or component by name. A new area or a folder that moves updates this map in the 
   shows on the rail, and `sidebars.tsx` which sidebar each has, all made of `components/SideNav.tsx`'s rows, folding folders and groups.
   Each section's title, what is done to what is picked in it, its controls and its search go in the window's one head
   through `components/SectionHead.tsx`; Tasks and People search what they list with `components/FindField.tsx`.
-  App hands `commands.tsx`, `overlays.tsx`, `layout.tsx` and `shortcuts.ts` one `scope` (typed in `scope.ts`): its hooks' results, each as an area, and what it works out of them; each types the part it reads. `api.ts` calls the routes (`call`) and
-  names their types for the window; `styles.css` and `styles/` style it; `locales/` holds the translations.
+  App hands `commands.tsx`, `overlays.tsx`, `layout.tsx` and `shortcuts.ts` one `scope` (typed in `scope.ts`): its hooks' results, each as an area (among them the tour taken, `useTour.ts`, and files dragged onto the window, `useFileDrop.ts`), and what it works out of them; each types the part it reads. State that belongs to one part goes in that part's hook, not in App. `api.ts` calls the routes (`call`);
+  the window takes the routes' types from `server/api/<area>.d.ts` itself. `styles.css` and `styles/` style it; `locales/` holds the translations.
+
+No module re-exports another's names: each is imported from the module that defines it.
 
 A feature usually spans a route in `server/routes/` (a file per area) and its line in `server/api/<area>.d.ts`, a
 module in its area's folder in `server/`, a `call` from the UI, and a component or a hook in `ui/src/app/`. A route's
@@ -45,32 +47,37 @@ name, as `'PATCH /api/tasks/:id'`, is written the same in all three: grep for it
 
 Server and UI have a folder per area, under `server/` and `ui/src/`:
 
-- `mail/`: IMAP, sending, sync, search, the outbox, later, filters, splits, templates, unread counts; in the UI the list, the reader,
-  the sidebar and toolbar. `sources.ts` is where messages come from, each account and the feeds (a `Source`);
+- `mail/`: IMAP, sending, sync, search, the outbox, later, filters, splits, templates; in the UI the list, the reader,
+  the sidebar and toolbar. On the server, `imap.ts` holds the connections, `connections.ts` checks and forgets an
+  account's and closes them all, `watch.ts` idles in each inbox for new mail, `finding.ts` lists and searches folders on
+  the server, `changes.ts` changes messages there (flags, moves, labels, emptying, importing), `drafts.ts` keeps drafts
+  in Drafts and reads them back, `messages.ts` fetches and parses messages, `folders.ts` lists and changes folders, and
+  `correspondents.ts` is whom an account writes with most. `sources.ts` is where messages come from, each account and
+  what other areas add with `addSource`, as the feeds do (a `Source`);
   `reading.ts` reads a message in full (`readMessage`, which every route that reads one goes through, from the copy
-  while its server can't be reached) and finds what the reader shows besides what it says (`enrich`), and
-  `invitations.ts` the invitation or meeting a message is about. `providers.ts` says what sets Gmail, Microsoft and
+  while its server can't be reached) and finds what the reader shows besides what it says (`enrich`, which asks
+  `bookings/inMail.ts` what it books), and `invitations.ts` the invitation or meeting a message is about. `providers.ts` says what sets Gmail, Microsoft and
   other IMAP hosts apart (labels, how mail is sent, who keeps filters…), chosen once by `providerOf(account)`. `moving.ts` is the one way mail moves, whoever moves it, and what follows a move (a snooze
   ending, a notification taken back) is registered there by the module it is about (`onMoved`). `sending.ts` is what every
   way of sending shares (what a failed send means, the notice of a sent one, `afterSent`), `outgoing.ts` saves drafts
   and sends now, and `schedule.ts` sends later; `written.ts` is whom the user has written to. The window shows the bookings mail carries (below) as flight stubs (`ui/src/mail/Flights.tsx`)
-  and the one card of `Booked.tsx`. `booked.ts` goes the other way: the mail
+  and the one card of `Booked.tsx`. `bookings/booked.ts` goes the other way: the mail
   that booked an event, which the event shows as `MailCard` (`ui/src/components/`), as a task shows its mail; which
   message booked which event is kept once found, in `calendar/links.ts`, with a stay's times to check in and out, which
   the views draw as well (`withStayTimes` in `ui/src/calendar/calendar.ts`).
   `quoting.ts` shares quote
-  boundaries between the reader, drafts and AI, and `own.ts` gives what a message says itself, without its quote; `forwarded.ts` finds the mail a forward passes on and its header, which the reader shows as a card (`ui/src/mail/forwards.tsx`); `quotedmail.ts` reads the earlier mails out of a reply's quote, which the reader shows as messages of their own where the conversation lacks them (`ui/src/mail/quoted.ts`, whose bodies `bodies.ts` makes from the reply's); `mime.ts` reads raw headers and parts, for import,
-  lists and signing alike; `addresses.ts` what an
-  address is and what it says (its domain, no-reply, free mail), for the server and every field in the window that takes
-  one; `foldernames.ts` what folders are called (by role, Exchange's own) and may be called, for both sides.
+  boundaries between the reader, drafts and AI, and `own.ts` gives what a message says itself, without its quote; `forwarded.ts` finds the mail a forward passes on and its header, which the reader shows as a card (`ui/src/mail/forwards.tsx`); `quotedmail.ts` reads the earlier mails out of a reply's quote, which the reader shows as messages of their own where the conversation lacks them (`ui/src/mail/quoted.ts`, whose bodies `bodies.ts` makes from the reply's);
+  `markdown.ts` writes the composer's Markdown as mail's HTML, for both sides; `foldernames.ts` what folders are called
+  (by role, Exchange's own) and may be called, for both sides.
   `backup.ts` and `export.ts` write the account's mail, and with it `calendar/export.ts`'s calendars and the address books'
   cards, as files into a folder the app asks for (Settings → Advanced, `ui/src/settings/ExportMail.tsx`).
-- `bookings/` (server): what mail books, which mail shows and calendar names events by. `flights.ts`, `itineraries.ts`
+- `bookings/` (server): what mail books, which mail shows and calendar names events by. `inMail.ts` is what a message
+  books, which the reader asks, and the kinds there are (`BOOKED`). `flights.ts`, `itineraries.ts`
   and `passes.ts` (Wallet boarding passes) read the flights, checked against the airports and airlines in `data/`
   (`scripts/update-flight-data.mjs`); `hotels.ts` hotel stays, `trains.ts` trains, `reservations.ts` tables, tickets and
   appointments, with what reading them shares in `bookings.ts`, as whether a mail calls off what it books, and in
   `text.ts`, a mail's lines and the days and times a line names. `inCalendar.ts` finds the events Gmail made for them
-  in the calendars, by what their titles name. `mail/markup.ts`
+  in the calendars, by what their titles name. `text/markup.ts`
   reads the schema.org items all of them find, and `mail/actions.ts` the page a message points to. `flightChanges.ts` says what became of a message's flights as later mail
   says (moved, renumbered, cancelled), and fills in from that mail the flights only Gmail's events give; the event shows
   the mail that booked a flight first and the last that changed it (`historyOf`), `stayChanges.ts` of its stays (cancelled), from what each message says of them,
@@ -86,7 +93,7 @@ Server and UI have a folder per area, under `server/` and `ui/src/`:
   request to Google's and Graph's APIs (`askGoogle`, `askGraph`, their pagers), which calendars, tasks and contacts ask through.
 - `calendar/`: calendars, iCalendar, invitations, availability and booking (`bookingSettings.ts` keeps Settings →
   Booking, with its defaults and each account's main calendar); `freebusy.ts` when an event's guests are
-  busy, which the editor shows in `GuestTimes.tsx`, and `zones.ts` the zone of the events someone organizes; `calendars.ts` is the area's API, which fetches the calendars and
+  busy, which the editor shows in `GuestTimes.tsx`, and `zones.ts` the zone of the events someone organizes; `calendars.ts` fetches the calendars and
   answers what else asks of them; `sources.ts` says where calendars come from and how each kind writes, `copy.ts` keeps
   their copy in calendars.db (its occurrences, IDs and reminders); `writing.ts` changes events in the copy
   first and queues them for their server, `reading.ts` reads an event, its meeting link and search from it; `rrule.ts`
@@ -100,7 +107,7 @@ Server and UI have a folder per area, under `server/` and `ui/src/`:
   guests' local times for an event's start (here and in `NewTime.tsx`) and `zones.tsx` the zones kept in Settings (a guest's, the week's second), `ZonePicker.tsx` picking one,
   `EventFiles.tsx` the Drive and OneDrive files an event links to, and `eventDrafts.ts` what they share; `Invite.tsx` the cards above a message about a meeting, `NewTime.tsx` proposing
   another time from one, picked with the editor's `DatePicker` and `TimePicker`, and `meetingTimes.ts` how they say a meeting's time.
-- `tasks/`: tasks, their providers and Apple's Reminders; `tasks.ts` is the area's face and writes tasks, below it
+- `tasks/`: tasks, their providers and Apple's Reminders; `tasks.ts` writes tasks, below it
   `db.ts` holds tasks.db and its rows, `sources.ts` which account and source a list is in (`davtasks.ts` CalDAV's,
   `gtasks.ts` Google's, `mstodo.ts` To Do's, `reminders.ts` Apple's Reminders), `fetching.ts` takes an
   account's lists into the copy, `waiting.ts` queues changes for their servers, `reading.ts` gives the lists and tasks as
@@ -119,15 +126,16 @@ Server and UI have a folder per area, under `server/` and `ui/src/`:
   `vcard.ts` CardDAV's cards. `zones.ts` is where someone seems to be, the best guess from what Dispatch learns of them (`learnt-zones.ts` keeps what Exchange and invitations say), for their time in the event editor and the person panel. `details.ts` is what a contact holds besides (phone numbers, postal addresses, birthday, websites, a note) and
   its rules, for the server and the UI alike; `contactfields.ts` reads and writes them as Google and Outlook keep them,
   and `changes.ts` asks Google and Graph only what changed in an account's contacts since they were read (CardDAV's
-  sync-collection is `dav.ts`'s).
+  sync-collection is `net/dav.ts`'s).
   `duplicates.ts` says which saved contacts are one person, what merging them keeps and what it does in each account
   (merged within one, kept in sync between them), for both sides too; `merge.ts` lists them and queues the merge, held a
   few seconds for Undo; `links.ts` keeps the copies a merge left in several accounts in sync from then on, and `copies.ts` offers a saved contact a linked copy in the accounts their mail comes to. In the UI, `app/usePeople.tsx` holds the person panel, People's keys and what changes contacts, `app/usePeopleList.ts` People's list, what it shows and who is picked in it, `app/useGroups.ts` what changes groups, and `people/` the
   list, the panel and its parts in People (`PersonInPeople.tsx`, `PeoplePicked.tsx`, `EditContact.tsx` with
   `EditDetails.tsx`, `ContactFacts.tsx`, the details in the panel, and `DuplicateContacts.tsx`, the merge sheet).
-- `feeds/` (server): feeds. `feeds.ts` is the area's face; `store.ts` keeps feeds.db, `following.ts` follows a feed or an
-  OPML file's, `folders.ts` groups them, `fetching.ts` fetches each when due with its icon, `reading.ts` shows them as a
-  source of messages, and `rss.ts` reads feeds, OPML and articles.
+- `feeds/` (server): feeds. `store.ts` keeps feeds.db, `following.ts` follows a feed or an
+  OPML file's, `folders.ts` groups them, `fetching.ts` fetches each when due with its icon, `reading.ts` shows them as
+  messages, `source.ts` adds them to mail's sources (and says whether feeds are on), and `rss.ts` reads feeds, OPML and
+  articles.
 - `trust/` (server): phishing, lookalikes, PGP, S/MIME; `trust/data/` is generated by `scripts/update-*.mjs`.
   `warnings.ts` says which of a message's warnings stand once the user dismissed them or trusts its sender, for the
   window's note and for what the server holds back from warned mail (its bookings, its page).
@@ -158,27 +166,38 @@ store, written in one transaction with the copy's change (mail's in mail.db, thr
 loop that runs while the server does (`every`, `after` for once, `retrying` for one that waits longer each time, and `pause`
 to wait in the middle of work), so closing it is one `stopAll`; use it in place of `setInterval` or `setTimeout`. `server/syncing.ts` is what calendars, task lists and feeds share in
 being fetched: their rows kept, what a fetch brought taken in, a row marked fetched or failing (or left alone, as its site asks), and the `rounds` that fetch each when it is due.
-`server/arrivals.ts` watches every account's inbox and tells of new mail (the window, notifications, the unread counts).
+`server/arrivals.ts` watches every account's inbox and tells of new mail (the window, notifications, the unread counts,
+which `unread.ts` counts, mail and feeds). `eventStream.ts` sends the windows the server's events, and `query.ts` reads
+the search language that mail, events, feeds and AI search with.
 The rest of the top of `server/`, by what it is for:
 
 - `link.ts` (with `routes/link.ts` and `routes/later.ts`): this Mac linked to a Dispatch server of its own, which runs
-  the snoozes, sends and reminders while the Mac sleeps; `sealing.ts` keeps that server's secrets.
+  the snoozes, sends and reminders while the Mac sleeps. It holds the connection; what is handed to the server each
+  area adds with `handOver` and `handOverEach` (accounts, sign-in clients, muted, filters, calendars, booking), and
+  `mail/handedJobs.ts` hands over the schedule's jobs and fetches them back. `sealing.ts` keeps that server's secrets.
 - `cli.ts`: the `dispatch` command for terminals and scripts, one script that asks the server the routes the window and
   Shortcuts use, run by Node or by the app (`Dispatch --cli`); `desktop/cli.ts` puts it on the user's PATH from Help, and
   `desktop/connections.ts` writes where the server is, to cli.json and shortcuts.json.
-- On the Mac: `helper.ts` runs the Swift helpers in `native/` that reach the Mac's own services (Reminders, the
-  Keychain, Spotlight, translating); `translation/` is Apple's translation (`apple.ts`) and which translator is used
-  (`translators.ts`, shared with the window); `handoff.ts` (Handoff), `spotlight.ts` (mail in Spotlight), `shortcuts.ts` (what Shortcuts actions
+- `system/`, the computer's own services: `helper.ts` runs the Swift helpers in `native/` that reach the Mac's (Reminders, the
+  Keychain, Spotlight, translating); `handoff.ts` (Handoff), `spotlight.ts` (mail in Spotlight), `shortcuts.ts` (what Shortcuts actions
   read), `reminding.ts` (events' reminders), `notifications.ts` and `notified.ts` (which mail notifies, and taking
   those notifications back), `tones.ts` (their sounds, made by `scripts/tones.mjs` into `ui/public/sounds`), `updates.ts` (updating on Windows and Linux), `report.ts` (Report a Bug).
-- What every area uses: `words.ts` (the server's own text, with `system.ts` for "this Mac"; `i18n.ts` holds how text
+  `translation/` is Apple's translation (`apple.ts`) and which translator is used (`translators.ts`, shared with the window).
+- `text/`, reading and writing text, for every area: `words.ts` (the server's own text, with `system.ts` for "this Mac"; `i18n.ts` holds how text
   is translated, by key and context, for it and the window's `ui/src/i18n.ts`), `languages.ts` (which
   languages a text is in, the one a message is written in for the reader to offer it translated, and the patterns for
-  them in `vocabulary.ts`, with month names in `dates.ts`, which mail, bookings, trust, feeds and AI read with), `colors.ts` (the colors
-  of accounts, calendars, task lists and people, and people's initials, for the window and notifications' icons), `dav.ts` (WebDAV for
-  CalDAV and CardDAV, and their sync-collection), `reach.ts` (which accounts' servers can't be reached now), `refusal.ts` (an error a route answers with its status), `public-only.ts` (addresses from mail or a site reach only the internet), `http.ts` (what an address the user gave holds,
-  for feeds and calendar subscriptions: redirects kept off the user's network, Retry-After, a permanent move, the size capped), `hosts.ts` (a URL's host, to tell servers
-  apart, and as people name it, for the server and the window alike), `settings-file.ts`
+  them in `vocabulary.ts`, with month names in `dates.ts`, which mail, bookings, trust, feeds and AI read with),
+  `fold.ts` (text folded for matching, for both sides), `html.ts` (HTML as a document, as plain text and as Markdown),
+  `escape.ts` (text escaped for HTML and XML, for both sides), `mime.ts` (raw headers and parts, for import, lists and
+  signing alike), `markup.ts` (the schema.org items senders embed) and `addresses.ts` (what an address is and what it
+  says, its domain, no-reply, free mail, for the server and every field in the window that takes one).
+- `net/`, reaching other servers: `dav.ts` (WebDAV for CalDAV and CardDAV, and their sync-collection), `reach.ts`
+  (which accounts' servers can't be reached now), `public-only.ts` (addresses from mail or a site reach only the
+  internet), `http.ts` (what an address the user gave holds, for feeds and calendar subscriptions: redirects kept off
+  the user's network, Retry-After, a permanent move, the size capped), `hosts.ts` (a URL's host, to tell servers apart,
+  and as people name it, for the server and the window alike).
+- The rest: `colors.ts` (the colors of accounts, calendars, task lists and people, and people's initials, for the
+  window and notifications' icons), `refusal.ts` (an error a route answers with its status), `settings-file.ts`
   (settings exported to another Mac), `stalls.ts` (what held the main process up), `log.ts`.
 
 ## Tests

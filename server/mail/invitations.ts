@@ -14,6 +14,7 @@ import type { MailAccount } from './imap.ts'
 import type { Message } from '../api/mail.js'
 import type { Parsed } from './messages.ts'
 import type { Invite, Rsvp } from '../api/calendar.js'
+import * as reading from '../calendar/reading.ts'
 
 /** Stores the time zone the organizer of a message's invitation used, to learn where they are (zones.ts), unless the organizer is the account's own. */
 export function learnOrganizer(account: MailAccount, parsed: Pick<Parsed, 'attachments'>) {
@@ -38,10 +39,10 @@ export function inviteOf(account: MailAccount, parsed: Pick<Parsed, 'attachments
   if (!read) return null
   const changes = inviteChanges(account.id, { messageId: parsed.messageId, sent: parsed.date }, read)
   const occurrence = occurrenceUid(ics)
-  const invite = occurrence && calendars.answerOf(account.id, occurrence) ? { ...read, uid: occurrence } : read
+  const invite = occurrence && reading.answerOf(account.id, occurrence) ? { ...read, uid: occurrence } : read
   const saved = answers()[`${account.id} ${invite.uid}`]
   const here: Exclude<Answer, string> | undefined = saved === 'kept' ? undefined : typeof saved === 'string' ? { answer: saved } : saved
-  const calendar = calendars.answerOf(account.id, invite.uid)
+  const calendar = reading.answerOf(account.id, invite.uid)
   const mine = addressesOf(account)
   const own = invite.attendees.find((a) => a.address && mine.includes(a.address))?.status
   // An answer sent by mail before the calendar had the event stands while the calendar has none.
@@ -128,7 +129,7 @@ export async function meetingOfMail(account: MailAccount, parsed: Parsed) {
  * `alone`, the invitation is about one occurrence of a series, given as `occurrence`.
  */
 function invited(found: ReturnType<typeof calendars.invitedIn>, alone = false) {
-  const read = found && calendars.event(found.id)
+  const read = found && reading.event(found.id)
   if (!read) return null
   return {
     method: 'REQUEST',
@@ -152,7 +153,7 @@ function invited(found: ReturnType<typeof calendars.invitedIn>, alone = false) {
 
 /** A meeting cancelled in the calendar, as a cancelling invitation with `event`, its occurrence there. */
 function fromCalendar(found: ReturnType<typeof calendars.cancelledIn>, topic?: string) {
-  const read = found && calendars.event(found.id)
+  const read = found && reading.event(found.id)
   if (!read) return null
   return {
     method: 'CANCEL',

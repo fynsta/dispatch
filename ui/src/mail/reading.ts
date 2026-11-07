@@ -1,9 +1,10 @@
 // Helpers shared by the reader and the message body: link commands, host names and image permissions.
 import { useState } from 'react'
-import { domainOf, organisationOf } from '../../../server/mail/addresses.ts'
-import { FEEDS, type Message, type Summary } from '../api'
+import { domainOf, organisationOf } from '../../../server/text/addresses.ts'
+import { FEEDS } from '../api'
 import type { Command } from '../components/Palette'
 import { t } from '../i18n'
+import type { Message, Summary } from '../../../server/api/mail.js'
 
 /**
  * A link's right-click menu: open it like a click, open it the opposite way (in front of or behind Dispatch, where the

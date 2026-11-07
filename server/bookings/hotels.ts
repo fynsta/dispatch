@@ -1,7 +1,7 @@
 import { A_PHONE, A_REFERENCE, bookingsIn, linked, plain, short, valueAfter, withCancelled, type EventsFor, type Mail } from './bookings.ts'
-import { DAY_MS, datesIn, timesOn } from '../dates.ts'
-import { addressOf, first, itemsOf, wall, type Item } from '../mail/markup.ts'
-import { patternsFor, wordsFor } from '../languages.ts'
+import { DAY_MS, datesIn, timesOn } from '../text/dates.ts'
+import { addressOf, first, itemsOf, wall, type Item } from '../text/markup.ts'
+import { patternsFor, wordsFor } from '../text/languages.ts'
 import type { Hotel } from '../api/mail.js'
 
 /*

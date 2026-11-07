@@ -1,9 +1,9 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { account, FakeServer } from '../../../test/fake-backend'
-import type { Bounce } from '../api'
 import { BounceCard } from './Bounce'
 import { setLanguage } from '../i18n'
+import type { Bounce } from '../../../server/api/mail.js'
 
 const bounce = (fields: Partial<Bounce> = {}): Bounce => ({
   delayed: false,

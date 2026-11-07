@@ -5,11 +5,11 @@
  * an address's blocks, or an account's or address book's contacts. Each kind's work is registered by its own module
  * with `doer`: block.ts, save-contact.ts, groups.ts.
  */
-import { isDown } from '../reach.ts'
-import { queue, standIn, standIns, standsIn } from '../queue.ts'
-import { phrase } from '../words.ts'
+import { isDown } from '../net/reach.ts'
+import { queue, standIns } from '../queue.ts'
 import * as db from './db.ts'
 import type { Broadcast } from '../events.js'
+import { phrase } from '../text/i18n.ts'
 
 // Window notifications and notices, supplied by the server's index (see onWrite).
 let hooks: { changed: Broadcast; notice: Function } = { changed: () => {}, notice: () => {} }
@@ -34,8 +34,6 @@ const doers: Record<string, Doer<any>> = {}
 
 /** Registers how actions of `kind` are done at the provider and what happens when one is refused. */
 export const doer = <A>(kind: string, work: Doer<A>) => void (doers[kind] = work)
-
-export { standIn, standsIn }
 
 const ids = standIns()
 /** The real id for `id`: the created one's when `id` was a stand-in that has since been made. */

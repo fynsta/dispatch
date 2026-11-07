@@ -1,5 +1,5 @@
-import type { Account } from './accounts/accounts.ts'
-import type { Summary } from './api/mail.js'
+import type { Account } from '../accounts/accounts.ts'
+import type { Summary } from '../api/mail.js'
 
 /*
  * Data for Dispatch's Shortcuts actions (native/shortcuts/): the accounts, the unread count, and search results. The

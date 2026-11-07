@@ -2,10 +2,11 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { recipientsIn } from '../../../test/recipients'
 import { account, day, FakeServer, mail } from '../../../test/fake-backend'
-import type { PersonInfo, Summary } from '../api'
 import { App } from '../App'
 import { PersonPanel, theirTime } from './PersonPanel'
 import { clock } from '../times'
+import type { PersonInfo } from '../../../server/api/people.js'
+import type { Summary } from '../../../server/api/mail.js'
 
 const me = account('a1', 'me@example.com', 'Me')
 const anna = { name: 'Anna Schmidt', address: 'anna@example.com' }

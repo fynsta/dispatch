@@ -1,5 +1,5 @@
 // ⌘K commands: everything the palette lists, depending on what is shown and what can be done to it.
-import { accountName, FEEDS, type ListOrder, type Summary } from '../api'
+import { accountName, FEEDS } from '../api'
 import { withWords } from '../commandWords'
 import { named, type Command } from '../components/Palette'
 import { TOURS } from '../components/Tour'
@@ -13,15 +13,16 @@ import { offer, type ActionScope } from './actions'
 import { SECTIONS } from './sections'
 import { timeOf } from './shared'
 import type { AppScope } from './scope'
+import type { ListOrder, Summary } from '../../../server/api/mail.js'
 
 /** What the palette's commands read of App's scope: what the actions read, and what the commands of their own do. */
 export type CommandsScope = ActionScope &
   Pick<
     AppScope,
-    | 'exposed' | 'setBccRequest' | 'listCommands' | 'feedOfView' | 'pane' | 'setTouring' | 'accounts' | 'together' | 'show'
+    | 'listCommands' | 'feedOfView' | 'pane' | 'tour' | 'accounts' | 'together' | 'show'
     | 'feedOps' | 'settingsOps' | 'outboxOps' | 'booking'
   > & {
-    composer: Pick<AppScope['composer'], 'templates' | 'startFrom' | 'composing' | 'reportBug' | 'openKept' | 'editScheduled'>
+    composer: Pick<AppScope['composer'], 'templates' | 'startFrom' | 'composing' | 'reportBug' | 'openKept' | 'editScheduled' | 'exposed' | 'askMoveToBcc'>
     data: Pick<AppScope['data'], 'saveSettings' | 'notify' | 'keptDrafts' | 'scheduled' | 'reminders' | 'folders'>
     screen: Pick<AppScope['screen'], 'openSettings'>
     windows: Pick<AppScope['windows'], 'commands'>
@@ -73,11 +74,11 @@ function writingCommands(scope: CommandsScope): Command[] {
 /** Calendar, Tasks, People and booking commands, and Move to Bcc. */
 function planningCommands(scope: CommandsScope): Command[] {
   const { calendar, tasks, people, booking } = scope
-  const { composing } = scope.composer
+  const { composing, exposed, askMoveToBcc } = scope.composer
   const { openThread } = scope.list
   const { settings } = scope.data
   const { openSettings } = scope.screen
-  const { mailOnly, reader, peopleOn, exposed, setBccRequest } = scope
+  const { mailOnly, reader, peopleOn } = scope
   return [
     ...(calendar.calendarOn
       ? [
@@ -98,7 +99,7 @@ function planningCommands(scope: CommandsScope): Command[] {
     ...(peopleOn ? [{ id: 'duplicates', label: t('Merge duplicate contacts'), group: t('People'), run: people.findDuplicates }] : []),
     { id: 'address-books', label: t('Address books'), group: t('People'), run: () => openSettings('address-books') },
     ...booking.commands(Boolean(composing)),
-    ...(composing && exposed ? [{ id: 'move-to-bcc', label: t('Move to Bcc'), group: t('Actions'), run: () => setBccRequest((n) => n + 1) }] : []),
+    ...(composing && exposed ? [{ id: 'move-to-bcc', label: t('Move to Bcc'), group: t('Actions'), run: askMoveToBcc }] : []),
   ]
 }
 
@@ -256,7 +257,7 @@ function settingsCommands(scope: CommandsScope): Command[] {
 /** Shortcuts sheet, About, bug report and tours. */
 function helpCommands(scope: CommandsScope): Command[] {
   const { setOverlay } = scope.screen
-  const { setTouring } = scope
+  const { setTouring } = scope.tour
   return [
     ...offer(scope, 'shortcuts'),
     { id: 'about', label: t('About Dispatch'), group: t('Help'), run: () => setOverlay({ name: 'about' }) },

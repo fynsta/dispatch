@@ -1,8 +1,9 @@
 import { randomUUID } from 'node:crypto'
 import { readData, writeData } from '../files.ts'
 import { forgetKept } from '../forget.ts'
-import { removeSecret, seal, setSealed } from '../secrets.ts'
-import { t } from '../words.ts'
+import { getSecret, removeSecret, seal, setSealed } from '../secrets.ts'
+import { handOverEach } from '../link.ts'
+import { t } from '../text/words.ts'
 import type { Account as ApiAccount, Server } from '../api/accounts.js'
 
 // An account: { id, kind: 'google' | 'microsoft' | 'password', name, email, username, imap: { host, port }, smtp: { host, port } }.
@@ -16,6 +17,18 @@ import type { Account as ApiAccount, Server } from '../api/accounts.js'
 export type Account = Omit<ApiAccount, 'calendar'> & { calendar?: { url: string } | null; username?: string; imap?: Server; smtp?: Server; sieve?: Server; contacts?: unknown }
 
 export const listAccounts = (): Account[] => readData('accounts.json', [])
+
+// The linked Dispatch server gets every account with its password or sign-in. Accounts a shared mailbox opens through
+// go first: the server finds them by `via`, and the shared mailbox has no secret of its own.
+handOverEach(
+  'accounts',
+  () =>
+    [...listAccounts().filter((account) => !account.via), ...listAccounts().filter((account) => account.via)].map((account) => ({
+      id: account.id,
+      body: () => (account.via ? { account } : { account, secret: getSecret(account.id) }),
+    })),
+  'accounts',
+)
 
 export function getAccount(id: string): Account {
   const account = listAccounts().find((candidate) => candidate.id === id)

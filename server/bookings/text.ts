@@ -1,5 +1,5 @@
-import { documentOf } from '../mail/format.ts'
-import { patternsFor } from '../languages.ts'
+import { documentOf } from '../text/html.ts'
+import { patternsFor } from '../text/languages.ts'
 import type { Mail } from './bookings.ts'
 
 /* What every kind of booking reads a mail's text with: its lines, one per cell, paragraph or line break. */

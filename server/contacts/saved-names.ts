@@ -1,4 +1,4 @@
-import { named } from '../mail/addresses.ts'
+import { named } from '../text/addresses.ts'
 import { labelled } from './address-labels.ts'
 import type { AddressLabels } from './address-labels.ts'
 

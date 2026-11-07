@@ -3,7 +3,7 @@ import { listAccounts, updateAccount, type Account } from './accounts/accounts.t
 import { localRules, saveLocalRules } from './mail/rules.ts'
 import { saveTemplates, templates } from './mail/templates.ts'
 import { settings, updateSettings } from './settings.ts'
-import { t } from './words.ts'
+import { t } from './text/words.ts'
 
 /*
  * Settings → Advanced → Export settings / Import settings: a file to move settings to another Mac. It holds user-level

@@ -1,5 +1,5 @@
 import { useRef, type RefObject } from 'react'
-import { apiFile, attachmentUrl, call, emlFile, FEEDS, handOver, importMail, type Summary } from '../api'
+import { apiFile, attachmentUrl, call, emlFile, FEEDS, handOver, importMail } from '../api'
 import { folderName } from '../mail/folders'
 import { locale, t, tn } from '../i18n'
 import { pdfName, printDocument } from '../mail/print'
@@ -13,6 +13,7 @@ import type { Thread } from '../mail/threads'
 import { useData } from './data'
 import { useList } from './listing'
 import { useView } from './view'
+import type { Summary } from '../../../server/api/mail.js'
 
 const isFeed = (thread: Thread) => thread.accountId === FEEDS
 

@@ -1,11 +1,14 @@
 import { ChevronDown, Play, Sparkles } from 'lucide-react'
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
-import { call, type Account, type AiCatalog, type AiChanges, type AiProvider, type AiState } from '../api'
-import { locale, phrase, t, tn, tx } from '../i18n'
+import { call } from '../api'
+import { locale, t, tn, tx } from '../i18n'
 import { shown } from '../keys'
 import { stepOf, useListKeys } from '../listKeys'
 import { useCalled } from '../useCalled'
 import { Hint, Switch } from '../components/Controls'
+import type { Account } from '../../../server/api/accounts.js'
+import type { AiCatalog, AiChanges, AiProvider, AiState } from '../../../server/api/ai.js'
+import { phrase } from '../../../server/text/i18n.ts'
 
 /** Each provider's display name, the page where API keys are created (`keys`), and the key prefix (`looks`) shown as placeholder. */
 const PROVIDERS: Record<AiProvider, { name: string; keys?: string; looks?: string }> = {

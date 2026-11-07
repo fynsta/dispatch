@@ -1,6 +1,6 @@
 import { useCallback, useRef, useState } from 'react'
-import type { Settings, Sizes } from '../api'
 import { clamp, READER_BELOW_LIST, READER_BESIDE_LIST, READER_WIDTH, SIZES } from './sizes'
+import type { Settings, Sizes } from '../../../server/api/settings.js'
 
 /**
  * Measures the area under the toolbar and works out panel and list sizes (saved or being dragged) and what fits beside

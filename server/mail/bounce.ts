@@ -5,7 +5,7 @@ import type { Bounce, Message } from '../api/mail.js'
 /*
  * Bounces: delivery reports (RFC 3464) a mail server sends when it couldn't deliver a message, or hasn't yet. The
  * message/delivery-status part states for each address what happened (Action), why as a code (Status, RFC 3463) and in
- * the server's words (Diagnostic-Code). The original message is attached whole or as headers only. mail.ts parses with
+ * the server's words (Diagnostic-Code). The original message is attached whole or as headers only. messages.ts parses with
  * `keepDeliveryStatus` so this part stays an attachment instead of being appended to the text.
  */
 

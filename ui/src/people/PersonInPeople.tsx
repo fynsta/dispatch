@@ -1,8 +1,11 @@
 import { Bookmark, Copy, Hash, Plus, RefreshCw, UserPlus } from 'lucide-react'
 import type { CSSProperties, ReactNode } from 'react'
-import { msOf, whenOf, type Occurrence } from '../calendar/calendar'
-import { accountName, type Account, type CalendarInfo, type ContactGroup, type PersonInfo } from '../api'
+import { msOf, whenOf } from '../calendar/calendar'
+import { accountName } from '../api'
 import { listed, locale, t } from '../i18n'
+import type { Occurrence, CalendarInfo } from '../../../server/api/calendar.js'
+import type { Account } from '../../../server/api/accounts.js'
+import type { ContactGroup, PersonInfo } from '../../../server/api/people.js'
 
 /**
  * What People's panel adds above the conversations compared with the reader's person panel: meetings (upcoming and

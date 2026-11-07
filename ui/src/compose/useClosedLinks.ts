@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useState } from 'react'
-import { call, type ClosedLink, type Draft } from '../api'
+import { call } from '../api'
 import { listed, t } from '../i18n'
 import { useCalled } from '../useCalled'
 import { addressedTo } from './drafts'
 import { ownText } from './forgotten'
+import type { ClosedLink, Draft } from '../../../server/api/compose.js'
 
 /**
  * Shared documents linked in the user's text that some recipients can't open; the server is asked once the links and

@@ -4,10 +4,10 @@
  * sound and a preview; `vips` are addresses that always notify. `on` applies to mail only.
  */
 
-import { splitOf } from './mail/splits.ts'
+import { splitOf } from '../mail/splits.ts'
 import { toneFile } from './tones.ts'
-import type { SavedSearch, Settings } from './api/settings.js'
-import type { Matched } from './mail/query.ts'
+import type { SavedSearch, Settings } from '../api/settings.js'
+import type { Matched } from '../query.ts'
 
 export const isVip = ({ notifications = {} }: Settings, address?: string) => Boolean(address && (notifications.vips ?? []).includes(address.toLowerCase()))
 

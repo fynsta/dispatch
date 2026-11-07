@@ -9,10 +9,12 @@ import { saveAccount } from '../accounts/accounts.ts'
 import { setSecret } from '../secrets.ts'
 import { IMAP, PASSWORD, raw, seeder, serversReady, testAccount } from '../../test/mail-servers.ts'
 import * as cache from './cache.ts'
-import * as mail from './mail.ts'
 import * as outbox from './outbox.ts'
-import * as reach from '../reach.ts'
+import * as reach from '../net/reach.ts'
 import * as sync from './sync.ts'
+import * as cachePages from './cachePages.ts'
+import * as connections from './connections.ts'
+import * as mailFolders from './folders.ts'
 
 let account
 let own
@@ -41,7 +43,7 @@ function startProxy() {
   )
 }
 
-const inbox = () => cache.page(account.id, 'INBOX', 0, 50)
+const inbox = () => cachePages.page(account.id, 'INBOX', 0, 50)
 /** A new connection of the test's own: Dovecot closes one whose open folder another deleted. */
 const fresh = async () => {
   client.close()
@@ -79,7 +81,7 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await sync.stopAll()
-  await mail.forget(account.id)
+  await connections.forget(account.id)
   if (client.usable) await client.logout()
   await proxy.close()
   cache.close()
@@ -89,16 +91,16 @@ describe('the outbox against Dovecot', () => {
   it('keeps what is done offline in the copy, and does it on the server once it answers', async () => {
     const lunch = inbox().find((m) => m.subject === 'Lunch on Friday')
     const invoice = inbox().find((m) => m.subject === 'Invoice')
-    await mail.folderFor(account, 'archive')
+    await mailFolders.folderFor(account, 'archive')
 
     proxy.cut()
-    await expect(mail.reconnect(account)).rejects.toThrow()
+    await expect(connections.reconnect(account)).rejects.toThrow()
     const undo = await outbox.move(account, 'INBOX', [{ uid: lunch.uid, messageId: lunch.messageId }], { role: 'archive' })
     await outbox.flag(account, 'INBOX', [invoice.uid], '\\Flagged', true)
     expect(reach.isDown(account.id)).toBe(true)
     expect(undo.queued).toEqual(expect.any(String))
     expect(inbox().map((m) => [m.subject, m.starred])).toEqual([['Newsletter', false], ['Invoice', true]])
-    expect(cache.page(account.id, 'Archive', 0, 50).map((m) => m.subject)).toEqual(['Lunch on Friday'])
+    expect(cachePages.page(account.id, 'Archive', 0, 50).map((m) => m.subject)).toEqual(['Lunch on Friday'])
     expect(outbox.list().waiting.map((w) => w.what)).toEqual(['Archive “Lunch on Friday”', 'Star “Invoice”'])
 
     // A sync while offline changes nothing, and the server has not been told.
@@ -116,7 +118,7 @@ describe('the outbox against Dovecot', () => {
     const [archived] = await onServer('Archive')
     expect(archived).toMatchObject({ subject: 'Lunch on Friday' })
     // The stand-in in the copy has the UID the server gave it, so a sync finds nothing to change.
-    expect(cache.page(account.id, 'Archive', 0, 50).map((m) => m.uid)).toEqual([archived.uid])
+    expect(cachePages.page(account.id, 'Archive', 0, 50).map((m) => m.uid)).toEqual([archived.uid])
     expect(await sync.soon(account, 'INBOX')).toBe(0)
     expect(await sync.soon(account, 'Archive')).toBe(0)
     expect(outbox.list()).toEqual({ offline: [], waiting: [] })
@@ -126,7 +128,7 @@ describe('the outbox against Dovecot', () => {
     const invoice = inbox().find((m) => m.subject === 'Invoice')
     const newsletter = inbox().find((m) => m.subject === 'Newsletter')
     proxy.cut()
-    await expect(mail.reconnect(account)).rejects.toThrow()
+    await expect(connections.reconnect(account)).rejects.toThrow()
     const { sourceOf } = await import('./sources.ts')
     // Recent mail is kept as it came, so it opens in full.
     expect(await sourceOf(account.id).message('INBOX', invoice.uid, { peek: true })).toMatchObject({ subject: 'Invoice', html: null })
@@ -135,7 +137,7 @@ describe('the outbox against Dovecot', () => {
     expect(read.offline).toBeUndefined()
     expect(read.html).toContain('<h1>October news</h1>')
     proxy.mend()
-    await mail.reconnect(account)
+    await connections.reconnect(account)
     expect(reach.isDown(account.id)).toBe(false)
   })
 
@@ -143,14 +145,14 @@ describe('the outbox against Dovecot', () => {
     const folders = async () => (await client.list()).map((f) => f.path).filter((p) => p.startsWith('Clients') || p.startsWith('Customers'))
     const invoice = inbox().find((m) => m.subject === 'Invoice')
     proxy.cut()
-    await expect(mail.reconnect(account)).rejects.toThrow()
+    await expect(connections.reconnect(account)).rejects.toThrow()
     const made = await outbox.makeFolder(account, 'Clients')
     const inside = await outbox.makeFolder(account, 'Acme', made)
     await outbox.move(account, 'INBOX', [{ uid: invoice.uid, messageId: invoice.messageId }], { path: inside })
     const renamed = await outbox.renameFolder(account, made, { name: 'Customers' })
     const acme = renamed.moved.find((m) => m.from === inside).to
-    expect((await mail.folders(account)).map((f) => f.path)).toEqual(expect.arrayContaining([renamed.path, acme]))
-    expect(cache.page(account.id, acme, 0, 50).map((m) => m.subject)).toEqual(['Invoice'])
+    expect((await mailFolders.folders(account)).map((f) => f.path)).toEqual(expect.arrayContaining([renamed.path, acme]))
+    expect(cachePages.page(account.id, acme, 0, 50).map((m) => m.subject)).toEqual(['Invoice'])
     expect(await folders()).toEqual([])
     expect(outbox.list().waiting.map((w) => w.what)).toEqual(['Make the folder “Clients”', 'Make the folder “Acme”', 'Move “Invoice” to Acme', 'Rename “Clients” to “Customers”'])
 
@@ -160,12 +162,12 @@ describe('the outbox against Dovecot', () => {
     expect((await onServer(acme)).map((m) => m.subject)).toEqual(['Invoice'])
     // The copy is as the server has it, under the new paths, once the moved message has its UID there.
     await sync.soon(account, acme)
-    expect(cache.page(account.id, acme, 0, 50).map((m) => [m.uid > 0, m.subject])).toEqual([[true, 'Invoice']])
+    expect(cachePages.page(account.id, acme, 0, 50).map((m) => [m.uid > 0, m.subject])).toEqual([[true, 'Invoice']])
 
     proxy.cut()
-    await expect(mail.reconnect(account)).rejects.toThrow()
+    await expect(connections.reconnect(account)).rejects.toThrow()
     expect(await outbox.deleteFolder(account, renamed.path)).toEqual([acme, renamed.path])
-    expect(cache.page(account.id, acme, 0, 50)).toEqual([])
+    expect(cachePages.page(account.id, acme, 0, 50)).toEqual([])
     proxy.mend()
     await outbox.flush(account.id)
     expect(await folders()).toEqual([])
@@ -176,9 +178,9 @@ describe('the outbox against Dovecot', () => {
     await client.mailboxCreate('Batch')
     await client.append('Batch', raw({ to: account.email, subject: 'First of the batch' }), [])
     await sync.soon(account, 'Batch')
-    const [first] = cache.page(account.id, 'Batch', 0, 50)
+    const [first] = cachePages.page(account.id, 'Batch', 0, 50)
     proxy.cut()
-    await expect(mail.reconnect(account)).rejects.toThrow()
+    await expect(connections.reconnect(account)).rejects.toThrow()
     await outbox.flag(account, 'Batch', [first.uid], '\\Flagged', true)
     // Meanwhile the folder goes and comes back elsewhere, its first message under the same UID.
     await client.mailboxDelete('Batch')
@@ -197,9 +199,9 @@ describe('the outbox against Dovecot', () => {
     const newsletter = inbox().find((m) => m.subject === 'Newsletter')
     await fresh()
     await client.mailboxCreate('Old')
-    await mail.folders(account)
+    await mailFolders.folders(account)
     proxy.cut()
-    await expect(mail.reconnect(account)).rejects.toThrow()
+    await expect(connections.reconnect(account)).rejects.toThrow()
     await outbox.renameFolder(account, 'Old', { name: 'Taken' })
     await outbox.move(account, 'INBOX', [{ uid: newsletter.uid, messageId: newsletter.messageId }], { path: 'Taken' })
     // Made elsewhere meanwhile, so the rename is refused.

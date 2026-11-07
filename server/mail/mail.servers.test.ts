@@ -1,7 +1,15 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { ImapFlow } from 'imapflow'
 import { raw, seeder, serversReady, testAccount, eventually } from '../../test/mail-servers.ts'
-import * as mail from './mail.ts'
+import * as connections from './connections.ts'
+import * as finding from './finding.ts'
+import * as imap from './imap.ts'
+import * as mailFolders from './folders.ts'
+import * as mailMessages from './messages.ts'
+import * as changes from './changes.ts'
+import * as drafts from './drafts.ts'
+import * as correspondents from './correspondents.ts'
+import * as mailWatch from './watch.ts'
 
 let account
 let client
@@ -13,7 +21,7 @@ beforeAll(async () => {
 })
 
 afterAll(async () => {
-  await mail.forget(account.id)
+  await connections.forget(account.id)
   await client.logout()
 })
 
@@ -31,16 +39,16 @@ const flagsOf = async (folder, uid) => {
 }
 const subjects = (messages) => messages.map((m) => m.subject)
 // What the app does before it acts on mail: it loads the folder's list, whose first page brings Dispatch's connection up to date.
-const listed = (folder) => mail.page(account, folder)
+const listed = (folder) => finding.page(account, folder)
 
 describe('mail against Dovecot', () => {
   it('logs in with the password, and refuses a wrong one', async () => {
-    await expect(mail.verify(account, 'pass')).resolves.toBeUndefined()
-    await expect(mail.verify(account, 'wrong')).rejects.toThrow()
+    await expect(imap.verify(account, 'pass')).resolves.toBeUndefined()
+    await expect(imap.verify(account, 'wrong')).rejects.toThrow()
   })
 
   it('lists the folders with their roles', async () => {
-    const folders = await mail.folders(account)
+    const folders = await mailFolders.folders(account)
     expect(Object.fromEntries(folders.map((f) => [f.path, f.role]))).toEqual({
       INBOX: 'inbox',
       Sent: 'sent',
@@ -53,27 +61,27 @@ describe('mail against Dovecot', () => {
 
   it('pages through the inbox, newest first in fifty', async () => {
     for (let i = 1; i <= 55; i++) await put('INBOX', { subject: `Update ${i}`, date: new Date(Date.UTC(2026, 8, 1, 0, i)) }, ['\\Seen'])
-    const first = await mail.page(account, 'INBOX')
+    const first = await finding.page(account, 'INBOX')
     expect(first.messages).toHaveLength(50)
     expect(first.next).toBe(5)
-    const older = await mail.page(account, 'INBOX', first.next)
+    const older = await finding.page(account, 'INBOX', first.next)
     expect(subjects(older.messages)).toEqual(['Update 1', 'Update 2', 'Update 3', 'Update 4', 'Update 5'])
     expect(older.next).toBeNull()
   })
 
   it('pages through the inbox oldest first, after the last message listed, with how many are left', async () => {
-    const first = await mail.page(account, 'INBOX', null, true)
+    const first = await finding.page(account, 'INBOX', null, true)
     expect(subjects(first.messages.slice(0, 2))).toEqual(['Update 1', 'Update 2'])
     expect(first.left).toBe(5)
-    const newer = await mail.page(account, 'INBOX', first.next, true)
+    const newer = await finding.page(account, 'INBOX', first.next, true)
     expect(subjects(newer.messages)).toEqual(['Update 51', 'Update 52', 'Update 53', 'Update 54', 'Update 55'])
     expect(newer).toMatchObject({ next: null, left: 0 })
   })
 
   it('sees mail that arrived since the inbox was last open', async () => {
-    const before = await mail.page(account, 'INBOX')
+    const before = await finding.page(account, 'INBOX')
     await put('INBOX', { subject: 'Just in' })
-    const after = await mail.page(account, 'INBOX')
+    const after = await finding.page(account, 'INBOX')
     expect(after.messages.length).toBe(Math.min(before.messages.length + 1, 50))
     expect(after.messages.some((m) => m.subject === 'Just in')).toBe(true)
   })
@@ -86,7 +94,7 @@ describe('mail against Dovecot', () => {
       parents: ['<q2@test.local>'],
       body: 'Here are   the numbers\r\nfor Q3.',
     })
-    const { messages } = await mail.page(account, 'INBOX')
+    const { messages } = await finding.page(account, 'INBOX')
     const summary = messages.find((m) => m.uid === uid)
     expect(summary).toMatchObject({
       id: `${account.id}:INBOX:${uid}`,
@@ -107,8 +115,8 @@ describe('mail against Dovecot', () => {
   it('searches the text of a folder', async () => {
     await put('INBOX', { subject: 'Ferry times', body: 'The ferry to Helgoland leaves at nine.' })
     await listed('INBOX')
-    expect(subjects(await mail.search(account, 'INBOX', 'Helgoland'))).toEqual(['Ferry times'])
-    expect(await mail.search(account, 'INBOX', 'zzz-nothing-like-this')).toEqual([])
+    expect(subjects(await finding.search(account, 'INBOX', 'Helgoland'))).toEqual(['Ferry times'])
+    expect(await finding.search(account, 'INBOX', 'zzz-nothing-like-this')).toEqual([])
   })
 
   it('finds a conversation across the inbox, Sent and Archive, oldest first', async () => {
@@ -117,7 +125,7 @@ describe('mail against Dovecot', () => {
     await put('Archive', { subject: 'Re: Lunch?', id: '<lunch-3@test.local>', parents: ['<lunch-1@test.local>', '<lunch-2@test.local>'], date: new Date('2026-10-01T11:00:00Z') })
     await put('INBOX', { subject: 'Something else', id: '<other@test.local>' })
     await listed('INBOX')
-    const found = await mail.conversation(account, 'INBOX', { ids: ['<lunch-1@test.local>'] })
+    const found = await finding.conversation(account, 'INBOX', { ids: ['<lunch-1@test.local>'] })
     expect(found.map((m) => [m.folder, m.messageId])).toEqual([
       ['INBOX', '<lunch-1@test.local>'],
       ['Sent', '<lunch-2@test.local>'],
@@ -127,119 +135,119 @@ describe('mail against Dovecot', () => {
 
   it('opens a message, which marks it read, while reading its list headers does not', async () => {
     const uid = await put('INBOX', { subject: 'Newsletter', headers: ['List-Unsubscribe: <https://news.example.com/u/1>, <mailto:leave@news.example.com>'] })
-    const headers = await mail.listHeaders(account, 'INBOX', uid)
+    const headers = await finding.listHeaders(account, 'INBOX', uid)
     expect(headers).toMatch(/^List-Unsubscribe: <https:\/\/news\.example\.com\/u\/1>/im)
     expect((await flagsOf('INBOX', uid)).has('\\Seen')).toBe(false)
-    const parsed = await mail.message(account, 'INBOX', uid)
+    const parsed = await mailMessages.message(account, 'INBOX', uid)
     expect(parsed.subject).toBe('Newsletter')
     expect(parsed.text.trim()).toBe('Hi there.')
     expect((await flagsOf('INBOX', uid)).has('\\Seen')).toBe(true)
   })
 
   it('says when a message is gone', async () => {
-    await expect(mail.message(account, 'INBOX', 999_999)).rejects.toThrow('This message is gone; it may have been moved.')
+    await expect(mailMessages.message(account, 'INBOX', 999_999)).rejects.toThrow('This message is gone; it may have been moved.')
   })
 
   it('stars and unstars, and marks read and unread', async () => {
     const uid = await put('INBOX', { subject: 'Flags' })
     await listed('INBOX')
-    await mail.setFlag(account, 'INBOX', [uid], '\\Flagged', true)
+    await changes.setFlag(account, 'INBOX', [uid], '\\Flagged', true)
     expect((await flagsOf('INBOX', uid)).has('\\Flagged')).toBe(true)
-    await mail.setFlag(account, 'INBOX', [uid], '\\Flagged', false)
+    await changes.setFlag(account, 'INBOX', [uid], '\\Flagged', false)
     expect((await flagsOf('INBOX', uid)).has('\\Flagged')).toBe(false)
-    await mail.setFlag(account, 'INBOX', [uid], '\\Seen', true)
+    await changes.setFlag(account, 'INBOX', [uid], '\\Seen', true)
     expect((await flagsOf('INBOX', uid)).has('\\Seen')).toBe(true)
   })
 
   it('counts unread mail in the inbox, mail that just arrived while it was open too', async () => {
     await listed('INBOX')
-    const before = await mail.unread(account)
+    const before = await changes.unread(account)
     await put('INBOX', { subject: 'Unread one' })
-    expect(await mail.unread(account)).toBe(before + 1)
+    expect(await changes.unread(account)).toBe(before + 1)
   })
 
   it('marks done and moves back with the UIDs the server gives', async () => {
     const id = '<done@test.local>'
     const uid = await put('INBOX', { subject: 'Done with this', id })
     await listed('INBOX')
-    const undo = await mail.move(account, 'INBOX', [{ uid, messageId: id }], { role: 'archive' })
+    const undo = await changes.move(account, 'INBOX', [{ uid, messageId: id }], { role: 'archive' })
     expect(undo).toMatchObject({ accountId: account.id, from: 'Archive', to: 'INBOX', messages: [{ was: uid, messageId: id }] })
     expect(undo.messages[0].uid).toEqual(expect.any(Number))
-    expect((await mail.search(account, 'Archive', 'Done with this')).map((m) => m.messageId)).toEqual([id])
+    expect((await finding.search(account, 'Archive', 'Done with this')).map((m) => m.messageId)).toEqual([id])
 
-    const restored = await mail.restore(account, undo)
+    const restored = await changes.restore(account, undo)
     expect(restored).toEqual([{ was: uid, uid: expect.any(Number) }])
     expect(restored[0].uid).not.toBe(uid)
-    expect(await mail.search(account, 'Archive', 'Done with this in:done')).toEqual([])
-    expect((await mail.search(account, 'INBOX', 'Done with this')).map((m) => m.uid)).toEqual([restored[0].uid])
+    expect(await finding.search(account, 'Archive', 'Done with this in:done')).toEqual([])
+    expect((await finding.search(account, 'INBOX', 'Done with this')).map((m) => m.uid)).toEqual([restored[0].uid])
   })
 
   it('moves back by Message-ID when the UIDs are not known', async () => {
     const id = '<lost-uid@test.local>'
     const uid = await put('INBOX', { subject: 'Where did it go', id })
     await listed('INBOX')
-    const undo = await mail.move(account, 'INBOX', [{ uid, messageId: id }], { path: 'Junk' })
-    const restored = await mail.restore(account, { ...undo, messages: undo.messages.map((m) => ({ ...m, uid: undefined })) })
+    const undo = await changes.move(account, 'INBOX', [{ uid, messageId: id }], { path: 'Junk' })
+    const restored = await changes.restore(account, { ...undo, messages: undo.messages.map((m) => ({ ...m, uid: undefined })) })
     expect(restored).toEqual([{ was: uid, uid: expect.any(Number) }])
-    expect((await mail.search(account, 'INBOX', 'Where did it go')).map((m) => m.messageId)).toEqual([id])
+    expect((await finding.search(account, 'INBOX', 'Where did it go')).map((m) => m.messageId)).toEqual([id])
   })
 
   it('deletes for good what is deleted in Trash', async () => {
     const uid = await put('Trash', { subject: 'Rubbish' })
     await listed('Trash')
-    expect(await mail.move(account, 'Trash', [{ uid, messageId: null }], { role: 'trash' })).toBeNull()
+    expect(await changes.move(account, 'Trash', [{ uid, messageId: null }], { role: 'trash' })).toBeNull()
     expect(await flagsOf('Trash', uid)).toBeNull()
   })
 
   it('deletes for good what is deleted in Spam', async () => {
     const uid = await put('Junk', { subject: 'You won' })
     await listed('Junk')
-    expect(await mail.move(account, 'Junk', [{ uid, messageId: null }], { role: 'trash' })).toBeNull()
+    expect(await changes.move(account, 'Junk', [{ uid, messageId: null }], { role: 'trash' })).toBeNull()
     expect(await flagsOf('Junk', uid)).toBeNull()
-    expect((await mail.search(account, 'Trash', 'You won')).length).toBe(0)
+    expect((await finding.search(account, 'Trash', 'You won')).length).toBe(0)
   })
 
   it('clears Trash for good, leaving the inbox alone', async () => {
     const kept = await put('INBOX', { subject: 'Keep me' })
     const gone = [await put('Trash', { subject: 'Rubbish' }), await put('Trash', { subject: 'More rubbish' })]
     await listed('Trash')
-    await expect(mail.folderSize(account, 'Trash')).rejects.toThrow()
-    const { messages } = await mail.folderSize(account, 'Trash', { own: false })
+    await expect(mailFolders.folderSize(account, 'Trash')).rejects.toThrow()
+    const { messages } = await mailFolders.folderSize(account, 'Trash', { own: false })
     expect(messages).toBeGreaterThanOrEqual(2)
-    expect(await mail.emptyFolder(account, 'Trash')).toBe(messages)
+    expect(await changes.emptyFolder(account, 'Trash')).toBe(messages)
     for (const uid of gone) expect(await flagsOf('Trash', uid)).toBeNull()
     expect(await flagsOf('INBOX', kept)).not.toBeNull()
   })
 
   it('says when there is no folder for a role', async () => {
-    await expect(mail.move(account, 'INBOX', [{ uid: 1, messageId: null }], { role: 'all' })).rejects.toThrow(`${account.email} has no All Mail folder.`)
+    await expect(changes.move(account, 'INBOX', [{ uid: 1, messageId: null }], { role: 'all' })).rejects.toThrow(`${account.email} has no All Mail folder.`)
   })
 
   it('makes a Snoozed folder the first time, and finds it after', async () => {
-    const path = await mail.snoozeFolder(account)
+    const path = await mailFolders.snoozeFolder(account)
     expect(path).toBe('Snoozed')
-    expect((await mail.folders(account)).find((f) => f.path === 'Snoozed')?.role).toBe('snoozed')
-    expect(await mail.snoozeFolder(account)).toBe('Snoozed')
+    expect((await mailFolders.folders(account)).find((f) => f.path === 'Snoozed')?.role).toBe('snoozed')
+    expect(await mailFolders.snoozeFolder(account)).toBe('Snoozed')
   })
 
   it('saves a draft, replaces it, and discards it', async () => {
-    const first = await mail.saveDraft(account, Buffer.from(raw({ to: 'carla@example.com', subject: 'Packing list', body: 'Sunscreen' })), null)
+    const first = await drafts.saveDraft(account, Buffer.from(raw({ to: 'carla@example.com', subject: 'Packing list', body: 'Sunscreen' })), null)
     expect(first).toEqual({ folder: 'Drafts', uid: expect.any(Number), uidvalidity: expect.any(String) })
     const flags = await flagsOf('Drafts', first.uid)
     expect([...flags].sort()).toEqual(['\\Draft', '\\Seen'])
 
-    const second = await mail.saveDraft(account, Buffer.from(raw({ to: 'carla@example.com', subject: 'Packing list', body: 'Sunscreen, hat' })), first)
+    const second = await drafts.saveDraft(account, Buffer.from(raw({ to: 'carla@example.com', subject: 'Packing list', body: 'Sunscreen, hat' })), first)
     expect(await flagsOf('Drafts', first.uid)).toBeNull()
-    const [summary] = (await mail.page(account, 'Drafts')).messages.filter((m) => m.uid === second.uid)
+    const [summary] = (await finding.page(account, 'Drafts')).messages.filter((m) => m.uid === second.uid)
     expect(summary).toMatchObject({ draft: true, snippet: 'Sunscreen, hat' })
 
-    await mail.discardDraft(account, second)
+    await drafts.discardDraft(account, second)
     expect(await flagsOf('Drafts', second.uid)).toBeNull()
   })
 
   it('files a copy of sent mail in Sent, read', async () => {
-    await mail.saveToSent(account, Buffer.from(raw({ from: account.email, to: 'david@example.com', subject: 'Filed copy' })))
-    const [copy] = await mail.search(account, 'Sent', 'Filed copy')
+    await drafts.saveToSent(account, Buffer.from(raw({ from: account.email, to: 'david@example.com', subject: 'Filed copy' })))
+    const [copy] = await finding.search(account, 'Sent', 'Filed copy')
     expect(copy).toMatchObject({ subject: 'Filed copy', seen: true })
   })
 
@@ -253,14 +261,14 @@ describe('mail against Dovecot', () => {
       for (const from of ['David Lee <david@example.com>', 'noreply@shop.example', `Me <${other.email}>`]) {
         await seed.append('INBOX', raw({ from, to: other.email }))
       }
-      const people = await mail.contacts(other)
+      const people = await correspondents.contacts(other)
       expect(people.sort((a, b) => b.weight - a.weight)).toEqual([
         { name: 'Carla Gomez', address: 'carla@example.com', weight: 6 },
         { name: 'David Lee', address: 'david@example.com', weight: 4 },
       ])
     } finally {
       await seed.logout()
-      await mail.forget(other.id)
+      await connections.forget(other.id)
     }
   })
 
@@ -269,7 +277,7 @@ describe('mail against Dovecot', () => {
     const seed = await seeder(other)
     const heard = []
     try {
-      mail.watch(other, (account, messages) => heard.push(...messages.map((m) => m.subject)))
+      mailWatch.watch(other, (account, messages) => heard.push(...messages.map((m) => m.subject)))
       // Mail already there when the watcher opens the inbox is not new to it.
       await new Promise((resolve) => setTimeout(resolve, 1500))
       await seed.append('INBOX', raw({ to: other.email, subject: 'Already read' }), ['\\Seen'])
@@ -283,37 +291,37 @@ describe('mail against Dovecot', () => {
       expect(heard).toEqual(['Already read', 'Are you free tomorrow?', 'One more thing'])
     } finally {
       await seed.logout()
-      await mail.forget(other.id)
+      await connections.forget(other.id)
     }
   })
 })
 
 describe('folders against Dovecot', () => {
-  const own = async () => (await mail.folders(account)).filter((f) => !f.role).map((f) => ({ path: f.path, name: f.name, parent: f.parent }))
+  const own = async () => (await mailFolders.folders(account)).filter((f) => !f.role).map((f) => ({ path: f.path, name: f.name, parent: f.parent }))
 
   it('makes, nests, renames, moves and deletes folders with Dovecot’s delimiter', async () => {
-    const projects = await mail.makeFolder(account, 'Projects')
-    const apollo = await mail.makeFolder(account, 'Apollo', projects)
+    const projects = await mailFolders.makeFolder(account, 'Projects')
+    const apollo = await mailFolders.makeFolder(account, 'Apollo', projects)
     const delimiter = apollo.slice(projects.length, -'Apollo'.length)
     expect(delimiter).toMatch(/^[./]$/)
     expect(await own()).toEqual(expect.arrayContaining([{ path: apollo, name: 'Apollo', parent: projects }]))
     await put(apollo, { subject: 'Launch window' })
-    const { path: work } = await mail.renameFolder(account, projects, { name: 'Work' })
+    const { path: work } = await mailFolders.renameFolder(account, projects, { name: 'Work' })
     const moved = `${work}${delimiter}Apollo`
     expect(subjects(await listed(moved).then((p) => p.messages))).toEqual(['Launch window'])
     // Out of Work to the top, and back in under another name.
-    expect((await mail.renameFolder(account, moved, { parent: null })).path).toBe('Apollo')
-    expect((await mail.renameFolder(account, 'Apollo', { parent: work, name: 'Gemini' })).path).toBe(`${work}${delimiter}Gemini`)
-    expect(await mail.folderSize(account, work)).toEqual({ folders: 2, messages: 1 })
-    expect(await mail.deleteFolder(account, work)).toEqual([`${work}${delimiter}Gemini`, work])
+    expect((await mailFolders.renameFolder(account, moved, { parent: null })).path).toBe('Apollo')
+    expect((await mailFolders.renameFolder(account, 'Apollo', { parent: work, name: 'Gemini' })).path).toBe(`${work}${delimiter}Gemini`)
+    expect(await mailFolders.folderSize(account, work)).toEqual({ folders: 2, messages: 1 })
+    expect(await mailFolders.deleteFolder(account, work)).toEqual([`${work}${delimiter}Gemini`, work])
     expect((await own()).map((f) => f.path)).not.toContain(work)
   })
 
   it('leaves the folders mail goes to by itself alone', async () => {
-    await expect(mail.renameFolder(account, 'Sent', { name: 'Outbox' })).rejects.toThrow('Sent is one of the folders mail goes to by itself')
-    await expect(mail.deleteFolder(account, 'INBOX')).rejects.toThrow('one of the folders mail goes to by itself')
-    await expect(mail.makeFolder(account, 'Old', 'Trash')).rejects.toThrow('Folders can’t go in Trash.')
-    expect((await mail.folders(account)).map((f) => f.path)).toEqual(expect.arrayContaining(['INBOX', 'Sent', 'Trash']))
+    await expect(mailFolders.renameFolder(account, 'Sent', { name: 'Outbox' })).rejects.toThrow('Sent is one of the folders mail goes to by itself')
+    await expect(mailFolders.deleteFolder(account, 'INBOX')).rejects.toThrow('one of the folders mail goes to by itself')
+    await expect(mailFolders.makeFolder(account, 'Old', 'Trash')).rejects.toThrow('Folders can’t go in Trash.')
+    expect((await mailFolders.folders(account)).map((f) => f.path)).toEqual(expect.arrayContaining(['INBOX', 'Sent', 'Trash']))
   })
 })
 
@@ -334,8 +342,8 @@ describe('folders others share, against Dovecot', () => {
       await share('INBOX', 'lrswite')
       const prefix = `Shared/${owner.email}`
       // Dovecot learns who shares what with a user as a connection begins: a share shows on Dispatch's next one.
-      await mail.forget(account.id)
-      const shared = (await mail.folders(account)).filter((f) => f.path.startsWith(prefix))
+      await connections.forget(account.id)
+      const shared = (await mailFolders.folders(account)).filter((f) => f.path.startsWith(prefix))
       // Dovecot orders the letters its own way, and adds RFC 2086's d for t and e.
       const letters = (rights) => [...rights].sort().join('')
       expect(shared.map(({ path, role, parent, shared, rights }) => ({ path, role, parent, shared, rights: letters(rights) }))).toEqual(
@@ -347,7 +355,7 @@ describe('folders others share, against Dovecot', () => {
           { path: `${prefix}/Sent`, role: null, parent: prefix, shared: { owner: owner.email, inbox: false, role: 'sent' }, rights: 'lr' },
         ]),
       )
-      expect((await mail.folders(account)).filter((f) => f.role === 'sent').map((f) => f.path)).toEqual(['Sent'])
+      expect((await mailFolders.folders(account)).filter((f) => f.role === 'sent').map((f) => f.path)).toEqual(['Sent'])
     } finally {
       await theirs.logout()
     }
@@ -360,14 +368,14 @@ describe('folders others share, against Dovecot', () => {
       for (const folder of ['INBOX', 'Archive']) await theirs.append(folder, raw({ to: owner.email, subject: `Hello ${folder}` }))
       const share = async (path, rights) => (await theirs.exec('SETACL', [{ type: 'STRING', value: path }, { type: 'STRING', value: account.email }, { type: 'STRING', value: rights }])).next()
       await share('INBOX', 'lrswite')
-      await mail.forget(account.id)
+      await connections.forget(account.id)
       const inbox = `Shared/${owner.email}`
       const [message] = (await listed(inbox)).messages
-      await expect(mail.move(account, inbox, [message], { role: 'archive' })).rejects.toThrow(`${owner.email} doesn’t share their Done folder with you, so this mail stays where it is.`)
+      await expect(changes.move(account, inbox, [message], { role: 'archive' })).rejects.toThrow(`${owner.email} doesn’t share their Done folder with you, so this mail stays where it is.`)
       await share('Archive', 'lrswite')
-      await mail.forget(account.id)
+      await connections.forget(account.id)
       await listed(inbox)
-      const { from } = await mail.move(account, inbox, [message], { role: 'archive' })
+      const { from } = await changes.move(account, inbox, [message], { role: 'archive' })
       expect(from).toBe(`${inbox}/Archive`)
       await theirs.mailboxOpen('Archive')
       expect(subjects(await theirs.fetchAll('1:*', { envelope: true }).then((ms) => ms.map((m) => m.envelope)))).toEqual(['Hello Archive', 'Hello INBOX'])
@@ -398,7 +406,7 @@ describe('a host without UIDPLUS or MOVE, against Dovecot', () => {
 
   afterAll(async () => {
     ImapFlow.prototype.connect = connect
-    await mail.forget(bare.id)
+    await connections.forget(bare.id)
     await other.logout()
   })
 
@@ -418,29 +426,29 @@ describe('a host without UIDPLUS or MOVE, against Dovecot', () => {
     const marked = await markedElsewhere('INBOX')
     const id = '<archived-bare@test.local>'
     const uid = (await other.append('INBOX', raw({ to: bare.email, subject: 'Archive me', id }))).uid
-    await mail.page(bare, 'INBOX')
-    const undo = await mail.move(bare, 'INBOX', [{ uid, messageId: id }], { role: 'archive' })
+    await finding.page(bare, 'INBOX')
+    const undo = await changes.move(bare, 'INBOX', [{ uid, messageId: id }], { role: 'archive' })
     expect(undo.from).toBe('Archive')
     expect(await flagsThere('INBOX', uid)).toBeNull()
     expect([...(await flagsThere('INBOX', marked))]).toEqual(['\\Deleted'])
-    expect((await mail.search(bare, 'Archive', 'Archive me')).map((m) => m.messageId)).toEqual([id])
+    expect((await finding.search(bare, 'Archive', 'Archive me')).map((m) => m.messageId)).toEqual([id])
   })
 
   it('deletes in Trash only what it is asked to', async () => {
     const marked = await markedElsewhere('Trash')
     const uid = (await other.append('Trash', raw({ to: bare.email, subject: 'Rubbish' }))).uid
-    await mail.page(bare, 'Trash')
-    await mail.move(bare, 'Trash', [{ uid, messageId: null }], { role: 'trash' })
+    await finding.page(bare, 'Trash')
+    await changes.move(bare, 'Trash', [{ uid, messageId: null }], { role: 'trash' })
     expect(await flagsThere('Trash', uid)).toBeNull()
     expect([...(await flagsThere('Trash', marked))]).toEqual(['\\Deleted'])
   })
 
   it('discards a draft, leaving another app’s marked one', async () => {
     const marked = await markedElsewhere('Drafts')
-    const saved = await mail.saveDraft(bare, Buffer.from(raw({ to: 'carla@example.com', subject: 'Draft' })), null)
+    const saved = await drafts.saveDraft(bare, Buffer.from(raw({ to: 'carla@example.com', subject: 'Draft' })), null)
     // Without UIDPLUS, Dispatch does not hear the draft's UID.
-    const uid = saved.uid ?? (await mail.uidFor(bare, 'Drafts', (await mail.search(bare, 'Drafts', 'Draft')).find((m) => m.subject === 'Draft').messageId))
-    await mail.discardDraft(bare, { folder: 'Drafts', uid })
+    const uid = saved.uid ?? (await changes.uidFor(bare, 'Drafts', (await finding.search(bare, 'Drafts', 'Draft')).find((m) => m.subject === 'Draft').messageId))
+    await drafts.discardDraft(bare, { folder: 'Drafts', uid })
     expect(await flagsThere('Drafts', uid)).toBeNull()
     expect([...(await flagsThere('Drafts', marked))]).toEqual(['\\Deleted'])
   })

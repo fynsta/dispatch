@@ -1,9 +1,10 @@
 import { KeyRound } from 'lucide-react'
 import { useRef, useState, type FormEvent } from 'react'
-import { call, type Account, type PgpKey } from '../api'
+import { call } from '../api'
 import { useCalled } from '../useCalled'
 import { language, locale, t } from '../i18n'
 import { Switch } from '../components/Controls'
+import type { Account, PgpKey } from '../../../server/api/accounts.js'
 
 // English uses the en-GB format ("3 November 2026"); other languages use their own locale.
 const day = (iso: string) => new Date(iso).toLocaleDateString(language() === 'en' ? 'en-GB' : locale(), { day: 'numeric', month: 'long', year: 'numeric' })

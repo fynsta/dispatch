@@ -4,18 +4,18 @@ import { betaOf, CALENDAR_SCOPE, GRAPH, SHARED_CALENDAR_SCOPE } from '../account
 import { NO_ALARM, timeLine as zonedLine } from './events.ts'
 import { addressesOf } from '../accounts/identities.ts'
 import * as log from '../log.ts'
-import { htmlToText } from '../mail/format.ts'
-import { escapeHtml } from '../mail/markdown.ts'
+import { htmlToText } from '../text/html.ts'
 import { attachLine, calendarOf, cn, DAY, escapeText, fold, ianaZone, instantOf, knownZone, stamp, text, wallIn, wallMs } from './ical.ts'
 import { isPersonalMicrosoft } from '../accounts/discover.ts'
 import { movedRule, parseRule } from './recur.ts'
 import { ruleParts } from './rrule.ts'
-import { phrase } from '../words.ts'
 import { learnZone } from '../contacts/learnt-zones.ts'
 import type { CalendarAccount, Changes, RemoteCalendar, Synced, Target } from './caldav.ts'
 import type { CalendarRow, Resource } from './copy.ts'
 import type { Answering, EventDraft, EventFile, Rsvp, Span, Which } from '../api/calendar.js'
 import type { Written } from './sources.ts'
+import { escapeHtml } from '../text/escape.ts'
+import { phrase } from '../text/i18n.ts'
 
 /*
  * Calendars of Microsoft accounts through Microsoft Graph, with a separate token for CALENDAR_SCOPE so the mail sign-in

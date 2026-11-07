@@ -3,8 +3,9 @@ import type { Account } from './accounts.ts'
 import { betaOf, GRAPH, graphUser, MAILBOX_SCOPES, notConsented, SHARED_READ_SCOPE } from './graph.ts'
 import { OUTLOOK_ROLES } from '../mail/foldernames.ts'
 import { accessToken, GMAIL_SETTINGS_SCOPE, hasScope } from './oauth.ts'
-import { notReached } from '../reach.ts'
-import { phrase, t } from '../words.ts'
+import { notReached } from '../net/reach.ts'
+import { t } from '../text/words.ts'
+import { phrase } from '../text/i18n.ts'
 
 // Google's and Microsoft's own APIs: every request to them, and for mail what IMAP has no command for: mailbox settings,
 // Gmail labels and send-as addresses, and Gmail sending (over HTTPS rather than SMTP).

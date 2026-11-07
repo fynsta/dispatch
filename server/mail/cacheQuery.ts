@@ -1,6 +1,6 @@
 // Translates a search query (words, phrases, operators) into SQL over the cache's full-text index and columns.
-import { fold as folded, variants } from '../fold.ts'
-import { ago, clauses, day, type Token } from './query.ts'
+import { fold as folded, variants } from '../text/fold.ts'
+import { ago, clauses, day, type Token } from '../query.ts'
 
 export type Condition = { sql: string; params: string[] }
 

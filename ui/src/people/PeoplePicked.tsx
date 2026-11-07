@@ -1,8 +1,9 @@
 import { Hash, Mails, Plus, SquarePen } from 'lucide-react'
-import { displayName, type Person } from '../api'
+import { displayName } from '../api'
 import { Avatar } from '../components/Avatar'
 import { t, tn } from '../i18n'
 import { shown as keyShown, useKey } from '../keys'
+import type { Person } from '../../../server/api/mail.js'
 
 // People listed by name; any more are only counted.
 const LISTED = 12

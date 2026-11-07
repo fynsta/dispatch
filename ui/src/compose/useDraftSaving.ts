@@ -1,9 +1,10 @@
 import type * as React from 'react'
 import { useEffect, useRef, useState } from 'react'
-import { call, type Draft, type Saved } from '../api'
+import { call } from '../api'
 import { t } from '../i18n'
 import { signatureBlock, signatureOf } from './drafts'
 import { ownText } from './forgotten'
+import type { Draft, Saved } from '../../../server/api/compose.js'
 
 /** Where a closed draft ended up: saved in Drafts, or kept locally until Drafts can take it. */
 export type Stored = { saved?: Saved; kept?: boolean }

@@ -2,7 +2,7 @@ import { ImapFlow, type ImapFlowOptions, type MailboxObject } from 'imapflow'
 import { accessToken } from '../accounts/oauth.ts'
 import * as log from '../log.ts'
 import { getSecret } from '../secrets.ts'
-import * as reach from '../reach.ts'
+import * as reach from '../net/reach.ts'
 import type { Account } from '../accounts/accounts.ts'
 import type { Server } from '../api/accounts.js'
 

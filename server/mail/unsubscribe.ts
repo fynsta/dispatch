@@ -1,9 +1,9 @@
 import { request } from 'node:https'
 import * as log from '../log.ts'
-import { pointsInside, publicLookup } from '../public-only.ts'
-import { headerIn, unfold } from './mime.ts'
+import { pointsInside, publicLookup } from '../net/public-only.ts'
+import { headerIn, unfold } from '../text/mime.ts'
 import * as smtp from './send.ts'
-import { t } from '../words.ts'
+import { t } from '../text/words.ts'
 import type { MailAccount } from './imap.ts'
 import type { Unsubscribed } from '../api/mail.js'
 

@@ -1,8 +1,8 @@
 // Subscriptions: calendars fetched from an address as .ics files, and what changed in them.
 import { calendarOf, text, type Component } from './ical.ts'
-import { t } from '../words.ts'
-import { get as getPage, type Fetched } from '../http.ts'
-import { shownHost } from '../hosts.ts'
+import { t } from '../text/words.ts'
+import { get as getPage, type Fetched } from '../net/http.ts'
+import { shownHost } from '../net/hosts.ts'
 import { calendarChoices, saveCalendarChoices, type Subscription } from './choices.ts'
 
 const LARGEST = 10 * 1024 * 1024

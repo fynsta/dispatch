@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import type { Task } from '../api'
 import { sectionBadges } from './badges'
+import type { Task } from '../../../server/api/tasks.js'
 
 const scope = ({ unread = {}, feeds = 0, offline = [] as string[], tasks = [] as Partial<Task>[], failing = false }) =>
   ({

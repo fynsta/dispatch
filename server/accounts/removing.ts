@@ -2,7 +2,7 @@ import { removeAccount } from './accounts.ts'
 import { sharedOf } from './shared.ts'
 import * as log from '../log.ts'
 import * as cache from '../mail/cache.ts'
-import * as spotlight from '../spotlight.ts'
+import * as spotlight from '../system/spotlight.ts'
 
 /**
  * Removes an account and its shared mailboxes (see COPY-FIRST.md). At once it leaves the settings, and what modules keep

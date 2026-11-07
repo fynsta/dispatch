@@ -1,8 +1,9 @@
 import { resolveMx } from 'node:dns/promises'
 import { XMLParser } from 'fast-xml-parser'
-import { computer } from '../system.ts'
-import { phrase, t } from '../words.ts'
+import { computer } from '../text/system.ts'
+import { t } from '../text/words.ts'
 import type { Discovery, HostService, NewAccount, Server } from '../api/accounts.js'
+import { phrase } from '../text/i18n.ts'
 
 const GOOGLE: Discovery = { kind: 'google', imap: { host: 'imap.gmail.com', port: 993 }, smtp: { host: 'smtp.gmail.com', port: 465 } }
 const MICROSOFT_WORK: Discovery = { kind: 'microsoft', imap: { host: 'outlook.office365.com', port: 993 }, smtp: { host: 'smtp.office365.com', port: 587 } }

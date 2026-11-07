@@ -1,7 +1,9 @@
-import { call, type Outbox, type Scheduled } from '../api'
+import { call } from '../api'
 import { t } from '../i18n'
 import { named, type Command } from '../components/Palette'
 import type { Shared } from './shared'
+import type { Outbox } from '../../../server/api/compose.js'
+import type { Scheduled } from '../../../server/api/later.js'
 
 /**
  * Actions on everything queued for unreachable servers: offline changes (to call off), mail sent offline (to edit),

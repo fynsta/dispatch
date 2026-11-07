@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import * as kept from './kept.ts'
-import * as reach from '../reach.ts'
+import * as reach from '../net/reach.ts'
 
 const draft = (subject) => ({ accountId: 'a1', to: 'anna@example.com', cc: '', bcc: '', subject, text: 'Hi', attachments: [] })
 

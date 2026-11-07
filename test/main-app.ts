@@ -5,8 +5,6 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, expect, vi } from 'vitest'
 
-export { fake }
-
 export const account = { id: 'a', email: 'me@example.com' }
 export const message = (fields = {}) => ({
   id: 'a:INBOX:1',

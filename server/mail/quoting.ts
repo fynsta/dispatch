@@ -1,6 +1,6 @@
-import { languagesOf, wordsFor, patternsFor } from '../languages.ts'
-import { isAddress } from './addresses.ts'
-import { VOCABULARY } from '../vocabulary.ts'
+import { languagesOf, wordsFor, patternsFor } from '../text/languages.ts'
+import { isAddress } from '../text/addresses.ts'
+import { VOCABULARY } from '../text/vocabulary.ts'
 
 // Shared by the reader, saved drafts and text sent to AI. Provider quote markup is stronger evidence than localized prose.
 const QUOTE_CLASSES = ['gmail_quote_container', 'gmail_quote', 'moz-cite-prefix', 'yahoo_quoted']

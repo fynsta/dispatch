@@ -3,7 +3,7 @@ import { resetData } from '../../test/platform.ts'
 import { saveAccount } from '../accounts/accounts.ts'
 import { noDetails } from './details.ts'
 import { copyPlaces, keepApart, keepCopy } from './copies.ts'
-import { linksNow } from './links.ts'
+import { contactLinks } from './links.ts'
 import { onWrite, reset, settled, waitingOf } from './writing.ts'
 
 const oauth = vi.hoisted(() => ({ GOOGLE_CONTACTS_WRITE_SCOPE: 'https://www.googleapis.com/auth/contacts', accessToken: vi.fn(async () => 'token'), hasScope: vi.fn() }))
@@ -65,7 +65,7 @@ describe('a copy of a contact in another account their mail comes to', () => {
     await settled()
     expect(sent('graph.microsoft.com')).toEqual(['POST /v1.0/me/contacts', 'GET /v1.0/me/contacts/AAMk2', 'PATCH /v1.0/me/contacts/AAMk2'])
     expect(requests.find((r) => r.method === 'PATCH')?.body).toMatchObject({ emailAddresses: [{ address: 'anna@acme.example', name: 'Anna Weber' }, { address: 'anna@posteo.example', name: 'Anna Weber - Privat' }], companyName: 'Acme', jobTitle: 'Lead', mobilePhone: '+49 170 2345678' })
-    expect(linksNow().map((l) => l.members.map((m) => m.id))).toEqual([[`${google.id} people/c1`, `${outlook.id} AAMk2`]])
+    expect(contactLinks().map((l) => l.members.map((m) => m.id))).toEqual([[`${google.id} people/c1`, `${outlook.id} AAMk2`]])
   })
 
   it('isn’t offered again once kept apart', async () => {

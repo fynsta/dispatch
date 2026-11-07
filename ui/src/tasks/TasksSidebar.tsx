@@ -1,6 +1,5 @@
 import { CalendarDays, Check, Layers, ListTodo, Plus, Settings2, Star, Sun, type LucideIcon } from 'lucide-react'
 import { useState } from 'react'
-import type { Account, Task, TaskList } from '../api'
 import { ContextMenu } from '../components/ContextMenu'
 import type { Command } from '../components/Palette'
 import { ColorDot, NavGroup, NavItem, SideNav } from '../components/SideNav'
@@ -9,6 +8,8 @@ import { composingKey, titled, useKey } from '../keys'
 import { AccountBadge } from '../mail/Sidebar'
 import { dueCount, groupsOf, listColor, listGroups, listName, ownName, soleList, TASK_MODES, topLevel, type TaskMode } from './tasks'
 import type { TaskData } from './TasksView'
+import type { Account } from '../../../server/api/accounts.js'
+import type { Task, TaskList } from '../../../server/api/tasks.js'
 
 const ICONS: Partial<Record<TaskMode, LucideIcon>> = { today: Sun, upcoming: CalendarDays, anytime: Layers, starred: Star, done: Check }
 

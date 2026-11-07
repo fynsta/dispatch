@@ -1,13 +1,15 @@
 import type * as React from 'react'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { type Account, type Attachment, type ClosedLink, type Contact, type Draft } from '../api'
-import { takesNoReplies } from '../../../server/mail/addresses.ts'
+import { takesNoReplies } from '../../../server/text/addresses.ts'
 import { listed, t, tn } from '../i18n'
 import { loadContacts } from './AddressInput'
 import { addressedTo, isRecipient, recipients } from './drafts'
 import { type RichText } from './Editor'
 import { mentionsAttachment } from './forgotten'
 import { fixed, nudgeFor, without, type Nudge } from './nudges'
+import type { Account } from '../../../server/api/accounts.js'
+import type { Attachment, ClosedLink, Draft } from '../../../server/api/compose.js'
+import type { Contact } from '../../../server/api/people.js'
 
 /** What to confirm before sending, and whether the send is now or at a time still to be picked; `done` also marks the conversation done. */
 export type Asking = { about: 'refused' | 'noreply' | 'attachment' | 'size' | 'documents' | 'subject' | Nudge['about']; nudge?: Nudge; then: 'send' | 'later'; done?: boolean }

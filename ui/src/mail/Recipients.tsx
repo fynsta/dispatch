@@ -1,9 +1,11 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
-import { displayName, type Person, type Summary } from '../api'
+import { displayName } from '../api'
 import { useAsked } from '../useCalled'
 import type { Bodies } from './bodies'
-import { phrase, t, tx } from '../i18n'
+import { t, tx } from '../i18n'
 import { titled, useKey } from '../keys'
+import type { Person, Summary } from '../../../server/api/mail.js'
+import { phrase } from '../../../server/text/i18n.ts'
 
 export type Field = 'to' | 'cc' | 'bcc'
 export const FIELDS: Field[] = ['to', 'cc', 'bcc']

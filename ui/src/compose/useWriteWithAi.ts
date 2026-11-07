@@ -1,10 +1,12 @@
 import type * as React from 'react'
 import { useEffect, useRef, useState } from 'react'
-import { apiStream, type Draft, type WriteRequest } from '../api'
+import { apiStream } from '../api'
 import { type WriteMode } from '../ai/WriteBar'
 import { signatureBlock, signatureOf } from './drafts'
 import { type RichText } from './Editor'
 import { t } from '../i18n'
+import type { Draft } from '../../../server/api/compose.js'
+import type { WriteRequest } from '../../../server/api/ai.js'
 
 /** A Write with AI request: the mode and the text range `start`–`end` that the result replaces. */
 export type Writing = { mode: WriteMode; start: number; end: number; tidy?: boolean }

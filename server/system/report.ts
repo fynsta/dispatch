@@ -1,8 +1,8 @@
 import { closeSync, openSync, readSync, statSync } from 'node:fs'
 import { arch, release } from 'node:os'
-import { builtFrom } from './build.ts'
-import { logFile } from './log.ts'
-import { version } from './platform.ts'
+import { builtFrom } from '../build.ts'
+import { logFile } from '../log.ts'
+import { version } from '../platform.ts'
 
 /** Recipient of Help → Report a Bug. */
 export const REPORTS_TO = 'fynn@fynnstarke.com'

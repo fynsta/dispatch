@@ -1,8 +1,8 @@
 // Fetches what an address the user or a site gave holds: decodes the declared charset, reports cache headers, caps the size.
 import { shownHost } from './hosts.ts'
 import { fetchPublic } from './public-only.ts'
-import { refusal } from './refusal.ts'
-import { t } from './words.ts'
+import { refusal } from '../refusal.ts'
+import { t } from '../text/words.ts'
 import type { Response as UndiciResponse } from 'undici'
 
 const TIMEOUT = 20_000

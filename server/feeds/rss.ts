@@ -2,10 +2,10 @@ import { createHash } from 'node:crypto'
 import { isProbablyReaderable, Readability } from '@mozilla/readability'
 import { XMLParser } from 'fast-xml-parser'
 import { parseHTML } from 'linkedom'
-import { documentOf } from '../mail/format.ts'
-import { escapeHtml as escape } from '../mail/markdown.ts'
-import { t } from '../words.ts'
-import { shownHost } from '../hosts.ts'
+import { documentOf } from '../text/html.ts'
+import { t } from '../text/words.ts'
+import { shownHost } from '../net/hosts.ts'
+import { escapeHtml as escape } from '../text/escape.ts'
 
 // Parses RSS 2.0, RSS 1.0, Atom and JSON Feed into one shape:
 // { title, siteUrl, icon, ttl, items: [{ key, title, author, date, link, html, text }] }, items in the feed's order.

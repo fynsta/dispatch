@@ -6,8 +6,8 @@
  * Not on macOS yet (an update installs only if the app is signed with a Developer ID) and not for a .deb (the package
  * manager owns updates). main.ts passes no updater there and Settings shows nothing.
  */
-import * as scheduler from './scheduler.ts'
-import type { Updates } from './events.js'
+import * as scheduler from '../scheduler.ts'
+import type { Updates } from '../events.js'
 
 const SIX_HOURS = 6 * 3600_000
 const AT_START = 30_000

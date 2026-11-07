@@ -59,7 +59,8 @@ function tourOverlay(scope: AppOverlaysScope) {
   const { settings, desktop, saveSettings } = scope.data
   const { openSettings } = scope.screen
   const { makeDefaultMailApp } = scope.settingsOps
-  const { touring, setTouring, kb, tourLive, peopleOn, pane } = scope
+  const { touring, setTouring, live: tourLive } = scope.tour
+  const { kb, peopleOn, pane } = scope
   const { calendarOn } = calendar
   const { tasksOn } = tasks
   return (
@@ -247,7 +248,8 @@ function settingsOverlay(scope: AppOverlaysScope) {
   const { openAtLogin, updateDispatch, makeDefaultMailApp, saveWriting, saveIdentities, saveAccount } = scope.settingsOps
   const { load } = scope.list
   const { bookable } = booking
-  const { accounts, setTouring, inFeeds } = scope
+  const { accounts, inFeeds } = scope
+  const { setTouring } = scope.tour
   return (
     <>
       {overlay?.name === 'settings' && (
@@ -357,12 +359,13 @@ function settingsOverlay(scope: AppOverlaysScope) {
 function writingOverlays(scope: AppOverlaysScope) {
   const { people, booking } = scope
   const { isDoneless, rowMenu, closeRowMenu } = scope.triage
-  const { templates, composing, saveTemplate, closed, send, sendLater, closeComposer, openWindow } = scope.composer
+  const { templates, composing, saveTemplate, closed, send, sendLater, closeComposer, openWindow, bccRequest, setExposed } = scope.composer
+  const { filesOver } = scope.fileDrop
   const { importFolder, importInput, importFiles } = scope.files
   const { settings, desktop, setSettings, identities } = scope.data
   const { openSettings, undoLast } = scope.screen
   const { bookable } = booking
-  const { accounts, filesOver, kb, isFeed, sendAndDone, bccRequest, setExposed } = scope
+  const { accounts, kb, isFeed, sendAndDone } = scope
   return (
     <>
       {filesOver && (
@@ -424,6 +427,6 @@ function writingOverlays(scope: AppOverlaysScope) {
 export type AppOverlaysScope = Pick<
   AppScope,
   | 'composer' | 'data' | 'files' | 'list' | 'nav' | 'saved' | 'screen' | 'settingsOps' | 'triage' | 'folderOps' | 'feedOps'
-  | 'calendar' | 'tasks' | 'people' | 'booking' | 'touring' | 'setTouring' | 'kb' | 'tourLive' | 'peopleOn' | 'pane' | 'accounts'
-  | 'accountsOf' | 'inFeeds' | 'filesOver' | 'isFeed' | 'sendAndDone' | 'bccRequest' | 'setExposed'
+  | 'calendar' | 'tasks' | 'people' | 'booking' | 'tour' | 'kb' | 'peopleOn' | 'pane' | 'accounts'
+  | 'accountsOf' | 'inFeeds' | 'fileDrop' | 'isFeed' | 'sendAndDone'
 > & { commands: () => Command[] }

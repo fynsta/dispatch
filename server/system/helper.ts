@@ -1,7 +1,7 @@
 import { spawn } from 'node:child_process'
 import type { ChildProcessWithoutNullStreams, SpawnOptions } from 'node:child_process'
 import { existsSync } from 'node:fs'
-import { helperPath } from './platform.ts'
+import { helperPath } from '../platform.ts'
 
 /*
  * The Mac's own services that Dispatch reaches through a helper of its own in `native/` (Reminders, the Keychain,

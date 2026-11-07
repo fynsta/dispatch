@@ -1,6 +1,6 @@
 import { CalendarDays, Sparkles } from 'lucide-react'
 import { Fragment, useEffect, useRef, useState, type KeyboardEvent } from 'react'
-import { apiStream, type Found, type VoiceState } from '../api'
+import { apiStream } from '../api'
 import { msOf } from '../calendar/calendar'
 import { DictationStrip, useSpokenLine } from '../voice/Dictation'
 import { locale, t, tn, tx } from '../i18n'
@@ -8,6 +8,8 @@ import { Dialog } from '../components/Dialog'
 import { composingKey } from '../keys'
 import { useListKeys } from '../listKeys'
 import { computer } from '../platform'
+import type { Found } from '../../../server/api/ai.js'
+import type { VoiceState } from '../../../server/api/voice.js'
 
 /** Renders one answer line: **bold** and `code` formatted, [1]-style citations as buttons that open that message. */
 function Cited({ text, count, onCite }: { text: string; count: number; onCite: (n: number) => void }) {
