@@ -113,7 +113,12 @@ doesn't name it again: "Block", not "Block Anna".
 ## Testing
 
 - `npm test` runs the unit tests (vitest), `npm run typecheck` the UI's types and what the server sends it (events, routes' answers), `npm run test:servers` the tests
-  against Dovecot and Mailpit in Docker.
+  against Dovecot and Mailpit in Docker. The server's tests are written without types; the typecheck checks only that
+  what they import, and what they `vi.mock`, is there (`scripts/test-imports.mjs`).
+- To have a module's function do something else in a test, spy on the module and stand the function in, rather than
+  writing a factory: `vi.mock('../calendar/reading.ts', { spy: true })`, the module imported as usual, and in
+  `beforeEach` `standIn(reading, { event: () => state.event })` (`test/stand-in.ts`); the rest of it runs for real
+  (`server/bookings/booked.test.ts`). Mock the module that defines the function, never one that only uses it.
 - Run only the test files relevant to the change, such as
   `npm test -- ui/src/settings/Settings.test.tsx server/mail/sync.test.ts` (these start at once). Several agents share
   this Mac; don't `pkill` vitest, as it kills other agents' runs, or switch off per-file isolation (`isolate: false`).
