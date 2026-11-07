@@ -30,6 +30,7 @@ const LIST_FRESH = 60_000
 const CURRENT_EVERY = 5 * 60_000
 const RETRY = 10 * 60_000
 const DOWNLOADED_FRESH = 7 * 24 * 3600_000
+const DOWNLOAD_TIMEOUT = 30_000
 
 /** The picture of whoever has `address`, if any source knows one; one a source links to is downloaded once and kept, to show offline. */
 export async function pictureOf(address: string): Promise<PhotoData | undefined> {
@@ -40,10 +41,10 @@ export async function pictureOf(address: string): Promise<PhotoData | undefined>
 // By the link a source gives: the picture there.
 const downloads = keeper('downloaded pictures')
 
-/** The picture at `url`, downloaded once a week at most. */
-const download = (url: string) =>
-  downloads.get<PhotoData | undefined>(url, async () => {
-    const found = await photoFrom(await fetch(url))
+/** The picture at `url`, downloaded once a week at most; only over https, as a card's link may point anywhere. */
+const download = async (url: string) =>
+  !url.startsWith('https://') ? undefined : downloads.get<PhotoData | undefined>(url, async () => {
+    const found = await photoFrom(await fetch(url, { signal: AbortSignal.timeout(DOWNLOAD_TIMEOUT) }))
     if (!found) throw new Error(t('The picture could not be downloaded.'))
     return found
   }, { fresh: DOWNLOADED_FRESH, retry: RETRY, fallback: undefined, failed: (error) => log.failing('pictures download', 'pictures: could not download one', { error }) })

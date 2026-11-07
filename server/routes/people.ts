@@ -42,7 +42,7 @@ export function peopleRoutes(app: App, { broadcast }: Context) {
     const picture = await pictures.pictureOf(String(req.query.address ?? ''))
     // A miss is cached too, so a list of people with no pictures doesn't ask again for each.
     if (!picture) return res.status(404).set('cache-control', 'private, max-age=600').end()
-    res.set('cache-control', 'private, max-age=3600').type(picture.type).send(picture.data)
+    res.set({ 'cache-control': 'private, max-age=3600', 'x-content-type-options': 'nosniff', 'content-security-policy': "default-src 'none'; sandbox" }).type(picture.type).send(picture.data)
   })
 
   // Who someone is and how they relate to you, for the person panel (person.ts).

@@ -915,6 +915,7 @@ describe('a message', () => {
     // The sender's file, from Dispatch's own address: never read as another type, nor run as a page of Dispatch's.
     expect(response.headers.get('x-content-type-options')).toBe('nosniff')
     expect(response.headers.get('content-security-policy')).toBe("default-src 'none'; sandbox")
+    expect(response.headers.get('content-security-policy')).toBe("default-src 'none'; sandbox")
     expect(Buffer.from(await response.arrayBuffer()).toString()).toBe('%PDF-1.4')
   })
 
@@ -1672,6 +1673,7 @@ describe('counts, people and settings', () => {
     expect(response.headers.get('content-type')).toBe('image/jpeg')
     expect(response.headers.get('cache-control')).toBe('private, max-age=3600')
     expect(Buffer.from(await response.arrayBuffer()).toString()).toBe('jpeg bytes')
+    expect(response.headers.get('x-content-type-options')).toBe('nosniff')
   })
 
   it('answers 404 for an address without a picture, so the UI keeps the initials', async () => {

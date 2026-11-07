@@ -39,7 +39,7 @@ const fetch = vi.fn(async (url, init) => {
   const { host, pathname, searchParams } = new URL(url)
   if (host === 'photos') {
     if (offline) throw new TypeError('fetch failed')
-    return new Response(Buffer.from(`picture ${pathname}`), { headers: { 'content-type': 'image/jpeg' } })
+    return new Response(Buffer.from(`picture ${pathname}`), { headers: { 'content-type': pathname === '/drawing' ? 'image/svg+xml' : 'image/jpeg' } })
   }
   if (host === 'graph.microsoft.com') {
     const asker = init.headers.authorization.replace(/^Bearer (?:photo|profile|contacts)-token-/, '')
@@ -257,6 +257,15 @@ describe('pictures from Google', () => {
     await downloadPictures()
     expect(db.keptKeys('downloaded pictures')).toEqual(['https://photos/eva'])
     expect(fetch.mock.calls.filter(([url]) => String(url).startsWith('https://photos/'))).toHaveLength(2)
+  })
+
+  it('downloads only pictures over https, and only as images the window can’t run', async () => {
+    google('me@gmail.com')
+    people['me@gmail.com'] = { connections: { connections: [person('http://photos/gus', 'gus@example.com'), person('https://photos/drawing', 'hana@example.com')] } }
+    await downloadPictures()
+    expect(await pictureOf('gus@example.com')).toBeUndefined()
+    expect(await pictureOf('hana@example.com')).toBeUndefined()
+    expect(fetch.mock.calls.map(([url]) => String(url))).not.toContain('http://photos/gus')
   })
 
   it('tries a picture that could not be downloaded again later', async () => {

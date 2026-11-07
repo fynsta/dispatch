@@ -29,10 +29,16 @@ export type PhotoData = { type: string; data: Buffer }
 /** A contact's picture as queued writes store it: bytes in base64. */
 export type Picture = { type: string; data: string }
 
-/** The picture in an HTTP response, or null for a failed response. */
+// What a picture may be: never SVG or HTML, which could run in the window.
+const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/gif', 'image/webp']
+const LARGEST = 5_000_000
+
+/** The picture in an HTTP response, or null for a failed response, one that is no picture or one too large for one. */
 export async function photoFrom(response: Response): Promise<PhotoData | null> {
-  if (!response.ok) return null
-  return { type: response.headers.get('content-type') ?? 'image/jpeg', data: Buffer.from(await response.arrayBuffer()) }
+  const type = (response.headers.get('content-type') ?? 'image/jpeg').split(';')[0].trim().toLowerCase()
+  if (!response.ok || !IMAGE_TYPES.includes(type) || Number(response.headers.get('content-length')) > LARGEST) return null
+  const data = Buffer.from(await response.arrayBuffer())
+  return data.length > LARGEST ? null : { type, data }
 }
 
 /** The picture in an HTTP response in base64, or null for a failed response. */
