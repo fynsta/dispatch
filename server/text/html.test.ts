@@ -68,7 +68,7 @@ describe('markdownToHtml', () => {
   })
 
   it('keeps a signature as written', () => {
-    expect(markdownToHtml('Hi\n\n-- \nFynn\nNorthwind Ventures')).toBe('<p>Hi</p>\n<p>-- <br>\nFynn<br>\nNorthwind Ventures</p>')
+    expect(markdownToHtml('Hi\n\n-- \nFynn\nNorthwind Startups e.V.')).toBe('<p>Hi</p>\n<p>-- <br>\nFynn<br>\nNorthwind Startups e.V.</p>')
   })
 
   it('keeps each blank line between blocks beyond the first, but none before or after them all', () => {
@@ -156,9 +156,9 @@ describe('htmlToText', () => {
 
 describe('htmlToMarkdown', () => {
   it('keeps space just inside bold or italics outside the marks, as Gmail writes <b>Name </b>', () => {
-    expect(htmlToMarkdown('<div><b>Fynn </b>Starke</div>')).toBe('**Fynn** Starke')
+    expect(htmlToMarkdown('<div><b>Fynn </b>Klein</div>')).toBe('**Fynn** Klein')
     expect(htmlToMarkdown('<div>by<i> Fynn</i></div>')).toBe('by *Fynn*')
-    expect(markdownToHtml(htmlToMarkdown('<div><b>Fynn </b>Starke</div>'))).toBe('<p><strong>Fynn</strong> Starke</p>')
+    expect(markdownToHtml(htmlToMarkdown('<div><b>Fynn </b>Klein</div>'))).toBe('<p><strong>Fynn</strong> Klein</p>')
   })
 
   it('keeps the whole address of a link that has parentheses', () => {

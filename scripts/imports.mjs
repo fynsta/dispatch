@@ -11,7 +11,7 @@ const [command = 'graph', target] = process.argv.slice(2)
 
 const tracked = (...patterns) => execFileSync('git', ['ls-files', ...patterns], { encoding: 'utf8' }).trim().split('\n').filter(Boolean)
 const all = tracked('*.js', '*.mjs', '*.ts', '*.tsx').filter((f) => existsSync(f))
-const code = all.filter((f) => /^(server|ui\/src|desktop)\/|^main\.js$/.test(f) && !/\.test\.|\.d\.ts$/.test(f))
+const code = all.filter((f) => /^(server|ui\/src|desktop)\/|^main\.ts$/.test(f) && !/\.test\.|\.d\.ts$/.test(f))
 const known = new Set(all)
 
 /** The file an import of `spec` in `from` names, or null for a package. */

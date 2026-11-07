@@ -21,7 +21,7 @@ vi.mock('../bookings/flightChanges.ts', async (actual) => ({ ...(await actual())
 
 const { bookingOf } = await import('./booked.ts')
 
-const flight = { id: 'qr96', calendar: 'mine', summary: 'Flight to Doha (QR 124)', start: '2026-12-09T13:45:00.000Z', allDay: false }
+const flight = { id: 'qr124', calendar: 'mine', summary: 'Flight to Doha (QR 124)', start: '2026-12-09T13:45:00.000Z', allDay: false }
 const message = (uid, subject) => ({ uid, folder: '[Gmail]/All Mail', messageId: `<${uid}@qatar>`, subject, from: { name: 'Qatar Airways', address: 'booking@qatarairways.com' }, date: '2026-10-02T08:00:00.000Z' })
 
 beforeEach(() => {
@@ -38,14 +38,14 @@ beforeEach(() => {
 describe('the mail that booked an event', () => {
   it('is the message whose flight has the event, found by its number in the event’s account first', async () => {
     state.found.work = [message(1, 'Your trip to Doha, changed'), message(2, 'Your trip to Doha')]
-    state.booked[1] = { flights: [{ airline: 'QR', number: '96', event: { id: 'other' } }] }
-    state.booked[2] = { flights: [{ airline: 'QR', number: '96', event: { id: 'qr96' } }] }
-    expect(await bookingOf('qr96')).toEqual({
+    state.booked[1] = { flights: [{ airline: 'QR', number: '124', event: { id: 'other' } }] }
+    state.booked[2] = { flights: [{ airline: 'QR', number: '124', event: { id: 'qr124' } }] }
+    expect(await bookingOf('qr124')).toEqual({
       mail: { messageId: '<2@qatar>', accountId: 'work', subject: 'Your trip to Doha', from: 'Qatar Airways', address: 'booking@qatarairways.com', date: '2026-10-02T08:00:00.000Z' },
       kind: 'flights',
       booked: state.booked[2].flights[0],
     })
-    expect(state.searched[0]).toEqual(['work', '"QR 124" OR QR124 OR QR096 OR QR0096 after:2025-11-03 before:2026-12-13'])
+    expect(state.searched[0]).toEqual(['work', '"QR 124" OR QR124 OR QR0124 after:2025-11-03 before:2026-12-13'])
   })
 
   it('finds a stay by its hotel’s name', async () => {
@@ -57,17 +57,17 @@ describe('the mail that booked an event', () => {
 
   it('is none for an event that is no flight or stay, or that no mail has', async () => {
     state.event = { ...flight, summary: 'Lunch with Anna' }
-    expect(await bookingOf('qr96')).toBeNull()
+    expect(await bookingOf('qr124')).toBeNull()
     expect(state.searched).toEqual([])
     state.event = flight
     state.found.work = [message(4, 'QR124 news')]
-    expect(await bookingOf('qr96')).toBeNull()
+    expect(await bookingOf('qr124')).toBeNull()
   })
 
   it('is the mail an event links to, as a copy of Gmail’s does, whatever it is called now', async () => {
     state.event = { ...flight, summary: 'Doha, window seat', mail: '<2@qatar>' }
     state.kept['home <2@qatar>'] = { ...message(2, 'Your trip to Doha'), accountId: 'home' }
-    expect(await bookingOf('qr96')).toEqual({ mail: expect.objectContaining({ messageId: '<2@qatar>', accountId: 'home', subject: 'Your trip to Doha' }) })
+    expect(await bookingOf('qr124')).toEqual({ mail: expect.objectContaining({ messageId: '<2@qatar>', accountId: 'home', subject: 'Your trip to Doha' }) })
     expect(state.searched).toEqual([])
   })
 
@@ -90,14 +90,14 @@ describe('the mail that booked an event', () => {
   it('is, for a flight, the mail that booked it first, with the last that changed it, whichever of them the event links to', async () => {
     state.event = { ...flight, mail: '<9@qatar>' }
     state.kept['home <9@qatar>'] = { ...message(9, 'Your flight has changed'), accountId: 'home' }
-    state.booked[9] = { flights: [{ airline: 'QR', number: '96', event: { id: 'qr96' } }] }
+    state.booked[9] = { flights: [{ airline: 'QR', number: '124', event: { id: 'qr124' } }] }
     const first = { messageId: '<1@qatar>', accountId: 'home', subject: 'Your trip to Doha', from: 'Qatar Airways', date: '2026-10-01T08:00:00.000Z' }
     const latest = { messageId: '<9@qatar>', accountId: 'home', subject: 'Your flight has changed', from: 'Qatar Airways', date: '2026-10-02T08:00:00.000Z' }
     state.histories['home <9@qatar>'] = { booked: first, changed: latest }
-    expect(await bookingOf('qr96')).toMatchObject({ mail: first, changed: latest, kind: 'flights', booked: { number: '96' } })
+    expect(await bookingOf('qr124')).toMatchObject({ mail: first, changed: latest, kind: 'flights', booked: { number: '124' } })
     // Where nothing changed it, the one mail.
     state.histories['home <9@qatar>'] = { booked: latest, changed: null }
-    const unchanged = await bookingOf('qr96')
+    const unchanged = await bookingOf('qr124')
     expect(unchanged).toMatchObject({ mail: { messageId: '<9@qatar>', address: 'booking@qatarairways.com' } })
     expect(unchanged.changed).toBeUndefined()
   })
@@ -106,12 +106,12 @@ describe('the mail that booked an event', () => {
     state.event = { ...flight, uid: 'qr96@google.com' }
     state.links['qr96@google.com'] = { account: 'work', messageId: '<2@qatar>', kind: 'flights' }
     state.kept['work <2@qatar>'] = message(2, 'Your trip to Doha')
-    state.booked[2] = { flights: [{ airline: 'QR', number: '96', event: { id: 'qr96' } }] }
-    expect(await bookingOf('qr96')).toMatchObject({ mail: { messageId: '<2@qatar>', accountId: 'work' }, kind: 'flights', booked: { number: '96' } })
+    state.booked[2] = { flights: [{ airline: 'QR', number: '124', event: { id: 'qr124' } }] }
+    expect(await bookingOf('qr124')).toMatchObject({ mail: { messageId: '<2@qatar>', accountId: 'work' }, kind: 'flights', booked: { number: '124' } })
     expect(state.searched).toEqual([])
     // Gone since, it is looked for again.
     state.kept = {}
-    await bookingOf('qr96')
+    await bookingOf('qr124')
     expect(state.searched.map(([account]) => account)).toEqual(['work', 'home'])
   })
 })
