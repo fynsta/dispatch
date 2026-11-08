@@ -1,7 +1,17 @@
 import { Check, ChevronRight, PanelLeftClose, type LucideIcon } from 'lucide-react'
-import { isValidElement, type ButtonHTMLAttributes, type CSSProperties, type HTMLAttributes, type ReactElement, type ReactNode } from 'react'
+import { isValidElement, type ButtonHTMLAttributes, type CSSProperties, type DragEvent, type HTMLAttributes, type ReactElement, type ReactNode } from 'react'
 import { t } from '../i18n'
 import { titled } from '../keys'
+
+const EDGE = 48
+
+/** Something dragged within `EDGE` of a list's top or bottom scrolls it that way, the faster the closer. */
+function scrollNearEdge(e: DragEvent<HTMLElement>) {
+  const box = e.currentTarget.getBoundingClientRect()
+  const by = Math.min(e.clientY - (box.top + EDGE), 0) || Math.max(e.clientY - (box.bottom - EDGE), 0)
+  // Chromium repeats dragover while the pointer rests, so it keeps scrolling there.
+  e.currentTarget.scrollTop += by / 2
+}
 
 /** A section's sidebar: scrolling groups under a head. Every section builds its sidebar from these parts. */
 export function SideNav({
@@ -20,7 +30,9 @@ export function SideNav({
           <PanelLeftClose size={16} />
         </button>
       </div>
-      <div className="sidebar-list">{children}</div>
+      <div className="sidebar-list" onDragOverCapture={scrollNearEdge}>
+        {children}
+      </div>
       {foot && <div className="sidebar-foot">{foot}</div>}
     </nav>
   )

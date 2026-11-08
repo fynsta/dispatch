@@ -523,7 +523,7 @@ function Main() {
 
   // Saved searches and the inbox splits made from them.
   const saved = useSearches({ show, searchFor, markDone })
-  const { searches, inboxView, splits, splitShown, splitsShown, showSplit, splitOff, doneWithAll, saveSearch } = saved
+  const { searches, inboxView, splits, splitShown, splitsShown, showSplit, splitOff, doneWithAll, saveSearch, moveSearch } = saved
 
   const nav = appNavigation({
     together, setReading, show, settings, setSettings, notify, calendar, section, sections, view, showSection, inContacts, inFeeds,
@@ -644,7 +644,7 @@ function Main() {
   const messageList = (
     <MailList
       {...{
-        splits, splitsShown, search, splitShown, splitUnread, inboxView, unread, k, showSplit, splitOff, threads,
+        splits, splitsShown, search, splitShown, splitUnread, inboxView, unread, k, showSplit, splitOff, moveSearch, threads,
         index, checked, picked, isOwn, accounts, view, tagOf, folderLabelOf, shownLabels, showLabel, inFeeds,
         feedIcons, viewRole, wakeOf, hasDraft, isDoneless, hasAnswer, hasForward, sizes, openedOut, open, tasks,
         loading, hasMore, title, searching, found, calendar, people, openEvent, doneWithAll, notify, setOverlay,

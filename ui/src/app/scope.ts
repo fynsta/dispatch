@@ -112,7 +112,7 @@ export type AppScope = {
   setDragged: Dispatch<SetStateAction<Sizes>>
   show: (next: View) => void
   showOriginal: () => void
-  sidebar: { hidden?: boolean; collapsed?: string[]; accounts?: string[]; folders?: Record<string, string[]> }
+  sidebar: NonNullable<Settings['sidebar']>
   sizeOf: (name: keyof Sizes) => number
   spamLabel: string
   squeezed: boolean

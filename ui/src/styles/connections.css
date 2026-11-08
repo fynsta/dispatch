@@ -377,6 +377,35 @@
   color: var(--accent);
 }
 
+/* A split dragged into another place: a line shows where it goes, and it fades where it was, as in the sidebar. */
+.splits [role='tab'].dragged {
+  opacity: 0.4;
+}
+
+.splits [role='tab'].drop-before,
+.splits [role='tab'].drop-after {
+  position: relative;
+}
+
+.splits [role='tab'].drop-before::after,
+.splits [role='tab'].drop-after::after {
+  content: '';
+  position: absolute;
+  top: 6px;
+  bottom: 6px;
+  width: 2px;
+  border-radius: 1px;
+  background: var(--accent);
+}
+
+.splits [role='tab'].drop-before::after {
+  left: -2px;
+}
+
+.splits [role='tab'].drop-after::after {
+  right: -2px;
+}
+
 .splits .add {
   flex: none;
   width: 30px;

@@ -1686,6 +1686,50 @@ describe('sidebar', () => {
     await waitFor(() => expect(subjects()).toEqual(['Work news']))
   })
 
+  it('moves an account, a folder or a section focused from the keyboard with ⌥↑ and ⌥↓, keeping the focus on it', async () => {
+    const server = await start(twoAccounts())
+    const heads = () => [...sidebar()!.querySelectorAll('.sidebar-account:not(.sidebar-together) .account-head .name')].map((n) => n.textContent)
+    const home = within(sidebar()!).getByRole('button', { name: /me@example\.com/, expanded: true })
+    home.focus()
+    // A real keyboard sends ⌥↓ as ArrowDown with altKey, as fireEvent does here.
+    fireEvent.keyDown(home, { key: 'ArrowDown', altKey: true })
+    expect(heads()).toEqual(['me@work.org', 'me@example.com'])
+    expect(server.requests('POST settings').at(-1)!.body).toEqual({ sidebar: { accounts: ['a2', 'a1'] } })
+    await waitFor(() => expect(home).toHaveFocus())
+    // At the end of its siblings it stays.
+    fireEvent.keyDown(home, { key: 'ArrowDown', altKey: true })
+    expect(heads()).toEqual(['me@work.org', 'me@example.com'])
+
+    const folder = (name: string) => folderItems('me@example.com').find((item) => item.querySelector('.name')?.textContent === name)!
+    folder('Snoozed').focus()
+    fireEvent.keyDown(folder('Snoozed'), { key: 'ArrowUp', altKey: true })
+    expect(folderItems('me@example.com').map((item) => item.querySelector('.name')!.textContent).slice(0, 3)).toEqual(['Snoozed', 'Inbox', 'Drafts'])
+
+    railItem('Calendar').focus()
+    fireEvent.keyDown(railItem('Calendar'), { key: 'ArrowUp', altKey: true })
+    expect(server.requests('POST settings').at(-1)!.body.sectionOrder.slice(0, 2)).toEqual(['calendar', 'mail'])
+  })
+
+  it('scrolls the sidebar while something is dragged near its top or bottom, the faster the nearer', async () => {
+    await start(twoAccounts())
+    const list = sidebar()!.querySelector<HTMLElement>('.sidebar-list')!
+    vi.spyOn(list, 'getBoundingClientRect').mockReturnValue({ top: 100, bottom: 500, left: 0, right: 200, width: 200, height: 400, x: 0, y: 100, toJSON: () => ({}) })
+    let top = 200
+    Object.defineProperty(list, 'scrollTop', { get: () => top, set: (to: number) => (top = to) })
+    const [home] = sidebar()!.querySelectorAll<HTMLElement>('.sidebar-account:not(.sidebar-together)')
+    fireEvent.dragStart(home.querySelector('.account-head')!)
+    dragTo('dragover', home, 300)
+    expect(top).toBe(200)
+    dragTo('dragover', home, 480)
+    const near = top - 200
+    expect(near).toBeGreaterThan(0)
+    dragTo('dragover', home, 499)
+    expect(top - 200 - near).toBeGreaterThan(near)
+    top = 200
+    dragTo('dragover', home, 110)
+    expect(top).toBeLessThan(200)
+  })
+
   it('reorders folders among those beside them by dragging, and not into another account', async () => {
     const server = await start(twoAccounts())
     const named = (account: string, name: string) => folderItems(account).find((item) => item.querySelector('.name')?.textContent === name)!

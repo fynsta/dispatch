@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { recipientsIn } from '../../../test/recipients'
 import { account, day, emit, FakeServer, mail } from '../../../test/fake-backend'
-import { firstShown, onScreen } from '../../../test/app'
+import { dragTo, firstShown, onScreen } from '../../../test/app'
 import { App } from '../App'
 import { byNextBirthday, filterContacts, memberRows } from './Contacts'
 import type { ContactGroup, Correspondent, PersonInfo } from '../../../server/api/people.js'
@@ -297,6 +297,23 @@ describe('groups', () => {
     expect(document.querySelector('.section-head-heading')?.textContent).toBe('Saved 1 person')
     press('2', { metaKey: true, shiftKey: true, code: 'Digit2' })
     await waitFor(() => expect(screen.getByText('Nobody waits for your answer.')).toBeTruthy())
+  })
+
+  it('orders the groups by dragging them, which ⇧⌘5 goes through then', async () => {
+    let server!: FakeServer
+    await start({}, [me], (s) => ((server = s), s.on('GET groups', () => [board, family])))
+    await openContacts()
+    const sidebar = screen.getByRole('navigation', { name: 'People' })
+    const group = (name: RegExp) => within(sidebar).getByRole('button', { name })
+    await waitFor(() => expect(group(/^Family/)).toBeInTheDocument())
+    fireEvent.dragStart(group(/^Family/))
+    dragTo('dragover', group(/^Board/), 0)
+    expect(group(/^Board/)).toHaveClass('drop-before')
+    dragTo('drop', group(/^Board/), 0)
+    expect([...sidebar.querySelectorAll('.sidebar-account .item .name')].map((n) => n.textContent)).toEqual(['Family', 'Board'])
+    expect(server.requests('POST settings').at(-1)!.body).toEqual({ sidebar: { order: { peopleGroups: ['book-1 fam', 'contactGroups/board'] } } })
+    press('5', { metaKey: true, shiftKey: true, code: 'Digit5' })
+    await waitFor(() => expect(rows()).toEqual(['Ben Okafor']))
   })
 
   it('goes back to the inbox with G I, whatever ⇧G does in People', async () => {

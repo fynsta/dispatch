@@ -574,7 +574,7 @@ export class FakeServer {
       this.windows.delete(id)
       this.closed.set(id, body)
     },
-    'GET calendars': () => this.calendars,
+    'GET calendars': () => [...this.calendars],
     'PATCH calendars/:id': ({ path, body }) => {
       const id = path.split('/')[1]
       this.calendars = this.calendars.map((c) => (c.id === id ? { ...c, ...body } : c))

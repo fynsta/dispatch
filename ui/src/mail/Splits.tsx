@@ -8,6 +8,7 @@ import { system } from '../platform'
 import { Hint, Switch } from '../components/Controls'
 import type { View } from './Sidebar'
 import { threadsOf, type Thread } from './threads'
+import { useReorder } from '../order'
 import type { SavedSearch } from '../../../server/api/settings.js'
 import { phrase } from '../../../server/text/i18n.ts'
 
@@ -105,17 +106,24 @@ type TabsProps = {
   /** The shortcut of the nth tab, counting from 1 (the inbox's own list). */
   keyOf: (n: number) => string | undefined
   onPick: (split?: string) => void
+  /** A split was dragged before or after another. */
+  onMove: (from: string, to: string, after: boolean) => void
   onAdd: () => void
 }
 
-/** Tabs above an inbox's list (see server/mail/splits.ts): Inbox (what no split finds), then each splitting saved search in order with its unread count, and + to add another. */
-export function SplitTabs({ splits, current, unread, keyOf, onPick, onAdd }: TabsProps) {
+/**
+ * Tabs above an inbox's list (see server/mail/splits.ts): Inbox (what no split finds), then each splitting saved search
+ * in order with its unread count, dragged into another order, and + to add another.
+ */
+export function SplitTabs({ splits, current, unread, keyOf, onPick, onMove, onAdd }: TabsProps) {
+  const reorder = useReorder((from, to, after) => onMove(from.key, to.key, after))
   const tab = (split: SavedSearch | undefined, n: number) => {
     const count = unread(split?.id ?? '')
     const name = split?.name ?? t('Inbox')
     return (
       <button
         key={split?.id ?? ''}
+        {...(split && reorder.row({ group: 'splits', key: split.id }, undefined, true))}
         role="tab"
         aria-selected={current === split?.id}
         title={titled(split ? `${name} · ${split.query}` : t('Inbox: what no split finds'), keyOf(n))}
@@ -127,7 +135,7 @@ export function SplitTabs({ splits, current, unread, keyOf, onPick, onAdd }: Tab
     )
   }
   return (
-    <nav className="splits" role="tablist" aria-label={t('Splits of the inbox')}>
+    <nav className="splits" role="tablist" aria-label={t('Splits of the inbox')} {...reorder.nowhere}>
       {tab(undefined, 1)}
       {splits.map((s, i) => tab(s, i + 2))}
       <button className="add" title={t('Split off a search')} aria-label={t('Split off a search')} onClick={onAdd}>

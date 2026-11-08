@@ -2,7 +2,7 @@ import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/re
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { account, day, emit, mail } from '../../test/fake-backend'
-import { me, inbox, start, rows, subjects, selected, title, press, reading, paletteItems, field, header, palette, item, command, typeInPalette, sheet, sidebar, sidebarRow, railItem, toasted, searchField } from '../../test/app'
+import { me, inbox, start, rows, subjects, selected, title, press, reading, paletteItems, field, header, palette, item, command, typeInPalette, sheet, sidebar, sidebarRow, railItem, toasted, searchField, dragTo } from '../../test/app'
 
 // Feeds: following them, their folders, their items in the list and the reader.
 
@@ -797,7 +797,7 @@ describe('feeds', () => {
     const row = (name: string) => feedRows().find((item) => item.querySelector('.name')?.textContent === name)!
     const folder = row('Reading').closest('.nav-folder')!
 
-    fireEvent.dragStart(row('A Blog').parentElement!)
+    fireEvent.dragStart(row('A Blog'))
     fireEvent.dragOver(row('Plain'))
     expect(folder).toHaveClass('drop-into')
     fireEvent.drop(row('Plain'))
@@ -806,13 +806,36 @@ describe('feeds', () => {
     await waitFor(() => expect(feedItems()).toEqual(['All feeds', 'Today', 'Unread1', 'Starred', 'Reading1', 'A Blog1', 'Plain']))
 
     // Onto its own folder it goes nowhere; below the line, out of it.
-    fireEvent.dragStart(row('A Blog').parentElement!)
+    fireEvent.dragStart(row('A Blog'))
     fireEvent.dragOver(row('Reading'))
     expect(row('Reading').closest('.nav-folder')).not.toHaveClass('drop-into')
     fireEvent.drop(document.querySelector('.feed-tree')!)
     await waitFor(() => expect(server.requests('PATCH feeds/f1')[1]?.body).toEqual({ folder: '' }))
     await toasted('Took A Blog out of Reading')
     await waitFor(() => expect(feedItems()).toEqual(['All feeds', 'Today', 'Unread1', 'Starred', 'Reading', 'Plain', 'A Blog1']))
+  })
+
+  it('orders the folders, and the feeds beside each other, by dragging them, which keeps them where they are', async () => {
+    const server = withFeed()
+    server.feedFolders = ['News', 'Reading']
+    server.feeds.push({ id: 'f2', url: 'https://plain.example/rss', title: 'Plain' }, { id: 'f3', url: 'https://third.example/rss', title: 'Third', folder: 'Reading' })
+    await start(server)
+    await waitFor(() => expect(feedItems()).toEqual(['All feeds', 'Today', 'Unread1', 'Starred', 'News', 'Reading', 'Third', 'A Blog1', 'Plain']))
+    const row = (name: string) => feedRows().find((item) => item.querySelector('.name')?.textContent === name)!
+
+    fireEvent.dragStart(row('Reading'))
+    dragTo('dragover', row('News'), 0)
+    expect(row('News')).toHaveClass('drop-before')
+    dragTo('drop', row('News'), 0)
+    expect(feedItems()).toEqual(['All feeds', 'Today', 'Unread1', 'Starred', 'Reading', 'Third', 'News', 'A Blog1', 'Plain'])
+
+    fireEvent.dragStart(row('Plain'))
+    dragTo('dragover', row('A Blog'), 0)
+    expect(row('Reading').closest('.nav-folder')).not.toHaveClass('drop-into')
+    dragTo('drop', row('A Blog'), 0)
+    expect(feedItems()).toEqual(['All feeds', 'Today', 'Unread1', 'Starred', 'Reading', 'Third', 'News', 'Plain', 'A Blog1'])
+    expect(server.requests('POST settings').at(-1)!.body).toEqual({ sidebar: { order: { feeds: ['folder:Reading', 'folder:News', 'f3', 'f2', 'f1'] } } })
+    expect(server.requests('PATCH feeds/f2')).toHaveLength(0)
   })
 
   it('has a section of its own in Settings, which leaves each feed to its right-click, and a click there may open an item’s page', async () => {

@@ -50,10 +50,10 @@ export type Settings = {
   /** What translates mail (Settings → General): Apple's translation on this Mac, or AI; Apple's where it is unless set. */
   translator?: Translator
   /**
-   * Whether the sidebar is hidden, which accounts and folders are collapsed (folders by `foldKey`), the order accounts and folders were dragged
-   * into, and whether its Add account line (shown when All accounts is off) was dismissed.
+   * Whether the sidebar is hidden, which accounts and folders are collapsed (folders by `foldKey`), the order Mail's accounts and folders were
+   * dragged into, and the other sections' sidebars' orders.
    */
-  sidebar?: { hidden?: boolean; collapsed?: string[]; accounts?: string[]; folders?: Record<string, string[]> }
+  sidebar?: { hidden?: boolean; collapsed?: string[]; accounts?: string[]; folders?: Record<string, string[]>; order?: SidebarOrder }
   /** Panel sizes in pixels, as dragged at the panels' edges; omitted ones use the standard size. */
   sizes?: Sizes
   /** Whether the person panel is hidden where there is room for it. */
@@ -139,7 +139,13 @@ export type Settings = {
   splitsShown?: 'tabs' | 'sidebar'
 }
 /**
- * A named saved search: the query, and the list it was run in (an account's, a folder, or all accounts'). A search saved
+ * Keys in the order they were dragged into in a sidebar other than Mail's: Calendar's account groups (account IDs),
+ * calendars, Tasks' groups (`listGroups`' IDs), task lists (in Tasks and Calendar both), People's groups, and feeds and
+ * their folders (paths).
+ */
+export type SidebarOrder = Partial<Record<'calendarAccounts' | 'calendars' | 'taskGroups' | 'taskLists' | 'peopleGroups' | 'feeds', string[]>>
+/**
+ * A named saved search:the query, and the list it was run in (an account's, a folder, or all accounts'). A search saved
  * in an inbox may `split` it: the mail it finds leaves the inbox's own list for one of its own, which notifies of new
  * mail and counts in the Dock only with `notify`. See server/mail/splits.ts.
  */

@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { account, emit, FakeServer, mail } from '../../test/fake-backend'
-import { firstShown } from '../../test/app'
+import { dragTo, firstShown } from '../../test/app'
 import { App } from './App'
 import type { Task } from '../../server/api/tasks.js'
 
@@ -340,6 +340,20 @@ describe('putting tasks in order', () => {
     expect(orders().at(-1)).toEqual(['t333', 't1'])
   })
 
+  it('moves the task picked with ⌥↓ even while the list clicked in the sidebar keeps the focus', async () => {
+    const server = withTasks()
+    server.taskLists.push({ ...server.taskLists[0], id: 'local:2', name: 'Errands' })
+    await openTasks(server)
+    const list = [...screen.getByRole('navigation', { name: 'Tasks' }).querySelectorAll<HTMLElement>('.item')].find((b) => b.querySelector('.name')?.textContent === 'On this Mac')!
+    fireEvent.pointerDown(list)
+    list.focus()
+    fireEvent.click(list)
+    await waitFor(() => expect(rows()).toHaveLength(4))
+    fireEvent.keyDown(list, { key: 'ArrowDown', altKey: true })
+    await waitFor(() => expect(orders()).toEqual([['t22', 't1']]))
+    expect(server.requests('POST settings').filter((r) => r.body.sidebar?.order)).toEqual([])
+  })
+
   it('moves a task only among those of its own day where tasks go by their day', async () => {
     const server = withTasks()
     server.tasks.push(task('t666666', 'Call the bank', { due: dayOf(0) }), task('t7777777', 'Pay the invoice', { due: dayOf(-1) }))
@@ -642,6 +656,39 @@ describe('managing task lists', () => {
       ['example.com', 'Reminders'],
       [null, 'On this Mac'],
     ])
+  })
+
+  it('orders the lists among those beside them, and their groups, by dragging, and the calendar lists them so too', async () => {
+    const server = withTasks()
+    const local = server.taskLists[0]
+    server.taskLists.unshift({ ...local, id: 'work', source: 'a1', kind: 'caldav', name: 'Reminders' })
+    server.taskLists.push({ ...local, id: 'local:2', name: 'Errands' }, { ...local, id: 'local:3', name: 'Groceries' })
+    await openTasks(server)
+    const sidebar = screen.getByRole('navigation', { name: 'Tasks' })
+    const row = (name: string) => [...sidebar.querySelectorAll<HTMLElement>('.item')].find((b) => b.querySelector('.name')?.textContent === name)!
+    const listed = () => [...sidebar.querySelectorAll('.sidebar-account')].map((g) => [g.querySelector('.account-head .name')?.textContent, ...[...g.querySelectorAll('.item .name')].map((n) => n.textContent)])
+
+    fireEvent.dragStart(row('Groceries'))
+    dragTo('dragover', row('Reminders'), 0)
+    expect(row('Reminders')).not.toHaveClass('drop-before')
+    dragTo('dragover', row('On this Mac'), 0)
+    expect(row('On this Mac')).toHaveClass('drop-before')
+    dragTo('drop', row('On this Mac'), 0)
+    expect(listed()).toEqual([
+      ['example.com', 'Reminders'],
+      ['On this Mac', 'Groceries', 'On this Mac', 'Errands'],
+    ])
+    expect(server.requests('POST settings').at(-1)!.body).toEqual({ sidebar: { order: { taskLists: ['work', 'local:3', 'local', 'local:2'] } } })
+
+    const groupsHeld = () => [...sidebar.querySelectorAll<HTMLElement>('.sidebar-account')]
+    fireEvent.dragStart(groupsHeld()[1].querySelector('.account-head')!)
+    dragTo('dragover', groupsHeld()[0], 0)
+    dragTo('drop', groupsHeld()[0], 0)
+    expect(listed().map(([head]) => head)).toEqual(['On this Mac', 'example.com'])
+
+    go('c')
+    const calendar = await screen.findByRole('navigation', { name: 'Calendar' })
+    expect([...calendar.querySelectorAll('.sidebar-check-round')].map((dot) => dot.closest('.item')!.querySelector('.name')!.textContent)).toEqual(['Reminders', 'Groceries', 'On this Mac', 'Errands'])
   })
 })
 

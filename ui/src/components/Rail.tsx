@@ -4,7 +4,7 @@ import { t } from '../i18n'
 import { titled } from '../keys'
 import type { Badge } from '../app/sections'
 import { mac } from '../platform'
-import { isAfter } from '../order'
+import { useReorder, type Spot } from '../order'
 import { ContextMenu } from './ContextMenu'
 import type { Command } from './Palette'
 
@@ -40,27 +40,7 @@ export function Rail<Id extends string>({
 }) {
   const [menu, setMenu] = useState<{ x: number; y: number; items: Command[] } | null>(null)
   const [over, setOver] = useState<string | null>(null)
-  const [dragged, setDragged] = useState<Id | null>(null)
-  const [dropAt, setDropAt] = useState<{ id: Id; after: boolean } | null>(null)
-  const endDrag = () => (setDragged(null), setDropAt(null))
-
-  /** What a section's button does with a section dragged over it: shows where it would go, and moves it there. */
-  const reorder = (id: Id) => ({
-    onDragStart: (e: DragEvent) => (e.dataTransfer.setData('text/plain', id), (e.dataTransfer.effectAllowed = 'move'), setDragged(id)),
-    onDragEnd: endDrag,
-    onDragOver: (e: DragEvent<HTMLElement>) => {
-      if (!dragged || dragged === id) return
-      e.preventDefault()
-      e.dataTransfer.dropEffect = 'move'
-      setDropAt({ id, after: isAfter(e) })
-    },
-    onDrop: (e: DragEvent<HTMLElement>) => {
-      if (!dragged || dragged === id) return
-      e.preventDefault()
-      onMove(dragged, id, isAfter(e))
-      endDrag()
-    },
-  })
+  const reorder = useReorder<Spot & { id: Id }>((from, to, after) => onMove(from.id, to.id, after))
   /** What a section's button does with something else dragged over it, such as a conversation over Tasks. */
   const take = (id: string, takes: NonNullable<RailItem['takes']>) => ({
     onDragOver: (e: DragEvent) => takes.fits() && (e.preventDefault(), (e.dataTransfer.dropEffect = 'copy'), setOver(id)),
@@ -68,7 +48,7 @@ export function Rail<Id extends string>({
     onDrop: (e: DragEvent) => takes.fits() && (e.preventDefault(), setOver(null), takes.onDrop()),
   })
 
-  const button = (item: RailItem, moving?: ReturnType<typeof reorder>) => {
+  const button = (item: RailItem, section?: Id) => {
     const { id, label, icon: Icon, keys, badge, current, open, inWindow, takes, hide } = item
     const click = (e: MouseEvent) => ((mac ? e.metaKey : e.ctrlKey) && inWindow ? inWindow() : open())
     const menuItems: Command[] = [
@@ -81,20 +61,19 @@ export function Rail<Id extends string>({
       setMenu({ x: e.clientX, y: e.clientY, items: menuItems })
     }
     const taking = takes ? take(id, takes) : undefined
-    const drop = dragged ? moving : taking
-    const line = dropAt?.id === id && (dropAt.after ? 'drop-after' : 'drop-before')
+    const base = ['section-rail-item', over === id && 'drop-into'].filter(Boolean).join(' ')
+    const moving = section && reorder.row({ group: 'sections', key: section, id: section }, base)
+    const drop = reorder.dragging.current ? moving : taking
     return (
       <button
         key={id}
-        className={['section-rail-item', over === id && 'drop-into', dragged === id && 'dragged', line].filter(Boolean).join(' ')}
+        {...moving}
+        className={moving?.className ?? base}
         aria-current={current || undefined}
         aria-label={badge ? `${label}, ${badge.label}` : undefined}
         title={badge ? `${titled(label, keys)}\n${badge.label}` : titled(label, keys)}
         onClick={click}
         onContextMenu={menuOf}
-        draggable={Boolean(moving)}
-        onDragStart={moving?.onDragStart}
-        onDragEnd={moving?.onDragEnd}
         onDragOver={drop?.onDragOver}
         onDragLeave={taking?.onDragLeave}
         onDrop={drop?.onDrop}
@@ -113,7 +92,7 @@ export function Rail<Id extends string>({
   }
   return (
     <nav className="section-rail" aria-label={t('Sections')}>
-      {items.map((item) => button(item, reorder(item.id)))}
+      {items.map((item) => button(item, item.id))}
       <span className="spacer" />
       {button({ ...settings, id: 'settings', label: t('Settings') })}
       {menu && <ContextMenu {...menu} onClose={() => setMenu(null)} />}

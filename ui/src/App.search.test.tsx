@@ -1,8 +1,8 @@
-import { fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { account, day, mail } from '../../test/fake-backend'
-import { me, anna, ben, shop, inbox, files, twoAccounts, start, go, subjects, selected, picked, title, press, reading, field, inSentence, header, searchField, palette, item, command, typeInPalette, sidebarRow, sheet, sidebar, folderItems, runCommand, toasted, railItem, paletteItems, firstShown } from '../../test/app'
+import { me, anna, ben, shop, inbox, files, twoAccounts, start, go, subjects, selected, picked, title, press, reading, field, inSentence, header, searchField, palette, item, command, typeInPalette, sidebarRow, sheet, sidebar, folderItems, runCommand, toasted, railItem, paletteItems, firstShown, dragTo } from '../../test/app'
 
 // Searching: the field and the palette, saved searches, the split inbox, and completing what is typed.
 
@@ -444,6 +444,29 @@ describe('a split inbox', () => {
     // The sidebar's Inbox stays picked, counting what the inbox's own list has.
     expect(sidebarRow(/^Inbox/)).toHaveAttribute('aria-current', 'true')
     expect(sidebarRow(/^Inbox/)).toHaveTextContent('Inbox1')
+  })
+
+  it('orders the splits by dragging their tabs, left or right of another, and so in the sidebar', async () => {
+    const server = await start(splitInbox())
+    await waitFor(() => expect(tabs()).toEqual(['Inbox1', 'Ben1', 'Shopping']))
+    const across = (type: 'dragover' | 'drop', target: HTMLElement, clientX: number) => fireEvent(target, new MouseEvent(type, { bubbles: true, cancelable: true, clientX }))
+    fireEvent.dragStart(tab(/^Ben/))
+    expect(tab('Inbox1')).not.toHaveAttribute('draggable')
+    across('dragover', tab('Shopping'), 1)
+    expect(tab('Shopping')).toHaveClass('drop-after')
+    across('drop', tab('Shopping'), 1)
+    expect(tabs()).toEqual(['Inbox1', 'Shopping', 'Ben1'])
+    expect(server.requests('POST settings').at(-1)!.body.searches.map((s: { id: string }) => s.id)).toEqual(['s2', 's1', 's3'])
+
+    server.settings.splitsShown = 'sidebar'
+    cleanup()
+    await start(server)
+    const split = (name: string) => [...sidebar()!.querySelectorAll<HTMLElement>('.item')].find((row) => row.querySelector('.name')?.textContent === name)!
+    await waitFor(() => expect(split('Shopping')).toBeTruthy())
+    fireEvent.dragStart(split('Ben'))
+    dragTo('dragover', split('Shopping'), 0)
+    dragTo('drop', split('Shopping'), 0)
+    expect(server.requests('POST settings').at(-1)!.body.searches.map((s: { id: string }) => s.id)).toEqual(['s1', 's2', 's3'])
   })
 
   it('goes between them with ⇧⌘1, ⇧⌘2 and on, as each section goes through its views', async () => {

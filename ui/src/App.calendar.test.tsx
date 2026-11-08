@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { account, emit, FakeServer, mail, occurrence, Refusal } from '../../test/fake-backend'
-import { firstShown, palette, railItem, title } from '../../test/app'
+import { dragTo, firstShown, palette, railItem, title } from '../../test/app'
 import { App } from './App'
 
 const me = account('a1', 'me@example.com', 'Me')
@@ -59,6 +59,44 @@ describe('the calendar’s sidebar', () => {
     const next = new Date(today.getFullYear(), today.getMonth() + 1, 15)
     fireEvent.click(within(sidebar).getByRole('gridcell', { name: next.toLocaleDateString('en', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) }))
     await waitFor(() => expect(document.querySelector('.section-head-heading')?.textContent).toContain(next.toLocaleDateString('en', { month: 'long' })))
+  })
+
+  it('orders its accounts, and the calendars in each, by dragging them, apart from the order Mail has', async () => {
+    const server = withCalendar()
+    server.accounts.push(account('a2', 'me@work.org', 'Work'))
+    const calendar = (id: string, source: string, name: string) => ({ ...server.calendars[0], id, source, name, url: undefined })
+    server.calendars.push(calendar('k1', 'a1', 'Home'), calendar('k2', 'a1', 'Family'), calendar('k3', 'a2', 'Office'))
+    await start(server)
+    go('c')
+    const sidebar = await screen.findByRole('navigation', { name: 'Calendar' })
+    const groups = () => [...sidebar.querySelectorAll<HTMLElement>('.sidebar-account')].filter((g) => g.querySelector('.account-head'))
+    const heads = () => groups().map((g) => g.querySelector('.account-head .name')!.textContent)
+    const calendarNamed = (name: string) => within(sidebar).getByRole('button', { name })
+    await waitFor(() => expect(heads()).toEqual(['me@example.com', 'me@work.org', 'Subscriptions']))
+
+    fireEvent.dragStart(groups()[1].querySelector('.account-head')!)
+    dragTo('dragover', groups()[0], 0)
+    expect(groups()[0]).toHaveClass('drop-before')
+    // Not among the calendars, nor among the subscriptions after the accounts.
+    dragTo('dragover', calendarNamed('Home'), 0)
+    expect(calendarNamed('Home')).not.toHaveClass('drop-before')
+    dragTo('dragover', groups()[0], 0)
+    dragTo('drop', groups()[0], 0)
+    expect(heads()).toEqual(['me@work.org', 'me@example.com', 'Subscriptions'])
+    expect(server.requests('POST settings').at(-1)!.body).toEqual({ sidebar: { order: { calendarAccounts: ['a2', 'a1'] } } })
+
+    // A calendar goes among its account's, and not into another account.
+    fireEvent.dragStart(calendarNamed('Family'))
+    dragTo('dragover', calendarNamed('Office'), 0)
+    expect(calendarNamed('Office')).not.toHaveClass('drop-before')
+    dragTo('dragover', calendarNamed('Home'), 0)
+    dragTo('drop', calendarNamed('Home'), 0)
+    expect([...groups()[1].querySelectorAll('.item .name')].map((n) => n.textContent)).toEqual(['Family', 'Home'])
+    expect(server.requests('POST settings').at(-1)!.body.sidebar.order.calendars).toEqual(['c1', 'k2', 'k1', 'k3'])
+
+    // Mail keeps its own order of the accounts.
+    go('i')
+    await waitFor(() => expect([...document.querySelectorAll('.sidebar-account:not(.sidebar-together) .account-head .name')].map((n) => n.textContent)).toEqual(['me@example.com', 'me@work.org']))
   })
 
   it('follows the calendar to the day it shows, and back to today with T', async () => {

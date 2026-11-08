@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { call, displayName, FEEDS } from '../api'
+import { inOrder } from '../order'
 import { askColor, askName } from './shared'
 import { Confirm } from '../components/Confirm'
 import { named, type Command } from '../components/Palette'
@@ -40,7 +41,9 @@ export function useTasks({ openMail }: { openMail: (messageId: string, accountId
   const setTaskMode = (mode: TaskMode) => setPlace((p) => ({ ...p, mode }))
   const setTaskFocus = (list: string | null) => setPlace((p) => ({ ...p, list }))
   const [draggedTasks, setDraggedTasks] = useState<Task[] | null>(null)
-  const [taskData, setTaskData] = useState<TaskData | null>(null)
+  const [fetched, setTaskData] = useState<TaskData | null>(null)
+  const listOrder = settings.sidebar?.order?.taskLists
+  const taskData = useMemo(() => fetched && { ...fetched, lists: inOrder(fetched.lists, (l) => l.id, listOrder) }, [fetched, listOrder])
   const tasksView = useRef<TasksHandle | null>(null)
   const tasksOn = sectionOn(settings, 'tasks')
   const all = accounts ?? []

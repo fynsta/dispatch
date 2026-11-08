@@ -25,7 +25,7 @@ import type { Occurrence } from '../../../server/api/calendar.js'
 /** The message list (replacing the reader, or beside/above it), with an inbox's splits as tabs above it; the tabs stay while a split is empty or loading. */
 export function MailList(scope: AppListScope) {
   const {
-    splits, splitsShown, search, splitShown, splitUnread, inboxView, unread, k, showSplit, splitOff, threads,
+    splits, splitsShown, search, splitShown, splitUnread, inboxView, unread, k, showSplit, splitOff, moveSearch, threads,
     index, checked, picked, isOwn, accounts, view, tagOf, folderLabelOf, shownLabels, showLabel, inFeeds,
     feedIcons, viewRole, wakeOf, hasDraft, isDoneless, hasAnswer, hasForward, sizes, openedOut, open, tasks,
     loading, hasMore, title, searching, found, calendar, people, openEvent, doneWithAll, notify, setOverlay,
@@ -41,6 +41,7 @@ export function MailList(scope: AppListScope) {
         unread={(split) => unreadIn(splitUnread, inboxView, split, unread)}
         keyOf={(n) => k(`split-${n}`) && shown(k(`split-${n}`)!)}
         onPick={showSplit}
+        onMove={moveSearch}
         onAdd={() => splitOff()}
       />
     )}
@@ -140,6 +141,7 @@ export type AppListScope = {
   k: (id: string) => string
   showSplit: ReturnType<typeof useSearches>['showSplit']
   splitOff: ReturnType<typeof useSearches>['splitOff']
+  moveSearch: ReturnType<typeof useSearches>['moveSearch']
   threads: ReturnType<typeof useMailList>['threads']
   index: ReturnType<typeof useMailList>['index']
   checked: ReturnType<typeof useMailList>['checked']

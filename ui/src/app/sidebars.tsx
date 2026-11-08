@@ -6,6 +6,7 @@ import { Sidebar } from '../mail/Sidebar'
 import { PeopleSidebar } from '../people/PeopleSidebar'
 import { TasksSidebar } from '../tasks/TasksSidebar'
 import type { AppScope } from './scope'
+import type { SidebarOrder } from '../../../server/api/settings.js'
 
 export type SidebarScope = Pick<
   AppScope,
@@ -20,18 +21,22 @@ export function sectionSidebar(scope: SidebarScope) {
   const { setOverlay, openSettings } = scope.screen
   const { view } = scope.looking
   const { takesThreads, dropThreads } = scope.triage
-  const { splitsShown, inboxView, searches } = scope.saved
+  const { splitsShown, inboxView, searches, moveSearch } = scope.saved
   const { linkOf, newWindow } = scope.windows
   const { waitingCommands, showWaiting } = scope.outboxOps
   const { bookable } = scope.booking
   const { accounts, sidebar, together, saveSidebar, show, collapse, toggleSidebar } = scope
   const collapsed = sidebar.collapsed ?? []
+  const order = sidebar.order ?? {}
+  const onOrder = (name: keyof SidebarOrder, keys: string[]) => saveSidebar({ order: { ...order, [name]: keys } })
   switch (section) {
     case 'calendar':
       return (
         <CalendarSidebar
           calendars={calendar.calendars}
           accounts={accounts}
+          accountOrder={order.calendarAccounts}
+          onOrder={onOrder}
           collapsed={collapsed}
           onCollapse={collapse}
           day={calendar.viewDay}
@@ -57,6 +62,8 @@ export function sectionSidebar(scope: SidebarScope) {
           mode={tasks.taskMode}
           focus={tasks.taskFocus}
           dragged={tasks.draggedTasks}
+          groupOrder={order.taskGroups}
+          onOrder={onOrder}
           collapsed={collapsed}
           onCollapse={collapse}
           onMode={tasks.showMode}
@@ -80,6 +87,7 @@ export function sectionSidebar(scope: SidebarScope) {
             birthdays: people.everyone?.filter((c) => c.birthday).length,
           }}
           groups={people.groups ?? []}
+          onOrder={(ids) => onOrder('peopleGroups', ids)}
           groupShown={people.shownGroup?.id ?? null}
           collapsed={collapsed}
           onCollapse={collapse}
@@ -102,6 +110,8 @@ export function sectionSidebar(scope: SidebarScope) {
           onSubscribe={() => setOverlay({ name: 'subscribe' })}
           onManage={() => openSettings('feeds')}
           onMoveFeed={feedOps.moveFeed}
+          order={order.feeds}
+          onOrder={(paths) => onOrder('feeds', paths)}
           feedMenu={feedOps.feedMenu}
           onHide={toggleSidebar}
         />
@@ -125,6 +135,7 @@ export function sectionSidebar(scope: SidebarScope) {
           onCollapse={collapse}
           onOrderAccounts={(ids) => saveSidebar({ accounts: ids })}
           onOrderFolders={(id, paths) => saveSidebar({ folders: { ...sidebar.folders, [id]: paths } })}
+          onMoveSplit={moveSearch}
           onSettings={(id) => openSettings('accounts', { name: 'settings', id })}
           folderMenu={folderOps.folderMenu}
           newWindow={

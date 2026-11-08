@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { inOrder } from '../order'
 import { call } from '../api'
 import { askColor, askName } from './shared'
 import { named, type Command } from '../components/Palette'
@@ -27,7 +28,9 @@ export function useCalendar() {
   const { accounts, settings, saveSettings, notify } = useData()
   const { setOverlay, openSettings } = useScreen()
   const calendarOpen = section === 'calendar'
-  const [calendars, setCalendars] = useState<CalendarInfo[]>([])
+  const [fetched, setCalendars] = useState<CalendarInfo[]>([])
+  const calendarOrder = settings.sidebar?.order?.calendars
+  const calendars = useMemo(() => inOrder(fetched, (c) => c.id, calendarOrder), [fetched, calendarOrder])
   const [calendarVersion, setCalendarVersion] = useState(0)
   const calendarView = useRef<CalendarHandle | null>(null)
   const [viewDay, setViewDay] = useState(() => startOfDay(new Date()))

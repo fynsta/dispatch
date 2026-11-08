@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { inOrder } from '../order'
 import { accountName, call, displayName, FEEDS, formatPerson, itemOf } from '../api'
 import type { ContactFields } from '../people/EditContact'
 import { withAll, type ContactRow, type ContactsShown } from '../people/Contacts'
@@ -92,7 +93,9 @@ export function usePeople({
   const [copiedTo, setCopiedTo] = useState<Record<string, Person[]>>({})
   // The address books that Save to contacts may add to.
   const [addressBooks, setAddressBooks] = useState<AddressBook[]>([])
-  const { groups, setGroups, groupsChanged, groupPlaces, newGroup, addToGroup, takeOut, addPeople, renameGroup, groupCommands } = useGroups({ accounts, addressBooks, notify, setOverlay })
+  const { groups: unordered, setGroups, groupsChanged, groupPlaces, newGroup, addToGroup, takeOut, addPeople, renameGroup, groupCommands } = useGroups({ accounts, addressBooks, notify, setOverlay })
+  const groupOrder = settings.sidebar?.order?.peopleGroups
+  const groups = useMemo(() => unordered && inOrder(unordered, (g) => g.id, groupOrder), [unordered, groupOrder])
   const list = usePeopleList({ inContacts, elsewhere, everyoneWanted, groups, addressBooks, showPeople })
   const { everyone: contacts, shownContacts, contactFilter, contactFinding, findContacts, shownGroup, order, contactAt, pickedContact, marked, setMarked, markedRows, mark, markOn, showContacts } = list
   // Address of the saved contact being edited in the panel.

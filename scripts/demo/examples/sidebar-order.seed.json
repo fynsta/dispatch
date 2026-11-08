@@ -1,0 +1,22 @@
+{
+  "account": { "name": "Mila Krause", "email": "mila@test.local" },
+  "signature": "Mila Krause",
+  "others": [
+    { "name": "Mila Krause", "email": "mila@club.test" },
+    { "name": "Mila Krause", "email": "mila@studio.test" },
+    { "name": "Mila Krause", "email": "mila@family.test" },
+    { "name": "Mila Krause", "email": "mila@uni.test" },
+    { "name": "Mila Krause", "email": "mila@archive.test" }
+  ],
+  "calendars": [
+    { "name": "Work", "color": "#1BADF8", "events": [{ "summary": "Standup", "day": 0, "at": "09:30", "minutes": 15 }] },
+    { "name": "Family", "color": "#63DA38", "events": [{ "summary": "Dinner with Ben", "day": 0, "at": "19:00", "minutes": 90 }] },
+    { "name": "Sport", "color": "#FF9500", "events": [{ "summary": "Climbing", "day": 1, "at": "18:00", "minutes": 120 }] },
+    { "name": "Errands", "color": "#CC73E1", "tasks": [{ "summary": "Pick up the parcel", "day": 0 }] },
+    { "name": "Groceries", "color": "#FFCC00", "tasks": [{ "summary": "Oat milk", "day": 0 }] }
+  ],
+  "messages": [
+    { "from": "Lena Vogel <lena@test.local>", "subject": "Team offsite in May", "text": "Hi Mila,\n\nwhich week works for you?\n\nLena", "minutesAgo": 240 },
+    { "from": "Jonas Weber <jonas@test.local>", "subject": "Q3 numbers", "text": "Hi Mila,\n\nthe numbers are in.\n\nJonas", "minutesAgo": 60 }
+  ]
+}

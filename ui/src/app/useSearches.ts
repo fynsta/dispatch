@@ -6,6 +6,7 @@ import { named, type Command } from '../components/Palette'
 import { savedOf, savedShown, splitsIn, splittable, viewOf } from '../mail/searches'
 import type { View } from '../mail/Sidebar'
 import { threadsOf, type Thread } from '../mail/threads'
+import { inOrder, moved } from '../order'
 import { useData } from './data'
 import { useList } from './listing'
 import { useScreen } from './screen'
@@ -42,6 +43,10 @@ export function useSearches({
       .then(refreshUnread)
       .catch((e) => notify(e.message))
   }
+
+  /** Puts a saved search before or after another, as dragged among an inbox's splits. */
+  const moveSearch = (from: string, to: string, after: boolean) =>
+    saveSearches(inOrder(searches, (s) => s.id, moved(searches.map((s) => s.id), from, to, after)))
 
   // Splits of the shown inbox and the displayed one; if the requested split doesn't exist, the inbox's own list shows.
   const inboxView: View = { account: view.account, folder: view.folder, role: view.role }
@@ -167,6 +172,7 @@ export function useSearches({
     searches,
     shownSaved,
     saveSearches,
+    moveSearch,
     inboxView,
     splits,
     splitShown,
