@@ -5,6 +5,7 @@ import { accountName, call } from '../api'
 import { AllowAccess } from '../settings/Access'
 import { Choice, Switch } from '../components/Controls'
 import { zoneChoices } from './ZonePicker'
+import { dayName } from './calendar'
 import { Connection, Offer } from '../settings/Connections'
 import { t } from '../i18n'
 import { SubscribeForm } from '../components/SubscribeForm'
@@ -51,6 +52,8 @@ export function CalendarSettings({
   onDeclinedHidden,
   zone = '',
   onZone,
+  weekStart = 1,
+  onWeekStart,
   onSubscribe,
   onChanged,
 }: {
@@ -60,6 +63,9 @@ export function CalendarSettings({
   /** Second time zone shown beside the week's hours; '' for none. */
   zone?: string
   onZone: (zone: string) => void
+  /** The day weeks start on, 0 for Sunday. */
+  weekStart?: number
+  onWeekStart: (day: number) => void
   /** Whether done tasks are hidden from their days; shown while Tasks are on. */
   doneHidden?: boolean
   onDoneHidden?: (hidden: boolean) => void
@@ -241,6 +247,7 @@ export function CalendarSettings({
         options={[['', t('Off')], ...zoneChoices(zone || undefined)]}
         onChange={onZone}
       />
+      <Choice label={t('Week starts on')} value={weekStart} options={[1, 0, 6].map((day) => [day, dayName(day)])} onChange={onWeekStart} />
 
       {onDeclinedHidden && <Switch label={t('Hide declined events')} checked={declinedHidden} onChange={onDeclinedHidden} />}
       {onDoneHidden && <Switch label={t('Hide done tasks')} checked={doneHidden} onChange={onDoneHidden} />}

@@ -111,6 +111,8 @@ export type Settings = {
   calendarDeclinedHidden?: boolean
   /** A second time zone (IANA name) whose hours the week view shows beside this Mac's (Settings → Calendars). None unless set. */
   calendarZone?: string
+  /** The day weeks start on in the calendar and date pickers, 0 for Sunday to 6 for Saturday (Settings → Calendars). Monday unless set. */
+  weekStart?: number
   /** The zone picked for each person, by lowercased address, to show their local time in the event editor, proposed times and the person panel. It outweighs Dispatch's guess (server/contacts/zones.ts); no provider stores one for a contact. */
   peopleZones?: Record<string, string>
   /** Whether Tasks show in the rail and palette (Settings → Sections). On unless turned off. */

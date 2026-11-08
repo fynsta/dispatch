@@ -27,5 +27,6 @@ export default {
   'Not shown': 'Nicht eingeblendet',
   'Subscribe to a calendar': 'Kalender abonnieren',
   'Second time zone': 'Zweite Zeitzone',
+  'Week starts on': 'Woche beginnt am',
   Off: 'Aus',
 } satisfies Record<string, string>

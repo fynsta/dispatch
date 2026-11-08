@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { call, events } from '../api'
 import { applyAppearance } from '../mail/appearance'
 import { setLanguage, t, useLanguage } from '../i18n'
+import { setWeekStart } from '../calendar/calendar'
 import { Composer } from './Composer'
 import { focusBack } from '../focusBack'
 import { Tooltip } from '../components/Tooltip'
@@ -46,6 +47,7 @@ export function ComposeWindow({ id }: { id: string }) {
   useEffect(() => applyAppearance(settings.appearance), [settings.appearance])
   useLanguage()
   useEffect(() => setLanguage(settings.language), [settings.language])
+  useEffect(() => setWeekStart(settings.weekStart), [settings.weekStart])
 
   const done = (body: { draft?: Draft; at?: string }) => call('POST /api/windows/:id/close', { id }, body).catch((e) => setFailed((e as Error).message))
 

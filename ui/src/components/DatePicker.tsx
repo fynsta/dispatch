@@ -1,6 +1,6 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { useEffect, useRef, useState, type HTMLAttributes, type KeyboardEvent, type RefObject } from 'react'
-import { addDays, daysOf, sameDay } from '../calendar/calendar'
+import { addDays, daysOf, sameDay, useWeekStart } from '../calendar/calendar'
 import { locale, t } from '../i18n'
 import { dayKey } from '../../../server/tasks/due.ts'
 
@@ -99,7 +99,7 @@ export function MonthGrid({
   }
 
   const first = new Date(focus.getFullYear(), focus.getMonth(), 1)
-  const days = daysOf('month', first)
+  const days = daysOf('month', first, useWeekStart())
   const weekday = new Intl.DateTimeFormat(locale(), { weekday: 'narrow' })
   const today = new Date()
   return (

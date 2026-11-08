@@ -1,4 +1,4 @@
-import type { CSSProperties } from 'react'
+import { useSyncExternalStore, type CSSProperties } from 'react'
 import type { Occurrence } from '../../../server/api/calendar.js'
 import { ruleOfParts, ruleParts } from '../../../server/calendar/rrule.ts'
 import { dayKey } from '../../../server/tasks/due.ts'
@@ -80,22 +80,27 @@ export function shiftedBy(date: Date, days: number, minutes = 0) {
 
 export const sameDay = (a: Date, b: Date) => a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate()
 
-/** First day of the week in the locale: 0 for Sunday, 1 for Monday, ...; Monday when the system doesn't say. */
-export function firstDayOfWeek(locale?: string): number {
-  try {
-    const info = new Intl.Locale(locale ?? navigator.language) as Intl.Locale & { weekInfo?: { firstDay: number }; getWeekInfo?: () => { firstDay: number } }
-    const firstDay = (info.getWeekInfo?.() ?? info.weekInfo)?.firstDay
-    if (firstDay) return firstDay % 7
-  } catch {
-    // Unknown locale: fall back to Monday.
-  }
-  return 1
+let weekStart = 1
+const weekStartListeners = new Set<() => void>()
+
+/** Sets the day weeks start on (0 for Sunday, 1 for Monday, …) from Settings → Calendars; Monday unless set. */
+export function setWeekStart(day = 1) {
+  if (day === weekStart) return
+  weekStart = day
+  for (const listener of weekStartListeners) listener()
 }
 
-export const startOfWeek = (date: Date, first = firstDayOfWeek()) => addDays(startOfDay(date), -((date.getDay() - first + 7) % 7))
+/** The day weeks start on; re-renders the component when it changes. */
+export const useWeekStart = () =>
+  useSyncExternalStore(
+    (listener) => (weekStartListeners.add(listener), () => weekStartListeners.delete(listener)),
+    () => weekStart,
+  )
+
+const startOfWeek = (date: Date, first: number) => addDays(startOfDay(date), -((date.getDay() - first + 7) % 7))
 
 /** The days a view shows for `anchor`: the day, its week, the whole weeks of its month, or the agenda's days from it. */
-export function daysOf(mode: Mode, anchor: Date, first = firstDayOfWeek()): Date[] {
+export function daysOf(mode: Mode, anchor: Date, first: number): Date[] {
   if (mode === 'month') {
     const start = startOfWeek(new Date(anchor.getFullYear(), anchor.getMonth(), 1), first)
     const last = new Date(anchor.getFullYear(), anchor.getMonth() + 1, 0)
@@ -381,7 +386,9 @@ const NTH: Record<number, string> = {
   [-1]: phrase('last {day}'),
 }
 
-const weekdayName = (code: string) => new Intl.DateTimeFormat(locale(), { weekday: 'long' }).format(new Date(2026, 10, 1 + CODES.indexOf(code)))
+/** The name of weekday `day`, 0 for Sunday. */
+export const dayName = (day: number) => new Intl.DateTimeFormat(locale(), { weekday: 'long' }).format(new Date(2026, 10, 1 + day))
+const weekdayName = (code: string) => dayName(CODES.indexOf(code))
 
 /** A day of the month as an ordinal: "15th", "15." in German, or "last day" for -1. */
 function dayOfMonth(n: number) {

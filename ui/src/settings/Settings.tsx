@@ -114,6 +114,7 @@ const INDEX: { label: string; section: Section; also?: string; when?: (settings:
   { label: phrase('Hide declined events'), section: 'calendars', also: 'rejected no invitations' },
   { label: phrase('Hide done tasks'), section: 'calendars', also: 'completed finished ticked' },
   { label: phrase('Second time zone'), section: 'calendars', also: 'world clock timezone hours' },
+  { label: phrase('Week starts on'), section: 'calendars', also: 'first day monday sunday saturday' },
   { label: phrase('Your booking link'), section: 'booking', also: 'availability appointment schedule calendly book time free' },
   { label: phrase('Days off'), section: 'booking', also: 'holidays vacation availability' },
   { label: phrase('Public address'), section: 'server', also: 'booking domain reverse proxy https' },

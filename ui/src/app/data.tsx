@@ -6,6 +6,7 @@ import { conversationStore, type Conversations } from '../mail/conversations'
 import { folderName } from '../mail/folders'
 import { inOrder } from '../order'
 import { setLanguage, t, useLanguage } from '../i18n'
+import { setWeekStart } from '../calendar/calendar'
 import type { Keymap } from '../../../server/keys.ts'
 import { keymapOf } from '../keys'
 import { hideSplash } from '../splash'
@@ -128,6 +129,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
   // Re-renders every component below when the language changes.
   useLanguage()
   useEffect(() => setLanguage(settings.language), [settings.language])
+  useEffect(() => setWeekStart(settings.weekStart), [settings.weekStart])
 
   const nameOf = useCallback(
     (id?: string) => {

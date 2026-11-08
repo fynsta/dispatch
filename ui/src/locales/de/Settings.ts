@@ -157,6 +157,7 @@ export default {
   'Hide declined events': 'Abgelehnte Ereignisse ausblenden',
   'Hide done tasks': 'Erledigte Aufgaben ausblenden',
   'Second time zone': 'Zweite Zeitzone',
+  'Week starts on': 'Woche beginnt am',
   'Public address': 'Öffentliche Adresse',
   'Read receipts': 'Lesebestätigungen',
   'Done in the person panel': 'Erledigt im Personenbereich',

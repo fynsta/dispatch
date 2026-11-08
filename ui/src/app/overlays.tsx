@@ -278,6 +278,8 @@ function settingsOverlay(scope: AppOverlaysScope) {
               calendars={calendar.calendarVersion ? calendar.calendars : null}
               zone={settings.calendarZone}
               onZone={(calendarZone) => saveSettings({ calendarZone })}
+              weekStart={settings.weekStart}
+              onWeekStart={(weekStart) => saveSettings({ weekStart })}
               doneHidden={tasks.doneHidden}
               onDoneHidden={tasks.tasksOn ? (calendarDoneHidden) => saveSettings({ calendarDoneHidden }) : undefined}
               declinedHidden={calendar.declinedHidden}

@@ -1,7 +1,7 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { forwardRef, useEffect, type ComponentProps, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useCalled } from '../useCalled'
-import { daysOf, eventAfter, eventStyle, HOUR, HOUR_LINES, isAllDay, keyOf, movableIn, msOf, onDay, sameDay, shiftedBy, spanOf, startOfDay, stateOf, step, titleOf, whenOf, withStayTimes, zoneName, type Mode, type ZoneHours } from './calendar'
+import { daysOf, useWeekStart, eventAfter, eventStyle, HOUR, HOUR_LINES, isAllDay, keyOf, movableIn, msOf, onDay, sameDay, shiftedBy, spanOf, startOfDay, stateOf, step, titleOf, whenOf, withStayTimes, zoneName, type Mode, type ZoneHours } from './calendar'
 import { useZoneHours } from './zones'
 import { colorOf } from './Calendars'
 import { EventName } from './EventName'
@@ -323,7 +323,8 @@ export const CalendarView = forwardRef<
     x: number
     y: number
   } | null>(null)
-  const days = useMemo(() => daysOf(mode, anchor), [mode, anchor.getTime()])
+  const weekStart = useWeekStart()
+  const days = useMemo(() => daysOf(mode, anchor, weekStart), [mode, anchor.getTime(), weekStart])
   const second = useZoneHours(days)
   const { from, to } = spanOf(days)
   const { occurrences, error } = useOccurrences(from, to, version, renamed, declinedHidden)

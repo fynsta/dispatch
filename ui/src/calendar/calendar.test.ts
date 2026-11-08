@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { setLanguage } from '../i18n'
-import { clockIn, daysOf, endOf, eventAfter, firstDayOfWeek, instantIn, isAllDay, keyOf, layoutDay, movableIn, onDay, repeatChoices, repeatText, sameRule, step, titleOf, wallOf, whenOf, withoutEnd, withStayTimes } from './calendar'
+import { clockIn, daysOf, endOf, eventAfter, instantIn, isAllDay, keyOf, layoutDay, movableIn, onDay, repeatChoices, repeatText, sameRule, step, titleOf, wallOf, whenOf, withoutEnd, withStayTimes } from './calendar'
 import { dayKey } from '../../../server/tasks/due.ts'
 import type { Occurrence } from '../../../server/api/calendar.js'
 
@@ -26,10 +26,10 @@ const day = new Date(2026, 9, 22)
 
 describe('days', () => {
   it('shows a day, its week from the day weeks start on, or the fortnight from it', () => {
-    expect(daysOf('day', day).map(dayKey)).toEqual(['2026-10-22'])
+    expect(daysOf('day', day, 1).map(dayKey)).toEqual(['2026-10-22'])
     expect(daysOf('week', day, 1).map(dayKey)).toEqual(['2026-10-19', '2026-10-20', '2026-10-21', '2026-10-22', '2026-10-23', '2026-10-24', '2026-10-25'])
     expect(daysOf('week', day, 0)[0]).toEqual(new Date(2026, 9, 18))
-    expect(daysOf('agenda', day)).toHaveLength(14)
+    expect(daysOf('agenda', day, 1)).toHaveLength(14)
   })
 
   it('moves by the view’s period, also over the change to winter time', () => {
@@ -37,11 +37,6 @@ describe('days', () => {
     expect(dayKey(step('week', day, 1))).toBe('2026-10-29')
     expect(step('week', new Date(2026, 9, 19), 1)).toEqual(new Date(2026, 9, 26))
     expect(dayKey(step('agenda', day, -1))).toBe('2026-10-08')
-  })
-
-  it('starts weeks where the locale does', () => {
-    expect(firstDayOfWeek('de-DE')).toBe(1)
-    expect(firstDayOfWeek('en-US')).toBe(0)
   })
 
   it('titles each view', () => {
