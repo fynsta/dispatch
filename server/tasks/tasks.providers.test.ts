@@ -144,6 +144,15 @@ describe('Google Tasks', () => {
     expect(named('Ask Jonas again')).toBeTruthy()
   })
 
+  it('refuses a name or notes longer than Google keeps before sending them, rather than queueing what Google refuses', async () => {
+    const sent = asked.length
+    await expect(tasks.create(listId, { title: 'a'.repeat(1025) })).rejects.toThrow('A task’s name can be 1024 characters long here.')
+    await expect(tasks.change(named('Ask Jonas').id, { notes: 'a'.repeat(8193) })).rejects.toThrow('A task’s notes can be 8192 characters long here.')
+    expect(asked.slice(sent)).toEqual([])
+    await tasks.change(named('Ask Jonas').id, { title: 'a'.repeat(1024), notes: 'a'.repeat(8192) })
+    expect(named('a'.repeat(1024)).notes).toHaveLength(8192)
+  })
+
   it('links a task Gmail made to its mail, by the Message-ID of its thread', () => {
     expect(named('Check the cost estimate').mail).toEqual({ messageId: '<q4@acme.de>', accountId: null, subject: 'Q4 roadmap review', from: null, address: null, date: null })
   })

@@ -9,7 +9,8 @@ import { LOCAL, data, deleteRow, dropList, inTransaction, listRow, row, type Fil
 import { refresh, taskIdFor } from './fetching.ts'
 import { attach, attachCopy, file, type Opened } from './files.ts'
 import { lists, task } from './reading.ts'
-import { listSource, writerFor, type Source } from './sources.ts'
+import { kindOf, listSource, writerFor, type Source } from './sources.ts'
+import { tooLong } from './limits.ts'
 import { current, making, reaching, remoteOf, unwaitTask, wait } from './waiting.ts'
 import { dayKey } from './due.ts'
 import { nextOf } from './when.ts'
@@ -156,7 +157,7 @@ export async function create(listId: string, given: TaskFields, { mail }: { mail
   const parent = fields.parent ? row(fields.parent) : null
   if (parent && parent.parent) throw new Error(t('A step can’t have steps of its own.'))
   if (parent?.assigned) throw new Error(t('A task assigned to you in Docs or Chat can’t have steps.'))
-  const { list, account, source } = writerFor(parent ? parent.list : listId)
+  const { list, account, source } = keeping(parent ? parent.list : listId, fields)
   let id
   if (source) {
     const { parent: _, ...rest } = fields
@@ -227,7 +228,7 @@ async function changeFields(id: string, before: TaskRow, fields: Fields) {
     if (before.assigned) throw new Error(t('A task assigned to you in Docs or Chat can’t be a step.'))
     if (parent.assigned) throw new Error(t('A task assigned to you in Docs or Chat can’t have steps.'))
   }
-  const { list, account, source } = writerFor(before.list)
+  const { list, account, source } = keeping(before.list, fields)
   if (source) {
     // A source that can't reparent a task recreates it under the new parent.
     if ('parent' in fields && fields.parent !== before.parent && source.reparents === false) return remake(before, fields)
@@ -252,6 +253,14 @@ async function changeFields(id: string, before: TaskRow, fields: Fields) {
   setRow(id, before, fields)
   log.info('tasks: changed', { list: list.id })
   return task(id)
+}
+
+/** The list `id` with its writer (writerFor), once it can keep the title and notes in `fields`. */
+function keeping(id: string, fields: Fields) {
+  const writer = writerFor(id)
+  const refused = tooLong(kindOf(writer.list), fields)
+  if (refused) throw new Error(t(refused.text, refused.values))
+  return writer
 }
 
 /** Fields as the source will keep them, for the local copy: a due time is cut to its day when the source keeps no times (Google). */

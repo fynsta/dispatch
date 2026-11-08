@@ -14,6 +14,7 @@ import type { Account } from '../../../server/api/accounts.js'
 import type { Task, TaskFields, TaskFile, TaskList, TaskMail } from '../../../server/api/tasks.js'
 import { read as readFile } from '../compose/useComposerFiles'
 import { dayKey } from '../../../server/tasks/due.ts'
+import { tooLong } from '../../../server/tasks/limits.ts'
 
 const LAST_LIST = 'tasks.list'
 const lastList = () => stored<string>(LAST_LIST)
@@ -59,6 +60,8 @@ export function useTaskActions({
 
   async function change(task: Task, patch: TaskFields) {
     const { list: to, done, ...fields } = patch
+    const refused = tooLong(lists.find((l) => l.id === (to ?? task.list))?.kind ?? null, fields)
+    if (refused) return (notify(t(refused.text, refused.values)), null)
     // Optimistic update, except for a list move, which the server performs.
     if (!to) put({ ...task, ...fields, ...(done !== undefined && { done: done ? (task.done ?? new Date().toISOString()) : null }) })
     try {
@@ -258,6 +261,8 @@ export function QuickTask({
   async function send(how: Sent) {
     if (!list) return
     if (!line.title.trim()) throw new Error(t('Give the task a name, as “Send Anna the contract friday”.'))
+    const refused = tooLong(list.kind, { title: line.title, notes: from.notes })
+    if (refused) throw new Error(t(refused.text, refused.values))
     const then = how === 'tab' ? 'show' : how === 'command' && from.andDone ? 'done' : 'close'
     await onMake(list.id, { title: line.title, due, important: line.important, ...(from.notes && { notes: from.notes }), ...(line.repeat && list.keeps.repeat && { repeat: line.repeat }) }, then)
     onClose()

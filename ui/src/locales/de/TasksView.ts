@@ -15,6 +15,8 @@ export default {
   'Repeats no more': 'Wiederholt sich nicht mehr',
   'No reminder': 'Keine Erinnerung',
   'Give the task a name, as “Send Anna the contract friday”.': 'Gib der Aufgabe einen Namen, etwa „Anna den Vertrag schicken Freitag“.',
+  'A task’s name can be {n} characters long here.': 'Der Name einer Aufgabe darf hier {n} Zeichen lang sein.',
+  'A task’s notes can be {n} characters long here.': 'Die Notizen einer Aufgabe dürfen hier {n} Zeichen lang sein.',
   'New task from this conversation': 'Neue Aufgabe aus dieser Konversation',
   'New task… “Send Anna the contract friday 10:00 !”': 'Neue Aufgabe… „Anna den Vertrag schicken Freitag 10 Uhr !“',
   'Untitled task': 'Aufgabe ohne Titel',

@@ -114,7 +114,7 @@ Server and UI have a folder per area, under `server/` and `ui/src/`:
   `gtasks.ts` Google's, `mstodo.ts` To Do's, `reminders.ts` Apple's Reminders), `fetching.ts` takes an
   account's lists into the copy, `waiting.ts` queues changes for their servers, `reading.ts` gives the lists and tasks as
   the windows have them, `files.ts` holds a task's files, `when.ts` when tasks are due (with `due.ts`, what counts as due today, which the
-  window's count of Today shares), and `syncing.ts` does what waits
+  window's count of Today shares), `limits.ts` how long a title and notes may be, checked in the window too, and `syncing.ts` does what waits
   and fetches, when due or at once.
 - `contacts/` (server), `people/` (UI): address books, CardDAV, LDAP, the person panel, groups; `writing.ts` queues
   blocking, saving, editing and groups for their accounts, behind what the windows show at once, in contacts.db

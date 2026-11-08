@@ -709,6 +709,8 @@ export const GERMAN = {
   'That file could not be read.': 'Diese Datei konnte nicht gelesen werden.',
   '{file} is too large for {list}, which takes files up to {size}.': '{file} ist zu groß für {list}, die Dateien bis {size} nimmt.',
   'A step moves with its task.': 'Ein Schritt zieht mit seiner Aufgabe um.',
+  'A task’s name can be {n} characters long here.': 'Der Name einer Aufgabe darf hier {n} Zeichen lang sein.',
+  'A task’s notes can be {n} characters long here.': 'Die Notizen einer Aufgabe dürfen hier {n} Zeichen lang sein.',
   'A task assigned to you in Docs or Chat can’t have steps.': 'Eine Aufgabe, die dir in Docs oder Chat zugewiesen wurde, kann keine Schritte haben.',
   'A task assigned to you in Docs or Chat can’t be a step.': 'Eine Aufgabe, die dir in Docs oder Chat zugewiesen wurde, kann kein Schritt sein.',
   'A task assigned to you in Docs or Chat stays in its list.': 'Eine Aufgabe, die dir in Docs oder Chat zugewiesen wurde, bleibt in ihrer Liste.',
