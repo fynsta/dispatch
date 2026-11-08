@@ -423,6 +423,32 @@ describe('a new time', () => {
     expect(server.requests('POST rsvp/propose')).toHaveLength(0)
   })
 
+  it('ends a new time after midnight when its end is at or before its start, showing the day it ends', async () => {
+    const local = (day: number, hour: number) => new Date(2026, 10, day, hour).toISOString()
+    const server = show({ start: local(20, 22), end: local(21, 1) })
+    server.on('GET free-times', () => [])
+    server.on('POST rsvp/propose', () => ({ answer: 'tentative' }))
+    fireEvent.click(screen.getByRole('button', { name: 'New time…' }))
+    const pick = (name: string, typed: string) => {
+      const field = screen.getByRole('combobox', { name })
+      fireEvent.focus(field)
+      fireEvent.change(field, { target: { value: typed } })
+      fireEvent.keyDown(field, { key: 'Enter' })
+    }
+    expect(screen.getByRole('button', { name: 'End date' })).toHaveAttribute('data-value', '2026-11-21')
+    pick('End time', '2am')
+    expect(screen.getByRole('combobox', { name: 'End time' })).toHaveAttribute('data-value', '02:00')
+    pick('Start time', '9am')
+    pick('End time', '11am')
+    expect(screen.getByRole('combobox', { name: 'End time' })).toHaveAttribute('data-value', '11:00')
+    expect(screen.queryByRole('button', { name: 'End date' })).toBeNull()
+    pick('End time', '8am')
+    expect(screen.getByRole('button', { name: 'End date' })).toHaveAttribute('data-value', '2026-11-21')
+    fireEvent.keyDown(screen.getByRole('textbox', { name: 'Note' }), { key: 'Enter' })
+    await waitFor(() => expect(server.requests('POST rsvp/propose')).toHaveLength(1))
+    expect(server.requests('POST rsvp/propose')[0].body).toMatchObject({ start: local(20, 9), end: local(21, 8) })
+  })
+
   it('offers no new time for a repeating meeting', () => {
     show({ repeats: true })
     expect(screen.queryByRole('button', { name: 'New time…' })).toBeNull()

@@ -5,8 +5,9 @@ import { DatePicker } from '../components/DatePicker'
 import { TimePicker } from '../components/TimePicker'
 import { t } from '../i18n'
 import { describe } from '../times'
-import { hereZone, instantIn, wallOf } from './calendar'
+import { addDays, hereZone, instantIn, wallOf } from './calendar'
 import { useGuestClocks } from './GuestClocks'
+import { dayKey } from '../../../server/tasks/due.ts'
 import type { Invite, Span } from '../../../server/api/calendar.js'
 
 /**
@@ -31,14 +32,15 @@ export function NewTime({ invite, onPropose, onClose }: { invite: Invite; onProp
   })
   useEffect(() => row.current?.querySelector<HTMLElement>('.date-picker-value')?.focus(), [invite.uid])
 
-  // Moving the start keeps the length (as in the editor); the end stays on the start's day.
+  // Moving the start keeps the length, as in the editor.
   function setStart(date: string, at: string) {
     const from = instantIn(date, at)
     setTime({ start: from.toISOString(), end: new Date(from.getTime() + Date.parse(time.end) - Date.parse(time.start)).toISOString() })
   }
-  function setEnd(at: string) {
-    const to = instantIn(start.date, at)
-    if (to.getTime() > Date.parse(time.start)) setTime({ ...time, end: to.toISOString() })
+  // An end at or before the start is the next day's, as a meeting from 22:00 to 1:00 ends.
+  function setEnd(at: string, date = start.date) {
+    const to = instantIn(date, at)
+    setTime({ ...time, end: (to.getTime() > Date.parse(time.start) ? to : instantIn(dayKey(addDays(to, 1)), at)).toISOString() })
   }
 
   async function propose() {
@@ -65,7 +67,8 @@ export function NewTime({ invite, onPropose, onClose }: { invite: Invite; onProp
         <DatePicker label={t('Start date')} value={start.date} onChange={(day) => setStart(day, start.time)} />
         <TimePicker label={t('Start time')} value={start.time} onChange={(at) => setStart(start.date, at)} />
         <span className="event-when-to">–</span>
-        <TimePicker label={t('End time')} value={end.time} onChange={setEnd} />
+        {end.date !== start.date && <DatePicker label={t('End date')} value={end.date} min={start.date} onChange={(day) => setEnd(end.time, day)} />}
+        <TimePicker label={t('End time')} value={end.time} onChange={(at) => setEnd(at)} />
         {organizer && away(organizer.address) && (
           <span className="new-time-theirs">
             {displayName(organizer)} {clock(organizer.address)}
