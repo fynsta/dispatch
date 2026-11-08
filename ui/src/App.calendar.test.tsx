@@ -277,8 +277,9 @@ describe('the calendar', () => {
   it('gives the second zone’s hour by the side, and in a day’s column where that day’s differs, as in the week the clocks change', async () => {
     const server = withCalendar()
     server.settings.calendarZone = 'America/New_York'
+    server.settings.weekStart = 0
     await start(server)
-    // New York's clocks went back on Sunday 1 November 2026; Berlin's a week before.
+    // New York's clocks went back on Sunday 1 November 2026, the week's first day here; Berlin's a week before.
     emit({ type: 'link', url: 'dispatch://calendar?date=2026-11-03&view=week' })
     await waitFor(() => expect(document.querySelectorAll('.week .day-column')).toHaveLength(7))
     expect(document.querySelector('.week-day .week-day-date')!.textContent).toBe('1')
@@ -305,7 +306,7 @@ describe('the calendar', () => {
     const icons = (name: string) => [...document.querySelectorAll('.event, .agenda-row')].filter((e) => e.textContent?.includes(name)).map((e) => e.querySelector('svg[aria-label]')?.getAttribute('aria-label') ?? null)
     await waitFor(() => expect(icons('Anna Weber')).toEqual(['Birthday']))
     expect(icons('Lisbon')).toEqual(['Flight'])
-    expect(icons('Holiday')).toEqual([null])
+    expect(icons('Planning')).toEqual([null])
     press('m')
     await waitFor(() => expect(document.querySelector('.month')).toBeTruthy())
     expect(icons('Anna Weber')).toEqual(['Birthday'])
@@ -327,14 +328,14 @@ describe('the calendar', () => {
 
   it('draws an invitation not answered yet hollow, with a dot before its name, and time it leaves free paler', async () => {
     const server = withCalendar()
-    server.occurrences.push(occurrence('Kick-off', at(0, 11), at(0, 12), { answer: 'needs-action' }))
+    server.occurrences.push(occurrence('Kick-off', at(0, 11), at(0, 12), { answer: 'needs-action' }), occurrence('Day off', dayOf(0), dayOf(1), { busy: false }))
     await start(server)
     go('c')
     const event = (name: string) => [...document.querySelectorAll('.week .event')].find((e) => e.textContent?.includes(name))!
     await waitFor(() => expect(event('Kick-off').className).toContain('unanswered'))
     expect(within(event('Kick-off') as HTMLElement).getByRole('img', { name: 'Not answered yet' })).toBeTruthy()
     expect(event('Planning').className).not.toMatch(/unanswered|free/)
-    expect(event('Holiday').className).toContain('free')
+    expect(event('Day off').className).toContain('free')
   })
 
   it('leaves out events you declined, until ⌘K or Settings → Calendars shows them', async () => {
