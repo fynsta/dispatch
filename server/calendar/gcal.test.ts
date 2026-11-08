@@ -336,14 +336,17 @@ describe('writing to Google calendars', () => {
     expect(reading.event(found.id).mail).toBe('<hbrwdk/1@qatar.com>')
   })
 
-  it('links an event to Drive’s files alone, as Google keeps them', async () => {
+  it('links an event to files on Drive and elsewhere on the web, as Google keeps both', async () => {
     const files = [
       { name: 'Agenda.pdf', url: 'https://drive.google.com/file/d/agenda/view', type: 'application/pdf' },
       { name: 'Plan.docx', url: 'https://contoso.sharepoint.com/:w:/g/plan', type: null },
     ]
     await gcal.create(account, calendar, { summary: 'Review', start: iso(soon), end: iso(soon + HOUR), files })
     expect(written[0].params).toMatchObject({ supportsAttachments: 'true' })
-    expect(written[0].body.attachments).toEqual([{ fileUrl: 'https://drive.google.com/file/d/agenda/view', title: 'Agenda.pdf', mimeType: 'application/pdf' }])
+    expect(written[0].body.attachments).toEqual([
+      { fileUrl: 'https://drive.google.com/file/d/agenda/view', title: 'Agenda.pdf', mimeType: 'application/pdf' },
+      { fileUrl: 'https://contoso.sharepoint.com/:w:/g/plan', title: 'Plan.docx' },
+    ])
     await gcal.update(account, calendar, { href: 'lunch' }, { files: [] })
     expect(written[1]).toMatchObject({ method: 'PATCH', params: { supportsAttachments: 'true' }, body: { attachments: [] } })
   })

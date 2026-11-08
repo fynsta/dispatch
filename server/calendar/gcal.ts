@@ -218,8 +218,7 @@ function bodyOf(draft: Draft, account: CalendarAccount) {
   }
   // Google supports only reminders before the start.
   if (Array.isArray(draft.reminders)) body.reminders = { useDefault: false, overrides: draft.reminders.filter((m) => m >= 0).map((minutes) => ({ method: 'popup', minutes })) }
-  // Google accepts only Drive files as attachments.
-  if (Array.isArray(draft.files)) body.attachments = draft.files.filter((f) => DRIVE.test(f.url)).map((f) => ({ fileUrl: f.url, title: f.name, ...(f.type && { mimeType: f.type }) }))
+  if (Array.isArray(draft.files)) body.attachments = draft.files.map((f) => ({ fileUrl: f.url, title: f.name, ...(f.type && { mimeType: f.type }) }))
   // Link to the originating mail, like Google Calendar's own source links.
   if (draft.mail) body.source = { title: draft.mail.subject || t('The mail it was made from'), url: `${GMAIL_SOURCE}${encodeURIComponent(draft.mail.messageId.replace(/^<|>$/g, ''))}` }
   if (draft.meeting) body.conferenceData = { createRequest: { requestId: crypto.randomUUID(), conferenceSolutionKey: { type: 'hangoutsMeet' } } }
@@ -228,8 +227,6 @@ function bodyOf(draft: Draft, account: CalendarAccount) {
   if (draft.repeat) for (const at of [body.start, body.end]) if (at?.dateTime && !at.timeZone) at.timeZone = here()
   return body
 }
-
-const DRIVE = /^https:\/\/(drive|docs)\.google\.com\//i
 
 const eventsOf = (calendar: Calendar) => `calendars/${encodeURIComponent(calendar.remote)}/events`
 // Request params: notify guests of changes, allow creating a Meet link, and keep attachments.
