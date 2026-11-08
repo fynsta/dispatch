@@ -241,12 +241,15 @@ function signingWith(account: MailAccount, address: string, method?: string | nu
   return way
 }
 
+/** What became of a message that went: the Message-ID it went under, and why it went only in part, if it did. */
+export type Went = { messageId: string; unsaved?: Refused }
+
 /**
- * Sends the message. Once it has gone, this never throws: if the copy couldn't be saved to Sent it resolves to that
- * error (so the message isn't mistaken for unsent and sent again); if the server refused some recipients it resolves to
- * an error explaining why, with them as `refused`.
+ * Sends the message and resolves to the Message-ID it went under, which Gmail chooses itself. Once it has gone, this
+ * never throws: if the copy couldn't be saved to Sent, `unsaved` is that error (so the message isn't mistaken for unsent
+ * and sent again); if the server refused some recipients, it is an error explaining why, with them as `refused`.
  */
-export async function send(account: MailAccount, written: Outgoing): Promise<Refused | void> {
+export async function send(account: MailAccount, written: Outgoing): Promise<Went> {
   const draft = eachOnce(written)
   const recipients = [draft.to, draft.cc, draft.bcc].flatMap(addresses)
   if (!recipients.length) throw new Error(t('Add at least one recipient.'))
@@ -254,13 +257,15 @@ export async function send(account: MailAccount, written: Outgoing): Promise<Ref
   const apis = providerOf(account).sends !== 'smtp'
   // Bounces go to the From address (the SMTP envelope sender).
   const { address } = await sender(account, draft.from)
+  const messageId = draft.messageId ?? messageIdFor(address)
   const hidden = draft.encrypt ? addresses(draft.bcc) : []
-  if (!hidden.length) return deliver(account, await compose(account, draft, { keepBcc: apis }), { from: address, recipients, inReplyTo: draft.inReplyTo, bcc: draft.bcc })
+  if (!hidden.length) return wentAs(messageId, await deliver(account, await compose(account, { ...draft, messageId }, { keepBcc: apis }), { from: address, recipients, inReplyTo: draft.inReplyTo, bcc: draft.bcc }))
   // An encrypted message reveals its recipient keys to everyone who gets it, so each Bcc recipient gets a separate copy
-  // (same Message-ID) encrypted to them and the visible recipients; the copy for the visible recipients, which also goes
-  // to Sent, names no Bcc key (RFC 9787 §9.4). Through the APIs, which send to whoever a copy names, it names only them.
+  // encrypted to them and the visible recipients; the copy for the visible recipients, which also goes to Sent, names no
+  // Bcc key (RFC 9787 §9.4). Through the APIs, which send to whoever a copy names, it names only them. The copies share
+  // a Message-ID, except on Gmail, which gives each its own.
   const named = [draft.to, draft.cc].flatMap(addresses)
-  const main = { ...draft, bcc: '', messageId: draft.messageId ?? messageIdFor(address) }
+  const main = { ...draft, bcc: '', messageId }
   // All copies are built before any is sent, so one that can't be encrypted stops them all.
   const copies = [
     ...(named.length ? [{ raw: await compose(account, main), recipients: named }] : []),
@@ -271,37 +276,51 @@ export async function send(account: MailAccount, written: Outgoing): Promise<Ref
   const [first, ...rest] = copies
   const said = await deliver(account, first.raw, { from: address, recipients: first.recipients, inReplyTo: draft.inReplyTo })
   // After one copy has gone, a copy that fails is reported as refused rather than as an unsent message, which would trigger a resend.
-  const refused = said && said.refused ? [said] : []
+  const refused = said.unsaved?.refused ? [said.unsaved] : []
   for (const copy of rest) {
-    const went = await deliver(account, copy.raw, { from: address, recipients: copy.recipients, inReplyTo: draft.inReplyTo, toSent: false }).catch((e) => Object.assign(e, { refused: copy.recipients }))
+    const went = await deliver(account, copy.raw, { from: address, recipients: copy.recipients, inReplyTo: draft.inReplyTo, toSent: false }).then(
+      ({ unsaved }) => unsaved,
+      (e) => Object.assign(e, { refused: copy.recipients }),
+    )
     if (went?.refused) refused.push(went)
   }
-  if (!refused.length) return said
-  return Object.assign(new Error([...new Set(refused.map((r) => r.message))].join('; ')), { refused: refused.flatMap((r) => r.refused ?? []) })
+  const unsaved = refused.length ? Object.assign(new Error([...new Set(refused.map((r) => r.message))].join('; ')), { refused: refused.flatMap((r) => r.refused ?? []) }) : said.unsaved
+  return wentAs(messageId, { ...said, unsaved })
 }
+
+/** What became of a message sent as `chosen`: the Message-ID the provider gave it instead, if it did. */
+const wentAs = (chosen: string, { messageId, unsaved }: Delivered): Went => ({ messageId: messageId ?? chosen, ...(unsaved && { unsaved }) })
 
 /**
  * Sends a ready-made message `raw` from `from` to `recipients`: Microsoft through Graph and Gmail through its API (both
  * file the Sent copy themselves), others over SMTP, saving the copy to Sent unless `toSent` is false; the saved copy
- * shows `bcc`, like the APIs' copies. Like `send`, resolves to the error that kept the copy from Sent.
+ * shows `bcc`, like the APIs' copies. Resolves to the Message-ID Gmail gave it, and, like `send`, to the error that kept
+ * the copy from Sent.
  */
-export const deliver = (account: MailAccount, raw: Buffer, how: Delivery): Promise<Refused | void> => delivering[providerOf(account).sends](account, raw, how)
+export const deliver = (account: MailAccount, raw: Buffer, how: Delivery): Promise<Delivered> => delivering[providerOf(account).sends](account, raw, how)
 
 type Delivery = { from: string; recipients: string[]; inReplyTo?: string; toSent?: boolean; bcc?: string }
 
-const delivering: Record<MailProvider['sends'], (account: MailAccount, raw: Buffer, how: Delivery) => Promise<Refused | void>> = {
+type Delivered = Partial<Went>
+
+const delivering: Record<MailProvider['sends'], (account: MailAccount, raw: Buffer, how: Delivery) => Promise<Delivered>> = {
   gmail: async (account, raw, { recipients, inReplyTo }) => {
-    await sendGmail(account, raw, { inReplyTo })
+    const messageId = await sendGmail(account, raw, { inReplyTo })
     log.info('send: sent', { account: account.id, via: 'gmail', recipients: recipients.length })
+    return { messageId }
   },
   graph: async (account, raw, { recipients }) => {
     // Refused when the organization's admin approved reading mail but not sending it.
     const token = await graphToken(account, GRAPH_SEND_SCOPE, () => needsAccess('microsoft', phrase('Microsoft hasn’t allowed Dispatch to send from this account. Its settings in Dispatch ask again.'), 'send'))
     await sendMime(token, raw)
     log.info('send: sent', { account: account.id, via: 'graph', recipients: recipients.length })
+    return {}
   },
-  shared: sendShared,
-  smtp: sendSmtp,
+  shared: async (account, raw, how) => {
+    await sendShared(account, raw, how)
+    return {}
+  },
+  smtp: async (account, raw, how) => ({ unsaved: await sendSmtp(account, raw, how) }),
 }
 
 /** A shared mailbox sends as itself through the account it was added through, and keeps the copy in its own Sent Items. */

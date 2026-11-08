@@ -149,12 +149,13 @@ export function calendarRoutes(app: App, { broadcast, openExternal }: Context) {
    * message, from one of the account's addresses, with `said` appended to the text. Resolves to the error from saving it
    * to Sent, if that failed.
    */
-  function mailAbout(account: MailAccount, parsed: ParsedMail, { from, to, summary, method, ics, said = '' }: { from: { name?: string; address: string }; to: Person; summary?: string | null; method: string; ics: string; said?: string }) {
-    return smtp.send(account, {
+  async function mailAbout(account: MailAccount, parsed: ParsedMail, { from, to, summary, method, ics, said = '' }: { from: { name?: string; address: string }; to: Person; summary?: string | null; method: string; ics: string; said?: string }) {
+    const { unsaved } = await smtp.send(account, {
       ...imip({ method, ics, to: [to], summary: summary || parsed.subject, name: from.name || from.address, from: from.address, said }),
       inReplyTo: parsed.messageId,
       references: [parsed.references, parsed.messageId].flat().filter((id): id is string => Boolean(id)),
     })
+    return unsaved
   }
 
   // Shows an account's calendars (showCalendars).

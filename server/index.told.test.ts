@@ -132,19 +132,16 @@ const TELLS = {
   'POST /api/event/answer': async () => (await withCalendar(), [{ id: occurrence('lunch'), answer: 'accepted' }, 'calendar']),
   'POST /api/rsvp': () => {
     mail.message.mockResolvedValue({ subject: 'Lunch', messageId: '<1@x>', attachments: [{ contentType: 'text/calendar', content: Buffer.from(lunch) }] })
-    smtp.send.mockResolvedValue(null)
     return [{ accountId: one.id, folder: 'INBOX', uid: 1, answer: 'accepted' }, 'calendar']
   },
   'POST /api/rsvp/propose': () => {
     mail.message.mockResolvedValue({ subject: 'Lunch', messageId: '<1@x>', attachments: [{ contentType: 'text/calendar', content: Buffer.from(lunch) }] })
-    smtp.send.mockResolvedValue(null)
     return [{ accountId: one.id, folder: 'INBOX', uid: 1, start: new Date(+soon + HOUR).toISOString(), end: new Date(+soon + 2 * HOUR).toISOString() }, 'calendar']
   },
   'POST /api/proposal': () => {
     // Anna proposes another time for a lunch of the user's.
     const counter = lunch.replace('METHOD:REQUEST', 'METHOD:COUNTER').replace('mailto:anna@example.com', 'mailto:one@example.com').replace(/ATTENDEE.*/, 'ATTENDEE;PARTSTAT=TENTATIVE:mailto:anna@example.com')
     mail.message.mockResolvedValue({ subject: 'New time proposed: Lunch', messageId: '<2@x>', attachments: [{ contentType: 'text/calendar', content: Buffer.from(counter) }] })
-    smtp.send.mockResolvedValue(null)
     return [{ accountId: one.id, folder: 'INBOX', uid: 2, move: false }, 'calendar']
   },
   'POST /api/calendars': () => [{ url: `http://127.0.0.1:${feed.address().port}/team.ics` }, 'calendar'],

@@ -1297,17 +1297,17 @@ describe('drafts', () => {
 })
 
 describe('sending', () => {
-  const NEW_MESSAGE_ID = expect.stringMatching(/^<[0-9a-f-]{36}@example\.com>$/)
+  const WENT_AS = '<went@example.com>'
   let one
   beforeEach(() => {
     one = account('one@example.com')
   })
 
-  it('sends, and then discards the draft it was saved as', async () => {
+  it('sends, answers with the Message-ID it went under, and then discards the draft it was saved as', async () => {
     const saved = { accountId: one.id, folder: 'Drafts', uid: 4 }
     const { body } = await api('send', { accountId: one.id, saved, to: 'a@example.com', subject: 'Hi', text: 'Hello', attachments: [] })
-    expect(body).toEqual({ messageId: NEW_MESSAGE_ID })
-    expect(smtp.send).toHaveBeenCalledWith(expect.objectContaining({ id: one.id }), { to: 'a@example.com', subject: 'Hi', text: 'Hello', attachments: [], messageId: NEW_MESSAGE_ID })
+    expect(body).toEqual({ messageId: WENT_AS })
+    expect(smtp.send).toHaveBeenCalledWith(expect.objectContaining({ id: one.id }), { to: 'a@example.com', subject: 'Hi', text: 'Hello', attachments: [] })
     await settled()
     expect(mail.discardDraft).toHaveBeenCalledWith(expect.objectContaining({ id: one.id }), draftAt(saved))
     expect(smtp.send.mock.invocationCallOrder[0]).toBeLessThan(mail.discardDraft.mock.invocationCallOrder[0])
@@ -1360,10 +1360,10 @@ describe('sending', () => {
   })
 
   it('says whom the server refused, of those a message was sent to', async () => {
-    smtp.send.mockResolvedValue(Object.assign(new Error('550 5.1.1 No such mailbox'), { refused: ['bad@example.com'] }))
+    smtp.send.mockResolvedValue({ messageId: WENT_AS, unsaved: Object.assign(new Error('550 5.1.1 No such mailbox'), { refused: ['bad@example.com'] }) })
     const saved = { accountId: one.id, folder: 'Drafts', uid: 4 }
     const { body } = await api('send', { accountId: one.id, saved, to: 'a@example.com, bad@example.com', subject: 'Hi' })
-    expect(body).toEqual({ messageId: NEW_MESSAGE_ID, warning: 'Sent “Hi”, but not to bad@example.com: the server refused them (550 5.1.1 No such mailbox).' })
+    expect(body).toEqual({ messageId: WENT_AS, warning: 'Sent “Hi”, but not to bad@example.com: the server refused them (550 5.1.1 No such mailbox).' })
     expect(schedule.sendLater).not.toHaveBeenCalled()
     await settled()
     expect(mail.discardDraft).toHaveBeenCalledWith(expect.objectContaining({ id: one.id }), draftAt(saved))
@@ -1451,8 +1451,8 @@ describe('sending', () => {
 
   it('has the schedule send what it held as a message sent at once', async () => {
     const saved = { accountId: one.id, folder: 'Drafts', uid: 4 }
-    expect(await sendHeld({ accountId: one.id, saved, to: 'a@example.com', subject: 'Hi', text: 'Hello', attachments: [] })).toEqual({ messageId: NEW_MESSAGE_ID })
-    expect(smtp.send).toHaveBeenCalledWith(expect.objectContaining({ id: one.id }), { to: 'a@example.com', subject: 'Hi', text: 'Hello', attachments: [], messageId: NEW_MESSAGE_ID })
+    expect(await sendHeld({ accountId: one.id, saved, to: 'a@example.com', subject: 'Hi', text: 'Hello', attachments: [] })).toEqual({ messageId: WENT_AS })
+    expect(smtp.send).toHaveBeenCalledWith(expect.objectContaining({ id: one.id }), { to: 'a@example.com', subject: 'Hi', text: 'Hello', attachments: [] })
     await settled()
     expect(mail.discardDraft).toHaveBeenCalledWith(expect.objectContaining({ id: one.id }), draftAt(saved))
   })

@@ -102,7 +102,6 @@ describe('changing', () => {
     account('two@example.com')
     const file = join(folder, 'notes.txt')
     writeFileSync(file, 'hello')
-    smtp.send.mockResolvedValue({ messageId: '<sent@example.com>' })
     const { code, out } = await dispatch(['send', '--to', 'a@example.com,b@example.com', '--subject', 'Hi', '--account', 'work', '--attach', file, '--now'], { stdin: 'From the terminal' })
     expect(code).toBe(0)
     expect(out).toBe('Sent.\n')

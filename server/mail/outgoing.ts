@@ -13,7 +13,7 @@ import { t } from '../text/words.ts'
 import type { Draft, Saved, Sent } from '../api/compose.js'
 import type { CalendarAccount } from '../calendar/caldav.ts'
 import type { MailAccount } from './imap.ts'
-import type { Refused } from './send.ts'
+import type { Went } from './send.ts'
 import type { Mail } from '../calendar/davWriting.ts'
 import * as drafts from './drafts.ts'
 
@@ -82,12 +82,9 @@ export async function sendNow({ accountId, saved, kept: keptAs, remind, ...draft
     return { queued: true }
   }
   if (reach.isDown(account.id)) return later()
-  // The Message-ID is chosen here so replies can be matched to a message with a reminder, and so the open conversation
-  // can recognise its copy in Sent as the former draft.
-  const messageId = messageIdFor(account.email)
-  let unsaved: Refused | void
+  let went: Went
   try {
-    unsaved = await smtp.send(account, { ...draft, messageId })
+    went = await smtp.send(account, draft)
   } catch (error) {
     const failure = failureOf(error)
     // The server may have taken it before the connection broke: it must not go again.
@@ -95,6 +92,7 @@ export async function sendNow({ accountId, saved, kept: keptAs, remind, ...draft
     if (failure === 'unreachable') return later()
     throw error
   }
+  const { messageId, unsaved } = went
   await afterSent(account, { accountId, ...draft, remind }, messageId)
   await discardCopies(keptAs, saved)
   return { messageId, ...(unsaved && { warning: sentNotice(draft, unsaved) }) }
@@ -104,7 +102,7 @@ export async function sendNow({ accountId, saved, kept: keptAs, remind, ...draft
 export async function mailGuests(account: CalendarAccount, guestMail: Mail[] = []) {
   if (!account) return
   for (const { method, ics, to, summary, from } of guestMail) {
-    const unsaved = await smtp.send(account as unknown as MailAccount, imip({ method, ics, to, summary, name: account.name || account.email, from }))
+    const { unsaved } = await smtp.send(account as unknown as MailAccount, imip({ method, ics, to, summary, name: account.name || account.email, from }))
     if (unsaved?.refused) log.warn('calendars: mailed guests, but the server refused some', { account: account.id, refused: unsaved.refused.length, error: unsaved })
     else if (unsaved) log.warn('calendars: mailed guests, but could not save to Sent', { account: account.id, error: unsaved })
     log.info('calendars: mailed guests', { account: account.id, method, guests: to.length })

@@ -465,6 +465,14 @@ describe('send', () => {
     expect((await open(sent, { anchors: [anchor(ca)] })).security.signed.ok).toBe(true)
   })
 
+  it('resolves to the Message-ID it went with, chosen for it, and why it isn’t in Sent if it isn’t', async () => {
+    const went = await send(account(), draft())
+    expect(went).toEqual({ messageId: expect.stringMatching(/^<[\w-]+@example\.com>$/) })
+    expect((await simpleParser(transport.sendMail.mock.calls[0][0].raw)).messageId).toBe(went.messageId)
+    saveToSent.mockRejectedValueOnce(new Error('Folder full'))
+    expect(await send(account(), draft({ messageId: '<mine@example.com>' }))).toEqual({ messageId: '<mine@example.com>', unsaved: new Error('Folder full') })
+  })
+
   it('files a message without Bcc in Sent as it went', async () => {
     const a = account()
     await send(a, draft())
@@ -567,6 +575,21 @@ describe('send', () => {
       expect(upload(fetch.mock.calls[1][1]).metadata).toEqual({})
     })
 
+    it('resolves to the Message-ID Gmail gave the message, as Gmail replaces the one it was sent with', async () => {
+      fetch.mockResolvedValueOnce(respond(200, { id: 'm1', threadId: 't1', labelIds: ['SENT'] }))
+      fetch.mockResolvedValueOnce(respond(200, { id: 'm1', payload: { headers: [{ name: 'Message-Id', value: '<CAP8vNLq@mail.gmail.com>' }] } }))
+      expect(await send(gmailAccount(), draft({ messageId: '<mine@gmail.com>' }))).toEqual({ messageId: '<CAP8vNLq@mail.gmail.com>' })
+      const read = new URL(fetch.mock.calls[1][0])
+      expect(read.pathname).toBe('/gmail/v1/users/me/messages/m1')
+      expect(Object.fromEntries(read.searchParams)).toEqual({ format: 'metadata', metadataHeaders: 'Message-ID' })
+    })
+
+    it('resolves to the Message-ID it was sent with when Gmail’s can’t be read, as the message has gone', async () => {
+      fetch.mockResolvedValueOnce(respond(200, { id: 'm1', threadId: 't1', labelIds: ['SENT'] }))
+      fetch.mockResolvedValueOnce(respond(500, { error: { message: 'Backend Error' } }))
+      expect(await send(gmailAccount(), draft({ messageId: '<mine@gmail.com>' }))).toEqual({ messageId: '<mine@gmail.com>' })
+    })
+
     it('fails with what Gmail says when it refuses the message', async () => {
       fetch.mockResolvedValueOnce(respond(400, { error: { code: 400, message: 'Invalid To header' } }))
       await expect(send(gmailAccount(), draft())).rejects.toThrow('Invalid To header')
@@ -652,8 +675,8 @@ describe('send', () => {
     // As Nodemailer resolves when the server takes some of the recipients and refuses the rest.
     const refusal = Object.assign(new Error('Recipient command failed: 550 5.1.1 No such mailbox'), { code: 'EENVELOPE', response: '550 5.1.1 No such mailbox', responseCode: 550, recipient: 'bad@example.com' })
     transport.sendMail.mockResolvedValueOnce({ accepted: ['anna@example.com'], rejected: ['bad@example.com'], rejectedErrors: [refusal] })
-    const result = await send(account(), draft({ to: 'anna@example.com, bad@example.com' }))
-    expect(result).toMatchObject({ refused: ['bad@example.com'], message: '550 5.1.1 No such mailbox' })
+    const { unsaved } = await send(account(), draft({ to: 'anna@example.com, bad@example.com' }))
+    expect(unsaved).toMatchObject({ refused: ['bad@example.com'], message: '550 5.1.1 No such mailbox' })
     expect(saveToSent).toHaveBeenCalled()
   })
 

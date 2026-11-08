@@ -80,7 +80,7 @@ beforeEach(() => {
   standIn(connections, { reconnect: async () => {} })
   standIn(changes, { move: async () => undefined, setFlag: async () => {}, restore: async () => [] })
   standIn(drafts, { saveDraft: async () => ({ folder: 'Drafts', uid: 1 }) })
-  standIn(smtp, { send: async () => {}, compose: async () => Buffer.from('raw') })
+  standIn(smtp, { send: async () => ({ messageId: '<went@example.com>' }), compose: async () => Buffer.from('raw') })
 })
 
 afterEach(async () => {
@@ -387,6 +387,7 @@ describe('sending what is due', () => {
     let scheduledWhileSending
     vi.mocked(smtp.send).mockImplementation(async () => {
       scheduledWhileSending = jobs()
+      return { messageId: '<went@example.com>' }
     })
     await begin([sendJob()])
     expect(smtp.send).toHaveBeenCalledWith(account, sendJob().draft)
@@ -396,7 +397,7 @@ describe('sending what is due', () => {
   })
 
   it('says whom the server refused, of those it was sent to, and sends it no more', async () => {
-    vi.mocked(smtp.send).mockResolvedValueOnce(Object.assign(new Error('550 5.1.1 No such mailbox'), { refused: ['bad@example.com'] }))
+    vi.mocked(smtp.send).mockResolvedValueOnce({ messageId: '<went@example.com>', unsaved: Object.assign(new Error('550 5.1.1 No such mailbox'), { refused: ['bad@example.com'] }) })
     await begin([sendJob()])
     expect(jobs()).toEqual([])
     expect(events).toContainEqual({ type: 'notice', text: 'Sent “Hi”, but not to bad@example.com: the server refused them (550 5.1.1 No such mailbox).', alert: true })
@@ -570,6 +571,7 @@ describe('sending what is due', () => {
     let takenOff = 'not asked'
     vi.mocked(smtp.send).mockImplementation(async () => {
       takenOff = schedule.unschedule('send-1')
+      return { messageId: '<went@example.com>' }
     })
     await begin([sendJob()])
     expect(takenOff).toBeNull()

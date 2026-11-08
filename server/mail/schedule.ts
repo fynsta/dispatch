@@ -1,6 +1,5 @@
 import { randomUUID } from 'node:crypto'
 import { addWoken } from './woken.ts'
-import { messageIdFor } from '../text/addresses.ts'
 import { isTime } from '../text/dates.ts'
 import { getAccount, listAccounts, type Account } from '../accounts/accounts.ts'
 import { readData, writeData } from '../files.ts'
@@ -17,7 +16,7 @@ import type { Action, Back, Moved } from './outbox.ts'
 import type { Loop } from '../scheduler.ts'
 import type { Broadcast } from '../events.js'
 import type { Conversation, Snoozing, Summary } from '../api/mail.js'
-import type { Refused } from './send.ts'
+import type { Went } from './send.ts'
 import * as folders from './folders.ts'
 import * as changes from './changes.ts'
 import * as mailDrafts from './drafts.ts'
@@ -486,10 +485,9 @@ async function send(job: Send) {
   sendingNow = job.id
   changed()
   try {
-    const messageId = draft.remind ? messageIdFor(account.email) : undefined
-    let unsaved: Refused | void
+    let went: Went
     try {
-      unsaved = await smtp.send(account, { ...draft, messageId })
+      went = await smtp.send(account, draft)
     } catch (e) {
       const failure = failureOf(e)
       const gone = failure === 'mayHaveGone'
@@ -513,8 +511,8 @@ async function send(job: Send) {
     }
     remove()
     log.info('schedule: sent', { job: job.id, account: account.id })
-    await afterSent(account, draft, messageId)
-    emit({ type: 'notice', text: sentNotice(draft, unsaved), ...(unsaved && { alert: true }) })
+    await afterSent(account, draft, went.messageId)
+    emit({ type: 'notice', text: sentNotice(draft, went.unsaved), ...(went.unsaved && { alert: true }) })
     changed()
   } finally {
     sendingNow = null

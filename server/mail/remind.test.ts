@@ -35,7 +35,7 @@ beforeEach(() => {
   account = saveAccount({ kind: 'password', name: 'Me', email: 'me@example.com', username: '', imap: {}, smtp: {} })
   standIn(changes, { answeredBySomeone: async () => false, sentToInbox: async () => true, setFlag: async () => {}, restore: async () => undefined })
   standIn(drafts, { saveDraft: async () => undefined })
-  standIn(smtp, { send: async () => {}, compose: async () => undefined })
+  standIn(smtp, { send: async () => ({ messageId: '<went@example.com>' }), compose: async () => undefined })
 })
 
 afterEach(async () => {
@@ -102,11 +102,10 @@ describe('reminders', () => {
 
   it('starts a reminder once a scheduled message with one has gone', async () => {
     const draft = { accountId: account.id, to: 'anna@example.com', cc: '', bcc: '', subject: 'Later', text: '', attachments: [], remind: iso(3 * 24 * 60 * MINUTE) }
+    // Gmail gives what it sends a Message-ID of its own, which replies then name.
+    vi.mocked(smtp.send).mockResolvedValueOnce({ messageId: '<CAP8vNLq@mail.gmail.com>' })
     await begin([{ id: 'send-1', kind: 'send', at: iso(-MINUTE), draft }])
-    // It went with a Message-ID of its own, chosen for it, which the reminder knows its replies by.
-    const { messageId } = vi.mocked(smtp.send).mock.calls[0][1]
-    expect(messageId).toMatch(/^<[\w-]+@example\.com>$/)
-    expect(schedule.jobs()).toEqual([{ id: expect.any(String), kind: 'remind', at: draft.remind, accountId: account.id, messageId, subject: 'Later', to: 'anna@example.com' }])
+    expect(schedule.jobs()).toEqual([{ id: expect.any(String), kind: 'remind', at: draft.remind, accountId: account.id, messageId: '<CAP8vNLq@mail.gmail.com>', subject: 'Later', to: 'anna@example.com' }])
     expect(dataFile('schedule.json')).toHaveLength(1)
   })
 })

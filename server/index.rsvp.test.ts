@@ -12,7 +12,6 @@ describe('answering an invitation by mail', () => {
   it('mails the organizer only when the answer changes, and not at all when asked not to tell them', async () => {
     const one = account('one@example.com')
     mail.message.mockResolvedValue({ subject: 'Lunch', messageId: '<1@x>', attachments: [{ contentType: 'text/calendar', content: Buffer.from(lunch) }] })
-    smtp.send.mockResolvedValue(null)
     const rsvp = (answer, tell) => api('rsvp', { accountId: one.id, folder: 'INBOX', uid: 1, answer, tell })
 
     expect(await rsvp('accepted', false)).toMatchObject({ status: 200, body: { answer: 'accepted' } })

@@ -89,7 +89,7 @@ export const mocks = (() => {
       original: fn(),
       closeAll: fn(async () => {}),
     },
-    smtp: { verify: fn(async () => {}), compose: fn(async () => Buffer.from('raw message')), send: fn(async () => {}) },
+    smtp: { verify: fn(async () => {}), compose: fn(async () => Buffer.from('raw message')), send: fn(async () => ({ messageId: '<went@example.com>' })) },
     schedule: {
       start: fn(),
       answered: fn(),
