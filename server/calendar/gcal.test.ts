@@ -427,6 +427,16 @@ describe('writing to Google calendars', () => {
     expect(written.map((w) => `${w.method} ${w.path}`)).toEqual(['POST /calendars/me@gmail.com/events', 'PATCH /calendars/me@gmail.com/events/standup', 'DELETE /calendars/me@gmail.com/events/made'])
   })
 
+  it('waits and tries again when Google says too much was asked at once, rather than leave a series made twice', async () => {
+    const stamp = (ms) => iso(ms).replace(/[-:]/g, '').replace('.000', '')
+    const ics = crlf(['BEGIN:VCALENDAR', 'BEGIN:VEVENT', 'UID:standup@google.com', `DTSTART:${stamp(soon)}`, `DTEND:${stamp(soon + HOUR / 4)}`, 'RRULE:FREQ=WEEKLY;COUNT=4', 'END:VEVENT', 'END:VCALENDAR'])
+    const key = iso(soon + 14 * 24 * HOUR)
+    const resource = { href: 'standup', key, was: { start: key, end: iso(soon + 14 * 24 * HOUR + HOUR / 4) }, repeats: true, ics }
+    refusing = [{ method: 'POST', status: 429, reason: 'rateLimitExceeded' }, { method: 'PATCH', status: 403, reason: 'rateLimitExceeded' }]
+    await gcal.update(account, calendar, resource, { summary: 'Standup, later' }, { which: 'following' })
+    expect(written.map((w) => w.method)).toEqual(['POST', 'POST', 'PATCH', 'PATCH'])
+  })
+
   it('moves the weekdays the series’ rule picks when the whole series moves to another day', async () => {
     events['me@gmail.com'] = [{ ...standup, id: 'review', recurrence: ['RRULE:FREQ=WEEKLY;BYDAY=MO;COUNT=4', 'EXDATE;TZID=Europe/Berlin:20261102T100000'], start: { dateTime: '2026-10-26T10:00:00+01:00', timeZone: 'Europe/Berlin' }, end: { dateTime: '2026-10-26T11:00:00+01:00', timeZone: 'Europe/Berlin' } }]
     const resource = { href: 'review', key: '2026-11-09T09:00:00.000Z', was: { start: '2026-11-09T09:00:00.000Z', end: '2026-11-09T10:00:00.000Z' }, repeats: true }

@@ -50,10 +50,21 @@ export async function checkAccess(account: CalendarAccount) {
   return API
 }
 
-async function google(account: CalendarAccount, path: string, params: Record<string, unknown> = {}, call: Call = {}): Promise<Json> {
+// A burst of writes, such as changing a series from one occurrence on, soon hits Google's limit per user.
+const RATE_LIMITED = ['rateLimitExceeded', 'userRateLimitExceeded']
+const TRIES = 4
+
+const rateLimited = ({ status, reasons = [] }: Partial<Refusal>) => status === 429 || (status === 403 && reasons.some((r) => RATE_LIMITED.includes(r)))
+
+/** Asks Google Calendar; a request refused for asking too much at once is tried again, a second, two and four later. */
+async function google(account: CalendarAccount, path: string, params: Record<string, unknown> = {}, call: Call = {}, tried = 1): Promise<Json> {
   try {
     return await askGoogle(account, `${API}/${path}`, { ...call, params, name: 'Google Calendar', refused: () => needsAccess('google', NO_ACCESS, 'calendars') })
   } catch (error) {
+    if (tried < TRIES && rateLimited(error as Refusal)) {
+      await new Promise((resolve) => setTimeout(resolve, 500 * 2 ** tried))
+      return google(account, path, params, call, tried + 1)
+    }
     throw (error as Refusal).status === 412 ? refusal(412, t(EVENT_CHANGED)) : error
   }
 }
