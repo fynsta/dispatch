@@ -203,6 +203,22 @@ describe('order', () => {
     expect(order()).toEqual(['Eggs', 'Bread', 'Milk'])
   })
 
+  it('keeps the place of a task never put in order when it is deleted and given back, or moved', async () => {
+    for (const title of ['Milk', 'Bread', 'Eggs']) await tasks.create('local', { title }), await new Promise((r) => setTimeout(r, 2))
+    const id = (title) => reading.all().find((t) => t.title === title).id
+    await tasks.restore(await tasks.remove(id('Bread')))
+    expect(order()).toEqual(['Milk', 'Bread', 'Eggs'])
+    const other = tasks.makeList({ name: 'Errands' })
+    for (const title of ['Milk', 'Bread']) await tasks.change(id(title), { list: other.id })
+    expect(order()).toEqual(['Milk', 'Bread', 'Eggs'])
+  })
+
+  it('gives back a task sent without when it was made, as made now', async () => {
+    const back = await tasks.restore([{ list: 'local', title: 'Milk', notes: '', due: null, important: false, done: null, parent: null }])
+    expect(back).toMatchObject({ title: 'Milk', done: null })
+    expect(back.created).toEqual(expect.any(String))
+  })
+
   it('refuses a task that is no longer there', async () => {
     const made = await tasks.create('local', { title: 'Milk' })
     expect(() => tasks.order([made.id, 'gone'])).toThrow('That task is no longer there.')

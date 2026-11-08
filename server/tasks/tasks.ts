@@ -283,12 +283,9 @@ async function move(before: TaskRow, to: string) {
   const files = (data().prepare('SELECT id FROM files WHERE task = ?').all(before.id) as Pick<FileRow, 'id'>[])
   if (files.length && into && !into.KEEPS.files) throw new Error(t('{list} keeps no files, and this task has some.', { list: target.name }))
   const steps = (data().prepare('SELECT * FROM tasks WHERE parent = ?').all(before.id) as TaskRow[])
-  const mailOf = (id: string) => task(id)?.mail ?? undefined
-  const fieldsFrom = (item: TaskRow) => ({ title: item.title, notes: item.notes, due: item.due, remind: item.remind ?? null, important: Boolean(item.important), done: Boolean(item.done) })
-  const made = await create(to, { ...fieldsFrom(before), repeat: before.repeat ?? null }, { mail: mailOf(before.id) })
+  const made = await makeAgain(to, task(before.id) as Task, null)
   for (const { id } of files) await attachCopy(made.id, (await file(id) as Opened))
-  placeAt(made.id, task(before.id)?.position)
-  for (const step of steps) placeAt((await create(to, { ...fieldsFrom(step), parent: made.id }, { mail: mailOf(step.id) })).id, task(step.id)?.position)
+  for (const step of steps) await makeAgain(to, task(step.id) as Task, made.id)
   await removeRows([...steps, before])
   log.info('tasks: moved', { from: before.list, to })
   return task(made.id)
@@ -343,18 +340,23 @@ async function removeRows(rows: TaskRow[]) {
   for (const listId of new Set(rows.map((item) => item.list))) if (listRow(listId)?.source !== LOCAL) await refresh(listId)
 }
 
-/** Gives a recreated task the manual position of the one it replaces, if that had one. */
-function placeAt(id: string, position: number | null | undefined) {
-  if (position != null) data().prepare('INSERT OR REPLACE INTO positions (task, position) VALUES (?, ?)').run(id, position)
+/**
+ * Makes `item` again in `list`, under `parent`, where it was: given back after a delete, or moved to another list. It keeps
+ * its position, and when it was made and done, by which tasks never put in order go.
+ */
+async function makeAgain(list: string, item: Task, parent: string | null) {
+  const { title, notes, due, remind, repeat, important, done } = item
+  const made = await create(list, { title, notes, due, remind, repeat, important, done: Boolean(done), parent }, { mail: item.mail ?? undefined })
+  if (item.position != null) data().prepare('INSERT OR REPLACE INTO positions (task, position) VALUES (?, ?)').run(made.id, item.position)
+  data().prepare('UPDATE tasks SET created = COALESCE(?, created), done = COALESCE(?, done) WHERE id = ?').run(item.created ?? null, done ?? null, made.id)
+  return made
 }
 
 /** Recreates what `remove` deleted, the task and then its steps; returns the task. */
 export async function restore(gone: GoneTask[]) {
   const [first, ...steps] = gone
-  const fieldsFrom = (item: Task) => ({ title: item.title, notes: item.notes, due: item.due, remind: item.remind ?? null, repeat: item.repeat ?? null, important: item.important, done: Boolean(item.done) })
-  const made = await create(first.list, { ...fieldsFrom(first), parent: first.parent && task(first.parent) ? first.parent : null }, { mail: first.mail ?? undefined })
-  placeAt(made.id, first.position)
-  for (const step of steps) placeAt((await create(first.list, { ...fieldsFrom(step), parent: made.id }, { mail: step.mail ?? undefined })).id, step.position)
+  const made = await makeAgain(first.list, first, first.parent && task(first.parent) ? first.parent : null)
+  for (const step of steps) await makeAgain(first.list, step, made.id)
   for (const upload of first.files ?? []) await attach(made.id, upload).catch((error) => log.warn('tasks: could not give a file back', { error }))
   return task(made.id)
 }
