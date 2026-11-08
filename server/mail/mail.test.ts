@@ -1554,6 +1554,10 @@ describe('folders of the user’s own', () => {
     expect(() => mailFolders.newFolder(gmail, tree, 'x'.repeat(226))).toThrow('Gmail takes labels of up to 225 characters.')
     // Nested, the label is its whole path.
     expect(() => mailFolders.newFolder(gmail, tree, 'x'.repeat(221), 'Work')).toThrow('up to 225 characters')
+    // Gmail also refuses a label of more than 255 bytes in UTF-8, as 128 umlauts are.
+    expect(mailFolders.newFolder(gmail, tree, 'ä'.repeat(127)).path).toHaveLength(127)
+    expect(() => mailFolders.newFolder(gmail, tree, 'ä'.repeat(128))).toThrow('up to 225 characters')
+    expect(() => mailFolders.newFolder(gmail, tree, '😀'.repeat(64))).toThrow('up to 225 characters')
     // Other hosts take what Gmail would not.
     expect(mailFolders.newFolder(imapAccount(), tree, 'Two  words').path).toBe('Two  words')
   })

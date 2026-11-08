@@ -85,8 +85,12 @@ export const EXCHANGE_NAMES: Record<string, string[]> = {
 
 /** Gmail's maximum label length in characters, counting parent labels. */
 export const GMAIL_LONGEST = 225
+/** Gmail's maximum label length in UTF-8 bytes, which a name with umlauts or emoji reaches first. */
+const GMAIL_BYTES = 255
 
-/** Gmail's system folders (`[Gmail]` and its children such as [Gmail]/Important), which can't be used as labels. */
+const tooLongForGmail = (path: string) => path.length > GMAIL_LONGEST || new TextEncoder().encode(path).length > GMAIL_BYTES
+
+/** Gmail's system folders: `[Gmail]` and its children such as [Gmail]/Important. */
 export const GMAIL_OWN = /^\[(?:Gmail|Google Mail)\](?:\/|$)/
 
 /** A typed name normalized the way Gmail does: tabs become spaces, outer whitespace is trimmed. */
@@ -99,7 +103,7 @@ export const cleaned = (name: string | null | undefined): string =>
  * Why a folder called `name` under `parent` (a path, null for top level) would be refused, as { text, values }; null if
  * it is fine. Rules: the name is non-empty and doesn't contain the server's `delimiter` (when known); no other folder in
  * `list` has the same path, case-insensitively, except `itself` (the folder being renamed). On Gmail: no double spaces,
- * and the path is at most GMAIL_LONGEST characters.
+ * and the path is at most GMAIL_LONGEST characters and GMAIL_BYTES bytes.
  */
 export function refusal({
   kind,
@@ -121,7 +125,7 @@ export function refusal({
   if (delimiter && clean.includes(delimiter)) return { text: phrase('A folder’s name can’t have “{delimiter}” in it.'), values: { delimiter } }
   if (kind === 'google' && clean.includes('  ')) return { text: phrase('Gmail takes no two spaces in a row in a label’s name.') }
   const path = [parent, clean].filter(Boolean).join(delimiter ?? '/')
-  if (kind === 'google' && path.length > GMAIL_LONGEST) return { text: phrase('Gmail takes labels of up to {n} characters.'), values: { n: GMAIL_LONGEST } }
+  if (kind === 'google' && tooLongForGmail(path)) return { text: phrase('Gmail takes labels of up to {n} characters.'), values: { n: GMAIL_LONGEST } }
   if (list.some((f) => f.path.toLowerCase() === path.toLowerCase() && f.path !== itself)) return { text: phrase('There is a folder “{folder}” already.'), values: { folder: path } }
   return null
 }
