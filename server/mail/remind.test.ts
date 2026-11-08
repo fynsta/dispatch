@@ -5,7 +5,6 @@ import * as changes from './changes.ts'
 import * as drafts from './drafts.ts'
 import * as schedule from './schedule.ts'
 import * as smtp from './send.ts'
-import { jobs, saveJobs } from './schedule.ts'
 import { saveAccount } from '../accounts/accounts.ts'
 import { woken } from './woken.ts'
 
@@ -24,7 +23,7 @@ let events
 const reminder = (fields = {}) => ({ id: 'remind-1', kind: 'remind', at: iso(-MINUTE), accountId: account.id, messageId: '<sent@x>', subject: 'Contract', to: 'anna@example.com', ...fields })
 
 async function begin(list = []) {
-  saveJobs(list)
+  schedule.saveJobs(list)
   schedule.start((event) => events.push(event))
   await settle()
 }
@@ -54,13 +53,13 @@ describe('reminders', () => {
     expect(schedule.reminders()).toEqual([{ id, at: iso(60 * MINUTE), accountId: account.id, to: 'anna@example.com', subject: 'Contract' }])
     expect(schedule.unremind(id)).toBe(true)
     expect(schedule.unremind(id)).toBe(false)
-    expect(jobs()).toEqual([])
+    expect(schedule.jobs()).toEqual([])
   })
 
   it('keeps no reminder for a message without a Message-ID', async () => {
     await begin()
     schedule.remind(account, { messageId: null }, iso(MINUTE))
-    expect(jobs()).toEqual([])
+    expect(schedule.jobs()).toEqual([])
   })
 
   it('brings an unanswered message back to the top of the inbox when it is due, and says so', async () => {
@@ -69,7 +68,7 @@ describe('reminders', () => {
     expect(woken()).toEqual([{ accountId: account.id, folder: 'INBOX', messageId: '<sent@x>', at: NOW.toISOString() }])
     expect(events).toContainEqual({ type: 'notice', text: 'No reply yet to “Contract”; it is back in your inbox.', alert: true })
     expect(events).toContainEqual({ type: 'mail', accountId: account.id })
-    expect(jobs()).toEqual([])
+    expect(schedule.jobs()).toEqual([])
   })
 
   it('just lets go of a reminder whose message was answered', async () => {
@@ -77,7 +76,7 @@ describe('reminders', () => {
     await begin([reminder()])
     expect(changes.sentToInbox).not.toHaveBeenCalled()
     expect(events.filter((e) => e.type === 'notice')).toEqual([])
-    expect(jobs()).toEqual([])
+    expect(schedule.jobs()).toEqual([])
   })
 
   it('still says so when the sent message cannot be found', async () => {
@@ -90,15 +89,15 @@ describe('reminders', () => {
   it('tries again a minute later when the host cannot be reached', async () => {
     vi.mocked(changes.answeredBySomeone).mockRejectedValue(new Error('ECONNREFUSED'))
     await begin([reminder()])
-    expect(jobs()).toEqual([{ ...reminder(), retry: iso(MINUTE), error: 'ECONNREFUSED' }])
+    expect(schedule.jobs()).toEqual([{ ...reminder(), retry: iso(MINUTE), error: 'ECONNREFUSED' }])
   })
 
   it('ends a reminder when someone else answers, not when you do', async () => {
     await begin([reminder({ at: iso(60 * MINUTE) })])
     schedule.answered(account, [{ from: { address: 'me@example.com' }, parents: ['<sent@x>'], threadId: null }])
-    expect(jobs()).toHaveLength(1)
+    expect(schedule.jobs()).toHaveLength(1)
     schedule.answered(account, [{ from: { address: 'anna@example.com' }, parents: ['<other@x>', '<sent@x>'], threadId: null }])
-    expect(jobs()).toEqual([])
+    expect(schedule.jobs()).toEqual([])
   })
 
   it('starts a reminder once a scheduled message with one has gone', async () => {
@@ -107,7 +106,7 @@ describe('reminders', () => {
     // It went with a Message-ID of its own, chosen for it, which the reminder knows its replies by.
     const { messageId } = vi.mocked(smtp.send).mock.calls[0][1]
     expect(messageId).toMatch(/^<[\w-]+@example\.com>$/)
-    expect(jobs()).toEqual([{ id: expect.any(String), kind: 'remind', at: draft.remind, accountId: account.id, messageId, subject: 'Later', to: 'anna@example.com' }])
+    expect(schedule.jobs()).toEqual([{ id: expect.any(String), kind: 'remind', at: draft.remind, accountId: account.id, messageId, subject: 'Later', to: 'anna@example.com' }])
     expect(dataFile('schedule.json')).toHaveLength(1)
   })
 })

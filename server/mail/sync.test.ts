@@ -5,9 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { resetData } from '../../test/platform.ts'
-import * as imapflow from 'imapflow'
-import { FakeHost, GMAIL_FOLDERS, IMAP_FOLDERS, ImapFlow } from '../../test/fake-imap.ts'
-import { standIn } from '../../test/stand-in.ts'
+import { FakeHost, FakeImapFlow, GMAIL_FOLDERS, IMAP_FOLDERS, standInImapFlow } from '../../test/fake-imap.ts'
 import { saveAccount } from '../accounts/accounts.ts'
 import { setSecret } from '../secrets.ts'
 import { updateSettings } from '../settings.ts'
@@ -27,7 +25,7 @@ let host
 let account
 
 beforeEach(() => {
-  standIn(imapflow, { ImapFlow: function (...args) { return new ImapFlow(...args) } })
+  standInImapFlow()
   resetData()
   cache.open(mkdtempSync(join(tmpdir(), 'dispatch-sync-')))
   host = new FakeHost('outlook.example.com')
@@ -239,7 +237,7 @@ describe('a search that fails', () => {
     expect(cache.count(account.id, 'INBOX')).toBe(2)
     // Something came, so the next sync compares the UIDs; ImapFlow answers a SEARCH that failed with false.
     host.add('INBOX', { subject: 'Three' })
-    const search = vi.spyOn(ImapFlow.prototype, 'search').mockResolvedValue(false)
+    const search = vi.spyOn(FakeImapFlow.prototype, 'search').mockResolvedValue(false)
     await sync.soon(account, 'INBOX')
     expect(search).toHaveBeenCalled()
     expect(cache.count(account.id, 'INBOX')).toBe(2)
@@ -393,8 +391,8 @@ describe('stopping', () => {
     })
     // The failed sync's connection takes its time to log out, as a server does.
     let loggedOut
-    const logout = ImapFlow.prototype.logout
-    vi.spyOn(ImapFlow.prototype, 'logout').mockImplementationOnce(async function () {
+    const logout = FakeImapFlow.prototype.logout
+    vi.spyOn(FakeImapFlow.prototype, 'logout').mockImplementationOnce(async function () {
       await new Promise((resolve) => (loggedOut = resolve))
       return logout.call(this)
     })
@@ -415,13 +413,13 @@ describe('what the user does while a folder syncs', () => {
    * stand, and the answer comes once released, as one read before the user acted; else the server does it once released.
    */
   function held(name, { answered = false, when = () => true } = {}) {
-    const original = ImapFlow.prototype[name]
+    const original = FakeImapFlow.prototype[name]
     let release
     let reach
     const gate = new Promise((resolve) => (release = resolve))
     const reached = new Promise((resolve) => (reach = resolve))
     gates.push(release)
-    const spy = vi.spyOn(ImapFlow.prototype, name).mockImplementation(async function (...args) {
+    const spy = vi.spyOn(FakeImapFlow.prototype, name).mockImplementation(async function (...args) {
       if (!when(...args)) return original.apply(this, args)
       spy.mockRestore()
       const answer = answered ? await original.apply(this, args) : null

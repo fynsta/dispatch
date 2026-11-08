@@ -1,6 +1,8 @@
 // An IMAP host in memory, and the ImapFlow client the mail modules talk to it with: just what they use, as ImapFlow answers it.
 import { EventEmitter } from 'node:events'
+import * as imapflow from 'imapflow'
 import addressparser from 'nodemailer/lib/addressparser'
+import { standIn } from './stand-in.ts'
 
 const hosts = new Map() // host name, or host name and user for a mailbox of its own → FakeHost
 
@@ -573,4 +575,8 @@ export class FakeImapFlow extends EventEmitter {
   }
 }
 
-export { FakeImapFlow as ImapFlow }
+/**
+ * Has every ImapFlow the mail modules make talk to the hosts here, once the test spies on imapflow
+ * (`vi.mock('imapflow', { spy: true })`). A class stands in only through a function that builds it.
+ */
+export const standInImapFlow = () => standIn(imapflow, { ImapFlow: function (...args) { return new FakeImapFlow(...args) } })

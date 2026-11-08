@@ -4,8 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { resetData } from '../../test/platform.ts'
-import * as imapflow from 'imapflow'
-import { FakeHost, GMAIL_FOLDERS, IMAP_FOLDERS, ImapFlow, rawMessage } from '../../test/fake-imap.ts'
+import { FakeHost, FakeImapFlow, GMAIL_FOLDERS, IMAP_FOLDERS, rawMessage, standInImapFlow } from '../../test/fake-imap.ts'
 import { standIn } from '../../test/stand-in.ts'
 import { setSecret } from '../secrets.ts'
 import { addWoken } from './woken.ts'
@@ -60,7 +59,7 @@ let host
 let gmail
 
 beforeEach(() => {
-  standIn(imapflow, { ImapFlow: function (...args) { return new ImapFlow(...args) } })
+  standInImapFlow()
   standIn(oauth, { accessToken: async () => 'access-token' })
   host = new FakeHost('imap.example.com')
   gmail = new FakeHost('imap.gmail.com', { folders: GMAIL_FOLDERS })
@@ -538,8 +537,8 @@ describe('restore', () => {
     const account = imapAccount()
     const messages = host.add('INBOX', [{ messageId: '<1@x>' }])
     const undo = await changes.move(account, 'INBOX', items(messages), { role: 'archive' })
-    const search = ImapFlow.prototype.search
-    const spy = vi.spyOn(ImapFlow.prototype, 'search').mockImplementation(function (...args) {
+    const search = FakeImapFlow.prototype.search
+    const spy = vi.spyOn(FakeImapFlow.prototype, 'search').mockImplementation(function (...args) {
       if (this.mailbox.path === 'INBOX') return Promise.reject(Object.assign(new Error('Connection not available'), { code: 'NoConnection' }))
       return search.apply(this, args)
     })
