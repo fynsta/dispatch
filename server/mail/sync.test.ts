@@ -16,6 +16,7 @@ import * as sync from './sync.ts'
 import * as cachePages from './cachePages.ts'
 import * as mailConnections from './connections.ts'
 import * as mailFolders from './folders.ts'
+import * as imap from './imap.ts'
 import * as changes from './changes.ts'
 import * as mailMessages from './messages.ts'
 
@@ -134,6 +135,35 @@ describe('a folder whose messages are the same as the last sync saw', () => {
     await sync.soon(account, 'INBOX', { heard: true })
     expect(searches()).toHaveLength(before)
     expect(seen(1)).toBe(true)
+  })
+
+  it('is searched only for the mail that came since, when none went', async () => {
+    host.add('INBOX', [{ subject: 'A', date: new Date() }, { subject: 'B', date: new Date() }])
+    await sync.soon(account, 'INBOX')
+    const before = searches().length
+    host.add('INBOX', [{ subject: 'C', date: new Date() }])
+    await sync.soon(account, 'INBOX', { heard: true })
+    expect(searches()).toHaveLength(before)
+    expect(cache.uids(account.id, 'INBOX').toSorted()).toEqual([1, 2, 3])
+  })
+
+  it('is not searched after Dispatch starts again, by what the copy kept of the last sync', async () => {
+    host.add('INBOX', [{ subject: 'A', date: new Date() }, { subject: 'B', date: new Date() }])
+    await sync.soon(account, 'INBOX')
+    await sync.stopAll()
+    sync.start(() => {})
+    const before = searches().length
+    await sync.soon(account, 'INBOX')
+    expect(searches()).toHaveLength(before)
+  })
+
+  it('is searched when mail came and other mail went, and has both right', async () => {
+    host.add('INBOX', [{ subject: 'A', date: new Date() }, { subject: 'B', date: new Date() }])
+    await sync.soon(account, 'INBOX')
+    host.messages('INBOX').shift()
+    host.add('INBOX', [{ subject: 'C', date: new Date() }])
+    await sync.soon(account, 'INBOX', { heard: true })
+    expect(cache.uids(account.id, 'INBOX').toSorted()).toEqual([2, 3])
   })
 
   it('is searched once a message went, and drops it', async () => {
@@ -369,6 +399,31 @@ describe('a message the server fails on', () => {
       host.add('INBOX', [{ subject: 'Again', date: recent(1) }])
       await sync.soon(account, 'INBOX')
       expect(cache.count(account.id, 'INBOX')).toBe(2)
+    } finally {
+      sync.timing.idle = 60_000
+    }
+  })
+
+  it('connects for no folder when listing them shows none changed, on a host that lists their status with them', async () => {
+    host.listStatus = true
+    await imap.disconnect(account.id)
+    sync.timing.idle = 20
+    try {
+      host.add('INBOX', [{ subject: 'Hi', date: recent(0) }])
+      await sync.everything(account)
+      await vi.waitFor(() => expect(host.connections.filter((c) => !c.loggedOut).length).toBe(1))
+      const connections = host.connections.length
+      const statuses = host.called('status').length
+      await sync.everything(account)
+      expect(host.connections.length).toBe(connections)
+      expect(host.called('status')).toHaveLength(statuses)
+      host.add('INBOX', [{ subject: 'Again', date: recent(1) }])
+      await sync.everything(account)
+      expect(cache.count(account.id, 'INBOX')).toBe(2)
+      // A sync asked for otherwise doesn't go by the listing, which may be older than what changed since.
+      host.add('INBOX', [{ subject: 'Once more', date: recent(2) }])
+      await sync.soon(account, 'INBOX')
+      expect(cache.count(account.id, 'INBOX')).toBe(3)
     } finally {
       sync.timing.idle = 60_000
     }

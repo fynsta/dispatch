@@ -7,7 +7,7 @@ import * as log from '../log.ts'
 import * as reach from '../net/reach.ts'
 import { t } from '../text/words.ts'
 import { about, clients, imap, inMailbox, type MailAccount } from './imap.ts'
-import type { ImapFlow, ListResponse, NamespaceObject } from 'imapflow'
+import type { ImapFlow, ListResponse, NamespaceObject, StatusObject } from 'imapflow'
 import type { Folder, FolderSize } from '../api/mail.js'
 import { phrase } from '../text/i18n.ts'
 
@@ -84,6 +84,18 @@ export async function rightsIn(client: ImapFlow, path: string) {
 let foldersWait: (accountId: string) => boolean = (): boolean => false
 export const holdFolders = (waiting: (accountId: string) => boolean) => (foldersWait = waiting)
 
+// Each folder's STATUS as the last listing gave it, where the host gives it with LIST (LIST-STATUS), so the syncs that
+// listing starts can tell an unchanged folder without a connection of their own. Not for the folder the listing
+// connection had open, whose STATUS may be only what that connection has heard.
+const STATUS_QUERY = { messages: true, uidNext: true, uidValidity: true, highestModseq: true }
+const listedStatus: Map<string, { at: number; byPath: Map<string, StatusObject> }> = new Map() // account id → statuses
+
+/** The folders' STATUS by path from a listing since `since`, empty if there was none or the host gave none. */
+export function statusesListedSince(accountId: string, since: number) {
+  const listed = listedStatus.get(accountId)
+  return listed && listed.at >= since ? listed.byPath : new Map<string, StatusObject>()
+}
+
 export async function folders(account: MailAccount): Promise<AccountFolder[]> {
   // Folder changes waiting in the outbox are shown applied until the server has them.
   if (foldersWait(account.id) && lastListed(account)) return keptFolders(account)
@@ -91,7 +103,10 @@ export async function folders(account: MailAccount): Promise<AccountFolder[]> {
   let client: ImapFlow
   try {
     client = await imap(account)
-    list = await client.list()
+    // Without LIST-STATUS, ImapFlow would send a STATUS per folder.
+    list = await client.list(client.capabilities.has('LIST-STATUS') ? { statusQuery: STATUS_QUERY } : {})
+    const open = client.mailbox ? client.mailbox.path : null
+    listedStatus.set(account.id, { at: Date.now(), byPath: new Map(list.flatMap((f) => (f.status && f.path !== open ? [[f.path, f.status]] : []))) })
   } catch (error) {
     // Without the server: the cached folder list as last fetched.
     const kept: AccountFolder[] | null = cache.folderList(account.id)

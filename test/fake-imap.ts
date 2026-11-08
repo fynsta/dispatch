@@ -258,7 +258,7 @@ export class FakeImapFlow extends EventEmitter {
     if (refused) throw Object.assign(new Error('Command failed'), { responseText: refused, authenticationFailed: true })
     this.usable = true
     this.greeting = this.host.greeting
-    this.capabilities = new Map([['IMAP4rev1', true], ...(this.host.uidplus ? [['UIDPLUS', true]] : []), ...(this.host.move ? [['MOVE', true]] : []), ...(this.host.rights ? [['ACL', true]] : [])])
+    this.capabilities = new Map([['IMAP4rev1', true], ...(this.host.uidplus ? [['UIDPLUS', true]] : []), ...(this.host.move ? [['MOVE', true]] : []), ...(this.host.rights ? [['ACL', true]] : []), ...(this.host.listStatus ? [['LIST-STATUS', true]] : [])])
     this.namespaces = this.host.namespaces
     this.host.clients.add(this)
   }
@@ -343,13 +343,25 @@ export class FakeImapFlow extends EventEmitter {
     return !this.host.gmail || m.uid < (this.mailbox.told ?? Infinity)
   }
 
-  async list() {
-    this.record('list')
-    return [...this.host.mailboxes.values()].map((b) => ({ path: b.path, name: b.name, delimiter: '/', flags: new Set(b.flags), specialUse: b.specialUse }))
+  /** With `statusQuery`, each folder's status comes with it, as from a host with LIST-STATUS (`host.listStatus`). */
+  async list(options = {}) {
+    this.record('list', options)
+    return [...this.host.mailboxes.values()].map((b) => ({
+      path: b.path,
+      name: b.name,
+      delimiter: '/',
+      flags: new Set(b.flags),
+      specialUse: b.specialUse,
+      ...(options.statusQuery && { status: this.statusOf(b.path) }),
+    }))
   }
 
   async status(path, query) {
     this.record('status', path, query)
+    return this.statusOf(path)
+  }
+
+  statusOf(path) {
     const messages = this.host.messages(path)
     const box = this.host.box(path)
     return { path, messages: messages.length, unseen: messages.filter((m) => !m.flags.has('\\Seen')).length, uidNext: box.nextUid, uidValidity: box.uidValidity }
@@ -416,7 +428,7 @@ export class FakeImapFlow extends EventEmitter {
 
   matches(m, query) {
     if (query.all) return true
-    if (query.uid) return String(query.uid).split(',').some((part) => { const [a, b = a] = part.split(':').map(Number); return m.uid >= a && m.uid <= b })
+    if (query.uid) return String(query.uid).split(',').some((part) => { const [a, b = a] = part.split(':').map((n) => (n === '*' ? Infinity : Number(n))); return m.uid >= a && m.uid <= b })
     if (query.deleted) return m.flags.has('\\Deleted')
     if (query.or) return query.or.some((q) => this.matches(m, q))
     const text = query.text ?? query.gmraw

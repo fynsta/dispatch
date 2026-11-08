@@ -62,6 +62,7 @@ type Syncer = {
   suspect: Map<string, Set<number>>
   hangUps: number
   heard: Set<string>
+  listed: Map<string, StatusObject>
   touched?: Watch | null
   idle?: Loop
 }
@@ -120,9 +121,11 @@ onSignedInAgain(stop)
 export async function everything(account: Account) {
   if (!onChange) return
   try {
+    const asked = Date.now()
     const list = (await mailFolders.folders(account)).filter((f) => providerOf(account).syncs(f.role))
+    const listed = mailFolders.statusesListedSince(account.id, asked)
     const rank = (f: { role: string | null }) => (FIRST_ROLES.includes(f.role as string) ? FIRST_ROLES.indexOf(f.role as string) : FIRST_ROLES.length)
-    await Promise.all(list.toSorted((a, b) => rank(a) - rank(b)).map((f) => soon(account, f.path)))
+    await Promise.all(list.toSorted((a, b) => rank(a) - rank(b)).map((f) => soon(account, f.path, { listed: listed.get(f.path) })))
   } catch (error) {
     log.failing(`sync ${account.id}`, 'sync: could not list the folders', { account: account.id, error })
   }
@@ -131,13 +134,16 @@ export async function everything(account: Account) {
 /**
  * Queues a folder sync after the current ones; a folder already queued isn't queued twice. Resolves to how many
  * messages came, went or changed. `heard` means the server just reported a change in the folder that STATUS may not
- * show (flags without CONDSTORE), so the sync isn't skipped as unchanged.
+ * show (flags without CONDSTORE), so the sync isn't skipped as unchanged. `listed` is the folder's STATUS as the folders'
+ * listing just gave it, which a sync asked for otherwise doesn't trust.
  */
-export function soon(account: Account, path: string, { heard = false } = {}): Promise<number> {
+export function soon(account: Account, path: string, { heard = false, listed }: { heard?: boolean; listed?: StatusObject } = {}): Promise<number> {
   if (!onChange) return Promise.resolve(0)
   let syncer = syncers.get(account.id)
-  if (!syncer) syncers.set(account.id, (syncer = { client: null, queue: Promise.resolve(), waiting: new Map(), seen: new Map(), skipped: new Set(), suspect: new Map(), hangUps: 0, heard: new Set() }))
+  if (!syncer) syncers.set(account.id, (syncer = { client: null, queue: Promise.resolve(), waiting: new Map(), seen: new Map(), skipped: new Set(), suspect: new Map(), hangUps: 0, heard: new Set(), listed: new Map() }))
   if (heard) syncer.heard.add(path)
+  if (listed) syncer.listed.set(path, listed)
+  else syncer.listed.delete(path)
   const waiting = syncer.waiting.get(path)
   if (waiting) return waiting
   syncer.idle?.stop()
@@ -345,9 +351,14 @@ const statusOf = (box: Pick<Partial<Box>, 'uidValidity' | 'uidNext' | 'exists' |
 })
 const same = (a: Status, b: Status) => a.uidvalidity === b.uidvalidity && a.uidNext === b.uidNext && a.messages === b.messages && a.modseq === b.modseq
 
-/** Whether nothing changed in the folder since the last sync, so it can be skipped; STATUS answers this without SELECT. */
-async function unchanged(account: Account, syncer: Syncer, client: ImapFlow, path: string) {
+/**
+ * Whether nothing changed in the folder since the last sync, so it can be skipped; STATUS answers this without SELECT,
+ * and the folders' listing without a connection of the sync's own where the host lists their status with them.
+ */
+async function unchanged(account: Account, syncer: Syncer, path: string) {
   const seen = syncer.seen.get(path)
+  const listed = syncer.listed.get(path)
+  syncer.listed.delete(path)
   if (!seen || !cache.folder(account.id, path)?.complete) return false
   if (!seen.status.modseq && seen.at < Date.now() - FLAGS_EVERY) return false
   if (cache.wantingBodies(account.id, path, keptSince(), 1).length) return false
@@ -357,6 +368,8 @@ async function unchanged(account: Account, syncer: Syncer, client: ImapFlow, pat
   if (originals && cache.sourceBytes() < SOURCES_TOTAL && cache.wantingSources(account.id, path, originals, 1).length) return false
   if (cache.wantingZones(account.id, path, keptSince(), 1).length) return false
   if (!seen.status.modseq && allFlagsDue(cache.folder(account.id, path))) return false
+  if (listed) return same(statusOf(listed), seen.status)
+  const client = await connection(account, syncer)
   // For the folder this connection has open, STATUS may reflect only what the connection has heard, not the current state.
   if (openPath(client) === path) return false
   const now = await client.status(path, { messages: true, uidNext: true, uidValidity: true, highestModseq: Boolean(seen.status.modseq) })
@@ -365,9 +378,9 @@ async function unchanged(account: Account, syncer: Syncer, client: ImapFlow, pat
 
 async function sync(account: Account, syncer: Syncer, path: string) {
   syncer.hangUps = 0
-  const client = await connection(account, syncer)
   // A change the server reported is examined whatever STATUS says; changes reported after this sync starts get a sync of their own.
-  if (!syncer.heard.delete(path) && (await unchanged(account, syncer, client, path))) return 0
+  if (!syncer.heard.delete(path) && (await unchanged(account, syncer, path))) return 0
+  const client = await connection(account, syncer)
   let state = cache.folder(account.id, path)
   const { box, vanished, flagged } = await open(client, path, state)
   alive(account, syncer)
@@ -384,7 +397,7 @@ async function sync(account: Account, syncer: Syncer, path: string) {
     state = null
   }
   const touched = syncer.touched!
-  const found = (state && box.qresync && (await resynced(account, client, path, state, box, vanished, flagged, live, touched))) || (await compared(account, client, path, state, box, syncer.seen.get(path)?.status, modseq, live, touched))
+  const found = (state && box.qresync && (await resynced(account, client, path, state, box, vanished, flagged, live, touched))) || (await compared(account, client, path, state, box, modseq, live, touched))
   const { gone, flags } = found
   const wanted = found.missing.filter((uid) => !syncer.skipped.has(`${path} ${uid}`))
   const keep = async (fetched: Map<number, Fetched>) => {
@@ -473,10 +486,9 @@ async function resynced(account: Account, client: ImapFlow, path: string, state:
  * What changed in a folder, found by comparing its UIDs with the cached ones, plus flag changes from changedFlags.
  * Changes the user made meanwhile (`touched`) are left as the cache has them.
  */
-async function compared(account: Account, client: ImapFlow, path: string, state: State | null, box: Box, before: Status | undefined, modseq: string | null, live: () => void, touched: Watch): Promise<Found> {
+async function compared(account: Account, client: ImapFlow, path: string, state: State | null, box: Box, modseq: string | null, live: () => void, touched: Watch): Promise<Found> {
   const kept = cache.uids(account.id, path)
-  const onServer = kept.filter((uid) => uid > 0)
-  const there = state && before && sameMessages(before, box, onServer.length) ? onServer : box.exists ? await searched(client, { all: true }) : []
+  const there = await uidsThere(client, state, box, kept.filter((uid) => uid > 0))
   live()
   const has = new Set(there)
   const gone = touched.untouched(kept.filter((uid) => !has.has(uid)))
@@ -488,11 +500,21 @@ async function compared(account: Account, client: ImapFlow, path: string, state:
 }
 
 /**
- * Whether the folder holds the messages it held at the last sync, which the copy has (`kept` of them): no UID was given
- * since (UIDNEXT), so none came, and as many are there, so none went. Gmail's HIGHESTMODSEQ is the account's, so its
- * folders are synced again after any change anywhere; this spares them a search of all their UIDs.
+ * The folder's UIDs. When the copy's (`onServer`) and those given since the last sync (UIDNEXT) add up to the folder's
+ * count, none went, and only the new ones are searched for. Gmail's HIGHESTMODSEQ is the account's, so its folders are
+ * synced again after any change anywhere; this spares them a search of all their UIDs, which in All Mail is most of the
+ * sync's work.
  */
-const sameMessages = (before: Status, box: Box, kept: number) => before.uidvalidity === String(box.uidValidity) && before.uidNext === Number(box.uidNext) && before.messages === box.exists && kept === box.exists
+async function uidsThere(client: ImapFlow, state: State | null, box: Box, onServer: number[]) {
+  if (!box.exists) return []
+  const since = state?.complete ? state.uidnext : null
+  if (since) {
+    // `n:*` always includes the newest message, even if its UID is below n.
+    const newer = Number(box.uidNext) > since ? (await searched(client, { uid: `${since}:*` })).filter((uid) => uid >= since) : []
+    if (onServer.length + newer.length === box.exists) return [...onServer, ...newer]
+  }
+  return searched(client, { all: true })
+}
 
 /**
  * The UIDs UID SEARCH returns. ImapFlow returns false for a failed search; that stops the folder's sync instead of being
