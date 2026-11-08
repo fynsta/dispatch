@@ -334,8 +334,10 @@ async function labels(account: Account, { fresh = false } = {}): Promise<GmailLa
   return list
 }
 
+const listGmailFilters = async (account: Account): Promise<GmailFilter[]> => (await gmail(account, 'settings/filters')).filter ?? []
+
 async function gmailFilters(account: Account): Promise<Listed> {
-  const list: GmailFilter[] = (await gmail(account, 'settings/filters')).filter ?? []
+  const list = await listGmailFilters(account)
   const byId = new Map((await labels(account)).map((l) => [l.id, l]))
   const rules: Listed['rules'] = []
   const foreign: Listed['foreign'] = []
@@ -408,10 +410,22 @@ async function saveGmailFilter(account: Account, { when, then }: NewRule, id?: s
       removeLabelIds: [...(then.folder || then.archive || then.trash ? ['INBOX'] : []), ...(then.read ? ['UNREAD'] : [])],
     },
   }
-  // Gmail filters are immutable: a change creates a new filter and deletes the old one.
-  const made = await gmail(account, 'settings/filters', { method: 'POST', settings: true, body })
-  if (id) await deleteGmailFilter(account, id)
+  // Gmail filters are immutable, and Gmail refuses to make one the same as another: a change keeps the filter like it,
+  // or makes it, and then deletes the old one.
+  const same = (await listGmailFilters(account)).find((filter) => sameFilter(filter, body))
+  const made = same ?? (await gmail(account, 'settings/filters', { method: 'POST', settings: true, body }))
+  if (id && id !== made.id) await deleteGmailFilter(account, id)
   return made.id
+}
+
+/** Whether two Gmail filters do the same, as Gmail gives them back: labels in its own order, and no Inbox to leave for mail it trashes. */
+function sameFilter(one: Omit<GmailFilter, 'id'>, other: Omit<GmailFilter, 'id'>) {
+  const key = ({ criteria = {}, action = {} }: Omit<GmailFilter, 'id'>) => {
+    const add = [...(action.addLabelIds ?? [])].sort()
+    const remove = (action.removeLabelIds ?? []).filter((l) => !(l === 'INBOX' && add.includes('TRASH'))).sort()
+    return JSON.stringify([Object.entries(criteria).sort(), add, remove, action.forward ?? null])
+  }
+  return key(one) === key(other)
 }
 
 const deleteGmailFilter: Keeping['remove'] = (account, id) => gmail(account, `settings/filters/${encodeURIComponent(id)}`, { method: 'DELETE', settings: true })

@@ -256,8 +256,33 @@ describe('filters', () => {
     routes['DELETE settings/filters/f1'] = null
     routes['GET settings/filters'] = { filter: [] }
     await mailbox.saveFilter(account('google', 'me@gmail.com'), { when: { from: ' shop.com ', to: '' }, then: { folder: 'Receipts', archive: true } }, 'f1')
-    expect(calls.map((c) => c.key)).toEqual(['GET labels', 'POST settings/filters', 'DELETE settings/filters/f1', 'GET settings/filters'])
-    expect(calls[1].body).toEqual({ criteria: { from: 'shop.com' }, action: { addLabelIds: ['Label_1'], removeLabelIds: ['INBOX'] } })
+    expect(calls.map((c) => c.key)).toEqual(['GET labels', 'GET settings/filters', 'POST settings/filters', 'DELETE settings/filters/f1', 'GET settings/filters'])
+    expect(calls[2].body).toEqual({ criteria: { from: 'shop.com' }, action: { addLabelIds: ['Label_1'], removeLabelIds: ['INBOX'] } })
+  })
+
+  it('keeps a Gmail filter saved unchanged, which Gmail would refuse to make a second time', async () => {
+    routes['GET labels'] = labels
+    // As Gmail gives a filter back: its labels in its own order, and no Inbox to leave for mail it trashes.
+    routes['GET settings/filters'] = {
+      filter: [
+        { id: 'f1', criteria: { from: 'shop.com' }, action: { addLabelIds: ['Label_1'], removeLabelIds: ['UNREAD', 'INBOX'] } },
+        { id: 'f2', criteria: { from: 'spam.com' }, action: { addLabelIds: ['TRASH'] } },
+      ],
+    }
+    routes['POST settings/filters'] = 400
+    const a = account('google', 'me@gmail.com')
+    await mailbox.saveFilter(a, { when: { from: 'shop.com' }, then: { folder: 'Receipts', read: true } }, 'f1')
+    await mailbox.saveFilter(a, { when: { from: 'spam.com' }, then: { trash: true } }, 'f2')
+    expect(calls.filter((c) => !c.key.startsWith('GET'))).toEqual([])
+  })
+
+  it('changes a Gmail filter into one the same as another by keeping only the other', async () => {
+    routes['GET labels'] = labels
+    routes['GET settings/filters'] = { filter: [{ id: 'f2', criteria: { from: 'shop.com' }, action: { addLabelIds: ['STARRED'] } }] }
+    routes['POST settings/filters'] = 400
+    routes['DELETE settings/filters/f1'] = null
+    await mailbox.saveFilter(account('google', 'me@gmail.com'), { when: { from: 'shop.com' }, then: { star: true } }, 'f1')
+    expect(calls.filter((c) => !c.key.startsWith('GET')).map((c) => c.key)).toEqual(['DELETE settings/filters/f1'])
   })
 
   it('refuses a filter for no mail, doing nothing, or moving to a folder of the host’s', async () => {
