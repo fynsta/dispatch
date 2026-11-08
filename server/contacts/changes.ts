@@ -7,7 +7,7 @@ import * as db from './db.ts'
  * Incremental reads of an account's contacts (used by google.ts and outlook.ts): Google's People API with a sync token, Microsoft Graph
  * with a delta link per contact folder. The items and token are kept in contacts.db per account and list, so a restart
  * asks only what changed too. A token the provider no longer
- * accepts (Google's expire after a week) restarts the list from scratch. The cache is dropped with the account and after
+ * accepts (Google's expire after a week, or can't be read) restarts the list from scratch. The cache is dropped with the account and after
  * Dispatch writes to it, because Google can take minutes to show a change through a sync token.
  */
 
@@ -24,8 +24,8 @@ const forgetAt = (key: string) => db.unkeep(KEEPER, [key])
 /** Drops the kept lists of the account, so the next read is complete. */
 export const forgetChanges = (accountId: string) => db.unkeep(KEEPER, db.keptKeys(KEEPER).filter((key) => key.split(' ')[0] === accountId))
 
-/** Whether Google refused a sync token as expired. */
-const expired = (error: unknown) => Boolean((error as Partial<Refusal>).reasons?.includes('EXPIRED_SYNC_TOKEN') || /sync token/i.test((error as Error).message ?? ''))
+// Google refuses a token it can't read with a bare 400 INVALID_ARGUMENT, giving no reason.
+const unknownToken = (error: unknown) => (error as Partial<Refusal>).status === 400 || Boolean((error as Partial<Refusal>).reasons?.includes('EXPIRED_SYNC_TOKEN'))
 
 /**
  * A complete People API list (`people/me/connections`, `otherContacts`), fetched page by page with `get(params)` and kept
@@ -44,7 +44,7 @@ export async function googleList(accountId: string, list: string, field: string,
     }
     token = read.syncToken
   } catch (error) {
-    if (was && expired(error)) {
+    if (was && unknownToken(error)) {
       forgetAt(key)
       return googleList(accountId, list, field, get)
     }

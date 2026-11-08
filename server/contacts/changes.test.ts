@@ -50,6 +50,23 @@ describe('Google’s contacts by their sync token', () => {
     await googleList('a1', 'connections', 'connections', get)
     expect(get.mock.calls.at(-1)![0]).toContainEqual(['requestSyncToken', 'true'])
   })
+
+  it('reads them whole again when Google refuses the token as an invalid argument, which it says of a token it can’t read', async () => {
+    let calls = 0
+    const get = vi.fn(async (params: string[][]) => {
+      calls++
+      if (Object.fromEntries(params).syncToken) throw Object.assign(new Error('Request contains an invalid argument.'), { status: 400, reasons: [] })
+      return { connections: [{ resourceName: `people/${calls}` }], nextSyncToken: 't' }
+    })
+    await googleList('a1', 'connections', 'connections', get)
+    expect((await googleList('a1', 'connections', 'connections', get)).map((p) => p.resourceName)).toEqual(['people/3'])
+  })
+
+  it('doesn’t read them again when a whole read fails', async () => {
+    const get = vi.fn(async () => Promise.reject(Object.assign(new Error('Request contains an invalid argument.'), { status: 400, reasons: [] })))
+    await expect(googleList('a1', 'connections', 'connections', get)).rejects.toThrow('invalid argument')
+    expect(get).toHaveBeenCalledTimes(1)
+  })
 })
 
 describe('Outlook’s contacts by Graph’s delta', () => {
