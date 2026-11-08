@@ -298,6 +298,15 @@ describe('undoing a move out of Snoozed', () => {
     expect(jobs().map((j) => j.messages)).toEqual([[{ was: 2, uid: 12, messageId: '<2@x>' }], [{ was: 1, uid: 51, messageId: '<1@x>' }]])
     expect(jobs()[1]).toMatchObject({ at: iso(60 * MINUTE), to: 'INBOX', ids: ['<root@x>'] })
   })
+
+  it('takes from the window only what a snooze is, and none whose time is not one', async () => {
+    await begin([])
+    const message = { was: 11, uid: 41, messageId: '<1@x>' }
+    const snooze = { at: iso(60 * MINUTE), to: 'INBOX', messages: [message], ids: [], threadId: null }
+    const crafted = { ...snooze, id: 'mine', kind: 'send', accountId: 'someone-else', from: 'Elsewhere' }
+    schedule.resnooze({ accountId: account.id, from: 'Archive', to: 'Snoozed', messages: [message], snoozes: [crafted, { ...snooze, at: 'never' }] }, [{ was: 41, uid: 51 }])
+    expect(jobs()).toEqual([{ ...snooze, id: expect.not.stringMatching(/^mine$/), kind: 'snooze', accountId: account.id, from: 'Snoozed', messages: [{ ...message, uid: 51 }] }])
+  })
 })
 
 describe('answered', () => {

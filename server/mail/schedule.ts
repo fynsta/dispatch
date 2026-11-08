@@ -244,12 +244,15 @@ onMoved(({ accountId, folder, items }) => forget(accountId, folder, items))
  * The job is this Mac's until handed to the linked server, as a new snooze is.
  */
 export function resnooze({ accountId, to: from, snoozes = [] }: Moved, back: Back[]) {
-  const again = snoozes.flatMap((snooze): Snooze[] => {
-    const messages = snooze.messages.flatMap((m) => {
-      const there = back.find((b) => b.was === m.uid)
-      return there ? [{ ...m, uid: there.uid }] : []
+  // The window hands the snoozes back, so a job takes only a snooze's own fields, and only with a time that is one.
+  const again = snoozes.flatMap(({ at, to, messages: were, ids, threadId }): Snooze[] => {
+    if (typeof at !== 'string' || Number.isNaN(Date.parse(at)) || typeof to !== 'string' || !Array.isArray(were) || !Array.isArray(ids)) return []
+    const messages = were.flatMap(({ was, uid, messageId }) => {
+      const there = back.find((b) => b.was === uid)
+      return there ? [{ was, uid: there.uid, messageId }] : []
     })
-    return messages.length ? [{ id: randomUUID(), kind: 'snooze', accountId, from, ...snooze, messages }] : []
+    const snoozed = { at, to, messages, ids: ids.filter((id) => typeof id === 'string'), threadId: typeof threadId === 'string' ? threadId : null }
+    return messages.length ? [{ id: randomUUID(), kind: 'snooze', accountId, from, ...snoozed }] : []
   })
   if (!again.length) return
   update((list) => [...list, ...again])
