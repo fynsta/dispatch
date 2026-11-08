@@ -58,8 +58,26 @@ export const movableIn = (writable: Set<string>) => (o: Occurrence) => !o.part &
 /** React key of an occurrence: its ID plus the stay part, if any. */
 export const keyOf = (o: Occurrence) => (o.part ? `${o.id} ${o.part}` : o.id)
 
+/**
+ * The event J (`by` 1) or K (-1) goes to from the one `selected`, in the order of `list`, a stay's check-in and
+ * check-out being the stay; from none, the first not over at `now`, else the first. Null when there is none.
+ */
+export function eventAfter(list: Occurrence[], selected: string | null, by: number, now = Date.now()) {
+  const ids = [...new Set(list.map((o) => o.id))]
+  const at = selected ? ids.indexOf(selected) : -1
+  if (at >= 0) return ids[Math.min(ids.length - 1, Math.max(0, at + by))]
+  return list.find((o) => msOf(o.end) > now)?.id ?? ids[0] ?? null
+}
+
 export const startOfDay = (date: Date) => new Date(date.getFullYear(), date.getMonth(), date.getDate())
 export const addDays = (date: Date, days: number) => new Date(date.getFullYear(), date.getMonth(), date.getDate() + days)
+/** `date` moved `days` on the calendar and `minutes` on the clock, keeping its time of day where the clocks change between. */
+export function shiftedBy(date: Date, days: number, minutes = 0) {
+  const moved = addDays(date, days)
+  moved.setHours(date.getHours(), date.getMinutes() + minutes, 0, 0)
+  return moved
+}
+
 export const sameDay = (a: Date, b: Date) => a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate()
 
 /** First day of the week in the locale: 0 for Sunday, 1 for Monday, ...; Monday when the system doesn't say. */
@@ -238,6 +256,26 @@ export function clockIn(at: Date, zone: string, from = hereZone()) {
 export function hourIn(at: Date, zone: string) {
   const whole = wallOf(at, zone).time.endsWith(':00')
   return new Intl.DateTimeFormat(locale(), { hour: 'numeric', ...(!whole && { minute: '2-digit' }), timeZone: zone }).format(at)
+}
+
+/** Hours of the grid's lines, 1:00 to 23:00. */
+export const HOUR_LINES = Array.from({ length: 23 }, (_, i) => i + 1)
+
+export type ZoneHours = { zone: string; shared: string[]; apart: (string | null)[][] }
+
+/**
+ * The time in `zone` at each hour line of `days`: `shared`, what most of the days show, for the side of the grid, and
+ * `apart`, each day's own where it differs from that (else null), as in a week either zone's clocks change.
+ */
+export function zoneHours(days: Date[], zone: string): ZoneHours {
+  const byDay = days.map((d) => HOUR_LINES.map((h) => hourIn(new Date(d.getFullYear(), d.getMonth(), d.getDate(), h), zone)))
+  const shared = HOUR_LINES.map((_, i) => mostOf(byDay.map((labels) => labels[i])))
+  return { zone, shared, apart: byDay.map((labels) => labels.map((label, i) => (label === shared[i] ? null : label))) }
+}
+
+const mostOf = (values: string[]) => {
+  const count = (v: string) => values.filter((x) => x === v).length
+  return values.reduce((most, v) => (count(v) > count(most) ? v : most))
 }
 
 /** A zone's UTC offset at an instant: "UTC+9", "UTC−3:30", "UTC". */

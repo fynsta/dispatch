@@ -1,8 +1,8 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { forwardRef, useEffect, type ComponentProps, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useCalled } from '../useCalled'
-import { addDays, daysOf, eventStyle, HOUR, hourIn, isAllDay, keyOf, movableIn, msOf, onDay, sameDay, spanOf, startOfDay, stateOf, step, titleOf, whenOf, withStayTimes, zoneName, type Mode } from './calendar'
-import { useGutterZone } from './zones'
+import { daysOf, eventAfter, eventStyle, HOUR, HOUR_LINES, isAllDay, keyOf, movableIn, msOf, onDay, sameDay, shiftedBy, spanOf, startOfDay, stateOf, step, titleOf, whenOf, withStayTimes, zoneName, type Mode, type ZoneHours } from './calendar'
+import { useZoneHours } from './zones'
 import { colorOf } from './Calendars'
 import { EventName } from './EventName'
 import { dayDraft, rangeDraft, slotDraft, writableOf, type Pending } from './eventDrafts'
@@ -58,15 +58,14 @@ export function useSettled(list: Occurrence[], pending: Pending | null | undefin
 }
 
 /** The hour labels down the side of the grid, with the second time zone's clock (Settings → Calendars) when one is set. */
-export function Hours({ day = new Date() }: { day?: Date }) {
+export function Hours({ second }: { second: ZoneHours | null }) {
   const label = new Intl.DateTimeFormat(locale(), { hour: 'numeric' })
-  const second = useGutterZone()
   return (
     <div className="hours" style={{ height: 24 * HOUR }}>
-      {Array.from({ length: 23 }, (_, h) => (
-        <span key={h} style={{ top: (h + 1) * HOUR }}>
-          {label.format(new Date(2000, 0, 1, h + 1))}
-          {second && <small title={zoneName(second)}>{hourIn(new Date(day.getFullYear(), day.getMonth(), day.getDate(), h + 1), second)}</small>}
+      {HOUR_LINES.map((h, i) => (
+        <span key={h} style={{ top: h * HOUR }}>
+          {label.format(new Date(2000, 0, 1, h))}
+          {second && <small title={zoneName(second.zone)}>{second.shared[i]}</small>}
         </span>
       ))}
     </div>
@@ -180,12 +179,7 @@ function MonthGrid({
     const o = taken && occurrences.find((x) => x.id === taken.id)
     const by = o ? Math.round((startOfDay(day).getTime() - startOfDay(taken.day).getTime()) / 86_400_000) : 0
     if (!o || !by) return
-    const shift = (at: string) => {
-      const d = new Date(msOf(at))
-      const moved = addDays(d, by)
-      moved.setHours(d.getHours(), d.getMinutes(), 0, 0)
-      return moved
-    }
+    const shift = (at: string) => shiftedBy(new Date(msOf(at)), by)
     onMove(o, shift(o.start), shift(o.end), o.allDay)
   }
 
@@ -305,10 +299,12 @@ export const CalendarView = forwardRef<
     onPerson?: (address: string) => void
     /** Opens the mail an event came from. */
     onOpenMail?: (mail: TaskMail) => void
+    /** Tells the day the view is at, as it moves, for the sidebar's month. */
+    onViewDay?: (day: Date) => void
   }
->(function CalendarView({ calendars, accounts, version, renamed, declinedHidden, actions, pending, mode, onMode: setMode, onSettled, onManage, tasks, eventSash, onPerson, onOpenMail }, ref) {
-  const gutterZone = useGutterZone()
+>(function CalendarView({ calendars, accounts, version, renamed, declinedHidden, actions, pending, mode, onMode: setMode, onSettled, onManage, tasks, eventSash, onPerson, onOpenMail, onViewDay }, ref) {
   const [anchor, setAnchorOnly] = useState(() => startOfDay(new Date()))
+  useEffect(() => onViewDay?.(anchor), [anchor.getTime()])
   // Day of month the user last chose; month stepping returns to it after a shorter month.
   const began = useRef(anchor.getDate())
   const setAnchor = (to: Date) => {
@@ -328,6 +324,7 @@ export const CalendarView = forwardRef<
     y: number
   } | null>(null)
   const days = useMemo(() => daysOf(mode, anchor), [mode, anchor.getTime()])
+  const second = useZoneHours(days)
   const { from, to } = spanOf(days)
   const { occurrences, error } = useOccurrences(from, to, version, renamed, declinedHidden)
   // Event requested by uid (`show`), opened once its day has loaded; for a repeating event, the occurrence on that day.
@@ -355,19 +352,11 @@ export const CalendarView = forwardRef<
   const chosen = list.find((o) => o.id === (open ?? selected))
   useSettled(list, pending, onSettled)
 
-  // J and K step through events in chronological order, starting from the first that hasn't ended.
   function move(by: number) {
-    if (!list.length) return
-    const at = list.findIndex((o) => o.id === selected)
-    const next =
-      at < 0
-        ? Math.max(
-            0,
-            list.findIndex((o) => msOf(o.end) > Date.now()),
-          )
-        : Math.min(list.length - 1, Math.max(0, at + by))
-    setSelected(list[next].id)
-    if (open) setOpen(list[next].id)
+    const next = eventAfter(list, selected, by)
+    if (!next) return
+    setSelected(next)
+    if (open) setOpen(next)
     requestAnimationFrame(() => document.querySelector('.calendar .selected')?.scrollIntoView({ block: 'nearest' }))
   }
 
@@ -541,7 +530,7 @@ export const CalendarView = forwardRef<
           ) : (
             <div className={`week days-${days.length}`}>
               <div className="week-head">
-                <span className="gutter">{gutterZone && <small>{zoneName(gutterZone)}</small>}</span>
+                <span className="gutter">{second && <small>{zoneName(second.zone)}</small>}</span>
                 {days.map((day) => (
                   <div key={day.getTime()} className={sameDay(day, new Date()) ? 'week-day today' : 'week-day'} {...(tasks && takesTasks(day, tasks.data, tasks.actions))}>
                     <span className="weekday">{new Intl.DateTimeFormat(locale(), { weekday: 'short' }).format(day)}</span>
@@ -559,17 +548,17 @@ export const CalendarView = forwardRef<
                 ))}
               </div>
               <div className="week-grid" ref={grid}>
-                <Hours day={days[0]} />
-                {days.map((day) => (
+                <Hours second={second} />
+                {days.map((day, i) => (
                   <DayColumn
                     key={day.getTime()}
                     day={day}
+                    zoneHours={second?.apart[i]}
                     occurrences={list}
                     colors={colors}
                     selected={selected}
                     onOpen={openOne}
-                    onMove={actions.move}
-                    onCopy={actions.copy}
+                    actions={actions}
                     movable={movable}
                     onSlot={(at) => actions.create(slotDraft(at), true)}
                     onRange={writable.size ? (start, end) => actions.create(rangeDraft(start, end), true) : undefined}

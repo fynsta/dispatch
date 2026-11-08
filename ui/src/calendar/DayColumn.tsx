@@ -1,6 +1,7 @@
 import { Fragment, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
-import { addDays, eventStyle, HOUR, keyOf, layoutDay, minuteOn, minutesOfDay, msOf, sameDay, startOfDay, stateOf, whenOf } from './calendar'
+import { eventStyle, HOUR, HOUR_LINES, keyOf, layoutDay, minuteOn, minutesOfDay, msOf, sameDay, shiftedBy, startOfDay, stateOf, whenOf } from './calendar'
 import type { Pending } from './eventDrafts'
+import type { EventActions } from './Events'
 import { EventName } from './EventName'
 import { t } from '../i18n'
 import { clock } from '../times'
@@ -36,18 +37,13 @@ export const snapped = (minutes: number) => Math.max(0, Math.min(24 * 60, Math.r
 export function dragged(o: Occurrence, drag: Drag): [Date, Date] {
   const [start, end] = [new Date(msOf(o.start)), new Date(msOf(o.end))]
   if (drag.resize) return [start, new Date(Math.max(end.getTime() + drag.minutes * 60_000, start.getTime() + SNAP * 60_000))]
-  const shift = (d: Date) => {
-    const moved = addDays(d, drag.days)
-    moved.setHours(d.getHours(), d.getMinutes() + drag.minutes, 0, 0)
-    return moved
-  }
-  return [shift(start), shift(end)]
+  return [shiftedBy(start, drag.days, drag.minutes), shiftedBy(end, drag.days, drag.minutes)]
 }
 
 /**
  * One day as a column of hours: events at their times, a now line today, and `proposed` drawn over it.
- * With `onMove`, an event `movable` allows can be dragged to another time or day (in a week), resized by its bottom
- * edge, or copied with ⌥ held (`onCopy`); the resulting time shows during the drag and Esc cancels it. Dragging over
+ * With `actions`, an event `movable` allows can be dragged to another time or day (in a week), resized by its bottom
+ * edge, or copied with ⌥ held; the resulting time shows during the drag and Esc cancels it. Dragging over
  * empty time calls `onRange`, double-clicking an empty hour `onSlot`, right-clicking an event `onMenu`.
  */
 export function DayColumn({
@@ -57,13 +53,13 @@ export function DayColumn({
   selected,
   proposed,
   onOpen,
-  onMove,
-  onCopy,
+  actions,
   onSlot,
   onRange,
   onMenu,
   movable,
   pending,
+  zoneHours,
 }: {
   day: Date
   occurrences: Occurrence[]
@@ -71,13 +67,14 @@ export function DayColumn({
   selected?: string | null
   proposed?: { start: string; end: string; summary: string } | null
   onOpen: (o: Occurrence) => void
-  onMove?: (o: Occurrence, start: Date, end: Date) => Promise<boolean> | void
-  onCopy?: (o: Occurrence, start: Date, end: Date) => Promise<boolean> | void
+  actions?: Pick<EventActions, 'move' | 'resize' | 'copy'>
   onSlot?: (at: Date) => void
   onRange?: (start: Date, end: Date) => void
   onMenu?: (o: Occurrence, x: number, y: number) => void
   movable?: (o: Occurrence) => boolean
   pending?: Pending | null
+  /** The second zone's time at each hour line where this day's differs from the side's (see zoneHours). */
+  zoneHours?: (string | null)[]
 }) {
   const now = new Date()
   const placed = layoutDay(occurrences, day)
@@ -149,7 +146,7 @@ export function DayColumn({
 
   function down(e: ReactPointerEvent, o: Occurrence) {
     // An immovable event can still be copied with ⌥; stay check-in/check-out parts can do neither.
-    if (o.part || drag?.settling || e.button !== 0 || !onMove || !(movable?.(o) || (e.altKey && onCopy))) return
+    if (o.part || drag?.settling || e.button !== 0 || !actions || !(movable?.(o) || e.altKey)) return
     e.stopPropagation()
     capture(e)
     setDrag({
@@ -185,14 +182,14 @@ export function DayColumn({
   }
 
   function up(o: Occurrence) {
-    if (!drag || drag.settling) return
-    const copying = drag.copy && onCopy
-    if (!drag.moved || (!drag.minutes && !drag.days) || (!copying && !movable?.(o))) return setDrag(null)
+    if (!drag || drag.settling || !actions) return
+    if (!drag.moved || (!drag.minutes && !drag.days) || (!drag.copy && !movable?.(o))) return setDrag(null)
     swallowClick()
     const [start, end] = dragged(o, drag)
     const before = shown.current
     setDrag({ ...drag, settling: true })
-    Promise.resolve(copying ? onCopy(o, start, end) : onMove!(o, start, end)).then((ok) => {
+    const saved = drag.resize ? actions.resize(o, end) : drag.copy ? actions.copy(o, start, end) : actions.move(o, start, end)
+    saved.then((ok) => {
       // The move failed, or the calendar already reloaded with the event moved.
       if (!ok || shown.current !== before) setDrag(null)
       else setDrag((d) => d && { ...d, done: true })
@@ -248,8 +245,17 @@ export function DayColumn({
       onPointerUp={made}
       onPointerCancel={() => setMaking(null)}
     >
+      {zoneHours?.map(
+        (label, i) =>
+          label && (
+            <small key={i} className="zone-hour" style={{ top: HOUR_LINES[i] * HOUR }}>
+              {label}
+            </small>
+          ),
+      )}
       {placed.map(({ occurrence: o, top, height, column, columns }) => {
         const moving = drag?.id === o.id && drag.moved ? drag : null
+        const draggable = Boolean(actions && movable?.(o))
         const shownHeight = moving?.resize ? Math.max(SNAP, height + moving.minutes) : height
         const box = {
           top: (top / 60) * HOUR,
@@ -267,7 +273,7 @@ export function DayColumn({
                 shownHeight < 30 && 'short',
                 moving?.resize && 'dragging',
                 moving && !moving.resize && !moving.copy && 'dragged-from',
-                onMove && movable?.(o) && 'movable',
+                draggable && 'movable',
               ]
                 .filter(Boolean)
                 .join(' ')}
@@ -285,7 +291,7 @@ export function DayColumn({
               </span>
               {shownHeight < 30 && !moving && <span className="event-when">{clock(new Date(msOf(o.start)))}</span>}
               {shownHeight >= 45 && <span className="event-when">{when && moving?.resize ? `${clock(when[0])} – ${clock(when[1])}` : whenOf(o, day)}</span>}
-              {onMove && movable?.(o) && <span className="event-resize" aria-hidden />}
+              {draggable && <span className="event-resize" aria-hidden />}
             </button>
             {moving && !moving.resize && when && (
               // Ghost at the drop target; the real event stays put until release.

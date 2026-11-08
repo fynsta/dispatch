@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { setLanguage } from '../i18n'
-import { clockIn, daysOf, endOf, firstDayOfWeek, instantIn, isAllDay, keyOf, layoutDay, movableIn, onDay, repeatChoices, repeatText, sameRule, step, titleOf, wallOf, whenOf, withoutEnd, withStayTimes } from './calendar'
+import { clockIn, daysOf, endOf, eventAfter, firstDayOfWeek, instantIn, isAllDay, keyOf, layoutDay, movableIn, onDay, repeatChoices, repeatText, sameRule, step, titleOf, wallOf, whenOf, withoutEnd, withStayTimes } from './calendar'
 import { dayKey } from '../../../server/tasks/due.ts'
 import type { Occurrence } from '../../../server/api/calendar.js'
 
@@ -185,6 +185,25 @@ describe('a stay’s check-in and check-out', () => {
   it('draws only the one the mail gives a time of', () => {
     const stay = occurrence('2026-12-10', '2026-12-12', { stay: { checkIn: '2026-12-10T15:00', hotel: 'Krone' } })
     expect(withStayTimes([stay]).map((o) => o.part ?? 'nights')).toEqual(['nights', 'checkIn'])
+  })
+
+  it('are one event with the stay for J and K, which go on past them to the next', () => {
+    const stay = occurrence('2026-12-10', '2026-12-12', { stay: { checkIn: '2026-12-10T16:00', checkOut: '2026-12-12T11:00', hotel: 'Krone' } })
+    const skiing = occurrence(at('2026-12-11T09:30'), at('2026-12-11T11:30'))
+    const list = withStayTimes([stay, skiing])
+    expect(eventAfter(list, stay.id, 1)).toBe(skiing.id)
+    expect(eventAfter(list, skiing.id, -1)).toBe(stay.id)
+    expect(eventAfter(list, skiing.id, 1)).toBe(skiing.id)
+  })
+})
+
+describe('eventAfter', () => {
+  const list = [occurrence(at('2026-10-22T09:00'), at('2026-10-22T10:00')), occurrence(at('2026-10-22T14:00'), at('2026-10-22T15:00'))]
+
+  it('starts at the first event not over yet, or the first of all when every one is', () => {
+    expect(eventAfter(list, null, 1, Date.parse(at('2026-10-22T12:00')))).toBe(list[1].id)
+    expect(eventAfter(list, null, 1, Date.parse(at('2026-10-23T12:00')))).toBe(list[0].id)
+    expect(eventAfter([], null, 1)).toBeNull()
   })
 })
 

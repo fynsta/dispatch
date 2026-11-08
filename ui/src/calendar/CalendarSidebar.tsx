@@ -1,5 +1,5 @@
 import { CalendarClock, Settings2 } from 'lucide-react'
-import { useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { accountName } from '../api'
 import { MonthGrid } from '../components/DatePicker'
 import { CheckDot, NavGroup, NavItem, SideNav } from '../components/SideNav'
@@ -24,6 +24,7 @@ export function CalendarSidebar({
   accounts,
   collapsed,
   onCollapse,
+  day,
   onDay,
   onShown,
   onBookingLink,
@@ -41,6 +42,8 @@ export function CalendarSidebar({
   onTasksShown: (list: TaskList, shown: boolean) => void
   collapsed: string[]
   onCollapse: (id: string) => void
+  /** The day the calendar shows, which the month marks, and showing one picked there. */
+  day: Date
   onDay: (day: Date) => void
   onShown: (calendar: CalendarInfo, shown: boolean) => void
   onBookingLink?: () => void
@@ -48,8 +51,8 @@ export function CalendarSidebar({
   onHide: () => void
 }) {
   const key = useKey()
-  const [chosen, setChosen] = useState(() => new Date())
-  const [focus, setFocus] = useState(() => new Date())
+  const [focus, setFocus] = useState(day)
+  useEffect(() => setFocus(day), [day.getTime()])
   const row = (calendar: CalendarInfo) => (
     <NavItem
       key={calendar.id}
@@ -94,7 +97,7 @@ export function CalendarSidebar({
         </>
       }
     >
-      <MonthGrid className="sidebar-month" chosen={chosen} focus={focus} onFocus={setFocus} onPick={(day) => (setChosen(day), setFocus(day), onDay(day))} />
+      <MonthGrid className="sidebar-month" chosen={day} focus={focus} onFocus={setFocus} onPick={onDay} />
       {accounts.map((a) => group(a.id, accountName(a), calendars.filter((c) => c.source === a.id), <AccountBadge account={a} />, shownLists.filter((l) => l.source === a.id)))}
       {group(SUBSCRIPTIONS, t('Subscriptions'), calendars.filter((c) => c.source === 'subscription'))}
       {/* Birthdays from every account's contacts, in their own section. */}

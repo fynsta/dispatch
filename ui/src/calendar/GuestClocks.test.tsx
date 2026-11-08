@@ -3,10 +3,13 @@ import { describe, expect, it, vi } from 'vitest'
 import { FakeServer } from '../../../test/fake-backend'
 import { Hours } from './CalendarView'
 import { useGuestClocks } from './GuestClocks'
-import { ZonesProvider } from './zones'
+import { useZoneHours, ZonesProvider } from './zones'
 import type { Person } from '../../../server/api/mail.js'
 import type { Settings } from '../../../server/api/settings.js'
 import type { Whereabouts } from '../../../server/api/people.js'
+
+// The hours down the side of today's grid, as the calendar draws them.
+const TodaysHours = () => <Hours second={useZoneHours([new Date()])} />
 
 // The guests' chips, as the editor's field shows them.
 function Chips({ guests, at, zone }: { guests: (Person & { address: string })[]; at: Date; zone: string }) {
@@ -30,7 +33,7 @@ function show(settings: Settings, onSave = vi.fn(), found: Record<string, Wherea
   render(
     <ZonesProvider settings={settings} onSave={onSave}>
       <Chips guests={[anna, ben]} at={at} zone="Europe/Berlin" />
-      <Hours />
+      <TodaysHours />
     </ZonesProvider>,
   )
   return onSave

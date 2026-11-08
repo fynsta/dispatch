@@ -34,6 +34,7 @@ export function sectionSidebar(scope: SidebarScope) {
           accounts={accounts}
           collapsed={collapsed}
           onCollapse={collapse}
+          day={calendar.viewDay}
           onDay={(day) => calendar.calendarView.current?.show(day)}
           onShown={(c, shown) =>
             call('PATCH /api/calendars/:id', { id: c.id }, { hidden: !shown })

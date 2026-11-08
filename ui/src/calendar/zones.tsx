@@ -1,6 +1,6 @@
 import { createContext, useContext, useMemo, type ReactNode } from 'react'
 import { t } from '../i18n'
-import { hereZone } from './calendar'
+import { hereZone, zoneHours } from './calendar'
 import type { Settings } from '../../../server/api/settings.js'
 import type { Whereabouts } from '../../../server/api/people.js'
 import { phrase } from '../../../server/text/i18n.ts'
@@ -16,6 +16,12 @@ export const useZones = () => useContext(ZonesContext)
 export function useGutterZone() {
   const { gutter } = useZones()
   return gutter && gutter !== hereZone() ? gutter : null
+}
+
+/** The second zone's time at the hour lines of `days` (see zoneHours), or null without a second zone. */
+export function useZoneHours(days: Date[]) {
+  const zone = useGutterZone()
+  return useMemo(() => (zone ? zoneHours(days, zone) : null), [zone, days.map((d) => d.getTime()).join()])
 }
 
 /** A person's location: the picked zone, else Dispatch's guess (`guessed`), else null. */

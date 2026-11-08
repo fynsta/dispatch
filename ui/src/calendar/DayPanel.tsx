@@ -11,6 +11,7 @@ import { DayTasks } from '../tasks/TasksView'
 import { shown, titled, useKey } from '../keys'
 import { DayColumn } from './DayColumn'
 import { EventDetail } from './EventDetail'
+import { useZoneHours } from './zones'
 import type { Account } from '../../../server/api/accounts.js'
 import type { CalendarInfo, Occurrence } from '../../../server/api/calendar.js'
 import type { TaskMail } from '../../../server/api/tasks.js'
@@ -65,6 +66,7 @@ export function DayPanel({
   const list = occurrences ?? []
   const allDay = list.filter((o) => onDay(o, day) && isAllDay(o, day))
   const hours = useRef<HTMLDivElement>(null)
+  const second = useZoneHours([day])
   const writable = new Set(writableOf(calendars).map((c) => c.id))
   useSettled(list, pending, onSettled)
 
@@ -105,15 +107,14 @@ export function DayPanel({
             />
           )}
           <div className="day-panel-hours" ref={hours}>
-            <Hours day={day} />
+            <Hours second={second} />
             <DayColumn
               day={day}
               occurrences={list}
               colors={colors}
               proposed={proposed && onDay({ ...proposed, allDay: false } as Occurrence, day) ? proposed : null}
               onOpen={setOpen}
-              onMove={actions.move}
-              onCopy={actions.copy}
+              actions={actions}
               movable={movableIn(writable)}
               onSlot={(at) => actions.create(slotDraft(at), true)}
               pending={pending}

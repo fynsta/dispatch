@@ -140,6 +140,17 @@
   opacity: 0.75;
 }
 
+/* A day's own time in the second zone, where its clocks differ from the rest of the week's, under the hour's line as by the side. */
+.day-column .zone-hour {
+  position: absolute;
+  left: var(--s1);
+  margin-top: 2px;
+  color: var(--faint);
+  font-size: var(--text-xs);
+  opacity: 0.75;
+  pointer-events: none;
+}
+
 .week-head .gutter small {
   display: block;
   text-align: right;

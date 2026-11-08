@@ -28,6 +28,7 @@ export function useCalendar() {
   const [calendars, setCalendars] = useState<CalendarInfo[]>([])
   const [calendarVersion, setCalendarVersion] = useState(0)
   const calendarView = useRef<CalendarHandle | null>(null)
+  const [viewDay, setViewDay] = useState(() => startOfDay(new Date()))
   const [dayShown, setDayShown] = useState<Date | null>(null)
   const [invited, setInvited] = useState<{ threadId: string; start: string; end: string; summary: string } | null>(null)
   const calendarOn = sectionOn(settings, 'calendar')
@@ -118,6 +119,8 @@ export function useCalendar() {
     calendarView,
     calendarMode,
     setCalendarMode,
+    viewDay,
+    setViewDay,
     refreshCalendars,
     renamed,
     dayShown,

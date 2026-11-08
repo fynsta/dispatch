@@ -1,0 +1,6 @@
+{
+  "account": { "name": "Mila Krause", "email": "mila@test.local" },
+  "signature": "Mila Krause",
+  "settings": { "calendarZone": "America/New_York" },
+  "calendars": [{ "name": "Work", "color": "#1BADF8", "events": [] }]
+}

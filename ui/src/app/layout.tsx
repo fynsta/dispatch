@@ -371,6 +371,7 @@ function mainPane(scope: AppLayoutScope) {
               eventSash={sash('event', measured ? room.width - CALENDAR_WIDTH : undefined)}
               onPerson={people.showPerson}
               onOpenMail={tasks.openTaskMail}
+              onViewDay={calendar.setViewDay}
             />
           ) : section === 'tasks' ? (
             <TasksView

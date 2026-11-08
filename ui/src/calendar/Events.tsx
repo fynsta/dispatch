@@ -61,6 +61,8 @@ export type EventActions = {
   answer: (o: Pick<Occurrence, 'id' | 'summary' | 'repeats'>, answer: Rsvp, tell?: boolean) => void
   /** Moves or resizes an occurrence by dragging; `allDay` moves an all-day event to other days. */
   move: (o: Occurrence, start: Date, end: Date, allDay?: boolean) => Promise<boolean>
+  /** Makes a timed occurrence end at `end` by dragging its bottom edge. */
+  resize: (o: Occurrence, end: Date) => Promise<boolean>
   /** Copies an event to another time (⌥-drag) as a one-off, in its own calendar if writable. */
   copy: (o: Pick<Occurrence, 'id'>, start: Date, end: Date) => Promise<boolean>
   /** Opens the editor prefilled with a copy of the event. */
@@ -200,6 +202,14 @@ export function useEventActions({ calendars, accounts, notify }: { calendars: Ca
         .catch(() => event),
     )
 
+  /** Gives an occurrence another time, asking first which occurrences (`ask`) for a repeating one, and says `done`; resolves to whether it did. */
+  const retime = (o: Occurrence, ask: 'move' | 'change', time: { start: string; end: string; allDay: boolean }, done: string) =>
+    which(o, ask, (w) =>
+      call('PATCH /api/event', { id: o.id, which: w, ...time })
+        .then(() => (notify(done), true))
+        .catch((e) => (failed(t('The event was not moved'))(e), false)),
+    ).then(Boolean)
+
   const noCalendar = () => notify(shown(t('No calendar can have events yet: ⌘K → Manage calendars shows an account’s.')))
 
   const actions: EventActions = {
@@ -261,16 +271,13 @@ export function useEventActions({ calendars, accounts, notify }: { calendars: Ca
           .then(() => notify(t(SAID[answer], { event: named(o) })))
           .catch(failed(t('The invitation was not answered'))),
       ),
-    move: (o, start, end, allDay = false) =>
-      which(o, 'move', (w) =>
-        call('PATCH /api/event', { id: o.id, which: w, ...(allDay ? { start: dayKey(start), end: dayKey(end) } : { start: start.toISOString(), end: end.toISOString() }), allDay })
-          .then(() => {
-            const when = allDay ? dayText(start, new Date(), { inSentence: true }) : describe(start, new Date(), { inSentence: true })
-            notify(t('Moved {event} to {when}', { event: named(o), when }))
-            return true
-          })
-          .catch((e) => (failed(t('The event was not moved'))(e), false)),
-      ).then(Boolean),
+    move: (o, start, end, allDay = false) => {
+      const time = allDay ? { start: dayKey(start), end: dayKey(end), allDay } : { start: start.toISOString(), end: end.toISOString(), allDay }
+      const when = allDay ? dayText(start, new Date(), { inSentence: true }) : describe(start, new Date(), { inSentence: true })
+      return retime(o, 'move', time, t('Moved {event} to {when}', { event: named(o), when }))
+    },
+    resize: (o, end) =>
+      retime(o, 'change', { start: o.start, end: end.toISOString(), allDay: false }, t('Moved the end of {event} to {when}', { event: named(o), when: describe(end, new Date(), { inSentence: true }) })),
     copy: (o, start, end) =>
       opened(o.id)
         .then((event) => {

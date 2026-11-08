@@ -60,6 +60,20 @@ describe('the calendar’s sidebar', () => {
     fireEvent.click(within(sidebar).getByRole('gridcell', { name: next.toLocaleDateString('en', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) }))
     await waitFor(() => expect(document.querySelector('.section-head-heading')?.textContent).toContain(next.toLocaleDateString('en', { month: 'long' })))
   })
+
+  it('follows the calendar to the day it shows, and back to today with T', async () => {
+    await start()
+    go('c')
+    const sidebar = await screen.findByRole('navigation', { name: 'Calendar' })
+    const chosen = () => within(sidebar).getByRole('gridcell', { selected: true }).getAttribute('aria-label')
+    const named = (d: Date) => d.toLocaleDateString('en', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
+    expect(chosen()).toBe(named(today))
+    for (let i = 0; i < 5; i++) press('ArrowRight')
+    const later = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 35)
+    await waitFor(() => expect(chosen()).toBe(named(later)))
+    press('t')
+    await waitFor(() => expect(chosen()).toBe(named(today)))
+  })
 })
 
 describe('the calendar', () => {
@@ -125,6 +139,24 @@ describe('the calendar', () => {
     await waitFor(() => expect(screen.queryByRole('complementary', { name: 'Event' })).toBeNull())
   })
 
+  it('goes with J past a stay’s check-in and check-out, which are the stay, to the next event', async () => {
+    const server = withCalendar()
+    const stay = { hotel: 'Krone', checkIn: `${dayOf(0)}T15:00`, checkOut: `${dayOf(2)}T10:00` }
+    server.occurrences = [occurrence('Stay at Krone', dayOf(0), dayOf(2), { stay }), occurrence('Dinner', at(1, 19), at(1, 21))]
+    await start(server)
+    go('c')
+    await waitFor(() => expect(document.querySelector('.calendar')).toBeTruthy())
+    press('4', { metaKey: true, shiftKey: true, code: 'Digit4' })
+    await waitFor(() => expect(agendaRows()).toContain('Dinner'))
+    const selected = () => [...new Set([...document.querySelectorAll('.agenda-row.selected .agenda-what')].map((n) => n.textContent))]
+    press('j')
+    expect(selected()).toEqual(['Stay at Krone', 'Check-in · Krone', 'Check-out · Krone'])
+    press('j')
+    expect(selected()).toEqual(['Dinner'])
+    press('k')
+    expect(selected()).toEqual(['Stay at Krone', 'Check-in · Krone', 'Check-out · Krone'])
+  })
+
   it('shows an event in full: where, the link to join, who comes and what it says', async () => {
     await start()
     go('c')
@@ -185,6 +217,25 @@ describe('the calendar', () => {
     press('t')
     await waitFor(() => expect(server.requests('GET occurrences')).toHaveLength(3))
     expect(fromOf(2)).toBe(fromOf(0))
+  })
+
+  it('gives the second zone’s hour by the side, and in a day’s column where that day’s differs, as in the week the clocks change', async () => {
+    const server = withCalendar()
+    server.settings.calendarZone = 'America/New_York'
+    await start(server)
+    // New York's clocks went back on Sunday 1 November 2026; Berlin's a week before.
+    emit({ type: 'link', url: 'dispatch://calendar?date=2026-11-03&view=week' })
+    await waitFor(() => expect(document.querySelectorAll('.week .day-column')).toHaveLength(7))
+    expect(document.querySelector('.week-day .week-day-date')!.textContent).toBe('1')
+    // 2:00 here is 20:00 the evening before in New York, but 21:00 before its clocks went back.
+    const twoAm = document.querySelectorAll('.hours span')[1]
+    expect(twoAm.querySelector('small')!.textContent).toMatch(/^8\sPM$/)
+    const [sunday, ...rest] = [...document.querySelectorAll('.week .day-column')]
+    // Sunday's own from 1:00 to 6:00, before New York's change at 7:00 here.
+    const sundays = [...sunday.querySelectorAll('.zone-hour')].map((n) => n.textContent)
+    expect(sundays).toHaveLength(6)
+    expect(sundays[1]).toMatch(/^9\sPM$/)
+    expect(rest.flatMap((c) => [...c.querySelectorAll('.zone-hour')])).toEqual([])
   })
 
   it('marks an event by its kind, a birthday with a cake and a flight with a plane, in the week, the month and the agenda', async () => {
@@ -809,6 +860,23 @@ describe('making and changing events', () => {
     fireEvent.contextMenu(dentist, { clientX: 300, clientY: 200 })
     const own = await screen.findByRole('menu')
     expect(within(own).getAllByRole('menuitem').map((b) => b.textContent)).toEqual(['Open', 'Edit…', 'Duplicate…', 'Delete…'])
+  })
+
+  it('makes an event longer by dragging its bottom edge, saying when it now ends', async () => {
+    const server = await start(withHome())
+    go('c')
+    await waitFor(() => expect(document.querySelector('.calendar')).toBeTruthy())
+    press('d')
+    await waitFor(() => expect([...document.querySelectorAll('.day-column .event')].some((e) => e.textContent?.includes('Dentist'))).toBe(true))
+    // jsdom finds nothing under a point; resizing keeps the event's day anyway.
+    document.elementsFromPoint = () => []
+    const dentist = [...document.querySelectorAll('.day-column .event')].find((e) => e.textContent?.includes('Dentist'))!
+    const edge = dentist.querySelector('.event-resize')!
+    fireEvent.pointerDown(edge, { button: 0, clientY: 500 })
+    fireEvent.pointerMove(edge, { clientY: 564 })
+    fireEvent.pointerUp(edge, { clientY: 564 })
+    await waitFor(() => expect(server.changed).toEqual([{ changed: { id: 'Dentist@' + at(0, 16), which: 'all', start: at(0, 16), end: at(0, 18), allDay: false } }]))
+    expect((await screen.findByText(/“Dentist” to/)).textContent).toMatch(/^Moved the end of “Dentist” to today, 6:00\sPM$/)
   })
 
   it('edits an event of one’s own with E, sending only what changed', async () => {

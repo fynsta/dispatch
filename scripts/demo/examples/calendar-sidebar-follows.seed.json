@@ -1,0 +1,15 @@
+{
+  "account": { "name": "Mila Krause", "email": "mila@test.local" },
+  "signature": "Mila Krause",
+  "midweek": true,
+  "calendars": [
+    {
+      "name": "Work",
+      "color": "#1BADF8",
+      "events": [
+        { "summary": "Weekly sync", "day": -2, "at": "10:00", "minutes": 60, "rrule": "FREQ=WEEKLY;COUNT=10" },
+        { "summary": "Design review", "day": 1, "at": "14:00", "minutes": 60 }
+      ]
+    }
+  ]
+}

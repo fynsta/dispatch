@@ -32,6 +32,7 @@ export default {
   Delete: 'Löschen',
   'The invitation was not answered': 'Die Einladung wurde nicht beantwortet',
   'Moved {event} to {when}': '{event} auf {when} verschoben',
+  'Moved the end of {event} to {when}': 'Ende von {event} auf {when} verschoben',
   'The event was not moved': 'Das Ereignis wurde nicht verschoben',
   'Saved {event}': '{event} gespeichert',
   'The event was not saved': 'Das Ereignis wurde nicht gespeichert',
