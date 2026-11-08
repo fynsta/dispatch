@@ -35,6 +35,10 @@ export function useServerEvents(scope: UseServerEventsScope) {
   const waiting = useRef<ServerEvent[]>([])
   const ready = Boolean(accounts?.length) && settingsLoaded && foldersLoaded
   const onEvent = useRef<(event: ServerEvent) => void>(() => {})
+  const draftsChanged = () => {
+    refreshUnread()
+    if (viewRole === 'drafts') load()
+  }
   const mailChanged = () => {
     refreshUnread()
     // New mail may reveal a group it came through.
@@ -73,8 +77,7 @@ export function useServerEvents(scope: UseServerEventsScope) {
         else send(event.draft, openWindow)
         return
       case 'drafts':
-        if (viewRole === 'drafts') load()
-        return
+        return draftsChanged()
       case 'update':
         setDesktop((d) => ({ ...d, updates: event.update }))
         if (event.update.status === 'ready') notify(shown(t('Dispatch {version} is ready: ⌘K → Restart to update, or it installs when you quit.', { version: event.update.next ?? '' })), false, 8000)
@@ -117,8 +120,7 @@ export function useServerEvents(scope: UseServerEventsScope) {
         return refreshScheduled()
       case 'kept':
         refreshScheduled()
-        if (viewRole === 'drafts') load()
-        return
+        return draftsChanged()
       case 'outbox':
         return refreshOutbox()
       case 'folders':

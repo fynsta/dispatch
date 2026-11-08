@@ -1437,6 +1437,17 @@ describe('sidebar', () => {
     expect(folderItems('me@work.org').map((item) => item.textContent)).toContain('Drafts2')
   })
 
+  it('counts a draft as soon as one kept on this Mac, or saved from another window, reaches Drafts', async () => {
+    const server = twoAccounts()
+    await start(server)
+    server.mail.push(mail({ subject: 'Written offline', folder: 'Drafts', draft: true, seen: true, from: me, to: [anna], date: day(9) }))
+    emit({ type: 'kept' })
+    await waitFor(() => expect(folderItems('me@example.com').map((item) => item.textContent)).toContain('Drafts1'))
+    server.mail.push(mail({ subject: 'Written in a window', folder: 'Drafts', draft: true, seen: true, from: me, to: [anna], date: day(8) }))
+    emit({ type: 'drafts' })
+    await waitFor(() => expect(folderItems('me@example.com').map((item) => item.textContent)).toContain('Drafts2'))
+  })
+
   it('lists all accounts together, then each account with its folders, with unread counts', async () => {
     await start(twoAccounts())
     const all = folderItems('All accounts')[0]
