@@ -22,6 +22,8 @@ let url
 const held = { accounts: {}, oauth: null, muted: null, rules: null, calendars: null, booking: null, jobs: [], woken: [], forgot: [] }
 let down = false
 let listening = 0 // the streams of its news open
+const streams = new Set() // and their responses, to send news on
+let jobsAsked = 0
 const refuse = new Set() // account IDs the server refuses
 let pages = true // whether its booking pages answer
 
@@ -39,7 +41,7 @@ beforeAll(async () => {
   app.put('/api/link/calendars', (req, res) => ((held.calendars = req.body.choices), res.json({})))
   app.put('/api/link/booking', (req, res) => ((held.booking = req.body), res.json({})))
   app.get('/api/link/booking/links', (req, res) => res.json([{ id: 'o-abcdef' }]))
-  app.get('/api/link/jobs', (req, res) => res.json(held.jobs))
+  app.get('/api/link/jobs', (req, res) => (jobsAsked++, res.json(held.jobs)))
   app.get('/api/link/woken', (req, res) => res.json(held.woken))
   app.post('/api/link/jobs', (req, res) => ((held.jobs = [...held.jobs, ...req.body.jobs]), res.json({ taken: req.body.jobs.length })))
   app.delete('/api/link/jobs/:id', (req, res) => {
@@ -51,7 +53,8 @@ beforeAll(async () => {
   app.get('/api/events', (req, res) => {
     if (held.eventsTo) return res.redirect(307, held.eventsTo)
     listening += 1
-    req.on('close', () => (listening -= 1))
+    streams.add(res)
+    req.on('close', () => (listening -= 1, streams.delete(res)))
     res.set('content-type', 'text/event-stream').flushHeaders()
   })
   server = app.listen(0, '127.0.0.1')
@@ -250,6 +253,18 @@ describe('linked', () => {
     await handedOver()
     expect(woken()).toEqual(held.woken)
     expect(events).not.toContainEqual({ type: 'mail', accountId: account.id })
+  })
+
+  it('asks the server for its jobs only when its news says they changed, while it hears that news', async () => {
+    await link.link(url, 'tok')
+    await vi.waitFor(() => expect(listening).toBe(1))
+    await handedOver()
+    const asked = jobsAsked
+    await handedOver()
+    expect(jobsAsked).toBe(asked)
+    held.jobs = [snooze(5)]
+    for (const stream of streams) stream.write(`data: ${JSON.stringify({ type: 'scheduled' })}\n\n`)
+    await vi.waitFor(() => expect(handedJobs.remoteJobs().map((job) => job.id)).toEqual(['snooze-5']))
   })
 
   it('takes a job back from the server to write on, and tells it of snoozed mail moved here', async () => {

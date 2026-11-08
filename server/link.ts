@@ -132,6 +132,10 @@ let timer: scheduler.Loop | null = null
 let ticking: Promise<unknown> | null = null
 let again = false
 let events: scheduler.Loop | null = null // the server's news stream, while linked
+let listening = false // whether that stream is open
+
+/** Whether the server's news is heard now, so what it tells of needn't be asked for. */
+export const hearing = () => listening
 let state: { reachable: boolean | null; error: string | null; at: string | null } = { reachable: null, error: null, at: null }
 
 export const linked = () => Boolean(settings().server?.url) && hasSecret(TOKEN)
@@ -353,6 +357,7 @@ function listen() {
       const res = await fetch(`${base()}/api/events`, { headers: { 'x-dispatch-token': getSecret(TOKEN) }, redirect: 'manual', signal })
       if (!res.ok) throw new Error(t('The server answered {status}.', { status: res.status }))
       wait = 5_000
+      listening = true
       let rest = ''
       for await (const chunk of res.body!.pipeThrough(new TextDecoderStream())) {
         rest += chunk
@@ -366,6 +371,8 @@ function listen() {
     } catch (error) {
       if (signal.aborted) return
       log.failing('link-events', 'link: not hearing the Dispatch server', { error })
+    } finally {
+      listening = false
     }
     again(wait)
     wait = Math.min(wait * 2, 5 * 60_000)

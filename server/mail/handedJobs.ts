@@ -1,4 +1,4 @@
-import { addPart, announce, call, linked } from '../link.ts'
+import { addPart, announce, call, hearing, linked } from '../link.ts'
 import * as log from '../log.ts'
 import { onMoved } from './moving.ts'
 import { jobs, saveJobs, unsnoozed, type Job } from './schedule.ts'
@@ -13,6 +13,7 @@ import type { Snoozing } from '../api/mail.js'
  */
 
 let remote: Job[] = [] // the server's jobs as last fetched
+let fetchedHearing = false // whether they were fetched while the server's news was heard
 
 /** Whether the server could do `job` without this Mac. */
 export function handable(job: Job) {
@@ -75,7 +76,12 @@ addPart('jobs', {
       saveJobs(jobs().filter((job) => !ids.has(job.id)))
       log.info('link: handed jobs to the Dispatch server', { jobs: handing.length })
     }
-    await fetchJobs()
+    // While its news is heard, the server tells when its jobs change; asked once more after hearing it again, for what
+    // was missed meanwhile.
+    if (handing.length || !hearing() || !fetchedHearing) {
+      await fetchJobs()
+      fetchedHearing = hearing()
+    }
   },
   async takeBack() {
     try {
@@ -85,6 +91,7 @@ addPart('jobs', {
       }
     } finally {
       remote = []
+      fetchedHearing = false
       announce({ type: 'scheduled' })
     }
   },
