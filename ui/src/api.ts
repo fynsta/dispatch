@@ -227,4 +227,4 @@ export function shortName(a: Account, accounts: Account[]) {
 }
 
 export const displayName = (p: Person) => p.name || p.address || 'Unknown'
-export const formatPerson = (p: Person) => (p.name ? `${/[,;:@<>"()[\]\\]/.test(p.name) ? `"${p.name.replace(/(["\\])/g, '\\$1')}"` : p.name} <${p.address}>` : (p.address ?? ''))
+export { formatPerson } from '../../server/text/addresses.ts'

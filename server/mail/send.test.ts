@@ -442,6 +442,17 @@ describe('send', () => {
     expect(sent.toString().replace(/^Bcc: .*\r\n/m, '')).toBe(raw.toString())
   })
 
+  it('sends to each address once, whatever its case, where it first shows: To before Cc before Bcc', async () => {
+    await send(account(), draft({ to: 'Anna <anna@example.com>, ANNA@example.com', cc: 'anna@Example.com, "Weber, Ben" <ben@example.com>', bcc: 'Ben@example.com, dan@example.com' }))
+    const [{ envelope, raw }] = transport.sendMail.mock.calls[0]
+    expect(envelope.to).toEqual(['anna@example.com', 'ben@example.com', 'dan@example.com'])
+    const sent = await simpleParser(raw)
+    expect(sent.to.value).toEqual([{ name: 'Anna', address: 'anna@example.com' }])
+    expect(sent.cc.value).toEqual([{ name: 'Weber, Ben', address: 'ben@example.com' }])
+    const [[, filed]] = saveToSent.mock.calls
+    expect((await simpleParser(filed)).bcc.value).toEqual([{ name: '', address: 'dan@example.com' }])
+  })
+
   it('files a signed message in Sent with its Bcc line, outside what is signed, so its signature still holds', async () => {
     const ca = authority()
     const a = account()

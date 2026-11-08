@@ -7,6 +7,7 @@ import * as kept from '../mail/kept.ts'
 import * as log from '../log.ts'
 import { readMessage } from '../mail/reading.ts'
 import * as outbox from '../mail/outbox.ts'
+import { formatPerson } from '../text/addresses.ts'
 import { upload } from '../mail/cloudfiles.ts'
 import { closedTo, documentName } from '../mail/doclinks.ts'
 import * as schedule from '../mail/schedule.ts'
@@ -16,7 +17,7 @@ import { t } from '../text/words.ts'
 import { newestCopy, saveDraft, sendNow } from '../mail/outgoing.ts'
 import { isTime, type Context } from './shared.ts'
 import type { App, Saved } from '../api/compose.js'
-import type { AddressObject, EmailAddress } from 'mailparser'
+import type { AddressObject } from 'mailparser'
 import * as drafts from '../mail/drafts.ts'
 import * as connections from '../mail/connections.ts'
 
@@ -50,9 +51,7 @@ export function composeRoutes(app: App, { broadcast }: Context) {
     const parsed = await readMessage(getAccount(account), folder, uid)
     // The UID belongs to the copy of the folder at that time; in a recreated folder it is another message's.
     const uidvalidity = cache.folder(account, folder)?.uidvalidity
-    // Formats an address as typed: Carla <carla@example.com>, quoting the name only when needed ("Weber, Jonas").
-    const person = ({ name, address }: EmailAddress) => (!name ? address : `${/[,;:<>@"()[\]\\]/.test(name) ? `"${name.replace(/(["\\])/g, '\\$1')}"` : name} <${address}>`)
-    const list = (field: AddressObject | AddressObject[] | undefined) => [field ?? []].flat().flatMap((addresses) => addresses.value).flatMap((entry) => entry.group ?? [entry]).filter((entry) => entry.address).map(person).join(', ')
+    const list = (field: AddressObject | AddressObject[] | undefined) => [field ?? []].flat().flatMap((addresses) => addresses.value).flatMap((entry) => entry.group ?? [entry]).filter((entry) => entry.address).map(formatPerson).join(', ')
     const from = parsed.from?.value[0]?.address?.toLowerCase()
     // A draft written in Gmail or another program is read from its HTML (mail/drafts.ts).
     const elsewhere = draftOfHtml(parsed.html)

@@ -12,6 +12,10 @@ const ADDRESS = new RegExp(`^${PART}@${LABEL}(?:\\.${LABEL})*$`)
  */
 export const isAddress = (text: unknown): text is string => typeof text === 'string' && text.length <= 254 && ADDRESS.test(text)
 
+/** Someone as a To, Cc or Bcc line writes them: `Carla <carla@example.com>`, quoting a name only where it needs it ("Weber, Jonas"). */
+export const formatPerson = (p: { name?: string; address?: string }): string =>
+  p.name ? `${/[,;:@<>"()[\]\\]/.test(p.name) ? `"${p.name.replace(/(["\\])/g, '\\$1')}"` : p.name} <${p.address}>` : (p.address ?? '')
+
 /** The lower-cased address of a recipient entry, either `Name <address>` or a bare address. */
 export const addressIn = (entry: string): string => (entry.match(/<([^>]*)>\s*$/)?.[1] ?? entry).trim().toLowerCase()
 

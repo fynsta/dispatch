@@ -7,7 +7,7 @@ import SMTPConnection from 'nodemailer/lib/smtp-connection'
 import { getSecret } from '../secrets.ts'
 import { pgpIdentity, smimeIdentity, type PgpIdentity, type SmimeIdentity } from '../trust/own-keys.ts'
 import { graphToken, needsAccess, sendGmail } from '../accounts/apis.ts'
-import { messageIdFor } from '../text/addresses.ts'
+import { formatPerson, messageIdFor } from '../text/addresses.ts'
 import { htmlToText } from '../text/html.ts'
 import { GRAPH_SEND_SCOPE, SHARED_SEND_SCOPE, sendMime } from '../accounts/graph.ts'
 import { sender } from '../accounts/identities.ts'
@@ -32,6 +32,14 @@ export type Outgoing = Partial<Draft> & { replyTo?: string; messageId?: string; 
 export type Refused = Error & { refused?: string[] }
 
 const addresses = (text: string | undefined) => addressparser(text ?? '', { flatten: true }).map((entry) => entry.address).filter(Boolean)
+
+/** `draft` with each address in To, Cc and Bcc once, whatever its case, where it first shows: To before Cc before Bcc. */
+function eachOnce(draft: Outgoing): Outgoing {
+  const seen = new Set<string>()
+  const firstTime = (address: string) => !seen.has(address.toLowerCase()) && Boolean(seen.add(address.toLowerCase()))
+  const kept = (line?: string) => addressparser(line ?? '', { flatten: true }).filter((p) => p.address && firstTime(p.address)).map(formatPerson).join(', ')
+  return { ...draft, to: kept(draft.to), cc: kept(draft.cc), bcc: kept(draft.bcc) }
+}
 
 function reaching(account: MailAccount) {
   const { host, port } = (account.smtp as Server)
@@ -238,7 +246,8 @@ function signingWith(account: MailAccount, address: string, method?: string | nu
  * error (so the message isn't mistaken for unsent and sent again); if the server refused some recipients it resolves to
  * an error explaining why, with them as `refused`.
  */
-export async function send(account: MailAccount, draft: Outgoing): Promise<Refused | void> {
+export async function send(account: MailAccount, written: Outgoing): Promise<Refused | void> {
+  const draft = eachOnce(written)
   const recipients = [draft.to, draft.cc, draft.bcc].flatMap(addresses)
   if (!recipients.length) throw new Error(t('Add at least one recipient.'))
   // The Graph and Gmail APIs read the recipients, Bcc included, from the message itself.
