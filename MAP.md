@@ -221,5 +221,6 @@ or none (`server/mail/codes.mails.test.ts`). `scripts/mail-fixtures.mjs` makes s
 - `scripts/`: packaging (`package.sh`, `harden-mac.sh`), deploying the server, the test runner, and `demo/` for
   videos and screenshots (see AGENTS.md). For reviewing the architecture: `imports.mjs` (the import graph, its cycles,
   and who imports a module's names) and `frozen-reads.mjs` (where server code may change what `files.ts` read in place).
-- `docs/`: designs of the larger parts and plans for later ([PLANS.md](docs/PLANS.md)); `design/`: mockups.
+- `docs/`: designs of the larger parts and plans for later ([PLANS.md](docs/PLANS.md)), and what Google's APIs were
+  measured to do ([GOOGLE.md](docs/GOOGLE.md)); `design/`: mockups.
 - `LICENSE` (AGPL-3.0-or-later) and `NOTICE`.
