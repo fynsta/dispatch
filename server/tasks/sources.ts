@@ -16,7 +16,8 @@ export const REMINDERS = 'reminders'
 export type Account = CalendarAccount
 export type RemindersAccount = { id: string; kind: 'reminders'; tasks: boolean }
 export type TaskAccount = Account | RemindersAccount
-export type FoundList = { remote: string; name: string; color: string | null; writable: boolean }
+/** `stamp` is the source's mark of the list that changes when a task in it is added, moved, ticked off or deleted. */
+export type FoundList = { remote: string; name: string; color: string | null; writable: boolean; stamp?: string | null }
 /** A file as a source lists it; `content` is base64 when the source includes the bytes. */
 export type FoundFile = { remote?: string | null; name: string; type: string; size: number; content?: string }
 export type FoundTask = { remote: string; parent: string | null; title: string; notes?: string; due?: string | null; important?: boolean; done?: string | null; created?: string; remind?: string | null; repeat?: string | null; messageId?: string | null; subject?: string | null; assigned?: boolean; attachments?: FoundFile[]; steps?: FoundTask[] }

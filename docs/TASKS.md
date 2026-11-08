@@ -40,7 +40,7 @@ deleted here, for every source; To Do makes a task a checklist item the same way
 
 | Source | Protocol | Incremental sync | Consent |
 |---|---|---|---|
-| Google | Tasks API v1, a new `gtasks.ts` | `updatedMin` with `showDeleted` and `showHidden`; there is no sync token | `https://www.googleapis.com/auth/tasks` (sensitive), asked for the first time Tasks is turned on for the account, not at sign-in |
+| Google | Tasks API v1, a new `gtasks.ts` | `updatedMin` with `showDeleted` and `showHidden`, and the open tasks whole once the list's etag has changed, as a move leaves a task's `updated` alone; there is no sync token | `https://www.googleapis.com/auth/tasks` (sensitive), asked for the first time Tasks is turned on for the account, not at sign-in |
 | Microsoft | Graph `/me/todo/lists/{id}/tasks/delta`, a new `mstodo.ts` | delta link | `Tasks.ReadWrite`, a token of its own as calendars have, asked for when Tasks is turned on |
 | Password accounts (Fastmail, Nextcloud, Radicale…) | CalDAV: the collections [caldav.js](../server/calendar/caldav.ts) now skips for naming only `VTODO` | `sync-collection` REPORT, ctag and etags otherwise | The account's password |
 | Apple's Reminders, on a Mac | EventKit, through `native/reminders.swift` (built into the app as `dispatch-reminders`), run by `reminders.ts` | none to ask for: every list whole, and again whenever EventKit says Reminders changed | macOS asks once; refused, only System Settings → Privacy & Security allows it |

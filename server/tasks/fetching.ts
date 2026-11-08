@@ -12,7 +12,11 @@ export const taskIdFor = (list: string, remote: string) => `t${hash(`${list}\n${
 
 /** Upserts a row per list the account has and drops the rest; returns whether any list was added or removed. */
 function ensureRows(source: string, found: FoundList[]) {
-  const { gone, came } = inTransaction((db) => keepRows(db, LISTS, source, found, (list) => listIdFor(source, list.remote)))
+  const { gone, came } = inTransaction((db) => {
+    const kept = keepRows(db, LISTS, source, found, (list) => listIdFor(source, list.remote))
+    for (const list of found) db.prepare('UPDATE lists SET stamp = ? WHERE id = ?').run(list.stamp ?? null, listIdFor(source, list.remote))
+    return kept
+  })
   gone.forEach(dropList)
   return gone.length > 0 || came
 }

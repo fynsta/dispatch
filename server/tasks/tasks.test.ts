@@ -42,7 +42,7 @@ describe('the list on this Mac', () => {
     db.close()
     const old = new DatabaseSync(join(dir, 'tasks.db'))
     old.exec(`DROP TRIGGER files_gone; DROP TABLE files; DROP TABLE positions; DROP TABLE typed; ALTER TABLE tasks DROP COLUMN assigned;
-      ALTER TABLE links DROP COLUMN address; INSERT INTO waiting (source, list, action) VALUES ('account', 'list', '{}'); PRAGMA user_version = 1`)
+      ALTER TABLE links DROP COLUMN address; ALTER TABLE lists DROP COLUMN stamp; INSERT INTO waiting (source, list, action) VALUES ('account', 'list', '{}'); PRAGMA user_version = 1`)
     old.close()
     db.open(dir)
     expect(reading.all()).toEqual([made])
@@ -56,7 +56,7 @@ describe('the list on this Mac', () => {
     expect(reading.all().find((t) => t.id === made.id).mail).toEqual(mail)
     db.close()
     const old = new DatabaseSync(join(dir, 'tasks.db'))
-    old.exec('ALTER TABLE links DROP COLUMN address; PRAGMA user_version = 2')
+    old.exec('ALTER TABLE links DROP COLUMN address; ALTER TABLE lists DROP COLUMN stamp; PRAGMA user_version = 2')
     old.close()
     db.open(dir)
     expect(reading.all().find((t) => t.id === made.id).mail).toEqual({ ...mail, address: null })

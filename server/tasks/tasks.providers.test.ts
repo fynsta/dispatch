@@ -125,6 +125,25 @@ describe('Google Tasks', () => {
     expect(reading.all().map((t) => t.title)).toEqual(['Changed on the phone', ...before.slice(1)])
   })
 
+  it('sees a step moved elsewhere, which Google counts as a change to its list but not to it', async () => {
+    const [list] = fake.google.get('me').lists
+    const google = fake.google.get('me').tasks.get(list.id)
+    for (const task of google) task.updated = '2026-01-01T00:00:00.000Z'
+    delete google.find((t) => t.title === 'Ask Jonas').parent
+    list.etag = 'moved on the phone'
+    await syncing.refreshNow(account.id)
+    expect(named('Ask Jonas').parent).toBeNull()
+  })
+
+  it('asks Google once for a list’s tasks while none in it was added, moved, ticked off or deleted', async () => {
+    const google = fake.google.get('me').tasks.get(fake.google.get('me').lists[0].id)
+    Object.assign(google.find((t) => t.title === 'Ask Jonas'), { title: 'Ask Jonas again', updated: new Date().toISOString() })
+    const before = asked.length
+    await syncing.refreshNow(account.id)
+    expect(asked.slice(before).filter((a) => a.endsWith('/tasks'))).toHaveLength(1)
+    expect(named('Ask Jonas again')).toBeTruthy()
+  })
+
   it('links a task Gmail made to its mail, by the Message-ID of its thread', () => {
     expect(named('Check the cost estimate').mail).toEqual({ messageId: '<q4@acme.de>', accountId: null, subject: 'Q4 roadmap review', from: null, address: null, date: null })
   })

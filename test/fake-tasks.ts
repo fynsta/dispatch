@@ -24,7 +24,7 @@ export function fakeTasks({ now = () => new Date() } = {}) {
    */
   function addGoogle(email, { title, tasks = [] }) {
     const account = of(google, email)
-    const list = { id: id('gl'), title }
+    const list = { id: id('gl'), title, etag: id('e') }
     account.lists.push(list)
     account.tasks.set(list.id, [])
     const put = (t, parent) => {
@@ -89,27 +89,33 @@ export function fakeTasks({ now = () => new Date() } = {}) {
     if (!list) return notFound()
     const task = match[2] && list.find((t) => t.id === match[2] && !t.deleted)
     const touch = (t) => (t.updated = now().toISOString())
+    // Google gives a list a new etag when a task in it is added, moved, ticked off or deleted, not when one is edited.
+    const stir = () => (account.lists.find((l) => l.id === match[1]).etag = id('e'))
     if (!match[2] && method === 'GET') {
       const since = url.searchParams.get('updatedMin')
       const deleted = url.searchParams.get('showDeleted') === 'true'
       const assigned = url.searchParams.get('showAssigned') === 'true'
-      return json({ items: list.filter((t) => (!since || t.updated >= since) && (deleted || !t.deleted) && (assigned || !t.assignmentInfo)) })
+      const completed = url.searchParams.get('showCompleted') !== 'false'
+      return json({ items: list.filter((t) => (!since || t.updated >= since) && (deleted || !t.deleted) && (assigned || !t.assignmentInfo) && (completed || t.status !== 'completed')) })
     }
     if (!match[2] && method === 'POST') {
       const made = { id: id('gt'), status: 'needsAction', ...read(init), ...(url.searchParams.get('parent') && { parent: url.searchParams.get('parent') }), updated: now().toISOString() }
       if (made.status === 'completed') made.completed = now().toISOString()
       list.push(made)
+      stir()
       return json(made)
     }
     if (!task) return notFound()
+    // Google leaves `updated` as it was when a task moves.
     if (match[3]) {
       if (url.searchParams.get('parent')) task.parent = url.searchParams.get('parent')
       else delete task.parent
-      touch(task)
+      stir()
       return json(task)
     }
     if (method === 'PATCH') {
       const body = read(init)
+      if (body.status && body.status !== task.status) stir()
       Object.assign(task, body)
       if (body.status === 'completed' && !task.completed) task.completed = now().toISOString()
       if (body.status === 'needsAction') delete task.completed
@@ -119,6 +125,7 @@ export function fakeTasks({ now = () => new Date() } = {}) {
     }
     if (method === 'DELETE') {
       for (const t of list) if (t === task || t.parent === task.id) (t.deleted = true), touch(t)
+      stir()
       return json({}, 204)
     }
     return json(task)

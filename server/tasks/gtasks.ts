@@ -43,7 +43,7 @@ const google = (account: Account, path: string, params: Record<string, unknown> 
 const every = async (account: Account, path: string, params: Record<string, unknown>) => (await googlePages((pageToken) => google(account, path, { ...params, pageToken }))).items
 
 export async function lists(account: Account): Promise<FoundList[]> {
-  return (await every(account, 'users/@me/lists', { maxResults: 100 })).map((l) => ({ remote: l.id, name: l.title || 'Tasks', color: null, writable: true }))
+  return (await every(account, 'users/@me/lists', { maxResults: 100 })).map((l) => ({ remote: l.id, name: l.title || 'Tasks', color: null, writable: true, stamp: l.etag ?? null }))
 }
 
 const threads: Map<string, string | null> = new Map()
@@ -80,22 +80,22 @@ async function taskOf(account: Account, task: any): Promise<FoundTask> {
 }
 
 /**
- * Fetches what changed in a list since its cursor (the last fetch time minus OVERLAP). The first fetch returns every
- * task, including completed and cleared ones; later fetches return changed tasks and the IDs of deleted ones.
+ * Fetches what changed in a list since its cursor: the last fetch time minus OVERLAP, and the list's stamp then. The
+ * first fetch returns every task, including completed and cleared ones; later fetches return changed tasks and the IDs
+ * of deleted ones. Google leaves a task's `updated` as it was when it moves, but changes its list's stamp, so the open
+ * tasks are read whole again, for where they are, once the stamp has changed.
  */
 export async function changes(account: Account, list: ListRow): Promise<Changes> {
-  const now = Date.now()
   const path = `lists/${encodeURIComponent(list.remote as string)}/tasks`
   // Tasks assigned in Docs or Chat are omitted unless showAssigned is set.
-  const params = { maxResults: 100, showCompleted: true, showHidden: true, showAssigned: true }
-  const cursor = new Date(now - OVERLAP).toISOString()
-  if (!list.cursor) return { cursor, all: await Promise.all((await every(account, path, params)).filter((t) => !t.deleted).map((t) => taskOf(account, t))) }
-  const items = await every(account, path, { ...params, showDeleted: true, updatedMin: list.cursor })
-  return {
-    cursor,
-    changed: await Promise.all(items.filter((t) => !t.deleted).map((t) => taskOf(account, t))),
-    removed: items.filter((t) => t.deleted).map((t) => t.id),
-  }
+  const params = { maxResults: 100, showAssigned: true }
+  const cursor = `${new Date(Date.now() - OVERLAP).toISOString()} ${list.stamp ?? ''}`
+  const found = (items: any[]) => Promise.all(items.filter((t) => !t.deleted).map((t) => taskOf(account, t)))
+  if (!list.cursor) return { cursor, all: await found(await every(account, path, { ...params, showCompleted: true, showHidden: true })) }
+  const [since, stamp] = list.cursor.split(' ')
+  const changed = await every(account, path, { ...params, showCompleted: true, showHidden: true, showDeleted: true, updatedMin: since })
+  const moved = stamp === (list.stamp ?? '') ? [] : await every(account, path, { ...params, showCompleted: false })
+  return { cursor, changed: await found([...new Map([...moved, ...changed].map((t) => [t.id, t])).values()]), removed: changed.filter((t) => t.deleted).map((t) => t.id) }
 }
 
 /** A due value as Google takes it: the day at midnight UTC, dropping any time. */
