@@ -10,6 +10,7 @@ import * as log from '../log.ts'
 import { domainOf } from '../text/addresses.ts'
 import { accessToken, GOOGLE_DRIVE_SCOPE, hasScope } from '../accounts/oauth.ts'
 import type { Account } from '../accounts/accounts.ts'
+import type { ClosedLink } from '../api/compose.js'
 
 const TIMEOUT = 10_000
 const KEPT = 10 * 60_000
@@ -82,9 +83,10 @@ export async function documentName(link: string, accounts: Account[]) {
 /**
  * Who may open the document as `account` sees it: `{ name, anyone, domains, people, unsure }`. `domains` are
  * organisations whose members all may open it, `people` individual addresses, and `unsure` means some readers (e.g.
- * group members) can't be identified by address. Null if the account can't see the permissions.
+ * group members) can't be identified by address. `{ name }` alone where the account sees the document but not who may
+ * open it; null where it can't see the document.
  */
-async function openersAs(account: Account, document: Document, link: string): Promise<(Readers & { name?: string }) | null> {
+async function openersAs(account: Account, document: Document, link: string): Promise<(Readers & { name?: string }) | { name: string } | null> {
   const domain = domainOf(account.email)
   const readers: Readers = { anyone: false, domains: [], people: [], unsure: false }
   if (document.provider === 'google') {
@@ -96,7 +98,7 @@ async function openersAs(account: Account, document: Document, link: string): Pr
     if (!response.ok) return null
     const { name, permissions } = await response.json()
     // Drive reveals permissions only to users who can share the file, and never for a file in a shared drive.
-    if (!permissions) return null
+    if (!permissions) return { name }
     for (const p of permissions) {
       if (p.type === 'anyone') readers.anyone = true
       else if (p.type === 'domain') readers.domains.push(p.domain.toLowerCase())
@@ -129,20 +131,26 @@ async function openersAs(account: Account, document: Document, link: string): Pr
 
 /**
  * The linked documents that some `recipients` can't open, judged by the first of `accounts` that can see the permissions:
- * `[{ link, name, people }]` where `people` are those recipients. Documents whose readers can't all be identified by
- * address, or whose permissions no account can see, are left out.
+ * `[{ link, name, people }]` where `people` are those recipients, or null for a document an account sees but none can
+ * see who may open. Documents whose readers can't all be identified by address, or that no account sees, are left out.
  */
 export async function closedTo(links: string[], recipients: string[], accounts: Account[]) {
-  const closed: { link: string; name: string | null; people: string[] }[] = []
+  const closed: ClosedLink[] = []
   for (const link of new Set(links)) {
     const document = documentOf(link)
     if (!document) continue
+    let unseen: ClosedLink | null = null
     for (const account of accounts.filter((a) => a.kind === document.provider)) {
       const readers = await openersAs(account, document, link).catch((error) => {
         log.warn('doclinks: could not ask who may open a document', { account: account.id, provider: document.provider, error })
         return null
       })
       if (!readers) continue
+      if (!('anyone' in readers)) {
+        unseen ??= { link, name: readers.name, people: null }
+        continue
+      }
+      unseen = null
       if (readers.anyone || readers.unsure) break
       const people = recipients.filter((r) => {
         const address = r.toLowerCase()
@@ -151,6 +159,7 @@ export async function closedTo(links: string[], recipients: string[], accounts: 
       if (people.length) closed.push({ link, name: readers.name ?? null, people })
       break
     }
+    if (unseen) closed.push(unseen)
   }
   return closed
 }

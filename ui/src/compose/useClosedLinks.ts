@@ -7,8 +7,9 @@ import { ownText } from './forgotten'
 import type { ClosedLink, Draft } from '../../../server/api/compose.js'
 
 /**
- * Shared documents linked in the user's text that some recipients can't open; the server is asked once the links and
- * recipients stop changing (the `files` permission).
+ * Shared documents linked in the user's text that some recipients can't open, or whose readers no account can see
+ * (`notShared` holds the first kind); the server is asked once the links and recipients stop changing (the `files`
+ * permission).
  */
 export function useClosedLinks(draft: Draft) {
   const [closed, setClosed] = useState<ClosedLink[]>([])
@@ -26,6 +27,7 @@ export function useClosedLinks(draft: Draft) {
     { delay: 800 },
   )
   const closedText = (c: ClosedLink) => {
+    if (!c.people) return c.name ? t('Dispatch can’t see who may open “{name}”.', { name: c.name }) : t('Dispatch can’t see who may open the document linked to.')
     const people = listed(c.people)
     return c.name ? t('“{name}” isn’t shared with {people}.', { people, name: c.name }) : t('The document linked to isn’t shared with {people}.', { people })
   }
@@ -36,5 +38,5 @@ export function useClosedLinks(draft: Draft) {
       .then(({ name }) => name)
       .catch(() => null)
 
-  return { closed, closedText, documentName }
+  return { closed, notShared: closed.filter((c) => c.people), closedText, documentName }
 }

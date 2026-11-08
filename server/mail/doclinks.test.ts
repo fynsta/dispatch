@@ -122,11 +122,14 @@ describe('closedTo', () => {
     expect(await closedTo([doc], ['mia@partner.de'], [google])).toEqual([])
   })
 
-  it('says nothing where the account may not see who may open it, or hasn’t allowed Dispatch to look', async () => {
+  it('says nothing where the account hasn’t allowed Dispatch to look', async () => {
     expect(await closedTo([doc], ['mia@partner.de'], [google])).toEqual([])
     expect(asked).toEqual([])
+  })
+
+  it('names a document whose readers Drive doesn’t show, as for someone else’s file or one in a shared drive, with nobody it’s sure of', async () => {
     allowed.add('g')
-    expect(await closedTo([doc], ['mia@partner.de'], [google])).toEqual([])
+    expect(await closedTo([doc], ['mia@partner.de'], [google])).toEqual([{ link: doc, name: 'Q3 Budget', people: null }])
   })
 
   it('reads OneDrive’s and SharePoint’s links and grants', async () => {

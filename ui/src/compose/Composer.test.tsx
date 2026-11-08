@@ -1994,6 +1994,17 @@ describe('asking before sending', () => {
       await waitFor(() => expect(onSend).toHaveBeenCalledTimes(1))
     })
 
+    it('says when it can’t see who may open a document, without asking before sending', async () => {
+      const unseen = (server: FakeServer) => server.on('POST links/access', () => ({ closed: [{ link, name: 'Q3 Budget', people: null }] }))
+      const { onSend } = open({ to: 'mia@partner.de', subject: 'Budget', text: `See [Q3 Budget](${link}).` }, {}, unseen)
+      await waitFor(() => expect(screen.getByText('Dispatch can’t see who may open “Q3 Budget”.')).toBeInTheDocument(), { timeout: 2000 })
+      const opened = vi.spyOn(window, 'open').mockReturnValue(null)
+      fireEvent.click(screen.getByRole('button', { name: 'Open it' }))
+      expect(opened).toHaveBeenCalledWith(link, '_blank', 'noreferrer')
+      send()
+      await waitFor(() => expect(onSend).toHaveBeenCalledTimes(1))
+    })
+
     it('asks nothing when no link is to a document, or there are no recipients yet', async () => {
       const { server, onSend } = open({ to: 'mia@partner.de', subject: 'Hi', text: 'No links here.' }, {}, notShared)
       await new Promise((r) => setTimeout(r, 1000))

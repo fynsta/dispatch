@@ -64,8 +64,11 @@ export type KeptDraft = { id: string; accountId: string; to: string; subject: st
  */
 export type Outbox = { offline: string[]; waiting: { id: string; accountId: string; at: string; what: string; wakes?: boolean }[] }
 
-/** A linked document that some recipients (`people`) may not be able to open; `name` is set when the account can see it. */
-export type ClosedLink = { link: string; name: string | null; people: string[] }
+/**
+ * A linked document that some recipients (`people`) may not be able to open, or null where no account can see who may;
+ * `name` is set when the account can see it.
+ */
+export type ClosedLink = { link: string; name: string | null; people: string[] | null }
 /** A file uploaded to the account's Drive or OneDrive, to be linked in its place, and who may open the link. */
 export type Shared = { link: string; scope: 'anyone' | 'organization' }
 /**

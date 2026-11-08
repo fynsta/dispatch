@@ -1,0 +1,13 @@
+{
+  "account": { "kind": "google", "name": "Mila Krause", "email": "mila@gmail.com" },
+  "signature": "Mila",
+  "files": {
+    "mila@gmail.com": [
+      { "link": "https://docs.google.com/spreadsheets/d/1Q3bUdGeTnUmBeRs2026/edit?usp=sharing", "name": "Q3 Budget – Northwind", "shared": ["jonas@acme.test"] },
+      { "link": "https://docs.google.com/document/d/1PiTcHdEcKbYJoNaS2026/edit", "name": "Pitch script – Jonas" }
+    ]
+  },
+  "messages": [
+    { "from": "Anna Schmidt <anna@northwind.test>", "subject": "Pitch rehearsal", "text": "Hi Mila,\n\ncould you send me the budget and Jonas's script?\n\nAnna", "minutesAgo": 40 }
+  ]
+}

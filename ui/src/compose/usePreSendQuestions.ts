@@ -28,7 +28,7 @@ type Scope = {
   arriving: string[]
   uploading: Attachment[]
   tooLarge: boolean
-  closed: ClosedLink[]
+  notShared: ClosedLink[]
   encrypting: boolean
   unencryptable: { problem: string } | null
   body: React.RefObject<RichText | null>
@@ -38,7 +38,7 @@ type Scope = {
 
 /** The checks before sending: whether the recipients are addresses, and what to confirm, with the answers that fix it. */
 export function usePreSendQuestions(scope: Scope) {
-  const { draft, setDraft, asking, setAsking, own, fromAddress, ownAddresses, nudges, arriving, uploading, tooLarge, closed, encrypting, unencryptable, body, subject, files } = scope
+  const { draft, setDraft, asking, setAsking, own, fromAddress, ownAddresses, nudges, arriving, uploading, tooLarge, notShared, encrypting, unencryptable, body, subject, files } = scope
   // Questions the user already answered with "send anyway".
   const waived = useRef(new Set<Asking['about']>())
   // The recipient problem found when sending; cleared when the recipients change.
@@ -83,7 +83,7 @@ export function usePreSendQuestions(scope: Scope) {
     const attached = draft.attachments.some((a) => !a.cid) || arriving.length > 0
     if (!waived.current.has('size') && tooLarge && !uploading.length) return { about: 'size' }
     if (!waived.current.has('attachment') && !attached && mentionsAttachment(draft.text)) return { about: 'attachment' }
-    if (!waived.current.has('documents') && closed.length) return { about: 'documents' }
+    if (!waived.current.has('documents') && notShared.length) return { about: 'documents' }
     if (!waived.current.has('subject') && !draft.subject.trim()) return { about: 'subject' }
   }
 

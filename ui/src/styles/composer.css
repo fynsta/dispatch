@@ -506,6 +506,10 @@
   color: var(--accent);
 }
 
+.composer .closed-documents span {
+  display: block;
+}
+
 /* What the files attached come to, after them, of what can be sent; in the danger colour once the server won't take them. */
 .composer .files-total {
   display: inline-flex;

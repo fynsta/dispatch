@@ -145,7 +145,7 @@ export function Composer(props: Props) {
   const links = useClosedLinks(draft)
   const questions = usePreSendQuestions({
     draft, setDraft, asking, setAsking, own, fromAddress: security.fromAddress, ownAddresses: senders.map((s) => s.email.toLowerCase()), nudges,
-    arriving, uploading: files.uploading, tooLarge: files.tooLarge, closed: links.closed, encrypting: security.encrypting,
+    arriving, uploading: files.uploading, tooLarge: files.tooLarge, notShared: links.notShared, encrypting: security.encrypting,
     unencryptable: security.unencryptable, body, subject, files: files.files,
   })
   const { addressed, concern, fixNudge, backTo } = questions

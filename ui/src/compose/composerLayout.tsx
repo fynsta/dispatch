@@ -29,7 +29,7 @@ import type { Offer, Typing } from './snippets'
 import type { Asking } from './usePreSendQuestions'
 import type { Writing } from './useWriteWithAi'
 import type { Account } from '../../../server/api/accounts.js'
-import type { Attachment, Draft, Saved, TemplateInfo } from '../../../server/api/compose.js'
+import type { Attachment, ClosedLink, Draft, Saved, TemplateInfo } from '../../../server/api/compose.js'
 import type { ContactGroup } from '../../../server/api/people.js'
 import type { Snippet } from '../../../server/api/settings.js'
 import type { VoiceState } from '../../../server/api/voice.js'
@@ -55,7 +55,7 @@ export function composerLayout(scope: ComposerLayoutScope) {
     closeFind, replaceField, replace, replaceEvery, body, setDraft, d, notice, onBodyKey, found, imageSrc,
     documentName, files, setFilesOver, putIn, setTyping, placed, snippets, templates, ai, setShowQuote, showQuote, forwarded,
     dark, offered, choice, insert, setChoice, arriving, uploading, cloud, setFileMenu, total, tooLarge, serverSaid,
-    fromAddress, limit, canShare, shareAsLinks, overLimit, unshared, own, closed, closedText, exposed, moveToBcc,
+    fromAddress, limit, canShare, shareAsLinks, overLimit, unshared, own, closed, notShared, closedText, exposed, moveToBcc,
     setExposureSettled, inside, fileMenu, addressError, error, encrypting, unencryptable, lookForKeys,
     toggleProtect, canSign, protecting, copyPassword, copied, looked, naming, saveTemplate, setNaming, asking,
     refused, removeLargest, backTo, anyway, fixNudge, afterword, tidy, onVoice, onVoiceSettings, send, onSendAndDone, later,
@@ -113,9 +113,9 @@ export function composerLayout(scope: ComposerLayoutScope) {
             ? {
                 label: t('Documents not shared'),
                 icon: <Link2 size={15} />,
-                text: closed.map(closedText).join(' '),
+                text: notShared.map(closedText).join(' '),
                 children: (
-                  <button className="ghost" onClick={() => void window.open(closed[0].link, '_blank', 'noreferrer')}>
+                  <button className="ghost" onClick={() => void window.open(notShared[0].link, '_blank', 'noreferrer')}>
                     <SquareArrowOutUpRight size={15} /> {t('Open it to share it')}
                   </button>
                 ),
@@ -387,7 +387,7 @@ export function composerLayout(scope: ComposerLayoutScope) {
               <span key={c.link}>
                 {closedText(c)}{' '}
                 <button className="link" onClick={() => void window.open(c.link, '_blank', 'noreferrer')}>
-                  {t('Open it to share it')}
+                  {c.people ? t('Open it to share it') : t('Open it')}
                 </button>
               </span>
             ))}
@@ -671,8 +671,9 @@ export type ComposerLayoutScope = {
   overLimit: () => Attachment[]
   unshared: { error: string; access: boolean; files: Attachment[]; } | null
   own: Account | undefined
-  closed: { link: string; name: string | null; people: string[]; }[]
-  closedText: (c: ({ link: string; name: string | null; people: string[]; }[])[number]) => string
+  closed: ClosedLink[]
+  notShared: ClosedLink[]
+  closedText: (c: ClosedLink) => string
   exposed: { group: ContactGroup; addresses: Set<string>; } | undefined
   moveToBcc: () => void
   setExposureSettled: React.Dispatch<React.SetStateAction<boolean>>
