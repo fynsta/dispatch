@@ -254,7 +254,7 @@ function settingsOverlay(scope: AppOverlaysScope) {
   return (
     <>
       {overlay?.name === 'settings' && (
-        <SettingsWindow section={overlay.section} hidden={bookable ? [] : ['booking']} onSection={(section) => openSettings(section)} onClose={() => (setOverlay(null), booking.refreshBooking())}>
+        <SettingsWindow section={overlay.section} settings={settings} hidden={bookable ? [] : ['booking']} onSection={(section) => openSettings(section)} onClose={() => (setOverlay(null), booking.refreshBooking())}>
           {overlay.section === 'general' && (
             <GeneralSettings settings={settings} mailApp={desktop.mailApp} login={desktop.login} updates={desktop.updates ?? null} keyring={desktop.keyring} spotlight={desktop.spotlight} menuBar={desktop.menuBar} onMakeDefault={makeDefaultMailApp} onLogin={openAtLogin} onUpdates={updateDispatch} onSave={saveSettings} />
           )}

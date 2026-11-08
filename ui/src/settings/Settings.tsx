@@ -62,11 +62,16 @@ const GROUPS: { heading?: string; sections: { id: Section; label: string; icon: 
 ]
 const SECTIONS = GROUPS.flatMap((g) => g.sections)
 
+/** The senders whose images show without asking, as Settings → Privacy lists them: none while all images show. */
+export const imagesAllowedFrom = (settings: Settings) => ((settings.images ?? 'ask') === 'ask' ? [...(settings.imagesFrom ?? [])].sort() : [])
+export const blockedOf = (settings: Settings) => Object.keys(settings.blocked ?? {}).sort()
+const feedsOn = (settings: Settings) => sectionOn(settings, 'feeds')
+
 /**
  * The search index: each setting with its section, matched by its label and by `also` (search words the label
- * doesn't show). `label` is also the text scrolled to in the section.
+ * doesn't show), and found only `when` its section shows it. `label` is also the text scrolled to in the section.
  */
-const INDEX: { label: string; section: Section; also?: string }[] = [
+const INDEX: { label: string; section: Section; also?: string; when?: (settings: Settings) => boolean }[] = [
   { label: phrase('Language'), section: 'general', also: 'english german deutsch' },
   { label: phrase('Translate with'), section: 'general', also: 'translate translation apple ai on device' },
   { label: phrase('Not offered to translate'), section: 'general', also: 'translate translation languages read' },
@@ -79,7 +84,7 @@ const INDEX: { label: string; section: Section; also?: string }[] = [
   { label: phrase('Mark mail read'), section: 'general', also: 'unread' },
   { label: phrase('List mail'), section: 'general', also: 'order sort oldest newest first reverse' },
   { label: phrase('Images in mail'), section: 'privacy', also: 'remote pictures load show block tracking pixels trackers' },
-  { label: phrase('Images always shown from'), section: 'privacy', also: 'allowed senders domains remote pictures' },
+  { label: phrase('Images always shown from'), section: 'privacy', also: 'allowed senders domains remote pictures', when: (s) => imagesAllowedFrom(s).length > 0 },
   { label: phrase('Read receipts'), section: 'privacy', also: 'receipt disposition notification mdn return opened' },
   { label: phrase('Undo send'), section: 'general', also: 'seconds delay' },
   { label: phrase('Notify of new mail'), section: 'notifications', also: 'notification alerts banners' },
@@ -125,12 +130,12 @@ const INDEX: { label: string; section: Section; also?: string }[] = [
   { label: phrase('Calendar'), section: 'views', also: 'turn off views rail' },
   { label: phrase('People'), section: 'views', also: 'contacts turn off' },
   { label: phrase('Feeds'), section: 'views', also: 'rss atom turn on' },
-  { label: phrase('Blocked'), section: 'address-books', also: 'unblock' },
+  { label: phrase('Blocked'), section: 'address-books', also: 'unblock', when: (s) => blockedOf(s).length > 0 },
   { label: phrase('Address books'), section: 'address-books', also: 'carddav ldap contacts google outlook icloud' },
-  { label: phrase('List items'), section: 'feeds', also: 'feeds order sort oldest newest first reverse' },
-  { label: phrase('Clicking an item'), section: 'feeds', also: 'feeds click open page browser read' },
-  { label: phrase('Open pages behind Dispatch'), section: 'feeds', also: 'feeds browser background focus' },
-  { label: phrase('Import OPML'), section: 'feeds', also: 'feeds export opml subscribe' },
+  { label: phrase('List items'), section: 'feeds', also: 'feeds order sort oldest newest first reverse', when: feedsOn },
+  { label: phrase('Clicking an item'), section: 'feeds', also: 'feeds click open page browser read', when: feedsOn },
+  { label: phrase('Open pages behind Dispatch'), section: 'feeds', also: 'feeds browser background focus', when: feedsOn },
+  { label: phrase('Import OPML'), section: 'feeds', also: 'feeds export opml subscribe', when: feedsOn },
   { label: phrase('Keep the text and HTML of mail for'), section: 'advanced', also: 'offline copy disk space cache storage' },
   { label: phrase('Check links against PhishTank'), section: 'privacy', also: 'phishing malicious unsafe links reputation safety' },
   { label: phrase('Settings file'), section: 'advanced', also: 'export import backup new mac move computer' },
@@ -142,10 +147,14 @@ const INDEX: { label: string; section: Section; also?: string }[] = [
 type Entry = (typeof INDEX)[number]
 const sectionLabel = (entry: Entry) => t(SECTIONS.find((s) => s.id === entry.section)!.label)
 
-/** The settings that match every word of `query` by label (translated or English) or meaning (`meaning.ts`); best matches first. */
-export function findSettings(query: string): Entry[] {
+/**
+ * The settings shown with `settings` (as a fresh install has them, without) that match every word of `query` by label
+ * (translated or English) or meaning (`meaning.ts`); best matches first.
+ */
+export function findSettings(query: string, settings: Settings = {}): Entry[] {
   if (!query.trim()) return []
-  return rank(INDEX, query, (e) => ({ name: t(e.label), group: sectionLabel(e), also: `${e.label} ${e.also ?? ''}` })).map((f) => f.item)
+  const shown = INDEX.filter((e) => !e.when || e.when(settings))
+  return rank(shown, query, (e) => ({ name: t(e.label), group: sectionLabel(e), also: `${e.label} ${e.also ?? ''}` })).map((f) => f.item)
 }
 
 /**
@@ -156,12 +165,15 @@ export function findSettings(query: string): Entry[] {
  */
 export function SettingsWindow({
   section,
+  settings,
   hidden = [],
   onSection,
   onClose,
   children,
 }: {
   section: Section
+  /** What the sections show depends on, so Search settings finds only what is there. */
+  settings: Settings
   hidden?: Section[]
   onSection: (section: Section) => void
   onClose: () => void
@@ -170,7 +182,7 @@ export function SettingsWindow({
   const tabs = useRef<HTMLDivElement>(null)
   const panel = useRef<HTMLDivElement>(null)
   const [query, setQuery] = useState('')
-  const found = findSettings(query).filter((e) => !hidden.includes(e.section))
+  const found = findSettings(query, settings).filter((e) => !hidden.includes(e.section))
   const sections = SECTIONS.filter((s) => !hidden.includes(s.id))
   const groups = GROUPS.map((g) => ({ ...g, sections: g.sections.filter((s) => !hidden.includes(s.id)) }))
 
@@ -740,7 +752,7 @@ export function ViewSettings({ settings, onTurn }: { settings: Settings; onTurn:
 
 /** Lists blocked addresses with an Unblock button; renders nothing when none are blocked. */
 export function Blocked({ settings, onUnblock }: { settings: Settings; onUnblock: (address: string) => void }) {
-  const blocked = Object.keys(settings.blocked ?? {}).sort()
+  const blocked = blockedOf(settings)
   return (
     <SetAside label={t('Blocked')} items={blocked.map((address) => [address, address])} undo={t('Unblock')} onUndo={onUnblock}>
       <Hint>{t('Their mail goes to Spam; on Gmail, to Trash.')}</Hint>

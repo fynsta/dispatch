@@ -2,14 +2,14 @@ import { useEffect, useState } from 'react'
 import { call } from '../api'
 import { Choice, Hint, Switch } from '../components/Controls'
 import { t } from '../i18n'
-import { SetAside } from './Settings'
+import { imagesAllowedFrom, SetAside } from './Settings'
 import type { LinkSafety } from '../../../server/api/trust.js'
 import type { Settings } from '../../../server/api/settings.js'
 
 /** What mail may learn about reading it (images, read receipts), and checking its links against PhishTank. Saved on each change. */
 export function PrivacySettings({ settings, onSave }: { settings: Settings; onSave: (changes: Partial<Settings>) => void }) {
   const images = settings.images ?? 'ask'
-  const allowed = settings.imagesFrom ?? []
+  const allowed = imagesAllowedFrom(settings)
   return (
     <div className="privacy">
       <h2>{t('Privacy')}</h2>
@@ -24,14 +24,12 @@ export function PrivacySettings({ settings, onSave }: { settings: Settings; onSa
         onChange={(images) => onSave({ images })}
       />
       <Hint>{t('Trackers never load, even when images show.')}</Hint>
-      {images === 'ask' && (
-        <SetAside
-          label={t('Images always shown from')}
-          items={[...allowed].sort().map((sender) => [sender, sender.replace(/^@/, '')])}
-          undo={t('Remove')}
-          onUndo={(sender) => onSave({ imagesFrom: allowed.filter((s) => s !== sender) })}
-        />
-      )}
+      <SetAside
+        label={t('Images always shown from')}
+        items={allowed.map((sender) => [sender, sender.replace(/^@/, '')])}
+        undo={t('Remove')}
+        onUndo={(sender) => onSave({ imagesFrom: allowed.filter((s) => s !== sender) })}
+      />
 
       <Choice
         label={t('Read receipts')}

@@ -61,7 +61,7 @@ describe('Settings search', () => {
 
   it('lists the results in place of the sections, and opens the one picked in its section', () => {
     const onSection = vi.fn()
-    render(<SettingsWindow section="general" onSection={onSection} onClose={() => {}}>{null}</SettingsWindow>)
+    render(<SettingsWindow section="general" settings={{}} onSection={onSection} onClose={() => {}}>{null}</SettingsWindow>)
     fireEvent.change(screen.getByRole('searchbox', { name: 'Search settings' }), { target: { value: 'sound' } })
     expect(screen.queryByRole('tab')).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: /^Sound/ }))
@@ -72,7 +72,7 @@ describe('Settings search', () => {
   it('has a field in German whose hint fits the sidebar, which cut "Einstellungen durchsuchen" short', () => {
     setLanguage('de')
     try {
-      render(<SettingsWindow section="general" onSection={() => {}} onClose={() => {}}>{null}</SettingsWindow>)
+      render(<SettingsWindow section="general" settings={{}} onSection={() => {}} onClose={() => {}}>{null}</SettingsWindow>)
       const hint = screen.getByRole('searchbox', { name: 'Einstellungen suchen' }).getAttribute('placeholder')!
       // The field is 22 letters wide at most in this sidebar.
       expect(hint.length).toBeLessThanOrEqual(21)
@@ -83,7 +83,7 @@ describe('Settings search', () => {
 
   it('goes down and up the results with ↓ and ↑, from the field and back to it, leaving the section alone', () => {
     const onSection = vi.fn()
-    render(<SettingsWindow section="general" onSection={onSection} onClose={() => {}}>{null}</SettingsWindow>)
+    render(<SettingsWindow section="general" settings={{}} onSection={onSection} onClose={() => {}}>{null}</SettingsWindow>)
     const field = screen.getByRole('searchbox')
     fireEvent.change(field, { target: { value: 'mail' } })
     const results = [...document.querySelectorAll<HTMLElement>('.settings-results button')]
@@ -99,7 +99,7 @@ describe('Settings search', () => {
   })
 
   it('makes only the sections a list of tabs, not the search field or its results', () => {
-    render(<SettingsWindow section="general" onSection={() => {}} onClose={() => {}}>{null}</SettingsWindow>)
+    render(<SettingsWindow section="general" settings={{}} onSection={() => {}} onClose={() => {}}>{null}</SettingsWindow>)
     const tabs = () => screen.getByRole('tablist', { name: 'Settings' })
     expect(tabs()).not.toContainElement(screen.getByRole('searchbox'))
     expect(within(tabs()).getAllByRole('tab').length).toBeGreaterThan(5)
@@ -109,7 +109,7 @@ describe('Settings search', () => {
 
   it('opens the first result with ↵ and says when there is none', () => {
     const onSection = vi.fn()
-    render(<SettingsWindow section="general" onSection={onSection} onClose={() => {}}>{null}</SettingsWindow>)
+    render(<SettingsWindow section="general" settings={{}} onSection={onSection} onClose={() => {}}>{null}</SettingsWindow>)
     const field = screen.getByRole('searchbox')
     fireEvent.change(field, { target: { value: 'zzzz' } })
     expect(screen.getByText('No setting found.')).toBeTruthy()
@@ -119,11 +119,11 @@ describe('Settings search', () => {
   })
 
   it('leaves out a section hidden, as Booking is without a server people reach, and what it holds from the results', () => {
-    const { rerender } = render(<SettingsWindow section="general" hidden={['booking']} onSection={() => {}} onClose={() => {}}>{null}</SettingsWindow>)
+    const { rerender } = render(<SettingsWindow section="general" settings={{}} hidden={['booking']} onSection={() => {}} onClose={() => {}}>{null}</SettingsWindow>)
     expect(screen.queryByRole('tab', { name: 'Booking' })).toBeNull()
     fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'booking link' } })
     expect(screen.getByText('No setting found.')).toBeTruthy()
-    rerender(<SettingsWindow section="general" onSection={() => {}} onClose={() => {}}>{null}</SettingsWindow>)
+    rerender(<SettingsWindow section="general" settings={{}} onSection={() => {}} onClose={() => {}}>{null}</SettingsWindow>)
     expect(screen.getByRole('button', { name: /Your booking link/ })).toBeTruthy()
   })
 })
@@ -177,7 +177,16 @@ describe('the settings file', () => {
 describe('Settings search of the sections', () => {
   it('finds feeds turned on in Sections, with the others, and who is blocked under Address books', () => {
     expect(findSettings('rss')[0]).toMatchObject({ label: 'Feeds', section: 'views' })
-    expect(findSettings('unblock')[0]).toMatchObject({ label: 'Blocked', section: 'address-books' })
+    expect(findSettings('unblock', { blocked: { 'spam@example.com': [] } })[0]).toMatchObject({ label: 'Blocked', section: 'address-books' })
+  })
+
+  it('finds only what the sections show as things stand, so a result always leads somewhere', () => {
+    expect(findSettings('unblock').map((e) => e.label)).not.toContain('Blocked')
+    expect(findSettings('opml').map((e) => e.label)).not.toContain('Import OPML')
+    expect(findSettings('opml', { feeds: true })[0]).toMatchObject({ label: 'Import OPML', section: 'feeds' })
+    expect(findSettings('allowed senders').map((e) => e.label)).not.toContain('Images always shown from')
+    expect(findSettings('allowed senders', { imagesFrom: ['anna@example.com'] })[0].label).toBe('Images always shown from')
+    expect(findSettings('allowed senders', { imagesFrom: ['anna@example.com'], images: 'always' }).map((e) => e.label)).not.toContain('Images always shown from')
   })
 })
 
