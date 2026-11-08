@@ -1,11 +1,14 @@
 // What a shortcut of server/keys.ts does, by its ID: when it can, what it is called and what it runs. Keys
 // (`shortcut`), the palette (`offer`) and the menu bar (`runAction`) all look it up here.
+import { lookup, SHORTCUTS } from '../../../server/keys.ts'
 import { mboxUrl } from '../api'
 import { named, type Command } from '../components/Palette'
 import { t, tn } from '../i18n'
 import { TASK_MODES, type TaskMode } from '../tasks/tasks'
+import { keyPlace } from './sections'
 import type { AppScope } from './scope'
 import { phrase } from '../../../server/text/i18n.ts'
+import type { SectionId } from '../../../server/sections.ts'
 
 /** What the actions read of App's scope. */
 export type ActionScope = Pick<
@@ -21,7 +24,7 @@ export type ActionScope = Pick<
     | 'isDoneless' | 'markDone' | 'star' | 'toggleRead' | 'remove' | 'chooseFolder' | 'chooseLabels' | 'snooze' | 'unsubscribe'
     | 'isMuted' | 'toggleMute' | 'spam' | 'openInBrowser' | 'mailingListOf'
   >
-  data: Pick<AppScope['data'], 'k' | 'desktop' | 'settings' | 'bodies'>
+  data: Pick<AppScope['data'], 'keymap' | 'desktop' | 'settings' | 'bodies'>
   screen: Pick<AppScope['screen'], 'undoLast' | 'setOverlay'>
   looking: Pick<AppScope['looking'], 'viewRole' | 'search' | 'searchText'>
   saved: Pick<AppScope['saved'], 'saveSearch' | 'shownSaved'>
@@ -30,7 +33,7 @@ export type ActionScope = Pick<
   windows: Pick<AppScope['windows'], 'newWindow' | 'openHereInWindow' | 'linkHere' | 'openHereLabel'>
   calendar: Pick<AppScope['calendar'], 'calendarOn' | 'dayShown' | 'toggleDay' | 'dialogs' | 'calendarView'>
   tasks: Pick<AppScope['tasks'], 'tasksOn' | 'actions' | 'taskFrom' | 'tasksView'>
-  people: Pick<AppScope['people'], 'newContact' | 'personThread' | 'personVisible' | 'togglePerson'>
+  people: Pick<AppScope['people'], 'newContact' | 'personThread' | 'personVisible' | 'togglePerson' | 'actContacts'>
   folderOps: Pick<AppScope['folderOps'], 'newFolder' | 'chooseAccounts'>
 }
 
@@ -44,8 +47,6 @@ type Action = {
   pressable?: (s: ActionScope) => boolean
   /** Returns false when it turned out to have nothing to do, so the key goes on as if unbound. */
   run: (s: ActionScope) => unknown
-  /** The keys the palette shows, where they aren't the action's own. */
-  keys?: (s: ActionScope) => string | undefined
 }
 
 const ACTIONS = phrase('Actions')
@@ -53,23 +54,56 @@ const CALENDAR = phrase('Calendar')
 const TASKS = phrase('Tasks')
 
 /** Whether there is a conversation (or feed item) to act on. */
-const onConversation = (s: ActionScope) => Boolean(s.list.current) && (s.mailOnly || s.inFeeds)
+const onConversation = (s: ActionScope) => Boolean(s.list.current) && (s.mailOnly || s.section === 'feeds')
 const mailOn = (s: ActionScope) => s.mailOnly && Boolean(s.list.current)
 const targets = (s: ActionScope) => s.list.targets()
 const always = () => true
+
+/** Whether shortcut `id` is one the calendar, Tasks or People run themselves while shown. */
+export const isSectionsOwn = (id: string, section: SectionId) =>
+  (id.startsWith('calendar-') && section === 'calendar') || (/^tasks?-/.test(id) && section === 'tasks') || id.startsWith('people-')
+
+/** Runs a shortcut of the calendar's, Tasks' or People's own, as their keys do. */
+export function actInSection(id: string, s: ActionScope): boolean {
+  if (id.startsWith('calendar-')) return Boolean(s.calendar.calendarView.current?.act(id))
+  if (/^tasks?-/.test(id)) return Boolean(s.tasks.tasksView.current?.act(id))
+  return s.people.actContacts(id)
+}
+
+/** For an action of the mail list, the shortcut that does the same in a section with its own: ⌘A picks tasks in Tasks. */
+const OWN_IN: Record<string, Partial<Record<SectionId, string>>> = {
+  'select-all': { tasks: 'task-select-all', people: 'people-select-all' },
+  search: { tasks: 'task-find', people: 'people-search' },
+}
+
+/** Runs action `id`, or what does the same in the section shown; returns whether it did something. */
+function perform(id: string, s: ActionScope): boolean {
+  const own = OWN_IN[id]?.[s.section]
+  return own ? actInSection(own, s) : ACTION_BY_ID[id].run(s) !== false
+}
+
+/** The first key of shortcut `id` that runs it where the window is now, for the palette to show beside it. */
+function keyHere(id: string, s: ActionScope) {
+  const shown = OWN_IN[id]?.[s.section] ?? id
+  const place = keyPlace(s.section, Boolean(s.list.openThread))
+  // With the list beside the conversation, the list's keys work too.
+  const places = place === 'reading' && s.besideList ? [place, 'list' as const] : [place]
+  return s.data.keymap[shown]?.find((key) => places.some((p) => lookup(s.data.keymap, key, p) === shown))
+}
 
 const calendarMode = (id: string, label: string): Action => ({
   group: CALENDAR,
   label: () => t(label),
   available: (s) => s.section === 'calendar',
-  run: (s) => Boolean(s.calendar.calendarView.current?.act(id)),
+  run: (s) => actInSection(id, s),
 })
 const tasksMode = (mode: TaskMode): Action => ({
   group: TASKS,
   label: () => t('Tasks: {view}', { view: t(TASK_MODES.find((m) => m.mode === mode)!.label) }),
   available: (s) => s.section === 'tasks',
-  run: (s) => Boolean(s.tasks.tasksView.current?.act(`tasks-${mode}`)),
+  run: (s) => actInSection(`tasks-${mode}`, s),
 })
+export const TASK_VIEWS = SHORTCUTS.map((shortcut) => shortcut.id).filter((id) => id.startsWith('tasks-'))
 const goToSection = (id: string): Action => ({
   group: phrase('Go to'),
   label: (s) => t(s.sections.find((section) => section.shortcut === id)!.label),
@@ -119,21 +153,12 @@ const ACTION_BY_ID: Record<string, Action> = {
   task: {
     group: TASKS,
     label: () => t('Task from this conversation'),
-    available: (s) => s.tasks.tasksOn && s.section !== 'calendar' && s.section !== 'tasks' && mailOn(s),
+    available: (s) => s.tasks.tasksOn && mailOn(s),
     pressable: always,
     run: (s) => s.tasks.taskFrom(targets(s)[0], s.triage.markDone),
   },
-  'tasks-today': tasksMode('today'),
-  'tasks-upcoming': tasksMode('upcoming'),
-  'tasks-anytime': tasksMode('anytime'),
-  'tasks-lists': tasksMode('lists'),
-  'new-contact': {
-    group: phrase('People'),
-    label: () => t('New contact'),
-    available: (s) => s.peopleOn,
-    run: (s) => s.people.newContact(),
-    keys: (s) => (s.inContacts && !s.list.openThread ? s.data.k('compose') : undefined),
-  },
+  ...Object.fromEntries(TASK_VIEWS.map((id) => [id, tasksMode(id.slice('tasks-'.length) as TaskMode)])),
+  'new-contact': { group: phrase('People'), label: () => t('New contact'), available: (s) => s.peopleOn, run: (s) => s.people.newContact() },
 
   search: { group: ACTIONS, label: () => t('Search'), available: always, pressable: (s) => !s.lone, run: (s) => s.nav.openSearch() },
   // ⌘S also saves what is typed and not yet searched for, and says when the search is saved already.
@@ -303,24 +328,21 @@ const ACTION_BY_ID: Record<string, Action> = {
 
 /** Runs the action `id` as the menu bar does, when it can run now; returns whether it did something. */
 export function runAction(id: string, s: ActionScope): boolean {
-  const action = ACTION_BY_ID[id]
-  if (!action?.available(s)) return false
-  return action.run(s) !== false
+  return Boolean(ACTION_BY_ID[id]?.available(s)) && perform(id, s)
 }
 
 /** Runs the action `id` for its key, when its key runs it now; returns whether it did something. */
 export function runPressed(id: string, s: ActionScope): boolean {
   const action = ACTION_BY_ID[id]
-  if (!action || !(action.pressable ?? action.available)(s)) return false
-  return action.run(s) !== false
+  return Boolean(action && (action.pressable ?? action.available)(s)) && perform(id, s)
 }
 
-/** The palette's commands for the actions `ids` that can run now, in that order. */
+/** The palette's commands for the actions `ids` that can run now, in that order, each with the key that runs it here. */
 export function offer(s: ActionScope, ...ids: string[]): Command[] {
   return ids.flatMap((id) => {
     const action = ACTION_BY_ID[id]
     if (!action.available(s)) return []
     const said = action.label(s)
-    return [{ id, ...(typeof said === 'string' ? { label: said } : said), group: t(action.group), keys: action.keys ? action.keys(s) : s.data.k(id), run: () => void action.run(s) }]
+    return [{ id, ...(typeof said === 'string' ? { label: said } : said), group: t(action.group), keys: keyHere(id, s), run: () => void perform(id, s) }]
   })
 }

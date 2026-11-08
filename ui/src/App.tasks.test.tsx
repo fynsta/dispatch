@@ -216,6 +216,37 @@ describe('the Tasks view', () => {
     expect(options.findIndex((o) => o.textContent?.startsWith('Compose'))).toBeGreaterThan(options.findIndex((o) => o.textContent?.startsWith('New task')))
   })
 
+  it('runs ⌘K’s Select all and Search on the tasks, with Tasks’ keys, and leaves the mail behind out', async () => {
+    await openTasks()
+    go('p')
+    go('k')
+    await waitFor(() => expect(rows().length).toBeGreaterThan(0))
+    const option = (name: string) => {
+      if (!document.querySelector('.palette')) press('k', { metaKey: true })
+      return [...document.querySelectorAll('.palette [role=option]')].find((o) => o.firstElementChild?.textContent === name)
+    }
+    // C makes a task here, and ⇧P a contact anywhere.
+    expect(option('Compose')?.querySelector('kbd')).toBeNull()
+    expect(option('New contact')?.querySelector('kbd')).toHaveTextContent('⇧P')
+    expect(option('Reply')).toBeUndefined()
+    expect(option('Select all')?.querySelector('kbd')).toHaveTextContent('⌘A')
+    fireEvent.click(option('Select all')!)
+    expect(document.querySelectorAll('.task[data-marked]')).toHaveLength(2)
+    press('Escape')
+    expect(option('Search')?.querySelector('kbd')).toHaveTextContent('/')
+    fireEvent.click(option('Search')!)
+    expect(await screen.findByRole('textbox', { name: 'Search tasks' })).toHaveFocus()
+  })
+
+  it('lists every view of Tasks in ⌘K, as ⇧⌘1 to ⇧⌘6 show them', async () => {
+    await openTasks()
+    press('k', { metaKey: true })
+    const views = [...document.querySelectorAll('.palette [role=option]')].map((o) => o.firstElementChild?.textContent).filter((name) => name?.startsWith('Tasks: '))
+    expect(views).toEqual(['Tasks: Today', 'Tasks: Upcoming', 'Tasks: Anytime', 'Tasks: Starred', 'Tasks: Done', 'Tasks: Lists'])
+    fireEvent.click(screen.getByText('Tasks: Starred', { selector: '.palette *' }))
+    await waitFor(() => expect(rows()).toEqual(['Make the passport appointment']))
+  })
+
   it('searches all mail for the words of its search with ⌘↵', async () => {
     const server = await openTasks()
     press('/')

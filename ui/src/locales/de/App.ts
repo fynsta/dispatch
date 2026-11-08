@@ -126,8 +126,7 @@ export default {
   'Deleted {n} message in Trash for good': '{n} E-Mail im Papierkorb endgültig gelöscht',
   'Deleted {n} messages in Trash for good': '{n} E-Mails im Papierkorb endgültig gelöscht',
   'Trash was already empty': 'Der Papierkorb war schon leer',
-  'The calendar is off: Settings → Views turns it on.':
-    'Der Kalender ist aus: Unter Einstellungen → Ansichten schaltest du ihn ein.',
+  'The calendar is off: Settings → Sections turns it on.': 'Der Kalender ist aus: Einstellungen → Bereiche schaltet ihn ein.',
   'New folder inside…': 'Neuer Ordner darin …',
   'New folder…': 'Neuer Ordner …',
   'Rename…': 'Umbenennen …',
@@ -552,7 +551,7 @@ export default {
   'Your desktop kept its mail app: pick Dispatch in its Default Applications':
     'Deine Arbeitsumgebung behält ihre E-Mail-App: Wähle Dispatch in ihren Standardanwendungen',
   // Tasks.
-  'Tasks are off: Settings → Views turns them on.': 'Aufgaben sind aus: Einstellungen → Ansichten schaltet sie ein.',
+  'Tasks are off: Settings → Sections turns them on.': 'Aufgaben sind aus: Einstellungen → Bereiche schaltet sie ein.',
   'There is no list {list}; the task goes in the one shown.': 'Es gibt keine Liste {list}; die Aufgabe kommt in die angezeigte.',
   'That message has no Message-ID to link a task to.': 'Diese E-Mail hat keine Message-ID, mit der sich eine Aufgabe verknüpfen ließe.',
   'and mark the conversation Done': 'und die Konversation als erledigt markieren',
@@ -572,14 +571,14 @@ export default {
   'Clear recent searches': 'Letzte Suchen löschen',
   'Cleared recent searches': 'Letzte Suchen gelöscht',
   // Windows, in the app.
-  'People are off: Settings → Views turns them on.': 'Personen sind aus: Einstellungen → Ansichten schaltet sie ein.',
+  'People are off: Settings → Sections turns them on.': 'Personen sind aus: Einstellungen → Bereiche schaltet sie ein.',
   Windows: 'Fenster',
   'Open the conversation in a new window': 'Konversation in neuem Fenster öffnen',
   'Calendar in a new window': 'Kalender in neuem Fenster',
   'Tasks in a new window': 'Aufgaben in neuem Fenster',
   'People in a new window': 'Personen in neuem Fenster',
   'Feeds in a new window': 'Feeds in neuem Fenster',
-  'Feeds are off: Settings → Views turns them on.': 'Feeds sind aus: Einstellungen → Ansichten schaltet sie ein.',
+  'Feeds are off: Settings → Sections turns them on.': 'Feeds sind aus: Einstellungen → Bereiche schaltet sie ein.',
   'Import mail…': 'Mail importieren …',
   'Export as mbox': 'Als mbox exportieren',
   'Clear Trash…': 'Papierkorb leeren …',

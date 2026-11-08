@@ -9,7 +9,7 @@ import { copyCode } from '../mail/Code'
 import { folderName, hasRole, roleName } from '../mail/folders'
 import { TOGETHER } from '../mail/Sidebar'
 import { computer } from '../platform'
-import { offer, type ActionScope } from './actions'
+import { offer, TASK_VIEWS, type ActionScope } from './actions'
 import { SECTIONS } from './sections'
 import { timeOf } from './shared'
 import type { AppScope } from './scope'
@@ -90,7 +90,7 @@ function planningCommands(scope: CommandsScope): Command[] {
       : [{ id: 'calendar-on', label: t('Turn on the calendar'), group: t('Calendar'), run: () => openSettings('views') }]),
     ...(tasks.tasksOn
       ? [
-          ...offer(scope, 'new-task', 'task', 'tasks-today', 'tasks-upcoming', 'tasks-anytime', 'tasks-lists'),
+          ...offer(scope, 'new-task', 'task', ...TASK_VIEWS),
           ...tasks.commands(openThread && mailOnly && settings.ai?.ready ? () => void reader.current?.act('ai-tasks') : undefined),
         ]
       : [{ id: 'tasks-on', label: t('Turn on Tasks'), group: t('Tasks'), run: () => openSettings('views') }]),

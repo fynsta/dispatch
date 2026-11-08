@@ -38,11 +38,29 @@ describe('Shortcuts', () => {
     expect(keys('On a recipient: move it to the field above / below')).toBe('⌥↑ / ⌥↓')
   })
 
-  it('lists every shortcut that has a key', () => {
+  it('lists every shortcut, those without a key for when one is given', () => {
     const listed = new Set(GROUPS.flatMap(([, lines]) => lines.flatMap(([ids]) => (typeof ids === 'string' ? [] : ids))))
     // The split inbox's line shows its first three tabs' keys for all of them.
-    const missing = SHORTCUTS.filter((s) => s.keys.length && !listed.has(s.id) && !/^split-\d$/.test(s.id))
+    const missing = SHORTCUTS.filter((s) => !listed.has(s.id) && !/^split-\d$/.test(s.id))
     expect(missing.map((s) => s.id)).toEqual([])
+  })
+
+  it('shows a key given to a shortcut that had none, and the person’s menu by the keys set for it', () => {
+    render(
+      <Keys.Provider value={keymapOf({ filters: ['G Z'], 'person-into': ['⇧Y'] })}>
+        <Shortcuts onClose={() => {}} />
+      </Keys.Provider>,
+    )
+    expect(screen.getByText('Filters').nextElementSibling?.textContent).toBe('G then Z')
+    expect(screen.getByText('What to do with the person shown, reading').nextElementSibling?.textContent).toBe('⇧Y then .')
+  })
+
+  it('leaves out the sections turned off', () => {
+    render(<Shortcuts on={['mail', 'people', 'feeds']} onClose={() => {}} />)
+    expect(screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual(['Move around', 'Act', 'Write', 'People', 'Go to', 'Search for'])
+    expect(screen.queryByText('Show / hide the day')).toBeNull()
+    expect(screen.queryByText('Calendar')).toBeNull()
+    expect(screen.getByText('Inbox')).toBeInTheDocument()
   })
 
   it('shows the keys as they are now, and leaves out a line whose shortcuts have none', () => {

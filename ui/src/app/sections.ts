@@ -2,6 +2,7 @@ import { CalendarDays, CircleCheck, Inbox, Rss, Users, type LucideIcon } from 'l
 import { CONTACTS, FEEDS } from '../api'
 import { t } from '../i18n'
 import { inOrder } from '../order'
+import { byId, type Place } from '../../../server/keys.ts'
 import type { View } from '../mail/Sidebar'
 import type { Settings } from '../../../server/api/settings.js'
 import { phrase } from '../../../server/text/i18n.ts'
@@ -21,6 +22,8 @@ export type Section = {
   shortcut: string
   /** Label of the palette command that opens it in a new window; absent when it has no link of its own. */
   inWindow?: string
+  /** What is said when it is asked for while Settings → Sections has it off; Mail is always on. */
+  off?: string
   hints: Hint[]
 }
 
@@ -45,6 +48,7 @@ export const SECTIONS: Section[] = [
     icon: CalendarDays,
     shortcut: 'calendar',
     inWindow: phrase('Calendar in a new window'),
+    off: phrase('The calendar is off: Settings → Sections turns it on.'),
     hints: [
       COMMANDS,
       hint(phrase('Back, ahead'), 'calendar-back', 'calendar-ahead'),
@@ -61,6 +65,7 @@ export const SECTIONS: Section[] = [
     icon: CircleCheck,
     shortcut: 'tasks',
     inWindow: phrase('Tasks in a new window'),
+    off: phrase('Tasks are off: Settings → Sections turns them on.'),
     hints: [
       COMMANDS,
       hint(phrase('New task'), 'task-new'),
@@ -80,6 +85,7 @@ export const SECTIONS: Section[] = [
     icon: Users,
     shortcut: 'contacts',
     inWindow: phrase('People in a new window'),
+    off: phrase('People are off: Settings → Sections turns them on.'),
     hints: [COMMANDS, hint(phrase('New contact'), 'people-new'), hint(phrase('All mail'), 'people-open'), hint(phrase('Select'), 'people-select'), hint(phrase('Actions'), 'people-menu'), hint(phrase('Search'), 'people-search'), SHORTCUTS],
   },
   {
@@ -88,6 +94,7 @@ export const SECTIONS: Section[] = [
     icon: Rss,
     shortcut: 'feeds',
     inWindow: phrase('Feeds in a new window'),
+    off: phrase('Feeds are off: Settings → Sections turns them on.'),
     // Feeds use Mail's keys; Done marks an item read.
     hints: [COMMANDS, hint(phrase('Subscribe'), 'compose'), hint(phrase('Mark read'), 'done'), hint(phrase('Star'), 'star'), hint(phrase('Open its page'), 'browser'), hint(phrase('Select'), 'select'), hint(phrase('Undo'), 'undo'), hint(phrase('Search'), 'search'), SHORTCUTS],
   },
@@ -112,6 +119,19 @@ const LINKED: Record<SectionId, View | 'calendar' | 'tasks'> = { mail: {}, calen
 
 /** The view a section opens at, in the form `linkOf` takes. */
 export const placeOf = (id: SectionId) => LINKED[id]
+
+/** Where keys pressed in `section` work: a section's own place, or the mail list or a conversation being `reading`. */
+export const keyPlace = (section: SectionId, reading: boolean): Place =>
+  section === 'calendar' || section === 'tasks' ? section : reading ? 'reading' : section === 'people' ? 'people' : 'list'
+
+/** What is said when a section turned off is asked for, by a link or a key: where to turn it on. */
+export const offNotice = (id: SectionId) => t(SECTIONS.find((s) => s.id === id)!.off!)
+
+/** The section turned off in `settings` that shortcut `id` is for, if any. */
+export function turnedOffFor(id: string, settings: Settings): SectionId | undefined {
+  const needs = byId.get(id)?.section
+  return needs && !sectionOn(settings, needs) ? needs : undefined
+}
 
 const inRailOrder = (settings: Settings) => inOrder(SECTIONS, (s) => s.id, settings.sectionOrder)
 

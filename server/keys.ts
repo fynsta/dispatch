@@ -9,27 +9,30 @@
 // Labels and groups are English, marked with `phrase` for the window's translation tests; only the window displays them.
 
 import { phrase } from './text/i18n.ts'
+import type { Switched } from './sections.ts'
 
 /** Where a shortcut works: the mail list, a conversation being read, the calendar, Tasks or People. */
 export type Place = 'list' | 'reading' | 'calendar' | 'tasks' | 'people'
-export type Shortcut = { id: string; label: string; group: string; places: Place[]; keys: string[] }
+/** `section`: the one it is for, whose switch in Settings → Sections turns it off too. */
+export type Shortcut = { id: string; label: string; group: string; places: Place[]; keys: string[]; section?: Switched }
 /** Keys by shortcut id. */
 export type Keymap = Record<string, string[]>
 
 const MAIL: Place[] = ['list', 'reading']
 const ANYWHERE: Place[] = ['list', 'reading', 'calendar', 'tasks', 'people']
 const shortcut =
-  (group: string, places: Place[]) =>
-  (id: string, label: string, ...keys: string[]): Shortcut => ({ id, label, group, places, keys })
+  (group: string, places: Place[], section?: Switched) =>
+  (id: string, label: string, ...keys: string[]): Shortcut => ({ id, label, group, places, keys, ...(section && { section }) })
 
 const move = shortcut(phrase('Move around'), MAIL)
 const reading = shortcut(phrase('Move around'), ['reading'])
 const anywhere = shortcut(phrase('Move around'), ANYWHERE)
 const act = shortcut(phrase('Act'), MAIL)
 const goTo = shortcut(phrase('Go to'), ANYWHERE)
-const calendar = shortcut(phrase('Calendar'), ['calendar'])
-const tasks = shortcut(phrase('Tasks'), ['tasks'])
-const people = shortcut(phrase('People'), ['people'])
+const goToSection = (section: Switched) => shortcut(phrase('Go to'), ANYWHERE, section)
+const calendar = shortcut(phrase('Calendar'), ['calendar'], 'calendar')
+const tasks = shortcut(phrase('Tasks'), ['tasks'], 'tasks')
+const people = shortcut(phrase('People'), ['people'], 'people')
 const more = shortcut(phrase('More'), MAIL)
 
 /** Every shortcut with its default keys on a Mac (`OFF_MAC` lists the differences). Those without keys run only from the palette until given some. */
@@ -64,7 +67,7 @@ export const SHORTCUTS: Shortcut[] = [
   // . opens the menu for the picked item, as in Tasks and People; in the person panel (after ⇧I) it is for the person.
   move('person-menu', phrase('What to do with the person shown')),
   move('menu', phrase('What to do with a conversation'), '.'),
-  move('day-panel', phrase('Show / hide the day'), 'D'),
+  shortcut(phrase('Move around'), MAIL, 'calendar')('day-panel', phrase('Show / hide the day'), 'D'),
   // The tabs of a split inbox: its own list, then each split. ⇧⌘1 and up switch views within each section.
   ...[
     phrase('Inbox tab'),
@@ -97,10 +100,10 @@ export const SHORTCUTS: Shortcut[] = [
   shortcut(phrase('Act'), ANYWHERE)('undo', phrase('Undo'), 'Z', '⌘Z'),
   // In the calendar, C creates an event instead.
   act('compose', phrase('Compose'), 'C'),
-  shortcut(phrase('Act'), ANYWHERE)('new-event', phrase('New event'), 'B'),
-  shortcut(phrase('Act'), ANYWHERE)('new-task', phrase('New task'), '⇧T'),
-  shortcut(phrase('Act'), ANYWHERE)('new-contact', phrase('New contact'), '⇧P'),
-  act('task', phrase('Task from this conversation'), 'T'),
+  shortcut(phrase('Act'), ANYWHERE, 'calendar')('new-event', phrase('New event'), 'B'),
+  shortcut(phrase('Act'), ANYWHERE, 'tasks')('new-task', phrase('New task'), '⇧T'),
+  shortcut(phrase('Act'), ANYWHERE, 'people')('new-contact', phrase('New contact'), '⇧P'),
+  shortcut(phrase('Act'), MAIL, 'tasks')('task', phrase('Task from this conversation'), 'T'),
   shortcut(phrase('Act'), ANYWHERE)('compose-window', phrase('Compose in its own window'), '⇧C'),
   act('reply', phrase('Reply'), 'R'),
   act('reply-all', phrase('Reply all'), 'A'),
@@ -112,11 +115,11 @@ export const SHORTCUTS: Shortcut[] = [
   shortcut(phrase('Act'), ['reading'])('dictate-reply', phrase('Reply by voice'), '⌘D'),
 
   goTo('mail', phrase('Mail'), 'G M'),
-  goTo('calendar', phrase('Calendar'), 'G C'),
-  goTo('tasks', phrase('Tasks'), 'G K'),
+  goToSection('calendar')('calendar', phrase('Calendar'), 'G C'),
+  goToSection('tasks')('tasks', phrase('Tasks'), 'G K'),
   goTo('inbox', phrase('Inbox'), 'G I'),
-  goTo('contacts', phrase('People'), 'G P'),
-  goTo('feeds', phrase('Feeds'), 'G F'),
+  goToSection('people')('contacts', phrase('People'), 'G P'),
+  goToSection('feeds')('feeds', phrase('Feeds'), 'G F'),
   // ⌘1 and up: the enabled sections in the rail's order.
   ...[phrase('First section'), phrase('Second section'), phrase('Third section'), phrase('Fourth section'), phrase('Fifth section')].map((label, i) =>
     goTo(`section-${i + 1}`, label, `⌘${i + 1}`),
@@ -215,7 +218,7 @@ export const SHORTCUTS: Shortcut[] = [
   shortcut(phrase('More'), ANYWHERE)('filters', phrase('Filters')),
   shortcut(phrase('More'), ANYWHERE)('autoreply', phrase('Auto-reply')),
   shortcut(phrase('More'), ANYWHERE)('new-folder', phrase('New folder')),
-  shortcut(phrase('More'), ANYWHERE)('subscribe-calendar', phrase('Subscribe to a calendar')),
+  shortcut(phrase('More'), ANYWHERE, 'calendar')('subscribe-calendar', phrase('Subscribe to a calendar')),
 ]
 
 /** Fixed keys per place; they work alongside the shortcuts and can't be assigned to one. */

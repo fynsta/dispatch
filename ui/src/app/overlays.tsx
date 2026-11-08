@@ -115,7 +115,7 @@ function sheetOverlays(scope: AppOverlaysScope) {
   const { overlay, setOverlay, openSettings } = scope.screen
   const { openFound } = scope.nav
   const { bookable } = booking
-  const { accounts, accountsOf } = scope
+  const { accounts, accountsOf, sections } = scope
   return (
     <>
       {overlay?.name === 'palette' && (
@@ -130,7 +130,7 @@ function sheetOverlays(scope: AppOverlaysScope) {
         />
       )}
       {overlay?.name === 'when' && <When title={overlay.title} choices={overlay.choices} onPick={overlay.onPick} onClose={() => setOverlay(null)} />}
-      {overlay?.name === 'shortcuts' && <Shortcuts onClose={() => setOverlay(null)} onChange={() => openSettings('shortcuts')} />}
+      {overlay?.name === 'shortcuts' && <Shortcuts on={sections.map((s) => s.id)} onClose={() => setOverlay(null)} onChange={() => openSettings('shortcuts')} />}
       {overlay?.name === 'about' && <About onClose={() => setOverlay(null)} />}
       {overlay?.name === 'source' && <Source summary={overlay.summary} onClose={() => setOverlay(null)} />}
       {overlay?.name === 'file' && <FileViewer summary={overlay.summary} files={overlay.files} at={overlay.at} onClose={() => setOverlay(null)} />}
@@ -429,5 +429,5 @@ export type AppOverlaysScope = Pick<
   AppScope,
   | 'composer' | 'data' | 'files' | 'list' | 'nav' | 'saved' | 'screen' | 'settingsOps' | 'triage' | 'folderOps' | 'feedOps'
   | 'calendar' | 'tasks' | 'people' | 'booking' | 'tour' | 'kb' | 'peopleOn' | 'pane' | 'accounts'
-  | 'accountsOf' | 'inFeeds' | 'fileDrop' | 'isFeed' | 'sendAndDone'
+  | 'accountsOf' | 'inFeeds' | 'fileDrop' | 'isFeed' | 'sendAndDone' | 'sections'
 > & { commands: () => Command[] }

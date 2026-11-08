@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef } from 'react'
 import { commanded, lookup, type Place } from '../../../server/keys.ts'
 import { asCommand, composingKey, keyOf } from '../keys'
 import { useData } from './data'
+import { keyPlace } from './sections'
 import { useList } from './listing'
 import { useScreen } from './screen'
 import { useView } from './view'
@@ -38,7 +39,7 @@ export function useKeyboard({ runShortcut, besideList, composing, cycleInbox, ca
       // The second key of a sequence (I after G) completes it, whatever it is.
       const key = sequence.current ? `${sequence.current} ${pressed}` : pressed
       sequence.current = null
-      const place = calendarOpen ? 'calendar' : tasksOpen ? 'tasks' : openThread ? 'reading' : section === 'people' ? 'people' : 'list'
+      const place = keyPlace(section, Boolean(openThread))
       const ctrl = asCommand(key)
       // With the list beside the conversation, the list's keys (X, ⇧J, ⌘A) also work, after the reading keys.
       const keyIn = (p: Place) => lookup(keymap, key, p) ?? (ctrl && lookup(keymap, ctrl, p))

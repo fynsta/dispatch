@@ -45,7 +45,7 @@ import { useSearches } from './app/useSearches'
 import { useTasks } from './app/useTasks'
 import { useTriage } from './app/useTriage'
 import { windowLinks } from './app/windows'
-import { listOf, sectionsOn, windowTitle } from './app/sections'
+import { listOf, offNotice, sectionsOn, windowTitle } from './app/sections'
 import { sectionOn } from '../../server/sections.ts'
 import { AppOverlays } from './app/overlays'
 import { AppLayout } from './app/layout'
@@ -353,20 +353,20 @@ function Main() {
     const target = resolveLink(link, { accounts: accounts ?? [], folders, identities, current: inFeeds ? undefined : view.account })
     if ('error' in target) return notify(target.error, false, 6000)
     if ('calendar' in target) {
-      if (!calendarOn) return notify(t('The calendar is off: Settings → Views turns it on.'), false, 6000)
+      if (!calendarOn) return notify(offNotice('calendar'), false, 6000)
       if (composing) return notify(t('Send or close this message first.'), false, 6000)
       return calendar.openLink(target.calendar)
     }
     if ('tasks' in target) {
-      if (!tasksOn) return notify(t('Tasks are off: Settings → Views turns them on.'), false, 6000)
+      if (!tasksOn) return notify(offNotice('tasks'), false, 6000)
       if (composing) return notify(t('Send or close this message first.'), false, 6000)
       return tasks.openLink(target.tasks)
     }
     if ('compose' in target) return writeLink(target.compose.accountId, target.compose.from, target.compose.mail)
     if (composing) return notify(t('Send or close this message first.'), false, 6000)
     if ('message' in target) return setOverlay(null), setLone(focusedWindow), void openMail(target.message.messageId, target.message.accountId)
-    if ('view' in target && target.view.account === CONTACTS && !peopleOn) return notify(t('People are off: Settings → Views turns them on.'), false, 6000)
-    if ('view' in target && target.view.account === FEEDS && !sectionOn(settings, 'feeds')) return notify(t('Feeds are off: Settings → Views turns them on.'), false, 6000)
+    if ('view' in target && target.view.account === CONTACTS && !peopleOn) return notify(offNotice('people'), false, 6000)
+    if ('view' in target && target.view.account === FEEDS && !sectionOn(settings, 'feeds')) return notify(offNotice('feeds'), false, 6000)
     setReading(false)
     if ('pick' in target) return setOverlay({ name: 'palette', text: target.pick })
     setOverlay(null)
@@ -585,8 +585,8 @@ function Main() {
   const listed = openThread ? [] : targets()
   const marksRead = listed.some((t) => !t.seen)
   const spamLabel = viewRole === 'spam' ? t('Not spam') : t('Spam')
-  // Mail-only actions are hidden from the toolbar and palette for feed items.
-  const mailOnly = openThread ? !isFeed(openThread) : !inFeeds && !inContacts
+  // Mail-only actions are hidden from the toolbar and palette for feed items, and where the list isn't shown.
+  const mailOnly = !elsewhere && (openThread ? !isFeed(openThread) : !inFeeds && !inContacts)
   // L labels Gmail conversations: the open one, else the account shown, or in All accounts any Gmail account.
   const labelling = mailOnly && (openThread ? isGmail(openThread.accountId) : view.account ? isGmail(view.account) : Boolean(accounts?.some((a) => a.kind === 'google')))
   const openConversationLength = openThread ? (openConversation ?? openThread.messages).length : 0

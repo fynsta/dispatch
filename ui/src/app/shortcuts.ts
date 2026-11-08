@@ -1,7 +1,8 @@
 // Runs a shortcut by its ID (server/keys.ts) for the part of the window it was pressed in: what only keys do here,
 // the rest as `actions.ts` says.
-import { runPressed, type ActionScope } from './actions'
+import { actInSection, isSectionsOwn, runPressed, type ActionScope } from './actions'
 import type { AppScope } from './scope'
+import { offNotice, turnedOffFor } from './sections'
 
 // Maps each Go to shortcut ID for a folder to the role it opens; those for sections are actions.
 const GO_TO: Record<string, string> = {
@@ -25,9 +26,9 @@ export function shortcut(id: string, scope: ShortcutScope): boolean {
   const { openThread, step, extend, check, index, setReading, threads } = scope.list
   const { setOverlay } = scope.screen
   const { personThread, shownPerson } = people
-  if (id.startsWith('calendar-') && section === 'calendar') return Boolean(scope.calendar.calendarView.current?.act(id))
-  if (/^tasks?-/.test(id) && section === 'tasks') return Boolean(scope.tasks.tasksView.current?.act(id))
-  if (id.startsWith('people-')) return people.actContacts(id)
+  const off = turnedOffFor(id, scope.data.settings)
+  if (off) return scope.data.notify(offNotice(off), false, 6000), true
+  if (isSectionsOwn(id, section)) return actInSection(id, scope)
   if (GO_TO[id]) return goTo(GO_TO[id]), true
   // ⌘1 and up: the rail's sections in order.
   if (id.startsWith('section-')) {
@@ -121,5 +122,6 @@ export type ShortcutScope = ActionScope &
     nav: Pick<AppScope['nav'], 'closeSearch'>
     looking: Pick<AppScope['looking'], 'search' | 'searchText' | 'viewRole' | 'showSection'>
     saved: Pick<AppScope['saved'], 'splits' | 'showSplit'>
-    people: Pick<AppScope['people'], 'actContacts' | 'intoPerson' | 'stepPerson' | 'openPersonMenu' | 'shownPerson'>
+    people: Pick<AppScope['people'], 'intoPerson' | 'stepPerson' | 'openPersonMenu' | 'shownPerson'>
+    data: Pick<AppScope['data'], 'notify'>
   }

@@ -1,12 +1,16 @@
 import { Fragment, useContext } from 'react'
 import { t } from '../i18n'
-import type { Keymap } from '../../../server/keys.ts'
+import { byId, type Keymap } from '../../../server/keys.ts'
 import { Keys, shown } from '../keys'
 import { Dialog } from './Dialog'
 import { phrase } from '../../../server/text/i18n.ts'
 
-// A line of the sheet: [shortcut IDs from keys.ts, or fixed keys written out, label]. Texts are English; `t` translates.
-type Line = [string[] | string, string]
+// A line of the sheet: [shortcut IDs from keys.ts, or fixed keys written out, label, 'then' when the IDs' keys are
+// pressed one after the other]. Texts are English; `t` translates.
+type Line = [string[] | string, string, 'then'?]
+
+/** The line of a shortcut that has no key until one is given, named as Settings → Shortcuts names it. */
+const unkeyed = (id: string): Line => [[id], byId.get(id)!.label]
 
 /** [title, lines, 'typed' when the "keys" are search words typed into the search field rather than keys]. */
 export const GROUPS: [string, Line[], 'typed'?][] = [
@@ -40,7 +44,8 @@ export const GROUPS: [string, Line[], 'typed'?][] = [
       [['person-into'], phrase('Into the person panel, and out')],
       [['day-panel'], phrase('Show / hide the day')],
       [['menu'], phrase('What to do with the conversation picked or read')],
-      ['⇧I .', phrase('What to do with the person shown, reading')],
+      [['person-into', 'menu'], phrase('What to do with the person shown, reading'), 'then'],
+      unkeyed('person-menu'),
       [['settings'], phrase('Settings')],
       [['window-new'], phrase('New window, in the app')],
       [['window-open'], phrase('Open the conversation, the calendar, Tasks or People in a new window, in the app')],
@@ -65,6 +70,7 @@ export const GROUPS: [string, Line[], 'typed'?][] = [
       [['source'], phrase('Show original')],
       [['browser'], phrase('Open in the browser: a feed item’s page, or the page a message points to')],
       [['save-attachments'], phrase('Save all attachments')],
+      ...['save-pdf', 'save-eml', 'save-mbox', 'import-mail', 'export-folder', 'filters', 'autoreply', 'new-folder'].map(unkeyed),
       [['save-search'], phrase('Save this search')],
       [['compose'], phrase('Compose')],
       [['compose-window'], phrase('Compose in its own window, in the app')],
@@ -119,6 +125,7 @@ export const GROUPS: [string, Line[], 'typed'?][] = [
       [['calendar-yes', 'calendar-maybe', 'calendar-no'], phrase('Going: yes / maybe / no')],
       [['calendar-yes-quietly', 'calendar-maybe-quietly', 'calendar-no-quietly'], phrase('The same, without telling the organizer')],
       [['calendar-day', 'calendar-week', 'calendar-month', 'calendar-agenda'], phrase('Day / week / month / agenda')],
+      unkeyed('subscribe-calendar'),
     ],
   ],
   [
@@ -214,19 +221,21 @@ export const spoken = (key: string) => {
 
 /**
  * Key presses for a line, one list per alternative way (empty when no shortcut has a key). Several IDs show their first
- * keys joined by "/" ("J / K"); a single ID shows all its keys joined by "or" ("# or ⌘⌫").
+ * keys joined by "/" ("J / K"), or one after the other for a `then` line ("⇧I then ."); a single ID shows all its keys
+ * joined by "or" ("# or ⌘⌫"); fixed keys show as written.
  */
-function keysOf(keymap: Keymap, ids: string[]): { ways: string[][]; between: string } {
+function keysOf(keymap: Keymap, [ids, , then]: Line): { ways: string[][]; between: string } {
   const steps = (key: string) => shown(key).split(' ')
+  if (typeof ids === 'string') return { ways: shown(t(ids)).split(' / ').map((key) => [key]), between: '/' }
   if (ids.length === 1) return { ways: (keymap[ids[0]] ?? []).map(steps), between: t(' or ').trim() }
-  return {
-    ways: ids
-      .map((id) => keymap[id]?.[0])
-      .filter((key) => key !== undefined)
-      .map(steps),
-    between: '/',
-  }
+  const firsts = ids.map((id) => keymap[id]?.[0])
+  if (then) return { ways: firsts.every((key) => key !== undefined) ? [firsts.flatMap(steps)] : [], between: '' }
+  return { ways: firsts.filter((key) => key !== undefined).map(steps), between: '/' }
 }
+
+const ofShortcuts = ([ids]: Line) => typeof ids !== 'string'
+/** Whether a line is only for sections that are turned off: each of its shortcuts is for a section not `on`. */
+const turnedOff = ([ids]: Line, on: string[]) => typeof ids !== 'string' && ids.every((id) => !on.includes(byId.get(id)?.section ?? 'mail'))
 
 /** Renders keys as key caps, `between` the alternatives and "then" between the keys of a sequence. */
 function Caps({ ways, between }: { ways: string[][]; between: string }) {
@@ -247,9 +256,13 @@ function Caps({ ways, between }: { ways: string[][]; between: string }) {
   )
 }
 
-/** Cheat sheet of the current keys (customizable in Settings → Shortcuts). */
-export function Shortcuts({ onClose, onChange }: { onClose: () => void; onChange?: () => void }) {
+const EVERY_SECTION = ['mail', 'calendar', 'tasks', 'people', 'feeds']
+
+/** Cheat sheet of the current keys (customizable in Settings → Shortcuts), for the sections that are `on`. */
+export function Shortcuts({ on = EVERY_SECTION, onClose, onChange }: { on?: string[]; onClose: () => void; onChange?: () => void }) {
   const keymap = useContext(Keys)
+  // A group whose shortcuts are all for sections turned off goes, with the fixed keys it lists beside them.
+  const groups = GROUPS.filter(([, lines]) => !lines.some(ofShortcuts) || lines.some((line) => ofShortcuts(line) && !turnedOff(line, on)))
   return (
     <Dialog className="sheet shortcuts" label={t('Keyboard shortcuts')} onClose={onClose}>
       <header className="shortcuts-head">
@@ -261,11 +274,12 @@ export function Shortcuts({ onClose, onChange }: { onClose: () => void; onChange
         )}
       </header>
       <div className="shortcuts-columns">
-        {GROUPS.map(([title, lines, typed]) => (
+        {groups.map(([title, lines, typed]) => (
           <section key={title}>
             <h3>{t(title)}</h3>
-            {lines.map(([ids, label]) => {
-              const keys = typeof ids === 'string' ? { ways: shown(t(ids)).split(' / ').map((key) => [key]), between: '/' } : keysOf(keymap, ids)
+            {lines.filter((line) => !turnedOff(line, on)).map((line) => {
+              const [ids, label] = line
+              const keys = keysOf(keymap, line)
               return (
                 keys.ways.length > 0 && (
                   <div key={label} className="shortcuts-line">

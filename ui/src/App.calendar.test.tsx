@@ -444,6 +444,20 @@ describe('events in search', () => {
     await waitFor(() => expect(found()).toBeNull())
   })
 
+  it('says where to turn the calendar on when its keys are pressed while it is off, and ? leaves it out', async () => {
+    const server = withCalendar()
+    server.settings = { calendar: false }
+    await start(server)
+    for (const keys of [['g', 'c'], ['b'], ['d']]) {
+      keys.forEach((key) => press(key))
+      expect(screen.getByRole('status')).toHaveTextContent('The calendar is off: Settings → Sections turns it on.')
+    }
+    expect(document.querySelector('.calendar')).toBeNull()
+    press('?')
+    const sheet = await screen.findByRole('dialog', { name: 'Keyboard shortcuts' })
+    expect(within(sheet).queryByRole('heading', { name: 'Calendar' })).toBeNull()
+  })
+
   it('asks for no events with the calendar off', async () => {
     const server = withCalendar()
     server.settings = { calendar: false }
