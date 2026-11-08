@@ -1,6 +1,7 @@
 export default {
   '’s or ': '“ oder „',
   '{key} is already {name}’s': '{key} gehört schon zu „{name}“',
+  '{name} can’t have both {own} and {key}': '„{name}“ kann nicht {own} und {key} zugleich haben',
   '{others}’s key is back': 'Die Taste von „{others}“ ist zurück',
   '{key} is {name}’s now, no longer {others}’s': '{key} gehört jetzt zu „{name}“, nicht mehr zu „{others}“',
   '{name} has one key less': '„{name}“ hat eine Taste weniger',

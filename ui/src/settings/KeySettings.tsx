@@ -2,7 +2,7 @@ import { Plus, RotateCcw, X } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { has } from '../../../server/text/fold.ts'
 import { t, tx } from '../i18n'
-import { byId, clashes, commanded, SHORTCUTS, type Keymap } from '../../../server/keys.ts'
+import { byId, clash, clashes, commanded, SHORTCUTS, type Keymap } from '../../../server/keys.ts'
 import { DEFAULT_KEYMAP, keymapOf, keyOf, refused, shown as asShown } from '../keys'
 import { mac } from '../platform'
 import { Hint } from '../components/Controls'
@@ -48,7 +48,7 @@ export function ShortcutSettings({ keys, onSave }: { keys?: Keymap; onSave: (key
   function take(next: Keymap, id: string, key: string) {
     const others = clashes(next, id, key)
     for (const other of others) {
-      const lost = next[other].filter((k) => k === key || k.startsWith(`${key} `) || key.startsWith(`${k} `))
+      const lost = next[other].filter((k) => clash(k, key))
       next[other] = next[other].filter((k) => !lost.includes(k))
       lent.current.push(...lost.map((k) => ({ key: k, from: other, to: id })))
     }
@@ -78,6 +78,9 @@ export function ShortcutSettings({ keys, onSave }: { keys?: Keymap; onSave: (key
     if (why) return setNotice(why)
     const mine = keymap[id] ?? []
     if (mine.includes(key) && key !== replacing) return setNotice(t('{key} is already {name}’s', { key: spoken(key), name: label(id) }))
+    // E with E X, or E X with E: the first would run before the second key of the other came.
+    const own = mine.find((k) => k !== replacing && clash(k, key))
+    if (own) return setNotice(t('{name} can’t have both {own} and {key}', { name: label(id), own: spoken(own), key: spoken(key) }))
     const next: Keymap = { ...keymap }
     const others = take(next, id, key)
     next[id] = replacing ? mine.map((k) => (k === replacing ? key : k)) : [...mine, key]

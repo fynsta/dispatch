@@ -105,6 +105,16 @@ describe('Settings → Shortcuts', () => {
     expect(onSave).toHaveBeenLastCalledWith({ source: ['⌥⌘U', 'G O'] })
   })
 
+  it('refuses a sequence that starts with a key of the same shortcut, which would run before the second key came', () => {
+    const onSave = setup()
+    fireEvent.click(button('Add a key to Done (archive)'))
+    press('e')
+    press('x')
+    expect(onSave).not.toHaveBeenCalled()
+    expect(keysOf('Done (archive)')).toEqual(['E'])
+    expect(said()).toBe('Done (archive) can’t have both E and E then X')
+  })
+
   it('waits for the second key after one that starts sequences already, such as G', () => {
     const onSave = setup()
     fireEvent.click(button('Add a key to Filters'))

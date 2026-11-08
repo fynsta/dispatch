@@ -239,7 +239,7 @@ export function keymap(changed: Keymap = {}, onMac: boolean): Keymap {
 export const byId: Map<string, Shortcut> = new Map(SHORTCUTS.map((s) => [s.id, s]))
 const overlap = (a: Place[], b: Place[]) => a.some((p) => b.includes(p))
 /** Whether keys `a` and `b` clash: identical, or one starts the other's sequence. */
-const clash = (a: string, b: string) => a === b || a.startsWith(`${b} `) || b.startsWith(`${a} `)
+export const clash = (a: string, b: string): boolean => a === b || a.startsWith(`${b} `) || b.startsWith(`${a} `)
 
 /** The ids of other shortcuts that would clash if `id` were given `key`: same key or sequence start, in a shared place. */
 export function clashes(keymap: Keymap, id: string, key: string): string[] {
