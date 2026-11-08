@@ -280,6 +280,21 @@ describe('AddressInput', () => {
     expect(input).toHaveValue('')
   })
 
+  it('keeps a word typed without an address a chip of its own, apart from a named address typed after it', async () => {
+    const { input, chips, changes, user } = setup()
+    await user.type(input, 'zorro,Anna Becker <anna@example.com>,')
+    expect(chips()).toEqual(['zorro', 'Anna Becker'])
+    expect(changes.at(-1)).toBe('zorro, Anna Becker <anna@example.com>, ')
+  })
+
+  it('takes a name pasted as “Weber, Jonas <…>” as one person’s, quoting it', async () => {
+    const { input, chips, changes, user } = setup()
+    await user.click(input)
+    await user.paste('Weber, Jonas <jonas@example.com>, anna@example.com')
+    expect(chips()).toEqual(['Weber, Jonas', 'anna@example.com'])
+    expect(changes.at(-1)).toBe('"Weber, Jonas" <jonas@example.com>, anna@example.com, ')
+  })
+
   it('takes a whole address typed on Enter or Tab, not another that merely starts with it, unless one is picked', async () => {
     serve([{ name: 'Tom Long', address: 'tom@example.com.au', weight: 9 }])
     vi.resetModules()

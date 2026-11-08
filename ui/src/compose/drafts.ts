@@ -1,6 +1,5 @@
-import { addressIn, isAddress } from '../../../server/text/addresses.ts'
+import { addressIn, formatPerson, isAddress } from '../../../server/text/addresses.ts'
 import { isFormatted, messageHtml, plainOf } from '../../../server/mail/markdown.ts'
-import { formatPerson } from '../api'
 import { locale, t } from '../i18n'
 import { plainAsMarkdown } from './rich'
 import { escapeHtml as escape } from '../../../server/text/escape.ts'
@@ -50,16 +49,30 @@ function afterAddress(part: string): string[] {
   return [part]
 }
 
-/** The recipients of a To, Cc or Bcc line, split at commas and semicolons outside quotes and outside a "Weber, Jonas <…>" name. */
-export function recipients(line: string) {
-  const parts = (line.match(/(?:"(?:[^"\\]|\\.)*"|<[^>]*>|[^,;])+/g)?.map((p) => p.trim()).filter(Boolean) ?? []).flatMap(afterAddress)
+/**
+ * The recipients of a To, Cc or Bcc line, split at commas and semicolons outside quotes. A line names with a comma in
+ * quotes ("Weber, Jonas" <…>), as `formatPerson` and the chips write it.
+ */
+export const recipients = (line: string) => (line.match(/(?:"(?:[^"\\]|\\.)*"|<[^>]*>|[^,;])+/g)?.map((p) => p.trim()).filter(Boolean) ?? []).flatMap(afterAddress)
+
+/**
+ * The recipients in text typed or pasted into a field, where Outlook's "Weber, Jonas <…>" is one person: written as a
+ * line writes them, the name quoted.
+ */
+export function typedRecipients(text: string) {
   const found: string[] = []
-  for (const part of parts) {
+  for (const part of recipients(text)) {
     const last = found.at(-1)
-    if (last && !/[@<]/.test(last) && part.includes('<')) found[found.length - 1] = `${last}, ${part}`
+    if (last && !/[@<]/.test(last) && /^[^"<]+</.test(part)) found[found.length - 1] = formatPerson(personOf(`${last}, ${part}`))
     else found.push(part)
   }
   return found
+}
+
+/** The name and address of a recipient entry: `Name <address>`, `"Name" <address>` or a bare address. */
+export function personOf(entry: string) {
+  const named = entry.match(/^\s*"?([^"<]*?)"?\s*<([^>]*)>\s*$/)
+  return named ? { name: named[1], address: named[2].trim() } : { name: '', address: entry.trim() }
 }
 
 /** The addresses in a To, Cc or Bcc line, in lower case. */

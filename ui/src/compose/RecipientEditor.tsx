@@ -2,14 +2,9 @@ import { useRef, type FocusEvent, type KeyboardEvent } from 'react'
 import { formatPerson } from '../api'
 import { t } from '../i18n'
 import { composingKey } from '../keys'
+import { personOf } from './drafts'
 
 export type Part = 'name' | 'address'
-
-/** A recipient's name and address as written in the field: `Name <address>`, or the address alone. */
-export function personOf(entry: string) {
-  const named = entry.match(/^\s*"?([^"<]*?)"?\s*<([^>]*)>\s*$/)
-  return named ? { name: named[1], address: named[2].trim() } : { name: '', address: entry.trim() }
-}
 
 /**
  * A chip opened to change its name and address in place: Tab goes between them, ↵ keeps them, Esc leaves them as they

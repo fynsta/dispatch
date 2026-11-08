@@ -314,6 +314,13 @@ describe('sending', () => {
     expect(screen.queryByText(/email address/)).toBeNull()
   })
 
+  it('says a word left without an address isn’t one, though a named address follows it', () => {
+    const { onSend } = open({ to: 'zorro, Anna Becker <anna@example.com>', subject: 'Hi' })
+    fireEvent.click(screen.getByRole('button', { name: /Send/ }))
+    expect(screen.getByText('“zorro” isn’t an email address.')).toBeInTheDocument()
+    expect(onSend).not.toHaveBeenCalled()
+  })
+
   it('takes addresses between semicolons, as Outlook lists them', async () => {
     const { onSend } = open({ to: 'anna@example.com; ben@example.com', cc: 'carla@example.com;dora@example.com', subject: 'Hi' })
     fireEvent.keyDown(body(), { key: 'Enter', metaKey: true })

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { markdownToHtml } from '../../../server/mail/markdown.ts'
-import { blankDraft, firstName, forwardAllDraft, identityFor, isRecipient, recipients, replyAs, replyDraft, signatureBlock, signatureOf, swapSignature, withFirstName } from './drafts'
+import { blankDraft, firstName, forwardAllDraft, identityFor, isRecipient, recipients, replyAs, replyDraft, signatureBlock, signatureOf, swapSignature, typedRecipients, withFirstName } from './drafts'
 import type { Account, Identity } from '../../../server/api/accounts.js'
 import type { Message } from '../../../server/api/mail.js'
 
@@ -264,7 +264,6 @@ describe('firstName', () => {
 
   it('is the given name of one written "Surname, Given", as a reply puts it', () => {
     expect(firstName('"Weber, Jonas" <jonas@example.com>, anna@example.com')).toBe('Jonas')
-    expect(firstName('Weber, Jonas <jonas@example.com>')).toBe('Jonas')
     expect(firstName('"Dr. Anna Müller" <anna@example.com>')).toBe('Anna')
     expect(firstName('"Prof. Dr. Weber, Jonas" <jonas@example.com>')).toBe('Jonas')
     expect(firstName('Dr. <dr@example.com>')).toBe('Dr.')
@@ -344,9 +343,9 @@ describe('identities', () => {
 })
 
 describe('recipients', () => {
-  it('splits a line at its commas, but not in quotes or in a name before its address', () => {
+  it('splits a line at its commas, but not in quotes', () => {
     expect(recipients('anna@example.com, Ben <ben@example.com>,  ')).toEqual(['anna@example.com', 'Ben <ben@example.com>'])
-    expect(recipients('"Weber, Jonas" <jonas@example.com>, Weber, Jonas <jonas@example.com>')).toEqual(['"Weber, Jonas" <jonas@example.com>', 'Weber, Jonas <jonas@example.com>'])
+    expect(recipients('"Weber, Jonas" <jonas@example.com>, anna@example.com')).toEqual(['"Weber, Jonas" <jonas@example.com>', 'anna@example.com'])
     expect(recipients('Anna, ben@example.com')).toEqual(['Anna', 'ben@example.com'])
     expect(recipients('"A \\"B, C\\" D" <abcd@example.com>, ben@example.com')).toEqual(['"A \\"B, C\\" D" <abcd@example.com>', 'ben@example.com'])
     expect(recipients('')).toEqual([])
@@ -359,7 +358,17 @@ describe('recipients', () => {
 
   it('splits at semicolons too, as Outlook writes a list of addresses', () => {
     expect(recipients('anna@example.com; Ben <ben@example.com>;carla@example.com')).toEqual(['anna@example.com', 'Ben <ben@example.com>', 'carla@example.com'])
-    expect(recipients('"Weber; Jonas" <jonas@example.com>; Weber, Jonas <jonas@example.com>')).toEqual(['"Weber; Jonas" <jonas@example.com>', 'Weber, Jonas <jonas@example.com>'])
+    expect(recipients('"Weber; Jonas" <jonas@example.com>; anna@example.com')).toEqual(['"Weber; Jonas" <jonas@example.com>', 'anna@example.com'])
+  })
+
+  it('keeps a word without an address apart from the named address after it, as the chips they were', () => {
+    expect(recipients('zorro, Anna Becker <anna@example.com>')).toEqual(['zorro', 'Anna Becker <anna@example.com>'])
+  })
+
+  it('reads typed or pasted text’s “Weber, Jonas <…>” as one person, quoting the name as a line writes it', () => {
+    expect(typedRecipients('Weber, Jonas <jonas@example.com>, ben@example.com')).toEqual(['"Weber, Jonas" <jonas@example.com>', 'ben@example.com'])
+    expect(typedRecipients('"Weber; Jonas" <jonas@example.com>; Weber, Jonas <Jonas@Example.com>')).toEqual(['"Weber; Jonas" <jonas@example.com>', '"Weber, Jonas" <Jonas@Example.com>'])
+    expect(typedRecipients('Anna, ben@example.com')).toEqual(['Anna', 'ben@example.com'])
   })
 
   it('takes an address alone or after a name, and nothing else', () => {

@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type ClipboardEvent, type
 import { fold, variants } from '../../../server/text/fold.ts'
 import { call, formatPerson } from '../api'
 import { addressIn } from '../../../server/text/addresses.ts'
-import { isRecipient, recipients } from './drafts'
+import { isRecipient, personOf, recipients, typedRecipients } from './drafts'
 import { groupKind, loadGroupAddresses } from '../people/groups'
 import { t, tn } from '../i18n'
 import { composingKey, keyOf } from '../keys'
@@ -11,7 +11,7 @@ import { useDirectory } from '../useCalled'
 import { Avatar } from '../components/Avatar'
 import { ContextMenu } from '../components/ContextMenu'
 import type { Command } from '../components/Palette'
-import { personOf, RecipientEditor, type Part } from './RecipientEditor'
+import { RecipientEditor, type Part } from './RecipientEditor'
 import type { Contact, ContactGroup, GroupAddress } from '../../../server/api/people.js'
 
 /** Offset where the chip part of the field ends: just after the last comma, semicolon or line break outside quotes and <…>. */
@@ -200,11 +200,10 @@ export function AddressInput({
     setOpen(false)
   }
 
-  /** Handles a text change: everything followed by a separator becomes chips; the rest stays in the field. */
+  /** Handles a text change: what is typed up to a separator becomes chips after those there are; the rest stays in the field. */
   function type(text: string) {
-    const line = value.slice(0, cut) + text
-    const end = chipsEnd(line)
-    onChange(end > cut ? listed(recipients(line.slice(0, end).replace(/\n/g, ','))) + line.slice(end).trimStart() : line)
+    const end = chipsEnd(text)
+    onChange(end ? listed([...chips, ...typedRecipients(text.slice(0, end).replace(/\n/g, ','))]) + text.slice(end).trimStart() : value.slice(0, cut) + text)
   }
 
   /** Turns the typed text into a chip, if any. */
