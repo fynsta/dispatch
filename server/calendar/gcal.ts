@@ -1,5 +1,7 @@
 import { askGoogle, googlePages, needsAccess } from '../accounts/apis.ts'
-import type { Call } from '../accounts/apis.ts'
+import type { Call, Refusal } from '../accounts/apis.ts'
+import { EVENT_CHANGED } from '../net/dav.ts'
+import { refusal } from '../refusal.ts'
 import { attachLine, block, calendarOf, cn, components, DAY, escapeText, first, fold, instantOf, knownZone, midOf, stamp, wallIn, wallMs } from './ical.ts'
 import { FROM_GMAIL, NO_ALARM, splitRule, timeLine as zonedLine } from './events.ts'
 import { addressesOf } from '../accounts/identities.ts'
@@ -48,8 +50,16 @@ export async function checkAccess(account: CalendarAccount) {
   return API
 }
 
-const google = (account: CalendarAccount, path: string, params: Record<string, unknown> = {}, call: Call = {}): Promise<Json> =>
-  askGoogle(account, `${API}/${path}`, { ...call, params, name: 'Google Calendar', refused: () => needsAccess('google', NO_ACCESS, 'calendars') })
+async function google(account: CalendarAccount, path: string, params: Record<string, unknown> = {}, call: Call = {}): Promise<Json> {
+  try {
+    return await askGoogle(account, `${API}/${path}`, { ...call, params, name: 'Google Calendar', refused: () => needsAccess('google', NO_ACCESS, 'calendars') })
+  } catch (error) {
+    throw (error as Refusal).status === 412 ? refusal(412, t(EVENT_CHANGED)) : error
+  }
+}
+
+/** The call that changes an event only if its ETag is still `etag`; any call when there is none. */
+const ifMatch = (etag: string | null | undefined, call: Call = {}): Call => (etag ? { ...call, headers: { 'if-match': etag } } : call)
 
 /** All pages of a listing, with the sync token its last page returns. */
 const fetchAll = (account: CalendarAccount, path: string, params: Record<string, unknown>) => googlePages((pageToken) => google(account, path, { ...params, pageToken }))
@@ -103,15 +113,18 @@ async function sync(account: CalendarAccount, calendar: Synced, token: string | 
   const changed: Resource[] = []
   const removed: string[] = []
   for (const [href, events] of series) {
-    const resource = events.some((e) => e.id === href && e.status === 'cancelled') ? null : resourceOf(href, events, calendar.stored?.(href))
+    const resource = events.some((e) => e.id === href && e.status === 'cancelled') ? null : resourceOf(href, events, calendar.stored?.(href), calendar.etags?.[href])
     if (resource) changed.push(resource)
     else removed.push(href)
   }
   return { cursor: syncToken, changed, removed }
 }
 
-/** The resource for event `href`: the stored occurrences overlaid with what Google now returns. Null when nothing is left. */
-function resourceOf(href: string, events: Json[], stored?: string): Resource | null {
+/**
+ * The resource for event `href`: the stored occurrences overlaid with what Google now returns, with the event's own ETag,
+ * else the `etag` stored. Null when nothing is left.
+ */
+function resourceOf(href: string, events: Json[], stored?: string, etag?: string | null): Resource | null {
   const vevents: Map<string, string[]> = new Map()
   const kept = stored ? (components(stored)[0]?.children ?? []).filter((c) => c.name === 'VEVENT') : []
   for (const old of kept) vevents.set(first(old, 'RECURRENCE-ID')?.value ?? '', block(old))
@@ -123,7 +136,7 @@ function resourceOf(href: string, events: Json[], stored?: string): Resource | n
   }
   if (!vevents.size) return null
   const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Dispatch//Google Calendar//EN', ...[...vevents.values()].flat(), 'END:VCALENDAR']
-  return { href, etag: events.at(-1)?.etag ?? null, ics: lines.map(fold).join('\r\n') + '\r\n' }
+  return { href, etag: events.find((e) => e.id === href)?.etag ?? etag ?? null, ics: lines.map(fold).join('\r\n') + '\r\n' }
 }
 
 // URL prefix of a Gmail search by Message-ID; an event's `source` uses it to link to the mail it came from.
@@ -273,10 +286,11 @@ function movedExdate(line: string, { allDay, zone, begins, by, wallShift, days, 
 /**
  * Changes the occurrence `key` of event `href` (see calendars.ts). With `which` 'all', changes the whole event and moves
  * every occurrence by the same shift as this one from `was` ({ start, end }); with 'following', this and later
- * occurrences (see `following`).
+ * occurrences (see `following`). The event changes only if it still has the resource's ETag; returns its new one, or the
+ * event made for 'following'.
  */
-export async function update(account: CalendarAccount, calendar: Calendar, resource: Target, draft: Draft, { which = 'all' }: { which?: Which } = {}): Promise<{ made: { href: string } } | undefined> {
-  const { href, key, was, repeats } = resource
+export async function update(account: CalendarAccount, calendar: Calendar, resource: Target, draft: Draft, { which = 'all' }: { which?: Which } = {}): Promise<Written | undefined> {
+  const { href, key, was, repeats, etag } = resource
   if (repeats && which === 'following') {
     const made = await following(account, calendar, resource, draft)
     if (made) return { made }
@@ -322,8 +336,9 @@ export async function update(account: CalendarAccount, calendar: Calendar, resou
       body.recurrence = !('repeat' in draft) ? moved : draft.repeat ? [`RRULE:${draft.repeat}`, ...moved.filter((l) => !/^RRULE:/i.test(l))] : []
     }
   }
-  const id = one ? instanceId(href, key) : href
-  await google(account, `${eventsOf(calendar)}/${encodeURIComponent(id)}`, TELL, { method: 'PATCH', body })
+  if (one) return void (await google(account, `${eventsOf(calendar)}/${encodeURIComponent(instanceId(href, key))}`, TELL, { method: 'PATCH', body }))
+  const patched = await google(account, `${eventsOf(calendar)}/${encodeURIComponent(href)}`, TELL, ifMatch(etag, { method: 'PATCH', body }))
+  return { etag: patched.etag ?? null }
 }
 
 /** The fields of a Google event that a continuing event inherits: its content, but not Google-assigned ones like id. */
@@ -339,7 +354,7 @@ function carried(event: Json): Json {
  * and a new event with the same rule continues from it, modified by `draft`. Returns the new event ({ href }), or false
  * for the first occurrence, where changing all occurrences is equivalent.
  */
-async function following(account: CalendarAccount, calendar: Calendar, { href, key, was, ics }: Target, draft: Draft) {
+async function following(account: CalendarAccount, calendar: Calendar, { href, key, was, ics, etag }: Target, draft: Draft) {
   const read = calendarOf(ics)
   const master = read?.events.find((e) => !first(e, 'RECURRENCE-ID'))
   const split = read && master && splitRule(master, read.zones, key)
@@ -356,7 +371,7 @@ async function following(account: CalendarAccount, calendar: Calendar, { href, k
   // Create the new event before ending the old rule, and delete it if that fails, so a failure never loses an occurrence.
   const made = await google(account, eventsOf(calendar), TELL, { method: 'POST', body })
   try {
-    await google(account, path, TELL, { method: 'PATCH', body: { recurrence: [`RRULE:${split.before}`, ...others] } })
+    await google(account, path, TELL, ifMatch(etag, { method: 'PATCH', body: { recurrence: [`RRULE:${split.before}`, ...others] } }))
   } catch (error) {
     if (made?.id) await google(account, `${eventsOf(calendar)}/${encodeURIComponent(made.id)}`, TELL, { method: 'DELETE' }).catch(() => {})
     throw error
@@ -369,7 +384,7 @@ async function following(account: CalendarAccount, calendar: Calendar, { href, k
  * mails every guest, so `untold` guests are first removed from the event silently, and nobody is notified when no one
  * else is left.
  */
-export async function remove(account: CalendarAccount, calendar: Calendar, { href, key, repeats, ics }: Target, { which = 'all', untold = [] }: { which?: Which; untold?: string[] } = {}): Promise<void> {
+export async function remove(account: CalendarAccount, calendar: Calendar, { href, key, repeats, ics, etag }: Target, { which = 'all', untold = [] }: { which?: Which; untold?: string[] } = {}): Promise<void> {
   if (repeats && which === 'following') {
     // "This and following": end the event's rule before the occurrence.
     const read = calendarOf(ics)
@@ -378,19 +393,20 @@ export async function remove(account: CalendarAccount, calendar: Calendar, { hre
     if (split) {
       const path = `${eventsOf(calendar)}/${encodeURIComponent(href)}`
       const others = ((await google(account, path)).recurrence ?? []).filter((l: string) => !/^RRULE:/i.test(l))
-      return void (await google(account, path, TELL, { method: 'PATCH', body: { recurrence: [`RRULE:${split.before}`, ...others] } }))
+      return void (await google(account, path, TELL, ifMatch(etag, { method: 'PATCH', body: { recurrence: [`RRULE:${split.before}`, ...others] } })))
     }
   }
-  const id = repeats && which === 'one' ? instanceId(href, key) : href
-  const path = `${eventsOf(calendar)}/${encodeURIComponent(id)}`
+  const one = repeats && which === 'one'
+  const path = `${eventsOf(calendar)}/${encodeURIComponent(one ? instanceId(href, key) : href)}`
+  let expected = one ? null : etag
   let tell = true
   if (untold.length) {
     const attendees: Json[] = (await google(account, path)).attendees ?? []
     const bounced = (a: Json) => untold.includes(a.email?.toLowerCase())
-    if (attendees.some(bounced)) await google(account, path, { sendUpdates: 'none' }, { method: 'PATCH', body: { attendees: attendees.filter((a) => !bounced(a)) } })
+    if (attendees.some(bounced)) expected = (await google(account, path, { sendUpdates: 'none' }, ifMatch(expected, { method: 'PATCH', body: { attendees: attendees.filter((a) => !bounced(a)) } }))).etag
     tell = attendees.some((a) => !bounced(a) && !a.self && !a.organizer && !a.resource)
   }
-  await google(account, path, { sendUpdates: tell ? 'all' : 'none' }, { method: 'DELETE' })
+  await google(account, path, { sendUpdates: tell ? 'all' : 'none' }, ifMatch(expected, { method: 'DELETE' }))
 }
 
 /**
@@ -406,5 +422,5 @@ export async function respond(account: CalendarAccount, calendar: Calendar, { hr
   const status = { accepted: 'accepted', tentative: 'tentative', declined: 'declined' }[answer]
   const attendees: Json[] = (event.attendees ?? []).map((a: Json) => (isOwn(a) ? { ...a, responseStatus: status } : a))
   if (!attendees.some((a) => a.responseStatus === status && isOwn(a))) throw new Error(t('You are not invited to that event.'))
-  await google(account, path, { sendUpdates: tell ? 'all' : 'none' }, { method: 'PATCH', body: { attendees } })
+  await google(account, path, { sendUpdates: tell ? 'all' : 'none' }, ifMatch(event.etag, { method: 'PATCH', body: { attendees } }))
 }

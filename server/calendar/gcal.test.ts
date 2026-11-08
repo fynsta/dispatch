@@ -27,10 +27,11 @@ let events
 let changes
 let gone
 let asked
-// Writes are kept in `written`, as { method, path, params, body }, and answered as Google does; those of the method
-// `failing` with an error of Google's own.
+// Writes are kept in `written`, as { method, path, params, body, ifMatch }, and answered as Google does; those of the
+// method `failing` with an error of Google's own, and the next ones of each of `refusing`'s { method, status, reason } with that.
 let written = []
 let failing = null
+let refusing = []
 // What /freeBusy answers of each calendar asked for.
 let freeBusy = {}
 const server = createServer(async (req, res) => {
@@ -39,11 +40,16 @@ const server = createServer(async (req, res) => {
   if (req.method !== 'GET') {
     let text = ''
     for await (const chunk of req) text += chunk
-    written.push({ method: req.method, path: decodeURIComponent(url.pathname), params: Object.fromEntries(url.searchParams), body: text ? JSON.parse(text) : null })
+    written.push({ method: req.method, path: decodeURIComponent(url.pathname), params: Object.fromEntries(url.searchParams), body: text ? JSON.parse(text) : null, ifMatch: req.headers['if-match'] })
     if (req.method === failing) return send(500, { error: { message: 'Backend Error' } })
+    const refusal = refusing.findIndex((r) => r.method === req.method)
+    if (refusal >= 0) {
+      const [{ status, reason }] = refusing.splice(refusal, 1)
+      return send(status, { error: { message: reason, errors: [{ reason }] } })
+    }
     if (req.method === 'DELETE') return res.writeHead(204).end()
     if (url.pathname === '/freeBusy') return send(200, { calendars: freeBusy })
-    return send(200, req.method === 'POST' ? { id: 'made' } : {})
+    return send(200, req.method === 'POST' ? { id: 'made' } : { etag: '"patched"' })
   }
   asked.push({ path: url.pathname, params: Object.fromEntries(url.searchParams), auth: req.headers.authorization })
   const one = decodeURIComponent(url.pathname).match(/^\/calendars\/([^/]+)\/events\/([^/]+)$/)
@@ -108,6 +114,7 @@ beforeEach(() => {
   asked = []
   written = []
   failing = null
+  refusing = []
   freeBusy = {}
   standIn(oauth, { accessToken: async () => 'token', hasScope: async () => true })
   saveCalendarChoices({ subscriptions: [], names: {}, colors: {}, hidden: [] })
@@ -493,6 +500,48 @@ describe('writing to Google calendars', () => {
     await writing.change(shown().id, { reminders: [900] })
     await writing.settled()
     expect(calendars.due(nine - 1, nine)).toEqual([])
+  })
+
+  it('keeps a repeating event’s own ETag, not one of the occurrences Google lists after it', async () => {
+    events['me@gmail.com'] = [{ ...standup, etag: '"standup-1"' }, { ...moved, etag: '"moved-1"' }]
+    await calendars.refreshNow()
+    expect(copy.data().prepare("SELECT etag FROM resources WHERE href = 'standup'").get().etag).toBe('"standup-1"')
+    // An occurrence changed alone comes without its event, whose ETag stays as it was.
+    changes['sync-1@me@gmail.com'] = [{ ...moved, summary: 'Standup, much later', etag: '"moved-2"' }]
+    await calendars.refreshNow('g1')
+    expect(copy.data().prepare("SELECT etag FROM resources WHERE href = 'standup'").get().etag).toBe('"standup-1"')
+  })
+
+  it('changes and deletes an event only as it was fetched, so a change made elsewhere meanwhile is not lost', async () => {
+    const lunchAt = { href: 'lunch', key: iso(soon + 3 * HOUR), was: { start: iso(soon + 3 * HOUR), end: iso(soon + 4 * HOUR) }, repeats: false, etag: '"lunch-1"' }
+    expect(await gcal.update(account, calendar, lunchAt, { summary: 'Lunch' })).toEqual({ etag: '"patched"' })
+    await gcal.remove(account, calendar, lunchAt)
+    expect(written.map((w) => [w.method, w.ifMatch])).toEqual([['PATCH', '"lunch-1"'], ['DELETE', '"lunch-1"']])
+    // An occurrence has an ETag of its own, which the copy doesn't keep.
+    written = []
+    const key = iso(soon + 7 * 24 * HOUR)
+    await gcal.update(account, calendar, { href: 'standup', key, was: { start: key, end: key }, repeats: true, etag: '"standup-1"' }, { summary: 'Once' }, { which: 'one' })
+    expect(written[0].ifMatch).toBeUndefined()
+    refusing = [{ method: 'PATCH', status: 412, reason: 'conditionNotMet' }]
+    await expect(gcal.update(account, calendar, lunchAt, { summary: 'Lunch' })).rejects.toThrow('The event was changed elsewhere meanwhile. Try again once it has been fetched.')
+  })
+
+  it('answers an invitation as it was when read, so another guest’s answer meanwhile is not undone', async () => {
+    events['me@gmail.com'] = [{ ...standup, etag: '"standup-2"' }]
+    await gcal.respond(account, calendar, { href: 'standup' }, 'accepted')
+    expect(written[0]).toMatchObject({ method: 'PATCH', ifMatch: '"standup-2"' })
+  })
+
+  it('takes back a change Google refused because the event changed elsewhere, and says so', async () => {
+    events['me@gmail.com'] = [{ ...lunch, etag: '"lunch-1"' }]
+    await calendars.refreshNow()
+    const [found] = calendars.between(soon - HOUR, soon + 30 * 24 * HOUR)
+    refusing = [{ method: 'PATCH', status: 412, reason: 'conditionNotMet' }]
+    const { done } = await writing.change(found.id, { summary: 'Brunch' })
+    await expect(done).rejects.toThrow('changed elsewhere')
+    expect(written[0].ifMatch).toBe('"lunch-1"')
+    await writing.settled()
+    expect(calendars.between(soon - HOUR, soon + 30 * 24 * HOUR).map((o) => o.summary)).toEqual([lunch.summary])
   })
 
   it('keeps the reminders an event sets itself, and none when it sets none', async () => {

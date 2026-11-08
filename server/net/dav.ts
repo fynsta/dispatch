@@ -6,6 +6,7 @@ import { AGENT } from './http.ts'
 import { notReached } from './reach.ts'
 import { refusal } from '../refusal.ts'
 import { escapeHtml as escape } from '../text/escape.ts'
+import { phrase } from '../text/i18n.ts'
 
 /*
  * WebDAV client shared by CalDAV (caldav.js) and CardDAV (carddav.js): authenticated requests (basic auth) and
@@ -13,6 +14,9 @@ import { escapeHtml as escape } from '../text/escape.ts'
  */
 
 const TIMEOUT = 30_000
+
+/** What a server's refusal of a change to an event whose ETag is stale says. */
+export const EVENT_CHANGED = phrase('The event was changed elsewhere meanwhile. Try again once it has been fetched.')
 
 const parser = new XMLParser({
   removeNSPrefix: true,
@@ -81,7 +85,7 @@ export async function request({ user, password, what, whose = 'the', thing = 'It
   }
   // Precondition failed: the resource changed elsewhere, so its ETag is stale.
   if (res.status === 412) {
-    const message = thing === 'The event' ? t('The event was changed elsewhere meanwhile. Try again once it has been fetched.') : t('It was changed elsewhere meanwhile. Try again once it has been fetched.')
+    const message = thing === 'The event' ? t(EVENT_CHANGED) : t('It was changed elsewhere meanwhile. Try again once it has been fetched.')
     throw refusal(412, message)
   }
   if (!res.ok) throw refusal(res.status, t('{host} answered {status}.', { host: hostOf(url), status: `${res.status}${res.statusText ? ` ${res.statusText}` : ''}` }))
