@@ -5,7 +5,7 @@ import { roleName } from '../mail/folders'
 import { roleSearch } from '../../../server/mail/foldernames.ts'
 import { msOf } from '../calendar/calendar'
 import { TOGETHER, type View } from '../mail/Sidebar'
-import { SECTIONS, type Section } from './sections'
+import { listOf, SECTIONS, type Section } from './sections'
 import type { SectionId } from '../../../server/sections.ts'
 import type { Overlay } from './shared'
 import type { Looking } from './view'
@@ -21,7 +21,7 @@ import type { Occurrence } from '../../../server/api/calendar.js'
 /** Navigation: Go to, cycling inboxes, labels, and search (typed, asked in words, or found by Ask) and leaving it. */
 export function appNavigation(scope: AppNavigationScope) {
   const {
-    together, setReading, show, settings, setSettings, notify, calendar, sections, view, showSection, inContacts, inFeeds,
+    together, setReading, show, settings, setSettings, notify, calendar, section, sections, view, showSection, inContacts, inFeeds,
     accounts, folders, setOverlay, setLeavingSearch, setSearchText, search, openFrom, setAsking, searchFor,
     openThread, besideList, keepOpen, setSearch, setView, saveSettings, recheckSafety
   } = scope
@@ -65,9 +65,10 @@ export function appNavigation(scope: AppNavigationScope) {
     else notify(t('There is no {folder} folder.', { folder: roleName(role) }))
   }
 
+  /** Opens the head's search field with the search the section shows: its own list's, where it has a list. */
   function openSearch() {
     setLeavingSearch(false)
-    setSearchText(search)
+    setSearchText(listOf(section) === section ? search : '')
   }
 
   /** Opens a result of Ask your mail: a message's conversation via the search that found it (so U returns to that search), or an event in the calendar. */
@@ -149,6 +150,7 @@ export type AppNavigationScope = {
   setSettings: React.Dispatch<React.SetStateAction<Settings>>
   notify: (text: string, undo?: boolean, duration?: number) => void
   calendar: Pick<ReturnType<typeof useCalendar>, 'showEvent'>
+  section: SectionId
   sections: Section[]
   view: View
   showSection: Looking['showSection']

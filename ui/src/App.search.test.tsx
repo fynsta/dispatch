@@ -2,7 +2,7 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { account, day, mail } from '../../test/fake-backend'
-import { me, anna, ben, shop, inbox, files, twoAccounts, start, go, subjects, selected, picked, title, press, reading, field, inSentence, header, searchField, palette, item, command, typeInPalette, sidebarRow, sheet, sidebar, folderItems, runCommand, toasted, railItem, paletteItems } from '../../test/app'
+import { me, anna, ben, shop, inbox, files, twoAccounts, start, go, subjects, selected, picked, title, press, reading, field, inSentence, header, searchField, palette, item, command, typeInPalette, sidebarRow, sheet, sidebar, folderItems, runCommand, toasted, railItem, paletteItems, firstShown } from '../../test/app'
 
 // Searching: the field and the palette, saved searches, the split inbox, and completing what is typed.
 
@@ -21,7 +21,7 @@ describe('search and the palette', () => {
     // Opened and left empty, it doesn't follow to the calendar, where Esc closes it too.
     press('/')
     go('c')
-    await waitFor(() => expect(document.querySelector('.calendar')).toBeTruthy())
+    await waitFor(() => expect(firstShown('.calendar')).toBeTruthy())
     expect(searchField()).toBeNull()
     press('/')
     expect(searchField()).toHaveAttribute('placeholder', 'Search events and mail')
@@ -43,16 +43,31 @@ describe('search and the palette', () => {
     const people = await screen.findByRole('region', { name: 'People' })
     expect(people).toHaveTextContent('Anna Lunchtime')
     fireEvent.click(within(people).getByRole('button', { name: /Anna Lunchtime/ }))
-    await waitFor(() => expect(document.querySelector('.contacts')).toBeTruthy())
+    await waitFor(() => expect(firstShown('.contacts')).toBeTruthy())
     expect(screen.getByRole('textbox', { name: 'Search people' })).toHaveValue('anna@lunch.example')
+  })
+
+  it('gives the calendar a search field of its own, whose search shows in Mail with its words', async () => {
+    await start()
+    press('/')
+    await userEvent.type(searchField()!, 'lunch{Enter}')
+    await waitFor(() => expect(title()).toBe('Search'))
+    go('c')
+    await waitFor(() => expect(firstShown('.calendar')).toBeTruthy())
+    expect(searchField()).toBeNull()
+    press('/')
+    expect(searchField()).toHaveValue('')
+    await userEvent.type(searchField()!, 'sale{Enter}')
+    await waitFor(() => expect(subjects()).toEqual(['Autumn sale']))
+    expect(searchField()).toHaveValue('sale')
   })
 
   it('goes to the rail’s sections with ⌘1 and on, in its order', async () => {
     await start()
     press('2', { metaKey: true, code: 'Digit2' })
-    await waitFor(() => expect(document.querySelector('.calendar')).toBeTruthy())
+    await waitFor(() => expect(firstShown('.calendar')).toBeTruthy())
     press('3', { metaKey: true, code: 'Digit3' })
-    await waitFor(() => expect(document.querySelector('.tasks-view')).toBeTruthy())
+    await waitFor(() => expect(firstShown('.tasks-view')).toBeTruthy())
     press('1', { metaKey: true, code: 'Digit1' })
     await waitFor(() => expect(title()).toBe('Inbox'))
   })
@@ -69,7 +84,7 @@ describe('search and the palette', () => {
     await waitFor(() => expect(names()).toEqual(['Tasks', 'Mail', 'Calendar', 'People', 'Settings']))
     expect(server.requests('POST settings').at(-1)?.body).toEqual({ sectionOrder: ['tasks', 'mail', 'calendar', 'people', 'feeds'] })
     press('1', { metaKey: true, code: 'Digit1' })
-    await waitFor(() => expect(document.querySelector('.tasks-view')).toBeTruthy())
+    await waitFor(() => expect(firstShown('.tasks-view')).toBeTruthy())
   })
 
   it('comes back to the conversation left open in Mail, which nothing reaches while the calendar shows', async () => {
@@ -77,7 +92,7 @@ describe('search and the palette', () => {
     press('o')
     await waitFor(() => expect(screen.getByRole('heading', { name: 'Quarterly numbers' })).toBeInTheDocument())
     go('c')
-    await waitFor(() => expect(document.querySelector('.calendar')).toBeTruthy())
+    await waitFor(() => expect(firstShown('.calendar')).toBeTruthy())
     expect(reading()).toBeNull()
     press('k', { metaKey: true })
     typeInPalette('Type a command or folder…', 'Find in the conversation')

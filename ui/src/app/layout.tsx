@@ -15,6 +15,7 @@ import { msOf } from '../calendar/calendar'
 import { ZonesProvider } from '../calendar/zones'
 import { Reader } from '../mail/Reader'
 import { translatableOf } from '../ai/Translation'
+import { Kept } from '../components/Kept'
 import { Rail } from '../components/Rail'
 import { Sash } from '../components/Sash'
 import { HeadSlot, SectionHead, SectionHeads } from '../components/SectionHead'
@@ -25,7 +26,7 @@ import { Action, fitting, HeadMore, PickAll } from '../mail/Toolbar'
 import { TaskStrip, TasksView } from '../tasks/TasksView'
 import { labelsOn } from './shared'
 import { sectionBadges } from './badges'
-import { placeOf, SECTIONS } from './sections'
+import { listOf, placeOf, SECTIONS } from './sections'
 import { sectionSidebar, type SidebarScope } from './sidebars'
 import { CALENDAR_WIDTH, DAY_HIDE, LIST_HEIGHT_HIDE, LIST_HIDE, PERSON_HIDE, READER_BELOW_LIST, READER_BESIDE_LIST, SIDEBAR_HIDE, SIZES, TASK_DETAIL_WIDTH } from './sizes'
 import { mailOf } from './useTasks'
@@ -320,7 +321,11 @@ function besidePane(scope: AppLayoutScope) {
   return (
         <div ref={measureRoom} className={['beside', besideList && `split ${pane}`, besideList && openThread && 'reading', measured && cramped && 'cramped', measured && squeezed && 'squeezed', sizeOf('person') === 0 && 'person-hiding', sizeOf('day') === 0 && 'day-hiding', (sizeOf('list') === 0 || sizeOf('listHeight') === 0) && 'list-hiding'].filter(Boolean).join(' ')}>
         <div className="panes">
-        {besideList && <main className="listed">{messageList}</main>}
+        {besideList && (
+          <main className="listed">
+            <Kept shown={listOf(scope.section)} page={messageList} />
+          </main>
+        )}
         {besideList && (
           <Sash
             label="list"
@@ -342,23 +347,20 @@ function besidePane(scope: AppLayoutScope) {
   )
 }
 
-/** The main pane: the open conversation, the calendar, Tasks or People, or else the list. */
+/**
+ * The main pane: a page for each section, kept as it was left. Mail and Feeds each keep their list under the
+ * conversation open in it.
+ */
 function mainPane(scope: AppLayoutScope) {
-  const { calendar, tasks, people, feedIcons } = scope
-  const { settings, saveSettings, desktop, identities, bodies, k } = scope.data
+  const { calendar, tasks, people } = scope
+  const { k } = scope.data
   const { openSettings } = scope.screen
-  const { openThread, openConversation } = scope.list
-  const { reply, shownConversation, outgoingOf, editDraft } = scope.composer
-  const { isMuted, shownLabels, discardDrafts, unsubscribe, openPage } = scope.triage
-  const { look, saveAttachments } = scope.files
-  const { dismissWarning, showLabel, searchAll } = scope.nav
-  const { calendarOn, calendarView } = calendar
-  const { tasksOn, taskData, tasksView } = tasks
-  const { isOwn } = people
-  const { section, accounts, inContacts, besideList, arrived, lone, kb, sash, measured, room, messageList, startAt, safetyVersion, isFeed, reader, readOnOpen, images, removeInvite, answeredInvite, openMail } = scope
-  return (
-        <main>
-          {section === 'calendar' ? (
+  const { openThread } = scope.list
+  const { searchAll } = scope.nav
+  const { calendarView } = calendar
+  const { taskData, tasksView } = tasks
+  const { section, accounts, inContacts, sash, measured, room } = scope
+  const page = section === 'calendar' ? (
             <CalendarView ref={calendarView} calendars={calendar.calendars} accounts={accounts} version={calendar.calendarVersion} renamed={calendar.renamed} declinedHidden={calendar.declinedHidden} actions={calendar.dialogs.actions}
               pending={calendar.dialogs.pending}
               mode={calendar.calendarMode}
@@ -389,7 +391,57 @@ function mainPane(scope: AppLayoutScope) {
               onSearchAll={searchAll}
               onPerson={people.showPerson}
             />
-          ) : openThread ? (
+          ) : inContacts ? (
+            <Contacts
+              contacts={people.contacts}
+              filter={people.contactFilter}
+              shown={people.contactsShown}
+              index={people.contactAt}
+              field={people.contactField}
+              finding={people.contactFinding}
+              findKey={k('people-search')}
+              onFinding={people.findContacts}
+              onSearchAll={searchAll}
+              onFilter={people.filterContacts}
+              onSelect={people.pickContact}
+              onOpen={(c) => people.searchWith(withAll(c))}
+              onWriteGroup={people.writeToGroup}
+              onMenu={(c, at) => people.openPersonMenu({ name: c.name, address: c.address, inGroup: c.inGroup }, at)}
+              order={people.order}
+              onOrder={people.showOrder}
+              marked={people.marked}
+              onMark={people.mark}
+              group={people.shownGroup}
+              onAddPeople={people.addPeople}
+              onGroupMenu={people.openGroupMenu}
+              onTakeOut={people.takeOut}
+              duplicates={people.duplicates}
+              onDuplicates={people.findDuplicates}
+            />
+          ) : (
+            <Kept shown={openThread ? 'reader' : 'list'} page={listPage(scope)} drop={openThread ? [] : ['reader']} />
+          )
+  return (
+    <main>
+      <Kept shown={section} page={page} />
+    </main>
+  )
+}
+
+/** A list's page: the conversation open in it, else the list, or where the list is beside, what to press to open one. */
+function listPage(scope: AppLayoutScope) {
+  const { calendar, tasks, people, feedIcons } = scope
+  const { settings, saveSettings, desktop, identities, bodies } = scope.data
+  const { openThread, openConversation } = scope.list
+  const { reply, shownConversation, outgoingOf, editDraft } = scope.composer
+  const { isMuted, shownLabels, discardDrafts, unsubscribe, openPage } = scope.triage
+  const { look, saveAttachments } = scope.files
+  const { dismissWarning, showLabel } = scope.nav
+  const { calendarOn } = calendar
+  const { tasksOn, taskData } = tasks
+  const { isOwn } = people
+  const { accounts, besideList, arrived, lone, kb, messageList, startAt, safetyVersion, isFeed, reader, readOnOpen, images, removeInvite, answeredInvite, openMail } = scope
+  return openThread ? (
             <Reader
               key={openThread.id}
               startAt={startAt?.thread === openThread.id ? startAt.message : undefined}
@@ -454,33 +506,6 @@ function mainPane(scope: AppLayoutScope) {
                 return task && <TaskStrip task={task} lists={taskData?.lists ?? []} actions={tasks.actions} onOpen={() => tasks.showTask(task.id)} />
               })()}
             />
-          ) : inContacts ? (
-            <Contacts
-              contacts={people.contacts}
-              filter={people.contactFilter}
-              shown={people.contactsShown}
-              index={people.contactAt}
-              field={people.contactField}
-              finding={people.contactFinding}
-              findKey={k('people-search')}
-              onFinding={people.findContacts}
-              onSearchAll={searchAll}
-              onFilter={people.filterContacts}
-              onSelect={people.pickContact}
-              onOpen={(c) => people.searchWith(withAll(c))}
-              onWriteGroup={people.writeToGroup}
-              onMenu={(c, at) => people.openPersonMenu({ name: c.name, address: c.address, inGroup: c.inGroup }, at)}
-              order={people.order}
-              onOrder={people.showOrder}
-              marked={people.marked}
-              onMark={people.mark}
-              group={people.shownGroup}
-              onAddPeople={people.addPeople}
-              onGroupMenu={people.openGroupMenu}
-              onTakeOut={people.takeOut}
-              duplicates={people.duplicates}
-              onDuplicates={people.findDuplicates}
-            />
           ) : besideList ? (
             <div className="empty">
               <span>{kb('open')} {t('Open the selected conversation here')}</span>
@@ -489,9 +514,7 @@ function mainPane(scope: AppLayoutScope) {
             messageList
           ) : (
             <div className="empty" />
-          )}
-        </main>
-  )
+          )
 }
 
 /** The person panel and the day panel, each with its resize sash. */

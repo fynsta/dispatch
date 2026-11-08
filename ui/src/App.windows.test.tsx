@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { account, day, emit, FakeServer, mail } from '../../test/fake-backend'
+import { firstShown } from '../../test/app'
 import { App } from './App'
 
 // A window the app opened at one thing: api.ts reads so from the address as it loads, before App does.
@@ -32,11 +33,11 @@ describe('a window opened at one thing', () => {
   it('shows nothing but its conversation, without the sidebar, the list or the way back, and closes with Esc', async () => {
     await start()
     expect(document.querySelector('.sidebar')).toBeNull()
-    expect(document.querySelector('.list-row')).toBeNull()
+    expect(firstShown('.list-row')).toBeNull()
     const close = vi.spyOn(window, 'close').mockImplementation(() => {})
     emit({ type: 'link', url: 'dispatch://message?id=numbers@test&account=me@example.com' })
     await waitFor(() => expect(document.querySelector('.reader')?.textContent).toContain('Quarterly numbers'))
-    expect(document.querySelector('.list-row')).toBeNull()
+    expect(firstShown('.list-row')).toBeNull()
     expect(document.querySelector('.sidebar')).toBeNull()
     expect(screen.queryByRole('button', { name: /^Back to/ })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Next' })).toBeNull()
@@ -59,7 +60,7 @@ describe('a window opened at one thing', () => {
   it('shows Tasks alone, named so, with its sidebar', async () => {
     await start()
     emit({ type: 'link', url: 'dispatch://tasks' })
-    await waitFor(() => expect(document.querySelector('.tasks-view')).not.toBeNull())
+    await waitFor(() => expect(firstShown('.tasks-view')).not.toBeNull())
     expect(document.querySelector('.section-rail')).toBeNull()
     expect(screen.getByRole('navigation', { name: 'Tasks' })).toBeInTheDocument()
     expect(document.title).toBe('Tasks')

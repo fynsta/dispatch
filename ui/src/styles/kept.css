@@ -1,0 +1,14 @@
+/* A page kept on the stack of its pane (Kept.tsx): it fills the pane and scrolls on its own, so it keeps its place. */
+:has(> .kept-page) {
+  position: relative;
+}
+
+.kept-page {
+  position: absolute;
+  inset: 0;
+  overflow: auto;
+}
+
+.kept-page[hidden] {
+  display: none;
+}

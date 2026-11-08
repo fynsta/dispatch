@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { account, emit, FakeServer, mail, occurrence, Refusal } from '../../test/fake-backend'
-import { railItem } from '../../test/app'
+import { firstShown, railItem, title } from '../../test/app'
 import { App } from './App'
 
 const me = account('a1', 'me@example.com', 'Me')
@@ -31,7 +31,7 @@ function withCalendar() {
 async function start(server = withCalendar()) {
   server.install()
   render(<App />)
-  await waitFor(() => expect(document.querySelector('.list-row')).toBeTruthy())
+  await waitFor(() => expect(firstShown('.list-row')).toBeTruthy())
   return server
 }
 
@@ -66,8 +66,8 @@ describe('the calendar', () => {
   it('opens with G then C in place of the list, as the week, and goes back to mail from the rail', async () => {
     const server = await start()
     go('c')
-    await waitFor(() => expect(document.querySelector('.calendar')).toBeTruthy())
-    expect(document.querySelector('.list-row')).toBeNull()
+    await waitFor(() => expect(firstShown('.calendar')).toBeTruthy())
+    expect(firstShown('.list-row')).toBeNull()
     expect(screen.getByRole('button', { name: 'Calendar' })).toHaveAttribute('aria-current', 'true')
     expect(screen.getByRole('button', { name: /^Week/ })).toHaveAttribute('aria-pressed', 'true')
     // Tomorrow's Review is in this week unless today is the week's last day.
@@ -77,8 +77,8 @@ describe('the calendar', () => {
     await waitFor(() => expect(document.querySelectorAll('.week .event').length).toBeGreaterThanOrEqual(events))
     expect(server.requests('GET occurrences')[0].params.get('from')).toBeTruthy()
     fireEvent.click(railItem(/^Mail/))
-    await waitFor(() => expect(document.querySelector('.calendar')).toBeNull())
-    expect(document.querySelector('.list-row')).toBeTruthy()
+    await waitFor(() => expect(firstShown('.calendar')).toBeNull())
+    expect(firstShown('.list-row')).toBeTruthy()
   })
 
   it('opens the grid a little above the hour before now, or eight, so that hour’s label is not cut off', async () => {
@@ -93,16 +93,16 @@ describe('the calendar', () => {
   it('goes back to the inbox under it with G then I', async () => {
     await start()
     go('c')
-    await waitFor(() => expect(document.querySelector('.calendar')).toBeTruthy())
+    await waitFor(() => expect(firstShown('.calendar')).toBeTruthy())
     go('i')
-    await waitFor(() => expect(document.querySelector('.calendar')).toBeNull())
-    expect(document.querySelector('.list-row')).toBeTruthy()
+    await waitFor(() => expect(firstShown('.calendar')).toBeNull())
+    expect(firstShown('.list-row')).toBeTruthy()
   })
 
   it('lists the agenda with ⌘4, as its button comes last, goes through events with J and K, and opens one with ↵', async () => {
     await start()
     go('c')
-    await waitFor(() => expect(document.querySelector('.calendar')).toBeTruthy())
+    await waitFor(() => expect(firstShown('.calendar')).toBeTruthy())
     press('4', { metaKey: true, shiftKey: true, code: 'Digit4' })
     // Review, which you declined, is left out.
     await waitFor(() => expect(agendaRows()).toEqual(['Standup', 'Planning', 'Holiday']))
@@ -120,7 +120,7 @@ describe('the calendar', () => {
     await waitFor(() => expect(within(detail).getByRole('heading', { name: opened })).toBeTruthy())
     // Mail's keys act on no mail here.
     press('e')
-    expect(document.querySelector('.calendar')).toBeTruthy()
+    expect(firstShown('.calendar')).toBeTruthy()
     press('Escape')
     await waitFor(() => expect(screen.queryByRole('complementary', { name: 'Event' })).toBeNull())
   })
@@ -144,7 +144,7 @@ describe('the calendar', () => {
     expect(within(tools).getAllByRole('button').at(-1)).toHaveAccessibleName('Close')
     // A guest shows in People.
     fireEvent.click(within(detail).getByRole('button', { name: 'Anna' }))
-    await waitFor(() => expect(document.querySelector('.contacts')).toBeTruthy())
+    await waitFor(() => expect(firstShown('.contacts')).toBeTruthy())
     expect(screen.getByRole('textbox', { name: 'Search people' })).toHaveValue('anna@example.com')
   })
 
@@ -158,6 +158,20 @@ describe('the calendar', () => {
     const detail = await screen.findByRole('complementary', { name: 'Event' })
     fireEvent.click(await within(detail).findByRole('button', { name: 'Room 4' }))
     await waitFor(() => expect(server.requests('POST maps')[0]?.body).toEqual({ place: 'Room 4' }))
+  })
+
+  it('comes back at the week it was left at, after Mail, without asking for it again', async () => {
+    const server = await start()
+    go('c')
+    await waitFor(() => expect(server.requests('GET occurrences')).toHaveLength(1))
+    press('ArrowRight')
+    await waitFor(() => expect(server.requests('GET occurrences')).toHaveLength(2))
+    const week = title()
+    go('m')
+    await waitFor(() => expect(title()).toBe('Inbox'))
+    go('c')
+    expect(title()).toBe(week)
+    expect(server.requests('GET occurrences')).toHaveLength(2)
   })
 
   it('moves a period with ← and →, and back to today with T', async () => {
@@ -242,7 +256,7 @@ describe('the calendar', () => {
     server.occurrences.push(occurrence('Dentist', at(0, 16), at(0, 17), { calendar: 'c2' }))
     await start(server)
     go('c')
-    await waitFor(() => expect(document.querySelector('.calendar')).toBeTruthy())
+    await waitFor(() => expect(firstShown('.calendar')).toBeTruthy())
     press('m')
     await waitFor(() => expect(document.querySelector('.month')).toBeTruthy())
     expect(document.querySelector('.section-head-heading')!.textContent).toBe(new Intl.DateTimeFormat('en', { month: 'long', year: 'numeric' }).format(today))
@@ -270,7 +284,7 @@ describe('the calendar', () => {
     server.occurrences.push(occurrence('Yoga', at(0, 7), at(0, 8), { calendar: 'c2', repeats: true }))
     await start(server)
     go('c')
-    await waitFor(() => expect(document.querySelector('.calendar')).toBeTruthy())
+    await waitFor(() => expect(firstShown('.calendar')).toBeTruthy())
     press('m')
     const long = (d: Date) => new Intl.DateTimeFormat('en', { weekday: 'long', day: 'numeric', month: 'long' }).format(d)
     const cell = (days: number) => screen.getByRole('button', { name: long(new Date(today.getFullYear(), today.getMonth(), today.getDate() + days)) }).closest('.month-day') as HTMLElement
@@ -351,7 +365,7 @@ describe('events in search', () => {
     expect(events).toHaveTextContent('Room 4')
     await waitFor(() => expect(screen.getByText('Nothing matches.')).toBeInTheDocument())
     fireEvent.click(within(events).getByRole('button', { name: /Planning/ }))
-    await waitFor(() => expect(document.querySelector('.calendar')).toBeTruthy())
+    await waitFor(() => expect(firstShown('.calendar')).toBeTruthy())
     // The event's details come after its panel.
     const detail = await screen.findByRole('complementary', { name: 'Event' })
     await waitFor(() => expect(detail).toHaveTextContent('Room 4'))
@@ -368,7 +382,7 @@ describe('events in search', () => {
     await start(server)
     search('planning')
     const events = await screen.findByRole('region', { name: 'Events' })
-    await waitFor(() => expect(document.querySelector('.list-row')).toHaveTextContent('Lunch planning'))
+    await waitFor(() => expect(firstShown('.list-row')).toHaveTextContent('Lunch planning'))
     expect(within(events).getAllByRole('button', { name: /planning|Planning/ })).toHaveLength(3)
     fireEvent.click(within(events).getByRole('button', { name: 'Show 1 more' }))
     expect(within(events).getAllByRole('button', { name: /planning|Planning/ })).toHaveLength(4)
@@ -587,7 +601,7 @@ describe('making and changing events', () => {
   }
   const openAgenda = async () => {
     go('c')
-    await waitFor(() => expect(document.querySelector('.calendar')).toBeTruthy())
+    await waitFor(() => expect(firstShown('.calendar')).toBeTruthy())
     press('4', { metaKey: true, shiftKey: true, code: 'Digit4' })
     await waitFor(() => expect(agendaRows()).toContain('Dentist'))
   }
@@ -962,7 +976,7 @@ describe('making and changing events', () => {
     fireEvent.click(within(editor).getByRole('button', { name: /Cancel/ }))
     expect(server.changed).toEqual([])
     emit({ type: 'link', url: `dispatch://calendar?date=${dayOf(1)}&view=day` })
-    await waitFor(() => expect(document.querySelector('.calendar')).toBeTruthy())
+    await waitFor(() => expect(firstShown('.calendar')).toBeTruthy())
     await waitFor(() => expect(screen.getByRole('button', { name: /^Day/ })).toHaveAttribute('aria-pressed', 'true'))
     const title = new Intl.DateTimeFormat(undefined, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(`${dayOf(1)}T00:00:00`))
     await waitFor(() => expect(document.querySelector('.section-head-heading')!.textContent).toBe(title))

@@ -249,11 +249,6 @@ function Main() {
     else if (!view.account && !together && accounts && accounts.length > 1) setView({ account: accounts[0].id })
   }, [accounts, view.account, together])
 
-  // An empty search field doesn't carry over to another section.
-  useEffect(() => {
-    if (!search && !searchText?.trim()) setSearchText(null)
-  }, [section])
-
   // An unsubscribed feed's view falls back to all feeds.
   useEffect(() => {
     const list = folders[FEEDS]
@@ -530,7 +525,7 @@ function Main() {
   const { searches, inboxView, splits, splitShown, splitsShown, showSplit, splitOff, doneWithAll, saveSearch } = saved
 
   const nav = appNavigation({
-    together, setReading, show, settings, setSettings, notify, calendar, sections, view, showSection, inContacts, inFeeds,
+    together, setReading, show, settings, setSettings, notify, calendar, section, sections, view, showSection, inContacts, inFeeds,
     accounts, folders, setOverlay, setLeavingSearch, setSearchText, search, openFrom, setAsking, searchFor,
     openThread, besideList, keepOpen, setSearch, setView, saveSettings, recheckSafety,
   })

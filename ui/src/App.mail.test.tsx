@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { day, emit, FakeServer, FOLDERS, mail, Refusal, account } from '../../test/fake-backend'
 import { describe as describeTime, parse } from './times'
-import { anna, ben, shop, inbox, twoAccounts, start, rows, subjects, selected, picked, toast, title, press, go, reading, focusedAsShown, paletteItems, field, itemsOf, inSentence, header, palette, searchField, item, command, openFolder, runCommand, toasted, typeInPalette, sidebarRow, railItem, sidebar, folderItems, dragTo, chipNames } from '../../test/app'
+import { anna, ben, shop, inbox, twoAccounts, start, rows, subjects, selected, picked, toast, title, press, go, reading, focusedAsShown, paletteItems, field, itemsOf, inSentence, header, palette, searchField, item, command, openFolder, runCommand, toasted, typeInPalette, sidebarRow, railItem, sidebar, folderItems, dragTo, chipNames, firstShown } from '../../test/app'
 import { recipientsIn } from '../../test/recipients.ts'
 
 // Acting on mail: done, deleted, picked, snoozed, mailing lists replied to and muted, unsubscribed from, printed, imported and exported.
@@ -100,6 +100,18 @@ describe('triage', () => {
     expect(header().getByRole('button', { name: 'Done' })).toHaveAttribute('title', 'Done  Y')
     press('y')
     expect(server.requests('POST move')[0].body.to).toBe('archive')
+  })
+
+  it('keeps the list under the conversation read, the same as it was, for going back to', async () => {
+    await start()
+    const row = rows()[1]
+    press('j')
+    press('o')
+    await waitFor(() => expect(reading()).toBeInTheDocument())
+    expect(rows()).toEqual([])
+    press('Escape')
+    await waitFor(() => expect(reading()).toBeNull())
+    expect(rows()[1]).toBe(row)
   })
 
   it('marks a whole conversation done', async () => {
@@ -1014,7 +1026,7 @@ describe('folders', () => {
     fireEvent.click(await within(await screen.findByRole('alertdialog')).findByRole('button', { name: /Delete for good/ }))
     await toasted('Deleted 2 messages in Trash for good')
     expect(server.requests('POST folders/empty')[0].body).toEqual({ accountId: 'a1', path: 'Trash' })
-    await waitFor(() => expect(document.querySelector('.list-row')).toBeNull())
+    await waitFor(() => expect(firstShown('.list-row')).toBeNull())
   })
 
   it('clears every account’s Trash from All accounts, warning in red first', async () => {

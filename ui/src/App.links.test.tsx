@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { account, day, emit, mail, type FakeServer } from '../../test/fake-backend'
 import { App } from './App'
-import { me, anna, ben, inbox, files, twoAccounts, start, picked, title, press, reading, paletteItems, field, body, header, searchField, palette, item, command, typeInPalette, sidebarRow, railItem, sidebar, toasted } from '../../test/app'
+import { me, anna, ben, inbox, files, twoAccounts, start, picked, title, press, reading, paletteItems, field, body, header, searchField, palette, item, command, typeInPalette, sidebarRow, railItem, sidebar, toasted, firstShown } from '../../test/app'
 import { recipientsIn } from '../../test/recipients.ts'
 
 // What the Mac app hands the window, links and commands from the menu bar, and windows of their own in the app.
@@ -436,7 +436,7 @@ describe('new windows, in the app', () => {
     fireEvent.click(railItem(/^Calendar/), { metaKey: true })
     await waitFor(() => expect(server.mainWindows.slice(2)).toEqual(['dispatch://tasks', 'dispatch://calendar']))
     // A ⌘-click opens it there, and leaves this window where it was.
-    expect(document.querySelector('.calendar')).toBeNull()
+    expect(firstShown('.calendar')).toBeNull()
   })
 
   it('opens the conversation a dispatch: link names by its Message-ID, as a window opened for it is told', async () => {

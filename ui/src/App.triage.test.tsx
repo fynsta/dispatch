@@ -3,6 +3,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { account, day, emit, FakeServer, mail, Refusal } from '../../test/fake-backend'
+import { firstShown } from '../../test/app'
 import { App } from './App'
 
 const me = account('a1', 'me@example.com', 'Me')
@@ -222,7 +223,7 @@ describe('a folder another user shares to be read only', () => {
     press('m', { shiftKey: true })
     expect(toast()).toHaveTextContent('Mail others share with you can’t be muted.')
     expect(subjects()).toEqual(['Refund for order 1182'])
-    fireEvent.contextMenu(document.querySelector('.list-row')!)
+    fireEvent.contextMenu(firstShown('.list-row')!)
     const menu = screen.getByRole('menu')
     expect(within(menu).queryByText('Done')).toBeNull()
     expect(within(menu).queryByText('Delete')).toBeNull()
@@ -440,7 +441,7 @@ describe('labels', () => {
     await waitFor(() => expect(subjects()).toEqual(['Flights to Lisbon']))
     // In Work, the row shows no Work; read, the conversation does, and the click shows the list without it open.
     expect(labelsOf('Flights to Lisbon')).toEqual([])
-    fireEvent.click(document.querySelector('.list-row')!)
+    fireEvent.click(firstShown('.list-row')!)
     await waitFor(() => expect(document.querySelector('.reader-page h1 .tag.label')).toBeTruthy())
     fireEvent.click(within(document.querySelector<HTMLElement>('.reader-page h1')!).getByRole('button', { name: 'Work' }))
     await waitFor(() => expect(document.querySelector('.reader')).toBeNull())

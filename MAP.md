@@ -33,7 +33,9 @@ or component by name. A new area or a folder that moves updates this map in the 
   (`components/Rail.tsx`), the keys, the palette, the window links and the key bar go to; `badges.ts` says what each
   shows on the rail, `places.ts` where each was left, and `sidebars.tsx` which sidebar each has, all made of `components/SideNav.tsx`'s rows, folding folders and groups.
   Each section's title, what is done to what is picked in it, its controls and its search go in the window's one head
-  through `components/SectionHead.tsx`; Tasks and People search what they list with `components/FindField.tsx`.
+  through `components/SectionHead.tsx`; Tasks and People search what they list with `components/FindField.tsx`. Each
+  section's page stays on the page while another shows, as Mail's and Feeds' list stays under the conversation open in
+  it (`components/Kept.tsx`), so it comes back as it was left.
   App hands `commands.tsx`, `overlays.tsx`, `layout.tsx` and `shortcuts.ts` one `scope` (typed in `scope.ts`): its hooks' results, each as an area (among them the tour taken, `useTour.ts`, and files dragged onto the window, `useFileDrop.ts`), and what it works out of them; each types the part it reads. State that belongs to one part goes in that part's hook, not in App. `api.ts` calls the routes (`call`);
   the window takes the routes' types from `server/api/<area>.d.ts` itself. `styles.css` and `styles/` style it; `locales/` holds the translations.
 

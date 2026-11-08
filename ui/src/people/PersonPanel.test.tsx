@@ -2,6 +2,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { recipientsIn } from '../../../test/recipients'
 import { account, day, FakeServer, mail } from '../../../test/fake-backend'
+import { firstShown } from '../../../test/app'
 import { App } from '../App'
 import { PersonPanel, theirTime } from './PersonPanel'
 import { clock } from '../times'
@@ -136,7 +137,7 @@ async function start({ room = true, settings = {} } = {}) {
   server.bodies.set('<plan-2@test>', { cc: [lea] })
   server.install()
   render(<App />)
-  await waitFor(() => expect(document.querySelector('.list-row')).toBeTruthy())
+  await waitFor(() => expect(firstShown('.list-row')).toBeTruthy())
   return server
 }
 
@@ -443,7 +444,7 @@ describe('the person panel beside the list', () => {
     expect(shown()).toBe('Ben Okafor')
     press('Escape')
     expect(panel()).toBeNull()
-    expect(document.querySelector('.list-row')).toBeTruthy()
+    expect(firstShown('.list-row')).toBeTruthy()
   })
 
   it('stays out of the list while mail opens beside it, where the conversation has the room', async () => {

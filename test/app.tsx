@@ -62,16 +62,20 @@ export async function start(server = inbox()) {
   return server
 }
 
-export const rows = () => [...document.querySelectorAll<HTMLElement>('.list-row')]
+/** What `selector` finds on the page shown: pages kept under it or in other sections are hidden (Kept.tsx). */
+export const onScreen = (selector: string) => [...document.querySelectorAll<HTMLElement>(selector)].filter((el) => !el.closest('[hidden]'))
+/** The first that `selector` finds on the page shown, as `querySelector` would; null without one. */
+export const firstShown = (selector: string) => onScreen(selector)[0] ?? null
+export const rows = () => onScreen('.list-row')
 export const subjects = () => rows().map((r) => r.querySelector('.subject')!.textContent)
-export const selected = () => document.querySelector('.list-row[data-selected] .subject')?.textContent
+export const selected = () => firstShown('.list-row[data-selected] .subject')?.textContent
 export const picked = () => parseInt(document.querySelector('.picked')?.textContent ?? '0')
 export const toast = () => screen.getByRole('status')
 /** The head's title, without what it shows in muted words after it. */
 export const title = () => document.querySelector('header h1')?.firstChild?.textContent
 export const press = (key: string, init: KeyboardEventInit = {}) => fireEvent.keyDown(window, { key, ...init })
 export const go = (key: string) => (press('g'), press(key))
-export const reading = () => document.querySelector('.reader')
+export const reading = () => firstShown('.reader')
 /**
  * Whether focus is in what `find` finds as soon as the page shows it, before React's effects have run: where waitFor
  * looks, and where a key pressed may land.

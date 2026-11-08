@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { account, day, FakeServer, mail } from '../../test/fake-backend'
+import { firstShown } from '../../test/app'
 import { standIn } from '../../test/stand-in'
 import { App } from './App'
 import * as voiceLayer from './voice/voice'
@@ -28,7 +29,7 @@ async function start(settings = { voice }) {
   server.settings = settings
   server.install()
   render(<App />)
-  await waitFor(() => expect(document.querySelector('.list-row')).toBeTruthy())
+  await waitFor(() => expect(firstShown('.list-row')).toBeTruthy())
   return server
 }
 const press = (key: string, init: KeyboardEventInit = {}) => fireEvent.keyDown(window, { key, ...init })

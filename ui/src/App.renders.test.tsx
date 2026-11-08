@@ -1,7 +1,7 @@
 import { act, fireEvent, screen, waitFor } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { day, FakeServer, mail } from '../../test/fake-backend'
-import { anna, body, me, press, reading, start, toast } from '../../test/app'
+import { anna, body, firstShown, me, press, reading, start, toast } from '../../test/app'
 import * as messageList from './mail/MessageList'
 import * as reader from './mail/Reader'
 import * as sidebar from './mail/Sidebar'
@@ -21,7 +21,7 @@ async function started() {
   const server = new FakeServer({ accounts: [me], mail: Array.from({ length: 10 }, (_, i) => mail({ subject: `Message ${i}`, from: anna, date: day(i) })) })
   await start(server)
   await waitFor(() => expect(server.requests('POST sizes').length).toBeGreaterThan(0))
-  await waitFor(() => expect(document.querySelector('.list-row')).not.toBeNull())
+  await waitFor(() => expect(firstShown('.list-row')).not.toBeNull())
   return server
 }
 

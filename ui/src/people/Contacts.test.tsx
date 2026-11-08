@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { recipientsIn } from '../../../test/recipients'
 import { account, day, emit, FakeServer, mail } from '../../../test/fake-backend'
+import { firstShown, onScreen } from '../../../test/app'
 import { App } from '../App'
 import { byNextBirthday, filterContacts, memberRows } from './Contacts'
 import type { ContactGroup, Correspondent, PersonInfo } from '../../../server/api/people.js'
@@ -68,14 +69,14 @@ async function start(settings = {}, accounts = [me], routes: (server: FakeServer
   routes(server)
   server.install()
   render(<App />)
-  await waitFor(() => expect(document.querySelector('.list-row')).toBeTruthy())
+  await waitFor(() => expect(firstShown('.list-row')).toBeTruthy())
   return server
 }
 
 const press = (key: string, init: KeyboardEventInit = {}) => fireEvent.keyDown(window, { key, ...init })
 const panel = () => document.querySelector<HTMLElement>('aside.person')
 const shown = () => panel()?.querySelector('h2')?.textContent
-const rows = () => [...document.querySelectorAll('.list-row.contact strong')].map((s) => s.textContent)
+const rows = () => onScreen('.list-row.contact strong').map((s) => s.textContent)
 const menu = () => [...document.querySelectorAll('.context-menu button')].map((b) => b.textContent)
 async function openContacts() {
   fireEvent.click(screen.getByRole('button', { name: /^People/ }))
@@ -117,7 +118,7 @@ describe('contacts', () => {
     cleanup()
     server.install()
     render(<App />)
-    await waitFor(() => expect(document.querySelector('.list-row')).toBeTruthy())
+    await waitFor(() => expect(firstShown('.list-row')).toBeTruthy())
     fireEvent.click(screen.getByRole('button', { name: /^People/ }))
     await waitFor(() => expect(rows()).toEqual(['Zoë Quiet']))
     await waitFor(() => expect(shown()).toBe('Zoë Quiet'))
@@ -139,7 +140,7 @@ describe('contacts', () => {
     fireEvent.change(field, { target: { value: 'gmail' } })
     fireEvent.keyDown(field, { key: 'Enter' })
     await waitFor(() => expect(server.requests('GET messages').at(-1)!.params.get('q')).toBe('with:ben@gmail.com'))
-    expect(document.querySelector('.contacts')).toBeNull()
+    expect(firstShown('.contacts')).toBeNull()
   })
 
   it('heads the list as Tasks and Calendar do, and shows the saved contacts alone from the sidebar', async () => {
@@ -213,7 +214,7 @@ describe('contacts', () => {
     fireEvent.keyDown(field, { key: 'Enter', metaKey: true })
     await waitFor(() => expect(server.requests('GET messages').at(-1)!.params.get('q')).toBe('hello'))
     expect(screen.getByRole('combobox', { name: 'Search' })).toHaveValue('hello')
-    expect(document.querySelector('.contacts')).toBeNull()
+    expect(firstShown('.contacts')).toBeNull()
     await waitFor(() => expect([...document.querySelectorAll('.list-row .subject')].map((n) => n.textContent)).toEqual(['Hello']))
   })
 })
@@ -289,7 +290,7 @@ describe('groups', () => {
     await openContacts()
     press('g')
     press('i')
-    await waitFor(() => expect(document.querySelector('.contacts')).toBeNull())
+    await waitFor(() => expect(firstShown('.contacts')).toBeNull())
   })
 
   it('makes a new contact from anywhere with ⇧P', async () => {
@@ -707,7 +708,7 @@ describe('turning Calendar and People off', () => {
     expect(sidebar()).not.toContain('Calendar')
     press('g')
     press('p')
-    expect(document.querySelector('.contacts')).toBeNull()
+    expect(firstShown('.contacts')).toBeNull()
     press('k', { metaKey: true })
     expect(screen.getByText('Turn on People')).toBeTruthy()
     expect(screen.getByText('Turn on the calendar')).toBeTruthy()

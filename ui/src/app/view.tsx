@@ -50,18 +50,19 @@ export function ViewProvider({ children }: { children: ReactNode }) {
   const [mail, setMail] = usePlace('mail', {})
   const [feeds, setFeeds] = usePlace('feeds', { account: FEEDS })
   const [searches, setSearches] = useState<Record<ListId, string>>({ mail: '', feeds: '' })
-  const [searchTexts, setSearchTexts] = useState<Record<ListId, string | null>>({ mail: null, feeds: null })
+  // What is typed in the head's search field, in each section that has it there.
+  const [searchTexts, setSearchTexts] = useState<Record<SectionId, string | null>>({ mail: null, calendar: null, tasks: null, people: null, feeds: null })
   const list = listOf(section)
   // People's view is always the same; its place is what People's own state keeps (usePeopleList).
   const view = section === 'people' ? PEOPLE : { mail, feeds }[list]
   const search = searches[list]
-  const searchText = searchTexts[list]
-  const now = useRef({ view, list })
-  now.current = { view, list }
+  const searchText = searchTexts[section]
+  const now = useRef({ view, list, section })
+  now.current = { view, list, section }
 
   // A search set right after a section or view goes to that one's list, before the window shows it.
   const showSection = useCallback((id: SectionId) => {
-    now.current.list = listOf(id)
+    now.current = { ...now.current, list: listOf(id), section: id }
     setSection(id)
   }, [])
   const setView = useCallback((to: SetStateAction<View>) => {
@@ -71,19 +72,21 @@ export function ViewProvider({ children }: { children: ReactNode }) {
     if (shown === 'mail') setMail(next)
     if (shown === 'feeds') setFeeds(next)
   }, [])
-  /** Sets something kept per list, for the list of the section shown. */
-  function ofList<T>(set: Dispatch<SetStateAction<Record<ListId, T>>>): Dispatch<SetStateAction<T>> {
+  /** Sets the entry of something kept per list or per section that `at` names when it is called. */
+  function entryOf<K extends string, T>(set: Dispatch<SetStateAction<Record<K, T>>>, at: () => K): Dispatch<SetStateAction<T>> {
     return (to) => {
-      const at = now.current.list
-      set((all) => ({ ...all, [at]: typeof to === 'function' ? (to as (was: T) => T)(all[at]) : to }))
+      const key = at()
+      set((all) => ({ ...all, [key]: typeof to === 'function' ? (to as (was: T) => T)(all[key]) : to }))
     }
   }
-  const setSearch = useCallback(ofList(setSearches), [])
-  const setSearchText = useCallback(ofList(setSearchTexts), [])
+  const setSearch = useCallback(entryOf(setSearches, () => now.current.list), [])
+  const setSearchText = useCallback(entryOf(setSearchTexts, () => now.current.section), [])
 
-  // Mail's search shows in Mail, also when typed in the calendar.
+  // Mail's search shows in Mail with its words in Mail's field, also when typed in the calendar.
   useEffect(() => {
-    if (searches.mail) showSection('mail')
+    if (!searches.mail) return
+    setSearchTexts((all) => ({ ...all, mail: searches.mail }))
+    showSection('mail')
   }, [searches.mail])
   // A section turned off gives way to Mail.
   useEffect(() => {

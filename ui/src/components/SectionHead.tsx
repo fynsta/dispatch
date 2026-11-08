@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
+import { usePageShown } from './Kept'
 
 type Place = 'title' | 'actions' | 'controls' | 'search'
 type Slots = Record<Place, HTMLElement | null> & { set: (place: Place, el: HTMLElement | null) => void }
@@ -19,9 +20,13 @@ export function HeadSlot({ place }: { place: Place }) {
   return <div className={`section-head-${place}`} ref={ref} />
 }
 
-/** A section's title with a muted subtitle, plus its controls. Portals into the window head when there is one. */
+/**
+ * A section's title with a muted subtitle, plus its controls. Portals into the window head when there is one; a page
+ * kept hidden puts nothing there.
+ */
 export function SectionHead({ title, subtitle, children }: { title: ReactNode; subtitle?: ReactNode; children?: ReactNode }) {
   const slots = useContext(Slots)
+  if (!usePageShown()) return null
   const heading = (
     <h1 className="section-head-heading">
       {title}
@@ -40,6 +45,7 @@ export function SectionHead({ title, subtitle, children }: { title: ReactNode; s
 /** Toolbar of actions on the selected task, event or person; portals into the window head, else renders in place. */
 export function HeadActions({ label, children }: { label: string; children: ReactNode }) {
   const slot = useContext(Slots)?.actions
+  if (!usePageShown()) return null
   const actions = (
     <div className="actions" role="toolbar" aria-label={label}>
       {children}
@@ -51,5 +57,6 @@ export function HeadActions({ label, children }: { label: string; children: Reac
 /** Portals a section's search field into the window head, else renders in place. */
 export function HeadSearch({ children }: { children: ReactNode }) {
   const slot = useContext(Slots)?.search
+  if (!usePageShown()) return null
   return slot ? createPortal(children, slot) : <>{children}</>
 }

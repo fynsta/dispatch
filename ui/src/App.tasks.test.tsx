@@ -1,6 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { account, emit, FakeServer, mail } from '../../test/fake-backend'
+import { firstShown } from '../../test/app'
 import { App } from './App'
 import type { Task } from '../../server/api/tasks.js'
 
@@ -33,7 +34,7 @@ async function start(given = withTasks()) {
   server = given
   server.install()
   render(<App />)
-  await waitFor(() => expect(document.querySelector('.list-row')).toBeTruthy())
+  await waitFor(() => expect(firstShown('.list-row')).toBeTruthy())
   return server
 }
 
@@ -59,7 +60,7 @@ async function openTasks(server?: FakeServer) {
 describe('the Tasks view', () => {
   it('opens with G then K in place of the list, Today first: what is overdue, then what is due today', async () => {
     await openTasks()
-    expect(document.querySelector('.list-row')).toBeNull()
+    expect(firstShown('.list-row')).toBeNull()
     expect(screen.getByRole('button', { name: /^Tasks/ })).toHaveAttribute('aria-current', 'true')
     expect(within(screen.getByRole('button', { name: /^Tasks/ })).getByText('2')).toBeInTheDocument()
     expect(groups()).toEqual(['Overdue 1 Move all to today', 'Today 1'])
@@ -75,7 +76,7 @@ describe('the Tasks view', () => {
     press('3', { metaKey: true, shiftKey: true, code: 'Digit3' })
     await waitFor(() => expect(rows()).toEqual(['Read Lea’s notes']))
     go('i')
-    await waitFor(() => expect(document.querySelector('.list-row')).toBeTruthy())
+    await waitFor(() => expect(firstShown('.list-row')).toBeTruthy())
     go('k')
     await waitFor(() => expect(rows()).toEqual(['Read Lea’s notes']))
     cleanup()
@@ -203,7 +204,7 @@ describe('the Tasks view', () => {
     server.tasks[0] = { ...server.tasks[0], mail: { ...server.tasks[0].mail!, address: 'anna@acme.de' } }
     await openTasks(server)
     fireEvent.click(screen.getByRole('button', { name: /Anna Weber in People/ }))
-    await waitFor(() => expect(document.querySelector('.contacts')).toBeTruthy())
+    await waitFor(() => expect(firstShown('.contacts')).toBeTruthy())
     expect(screen.getByRole('textbox', { name: 'Search people' })).toHaveValue('anna@acme.de')
   })
 
@@ -221,7 +222,7 @@ describe('the Tasks view', () => {
     const field = await screen.findByRole('textbox', { name: 'Search tasks' })
     fireEvent.change(field, { target: { value: 'roadmap' } })
     fireEvent.keyDown(field, { key: 'Enter', metaKey: true })
-    await waitFor(() => expect(document.querySelector('.tasks-view')).toBeNull())
+    await waitFor(() => expect(firstShown('.tasks-view')).toBeNull())
     await waitFor(() => expect(server.requests('GET messages').at(-1)!.params.get('q')).toBe('roadmap'))
     expect(screen.getByRole('combobox', { name: 'Search' })).toHaveValue('roadmap')
   })
@@ -249,7 +250,7 @@ describe('the Tasks view', () => {
     const server = await openTasks()
     press('O', { shiftKey: true })
     await waitFor(() => expect(document.querySelector('.reader')?.textContent).toContain('Re: Q4 roadmap review'))
-    expect(document.querySelector('.tasks-view')).toBeNull()
+    expect(firstShown('.tasks-view')).toBeNull()
     expect(server.requests('GET messages').filter((r) => r.params.get('q'))).toEqual([])
   })
 })
@@ -423,7 +424,7 @@ describe('a conversation dropped on Tasks in the sidebar', () => {
   it('opens the line that makes a task from it, linked to it', async () => {
     await start()
     const dataTransfer = { types: ['text/plain'], setData: () => {}, setDragImage: () => {}, effectAllowed: '', dropEffect: '' }
-    fireEvent.dragStart(document.querySelector('.list-row')!, { dataTransfer })
+    fireEvent.dragStart(firstShown('.list-row')!, { dataTransfer })
     const tasks = screen.getByRole('button', { name: /^Tasks/ })
     fireEvent.dragOver(tasks, { dataTransfer })
     fireEvent.drop(tasks, { dataTransfer })
@@ -698,7 +699,7 @@ describe('tasks in the calendar', () => {
     emit({ type: 'task', id: 't333' })
     await waitFor(() => expect(picked()).toBe('Slides for the offsite'))
     go('i')
-    await waitFor(() => expect(document.querySelector('.tasks-view')).toBeNull())
+    await waitFor(() => expect(firstShown('.tasks-view')).toBeNull())
     emit({ type: 'task' })
     await waitFor(() => expect(document.querySelector('.section-head-heading')?.textContent).toMatch(/^Today/))
   })
@@ -711,9 +712,9 @@ describe('tasks in the calendar', () => {
     const answer = globalThis.fetch
     vi.stubGlobal('fetch', async (input: string, init?: RequestInit) => (String(input) === '/api/tasks' && init?.method === 'GET' ? (await held, answer(input, init)) : answer(input, init)))
     render(<App />)
-    await waitFor(() => expect(document.querySelector('.list-row')).toBeTruthy())
+    await waitFor(() => expect(firstShown('.list-row')).toBeTruthy())
     emit({ type: 'task', id: 't4444' })
-    await waitFor(() => expect(document.querySelector('.tasks-view')).toBeTruthy())
+    await waitFor(() => expect(firstShown('.tasks-view')).toBeTruthy())
     letGo()
     await waitFor(() => expect(picked()).toBe('Read Lea’s notes'))
   })
