@@ -15,4 +15,13 @@ process.env.DISPATCH_TRANSLATE_HELPER ??= 'none'
 // Booking takes the test servers' example.com, which takes no mail out there (booking.ts `takesMail`).
 process.env.DISPATCH_MAIL_DNS ??= 'none'
 
+// Nor does a test reach a server out there: what would ask Google, Graph or a site must be stood in, or answered by a
+// server of the test's own on this machine.
+const fetchHere = globalThis.fetch
+globalThis.fetch = (input, init) => {
+  const { hostname } = new URL(input instanceof Request ? input.url : String(input))
+  if (!/^(localhost|127\.0\.0\.1|\[::1\])$/.test(hostname)) return Promise.reject(new Error(`A test reached ${hostname}; stand in what asks it.`))
+  return fetchHere(input, init)
+}
+
 afterAll(() => remove(userData))

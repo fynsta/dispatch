@@ -4,25 +4,20 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
-const oauth = vi.hoisted(() => ({
-  accessToken: vi.fn(async () => 'token'),
-  hasScope: vi.fn(async () => true),
-  GOOGLE_CALENDAR_SCOPES: ['calendarlist', 'events'],
-  GOOGLE_FREE_BUSY_SCOPE: 'freebusy',
-  GMAIL_SETTINGS_SCOPE: 'settings',
-}))
-vi.mock('../accounts/oauth.ts', () => oauth)
+import { standIn } from '../../test/stand-in.ts'
+import { saveAccount } from '../accounts/accounts.ts'
+import * as oauth from '../accounts/oauth.ts'
+import { unreachable } from '../net/reach.ts'
+import { updateSettings } from '../settings.ts'
+import * as calendars from './calendars.ts'
+import { saveCalendarChoices } from './choices.ts'
+import * as copy from './copy.ts'
+import * as freebusy from './freebusy.ts'
+import * as gcal from './gcal.ts'
+import * as reading from './reading.ts'
+import * as writing from './writing.ts'
 
-const { saveAccount } = await import('../accounts/accounts.ts')
-const { saveCalendarChoices } = await import('./choices.ts')
-const { updateSettings } = await import('../settings.ts')
-const calendars = await import('./calendars.ts')
-const copy = await import('./copy.ts')
-const reading = await import('./reading.ts')
-const writing = await import('./writing.ts')
-const gcal = await import('./gcal.ts')
-const freebusy = await import('./freebusy.ts')
-const { unreachable } = await import('../net/reach.ts')
+vi.mock('../accounts/oauth.ts', { spy: true })
 
 // Google Calendar as the tests have it: the calendar list, and each calendar's events, which a sync token lists again
 // from where it was given, each calendar's its own. `changes` are what came since each token; a token in `gone` is one
@@ -112,7 +107,7 @@ beforeEach(() => {
   written = []
   failing = null
   freeBusy = {}
-  oauth.hasScope.mockResolvedValue(true)
+  standIn(oauth, { accessToken: async () => 'token', hasScope: async () => true })
   saveCalendarChoices({ subscriptions: [], names: {}, colors: {}, hidden: [] })
   copy.open(mkdtempSync(join(tmpdir(), 'dispatch-gcal-')))
   saveAccount(account)

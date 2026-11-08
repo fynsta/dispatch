@@ -1,5 +1,6 @@
 // What main.test.ts stands in for Electron, the server and electron-updater with, recorded so tests can look at them and click them.
 import { vi } from 'vitest'
+import { standIn } from './stand-in.ts'
 
 // Electron as main.ts uses it: windows, notifications and the app, recorded so tests can look at them and click them.
 export const fake = (() => {
@@ -172,15 +173,20 @@ vi.mock('electron', () => {
   const screen = { getDisplayNearestPoint: () => ({ workArea: { x: 0, y: 25, width: 1440, height: 875 } }) }
   return { app: fake.app, BrowserWindow, Menu: fake.Menu, nativeImage, Notification, dialog: fake.dialog, nativeTheme: fake.nativeTheme, powerMonitor, safeStorage, screen, session: fake.session, shell: fake.shell, systemPreferences: fake.systemPreferences, Tray }
 })
-vi.mock('../desktop/server.ts', () => ({ startServerProcess: fake.startServer }))
-// Notifications' icons, which a page of no window draws: each says what it would draw.
-vi.mock('../desktop/icons.ts', () => ({
-  iconMaker: () => ({
-    person: async ({ name, address }) => ({ person: name || address }),
-    event: async ({ color }) => ({ event: color ?? null }),
-    task: async ({ color }) => ({ task: color ?? null }),
-  }),
-}))
+vi.mock('../desktop/server.ts', { spy: true })
+vi.mock('../desktop/icons.ts', { spy: true })
+/** Has the app's server and its notifications' icons stand in, as main.ts is launched afresh (main-app.ts's `launch`). */
+export async function standInDesktop() {
+  standIn(await import('../desktop/server.ts'), { startServerProcess: fake.startServer })
+  // Notifications' icons, which a page of no window draws: each says what it would draw.
+  standIn(await import('../desktop/icons.ts'), {
+    iconMaker: () => ({
+      person: async ({ name, address }) => ({ person: name || address }),
+      event: async ({ color }) => ({ event: color ?? null }),
+      task: async ({ color }) => ({ task: color ?? null }),
+    }),
+  })
+}
 // electron-updater, which looks at the real app's files as it loads.
 vi.mock('electron-updater', () => ({
   default: { autoUpdater: { on: vi.fn(), checkForUpdates: vi.fn(async () => {}), quitAndInstall: vi.fn() } },

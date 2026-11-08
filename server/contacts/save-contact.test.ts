@@ -1,7 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { resetData } from '../../test/platform.ts'
+import { standIn } from '../../test/stand-in.ts'
 import { saveAccount } from '../accounts/accounts.ts'
 import { CONTACTS_WRITE_SCOPE } from '../accounts/graph.ts'
+import * as oauth from '../accounts/oauth.ts'
+import * as pictures from './pictures.ts'
 import { changeGoogleGroup, changeGoogleLabel, editContact, newGoogleGroup, saveContact } from './save-contact.ts'
 import { onWrite, reset, resume, settled, waitingOf } from './writing.ts'
 
@@ -14,10 +17,8 @@ const save = async (account, person) => (await saveContact(account, person), awa
 
 // Google grants the accounts in `googleAllowed` the contacts scope; Microsoft gives a token for Contacts.ReadWrite to
 // those in `microsoftAllowed`, and refuses the rest as before they allow it.
-const oauth = vi.hoisted(() => ({ GOOGLE_CONTACTS_WRITE_SCOPE: 'https://www.googleapis.com/auth/contacts', accessToken: vi.fn(), hasScope: vi.fn() }))
-vi.mock('../accounts/oauth.ts', () => oauth)
-const pictures = vi.hoisted(() => ({ savedContacts: vi.fn(), forget: vi.fn(), labelDeleted: vi.fn() }))
-vi.mock('./pictures.ts', () => pictures)
+vi.mock('../accounts/oauth.ts', { spy: true })
+vi.mock('./pictures.ts', { spy: true })
 
 let googleAllowed
 let microsoftAllowed
@@ -49,14 +50,16 @@ beforeEach(() => {
   answers = {}
   google = add('google', 'me@gmail.com')
   microsoft = add('microsoft', 'me@northwind.test')
-  oauth.hasScope.mockImplementation(async (account, scope) => scope === oauth.GOOGLE_CONTACTS_WRITE_SCOPE && googleAllowed.has(account.id))
-  oauth.accessToken.mockImplementation(async (account, scope) => {
-    if (!scope) return `mail-${account.email}`
-    expect(scope).toBe(CONTACTS_WRITE_SCOPE)
-    if (!microsoftAllowed.has(account.id)) throw new Error('AADSTS65001: The user or administrator has not consented to use the application.')
-    return `contacts-${account.email}`
+  standIn(oauth, {
+    hasScope: async (account, scope) => scope === oauth.GOOGLE_CONTACTS_WRITE_SCOPE && googleAllowed.has(account.id),
+    accessToken: async (account, scope) => {
+      if (!scope) return `mail-${account.email}`
+      expect(scope).toBe(CONTACTS_WRITE_SCOPE)
+      if (!microsoftAllowed.has(account.id)) throw new Error('AADSTS65001: The user or administrator has not consented to use the application.')
+      return `contacts-${account.email}`
+    },
   })
-  pictures.savedContacts.mockResolvedValue(new Map())
+  standIn(pictures, { savedContacts: async () => new Map(), forget: () => {}, labelDeleted: () => {} })
   vi.stubGlobal('fetch', fetch)
   told = 0
   notices = []
@@ -166,7 +169,7 @@ describe('saving someone to Outlook contacts', () => {
 describe('what it never does', () => {
   it('adds no one who is saved already, in any account', async () => {
     googleAllowed.add(google.id)
-    pictures.savedContacts.mockResolvedValue(new Map([['anna@acme.example', { name: 'Anna Schmidt', saved: true }]]))
+    vi.mocked(pictures.savedContacts).mockResolvedValue(new Map([['anna@acme.example', { name: 'Anna Schmidt', saved: true }]]))
     await expect(saveContact(google, { address: 'ANNA@acme.example', name: 'Anna Schmidt' })).rejects.toThrow('Anna Schmidt is among your contacts already.')
     expect(requests).toEqual([])
   })
@@ -185,7 +188,7 @@ describe('editing a contact', () => {
 
   it('changes a Google contact where it is kept, an address it had keeping its type, its department kept too', async () => {
     googleAllowed.add(google.id)
-    pictures.savedContacts.mockResolvedValue(new Map([['anna@acme.example', { name: 'A. Weber', addresses: [], saved: true, place: { account: google.id, contact: 'people/anna' } }]]))
+    vi.mocked(pictures.savedContacts).mockResolvedValue(new Map([['anna@acme.example', { name: 'A. Weber', addresses: [], saved: true, place: { account: google.id, contact: 'people/anna' } }]]))
     answers['people.googleapis.com'] = [200, { etag: 'e1', emailAddresses: [{ value: 'Anna@acme.example', type: 'work', metadata: { primary: true } }], organizations: [{ name: 'Acme', department: 'Design' }] }]
     await edit('anna@acme.example', anna)
     const update = requests.find((r) => r.path === '/v1/people/anna:updateContact')
@@ -201,7 +204,7 @@ describe('editing a contact', () => {
 
   it('labels a Google contact’s addresses as their type, and takes away a label no longer given', async () => {
     googleAllowed.add(google.id)
-    pictures.savedContacts.mockResolvedValue(new Map([['anna@acme.example', { name: 'Anna Weber', saved: true, place: { account: google.id, contact: 'people/anna' } }]]))
+    vi.mocked(pictures.savedContacts).mockResolvedValue(new Map([['anna@acme.example', { name: 'Anna Weber', saved: true, place: { account: google.id, contact: 'people/anna' } }]]))
     answers['people.googleapis.com'] = [200, { etag: 'e1', names: [{ displayName: 'Anna Weber' }], emailAddresses: [{ value: 'anna@acme.example', type: 'Studio', formattedType: 'Studio' }] }]
     await edit('anna@acme.example', { ...anna, labels: { 'Anna@Weber.de': ' Privat ', 'gone@x.de': 'Gone' } })
     expect(requests.find((r) => r.path === '/v1/people/anna:updateContact').body.emailAddresses).toEqual([{ value: 'anna@weber.de', type: 'Privat' }, { value: 'anna@acme.example' }])
@@ -209,7 +212,7 @@ describe('editing a contact', () => {
 
   it('writes a Google contact’s details, a number it had keeping what Google has of it', async () => {
     googleAllowed.add(google.id)
-    pictures.savedContacts.mockResolvedValue(new Map([['anna@acme.example', { name: 'Anna Weber', saved: true, place: { account: google.id, contact: 'people/anna' } }]]))
+    vi.mocked(pictures.savedContacts).mockResolvedValue(new Map([['anna@acme.example', { name: 'Anna Weber', saved: true, place: { account: google.id, contact: 'people/anna' } }]]))
     answers['people.googleapis.com'] = [200, { etag: 'e1', names: [{ displayName: 'Anna Weber' }], phoneNumbers: [{ value: '+49 30 2', type: 'workFax', formattedType: 'Work Fax', metadata: { primary: true } }] }]
     const details = {
       phones: [
@@ -239,7 +242,7 @@ describe('editing a contact', () => {
 
   it('writes an Outlook contact’s details in the fields Outlook has, and refuses what it can’t keep', async () => {
     microsoftAllowed.add(microsoft.id)
-    pictures.savedContacts.mockResolvedValue(new Map([['anna@acme.example', { name: 'Anna Weber', saved: true, place: { account: microsoft.id, contact: 'AAMk1' } }]]))
+    vi.mocked(pictures.savedContacts).mockResolvedValue(new Map([['anna@acme.example', { name: 'Anna Weber', saved: true, place: { account: microsoft.id, contact: 'AAMk1' } }]]))
     answers['graph.microsoft.com'] = [200, { displayName: 'Anna Weber' }]
     const details = {
       phones: [
@@ -272,7 +275,7 @@ describe('editing a contact', () => {
 
   it('tells every window at once, shows the change while it waits, and finds a contact just saved by its address', async () => {
     googleAllowed.add(google.id)
-    pictures.savedContacts.mockResolvedValue(new Map([['anna@acme.example', { name: 'A. Weber', saved: true, place: { account: google.id } }]]))
+    vi.mocked(pictures.savedContacts).mockResolvedValue(new Map([['anna@acme.example', { name: 'A. Weber', saved: true, place: { account: google.id } }]]))
     connections = [[{ resourceName: 'people/new', emailAddresses: [{ value: 'anna@acme.example' }] }]]
     answers['people.googleapis.com'] = [200, { etag: 'e1' }]
     await editContact('anna@acme.example', anna)
@@ -284,7 +287,7 @@ describe('editing a contact', () => {
 
   it('changes an Outlook contact, its name split as Outlook shows it, an address’s label after its name, with three addresses at most', async () => {
     microsoftAllowed.add(microsoft.id)
-    pictures.savedContacts.mockResolvedValue(new Map([['anna@acme.example', { name: 'A. Weber', saved: true, place: { account: microsoft.id, contact: 'AAMk1' } }]]))
+    vi.mocked(pictures.savedContacts).mockResolvedValue(new Map([['anna@acme.example', { name: 'A. Weber', saved: true, place: { account: microsoft.id, contact: 'AAMk1' } }]]))
     await edit('anna@acme.example', { ...anna, labels: { 'anna@acme.example': 'Studio' } })
     const patch = requests.find((r) => r.method === 'PATCH')
     expect(patch.path).toBe('/v1.0/me/contacts/AAMk1')
@@ -305,7 +308,7 @@ describe('editing a contact', () => {
   it('leaves the name’s parts as they were where only the rest changed', async () => {
     microsoftAllowed.add(microsoft.id)
     googleAllowed.add(google.id)
-    pictures.savedContacts.mockResolvedValue(
+    vi.mocked(pictures.savedContacts).mockResolvedValue(
       new Map([
         ['wang@acme.example', { name: 'Wang Xiaoming', saved: true, place: { account: microsoft.id, contact: 'AAMk2' } }],
         ['mary@acme.example', { name: 'Mary Jane Watson', saved: true, place: { account: google.id, contact: 'people/mary' } }],
@@ -325,7 +328,7 @@ describe('editing a contact', () => {
 
   it('changes nobody who isn’t saved, takes no address that is another contact’s, and needs one address at least', async () => {
     googleAllowed.add(google.id)
-    pictures.savedContacts.mockResolvedValue(
+    vi.mocked(pictures.savedContacts).mockResolvedValue(
       new Map([
         ['anna@acme.example', { name: 'Anna', saved: true, place: { account: google.id, contact: 'people/anna' } }],
         ['ben@acme.example', { name: 'Ben', saved: true, place: { account: google.id, contact: 'people/ben' } }],

@@ -6,11 +6,12 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import nodemailer from 'nodemailer'
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import * as build from './build.ts'
 import * as log from './log.ts'
 import { platform } from '../test/platform.ts'
+import { standIn } from '../test/stand-in.ts'
 
-const build = vi.hoisted(() => ({ builtFrom: vi.fn(() => null) }))
-vi.mock('./build.ts', () => build)
+vi.mock('./build.ts', { spy: true })
 
 const dir = mkdtempSync(join(tmpdir(), 'dispatch-log-'))
 const file = join(dir, 'dispatch.log')
@@ -27,6 +28,7 @@ function fresh() {
 }
 
 beforeEach(() => {
+  standIn(build, { builtFrom: () => null })
   vi.spyOn(process.stderr, 'write').mockImplementation(() => true)
 })
 
@@ -52,7 +54,7 @@ describe('the log', () => {
   })
 
   it('says which commit the build was made from, where it knows', () => {
-    build.builtFrom.mockReturnValueOnce('3d3e8e5+changes')
+    vi.mocked(build.builtFrom).mockReturnValueOnce('3d3e8e5+changes')
     fresh()
     expect(lines()[0]).toMatch(/^INFO  Dispatch started version=1\.2\.3 commit=3d3e8e5\+changes /)
   })

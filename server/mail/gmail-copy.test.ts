@@ -6,32 +6,16 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { resetData } from '../../test/platform.ts'
 import { saveAccount } from '../accounts/accounts.ts'
+import { standIn } from '../../test/stand-in.ts'
 import * as cache from './cache.ts'
-
-const { mail } = vi.hoisted(() => ({
-  mail: {
-    setFlag: vi.fn(),
-    move: vi.fn(),
-    restore: vi.fn(),
-    discardDraft: vi.fn(),
-    label: vi.fn(),
-    folderFor: vi.fn(),
-    isShared: vi.fn(async () => false),
-    destinationFor: vi.fn(async (account, path, role) => (await mail.folderFor(account, role)) ?? (role === 'archive' ? await mail.folderFor(account, 'all') : undefined)),
-    reconnect: vi.fn(),
-    uidFor: vi.fn(),
-    connection: vi.fn(),
-  },
-}))
-vi.mock('./folders.ts', async (original) => ({ ...(await original()), ...mail }))
-vi.mock('./changes.ts', async (original) => ({ ...(await original()), ...mail }))
-vi.mock('./drafts.ts', async (original) => ({ ...(await original()), ...mail }))
-vi.mock('./connections.ts', async (original) => ({ ...(await original()), ...mail }))
-vi.mock('./imap.ts', async (original) => ({ ...(await original()), ...mail }))
-
+import * as cacheGmail from './cacheGmail.ts'
+import * as connections from './connections.ts'
+import * as folders from './folders.ts'
 import * as outbox from './outbox.ts'
 import * as reach from '../net/reach.ts'
-import * as cacheGmail from './cacheGmail.ts'
+
+vi.mock('./folders.ts', { spy: true })
+vi.mock('./connections.ts', { spy: true })
 
 const ROLES = { inbox: 'INBOX', all: '[Gmail]/All Mail', trash: '[Gmail]/Trash', spam: '[Gmail]/Spam', drafts: '[Gmail]/Drafts', sent: '[Gmail]/Sent Mail', starred: '[Gmail]/Starred' }
 const { all: ALL, trash: TRASH, spam: SPAM, drafts: DRAFTS } = ROLES
@@ -61,9 +45,13 @@ beforeEach(() => {
   gmail = saveAccount({ kind: 'google', name: 'Me', email: 'me@gmail.com' })
   // The folders the copy keeps: Gmail's own, and the labels Work and Personal, opened once.
   for (const path of [...Object.values(ROLES).filter((p) => p !== ROLES.starred), 'Work', 'Personal']) cache.saveFolder(gmail.id, path, { uidvalidity: '1', complete: true })
-  mail.folderFor.mockImplementation(async (a, role) => ROLES[role] ?? null)
+  standIn(folders, {
+    folderFor: async (a, role) => ROLES[role] ?? null,
+    isShared: async () => false,
+    destinationFor: async (account, path, role) => (await folders.folderFor(account, role)) ?? (role === 'archive' ? await folders.folderFor(account, 'all') : undefined),
+  })
   // Offline: what is done waits, and the copy shows it done.
-  mail.reconnect.mockRejectedValue(Object.assign(new Error('getaddrinfo ENOTFOUND imap.gmail.com'), { code: 'ENOTFOUND' }))
+  standIn(connections, { reconnect: async () => { throw Object.assign(new Error('getaddrinfo ENOTFOUND imap.gmail.com'), { code: 'ENOTFOUND' }) } })
   reach.wentDown(gmail.id)
   outbox.start(() => {})
 })

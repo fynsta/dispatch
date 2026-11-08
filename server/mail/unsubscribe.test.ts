@@ -1,39 +1,20 @@
 import { EventEmitter } from 'node:events'
+import * as dns from 'node:dns'
+import * as https from 'node:https'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { standIn } from '../../test/stand-in.ts'
+import * as smtp from './send.ts'
+import { offers, unsubscribe } from './unsubscribe.ts'
+
+vi.mock('node:https', { spy: true })
+vi.mock('node:dns', { spy: true })
+vi.mock('./send.ts', { spy: true })
 
 // A stand-in for the sender's web server: it resolves the host through the lookup the request is given, as Node does.
-const { request, lookup, send, sender, addresses } = vi.hoisted(() => {
-  const sender = { status: 200, error: null, hang: false, posts: [] }
-  const addresses = {}
-  const request = vi.fn((url, options) => {
-    const req = new EventEmitter()
-    req.destroy = (error) => req.emit('error', error)
-    req.end = (body) => {
-      sender.posts.push({ url, options, body })
-      options.lookup(new URL(url).hostname.replace(/^\[|\]$/g, ''), { all: true }, (error) => {
-        if (error) return req.emit('error', error)
-        if (sender.hang) return req.emit('timeout')
-        if (sender.error) return req.emit('error', sender.error)
-        const res = new EventEmitter()
-        res.statusCode = sender.status
-        res.resume = vi.fn()
-        req.emit('response', res)
-      })
-    }
-    return req
-  })
-  const lookup = vi.fn((hostname, options, callback) => {
-    const found = addresses[hostname] ?? [{ address: '93.184.216.34', family: 4 }]
-    if (found instanceof Error) return callback(found)
-    options?.all ? callback(null, found) : callback(null, found[0].address, found[0].family)
-  })
-  return { request, lookup, send: vi.fn(async () => {}), sender, addresses }
-})
-vi.mock('node:https', () => ({ request }))
-vi.mock('node:dns', () => ({ lookup }))
-vi.mock('./send.ts', () => ({ send }))
-
-import { offers, unsubscribe } from './unsubscribe.ts'
+const sender = { status: 200, error: null, hang: false, posts: [] }
+const addresses = {}
+const request = https.request
+const send = smtp.send
 
 const account = { id: 'a', email: 'me@example.com' }
 const headers = (uris, oneClick = true) =>
@@ -43,6 +24,33 @@ beforeEach(() => {
   vi.clearAllMocks()
   Object.assign(sender, { status: 200, error: null, hang: false, posts: [] })
   for (const key of Object.keys(addresses)) delete addresses[key]
+  standIn(smtp, { send: async () => {} })
+  standIn(dns, {
+    lookup: (hostname, options, callback) => {
+      const found = addresses[hostname] ?? [{ address: '93.184.216.34', family: 4 }]
+      if (found instanceof Error) return callback(found)
+      options?.all ? callback(null, found) : callback(null, found[0].address, found[0].family)
+    },
+  })
+  standIn(https, {
+    request: (url, options) => {
+      const req = new EventEmitter()
+      req.destroy = (error) => req.emit('error', error)
+      req.end = (body) => {
+        sender.posts.push({ url, options, body })
+        options.lookup(new URL(url).hostname.replace(/^\[|\]$/g, ''), { all: true }, (error) => {
+          if (error) return req.emit('error', error)
+          if (sender.hang) return req.emit('timeout')
+          if (sender.error) return req.emit('error', sender.error)
+          const res = new EventEmitter()
+          res.statusCode = sender.status
+          res.resume = vi.fn()
+          req.emit('response', res)
+        })
+      }
+      return req
+    },
+  })
 })
 
 describe('offers', () => {

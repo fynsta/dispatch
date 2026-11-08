@@ -4,13 +4,15 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { resetData } from '../../test/platform.ts'
+import * as imapflow from 'imapflow'
 import { FakeHost, GMAIL_FOLDERS, IMAP_FOLDERS, ImapFlow, rawMessage } from '../../test/fake-imap.ts'
+import { standIn } from '../../test/stand-in.ts'
 import { setSecret } from '../secrets.ts'
 import { addWoken } from './woken.ts'
 import { peopleKeys } from '../trust/keys.ts'
 import { savePgp } from '../trust/own-keys.ts'
 import * as cache from './cache.ts'
-import { accessToken } from '../accounts/oauth.ts'
+import * as oauth from '../accounts/oauth.ts'
 import * as pgp from '../trust/pgp.ts'
 import * as cachePages from './cachePages.ts'
 import * as mailConnections from './connections.ts'
@@ -23,8 +25,8 @@ import * as correspondents from './correspondents.ts'
 import * as mailWatch from './watch.ts'
 import * as mailMessages from './messages.ts'
 
-vi.mock('imapflow', () => import('../../test/fake-imap.ts'))
-vi.mock('../accounts/oauth.ts', () => ({ accessToken: vi.fn(async () => 'access-token') }))
+vi.mock('imapflow', { spy: true })
+vi.mock('../accounts/oauth.ts', { spy: true })
 
 const made = []
 
@@ -58,6 +60,8 @@ let host
 let gmail
 
 beforeEach(() => {
+  standIn(imapflow, { ImapFlow: function (...args) { return new ImapFlow(...args) } })
+  standIn(oauth, { accessToken: async () => 'access-token' })
   host = new FakeHost('imap.example.com')
   gmail = new FakeHost('imap.gmail.com', { folders: GMAIL_FOLDERS })
 })
@@ -85,7 +89,7 @@ describe('connecting', () => {
   it('logs in to Google with an access token', async () => {
     const account = gmailAccount()
     await mailFolders.folders(account)
-    expect(accessToken).toHaveBeenCalledWith(account)
+    expect(oauth.accessToken).toHaveBeenCalledWith(account)
     expect(gmail.connections[0].options.auth).toEqual({ user: 'me@gmail.com', accessToken: 'access-token' })
   })
 

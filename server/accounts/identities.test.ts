@@ -1,14 +1,16 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { resetData } from '../../test/platform.ts'
+import { standIn } from '../../test/stand-in.ts'
 import { removeAccount, saveAccount } from './accounts.ts'
 import { settings, updateSettings } from '../settings.ts'
 import { forget, identities, pushSignatures, sender } from './identities.ts'
+import * as cache from '../mail/cache.ts'
+import * as oauth from './oauth.ts'
 
-const oauth = vi.hoisted(() => ({ accessToken: vi.fn(async (account) => `token-${account.email}`), hasScope: vi.fn(async () => true), GMAIL_SETTINGS_SCOPE: 'settings' }))
-vi.mock('./oauth.ts', () => oauth)
+vi.mock('./oauth.ts', { spy: true })
+vi.mock('../mail/cache.ts', { spy: true })
 // The folders the copy of mail has listed for each account, which show the mailboxes sharing theirs.
-const folders = vi.hoisted(() => new Map<string, unknown[]>())
-vi.mock('../mail/cache.ts', () => ({ folderList: (id: string) => folders.get(id) ?? null }))
+const folders = new Map<string, unknown[]>()
 
 // What Gmail's settings API answers: a list of send-as addresses, or a status it refuses with; and the signatures given it.
 let sendAs
@@ -34,6 +36,8 @@ beforeEach(() => {
   sendAs = []
   patched = []
   folders.clear()
+  standIn(oauth, { accessToken: async (account) => `token-${account.email}`, hasScope: async () => true })
+  standIn(cache, { folderList: (id: string) => folders.get(id) ?? null })
   vi.stubGlobal('fetch', fetch)
 })
 
@@ -190,7 +194,7 @@ describe('signatures', () => {
 
   it('says when Gmail’s settings may not be changed yet', async () => {
     const a = google()
-    oauth.hasScope.mockResolvedValueOnce(false)
+    vi.mocked(oauth.hasScope).mockResolvedValueOnce(false)
     expect(await pushSignatures(a, {}, { [a.id]: 'New' })).toMatchObject({ access: 'google' })
   })
 })

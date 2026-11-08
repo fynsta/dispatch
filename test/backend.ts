@@ -1,6 +1,6 @@
 // What server/index*.test.js share: the backend started once for each file, with the modules of test/backend-mocks.ts
 // standing in for its own, and a request, the event stream, an account and a summary to test it with.
-import { mocks } from './backend-mocks.ts'
+import { mocks, standInMocks } from './backend-mocks.ts'
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { request, Server } from 'node:http'
 import { tmpdir } from 'node:os'
@@ -68,6 +68,7 @@ beforeEach(() => {
   cache.open(mkdtempSync(join(tmpdir(), 'dispatch-copy-')))
   reach.reset()
   vi.resetAllMocks()
+  standInMocks()
   for (const ask of Object.values(calendarAccess)) ask.mockRejectedValue(new Error('There is no calendar server for this account.'))
 })
 

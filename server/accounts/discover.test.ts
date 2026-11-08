@@ -1,11 +1,12 @@
+import * as dns from 'node:dns/promises'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-
-const { resolveMx } = vi.hoisted(() => ({ resolveMx: vi.fn() }))
-vi.mock('node:dns/promises', () => ({ resolveMx }))
-
+import { standIn } from '../../test/stand-in.ts'
 import { discover, googleServers, loginError, microsoftServers, passwordNote } from './discover.ts'
 import { here } from '../text/system.ts'
 import { setLanguage } from '../text/words.ts'
+
+vi.mock('node:dns/promises', { spy: true })
+const { resolveMx } = dns
 
 const GOOGLE = { kind: 'google', imap: { host: 'imap.gmail.com', port: 993 }, smtp: { host: 'smtp.gmail.com', port: 465 } }
 const WORK = { kind: 'microsoft', imap: { host: 'outlook.office365.com', port: 993 }, smtp: { host: 'smtp.office365.com', port: 587 } }
@@ -24,7 +25,7 @@ const fetch = vi.fn(async (url) => {
 
 beforeEach(() => {
   providers = {}
-  resolveMx.mockResolvedValue([])
+  standIn(dns, { resolveMx: async () => [] })
   vi.stubGlobal('fetch', fetch)
 })
 
@@ -54,15 +55,15 @@ describe('discover', () => {
   })
 
   it('signs in domains whose mail Google handles with Google', async () => {
-    resolveMx.mockResolvedValue([{ exchange: 'ASPMX.L.GOOGLE.COM', priority: 1 }])
+    vi.mocked(resolveMx).mockResolvedValue([{ exchange: 'ASPMX.L.GOOGLE.COM', priority: 1 }])
     expect(await discover('me@company.com')).toEqual(GOOGLE)
-    resolveMx.mockResolvedValue([{ exchange: 'alt1.aspmx.l.googlemail.com', priority: 5 }])
+    vi.mocked(resolveMx).mockResolvedValue([{ exchange: 'alt1.aspmx.l.googlemail.com', priority: 5 }])
     expect(await discover('me@company.com')).toEqual(GOOGLE)
     expect(resolveMx).toHaveBeenCalledWith('company.com')
   })
 
   it('signs in domains whose mail Microsoft 365 handles with Microsoft', async () => {
-    resolveMx.mockResolvedValue([{ exchange: 'company-com.mail.protection.outlook.com', priority: 0 }])
+    vi.mocked(resolveMx).mockResolvedValue([{ exchange: 'company-com.mail.protection.outlook.com', priority: 0 }])
     expect(await discover('me@company.com')).toEqual(WORK)
   })
 
@@ -78,7 +79,7 @@ describe('discover', () => {
   })
 
   it('takes the servers from the provider database by the mail server’s domain', async () => {
-    resolveMx.mockResolvedValue([{ exchange: 'mx01.mailhost.net', priority: 10 }])
+    vi.mocked(resolveMx).mockResolvedValue([{ exchange: 'mx01.mailhost.net', priority: 10 }])
     providers['mailhost.net'] = config(server('incomingServer', 'imap', 'imap.mailhost.net', 993), server('outgoingServer', 'smtp', 'smtp.mailhost.net', 465))
     const found = await discover('me@small.org')
     expect(found).toEqual({ kind: 'password', imap: { host: 'imap.mailhost.net', port: 993 }, smtp: { host: 'smtp.mailhost.net', port: 465 }, found: true })
@@ -113,7 +114,7 @@ describe('discover', () => {
   })
 
   it('guesses when the lookups fail', async () => {
-    resolveMx.mockRejectedValue(new Error('ENOTFOUND'))
+    vi.mocked(resolveMx).mockRejectedValue(new Error('ENOTFOUND'))
     fetch.mockRejectedValueOnce(new Error('offline'))
     expect(await discover('me@offline.example')).toMatchObject({ kind: 'password', found: false })
   })

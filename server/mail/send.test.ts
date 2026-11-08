@@ -1,9 +1,13 @@
 import { simpleParser } from 'mailparser'
 import { createServer } from 'node:net'
+import nodemailer from 'nodemailer'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { resetData } from '../../test/platform.ts'
+import { standIn } from '../../test/stand-in.ts'
 import { anchor, authority } from '../../test/smime.ts'
 import { listAccounts, saveAccount } from '../accounts/accounts.ts'
+import * as graph from '../accounts/graph.ts'
+import * as oauth from '../accounts/oauth.ts'
 import { savePgp, saveSmime } from '../trust/own-keys.ts'
 import { setSecret } from '../secrets.ts'
 import { updateSettings } from '../settings.ts'
@@ -12,17 +16,20 @@ import * as pgp from '../trust/pgp.ts'
 import { coverNote, isLocked } from '../trust/protect.ts'
 import { open, readIdentity } from '../trust/smime.ts'
 
-const { createTransport, transport, saveToSent, accessToken, sendMime } = vi.hoisted(() => {
-  const transport = { sendMail: vi.fn(async () => ({})), verify: vi.fn(async () => true) }
-  return { transport, createTransport: vi.fn(() => transport), saveToSent: vi.fn(async () => {}), accessToken: vi.fn(async () => 'access-token'), sendMime: vi.fn(async () => {}) }
-})
-vi.mock('nodemailer', () => ({ default: { createTransport } }))
-vi.mock('./drafts.ts', async (importOriginal) => ({ ...(await importOriginal()), saveToSent }))
-vi.mock('../accounts/oauth.ts', () => ({ accessToken }))
-vi.mock('../accounts/graph.ts', async (importOriginal) => ({ ...(await importOriginal()), sendMime }))
-
+import * as drafts from './drafts.ts'
 import { compose, deliver, largest, send, verify } from './send.ts'
 import { PROVIDER_LARGEST } from './providers.ts'
+
+vi.mock('nodemailer', { spy: true })
+vi.mock('./drafts.ts', { spy: true })
+vi.mock('../accounts/oauth.ts', { spy: true })
+vi.mock('../accounts/graph.ts', { spy: true })
+
+const transport = { sendMail: vi.fn(async () => ({})), verify: vi.fn(async () => true) }
+const { createTransport } = nodemailer
+const { saveToSent } = drafts
+const { accessToken } = oauth
+const { sendMime } = graph
 
 const draft = (fields = {}) => ({ to: 'Anna <anna@example.com>', cc: '', bcc: '', subject: 'Hello', text: 'Hi Anna', attachments: [], ...fields })
 
@@ -40,7 +47,13 @@ function account(fields = {}) {
   return saved
 }
 
-beforeEach(() => vi.clearAllMocks())
+beforeEach(() => {
+  vi.clearAllMocks()
+  standIn(nodemailer, { createTransport: () => transport })
+  standIn(drafts, { saveToSent: async () => {} })
+  standIn(oauth, { accessToken: async () => 'access-token' })
+  standIn(graph, { sendMime: async () => {} })
+})
 afterEach(() => resetData())
 
 describe('compose', () => {

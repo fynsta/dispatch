@@ -3,6 +3,8 @@ import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { standIn } from '../../test/stand-in.ts'
+import * as meetingmail from '../mail/meetingmail.ts'
 import { calendarChoices, saveCalendarChoices } from './choices.ts'
 import { saveAccount } from '../accounts/accounts.ts'
 import { saveAnswer } from './answers.ts'
@@ -19,8 +21,8 @@ import * as sources from './sources.ts'
 import * as writing from './writing.ts'
 
 // What Exchange says of a message, by its Message-ID (meetingmail.js); null where it can't say.
-const exchange = vi.hoisted(() => ({ meetings: {} }))
-vi.mock('../mail/meetingmail.ts', () => ({ meetingOf: async (account, id) => exchange.meetings[id] ?? null }))
+const exchange = { meetings: {} }
+vi.mock('../mail/meetingmail.ts', { spy: true })
 
 // A web server for calendars: each path answers with what `pages` says, and counts how often it was asked and with what.
 let pages
@@ -46,6 +48,7 @@ afterAll(() => (server.closeAllConnections(), server.close()))
 
 let dir
 beforeEach(() => {
+  standIn(meetingmail, { meetingOf: async (account, id) => exchange.meetings[id] ?? null })
   pages = {}
   asked = []
   dir = mkdtempSync(join(tmpdir(), 'dispatch-calendars-'))

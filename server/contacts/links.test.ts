@@ -1,22 +1,20 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { resetData } from '../../test/platform.ts'
+import { standIn } from '../../test/stand-in.ts'
+import * as books from './addressbooks.ts'
 import { noDetails } from './details.ts'
 import type { ContactRecord } from './duplicates.ts'
 import { link, linked, linkedWith, contactLinks, syncLinks, unlink } from './links.ts'
+import * as pictures from './pictures.ts'
+import * as providers from './save-contact.ts'
 import { doer, onWrite, reset, settled, waitingOf } from './writing.ts'
 
 // What is written to the providers is save-contact.ts's: here each action is kept, and done once `release` lets it.
-const providers = vi.hoisted(() => ({
-  mayChange: vi.fn(async () => {}),
-  contactPicture: vi.fn(async () => ({ type: 'image/jpeg', data: 'AAEC' })),
-  lineOf: (place: { account?: string; book?: string }) => `contacts ${place.account ?? place.book}`,
-  nameOf: (place: { account?: string; book?: string }) => place.account ?? place.book,
-}))
-vi.mock('./save-contact.ts', () => providers)
+vi.mock('./save-contact.ts', { spy: true })
+vi.mock('./pictures.ts', { spy: true })
+vi.mock('./addressbooks.ts', { spy: true })
 // What the accounts hold now, read again where a copy changed; `records` until a test says otherwise.
-const read = vi.hoisted(() => ({ records: null as unknown[] | null, forget: vi.fn() }))
-vi.mock('./pictures.ts', () => ({ savedRecords: vi.fn(async () => read.records), readSoon: read.forget }))
-vi.mock('./addressbooks.ts', () => ({ refresh: vi.fn(async () => {}) }))
+const read = { records: null as unknown[] | null }
 
 let done: any[]
 let release: () => void
@@ -49,6 +47,14 @@ beforeEach(() => {
   done = []
   held = new Promise((resolve) => (release = resolve))
   notices = []
+  standIn(providers, {
+    mayChange: async () => {},
+    contactPicture: async () => ({ type: 'image/jpeg', data: 'AAEC' }),
+    lineOf: (place) => `contacts ${place.account ?? place.book}`,
+    nameOf: (place) => place.account ?? place.book,
+  })
+  standIn(pictures, { savedRecords: async () => read.records, readSoon: () => {} })
+  standIn(books, { refresh: async () => {} })
   onWrite({ changed: () => {}, notice: (text: string) => notices.push(text) })
   link([gmail, outlook, icloud])
 })
@@ -113,8 +119,8 @@ describe('keeping linked copies in sync', () => {
     // Gmail's new title is seen while what was read of Outlook is minutes old; Outlook has a new number by now.
     const fresh = [anna(gmail, { title: 'Designer' }), anna(outlook, { details: phones('+49 151 9998887') }), anna(icloud)]
     await sync([anna(gmail, { title: 'Designer' }), anna(outlook), anna(icloud)], fresh)
-    expect(read.forget).toHaveBeenCalledWith('gmail')
-    expect(read.forget).toHaveBeenCalledWith('outlook')
+    expect(pictures.readSoon).toHaveBeenCalledWith('gmail')
+    expect(pictures.readSoon).toHaveBeenCalledWith('outlook')
     expect(waitingOf('edit').map((a) => [a.place, a.title, a.details.phones.map((p: { value: string }) => p.value)])).toEqual([
       [gmail, 'Designer', ['+49 151 9998887']],
       [outlook, 'Designer', ['+49 151 9998887']],
@@ -161,7 +167,7 @@ describe('keeping linked copies in sync', () => {
 
   it('says where a change can’t be kept, and keeps the others in sync', async () => {
     await sync([anna(gmail), anna(outlook), anna(icloud)])
-    providers.mayChange.mockImplementation(async (place: { account?: string }) => {
+    vi.mocked(providers.mayChange).mockImplementation(async (place: { account?: string }) => {
       if (place.account === 'outlook') throw new Error('Outlook keeps three addresses for a contact.')
     })
     await sync([anna(gmail, { addresses: ['a@x.example', 'b@x.example', 'c@x.example', 'd@x.example'] }), anna(outlook), anna(icloud)])

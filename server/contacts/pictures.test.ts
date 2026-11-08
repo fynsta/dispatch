@@ -1,7 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { resetData } from '../../test/platform.ts'
+import { standIn } from '../../test/stand-in.ts'
 import { saveAccount } from '../accounts/accounts.ts'
 import { CONTACTS_SCOPE, PHOTO_SCOPE, PROFILE_SCOPE } from '../accounts/graph.ts'
+import * as oauth from '../accounts/oauth.ts'
 import { accountContacts, downloadPictures, forget, googleGroups, labelDeleted, photoOf, pictureOf, profileOf, readContactsAgain, savedContacts, unaddressed } from './pictures.ts'
 import * as db from './db.ts'
 import { noDetails } from './details.ts'
@@ -12,7 +14,6 @@ import { OUTLOOK_DETAILS } from './contactfields.ts'
 // `contactsAllowed`, as before people allow Contacts.Read.
 let refused
 let contactsAllowed
-const oauth = vi.hoisted(() => ({ accessToken: vi.fn() }))
 const tokenFor = async (account, scope) => {
   if (!scope) return `token-${account.email}`
   expect([PHOTO_SCOPE, PROFILE_SCOPE, CONTACTS_SCOPE]).toContain(scope)
@@ -24,7 +25,7 @@ const tokenFor = async (account, scope) => {
   if (refusal) throw refusal
   return `${scope === PHOTO_SCOPE ? 'photo' : 'profile'}-token-${account.email}`
 }
-vi.mock('../accounts/oauth.ts', () => oauth)
+vi.mock('../accounts/oauth.ts', { spy: true })
 
 // What Google's People API knows, by the address of the account asking: { me, connections, contactGroups, otherContacts }, or a refusal for a path.
 let people
@@ -79,7 +80,7 @@ beforeEach(() => {
   refused = new Map()
   contactsAllowed = new Set()
   offline = false
-  oauth.accessToken.mockImplementation(tokenFor)
+  standIn(oauth, { accessToken: tokenFor })
   vi.stubGlobal('fetch', fetch)
 })
 
@@ -89,7 +90,7 @@ afterEach(() => {
   vi.unstubAllGlobals()
   vi.useRealTimers()
   fetch.mockClear()
-  oauth.accessToken.mockReset()
+  vi.mocked(oauth.accessToken).mockReset()
 })
 
 describe('pictures from Google', () => {
@@ -223,7 +224,7 @@ describe('pictures from Google', () => {
 
   it('has no pictures when the account cannot get a token', async () => {
     google('me@gmail.com')
-    oauth.accessToken.mockRejectedValueOnce(new Error('Token has been expired or revoked.'))
+    vi.mocked(oauth.accessToken).mockRejectedValueOnce(new Error('Token has been expired or revoked.'))
     expect(await urlOf('me@gmail.com')).toBeUndefined()
     expect(requests).toEqual([])
   })

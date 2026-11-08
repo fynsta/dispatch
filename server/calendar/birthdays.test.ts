@@ -1,19 +1,19 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { resetData } from '../../test/platform.ts'
 import { noDetails } from '../contacts/details.ts'
+import * as contacts from '../contacts/pictures.ts'
 import { birthdays, calendars, changes } from './birthdays.ts'
 import { BIRTHDAY_OF } from './events.ts'
 import { calendarOf, text } from './ical.ts'
 import { occurrencesIn, shape } from './copy.ts'
 
-const contacts = vi.hoisted(() => ({ savedContacts: vi.fn(), unaddressed: vi.fn() }))
-vi.mock('../contacts/pictures.ts', () => contacts)
+vi.mock('../contacts/pictures.ts', { spy: true })
 
 const born = (birthday: string) => ({ ...noDetails(), birthday })
 
 beforeEach(() => {
   // Anna is two contacts, saved in Google and in a CardDAV book; Ben has no birthday; Grandma no address.
-  contacts.savedContacts.mockResolvedValue(
+  vi.mocked(contacts.savedContacts).mockResolvedValue(
     new Map([
       ['anna@acme.example', { name: 'Anna Weber', addresses: ['anna@home.example'], saved: true, details: born('1990-05-17') }],
       ['anna@home.example', { name: 'Anna Weber', addresses: ['anna@acme.example'], saved: true, details: born('1990-05-17') }],
@@ -21,7 +21,7 @@ beforeEach(() => {
       ['leap@example.com', { name: 'Leap', addresses: [], saved: true, details: born('--02-29') }],
     ]),
   )
-  contacts.unaddressed.mockResolvedValue([
+  vi.mocked(contacts.unaddressed).mockResolvedValue([
     { name: 'Grandma', details: born('1940-03-02') },
     // The same Anna, in Outlook without her address.
     { name: 'Anna Weber', details: born('--05-17') },
@@ -41,8 +41,8 @@ describe('the Birthdays calendar', () => {
   })
 
   it('is none while nobody’s birthday is known', async () => {
-    contacts.savedContacts.mockResolvedValue(new Map())
-    contacts.unaddressed.mockResolvedValue([])
+    vi.mocked(contacts.savedContacts).mockResolvedValue(new Map())
+    vi.mocked(contacts.unaddressed).mockResolvedValue([])
     expect(await calendars()).toEqual([])
   })
 

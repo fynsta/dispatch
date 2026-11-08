@@ -2,41 +2,23 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import type { ComponentProps } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { account, FakeServer } from '../../../test/fake-backend'
+import { standIn } from '../../../test/stand-in'
 import type { RichText } from '../compose/Editor'
+import * as voiceLayer from './voice'
 import { Composer } from '../compose/Composer'
 import type { Draft } from '../../../server/api/compose.js'
 import type { Heard, VoiceState } from '../../../server/api/voice.js'
 
 // The audio layer stands in for itself: no microphone, and each test says what the engine hears.
-const ear = vi.hoisted(() => ({
+const ear = {
   started: [] as { language: string; names: string[] }[],
   hear: (_line: Heard) => {},
   stopped: [] as string[],
   dropped: 0,
   refuse: null as null | ((language: string) => void),
   finish: () => {},
-}))
-vi.mock('./voice', async (original) => {
-  const real = await original<typeof import('./voice')>()
-  return {
-    ...real,
-    listen: vi.fn(async ({ language, names, onLine }: { language: 'en' | 'de'; names: string[]; onLine: (line: Heard) => void }) => {
-      ear.refuse?.(language)
-      ear.started.push({ language, names })
-      ear.hear = onLine
-      let done!: () => void
-      const ended = new Promise<void>((resolve) => (done = resolve))
-      ear.finish = done
-      return {
-        engine: 'apple',
-        language,
-        stop: (reason = 'stopped') => (ear.stopped.push(reason), setTimeout(done, 0)),
-        drop: () => (ear.dropped++, done()),
-        done: ended,
-      }
-    }),
-  }
-})
+}
+vi.mock('./voice', { spy: true })
 
 const me = account('a1', 'me@example.com', 'Me')
 const blank: Draft = { accountId: 'a1', to: '', cc: '', bcc: '', subject: '', text: '', attachments: [] }
@@ -74,6 +56,23 @@ const hear = (line: Heard) => act(async () => ear.hear(line))
 
 beforeEach(() => {
   Object.assign(ear, { started: [], stopped: [], dropped: 0, refuse: null })
+  standIn(voiceLayer, {
+    listen: async ({ language, names, onLine }: { language: 'en' | 'de'; names: string[]; onLine: (line: Heard) => void }) => {
+      ear.refuse?.(language)
+      ear.started.push({ language, names })
+      ear.hear = onLine
+      let done!: () => void
+      const ended = new Promise<void>((resolve) => (done = resolve))
+      ear.finish = done
+      return {
+        engine: 'apple',
+        language,
+        stop: (reason = 'stopped') => (ear.stopped.push(reason), setTimeout(done, 0)),
+        drop: () => (ear.dropped++, done()),
+        done: ended,
+      }
+    },
+  })
 })
 afterEach(() => vi.restoreAllMocks())
 

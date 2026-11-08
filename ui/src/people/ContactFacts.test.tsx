@@ -1,13 +1,15 @@
 import { fireEvent, render, screen } from '@testing-library/react'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { standIn } from '../../../test/stand-in'
+import * as api from '../api'
 import { ContactFacts } from './ContactFacts'
 
-const api = vi.hoisted(() => ({ call: vi.fn(async () => ({})) }))
-vi.mock('../api', () => api)
+vi.mock('../api', { spy: true })
 
+beforeEach(() => standIn(api, { call: async () => ({}) }))
 afterEach(() => {
   vi.useRealTimers()
-  api.call.mockClear()
+  vi.mocked(api.call).mockClear()
 })
 
 const details = {

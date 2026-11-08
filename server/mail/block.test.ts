@@ -1,17 +1,21 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { resetData } from '../../test/platform.ts'
+import { standIn } from '../../test/stand-in.ts'
 import { removeAccount, saveAccount } from '../accounts/accounts.ts'
 import { settings, updateSettings } from '../settings.ts'
 import { onWrite, reset, settled } from '../contacts/writing.ts'
 import { waiting } from '../contacts/db.ts'
 import { block, check, unblock } from './block.ts'
+import * as mailbox from './mailbox.ts'
+
+vi.mock('./mailbox.ts', { spy: true })
 
 // Each account's host keeps its filters: here a list per account, the shared filter for blocked senders as { id, senders }
 // and others as { id }, as mailbox.setBlocked keeps one filter where the host takes them all.
 // `refuse` hosts won't take the filter; `away` hosts can't be reached; `held` holds every host's answer until let go.
-const hosts = vi.hoisted(() => ({ rules: {}, refuse: new Set(), failDelete: new Set(), away: new Set(), held: null, made: 0 }))
+const hosts = { rules: {}, refuse: new Set(), failDelete: new Set(), away: new Set(), held: null, made: 0 }
 const unreachable = () => Object.assign(new Error('connect ECONNREFUSED'), { code: 'ECONNREFUSED' })
-vi.mock('./mailbox.ts', () => ({
+const filters = {
   setBlocked: async (account, senders, made) => {
     await hosts.held
     if (hosts.away.has(account.id)) throw unreachable()
@@ -34,7 +38,7 @@ vi.mock('./mailbox.ts', () => ({
     hosts.rules[account.id] = (hosts.rules[account.id] ?? []).filter((r) => r.id !== id)
     return { rules: hosts.rules[account.id] }
   },
-}))
+}
 
 const account = (email) => saveAccount({ kind: 'password', name: 'Me', email, username: email, imap: { host: 'localhost', port: 143 }, smtp: { host: 'localhost', port: 25 } })
 let work
@@ -43,6 +47,7 @@ let told
 let notices
 
 beforeEach(() => {
+  standIn(mailbox, filters)
   hosts.rules = {}
   hosts.refuse = new Set()
   hosts.failDelete = new Set()

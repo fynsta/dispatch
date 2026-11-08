@@ -4,21 +4,22 @@ import { listAccounts, saveAccount } from './accounts.ts'
 import { settings } from '../settings.ts'
 import { graph } from './apis.ts'
 import { capabilities } from '../mail/mailbox.ts'
+import { standIn } from '../../test/stand-in.ts'
+import * as mail from '../mail/imap.ts'
+import * as oauth from './oauth.ts'
 import { addShared, sharedOf } from './shared.ts'
 
 // Whether the account may open shared mailboxes, and how the IMAP login of one goes: by its address, opening or refused.
-const oauth = vi.hoisted(() => ({ mayUse: vi.fn(), accessToken: vi.fn(async () => 'token') }))
-vi.mock('./oauth.ts', async (importOriginal) => ({ ...(await importOriginal()), ...oauth }))
-const mail = vi.hoisted(() => ({ connection: vi.fn() }))
-vi.mock('../mail/imap.ts', async (importOriginal) => ({ ...(await importOriginal()), ...mail }))
+vi.mock('./oauth.ts', { spy: true })
+vi.mock('../mail/imap.ts', { spy: true })
 
 const microsoft = () =>
   saveAccount({ kind: 'microsoft', name: 'Fynn', email: 'fynn@company.com', username: 'fynn@company.com', imap: { host: 'outlook.office365.com', port: 993 }, smtp: { host: 'smtp.office365.com', port: 587 } })
 const refused = () => Object.assign(new Error('Command failed'), { authenticationFailed: true })
 
 beforeEach(() => {
-  oauth.mayUse.mockResolvedValue(true)
-  mail.connection.mockResolvedValue({ logout: vi.fn(async () => {}) })
+  standIn(oauth, { mayUse: async () => true, accessToken: async () => 'token' })
+  standIn(mail, { connection: async () => ({ logout: vi.fn(async () => {}) }) })
 })
 
 afterEach(() => {
@@ -31,7 +32,7 @@ describe('addShared', () => {
     const parent = microsoft()
     const shared = await addShared(parent.id, ' Info@Company.com ', 'Info')
     expect(shared).toMatchObject({ kind: 'microsoft', via: parent.id, name: 'Info', email: 'info@company.com', username: 'info@company.com', imap: parent.imap })
-    expect(mail.connection.mock.calls[0][0]).toMatchObject({ via: parent.id, email: 'info@company.com' })
+    expect(vi.mocked(mail.connection).mock.calls[0][0]).toMatchObject({ via: parent.id, email: 'info@company.com' })
     expect(oauth.mayUse).toHaveBeenCalledWith(parent, ['https://graph.microsoft.com/Mail.Read.Shared', 'https://graph.microsoft.com/Mail.Send.Shared'])
     expect(listAccounts().map((a) => a.email)).toEqual(['fynn@company.com', 'info@company.com'])
     expect(settings().notifications.left).toEqual([shared.id])
@@ -40,7 +41,7 @@ describe('addShared', () => {
 
   it('asks to sign in again when Microsoft hasn’t allowed shared mailboxes, and adds nothing', async () => {
     const parent = microsoft()
-    oauth.mayUse.mockResolvedValue(false)
+    vi.mocked(oauth.mayUse).mockResolvedValue(false)
     await expect(addShared(parent.id, 'info@company.com')).rejects.toMatchObject({ access: 'microsoft', permission: 'shared' })
     expect(mail.connection).not.toHaveBeenCalled()
     expect(listAccounts()).toHaveLength(1)
@@ -48,7 +49,7 @@ describe('addShared', () => {
 
   it('says in words when Exchange won’t open the mailbox, and adds nothing', async () => {
     const parent = microsoft()
-    mail.connection.mockRejectedValue(refused())
+    vi.mocked(mail.connection).mockRejectedValue(refused())
     await expect(addShared(parent.id, 'info@company.com')).rejects.toThrow('Your organisation hasn’t given you access to info@company.com')
     expect(listAccounts()).toHaveLength(1)
   })

@@ -1,5 +1,5 @@
 // What main.test.ts runs on: main.ts started afresh on the stand-ins of test/main-mocks.ts, a message and its notification's buttons.
-import { fake } from './main-mocks.ts'
+import { fake, standInDesktop } from './main-mocks.ts'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -27,6 +27,7 @@ export const platform = Object.getOwnPropertyDescriptor(process, 'platform')
  */
 export async function launch({ headless = false, token, before, system = 'darwin', argv = [] } = {}) {
   vi.resetModules()
+  await standInDesktop()
   Object.defineProperty(process, 'platform', { value: system })
   vi.spyOn(process, 'argv', 'get').mockReturnValue(['electron', '.', ...argv])
   fake.appHandlers = {}

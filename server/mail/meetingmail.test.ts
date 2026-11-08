@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { standIn } from '../../test/stand-in.ts'
+import * as oauth from '../accounts/oauth.ts'
+import { forget, meetingOf } from './meetingmail.ts'
 
-const oauth = vi.hoisted(() => ({ accessToken: vi.fn(async () => 'token'), hasScope: vi.fn(async () => true), GMAIL_SETTINGS_SCOPE: 'settings' }))
-vi.mock('../accounts/oauth.ts', () => oauth)
-
-const { meetingOf, forget } = await import('./meetingmail.ts')
+vi.mock('../accounts/oauth.ts', { spy: true })
 
 const account = { id: 'm1', kind: 'microsoft', email: 'mila@northwind.test' }
 const cancelling = {
@@ -23,6 +23,7 @@ let asked
 let refuse
 let refuseExpansion
 beforeEach(() => {
+  standIn(oauth, { accessToken: async () => 'token', hasScope: async () => true })
   forget()
   messages = { '<AM0PR00MB0001@outlook.com>': cancelling }
   asked = []

@@ -1,32 +1,19 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { resetData } from '../../test/platform.ts'
+import { standIn } from '../../test/stand-in.ts'
+import * as identities from '../accounts/identities.ts'
+import * as oauth from '../accounts/oauth.ts'
+import * as folders from './folders.ts'
+import * as mailbox from './mailbox.ts'
 import { localRules } from './rules.ts'
+import * as sieve from './sieve.ts'
 import { saveAccount } from '../accounts/accounts.ts'
 import { settings, updateSettings } from '../settings.ts'
-import { GMAIL_SETTINGS_SCOPE } from '../accounts/oauth.ts'
 
-const mocks = vi.hoisted(() => ({
-  oauth: { accessToken: vi.fn(async () => 'token'), hasScope: vi.fn(async () => true), GMAIL_SETTINGS_SCOPE: 'https://www.googleapis.com/auth/gmail.settings.basic' },
-  mail: {
-    folders: vi.fn(async () => [
-      { path: 'INBOX', role: 'inbox' },
-      { path: 'Archive', role: 'archive' },
-      { path: 'Trash', role: 'trash' },
-      { path: 'Sent', role: 'sent' },
-      { path: 'Receipts', role: null },
-      { path: 'Work/Projects', role: null },
-    ]),
-    folderFor: vi.fn(async (account, role) => ({ archive: 'Archive', trash: 'Trash' })[role]),
-  },
-  sieve: { available: vi.fn(async () => null), script: vi.fn(async () => null), putActive: vi.fn(async () => {}), forget: vi.fn() },
-  identities: { identities: vi.fn(async (account) => [{ email: account.email }]) },
-}))
-vi.mock('../accounts/oauth.ts', () => mocks.oauth)
-vi.mock('./folders.ts', async (original) => ({ ...(await original()), ...mocks.mail }))
-vi.mock('./sieve.ts', () => mocks.sieve)
-vi.mock('../accounts/identities.ts', () => mocks.identities)
-
-const mailbox = await import('./mailbox.ts')
+vi.mock('../accounts/oauth.ts', { spy: true })
+vi.mock('../accounts/identities.ts', { spy: true })
+vi.mock('./folders.ts', { spy: true })
+vi.mock('./sieve.ts', { spy: true })
 
 // What the APIs answer: by method and path, JSON or a status.
 let routes
@@ -44,7 +31,20 @@ const fetch = vi.fn(async (url, init = {}) => {
 const account = (kind, email, fields = {}) => saveAccount({ kind, name: 'Me', email, username: email, imap: { host: 'imap.example.com', port: 993 }, smtp: { host: 'smtp.example.com', port: 465 }, ...fields })
 
 beforeEach(() => {
-  mocks.sieve.available.mockReset().mockResolvedValue(null)
+  standIn(oauth, { accessToken: async () => 'token', hasScope: async () => true })
+  standIn(identities, { identities: async (account) => [{ email: account.email }] })
+  standIn(sieve, { available: async () => null, script: async () => null, putActive: async () => {} })
+  standIn(folders, {
+    folders: async () => [
+      { path: 'INBOX', role: 'inbox' },
+      { path: 'Archive', role: 'archive' },
+      { path: 'Trash', role: 'trash' },
+      { path: 'Sent', role: 'sent' },
+      { path: 'Receipts', role: null },
+      { path: 'Work/Projects', role: null },
+    ],
+    folderFor: async (account, role) => ({ archive: 'Archive', trash: 'Trash' })[role],
+  })
   routes = {}
   calls = []
   vi.stubGlobal('fetch', fetch)
@@ -65,7 +65,7 @@ describe('capabilities', () => {
   })
 
   it('uses what the host’s Sieve has', async () => {
-    mocks.sieve.available.mockResolvedValueOnce({ extensions: ['fileinto', 'vacation'] })
+    vi.mocked(sieve.available).mockResolvedValueOnce({ extensions: ['fileinto', 'vacation'] })
     expect(await mailbox.capabilities(account('password', 'me@example.com'))).toEqual({
       autoReply: { where: 'sieve', audiences: ['all', 'organisation'], schedule: false },
       filters: { where: 'sieve', when: ['from', 'to', 'subject', 'attachment'], then: ['folder', 'archive', 'trash'] },
@@ -118,10 +118,10 @@ describe('auto-reply', () => {
   })
 
   it('needs access to Gmail’s settings to change them', async () => {
-    mocks.oauth.hasScope.mockResolvedValueOnce(false)
+    vi.mocked(oauth.hasScope).mockResolvedValueOnce(false)
     const error = await mailbox.setAutoReply(account('google', 'me@gmail.com'), { enabled: false, text: '' }).catch((e) => e)
     expect(error).toMatchObject({ access: 'google' })
-    expect(mocks.oauth.hasScope).toHaveBeenCalledWith(expect.anything(), GMAIL_SETTINGS_SCOPE)
+    expect(oauth.hasScope).toHaveBeenCalledWith(expect.anything(), oauth.GMAIL_SETTINGS_SCOPE)
     expect(calls).toEqual([])
   })
 
@@ -164,11 +164,11 @@ describe('auto-reply', () => {
   })
 
   it('keeps it in the Sieve script, with the addresses it answers', async () => {
-    mocks.sieve.available.mockResolvedValue({ extensions: ['fileinto', 'vacation', 'date', 'relational', 'imap4flags', 'include'] })
+    vi.mocked(sieve.available).mockResolvedValue({ extensions: ['fileinto', 'vacation', 'date', 'relational', 'imap4flags', 'include'] })
     const a = account('password', 'me@example.com')
     await mailbox.setAutoReply(a, { enabled: true, subject: 'Away', text: 'Back "soon".', start: '2026-10-24', end: null, audience: 'organisation' })
-    const build = mocks.sieve.putActive.mock.calls[0][2]
-    expect(mocks.sieve.putActive.mock.calls[0][1]).toBe('dispatch')
+    const build = vi.mocked(sieve.putActive).mock.calls[0][2]
+    expect(vi.mocked(sieve.putActive).mock.calls[0][1]).toBe('dispatch')
     expect(build('roundcube')).toContain(
       'if allof (currentdate :value "ge" "date" "2026-10-24", address :domain :is "from" "example.com") {\n  vacation :days 4 :subject "Away" :addresses ["me@example.com"] "Back \\"soon\\".";\n}',
     )
@@ -289,7 +289,7 @@ describe('filters', () => {
   })
 
   it('adds an Outlook rule after the others, moving to a folder by its ID', async () => {
-    mocks.mail.folders.mockResolvedValueOnce([{ path: 'Work', role: null }])
+    vi.mocked(folders.folders).mockResolvedValueOnce([{ path: 'Work', role: null }])
     routes['GET me/mailFolders/inbox'] = { id: 'in' }
     routes['GET me/mailFolders/archive'] = { id: 'ar' }
     routes['GET me/mailFolders'] = { value: [{ id: 'w', displayName: 'Work', childFolderCount: 0 }] }
@@ -306,7 +306,7 @@ describe('filters', () => {
   })
 
   it('asks for access when Microsoft has none for the mailbox’s settings', async () => {
-    mocks.oauth.accessToken.mockRejectedValueOnce(new Error('AADSTS65001: The user or administrator has not consented.'))
+    vi.mocked(oauth.accessToken).mockRejectedValueOnce(new Error('AADSTS65001: The user or administrator has not consented.'))
     await expect(mailbox.filters(account('microsoft', 'me@company.com'))).rejects.toMatchObject({ access: 'microsoft' })
   })
 
@@ -474,7 +474,7 @@ describe('folders renamed or deleted', () => {
     const folded = [other.id, `${a.id}:Work`, `${a.id}:Receipts`, `${other.id}:Work`, 'feeds:folder:Work']
     updateSettings({ sidebar: { hidden: false, collapsed: folded, folders: { [a.id]: ['Receipts', 'Work', 'Work/Projects'] } } })
     const { rules } = await mailbox.saveFilter(a, { when: { from: 'boss' }, then: { folder: 'Work/Projects' } })
-    mocks.mail.folders.mockResolvedValueOnce([{ path: 'Job/Projects', role: null }])
+    vi.mocked(folders.folders).mockResolvedValueOnce([{ path: 'Job/Projects', role: null }])
     await mailbox.foldersChanged(a, [
       { from: 'Work', to: 'Job' },
       { from: 'Work/Projects', to: 'Job/Projects' },
@@ -496,7 +496,7 @@ describe('folders renamed or deleted', () => {
   it('keep the filters Dispatch runs for a Microsoft shared mailbox', async () => {
     const shared = account('microsoft', 'team@company.com', { via: 'me@company.com' })
     const { rules } = await mailbox.saveFilter(shared, { when: { from: 'boss' }, then: { folder: 'Receipts' } })
-    mocks.mail.folders.mockResolvedValueOnce([{ path: 'Bills', role: null }])
+    vi.mocked(folders.folders).mockResolvedValueOnce([{ path: 'Bills', role: null }])
     await mailbox.foldersChanged(shared, [{ from: 'Receipts', to: 'Bills' }])
     expect(localRules()[shared.id]).toEqual([{ id: rules[0].id, when: { from: 'boss' }, then: { folder: 'Bills' } }])
   })

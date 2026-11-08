@@ -4,20 +4,20 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
-const oauth = vi.hoisted(() => ({ accessToken: vi.fn(async () => 'token'), hasScope: vi.fn(async () => true), GOOGLE_CALENDAR_SCOPES: [], GMAIL_SETTINGS_SCOPE: 'settings' }))
-vi.mock('../accounts/oauth.ts', () => oauth)
+import { standIn } from '../../test/stand-in.ts'
+import { saveAccount } from '../accounts/accounts.ts'
+import { CALENDAR_SCOPE, useGraph } from '../accounts/graph.ts'
+import * as oauth from '../accounts/oauth.ts'
+import { unreachable } from '../net/reach.ts'
+import * as calendars from './calendars.ts'
+import { saveCalendarChoices } from './choices.ts'
+import * as copy from './copy.ts'
+import { fold } from './ical.ts'
+import * as mscal from './mscal.ts'
+import * as reading from './reading.ts'
+import * as writing from './writing.ts'
 
-const { saveAccount } = await import('../accounts/accounts.ts')
-const { saveCalendarChoices } = await import('./choices.ts')
-const calendars = await import('./calendars.ts')
-const copy = await import('./copy.ts')
-const reading = await import('./reading.ts')
-const writing = await import('./writing.ts')
-const mscal = await import('./mscal.ts')
-const { fold } = await import('./ical.ts')
-const { CALENDAR_SCOPE } = await import('../accounts/graph.ts')
-const { unreachable } = await import('../net/reach.ts')
-const { useGraph } = await import('../accounts/graph.ts')
+vi.mock('../accounts/oauth.ts', { spy: true })
 
 // Graph as the tests have it: the calendars, and each one's occurrences in two pages, then a delta link that lists what
 // `changes` says came since it; a link in `gone` is one Graph no longer knows.
@@ -126,7 +126,7 @@ beforeEach(() => {
   failing = null
   stored = {}
   attached = {}
-  oauth.accessToken.mockImplementation(async () => 'token')
+  standIn(oauth, { accessToken: async () => 'token', hasScope: async () => true })
   saveCalendarChoices({ subscriptions: [], names: {}, colors: {}, hidden: [] })
   copy.open(mkdtempSync(join(tmpdir(), 'dispatch-mscal-')))
   saveAccount(account)

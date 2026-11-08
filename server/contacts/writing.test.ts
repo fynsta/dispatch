@@ -3,41 +3,19 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { resetData } from '../../test/platform.ts'
 import { saveAccount } from '../accounts/accounts.ts'
+import { standIn } from '../../test/stand-in.ts'
 import { add, waiting } from './db.ts'
 import { changeGroup, changeLabel, contactGroups, newGroup } from './groups.ts'
+import * as pictures from './pictures.ts'
+import * as saving from './save-contact.ts'
 import { onWrite, reset, resume, settled } from './writing.ts'
 import { standsIn } from '../queue.ts'
 
+vi.mock('./pictures.ts', { spy: true })
+vi.mock('./save-contact.ts', { spy: true })
+
 // The account's labels at Google, which `held` holds the answers of until let go, and refuses with `refuse`.
-const google = vi.hoisted(() => ({ labels: [], held: null, refuse: null, made: 0 }))
-vi.mock('./pictures.ts', async (importOriginal) => ({
-  ...(await importOriginal()),
-  googleGroups: async () => google.labels.map((l) => ({ ...l, members: [...l.members], account: l.account })),
-}))
-vi.mock('./save-contact.ts', async (importOriginal) => ({
-  ...(await importOriginal()),
-  newGoogleGroup: async (account, name) => {
-    await google.held
-    if (google.refuse) throw new Error(google.refuse)
-    const id = `contactGroups/${++google.made}`
-    google.labels.push({ id, name, members: [], account: account.id })
-    return id
-  },
-  changeGoogleLabel: async (account, id, { rename }) => {
-    await google.held
-    if (google.refuse) throw new Error(google.refuse)
-    const at = google.labels.findIndex((l) => l.id === id)
-    if (rename) google.labels[at].name = rename
-    else google.labels.splice(at, 1)
-  },
-  changeGoogleGroup: async (account, id, { add, remove }) => {
-    await google.held
-    const label = google.labels.find((l) => l.id === id)
-    if (!label) throw new Error('Not found.')
-    if (add) label.members.push({ name: add.name, address: add.address })
-    if (remove) label.members = label.members.filter((m) => m.address !== remove)
-  },
-}))
+const google = { labels: [], held: null, refuse: null, made: 0 }
 
 let me
 let told
@@ -50,7 +28,31 @@ beforeEach(() => {
   google.held = null
   google.refuse = null
   google.made = 0
-  me = saveAccount({ kind: 'google', name: '', email: 'me@gmail.com', username: 'me@gmail.com', imap: {}, smtp: {} })
+  standIn(pictures, { googleGroups: async () => google.labels.map((l) => ({ ...l, members: [...l.members], account: l.account })) })
+  standIn(saving, {
+    newGoogleGroup: async (account, name) => {
+      await google.held
+      if (google.refuse) throw new Error(google.refuse)
+      const id = `contactGroups/${++google.made}`
+      google.labels.push({ id, name, members: [], account: account.id })
+      return id
+    },
+    changeGoogleLabel: async (account, id, { rename }) => {
+      await google.held
+      if (google.refuse) throw new Error(google.refuse)
+      const at = google.labels.findIndex((l) => l.id === id)
+      if (rename) google.labels[at].name = rename
+      else google.labels.splice(at, 1)
+    },
+    changeGoogleGroup: async (account, id, { add, remove }) => {
+      await google.held
+      const label = google.labels.find((l) => l.id === id)
+      if (!label) throw new Error('Not found.')
+      if (add) label.members.push({ name: add.name, address: add.address })
+      if (remove) label.members = label.members.filter((m) => m.address !== remove)
+    },
+  })
+  me =saveAccount({ kind: 'google', name: '', email: 'me@gmail.com', username: 'me@gmail.com', imap: {}, smtp: {} })
   told = 0
   notices = []
   onWrite({ changed: () => told++, notice: (text) => notices.push(text) })

@@ -1,11 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { standIn } from '../../test/stand-in.ts'
+import * as oauth from '../accounts/oauth.ts'
 import { PIECE, upload } from './cloudfiles.ts'
 import { UPLOAD_SCOPE } from '../accounts/graph.ts'
 
 // Google grants drive.file to the accounts in `allowed`; Microsoft gives a token for Files.ReadWrite to those in it, and
 // refuses the rest, as before they allow it.
-const oauth = vi.hoisted(() => ({ GOOGLE_UPLOAD_SCOPE: 'https://www.googleapis.com/auth/drive.file', accessToken: vi.fn(), hasScope: vi.fn() }))
-vi.mock('../accounts/oauth.ts', () => oauth)
+vi.mock('../accounts/oauth.ts', { spy: true })
 
 let allowed
 // What Drive and Graph were asked: method, address, and the body as JSON or its length.
@@ -34,13 +35,13 @@ beforeEach(() => {
   allowed = new Set()
   asked = []
   answers = []
-  oauth.hasScope.mockImplementation(async (account, scope) => scope === oauth.GOOGLE_UPLOAD_SCOPE && allowed.has(account.id))
-  oauth.accessToken.mockImplementation(async (account, scope) => {
+  standIn(oauth, { hasScope: async (account, scope) => scope === oauth.GOOGLE_UPLOAD_SCOPE && allowed.has(account.id) })
+  standIn(oauth, { accessToken: async (account, scope) => {
     if (!scope) return `mail-${account.id}`
     expect(scope).toBe(UPLOAD_SCOPE)
     if (!allowed.has(account.id)) throw new Error('AADSTS65001: The user or administrator has not consented to use the application.')
     return `files-${account.id}`
-  })
+  } })
   vi.stubGlobal('fetch', fetch)
 })
 

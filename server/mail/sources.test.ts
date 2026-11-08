@@ -6,7 +6,9 @@ import { join } from 'node:path'
 import { simpleParser } from 'mailparser'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { resetData } from '../../test/platform.ts'
-import { FakeHost } from '../../test/fake-imap.ts'
+import * as imapflow from 'imapflow'
+import { FakeHost, ImapFlow } from '../../test/fake-imap.ts'
+import { standIn } from '../../test/stand-in.ts'
 import { saveAccount } from '../accounts/accounts.ts'
 import { setSecret } from '../secrets.ts'
 import { updateSettings } from '../settings.ts'
@@ -21,12 +23,13 @@ import * as sync from './sync.ts'
 import * as connections from './connections.ts'
 import * as mailMessages from './messages.ts'
 
-vi.mock('imapflow', () => import('../../test/fake-imap.ts'))
+vi.mock('imapflow', { spy: true })
 
 let host
 let account
 
 beforeEach(() => {
+  standIn(imapflow, { ImapFlow: function (...args) { return new ImapFlow(...args) } })
   resetData()
   cache.open(mkdtempSync(join(tmpdir(), 'dispatch-sources-')))
   host = new FakeHost('imap.example.com')

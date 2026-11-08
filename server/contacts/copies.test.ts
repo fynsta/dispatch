@@ -1,15 +1,16 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { resetData } from '../../test/platform.ts'
+import { standIn } from '../../test/stand-in.ts'
 import { saveAccount } from '../accounts/accounts.ts'
+import * as oauth from '../accounts/oauth.ts'
 import { noDetails } from './details.ts'
 import { copyPlaces, keepApart, keepCopy } from './copies.ts'
 import { contactLinks } from './links.ts'
+import * as pictures from './pictures.ts'
 import { onWrite, reset, settled, waitingOf } from './writing.ts'
 
-const oauth = vi.hoisted(() => ({ GOOGLE_CONTACTS_WRITE_SCOPE: 'https://www.googleapis.com/auth/contacts', accessToken: vi.fn(async () => 'token'), hasScope: vi.fn() }))
-vi.mock('../accounts/oauth.ts', () => oauth)
-const pictures = vi.hoisted(() => ({ savedRecords: vi.fn(), savedContacts: vi.fn(), forget: vi.fn(), labelDeleted: vi.fn(), recordAt: vi.fn() }))
-vi.mock('./pictures.ts', () => pictures)
+vi.mock('../accounts/oauth.ts', { spy: true })
+vi.mock('./pictures.ts', { spy: true })
 
 // What Google's People API and Graph were sent; Graph answers a new contact with its id.
 let requests: { method: string; host: string; path: string; body?: any }[]
@@ -33,12 +34,15 @@ beforeEach(() => {
   google = add('google', 'me@gmail.com')
   outlook = add('microsoft', 'me@northwind.test')
   imap = add('password', 'me@posteo.example')
-  oauth.hasScope.mockResolvedValue(true)
+  standIn(oauth, { accessToken: async () => 'token', hasScope: async () => true })
+  standIn(pictures, { forget: () => {}, labelDeleted: () => {} })
   const place = { account: google.id, contact: 'people/c1' }
   const anna = { id: `${google.id} people/c1`, place, name: 'Anna Weber', addresses, labels: { 'anna@posteo.example': 'Privat' }, organization: 'Acme', title: 'Lead', photo: false, details }
-  pictures.savedRecords.mockResolvedValue([anna])
-  pictures.savedContacts.mockResolvedValue(new Map(addresses.map((a) => [a, { saved: true, place, name: 'Anna Weber' }])))
-  pictures.recordAt.mockResolvedValue(anna)
+  standIn(pictures, {
+    savedRecords: async () => [anna],
+    savedContacts: async () => new Map(addresses.map((a) => [a, { saved: true, place, name: 'Anna Weber' }])),
+    recordAt: async () => anna,
+  })
   vi.stubGlobal('fetch', fetch)
   onWrite({ changed: () => {}, notice: () => {} })
 })
@@ -76,7 +80,7 @@ describe('a copy of a contact in another account their mail comes to', () => {
 
   it('asks the account for the permission where it lacks it', async () => {
     const work = add('google', 'me@work.example')
-    oauth.hasScope.mockResolvedValue(false)
+    vi.mocked(oauth.hasScope).mockResolvedValue(false)
     await expect(keepCopy('anna@acme.example', work.id)).rejects.toMatchObject({ access: 'google', accountId: work.id })
     expect(waitingOf('copy')).toEqual([])
   })

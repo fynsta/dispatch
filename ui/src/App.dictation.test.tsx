@@ -1,18 +1,23 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { account, day, FakeServer, mail } from '../../test/fake-backend'
+import { standIn } from '../../test/stand-in'
 import { App } from './App'
+import * as voiceLayer from './voice/voice'
 import type { VoiceState } from '../../server/api/voice.js'
 
 // No microphone: the audio layer says what dictation started with.
-const started = vi.hoisted(() => [] as { language: string; names: string[] }[])
-vi.mock('./voice/voice', async (original) => ({
-  ...(await original<typeof import('./voice/voice')>()),
-  listen: vi.fn(async ({ language, names }: { language: 'en' | 'de'; names: string[] }) => {
-    started.push({ language, names })
-    return { engine: 'apple', language, stop() {}, drop() {}, done: new Promise(() => {}) }
+const started: { language: string; names: string[] }[] = []
+vi.mock('./voice/voice', { spy: true })
+
+beforeEach(() =>
+  standIn(voiceLayer, {
+    listen: async ({ language, names }: { language: 'en' | 'de'; names: string[] }) => {
+      started.push({ language, names })
+      return { engine: 'apple', language, stop() {}, drop() {}, done: new Promise(() => {}) }
+    },
   }),
-}))
+)
 
 const me = account('a1', 'me@example.com', 'Me')
 const anna = { name: 'Anna Schmidt', address: 'anna@example.com' }

@@ -1,19 +1,19 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import * as dns from 'node:dns/promises'
 import { resetData } from '../../test/platform.ts'
+import { standIn } from '../../test/stand-in.ts'
 import * as booking from './booking.ts'
 import { linkPage } from './bookpage.ts'
 import { setLanguage } from '../text/words.ts'
 
 // What DNS answers in `takesMail`'s tests, by type and domain: records, or an error's code.
-const zone = vi.hoisted(() => ({ answers: {} }))
-vi.mock('node:dns/promises', () => {
-  const ask = (type) => async (domain) => {
-    const a = zone.answers[`${type} ${domain}`] ?? 'ENODATA'
-    if (typeof a === 'string') throw Object.assign(new Error(a), { code: a })
-    return a
-  }
-  return { Resolver: class { resolveMx = ask('mx'); resolve4 = ask('a'); resolve6 = ask('aaaa') } }
-})
+const zone = { answers: {} }
+vi.mock('node:dns/promises', { spy: true })
+const ask = (type) => async (domain) => {
+  const a = zone.answers[`${type} ${domain}`] ?? 'ENODATA'
+  if (typeof a === 'string') throw Object.assign(new Error(a), { code: a })
+  return a
+}
 
 // Wednesday 21 October 2026, 10:00 in Zurich.
 const NOW = Date.parse('2026-10-21T08:00:00Z')
@@ -37,6 +37,7 @@ let made
 let events
 let deps
 beforeEach(() => {
+  standIn(dns, { Resolver: class { resolveMx = ask('mx'); resolve4 = ask('a'); resolve6 = ask('aaaa') } })
   resetData()
   booking.resetLimits()
   made = []

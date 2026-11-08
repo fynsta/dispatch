@@ -1,17 +1,15 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { standIn } from '../../test/stand-in.ts'
+import * as settings from '../settings.ts'
+import * as answers from './answers.ts'
+import * as calendars from './calendars.ts'
+import { timesFor } from './proposals.ts'
 
 let busy = []
 let booking = undefined
-vi.mock('./calendars.ts', () => ({
-  between: () => busy,
-  event: () => null,
-  inCalendar: () => null,
-  msOf: (at) => (at.length === 10 ? new Date(`${at}T00:00:00`).getTime() : Date.parse(at)),
-}))
-vi.mock('../settings.ts', () => ({ settings: () => ({ booking }) }))
-vi.mock('./answers.ts', () => ({ answers: () => ({}) }))
-
-const { timesFor } = await import('./proposals.ts')
+vi.mock('./calendars.ts', { spy: true })
+vi.mock('../settings.ts', { spy: true })
+vi.mock('./answers.ts', { spy: true })
 
 const iso = (local) => new Date(local).toISOString()
 const taken = (start, end, fields = {}) => ({ uid: 'other', start: iso(start), end: iso(end), busy: true, allDay: false, answer: null, ...fields })
@@ -21,6 +19,9 @@ const now = new Date('2026-11-01T12:00:00').getTime()
 
 describe('timesFor', () => {
   beforeEach(() => {
+    standIn(calendars, { between: () => busy })
+    standIn(settings, { settings: () => ({ booking }) })
+    standIn(answers, { answers: () => ({}) })
     busy = []
     booking = undefined
   })

@@ -9,7 +9,9 @@ import { join } from 'node:path'
 import { fake } from './test/main-mocks.ts'
 
 // The command is linked into the folders of the user's own, which no test may touch.
-vi.mock('./desktop/cli.ts', async (original) => ({ ...(await original<typeof import('./desktop/cli.ts')>()), installCli: vi.fn() }))
+vi.mock('./desktop/cli.ts', { spy: true })
+// Installing the command line tool writes onto this Mac's PATH; each test says what it would do.
+beforeEach(() => vi.mocked(installCli).mockReturnValue(undefined))
 
 describe('starting', () => {
   it('starts the server on any free port and opens a window on it', async () => {

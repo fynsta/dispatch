@@ -1,11 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { resetData } from '../../test/platform.ts'
+import { standIn } from '../../test/stand-in.ts'
 import { listAccounts, saveAccount } from '../accounts/accounts.ts'
+import * as oauth from '../accounts/oauth.ts'
 import { forgetGroupAddresses, groupAddresses, groupMembers, learntGroups, membersAllowed } from './groups.ts'
 
 // Whether each Microsoft account may read whom it writes to (People.Read), and what Graph's /me/people has.
-const oauth = vi.hoisted(() => ({ mayUse: vi.fn(), accessToken: vi.fn(async (account) => `token-${account.email}`) }))
-vi.mock('../accounts/oauth.ts', async (importOriginal) => ({ ...(await importOriginal()), ...oauth }))
+vi.mock('../accounts/oauth.ts', { spy: true })
 // And Graph's groups by address, and who is in each, a page of two at a time.
 let people
 let directory
@@ -33,7 +34,7 @@ const group = (name, address, subclass) => ({ displayName: name, scoredEmailAddr
 beforeEach(() => {
   people = {}
   directory = []
-  oauth.mayUse.mockResolvedValue(true)
+  standIn(oauth, { mayUse: async () => true, accessToken: async (account) => `token-${account.email}` })
   vi.stubGlobal('fetch', fetch)
   forgetGroupAddresses()
 })
@@ -61,7 +62,7 @@ describe('groupAddresses', () => {
   it('asks no account that hasn’t allowed it, and no shared mailbox', async () => {
     const me = microsoft('me@work.org')
     microsoft('info@work.org', { via: me.id })
-    oauth.mayUse.mockResolvedValue(false)
+    vi.mocked(oauth.mayUse).mockResolvedValue(false)
     expect(await groupAddresses()).toEqual([])
     expect(fetch).not.toHaveBeenCalled()
     expect(oauth.mayUse).toHaveBeenCalledTimes(1)
@@ -137,7 +138,7 @@ describe('who is in a Microsoft group', () => {
   })
 
   it('is unknown until the account may read it, which says which account to ask', async () => {
-    oauth.mayUse.mockImplementation(async (account, scopes) => scopes.includes('https://graph.microsoft.com/People.Read'))
+    vi.mocked(oauth.mayUse).mockImplementation(async (account, scopes) => scopes.includes('https://graph.microsoft.com/People.Read'))
     expect(await groupMembers('team@work.org')).toBeNull()
     expect(await membersAllowed('team@work.org')).toEqual({ account: listAccounts()[0].id, allowed: false })
     expect(await membersAllowed('nobody@work.org')).toBeNull()

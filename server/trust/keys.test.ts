@@ -1,6 +1,8 @@
 import * as openpgp from 'openpgp'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { resetData } from '../../test/platform.ts'
+import { standIn } from '../../test/stand-in.ts'
+import * as publicOnly from '../net/public-only.ts'
 import { peopleKeys } from './keys.ts'
 import { authority } from '../../test/smime.ts'
 import { certificateFor, directoryUrls, encryptionTo, keysOf, learn, learnGossip, learnKey, learnKeyFiles, lookUpKeys } from './keys.ts'
@@ -8,9 +10,10 @@ import { generate } from './pgp.ts'
 import { readIdentity } from './smime.ts'
 
 // The names of the tests' addresses (example.test) lead nowhere in DNS, so the tests answer them from a stand-in for fetch; an address by number is still judged as it is.
-vi.mock('../net/public-only.ts', async (original) => {
-  const { pointsInside } = await original()
-  return { fetchPublic: async (url, init) => (pointsInside(url) ? Promise.reject(Object.assign(new Error(), { code: 'PRIVATE' })) : fetch(url, init)) }
+vi.mock('../net/public-only.ts', { spy: true })
+
+beforeEach(() => {
+  standIn(publicOnly, { fetchPublic: async (url, init) => (publicOnly.pointsInside(url) ? Promise.reject(Object.assign(new Error(), { code: 'PRIVATE' })) : fetch(url, init)) })
 })
 
 const ca = authority()

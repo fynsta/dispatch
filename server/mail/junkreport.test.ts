@@ -1,9 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { standIn } from '../../test/stand-in.ts'
+import * as oauth from '../accounts/oauth.ts'
+import * as folders from './folders.ts'
+import { forget, reportMoved } from './junkreport.ts'
 
-const { accessToken, folderFor } = vi.hoisted(() => ({ accessToken: vi.fn(), folderFor: vi.fn() }))
-vi.mock('../accounts/oauth.ts', async (original) => ({ ...(await original()), accessToken }))
-vi.mock('./folders.ts', async (original) => ({ ...(await original()), folderFor }))
-const { forget, reportMoved } = await import('./junkreport.ts')
+vi.mock('../accounts/oauth.ts', { spy: true })
+vi.mock('./folders.ts', { spy: true })
+
+const { accessToken } = oauth
+const { folderFor } = folders
 
 const account = { id: 'm', kind: 'microsoft', email: 'me@work.example' }
 const AADSTS = 'AADSTS65001: The user or administrator has not consented to use the application.'
@@ -31,8 +36,8 @@ function graphHas(messages) {
 beforeEach(() => {
   vi.clearAllMocks()
   forget(account.id)
-  accessToken.mockResolvedValue('token')
-  folderFor.mockImplementation(async (a, role) => ({ spam: 'Junk', trash: 'Deleted Items' })[role])
+  standIn(oauth, { accessToken: async () => 'token' })
+  standIn(folders, { folderFor: async (a, role) => ({ spam: 'Junk', trash: 'Deleted Items' })[role] })
 })
 
 describe('a move into Junk or out of it, reported to Microsoft', () => {

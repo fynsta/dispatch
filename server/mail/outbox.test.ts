@@ -3,50 +3,31 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { resetData, userData } from '../../test/platform.ts'
+import { standIn } from '../../test/stand-in.ts'
 import { jobs } from './schedule.ts'
 import { removeAccount, saveAccount } from '../accounts/accounts.ts'
 import * as cache from './cache.ts'
 import { database } from './cacheDb.ts'
+import * as changes from './changes.ts'
+import * as connections from './connections.ts'
+import * as drafts from './drafts.ts'
+import * as finding from './finding.ts'
+import * as folders from './folders.ts'
+import * as imap from './imap.ts'
+import * as junkReport from './junkreport.ts'
+import * as mailbox from './mailbox.ts'
+import * as messages from './messages.ts'
 
-const { mail, mailbox } = vi.hoisted(() => ({
-  mail: {
-    setFlag: vi.fn(),
-    move: vi.fn(),
-    restore: vi.fn(),
-    discardDraft: vi.fn(),
-    label: vi.fn(),
-    folderFor: vi.fn(),
-    isShared: vi.fn(async () => false),
-    // As mail.ts's own does for the user's own folders: by the folder of that role, or for Done, All Mail.
-    destinationFor: vi.fn(async (account, path, role) => (await mail.folderFor(account, role)) ?? (role === 'archive' ? await mail.folderFor(account, 'all') : undefined)),
-    reconnect: vi.fn(),
-    uidFor: vi.fn(),
-    folderTree: vi.fn(),
-    makeFolder: vi.fn(),
-    renameFolder: vi.fn(),
-    deleteFolder: vi.fn(),
-    makeFolderOnServer: vi.fn(),
-    renameFolderOnServer: vi.fn(),
-    folders: vi.fn(),
-    deleteFoldersOnServer: vi.fn(),
-    connection: vi.fn(),
-    original: vi.fn(),
-    emptyFolder: vi.fn(),
-    inList: vi.fn(async () => []),
-  },
-  mailbox: { setFolderColor: vi.fn() },
-}))
 // What says where folders go, and keeps their list, is the modules' own; what asks the server is not.
-vi.mock('./folders.ts', async (original) => ({ ...(await original()), ...mail }))
-vi.mock('./changes.ts', async (original) => ({ ...(await original()), ...mail }))
-vi.mock('./drafts.ts', async (original) => ({ ...(await original()), ...mail }))
-vi.mock('./finding.ts', async (original) => ({ ...(await original()), ...mail }))
-vi.mock('./messages.ts', async (original) => ({ ...(await original()), ...mail }))
-vi.mock('./connections.ts', async (original) => ({ ...(await original()), ...mail }))
-vi.mock('./imap.ts', async (original) => ({ ...(await original()), ...mail }))
-vi.mock('./mailbox.ts', async (original) => ({ ...(await original()), ...mailbox }))
-const junkReport = vi.hoisted(() => ({ reportMoved: vi.fn() }))
-vi.mock('./junkreport.ts', () => junkReport)
+vi.mock('./folders.ts', { spy: true })
+vi.mock('./changes.ts', { spy: true })
+vi.mock('./drafts.ts', { spy: true })
+vi.mock('./finding.ts', { spy: true })
+vi.mock('./messages.ts', { spy: true })
+vi.mock('./connections.ts', { spy: true })
+vi.mock('./imap.ts', { spy: true })
+vi.mock('./mailbox.ts', { spy: true })
+vi.mock('./junkreport.ts', { spy: true })
 import * as mute from './mute.ts'
 import * as outbox from './outbox.ts'
 import * as reach from '../net/reach.ts'
@@ -83,7 +64,7 @@ const moved = (was, uid) => ({ accountId: account.id, from: 'Archive', to: 'INBO
 
 /** Takes the account offline: the first thing done to its mail, marking “Lunch on Friday” read, finds its server gone. */
 async function goOffline() {
-  mail.reconnect.mockRejectedValueOnce(offline())
+  vi.mocked(connections.reconnect).mockRejectedValueOnce(offline())
   await outbox.flag(account, 'INBOX', [1], '\\Seen', true)
   await outbox.flush(account.id).catch(() => {})
 }
@@ -100,8 +81,29 @@ beforeEach(() => {
   cache.open(copy)
   account = saveAccount({ kind: 'password', name: 'Me', email: 'me@example.com', username: '', imap: {}, smtp: {} })
   cache.put(account.id, 'INBOX', [record(1, 'Lunch on Friday'), record(2, 'Invoice')])
-  mail.folderFor.mockImplementation(async (a, role) => ({ archive: 'Archive', trash: 'Trash', all: null })[role])
-  mail.reconnect.mockRejectedValue(offline())
+  const roles = { archive: 'Archive', trash: 'Trash', all: null }
+  standIn(folders, {
+    folderFor: async (a, role) => roles[role],
+    isShared: async () => false,
+    // As mail.ts's own does for the user's own folders: by the folder of that role, or for Done, All Mail.
+    destinationFor: async (account, path, role) => (await folders.folderFor(account, role)) ?? (role === 'archive' ? await folders.folderFor(account, 'all') : undefined),
+    folderTree: async () => undefined,
+    makeFolder: async () => undefined,
+    renameFolder: async () => undefined,
+    deleteFolder: async () => undefined,
+    makeFolderOnServer: async () => undefined,
+    renameFolderOnServer: async () => undefined,
+    folders: async () => undefined,
+    deleteFoldersOnServer: async () => undefined,
+  })
+  standIn(changes, { setFlag: async () => undefined, move: async () => undefined, restore: async () => undefined, label: async () => undefined, uidFor: async () => undefined, emptyFolder: async () => undefined })
+  standIn(drafts, { discardDraft: async () => undefined })
+  standIn(messages, { original: async () => undefined })
+  standIn(finding, { inList: async () => [] })
+  standIn(imap, { connection: async () => undefined })
+  standIn(mailbox, { setFolderColor: async () => undefined })
+  standIn(junkReport, { reportMoved: async () => undefined })
+  standIn(connections, { reconnect: async () => { throw offline() } })
   events = []
   outbox.start((event) => events.push(event))
 })
@@ -148,12 +150,12 @@ describe('what waits, kept with the copy', () => {
 })
 
 describe('while the server answers', () => {
-  beforeEach(() => mail.reconnect.mockResolvedValue())
+  beforeEach(() => vi.mocked(connections.reconnect).mockResolvedValue())
 
   it('answers with the copy changed and every window told, and has the server do it behind, saying nothing', async () => {
     let finish
-    mail.setFlag.mockReturnValue(new Promise((resolve) => (finish = resolve)))
-    mail.move.mockResolvedValue(moved(2, 20))
+    vi.mocked(changes.setFlag).mockReturnValue(new Promise((resolve) => (finish = resolve)))
+    vi.mocked(changes.move).mockResolvedValue(moved(2, 20))
     await outbox.flag(account, 'INBOX', [1], '\\Seen', true)
     const undo = await outbox.move(account, 'INBOX', [{ uid: 2, messageId: '<m2@example.com>' }], { role: 'archive' })
     // The server has neither yet.
@@ -165,17 +167,17 @@ describe('while the server answers', () => {
     ])
     finish()
     await done()
-    expect(mail.setFlag).toHaveBeenCalledWith(account, 'INBOX', [1], '\\Seen', true)
-    expect(mail.move).toHaveBeenCalledWith(account, 'INBOX', [{ uid: 2, messageId: '<m2@example.com>' }], { path: 'Archive' })
+    expect(changes.setFlag).toHaveBeenCalledWith(account, 'INBOX', [1], '\\Seen', true)
+    expect(changes.move).toHaveBeenCalledWith(account, 'INBOX', [{ uid: 2, messageId: '<m2@example.com>' }], { path: 'Archive' })
     expect(inFolder('Archive').map((m) => m.uid)).toEqual([20])
     expect(outbox.list()).toEqual({ offline: [], waiting: [] })
     expect(notices()).toEqual([])
   })
 
   it('has a move into Junk, and its undoing, reported once the server did each', async () => {
-    mail.folderFor.mockImplementation(async (a, role) => ({ spam: 'Junk', trash: 'Trash' })[role])
-    mail.move.mockResolvedValue({ accountId: account.id, from: 'Junk', to: 'INBOX', messages: [{ was: 2, uid: 20, messageId: '<m2@example.com>' }] })
-    mail.restore.mockResolvedValue([{ was: 2, uid: 30 }])
+    standIn(folders, { folderFor: async (a, role) => ({ spam: 'Junk', trash: 'Trash' })[role] })
+    vi.mocked(changes.move).mockResolvedValue({ accountId: account.id, from: 'Junk', to: 'INBOX', messages: [{ was: 2, uid: 20, messageId: '<m2@example.com>' }] })
+    vi.mocked(changes.restore).mockResolvedValue([{ was: 2, uid: 30 }])
     const undo = await outbox.move(account, 'INBOX', [{ uid: 2, messageId: '<m2@example.com>' }], { role: 'spam' })
     await done()
     expect(junkReport.reportMoved).toHaveBeenCalledWith(account, 'INBOX', 'Junk', ['<m2@example.com>'])
@@ -186,22 +188,22 @@ describe('while the server answers', () => {
 
   it('undoes a move the server is doing once it is done, by the UIDs it gave', async () => {
     let finish
-    mail.move.mockReturnValue(new Promise((resolve) => (finish = resolve)))
-    mail.restore.mockResolvedValue([{ was: 2, uid: 30 }])
+    vi.mocked(changes.move).mockReturnValue(new Promise((resolve) => (finish = resolve)))
+    vi.mocked(changes.restore).mockResolvedValue([{ was: 2, uid: 30 }])
     const undo = await outbox.move(account, 'INBOX', [{ uid: 2, messageId: '<m2@example.com>' }], { role: 'archive' })
-    await vi.waitFor(() => expect(mail.move).toHaveBeenCalled())
+    await vi.waitFor(() => expect(changes.move).toHaveBeenCalled())
     const back = outbox.restore(account, undo)
     finish(moved(2, 20))
     expect(await back).toEqual([{ was: 2, uid: expect.any(Number) }])
     await done()
-    expect(mail.restore).toHaveBeenCalledWith(account, { from: 'Archive', to: 'INBOX', messages: [{ was: 2, uid: 20, messageId: '<m2@example.com>' }] })
+    expect(changes.restore).toHaveBeenCalledWith(account, { from: 'Archive', to: 'INBOX', messages: [{ was: 2, uid: 20, messageId: '<m2@example.com>' }] })
     expect(inFolder('INBOX').map((m) => m.uid).sort()).toEqual([1, 30])
   })
 
   it('is done with a move the server did, though finding where the message went after fails', async () => {
     // A host without UIDPLUS says no new UIDs; the connection drops as the message is looked for.
-    mail.move.mockResolvedValue(moved(2, undefined))
-    mail.uidFor.mockRejectedValueOnce(offline())
+    vi.mocked(changes.move).mockResolvedValue(moved(2, undefined))
+    vi.mocked(changes.uidFor).mockRejectedValueOnce(offline())
     await outbox.move(account, 'INBOX', [{ uid: 2, messageId: '<m2@example.com>' }], { role: 'archive' })
     await done()
     expect(outbox.list()).toEqual({ offline: [], waiting: [] })
@@ -209,28 +211,28 @@ describe('while the server answers', () => {
     // Its next sync brings it to Archive.
     expect(inFolder('Archive')).toEqual([])
     await done()
-    expect(mail.move).toHaveBeenCalledTimes(1)
+    expect(changes.move).toHaveBeenCalledTimes(1)
   })
 
   it('marks a message answered in every folder the copy has it in, and is not stopped by one the server refuses', async () => {
     cache.put(account.id, 'Archive', [record(7, 'Lunch on Friday', { messageId: '<m1@example.com>' })])
-    mail.setFlag.mockRejectedValueOnce(new Error('NO [READ-ONLY]'))
+    vi.mocked(changes.setFlag).mockRejectedValueOnce(new Error('NO [READ-ONLY]'))
     await outbox.markOriginal(account, '<m1@example.com>')
     await done()
-    expect(mail.setFlag.mock.calls.map((c) => c.slice(1)).sort()).toEqual([
+    expect(vi.mocked(changes.setFlag).mock.calls.map((c) => c.slice(1)).sort()).toEqual([
       ['Archive', [7], '\\Answered', true],
       ['INBOX', [1], '\\Answered', true],
     ])
     await outbox.markOriginal(account, '<nowhere@example.com>')
     await done()
-    expect(mail.setFlag).toHaveBeenCalledTimes(2)
+    expect(changes.setFlag).toHaveBeenCalledTimes(2)
     await outbox.markOriginal(account, '<m2@example.com>', '$Forwarded')
     await done()
-    expect(mail.setFlag).toHaveBeenLastCalledWith(account, 'INBOX', [2], '$Forwarded', true)
+    expect(changes.setFlag).toHaveBeenLastCalledWith(account, 'INBOX', [2], '$Forwarded', true)
   })
 
   it('puts back what the server refuses, syncs the folder again and says so, once', async () => {
-    mail.setFlag.mockRejectedValueOnce(new Error('NO [READ-ONLY]'))
+    vi.mocked(changes.setFlag).mockRejectedValueOnce(new Error('NO [READ-ONLY]'))
     await outbox.flag(account, 'INBOX', [1], '\\Seen', true)
     expect(inFolder('INBOX').find((m) => m.uid === 1).seen).toBe(true)
     await done()
@@ -244,32 +246,32 @@ describe('while the server answers', () => {
   it('clears Trash in the copy at once, and at the server after what waits before it', async () => {
     cache.put(account.id, 'Trash', [record(8, 'Old'), record(9, 'Older')])
     let answer
-    mail.setFlag.mockReturnValue(new Promise((resolve) => (answer = resolve)))
+    vi.mocked(changes.setFlag).mockReturnValue(new Promise((resolve) => (answer = resolve)))
     await outbox.flag(account, 'Trash', [8], '\\Seen', true)
     expect(outbox.empty(account, 'Trash')).toBe(2)
     expect(inFolder('Trash')).toEqual([])
-    expect(mail.emptyFolder).not.toHaveBeenCalled()
+    expect(changes.emptyFolder).not.toHaveBeenCalled()
     answer()
     await done()
-    expect(mail.emptyFolder).toHaveBeenCalledWith(account, 'Trash')
-    expect(mail.setFlag.mock.invocationCallOrder[0]).toBeLessThan(mail.emptyFolder.mock.invocationCallOrder[0])
+    expect(changes.emptyFolder).toHaveBeenCalledWith(account, 'Trash')
+    expect(vi.mocked(changes.setFlag).mock.invocationCallOrder[0]).toBeLessThan(vi.mocked(changes.emptyFolder).mock.invocationCallOrder[0])
   })
 
   it('reads a draft the copy kept not as it came at the server just before it goes, for Undo', async () => {
     cache.put(account.id, 'Drafts', [record(4, 'Unfinished', { draft: true })])
     const heard = vi.fn()
     const stop = outbox.onDiscarded(heard)
-    mail.original.mockResolvedValue(Buffer.from('Subject: Unfinished\r\n\r\n'))
+    vi.mocked(messages.original).mockResolvedValue(Buffer.from('Subject: Unfinished\r\n\r\n'))
     const id = await outbox.discard(account, { folder: 'Drafts', uid: 4 }, { read: true })
     expect(inFolder('Drafts')).toEqual([])
     await done()
     expect(heard).toHaveBeenCalledWith(id, Buffer.from('Subject: Unfinished\r\n\r\n'))
-    expect(mail.original.mock.invocationCallOrder[0]).toBeLessThan(mail.discardDraft.mock.invocationCallOrder[0])
+    expect(vi.mocked(messages.original).mock.invocationCallOrder[0]).toBeLessThan(vi.mocked(drafts.discardDraft).mock.invocationCallOrder[0])
     stop()
   })
 
   it('shows a Gmail label’s color while it waits, and drops it when Gmail refuses it', async () => {
-    mailbox.setFolderColor.mockRejectedValueOnce(new Error('Label not found'))
+    vi.mocked(mailbox.setFolderColor).mockRejectedValueOnce(new Error('Label not found'))
     outbox.color(account, 'Work', '#fb4c2f')
     expect(outbox.colors(account.id)).toEqual({ Work: '#fb4c2f' })
     expect(events).toContainEqual({ type: 'folders', accountId: account.id })
@@ -279,13 +281,13 @@ describe('while the server answers', () => {
   })
 
   it('says the account can’t be reached once it finds it so, and does it once it is back', async () => {
-    mail.reconnect.mockRejectedValueOnce(offline())
+    vi.mocked(connections.reconnect).mockRejectedValueOnce(offline())
     await outbox.flag(account, 'INBOX', [1], '\\Seen', true)
     await done().catch(() => {})
     expect(reach.isDown(account.id)).toBe(true)
     expect(notices()).toEqual(['me@example.com can’t be reached. Dispatch does what you do once it can.'])
     await done()
-    expect(mail.setFlag).toHaveBeenCalledWith(account, 'INBOX', [1], '\\Seen', true)
+    expect(changes.setFlag).toHaveBeenCalledWith(account, 'INBOX', [1], '\\Seen', true)
     expect(notices().at(-1)).toBe('me@example.com is back. What you did offline is done.')
   })
 })
@@ -303,7 +305,7 @@ describe('while it cannot be reached', () => {
       ],
     })
     // Offline, the server is not asked until it answers.
-    expect(mail.setFlag).not.toHaveBeenCalled()
+    expect(changes.setFlag).not.toHaveBeenCalled()
     expect(notices()).toEqual(['me@example.com can’t be reached. Dispatch does what you do once it can.'])
   })
 
@@ -325,7 +327,7 @@ describe('while it cannot be reached', () => {
     expect(inFolder('INBOX').map((m) => m.uid).sort()).toEqual([1, 2])
     expect(inFolder('Archive')).toEqual([])
     expect(outbox.list().waiting.map((w) => w.what)).toEqual(['Mark “Lunch on Friday” read'])
-    expect(mail.restore).not.toHaveBeenCalled()
+    expect(changes.restore).not.toHaveBeenCalled()
   })
 
   it('marks Gmail mail done from a label by taking the inbox’s copy out, leaving the label’s', async () => {
@@ -333,7 +335,7 @@ describe('while it cannot be reached', () => {
     cache.put(gmail.id, 'INBOX', [record(1, 'Lunch on Friday')])
     cache.put(gmail.id, 'Work', [record(9, 'Lunch on Friday', { messageId: '<m1@example.com>' })])
     cache.put(gmail.id, 'All Mail', [record(500, 'Lunch on Friday', { messageId: '<m1@example.com>' })])
-    mail.folderFor.mockImplementation(async (a, role) => (role === 'all' ? 'All Mail' : null))
+    standIn(folders, { folderFor: async (a, role) => (role === 'all' ? 'All Mail' : null) })
     const undo = await outbox.move(gmail, 'Work', [{ uid: 9, messageId: '<m1@example.com>' }], { role: 'archive' })
     const inGmail = (path) => cachePages.page(gmail.id, path, 0, 50).map((m) => m.uid)
     expect([inGmail('INBOX'), inGmail('Work'), inGmail('All Mail')]).toEqual([[], [9], [500]])
@@ -347,7 +349,7 @@ describe('while it cannot be reached', () => {
 
   it('uses the UID a folder’s copy has for the message already, as Gmail’s All Mail has the inbox', async () => {
     cache.put(account.id, 'All Mail', [record(500, 'Lunch on Friday', { messageId: '<m1@example.com>' })])
-    mail.folderFor.mockImplementation(async (a, role) => (role === 'all' ? 'All Mail' : null))
+    standIn(folders, { folderFor: async (a, role) => (role === 'all' ? 'All Mail' : null) })
     await goOffline()
     const undo = await outbox.move(account, 'INBOX', [{ uid: 1, messageId: '<m1@example.com>' }], { role: 'archive' })
     expect(inFolder('All Mail').map((m) => m.uid)).toEqual([500])
@@ -442,7 +444,7 @@ describe('while it cannot be reached', () => {
 
   it('takes a snooze with it when its move is called off, so that nothing wakes that was never snoozed', async () => {
     schedule.start(() => {})
-    mail.folderFor.mockImplementation(async (a, role) => ({ archive: 'Archive', snoozed: 'Snoozed' })[role])
+    standIn(folders, { folderFor: async (a, role) => ({ archive: 'Archive', snoozed: 'Snoozed' })[role] })
     await goOffline()
     const thread = { items: [{ accountId: account.id, folder: 'INBOX', uid: 2, messageId: '<m2@example.com>' }], ids: ['<m2@example.com>'], threadId: null }
     const [undo] = await schedule.snooze([thread], new Date(Date.now() + 3600_000).toISOString())
@@ -463,8 +465,8 @@ describe('while it cannot be reached', () => {
     // A Done the server refuses is not a mute either.
     outbox.list().waiting.forEach((a) => outbox.cancel(a.id))
     reach.reset()
-    mail.reconnect.mockResolvedValue()
-    mail.move.mockRejectedValueOnce(new Error('NO [CANNOT] Not allowed'))
+    vi.mocked(connections.reconnect).mockResolvedValue()
+    vi.mocked(changes.move).mockRejectedValueOnce(new Error('NO [CANNOT] Not allowed'))
     await mute.mute([thread])
     await done()
     expect(mute.list()).toEqual([])
@@ -477,7 +479,7 @@ describe('while it cannot be reached', () => {
     cache.saveFolder(account.id, 'INBOX', { uidvalidity: '1', complete: true })
     const thread = { items: [{ accountId: account.id, folder: 'INBOX', uid: 3, messageId: '<m3@example.com>' }], ids: ['<m3@example.com>'], threadId: null }
     const undo = await mute.mute([thread], { accountId: account.id, id: 'news.example.com', name: 'News' })
-    expect(mail.inList).not.toHaveBeenCalled()
+    expect(finding.inList).not.toHaveBeenCalled()
     expect(undo).toHaveLength(2)
     expect(inFolder('INBOX').map((m) => m.subject)).not.toContain('Digest 2')
   })
@@ -489,12 +491,12 @@ describe('once the server answers again', () => {
     const undo = await outbox.move(account, 'INBOX', [{ uid: 1, messageId: '<m1@example.com>' }], { role: 'archive' })
     // Starred in the Archive while still offline, under its stand-in.
     await outbox.flag(account, 'Archive', [undo.messages[0].uid], '\\Flagged', true)
-    mail.reconnect.mockResolvedValue()
-    mail.move.mockResolvedValue(moved(1, 41))
+    vi.mocked(connections.reconnect).mockResolvedValue()
+    vi.mocked(changes.move).mockResolvedValue(moved(1, 41))
     await expect(outbox.flush(account.id)).resolves.toBe(3)
-    expect(mail.setFlag).toHaveBeenNthCalledWith(1, account, 'INBOX', [1], '\\Seen', true)
-    expect(mail.move).toHaveBeenCalledWith(account, 'INBOX', [{ uid: 1, messageId: '<m1@example.com>' }], { path: 'Archive' })
-    expect(mail.setFlag).toHaveBeenNthCalledWith(2, account, 'Archive', [41], '\\Flagged', true)
+    expect(changes.setFlag).toHaveBeenNthCalledWith(1, account, 'INBOX', [1], '\\Seen', true)
+    expect(changes.move).toHaveBeenCalledWith(account, 'INBOX', [{ uid: 1, messageId: '<m1@example.com>' }], { path: 'Archive' })
+    expect(changes.setFlag).toHaveBeenNthCalledWith(2, account, 'Archive', [41], '\\Flagged', true)
     expect(inFolder('Archive').map((m) => m.uid)).toEqual([41])
     expect(outbox.list()).toEqual({ offline: [], waiting: [] })
     expect(notices().at(-1)).toBe('me@example.com is back. What you did offline is done.')
@@ -505,43 +507,43 @@ describe('once the server answers again', () => {
     await goOffline()
     await outbox.label(account, [{ threadId: 't3', ids: [] }, { threadId: 't4', ids: [] }], { add: ['Travel'], remove: [] })
     expect(outbox.list().waiting.at(-1).what).toBe('Label 2 conversations Travel')
-    mail.reconnect.mockResolvedValue()
+    vi.mocked(connections.reconnect).mockResolvedValue()
     await expect(outbox.flush(account.id)).resolves.toBe(2)
-    expect(mail.label).toHaveBeenCalledWith(account, [{ threadId: 't3', ids: [] }, { threadId: 't4', ids: [] }], expect.objectContaining({ add: ['Travel'], remove: [] }))
+    expect(changes.label).toHaveBeenCalledWith(account, [{ threadId: 't3', ids: [] }, { threadId: 't4', ids: [] }], expect.objectContaining({ add: ['Travel'], remove: [] }))
   })
 
   it('finds by Message-ID what a host without UIDPLUS moved', async () => {
     await goOffline()
     await outbox.move(account, 'INBOX', [{ uid: 1, messageId: '<m1@example.com>' }], { role: 'archive' })
-    mail.reconnect.mockResolvedValue()
-    mail.move.mockResolvedValue(moved(1, undefined))
-    mail.uidFor.mockResolvedValue(77)
+    vi.mocked(connections.reconnect).mockResolvedValue()
+    vi.mocked(changes.move).mockResolvedValue(moved(1, undefined))
+    vi.mocked(changes.uidFor).mockResolvedValue(77)
     await outbox.flush(account.id)
-    expect(mail.uidFor).toHaveBeenCalledWith(account, 'Archive', '<m1@example.com>')
+    expect(changes.uidFor).toHaveBeenCalledWith(account, 'Archive', '<m1@example.com>')
     expect(inFolder('Archive').map((m) => m.uid)).toEqual([77])
   })
 
   it('undoes a move that went since by its new UIDs', async () => {
     await goOffline()
     const undo = await outbox.move(account, 'INBOX', [{ uid: 1, messageId: '<m1@example.com>' }], { role: 'archive' })
-    mail.reconnect.mockResolvedValue()
-    mail.move.mockResolvedValue(moved(1, 41))
+    vi.mocked(connections.reconnect).mockResolvedValue()
+    vi.mocked(changes.move).mockResolvedValue(moved(1, 41))
     await outbox.flush(account.id)
-    mail.restore.mockResolvedValue([{ was: 1, uid: 90 }])
+    vi.mocked(changes.restore).mockResolvedValue([{ was: 1, uid: 90 }])
     const back = await outbox.restore(account, undo)
     expect(back).toEqual([{ was: 1, uid: expect.any(Number) }])
     expect(inFolder('INBOX').map((m) => m.uid)).toContain(back[0].uid)
     await done()
-    expect(mail.restore).toHaveBeenCalledWith(account, { from: 'Archive', to: 'INBOX', messages: [{ was: 1, uid: 41, messageId: '<m1@example.com>' }] })
+    expect(changes.restore).toHaveBeenCalledWith(account, { from: 'Archive', to: 'INBOX', messages: [{ was: 1, uid: 41, messageId: '<m1@example.com>' }] })
     expect(inFolder('INBOX').map((m) => m.uid)).toContain(90)
   })
 
   it('drops what the server refuses and tells of it, and does the rest', async () => {
     await goOffline()
     await outbox.move(account, 'INBOX', [{ uid: 2, messageId: '<m2@example.com>' }], { role: 'archive' })
-    mail.reconnect.mockResolvedValue()
-    mail.setFlag.mockRejectedValueOnce(new Error('Message is gone'))
-    mail.move.mockResolvedValue(moved(2, 50))
+    vi.mocked(connections.reconnect).mockResolvedValue()
+    vi.mocked(changes.setFlag).mockRejectedValueOnce(new Error('Message is gone'))
+    vi.mocked(changes.move).mockResolvedValue(moved(2, 50))
     await expect(outbox.flush(account.id)).resolves.toBe(1)
     expect(outbox.list().waiting).toEqual([])
     expect(notices().at(-1)).toBe('me@example.com is back, but would not do all you did offline: Mark “Lunch on Friday” read (Message is gone).')
@@ -550,9 +552,9 @@ describe('once the server answers again', () => {
   it('keeps what the server only could not do just now, to try again, rather than drop it', async () => {
     await goOffline()
     await outbox.flag(account, 'INBOX', [2], '\\Seen', true)
-    mail.reconnect.mockResolvedValue()
+    vi.mocked(connections.reconnect).mockResolvedValue()
     const busy = Object.assign(new Error('Command failed'), { responseText: '[ALERT] Too many simultaneous connections. (Failure)' })
-    mail.setFlag.mockRejectedValueOnce(busy)
+    vi.mocked(changes.setFlag).mockRejectedValueOnce(busy)
     await expect(outbox.flush(account.id)).rejects.toThrow('Command failed')
     expect(outbox.list().waiting.map((w) => w.what)).toEqual(['Mark “Lunch on Friday” read', 'Mark “Invoice” read'])
     expect(notices().at(-1)).not.toMatch(/would not do/)
@@ -560,19 +562,18 @@ describe('once the server answers again', () => {
     await expect(outbox.flush(account.id)).resolves.toBe(2)
     expect(outbox.list().waiting).toEqual([])
     await goOffline()
-    mail.reconnect.mockResolvedValue()
-    mail.setFlag.mockRejectedValue(busy)
+    vi.mocked(connections.reconnect).mockResolvedValue()
+    vi.mocked(changes.setFlag).mockRejectedValue(busy)
     for (let i = 0; i < 30 && outbox.waits(account.id); i++) await outbox.flush(account.id).catch(() => {})
     expect(outbox.waits(account.id)).toBe(false)
     expect(notices().at(-1)).toMatch(/would not do all you did offline/)
-    mail.setFlag.mockReset()
-  })
+      })
 
   it('stops where the connection fails again, to go on next time', async () => {
     await goOffline()
     await outbox.flag(account, 'INBOX', [2], '\\Seen', true)
-    mail.reconnect.mockResolvedValue()
-    mail.setFlag.mockResolvedValueOnce().mockRejectedValueOnce(offline())
+    vi.mocked(connections.reconnect).mockResolvedValue()
+    vi.mocked(changes.setFlag).mockResolvedValueOnce().mockRejectedValueOnce(offline())
     await expect(outbox.flush(account.id)).rejects.toThrow('ENOTFOUND')
     expect(outbox.list().waiting.map((w) => w.what)).toEqual(['Mark “Invoice” read'])
     expect(reach.isDown(account.id)).toBe(true)
@@ -586,10 +587,10 @@ describe('once the server answers again', () => {
 
   it('goes on by itself once the account is back', async () => {
     await goOffline()
-    mail.reconnect.mockResolvedValue()
+    vi.mocked(connections.reconnect).mockResolvedValue()
     reach.cameBack(account.id)
     await vi.waitFor(() => expect(outbox.list().waiting).toEqual([]))
-    expect(mail.setFlag).toHaveBeenCalledTimes(1)
+    expect(changes.setFlag).toHaveBeenCalledTimes(1)
   })
 
   it('drops what waited for an account that is no longer among the accounts', async () => {
@@ -619,13 +620,13 @@ describe('once the server answers again', () => {
     await outbox.flag(account, 'Archive', [30], '\\Flagged', true)
     const status = vi.fn(async (path) => ({ uidValidity: path === 'INBOX' ? 200n : 7n }))
     const logout = vi.fn(async () => {})
-    mail.connection.mockResolvedValue({ status, logout })
-    mail.reconnect.mockResolvedValue()
+    vi.mocked(imap.connection).mockResolvedValue({ status, logout })
+    vi.mocked(connections.reconnect).mockResolvedValue()
     await expect(outbox.flush(account.id)).resolves.toBe(1)
-    expect(mail.setFlag).toHaveBeenCalledTimes(1)
-    expect(mail.setFlag).toHaveBeenLastCalledWith(account, 'Archive', [30], '\\Flagged', true)
-    expect(mail.move).not.toHaveBeenCalled()
-    expect(mail.connection).toHaveBeenCalledTimes(1)
+    expect(changes.setFlag).toHaveBeenCalledTimes(1)
+    expect(changes.setFlag).toHaveBeenLastCalledWith(account, 'Archive', [30], '\\Flagged', true)
+    expect(changes.move).not.toHaveBeenCalled()
+    expect(imap.connection).toHaveBeenCalledTimes(1)
     expect(logout).toHaveBeenCalled()
     expect(outbox.list().waiting).toEqual([])
     expect(notices().at(-1)).toMatch(/would not do all you did offline: Mark “Lunch on Friday” read \(“INBOX” was made anew on the server since, .*\); Delete “Invoice” \(“INBOX” was made anew/)
@@ -644,7 +645,7 @@ describe('folders while it cannot be reached', () => {
 
   beforeEach(() => {
     keepFolders(account, [folder('INBOX', 'inbox'), folder('Archive', 'archive'), folder('Clients'), folder('Clients/Acme')])
-    mail.folderTree.mockImplementation(async () => ({ list: keptFolders(account), delimiter: '/' }))
+    vi.mocked(folders.folderTree).mockImplementation(async () => ({ list: keptFolders(account), delimiter: '/' }))
     cache.put(account.id, 'Clients/Acme', [record(3, 'Acme quote')])
   })
 
@@ -678,13 +679,13 @@ describe('folders while it cannot be reached', () => {
       'Rename “Clients” to “Customers”',
       'Delete the folder “Projects”',
     ])
-    expect(mail.makeFolder).not.toHaveBeenCalled()
-    mail.reconnect.mockResolvedValue()
+    expect(folders.makeFolder).not.toHaveBeenCalled()
+    vi.mocked(connections.reconnect).mockResolvedValue()
     await expect(outbox.flush(account.id)).resolves.toBe(4)
-    expect(mail.makeFolderOnServer).toHaveBeenCalledWith(account, 'Projects')
-    expect(mail.renameFolderOnServer).toHaveBeenCalledWith(account, 'Clients', 'Customers')
-    expect(mail.deleteFoldersOnServer).toHaveBeenCalledWith(account, ['Projects'])
-    const order = [mail.makeFolderOnServer, mail.renameFolderOnServer, mail.deleteFoldersOnServer].map((f) => f.mock.invocationCallOrder[0])
+    expect(folders.makeFolderOnServer).toHaveBeenCalledWith(account, 'Projects')
+    expect(folders.renameFolderOnServer).toHaveBeenCalledWith(account, 'Clients', 'Customers')
+    expect(folders.deleteFoldersOnServer).toHaveBeenCalledWith(account, ['Projects'])
+    const order = [folders.makeFolderOnServer, folders.renameFolderOnServer, folders.deleteFoldersOnServer].map((f) => vi.mocked(f).mock.invocationCallOrder[0])
     expect(order).toEqual(order.toSorted((a, b) => a - b))
     // What names folders by path follows, filters on the server too.
     expect(events).toContainEqual({ type: 'folders', accountId: account.id, moved: [{ from: 'Clients', to: 'Customers' }, { from: 'Clients/Acme', to: 'Customers/Acme' }] })
@@ -700,16 +701,16 @@ describe('folders while it cannot be reached', () => {
     await outbox.makeFolder(account, 'Plans', 'Projects')
     await outbox.move(account, 'INBOX', [{ uid: 1, messageId: '<m1@example.com>' }], { path: 'Archive' })
     await outbox.deleteFolder(account, 'Customers')
-    mail.reconnect.mockResolvedValue()
-    mail.renameFolderOnServer.mockRejectedValueOnce(new Error('Mailbox already exists'))
-    mail.makeFolderOnServer.mockRejectedValueOnce(new Error('Not allowed'))
-    mail.move.mockResolvedValue(moved(1, 60))
+    vi.mocked(connections.reconnect).mockResolvedValue()
+    vi.mocked(folders.renameFolderOnServer).mockRejectedValueOnce(new Error('Mailbox already exists'))
+    vi.mocked(folders.makeFolderOnServer).mockRejectedValueOnce(new Error('Not allowed'))
+    vi.mocked(changes.move).mockResolvedValue(moved(1, 60))
     await expect(outbox.flush(account.id)).resolves.toBe(2)
-    expect(mail.move).toHaveBeenCalledTimes(1)
-    expect(mail.move).toHaveBeenCalledWith(account, 'INBOX', [{ uid: 1, messageId: '<m1@example.com>' }], { path: 'Archive' })
-    expect(mail.setFlag).toHaveBeenCalledTimes(1)
-    expect(mail.makeFolderOnServer).toHaveBeenCalledTimes(1)
-    expect(mail.deleteFoldersOnServer).not.toHaveBeenCalled()
+    expect(changes.move).toHaveBeenCalledTimes(1)
+    expect(changes.move).toHaveBeenCalledWith(account, 'INBOX', [{ uid: 1, messageId: '<m1@example.com>' }], { path: 'Archive' })
+    expect(changes.setFlag).toHaveBeenCalledTimes(1)
+    expect(folders.makeFolderOnServer).toHaveBeenCalledTimes(1)
+    expect(folders.deleteFoldersOnServer).not.toHaveBeenCalled()
     expect(outbox.list().waiting).toEqual([])
     expect(notices().at(-1)).toContain('Move “Invoice” to Customers (the server did not make the folder “Customers”)')
     expect(notices().at(-1)).toContain('Make the folder “Plans” (the server did not make the folder “Projects”)')
@@ -735,27 +736,27 @@ describe('folders while it cannot be reached', () => {
     expect(await outbox.snoozeFolder(account)).toBe('Snoozed')
     expect(keptFolders(account).find((f) => f.path === 'Snoozed')).toMatchObject({ role: 'snoozed', parent: null })
     expect(outbox.list().waiting.at(-1).what).toBe('Make the folder “Snoozed”')
-    mail.folderFor.mockResolvedValueOnce('Snoozed')
+    vi.mocked(folders.folderFor).mockResolvedValueOnce('Snoozed')
     expect(await outbox.snoozeFolder(account)).toBe('Snoozed')
     expect(outbox.list().waiting).toHaveLength(2)
   })
 
   it('shows a folder at once while the server answers, and makes it behind', async () => {
-    mail.reconnect.mockResolvedValue()
+    vi.mocked(connections.reconnect).mockResolvedValue()
     expect(await outbox.makeFolder(account, 'Projects')).toBe('Projects')
     expect(paths()).toContain('Projects')
     expect(events).toContainEqual({ type: 'folders', accountId: account.id })
     expect(await outbox.deleteFolder(account, 'Projects')).toEqual(['Projects'])
     expect(paths()).not.toContain('Projects')
     await done()
-    expect(mail.makeFolderOnServer).toHaveBeenCalledWith(account, 'Projects')
-    expect(mail.deleteFoldersOnServer).toHaveBeenCalledWith(account, ['Projects'])
+    expect(folders.makeFolderOnServer).toHaveBeenCalledWith(account, 'Projects')
+    expect(folders.deleteFoldersOnServer).toHaveBeenCalledWith(account, ['Projects'])
     expect(outbox.list().waiting).toEqual([])
   })
 
   it('takes a folder the server would not make out of the list again, and says so', async () => {
-    mail.reconnect.mockResolvedValue()
-    mail.makeFolderOnServer.mockRejectedValueOnce(new Error('[LIMIT] Too many labels'))
+    vi.mocked(connections.reconnect).mockResolvedValue()
+    vi.mocked(folders.makeFolderOnServer).mockRejectedValueOnce(new Error('[LIMIT] Too many labels'))
     await outbox.makeFolder(account, 'Projects')
     await done()
     expect(paths()).not.toContain('Projects')

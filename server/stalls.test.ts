@@ -2,14 +2,16 @@ import express from 'express'
 import { once } from 'node:events'
 import { DatabaseSync } from 'node:sqlite'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { standIn } from '../test/stand-in.ts'
 import * as log from './log.ts'
 import { during, limits, requests, start, stop, watch } from './stalls.ts'
 
-vi.mock('./log.ts', () => ({ warn: vi.fn() }))
+vi.mock('./log.ts', { spy: true })
 
 const was = { ...limits }
 let db
 beforeEach(() => {
+  standIn(log, { warn: () => {} })
   db = watch(new DatabaseSync(':memory:'))
   db.exec('CREATE TABLE people (name TEXT)')
 })

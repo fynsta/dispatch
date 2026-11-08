@@ -5,7 +5,9 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { resetData } from '../../test/platform.ts'
+import * as imapflow from 'imapflow'
 import { FakeHost, GMAIL_FOLDERS, IMAP_FOLDERS, ImapFlow } from '../../test/fake-imap.ts'
+import { standIn } from '../../test/stand-in.ts'
 import { saveAccount } from '../accounts/accounts.ts'
 import { setSecret } from '../secrets.ts'
 import { updateSettings } from '../settings.ts'
@@ -18,13 +20,14 @@ import * as mailFolders from './folders.ts'
 import * as changes from './changes.ts'
 import * as mailMessages from './messages.ts'
 
-vi.mock('imapflow', () => import('../../test/fake-imap.ts'))
+vi.mock('imapflow', { spy: true })
 
 const DAY = 24 * 3600_000
 let host
 let account
 
 beforeEach(() => {
+  standIn(imapflow, { ImapFlow: function (...args) { return new ImapFlow(...args) } })
   resetData()
   cache.open(mkdtempSync(join(tmpdir(), 'dispatch-sync-')))
   host = new FakeHost('outlook.example.com')

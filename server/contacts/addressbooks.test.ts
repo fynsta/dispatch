@@ -1,23 +1,29 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { resetData } from '../../test/platform.ts'
+import { standIn } from '../../test/stand-in.ts'
+import * as books from './addressbooks.ts'
 import { addressBooks } from './addressbooks.ts'
+import * as carddav from './carddav.ts'
+import * as ldap from './ldap.ts'
+
+vi.mock('./carddav.ts', { spy: true })
+vi.mock('./ldap.ts', { spy: true })
 
 // The servers answer from a stand-in: a CardDAV server's home is under /dav/ on its host, a directory has the base it is given.
 // Its cards are `server.cards`, and a card is written only from the ETag it has there.
-const server = vi.hoisted(() => ({ cards: [], groups: [] }))
-vi.mock('./carddav.ts', () => {
-  const written = (card) => {
-    if ([...server.cards, ...server.groups].find((c) => c.href === card.href)?.etag !== card.etag) throw Object.assign(new Error('It was changed elsewhere meanwhile.'), { status: 412 })
-  }
-  return {
+const server = { cards: [], groups: [] }
+const written = (card) => {
+  if ([...server.cards, ...server.groups].find((c) => c.href === card.href)?.etag !== card.etag) throw Object.assign(new Error('It was changed elsewhere meanwhile.'), { status: 412 })
+}
+beforeEach(() => {
+  standIn(carddav, {
     find: async (_book, given) => `${given.replace(/\/$/, '')}/dav/`,
     contacts: async () => ({ books: [], contacts: server.cards.map((c) => ({ ...c })), groups: server.groups.map((g) => ({ ...g })) }),
-    rewrite: vi.fn(async (_book, card) => written(card)),
-    remove: vi.fn(async (_book, card) => written(card)),
-  }
+    rewrite: async (_book, card) => written(card),
+    remove: async (_book, card) => written(card),
+  })
+  standIn(ldap, { check: async (book) => ({ base: book.base ?? 'dc=example' }) })
 })
-vi.mock('./ldap.ts', () => ({ check: async (book) => ({ base: book.base ?? 'dc=example' }) }))
-const books = await import('./addressbooks.ts')
 afterEach(() => {
   server.cards = []
   server.groups = []

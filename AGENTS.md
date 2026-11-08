@@ -122,6 +122,9 @@ doesn't name it again: "Block", not "Block Anna".
   writing a factory: `vi.mock('../calendar/reading.ts', { spy: true })`, the module imported as usual, and in
   `beforeEach` `standIn(reading, { event: () => state.event })` (`test/stand-in.ts`); the rest of it runs for real
   (`server/bookings/booked.test.ts`). Mock the module that defines the function, never one that only uses it.
+  `vi.resetAllMocks` and `vi.restoreAllMocks` put every spy back to the real thing, so stand-ins go in `beforeEach`,
+  after any reset (`standInMocks` in `test/backend-mocks.ts`). Only a package that can't load in Node, as `electron`,
+  keeps a factory.
 - Run only the test files relevant to the change, such as
   `npm test -- ui/src/settings/Settings.test.tsx server/mail/sync.test.ts` (these start at once). Several agents share
   this Mac; don't `pkill` vitest, as it kills other agents' runs, or switch off per-file isolation (`isolate: false`).

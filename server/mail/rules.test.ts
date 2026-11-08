@@ -1,18 +1,18 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { resetData } from '../../test/platform.ts'
-import { rulesRun, saveLocalRules, saveRulesRun } from './rules.ts'
+import { standIn } from '../../test/stand-in.ts'
+import * as changes from './changes.ts'
+import * as finding from './finding.ts'
+import { apply, matches, ran, rulesRun, saveLocalRules, saveRulesRun, sweep } from './rules.ts'
 import { saveAccount } from '../accounts/accounts.ts'
 
-const mail = vi.hoisted(() => ({
-  refresh: vi.fn(async () => {}),
-  setFlag: vi.fn(async () => {}),
-  move: vi.fn(async () => null),
-  arrivedSince: vi.fn(),
-}))
-vi.mock('./changes.ts', async (original) => ({ ...(await original()), ...mail }))
-vi.mock('./finding.ts', async (original) => ({ ...(await original()), ...mail }))
+vi.mock('./changes.ts', { spy: true })
+vi.mock('./finding.ts', { spy: true })
 
-const { apply, matches, ran, sweep } = await import('./rules.ts')
+beforeEach(() => {
+  standIn(changes, { refresh: async () => {}, setFlag: async () => {}, move: async () => null })
+  standIn(finding, { arrivedSince: async () => undefined })
+})
 
 const account = () => saveAccount({ kind: 'password', name: 'Me', email: 'me@example.com', username: 'me', imap: { host: 'imap.example.com', port: 993 }, smtp: { host: 'smtp.example.com', port: 465 } })
 const message = (uid, fields = {}) => ({ uid, messageId: `<m${uid}@x>`, from: { name: 'Anna', address: 'anna@shop.com' }, to: [{ address: 'me@example.com' }], cc: [], subject: 'Your order', snippet: 'Thanks for buying', ...fields })
@@ -66,16 +66,16 @@ describe('apply', () => {
     const boss = message(2, { from: { address: 'boss@example.com' }, subject: 'Hi' })
     const other = message(3, { from: { address: 'friend@x' }, subject: 'Hi' })
     expect(await apply(a, [shop, boss, other])).toEqual([boss, other])
-    expect(mail.setFlag.mock.calls.map((c) => [c[2], c[3]])).toEqual([
+    expect(vi.mocked(changes.setFlag).mock.calls.map((c) => [c[2], c[3]])).toEqual([
       [[1], '\\Seen'],
       [[1, 2], '\\Flagged'],
     ])
-    expect(mail.move).toHaveBeenCalledTimes(1)
-    expect(mail.move).toHaveBeenCalledWith(a, 'INBOX', [{ uid: 1, messageId: '<m1@x>' }], { path: 'Receipts' })
+    expect(changes.move).toHaveBeenCalledTimes(1)
+    expect(changes.move).toHaveBeenCalledWith(a, 'INBOX', [{ uid: 1, messageId: '<m1@x>' }], { path: 'Receipts' })
   })
 
   it('leaves mail in the inbox where a move fails', async () => {
-    mail.move.mockRejectedValueOnce(new Error('No such folder'))
+    vi.mocked(changes.move).mockRejectedValueOnce(new Error('No such folder'))
     const shop = message(1)
     expect(await apply(a, [shop])).toEqual([shop])
   })
@@ -84,7 +84,7 @@ describe('apply', () => {
     const list = [message(1)]
     saveLocalRules({})
     expect(await apply(a, list)).toBe(list)
-    expect(mail.refresh).not.toHaveBeenCalled()
+    expect(changes.refresh).not.toHaveBeenCalled()
   })
 })
 
@@ -92,13 +92,13 @@ describe('sweep', () => {
   it('starts from what arrives next the first time, then runs on what came since', async () => {
     const a = account()
     saveLocalRules({ [a.id]: [{ id: 'r1', when: { from: 'shop.com' }, then: { archive: true } }] })
-    mail.arrivedSince.mockResolvedValueOnce({ uidvalidity: '7', uidNext: 11, messages: [] })
+    vi.mocked(finding.arrivedSince).mockResolvedValueOnce({ uidvalidity: '7', uidNext: 11, messages: [] })
     expect(await sweep(a)).toBe(0)
     expect(rulesRun()[a.id]).toEqual({ uidvalidity: '7', uid: 10 })
-    mail.arrivedSince.mockResolvedValueOnce({ uidvalidity: '7', uidNext: 14, messages: [message(11), message(13, { from: { address: 'x@y' } })] })
+    vi.mocked(finding.arrivedSince).mockResolvedValueOnce({ uidvalidity: '7', uidNext: 14, messages: [message(11), message(13, { from: { address: 'x@y' } })] })
     expect(await sweep(a)).toBe(1)
-    expect(mail.arrivedSince).toHaveBeenLastCalledWith(a, '7', 10)
-    expect(mail.move).toHaveBeenCalledWith(a, 'INBOX', [{ uid: 11, messageId: '<m11@x>' }], { role: 'archive' })
+    expect(finding.arrivedSince).toHaveBeenLastCalledWith(a, '7', 10)
+    expect(changes.move).toHaveBeenCalledWith(a, 'INBOX', [{ uid: 11, messageId: '<m11@x>' }], { role: 'archive' })
     expect(rulesRun()[a.id]).toEqual({ uidvalidity: '7', uid: 13 })
   })
 
@@ -106,7 +106,7 @@ describe('sweep', () => {
     const a = account()
     saveLocalRules({ [a.id]: [{ id: 'r1', when: { from: 'x' }, then: { read: true } }] })
     saveRulesRun({ [a.id]: { uidvalidity: '7', uid: 10 } })
-    mail.arrivedSince.mockResolvedValueOnce({ uidvalidity: '8', uidNext: 3, messages: [] })
+    vi.mocked(finding.arrivedSince).mockResolvedValueOnce({ uidvalidity: '8', uidNext: 3, messages: [] })
     expect(await sweep(a)).toBe(0)
     expect(rulesRun()[a.id]).toEqual({ uidvalidity: '8', uid: 2 })
   })

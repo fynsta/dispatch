@@ -1,11 +1,24 @@
+import * as dns from 'node:dns'
+import * as dnsPromises from 'node:dns/promises'
 import { createServer } from 'node:http'
+import { isIP } from 'node:net'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { standIn } from '../../test/stand-in.ts'
 
 // DNS as the tests set it: `answers` for a lookup by callback, as a connection makes, and `earlier` for one by promise.
-const { answers, earlier } = vi.hoisted(() => ({ answers: new Map(), earlier: new Map() }))
+const answers = new Map()
+const earlier = new Map()
 const answer = (found, options) => (options?.all ? [found] : [found[0].address, found[0].family])
-vi.mock('node:dns', () => ({ lookup: (host, options, callback) => callback(null, ...answer(answers.get(host), options)) }))
-vi.mock('node:dns/promises', () => ({ lookup: async (host) => earlier.get(host) }))
+vi.mock('node:dns', { spy: true })
+vi.mock('node:dns/promises', { spy: true })
+
+// Spying on node:dns reaches Node's own listen() too, which looks its address up through it.
+const answered = (host) => answers.get(host) ?? [{ address: host, family: isIP(host) }]
+
+beforeEach(() => {
+  standIn(dns, { lookup: (host, options, callback) => callback(null, ...answer(answered(host), options)) })
+  standIn(dnsPromises, { lookup: async (host) => earlier.get(host) })
+})
 
 import { fetchPublic, isPrivate, pointsInside, publicLookup } from './public-only.ts'
 

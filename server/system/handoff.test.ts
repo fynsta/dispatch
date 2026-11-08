@@ -1,10 +1,16 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const graph = vi.hoisted(() => vi.fn())
-vi.mock('../accounts/apis.ts', () => ({ graphMessages: graph }))
-const { webpageOf } = await import('./handoff.ts')
+import { standIn } from '../../test/stand-in.ts'
+import * as apis from '../accounts/apis.ts'
+import { webpageOf } from './handoff.ts'
 
-beforeEach(() => graph.mockReset())
+vi.mock('../accounts/apis.ts', { spy: true })
+const graph = vi.mocked(apis.graphMessages)
+
+beforeEach(() => {
+  graph.mockReset()
+  standIn(apis, { graphMessages: async () => [] })
+})
 
 describe('the page Handoff offers a device without Dispatch', () => {
   it('is Gmail’s search for the Message-ID, in the account signed in as', async () => {

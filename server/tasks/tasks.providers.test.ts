@@ -4,26 +4,21 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { fakeTasks } from '../../test/fake-tasks.ts'
 
-const oauth = vi.hoisted(() => ({
-  accessToken: vi.fn(async () => 'token'),
-  hasScope: vi.fn(async () => true),
-  GOOGLE_TASKS_SCOPE: 'tasks',
-  GOOGLE_CALENDAR_SCOPES: [],
-  GMAIL_SETTINGS_SCOPE: 'settings',
-}))
-vi.mock('../accounts/oauth.ts', () => oauth)
+import { standIn } from '../../test/stand-in.ts'
+import { saveAccount } from '../accounts/accounts.ts'
+import * as oauth from '../accounts/oauth.ts'
+import * as db from './db.ts'
+import * as tasksFetching from './fetching.ts'
+import * as tasksFiles from './files.ts'
+import * as gtasks from './gtasks.ts'
+import * as mstodo from './mstodo.ts'
+import * as reading from './reading.ts'
+import * as syncing from './syncing.ts'
+import * as tasks from './tasks.ts'
+import * as tasksWaiting from './waiting.ts'
+import { forgetDown, settled } from './waiting.ts'
 
-const { saveAccount } = await import('../accounts/accounts.ts')
-const tasks = await import('./tasks.ts')
-const db = await import('./db.ts')
-const reading = await import('./reading.ts')
-const syncing = await import('./syncing.ts')
-const tasksFiles = await import('./files.ts')
-const tasksWaiting = await import('./waiting.ts')
-const tasksFetching = await import('./fetching.ts')
-const { settled, forgetDown } = await import('./waiting.ts')
-const gtasks = await import('./gtasks.ts')
-const mstodo = await import('./mstodo.ts')
+vi.mock('../accounts/oauth.ts', { spy: true })
 
 // Google Tasks and To Do in memory, answering every request; `asked` keeps them, by method and path.
 let fake
@@ -33,6 +28,7 @@ let down
 // What holds a request until it may go, given its method (see holdPosts).
 let gate
 beforeEach(() => {
+  standIn(oauth, { accessToken: async () => 'token', hasScope: async () => true })
   fake = fakeTasks()
   asked = []
   down = false
@@ -52,8 +48,6 @@ afterEach(async () => {
   forgetDown()
   db.close()
   vi.unstubAllGlobals()
-  oauth.hasScope.mockImplementation(async () => true)
-  oauth.accessToken.mockImplementation(async () => 'token')
 })
 
 /** Holds every POST until `letGo()`; `reached` resolves once the first is sent. */
@@ -158,7 +152,7 @@ describe('Google Tasks', () => {
 
   it('shows a change at once, and tells the windows, with the ID Google gave, once Google has it', async () => {
     const told = []
-    syncing.start((renamed) => told.push(renamed))
+    tasksWaiting.onWrite({ changed: (renamed) => told.push(renamed) })
     let letGo
     const held = new Promise((resolve) => (letGo = resolve))
     const answer = globalThis.fetch
@@ -169,7 +163,6 @@ describe('Google Tasks', () => {
     expect(own(account)[0].waiting).toBe(false)
     letGo()
     await settled()
-    syncing.stop()
     const now = named('Book the room').id
     expect(now).not.toBe(made.id)
     expect(told).toContainEqual({ [made.id]: now })

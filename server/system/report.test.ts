@@ -1,27 +1,31 @@
 import { mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { platform } from '../../test/platform.ts'
+import { standIn } from '../../test/stand-in.ts'
+import * as build from '../build.ts'
+import * as log from '../log.ts'
+import { bugReport, REPORTS_TO } from './report.ts'
 
-const build = vi.hoisted(() => ({ builtFrom: vi.fn(() => '3d3e8e5') }))
-vi.mock('../build.ts', () => build)
-const log = vi.hoisted(() => ({ logFile: vi.fn(() => null) }))
-vi.mock('../log.ts', () => log)
-
-const { bugReport, REPORTS_TO } = await import('./report.ts')
+vi.mock('../build.ts', { spy: true })
+vi.mock('../log.ts', { spy: true })
 platform.version = '1.2.3'
+
+beforeEach(() => {
+  standIn(build, { builtFrom: () => '3d3e8e5' })
+  standIn(log, { logFile: () => null })
+})
 
 const logged = (text) => {
   const file = join(mkdtempSync(join(tmpdir(), 'dispatch-report-')), 'dispatch.log')
   writeFileSync(file, text)
-  log.logFile.mockReturnValue(file)
+  vi.mocked(log.logFile).mockReturnValue(file)
 }
 const attached = (report) => Buffer.from(report.attachments[0].content, 'base64').toString()
 
 describe('bugReport', () => {
   it('names the build and the system it ran on', () => {
-    log.logFile.mockReturnValue(null)
     const report = bugReport()
     expect(report).toMatchObject({ to: REPORTS_TO, subject: 'Bug in Dispatch', attachments: [] })
     expect(report.about).toMatch(/^Dispatch 1\.2\.3 · 3d3e8e5, (macOS|Windows|Linux) \S+ \(\w+\)/)

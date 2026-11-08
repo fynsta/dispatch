@@ -1,7 +1,30 @@
-// What server/index*.test.js stand in for the backend's modules with: imported before anything that imports those,
+// What server/index*.test.ts stand in for the backend's modules with: imported before anything that imports those,
 // so the server they start uses these.
 import { vi } from 'vitest'
+import * as discover from '../server/accounts/discover.ts'
+import * as identities from '../server/accounts/identities.ts'
+import * as oauth from '../server/accounts/oauth.ts'
+import * as caldav from '../server/calendar/caldav.ts'
+import * as gcal from '../server/calendar/gcal.ts'
+import * as mscal from '../server/calendar/mscal.ts'
+import * as addressbooks from '../server/contacts/addressbooks.ts'
+import * as pictures from '../server/contacts/pictures.ts'
 import { onForget, onSignedInAgain } from '../server/forget.ts'
+import * as changes from '../server/mail/changes.ts'
+import * as connections from '../server/mail/connections.ts'
+import * as correspondents from '../server/mail/correspondents.ts'
+import * as drafts from '../server/mail/drafts.ts'
+import * as finding from '../server/mail/finding.ts'
+import * as folders from '../server/mail/folders.ts'
+import * as imap from '../server/mail/imap.ts'
+import * as messages from '../server/mail/messages.ts'
+import * as schedule from '../server/mail/schedule.ts'
+import * as send from '../server/mail/send.ts'
+import * as unsubscribe from '../server/mail/unsubscribe.ts'
+import * as watch from '../server/mail/watch.ts'
+import * as gtasks from '../server/tasks/gtasks.ts'
+import * as mstodo from '../server/tasks/mstodo.ts'
+import { standIn } from './stand-in.ts'
 
 export const mocks = (() => {
   const { fn } = vi
@@ -87,14 +110,8 @@ export const mocks = (() => {
     },
     oauth: {
       finishSignIn: fn(async () => ({})),
-      // As oauth.js has them, as far as which signing in asks for.
-      PERMISSIONS: {
-        google: [{ id: 'settings', atSignIn: true }, { id: 'contacts', atSignIn: true }, { id: 'calendars', atSignIn: true }],
-        microsoft: [{ id: 'send', atSignIn: true }, { id: 'settings', atSignIn: true }, { id: 'pictures', admin: true }, { id: 'calendars' }],
-      },
       permissions: fn(async () => []),
       hasScope: fn(async () => true),
-      GOOGLE_CONTACTS_WRITE_SCOPE: 'https://www.googleapis.com/auth/contacts',
       signInStatus: fn(() => ({ status: 'unknown' })),
       startSignIn: fn(() => ({ state: 'state-1', url: 'https://accounts.example.com/sign-in' })),
     },
@@ -113,48 +130,68 @@ export const mocks = (() => {
 for (const forget of [mocks.mail.forget, mocks.pictures.forget]) (onForget((id) => forget(id)), onSignedInAgain((id) => forget(id)))
 onSignedInAgain((id) => mocks.identities.forget(id))
 
-// `mocks.mail` stands in for the IMAP side of every mail module: each keeps the rest of what it exports.
-function withMail(real: object, names: (keyof typeof mocks.mail)[]) {
-  return { ...real, ...Object.fromEntries(names.map((name) => [name, mocks.mail[name]])) }
+vi.mock('../server/mail/imap.ts', { spy: true })
+vi.mock('../server/mail/messages.ts', { spy: true })
+vi.mock('../server/mail/folders.ts', { spy: true })
+vi.mock('../server/mail/finding.ts', { spy: true })
+vi.mock('../server/mail/drafts.ts', { spy: true })
+vi.mock('../server/mail/changes.ts', { spy: true })
+vi.mock('../server/mail/correspondents.ts', { spy: true })
+vi.mock('../server/mail/watch.ts', { spy: true })
+vi.mock('../server/mail/connections.ts', { spy: true })
+vi.mock('../server/mail/send.ts', { spy: true })
+vi.mock('../server/mail/schedule.ts', { spy: true })
+vi.mock('../server/accounts/oauth.ts', { spy: true })
+vi.mock('../server/accounts/discover.ts', { spy: true })
+vi.mock('../server/contacts/pictures.ts', { spy: true })
+vi.mock('../server/accounts/identities.ts', { spy: true })
+vi.mock('../server/mail/unsubscribe.ts', { spy: true })
+vi.mock('../server/calendar/caldav.ts', { spy: true })
+vi.mock('../server/calendar/gcal.ts', { spy: true })
+vi.mock('../server/calendar/mscal.ts', { spy: true })
+vi.mock('../server/tasks/gtasks.ts', { spy: true })
+vi.mock('../server/tasks/mstodo.ts', { spy: true })
+vi.mock('../server/contacts/addressbooks.ts', { spy: true })
+
+const some = <T extends object, K extends keyof T>(from: T, names: K[]) => Object.fromEntries(names.map((name) => [name, from[name]])) as Pick<T, K>
+const addBook = (await vi.importActual<typeof addressbooks>('../server/contacts/addressbooks.ts')).add
+
+/**
+ * Has the backend's modules do what `mocks` say: the IMAP side of every mail module is `mocks.mail`, and only looking
+ * an address up, the schedule's running (its jobs as they are kept stay), sign-in, pictures, identities, unsubscribing
+ * and asking a server whether an account allows calendars, tasks and contacts are stood in; the rest runs for real.
+ * Again after every vi.resetAllMocks, which puts each spy back to the real thing.
+ */
+export function standInMocks() {
+  standIn(imap, some(mocks.mail, ['verify', 'connection']))
+  standIn(messages, some(mocks.mail, ['message', 'source', 'sources', 'original']))
+  standIn(
+    folders,
+    some(mocks.mail, [
+      'folders', 'shownFolders', 'onFoldersChanged', 'makeFolder', 'renameFolder', 'folderSize', 'folderFor', 'deleteFolder', 'destinationFor',
+      'noFolder', 'folderTree', 'keptFolders', 'keepFolders', 'newFolder', 'renamedFolder', 'doomedFolders', 'makeFolderOnServer',
+      'renameFolderOnServer', 'deleteFoldersOnServer',
+    ]),
+  )
+  standIn(finding, some(mocks.mail, ['page', 'search', 'searchPage', 'conversation', 'conversationFolders', 'inConversation', 'listHeaders']))
+  standIn(drafts, some(mocks.mail, ['discardDraft', 'saveDraft', 'draftCount', 'draftReplies']))
+  standIn(changes, some(mocks.mail, ['refresh', 'setFlag', 'move', 'restore', 'unread', 'emptyFolder', 'isGmailDone', 'uidFor']))
+  standIn(correspondents, some(mocks.mail, ['contacts']))
+  standIn(watch, some(mocks.mail, ['watch']))
+  standIn(connections, some(mocks.mail, ['forget', 'reconnect', 'closeAll']))
+  standIn(send, mocks.smtp)
+  standIn(schedule, mocks.schedule)
+  standIn(oauth, mocks.oauth)
+  standIn(discover, mocks.discover)
+  standIn(pictures, mocks.pictures)
+  standIn(identities, mocks.identities)
+  standIn(unsubscribe, mocks.unsubscribe)
+  standIn(caldav, { find: mocks.calendarAccess.find })
+  standIn(gcal, { checkAccess: mocks.calendarAccess.google })
+  standIn(mscal, { checkAccess: mocks.calendarAccess.microsoft })
+  standIn(gtasks, { checkAccess: mocks.calendarAccess.googleTasks })
+  standIn(mstodo, { checkAccess: mocks.calendarAccess.microsoftTasks })
+  // An address book for an account; one with its own sign-in is added for real.
+  standIn(addressbooks, { add: (book) => (book.account && !book.url ? mocks.calendarAccess.contacts(book) : addBook(book)) })
 }
-vi.mock('../server/mail/imap.ts', async (importOriginal) => withMail(await importOriginal(), ['verify', 'connection']))
-vi.mock('../server/mail/messages.ts', async (importOriginal) => withMail(await importOriginal(), ['message', 'source', 'sources', 'original']))
-vi.mock('../server/mail/folders.ts', async (importOriginal) =>
-  withMail(await importOriginal(), [
-    'folders', 'shownFolders', 'onFoldersChanged', 'makeFolder', 'renameFolder', 'folderSize', 'folderFor', 'deleteFolder', 'destinationFor',
-    'noFolder', 'folderTree', 'keptFolders', 'keepFolders', 'newFolder', 'renamedFolder', 'doomedFolders', 'makeFolderOnServer',
-    'renameFolderOnServer', 'deleteFoldersOnServer',
-  ]),
-)
-vi.mock('../server/mail/finding.ts', async (importOriginal) =>
-  withMail(await importOriginal(), ['page', 'search', 'searchPage', 'conversation', 'conversationFolders', 'inConversation', 'listHeaders']),
-)
-vi.mock('../server/mail/drafts.ts', async (importOriginal) => withMail(await importOriginal(), ['discardDraft', 'saveDraft', 'draftCount', 'draftReplies']))
-vi.mock('../server/mail/changes.ts', async (importOriginal) =>
-  withMail(await importOriginal(), ['refresh', 'setFlag', 'move', 'restore', 'unread', 'emptyFolder', 'isGmailDone', 'uidFor']),
-)
-vi.mock('../server/mail/correspondents.ts', async (importOriginal) => withMail(await importOriginal(), ['contacts']))
-vi.mock('../server/mail/watch.ts', async (importOriginal) => withMail(await importOriginal(), ['watch']))
-vi.mock('../server/mail/connections.ts', async (importOriginal) => withMail(await importOriginal(), ['forget', 'reconnect', 'closeAll']))
-vi.mock('../server/mail/send.ts', () => mocks.smtp)
-// The jobs as they are kept stay as they are.
-vi.mock('../server/mail/schedule.ts', async (importOriginal) => {
-  const { jobs, saveJobs } = await importOriginal()
-  return { jobs, saveJobs, ...mocks.schedule }
-})
-vi.mock('../server/accounts/oauth.ts', () => mocks.oauth)
-// Only looking an address up is mocked; what a refused sign-in is called stays as it is.
-vi.mock('../server/accounts/discover.ts', async (importOriginal) => ({ ...(await importOriginal()), ...mocks.discover }))
-vi.mock('../server/contacts/pictures.ts', () => mocks.pictures)
-vi.mock('../server/accounts/identities.ts', async (importOriginal) => ({ ...(await importOriginal()), ...mocks.identities }))
-vi.mock('../server/mail/unsubscribe.ts', () => mocks.unsubscribe)
-vi.mock('../server/calendar/caldav.ts', async (importOriginal) => ({ ...(await importOriginal()), find: mocks.calendarAccess.find }))
-vi.mock('../server/calendar/gcal.ts', async (importOriginal) => ({ ...(await importOriginal()), checkAccess: mocks.calendarAccess.google }))
-vi.mock('../server/calendar/mscal.ts', async (importOriginal) => ({ ...(await importOriginal()), checkAccess: mocks.calendarAccess.microsoft }))
-vi.mock('../server/tasks/gtasks.ts', async (importOriginal) => ({ ...(await importOriginal()), checkAccess: mocks.calendarAccess.googleTasks }))
-vi.mock('../server/tasks/mstodo.ts', async (importOriginal) => ({ ...(await importOriginal()), checkAccess: mocks.calendarAccess.microsoftTasks }))
-// Adding an address book for an account is mocked; adding one with its own sign-in stays as it is.
-vi.mock('../server/contacts/addressbooks.ts', async (importOriginal) => {
-  const real = await importOriginal()
-  return { ...real, add: (book) => (book.account && !book.url ? mocks.calendarAccess.contacts(book) : real.add(book)) }
-})
+standInMocks()

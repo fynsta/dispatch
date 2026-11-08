@@ -1,9 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { standIn } from '../../test/stand-in.ts'
 import { unreachable } from '../net/reach.ts'
 import { askGoogle, askGraph, asMailbox, googlePages, graphPages, graphToken, lacksScope } from './apis.ts'
+import * as oauth from './oauth.ts'
 
-const oauth = vi.hoisted(() => ({ accessToken: vi.fn(), hasScope: vi.fn() }))
-vi.mock('./oauth.ts', async (importOriginal) => ({ ...(await importOriginal()), ...oauth }))
+vi.mock('./oauth.ts', { spy: true })
 
 const account = { id: 'a1', kind: 'microsoft' as const, via: undefined }
 const answer = (status: number, body?: unknown) => vi.fn(async (_url: string, _init?: RequestInit) => ({ ok: status < 400, status, json: async () => (body === undefined ? Promise.reject(new SyntaxError('no JSON')) : body) }))
@@ -11,8 +12,7 @@ const refused = () => Object.assign(new Error('Sign in again.'), { access: 'micr
 const NOT_CONSENTED = new Error('AADSTS65001: The user or administrator has not consented to use the application.')
 
 beforeEach(() => {
-  oauth.accessToken.mockResolvedValue('tok')
-  oauth.hasScope.mockResolvedValue(true)
+  standIn(oauth, { accessToken: async () => 'tok', hasScope: async () => true })
 })
 afterEach(() => {
   vi.unstubAllGlobals()
@@ -50,7 +50,7 @@ describe('askGraph', () => {
   })
 
   it('asks to sign in again while Microsoft refuses the token, and where Graph answers 401 or 403', async () => {
-    oauth.accessToken.mockRejectedValueOnce(NOT_CONSENTED)
+    vi.mocked(oauth.accessToken).mockRejectedValueOnce(NOT_CONSENTED)
     await expect(askGraph(account, 'me', { scope: 'Tasks.ReadWrite', refused })).rejects.toMatchObject({ access: 'microsoft' })
     expect(oauth.accessToken).toHaveBeenCalledWith(account, 'Tasks.ReadWrite')
     vi.stubGlobal('fetch', answer(403, { error: { message: 'Access is denied.' } }))
@@ -69,14 +69,14 @@ describe('askGraph', () => {
 
 describe('graphToken', () => {
   it('passes other refusals of the token on as they are', async () => {
-    oauth.accessToken.mockRejectedValueOnce(new Error('Token has been expired or revoked.'))
+    vi.mocked(oauth.accessToken).mockRejectedValueOnce(new Error('Token has been expired or revoked.'))
     await expect(graphToken(account, 'x', refused)).rejects.toThrow('Token has been expired or revoked.')
   })
 })
 
 describe('askGoogle', () => {
   it('asks to sign in again before asking, for a scope the account hasn’t allowed', async () => {
-    oauth.hasScope.mockResolvedValueOnce(false)
+    vi.mocked(oauth.hasScope).mockResolvedValueOnce(false)
     const fetch = answer(200, {})
     vi.stubGlobal('fetch', fetch)
     await expect(askGoogle(account, 'https://tasks.googleapis.com/tasks/v1/x', { name: 'Google Tasks', scope: 'tasks', refused })).rejects.toMatchObject({ access: 'microsoft' })
