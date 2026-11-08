@@ -8,6 +8,7 @@ import type { Loop } from '../scheduler.ts'
 import { t } from '../text/words.ts'
 import { ALL, FOLDER } from './folders.ts'
 import { data, feedOf, FEEDS, inTransaction, type FeedRow, type ItemRow } from './store.ts'
+import { mayRead } from '../onScreen.ts'
 
 export const READER = 'Dispatch (feed reader; +https://dispatch.fynnstarke.com)'
 const ACCEPT = 'application/rss+xml, application/atom+xml, application/feed+json, application/xml;q=0.9, text/xml;q=0.9, text/html;q=0.5, */*;q=0.1'
@@ -156,6 +157,7 @@ export function start(onChange: () => void) {
   notify = onChange
   timer = rounds('feeds', async () => {
     forgetOld()
+    if (!mayRead('feeds')) return
     const due = (data().prepare('SELECT id, checked, failures, due, gone FROM feeds').all() as Pick<FeedRow, 'id' | 'checked' | 'failures' | 'due' | 'gone'>[]).filter((feed) => !leftAlone(feed) && dueAgain(feed, EVERY, LONGEST))
     if (anything(await refreshEach(due.map((feed) => feed.id)))) onChange()
   }, { firstAfter: 5_000 })

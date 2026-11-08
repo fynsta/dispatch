@@ -19,6 +19,7 @@ import * as finding from './finding.ts'
 import * as mailFolders from './folders.ts'
 import * as imap from './imap.ts'
 import * as mailMessages from './messages.ts'
+import { mayRead, whenShownAgain } from '../onScreen.ts'
 
 /*
  * Keeps the local mail cache (cache.ts) in sync with the servers, one folder at a time per account, over a dedicated
@@ -93,7 +94,9 @@ let timer: Loop | null = null
 export function start(changed: (accountId: string) => void) {
   onChange = changed
   timer?.stop()
-  timer = scheduler.every(EVERY, () => listAccounts().forEach(everything))
+  const round = () => mayRead('mail') && listAccounts().forEach(everything)
+  timer = scheduler.every(EVERY, round)
+  whenShownAgain('mail', round)
   listAccounts().forEach(everything)
 }
 

@@ -9,6 +9,7 @@ import * as addressBooks from './addressbooks.ts'
 import { contactPicture, lineOf, mayChange, nameOf } from './save-contact.ts'
 import { say, told, wait, waitingOf } from './writing.ts'
 import { t } from '../text/words.ts'
+import { mayRead } from '../onScreen.ts'
 
 /*
  * Keeps one person's contacts in several accounts in sync after a merge (merge.ts) links them. On each read, every copy
@@ -138,6 +139,6 @@ async function readAgain(places: Where[]) {
 /** Compares linked copies once now and then every minute. */
 export function start() {
   const tick = () => void syncLinks().catch((error) => log.warn('contacts: could not keep linked copies in sync', { error }))
-  scheduler.every(EVERY, tick)
+  scheduler.every(EVERY, () => mayRead('contact links') && tick())
   tick()
 }

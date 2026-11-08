@@ -4,7 +4,7 @@ import { standIn } from './stand-in.ts'
 
 // Electron as main.ts uses it: windows, notifications and the app, recorded so tests can look at them and click them.
 export const fake = (() => {
-  const fake = { broadcast: vi.fn(), tell: vi.fn(), toWindow: vi.fn(), move: vi.fn(async () => []), mailAction: vi.fn(async () => {}), snoozeReminder: vi.fn(), taskAction: vi.fn(async () => {}), shell: { openExternal: vi.fn() }, dialog: { showMessageBox: vi.fn(async () => ({ response: 0 })), showErrorBox: vi.fn() }, nativeTheme: { shouldUseDarkColors: false, themeSource: 'system' } }
+  const fake = { broadcast: vi.fn(), tell: vi.fn(), toWindow: vi.fn(), move: vi.fn(async () => []), mailAction: vi.fn(async () => {}), snoozeReminder: vi.fn(), taskAction: vi.fn(async () => {}), windowsShown: vi.fn(), shell: { openExternal: vi.fn() }, dialog: { showMessageBox: vi.fn(async () => ({ response: 0 })), showErrorBox: vi.fn() }, nativeTheme: { shouldUseDarkColors: false, themeSource: 'system' } }
   // The mocked module keeps these objects across fresh imports of main.ts, so they are cleared rather than replaced.
   fake.app = {
     setName: vi.fn(),
@@ -74,7 +74,7 @@ export const fake = (() => {
     fake.options = options
     fake.close = vi.fn(async () => {})
     fake.holding = vi.fn(async () => false)
-    return { url: 'http://127.0.0.1:5555/?token=t', broadcast: fake.broadcast, tell: (event, to) => ((fake.toldTo = to), fake.tell(event)), toWindow: fake.toWindow, move: fake.move, mailAction: fake.mailAction, snoozeReminder: fake.snoozeReminder, taskAction: fake.taskAction, close: fake.close, holding: fake.holding, shortcutsKey: 'shortcuts-key' }
+    return { url: 'http://127.0.0.1:5555/?token=t', broadcast: fake.broadcast, tell: (event, to) => ((fake.toldTo = to), fake.tell(event)), toWindow: fake.toWindow, move: fake.move, mailAction: fake.mailAction, snoozeReminder: fake.snoozeReminder, taskAction: fake.taskAction, windowsShown: fake.windowsShown, close: fake.close, holding: fake.holding, shortcutsKey: 'shortcuts-key' }
   })
   return fake
 })()
@@ -99,7 +99,7 @@ vi.mock('electron', () => {
       }
       // Its own events, such as close, with a way to stop them as Electron's do.
       this.events = {}
-      this.on = (event, handler) => (this.events[event] = handler)
+      this.on = (event, handler) => ((this.events[event] = handler), this)
       this.once = this.on
       this.removeListener = (event, handler) => this.events[event] === handler && delete this.events[event]
       this.emit = (event) => {
@@ -115,8 +115,9 @@ vi.mock('electron', () => {
       this.destroy = vi.fn(() => ((this.destroyed = true), this.events.closed?.()))
       this.visible = options?.show !== false
       this.isVisible = () => this.visible
-      this.show = vi.fn(() => (this.visible = true))
-      this.hide = vi.fn(() => (this.visible = false))
+      this.show = vi.fn(() => ((this.visible = true), this.events.show?.()))
+      this.hide = vi.fn(() => ((this.visible = false), this.events.hide?.()))
+      this.isMinimized = () => false
       this.fullScreen = false
       this.isFullScreen = () => this.fullScreen
       this.setFullScreen = vi.fn((on) => ((this.fullScreen = on), on || this.events['leave-full-screen']?.()))

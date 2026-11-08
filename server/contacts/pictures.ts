@@ -16,6 +16,7 @@ import type { Keeping } from './kept.ts'
 import { withSources } from './sources.ts'
 import type { ContactSource, Lookup, People, Place, Profile, Unaddressed } from './sources.ts'
 import type { AccountContacts } from '../api/people.js'
+import { mayRead, whenShownAgain } from '../onScreen.ts'
 
 // People's pictures (by address) and profiles for mail and the person panel, and the contacts saved, from every
 // account's contacts (sources.ts) and the address books. What one account knows shows in every account's mail.
@@ -189,7 +190,8 @@ export function keepContactsCurrent() {
     await downloadPictures().catch((error) => log.warn('contacts: could not download the pictures', { error }))
   }
   void read()
-  scheduler.every(addressBooks.CONTACTS_EVERY, () => void read())
+  scheduler.every(addressBooks.CONTACTS_EVERY, () => mayRead('contacts') && void read())
+  whenShownAgain('contacts', read)
 }
 
 /** Re-reads an account's contacts now, e.g. after permission is granted. */

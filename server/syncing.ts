@@ -6,6 +6,7 @@ import type { DatabaseSync, SQLInputValue } from 'node:sqlite'
 import * as log from './log.ts'
 import * as scheduler from './scheduler.ts'
 import { during } from './stalls.ts'
+import { mayRead, whenShownAgain } from './onScreen.ts'
 
 /**
  * What is fetched: the `area`, which the log and the rounds say, the `table` of its rows, and what `one` of them and `many`
@@ -160,7 +161,7 @@ export function fetchRounds<R extends { id: string }>(
   return rounds(kind.area, async () => {
     let anything = await send()
     anything = (await listAgain()) || anything
-    for (const row of rows()) if (due(row)) anything = (await refresh(row.id)) || anything
+    if (mayRead(kind.area)) for (const row of rows()) if (due(row)) anything = (await refresh(row.id)) || anything
     if (anything) changed()
   })
 }
@@ -183,6 +184,7 @@ export function rounds(area: string, round: () => Promise<unknown>, { every = 60
         busy = false
       }
     })
+  whenShownAgain(area, go)
   const first = firstAfter ? scheduler.after(firstAfter, go) : (go(), null)
   const loop = scheduler.every(every, go)
   return {

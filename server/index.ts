@@ -4,6 +4,7 @@ import { createHash, randomBytes, timingSafeEqual } from 'node:crypto'
 import { once } from 'node:events'
 import { getAccount, listAccounts, type Account } from './accounts/accounts.ts'
 import { onShown, showWhatIsAllowed } from './accounts/allowed.ts'
+import { windowsShown } from './onScreen.ts'
 import { calendarOn, peopleOn, settings, tasksOn } from './settings.ts'
 import * as cache from './mail/cache.ts'
 import { bookingPages as servePages, startBooking } from './calendar/bookingapp.ts'
@@ -459,5 +460,5 @@ export async function startServer({
     await schedule.leaving().catch((error) => log.error('schedule: could not send what was held, as Dispatch quit', { error }))
     await Promise.all([sync.stopAll(), connections.closeAll()])
   }
-  return { url: `http://127.0.0.1:${listeningPort}/?token=${token}`, shortcutsKey, broadcast, tell, toWindow, mailAction, snoozeReminder, taskAction, pictureOf, automaticUpdates: () => settings().autoUpdate !== false, close, holding: schedule.holding }
+  return { url: `http://127.0.0.1:${listeningPort}/?token=${token}`, shortcutsKey, broadcast, tell, toWindow, mailAction, snoozeReminder, taskAction, pictureOf, windowsShown, automaticUpdates: () => settings().autoUpdate !== false, close, holding: schedule.holding }
 }

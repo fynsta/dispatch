@@ -179,10 +179,11 @@ function openWindow({ id = randomUUID(), link, told = false }: { id?: string; li
   mains.set(window, id)
   if (link) focused.add(window)
   window.on('focus', () => (foremost = window))
+  window.on('show', tellShown).on('hide', tellShown).on('minimize', tellShown).on('restore', tellShown)
   window.on('close', (event) => keepHidden(window, event))
   // Windows logs off or shuts down without before-quit, and a window that refuses to close would hold that up.
   window.on('query-session-end', () => (quitting = true))
-  window.on('closed', () => mains.delete(window))
+  window.on('closed', () => (mains.delete(window), tellShown()))
   window.loadURL(`${origin}&main=${encodeURIComponent(id)}${link ? '&focus=1' : ''}`)
   if (link && !told) server.tell({ type: 'link', url: link }, id)
   if (windows && badged) window.setOverlayIcon(dot(), unreadWords(badged))
@@ -201,6 +202,8 @@ function keepHidden(window: BrowserWindow, event: Electron.Event) {
   window.setFullScreen(false)
 }
 const visibleMain = () => mainWindows().some((w) => w.isVisible())
+/** Tells the server whether a main window is on screen, which it reads less often in the background without. */
+const tellShown = () => server?.windowsShown(mainWindows().some((w) => w.isVisible() && !w.isMinimized()))
 
 /**
  * Links in mail open in the browser, never inside the app, and only web links do: a mailto: link starts a message in

@@ -55,6 +55,8 @@ describe('starting', () => {
     expect(window.visible).toBe(true)
     expect(window.loadURL).toHaveBeenCalledTimes(1)
     expect(window.webContents.reload).not.toHaveBeenCalled()
+    // The server reads less often in the background while none shows.
+    expect(fake.windowsShown.mock.calls).toEqual([[true], [false], [true]])
   })
 
   it('leaves full screen before hiding the window', async () => {
