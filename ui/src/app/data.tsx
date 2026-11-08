@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { accountName, call } from '../api'
 import { applyAppearance } from '../mail/appearance'
 import { bodyStore, type Bodies } from '../mail/bodies'
+import { conversationStore, type Conversations } from '../mail/conversations'
 import { folderName } from '../mail/folders'
 import { inOrder } from '../order'
 import { setLanguage, t, useLanguage } from '../i18n'
@@ -56,6 +57,8 @@ export type Data = Counts & {
   ownAddresses: string[]
   /** Message bodies, prefetched ahead of the reader and cached. */
   bodies: Bodies
+  /** Whole conversations, fetched ahead of the reader and cached. */
+  conversations: Conversations
   settings: Settings
   settingsLoaded: boolean
   setSettings: Dispatch<SetStateAction<Settings>>
@@ -113,6 +116,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
   const [muted, setMuted] = useState<Muted[]>([])
   const [identities, setIdentities] = useState<Record<string, Identity[]>>({})
   const [bodies] = useState(bodyStore)
+  const [conversations] = useState(conversationStore)
   const { notify, clearToast } = useToasting()
 
   const keymap = useMemo(() => keymapOf(settings.keys), [settings.keys])
@@ -268,12 +272,12 @@ export function DataProvider({ children }: { children: ReactNode }) {
   const data: Data = useMemo(
     () => ({
       accounts, setAccounts, refreshAccounts, folders, foldersLoaded, refreshFolders, nameOf, roleOf, folderLabelOf, isOwn, ownAddresses,
-      bodies, settings, settingsLoaded, setSettings, saveSettings, refreshSettings, keymap, k, desktop, setDesktop, identities, refreshIdentities,
+      bodies, conversations, settings, settingsLoaded, setSettings, saveSettings, refreshSettings, keymap, k, desktop, setDesktop, identities, refreshIdentities,
       unread, feedUnread, draftCounts, draftReplies, splitUnread, sharedUnread, refreshUnread, countUnread, setDraftCounts, setDraftReplies,
       scheduled, keptDrafts, reminders, refreshScheduled, outbox, refreshOutbox, muted, refreshMuted, notify, clearToast,
     }),
     [
-      accounts, refreshAccounts, folders, foldersLoaded, refreshFolders, nameOf, roleOf, folderLabelOf, isOwn, ownAddresses, bodies, settings,
+      accounts, refreshAccounts, folders, foldersLoaded, refreshFolders, nameOf, roleOf, folderLabelOf, isOwn, ownAddresses, bodies, conversations, settings,
       settingsLoaded, saveSettings, refreshSettings, keymap, k, desktop, identities, refreshIdentities, unread, feedUnread, draftCounts,
       draftReplies, splitUnread, sharedUnread, refreshUnread, countUnread, scheduled, keptDrafts, reminders, refreshScheduled, outbox,
       refreshOutbox, muted, refreshMuted, notify, clearToast,

@@ -84,7 +84,7 @@ function Main() {
   const screen = useScreen()
   const looking = useView()
   const {
-    accounts, setAccounts, refreshAccounts, folders, refreshFolders, nameOf, roleOf, folderLabelOf, isOwn, bodies,
+    accounts, setAccounts, refreshAccounts, folders, refreshFolders, nameOf, roleOf, folderLabelOf, isOwn, bodies, conversations,
     settings, setSettings, saveSettings, k, desktop, identities, refreshIdentities,
     unread, splitUnread, refreshUnread, scheduled,
     refreshScheduled, outbox, refreshOutbox, setDesktop, notify,
@@ -289,13 +289,14 @@ function Main() {
   }, [leavingSearch, openThread])
 
   /**
-   * Prefetches the bodies of conversations likely to open next so they show instantly: the one under the pointer, the
-   * selected or open one and its neighbours (where J, K and marking done go), then the top of the list. For each, only
-   * the messages the reader opens: the unread ones and the newest.
+   * Prefetches the conversations likely to open next so they show instantly: the one under the pointer, the selected or
+   * open one and its neighbours (where J, K and marking done go), then the top of the list. Of their bodies, only those
+   * of the messages the reader opens: the unread ones and the newest.
    */
   function fetchAhead() {
-    const near = [hovered.current, threads[index], threads[index + 1], threads[index - 1], ...threads.slice(0, 5)]
-    bodies.ahead(near.flatMap((t) => (t && !t.latest.draft ? t.messages.filter((m) => !m.seen || m === t.latest) : [])))
+    const near = [hovered.current, threads[index], threads[index + 1], threads[index - 1], ...threads.slice(0, 5)].filter((t): t is Thread => Boolean(t))
+    conversations.ahead(near)
+    bodies.ahead(near.flatMap((t) => (t.latest.draft ? [] : t.messages.filter((m) => !m.seen || m === t.latest))))
   }
   useEffect(fetchAhead, [threads, index, bodies])
 

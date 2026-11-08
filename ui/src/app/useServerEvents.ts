@@ -29,7 +29,7 @@ export function useServerEvents(scope: UseServerEventsScope) {
   const lists = useLists()
   const { load, reading, setConversationAsked } = useList()
   const { viewRole, search } = useView()
-  const { accounts, settingsLoaded, foldersLoaded, setDesktop, notify, bodies, refreshUnread, refreshScheduled, refreshOutbox, refreshAccounts, refreshFolders, refreshMuted } = useData()
+  const { accounts, settingsLoaded, foldersLoaded, setDesktop, notify, bodies, conversations, refreshUnread, refreshScheduled, refreshOutbox, refreshAccounts, refreshFolders, refreshMuted } = useData()
   const { setOverlay } = useScreen()
   // Events from the Mac app wait until there are accounts to write from, with their signatures and folders.
   const waiting = useRef<ServerEvent[]>([])
@@ -43,6 +43,7 @@ export function useServerEvents(scope: UseServerEventsScope) {
     refreshUnread()
     // New mail may reveal a group it came through.
     askGroupAddressesAgain()
+    conversations.forget()
     // Reloads the open conversation, e.g. to pick up a reply now in Sent or a re-saved draft.
     if (reading) setConversationAsked((n) => n + 1)
     if (!search) load('merge')

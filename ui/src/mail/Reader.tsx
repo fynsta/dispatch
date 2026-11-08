@@ -53,8 +53,8 @@ export type ReaderControl = {
 /** A conversation to read; actions on it live in the app's toolbar. */
 export type Props = {
   thread: Thread
-  /** The whole conversation, oldest first, once looked up; until then the thread's own messages. */
-  conversation: Summary[] | null
+  /** The whole conversation, oldest first; where it can't be looked up, the thread's own messages. */
+  conversation: Summary[]
   account?: Account
   /** The account's other addresses that are also the user's (Send as, Gmail's send-as). */
   aliases?: string[]
@@ -145,17 +145,16 @@ export function Reader({ thread, conversation, account, aliases = [], bodies, im
   // The right-click menu of a feed item's title link.
   const [menu, setMenu] = useState<{ x: number; y: number; items: Command[] } | null>(null)
   const key = useKey()
-  const held = conversation ?? thread.messages
   // With the messages that replies quote and the conversation lacks, read from those replies once their bodies load.
   const [bodiesRead, setBodiesRead] = useState(0)
-  const byTime = useMemo(() => withQuoted(held, bodies.ready), [held, bodiesRead])
+  const byTime = useMemo(() => withQuoted(conversation, bodies.ready), [conversation, bodiesRead])
   useEffect(() => {
     let on = true
-    const waiting = answeringMissing(held).filter((m) => !bodies.ready(m))
+    const waiting = answeringMissing(conversation).filter((m) => !bodies.ready(m))
     if (waiting.length) Promise.allSettled(waiting.map((m) => bodies.get(m))).then(() => on && setBodiesRead((n) => n + 1))
     return () => void (on = false)
-  }, [held])
-  const newest = held.at(-1)!
+  }, [conversation])
+  const newest = conversation.at(-1)!
   // Settings → Appearance sets the layout: by time, as a tree, or by time in lanes; N and P follow the displayed order.
   const layout = useAppearance().conversation ?? 'time'
   const { list, answers, depths, lanes } = useMemo(() => {
@@ -428,7 +427,7 @@ export function Reader({ thread, conversation, account, aliases = [], bodies, im
     const address = p.address?.toLowerCase()
     return Boolean(address) && (address === account?.email.toLowerCase() || aliases.some((a) => a.toLowerCase() === address))
   }
-  const answered = (picked && !focusedMessage?.draft && focusedMessage) || held.findLast((m) => !m.draft && !own(m.from)) || newest
+  const answered = (picked && !focusedMessage?.draft && focusedMessage) || conversation.findLast((m) => !m.draft && !own(m.from)) || newest
   // AI reads the messages from the server, which holds no quoted ones; their replies' quotes carry them.
   const onServer = list.filter((m) => !m.draft && !isQuoted(m))
   const sender = (m: Summary, small?: boolean) => <SenderAvatar person={m.from} feed={m.feed} icon={m.feed && feedIcons?.get(m.feed)} small={small} />

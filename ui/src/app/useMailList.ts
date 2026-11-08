@@ -4,9 +4,10 @@ import type { View } from '../mail/Sidebar'
 import { hideSplash } from '../splash'
 import { t } from '../i18n'
 import { pickedAfter, threadsOf, type Thread } from '../mail/threads'
+import { withOwn } from '../mail/conversations'
 import { useData } from './data'
-import { idsOf, newestFirst, oldestFirst, sizeKey } from './shared'
-import { useAsked, useCalled } from '../useCalled'
+import { idsOf, newestFirst, sizeKey } from './shared'
+import { useAsked } from '../useCalled'
 import type { Cursor, Summary } from '../../../server/api/mail.js'
 
 /** Identifies the list a view and search show, so a message waiting to open can be tied to it. */
@@ -29,7 +30,7 @@ const AHEAD = 10
  * conversation while another section shows, though only shows it as `openThread` while its own is.
  */
 export function useMailList(view: View, search: string, shown: boolean) {
-  const { accounts, settings, notify } = useData()
+  const { accounts, settings, notify, conversations } = useData()
   const [seen, setSeen] = useState(shown)
   const [messages, setMessages] = useState<Summary[]>([])
   const [hasMore, setHasMore] = useState(false)
@@ -122,12 +123,12 @@ export function useMailList(view: View, search: string, shown: boolean) {
   // Keeps the open conversation listed across refreshes, even if a change made elsewhere would remove it.
   const read = useRef<Thread | null>(null)
   read.current = opened
-  // Null until the conversation has been fetched for the open thread; otherwise the previous one would show in its place.
-  // What the server didn't answer comes from the list as it is now, so a refreshed list (a feed item corrected) shows.
+  // Null until the conversation has been fetched for the open thread, here or ahead; otherwise the previous one would show
+  // in its place.
   const openConversation = useMemo(() => {
-    if (!openThread || conversation?.threadId !== openThread.id) return null
-    const missing = openThread.messages.filter((m) => !conversation.messages.some((c) => c.id === m.id || (m.messageId && c.messageId === m.messageId)))
-    return [...conversation.messages, ...missing].sort(oldestFirst)
+    if (!openThread) return null
+    const found = conversation?.threadId === openThread.id ? conversation.messages : conversations.ready(openThread)
+    return found ? withOwn(openThread, found) : null
   }, [openThread, conversation])
   const current = openThread ?? threads[index]
   // The selection is pinned to its conversation, so mail arriving above doesn't move it. If the conversation left the
@@ -298,15 +299,15 @@ export function useMailList(view: View, search: string, shown: boolean) {
     setReading(true)
   }, [threads, loading])
 
-  // Fetches the whole conversation, including replies kept in other folders, for the reader.
-  // When refetching the same thread, keep showing the current copy until the new one arrives.
+  // Fetches the whole conversation again, including replies kept in other folders, for the reader, which shows what was
+  // fetched ahead meanwhile, else waits. When refetching the same thread, keep showing the current copy until the new one arrives.
   useEffect(() => setConversation((c) => (c && c.threadId === opened?.id ? c : null)), [opened?.id, conversationAsked])
-  useCalled(
-    'POST /api/conversation',
-    opened ? [{ accountId: opened.accountId, folder: opened.folder, threadId: opened.latest.threadId, ids: idsOf(opened.messages) }] : null,
-    [opened?.id, conversationAsked],
-    (list) => setConversation({ threadId: opened!.id, messages: list }),
-  )
+  useEffect(() => {
+    if (!opened) return
+    let on = true
+    conversations.refresh(opened).then((messages) => on && setConversation({ threadId: opened.id, messages }))
+    return () => void (on = false)
+  }, [opened?.id, conversationAsked])
 
   useEffect(() => {
     if (reading && !opened) setReading(false)

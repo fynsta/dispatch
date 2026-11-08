@@ -30,7 +30,7 @@ function open(messages: Summary[], { always = false, imagesFrom = [], own = [], 
   const actions = { onLoaded: vi.fn(), onTrust: vi.fn(), onReply: vi.fn(), onUntranslated: vi.fn() }
   function WithImages() {
     const images = useImages(always, imagesFrom, own, actions.onTrust)
-    return <Reader thread={thread} conversation={null} account={me} bodies={bodyStore()} images={images} {...actions} {...props} />
+    return <Reader thread={thread} conversation={thread.messages} account={me} bodies={bodyStore()} images={images} {...actions} {...props} />
   }
   render(<WithImages />, scroller && { container: document.body.appendChild(scroller) })
   return { server, thread, ...actions }

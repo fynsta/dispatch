@@ -348,7 +348,7 @@ describe('moving around', () => {
     await waitFor(() => expect(reading()).toBeInTheDocument())
     expect(screen.getByRole('heading', { name: 'Lunch on Friday?' })).toBeInTheDocument()
     expect(screen.getByText('2 of 3')).toBeInTheDocument()
-    expect(server.requests('POST conversation')[0].body).toEqual({
+    expect(server.requests('POST conversation').find((r) => r.body.ids.includes('<lunch-1@test>'))?.body).toEqual({
       accountId: 'a1',
       folder: 'INBOX',
       threadId: null,
@@ -361,6 +361,40 @@ describe('moving around', () => {
     press('u')
     expect(reading()).toBeNull()
     expect(selected()).toBe('Lunch on Friday?')
+  })
+
+  it('shows a conversation only once it has all of it, so what is open does not change under the user', async () => {
+    const server = inbox()
+    const held: (() => void)[] = []
+    const lunch = () => server.mail.filter((m) => m.subject.includes('Lunch'))
+    server.on('POST conversation', () => new Promise<Summary[]>((resolve) => held.push(() => resolve(lunch()))))
+    await start(server)
+    press('j')
+    press('Enter')
+    await waitFor(() => expect(server.requests('POST conversation').some((r) => r.body.ids.includes('<lunch-1@test>'))).toBe(true))
+    await act(async () => {})
+    expect(document.querySelectorAll('.reader-message')).toHaveLength(0)
+    await act(async () => held.forEach((answer) => answer()))
+    await waitFor(() => expect(document.querySelectorAll('.conversation .reader-message')).toHaveLength(3))
+  })
+
+  it('opens a conversation fetched ahead at once, all of it', async () => {
+    const server = await start()
+    press('j')
+    await waitFor(() => expect(server.requests('POST conversation').some((r) => r.body.ids.includes('<lunch-1@test>') && r.result)).toBe(true))
+    press('Enter')
+    expect(document.querySelectorAll('.conversation .reader-message')).toHaveLength(3)
+  })
+
+  it('shows the folder’s own messages of a conversation that can’t be looked up', async () => {
+    const server = inbox()
+    server.on('POST conversation', () => {
+      throw new Refusal('The server isn’t answering.')
+    })
+    await start(server)
+    press('j')
+    press('Enter')
+    await waitFor(() => expect(document.querySelectorAll('.conversation .reader-message')).toHaveLength(2))
   })
 
   it('opens with O and goes back with Escape', async () => {
@@ -709,6 +743,7 @@ describe('the toolbar', () => {
     await waitFor(() => expect(document.querySelector('.reader')).toBeInTheDocument())
     expect(reader().queryByRole('button', { name: 'Unsubscribe' })).toBeNull()
     press('j')
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Autumn sale' })).toBeInTheDocument())
     fireEvent.click(await reader().findByRole('button', { name: 'Unsubscribe' }))
     expect(header().queryByRole('button', { name: 'Unsubscribe' })).toBeNull()
     await waitFor(() => expect(server.requests('POST unsubscribe')).toHaveLength(1))

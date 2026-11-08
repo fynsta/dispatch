@@ -1,0 +1,11 @@
+{
+  "account": { "name": "Mila Krause", "email": "mila@gmail.test" },
+  "signature": "Mila",
+  "messages": [
+    { "messageId": "<a@test.local>", "thread": "2001", "from": "Lena Vogel <lena@test.local>", "subject": "Team offsite in May", "text": "Hi Mila,\n\nwhich week works for you, the first or the second?\n\nLena", "minutesAgo": 600, "seen": true },
+    { "messageId": "<b@gmail.test>", "thread": "2001", "sent": true, "to": "Lena Vogel <lena@test.local>", "inReplyTo": "<a@test.local>", "references": "<a@test.local>", "subject": "Re: Team offsite in May", "text": "Hi Lena,\n\nthe second week works better for me.\n\nMila", "minutesAgo": 500 },
+    { "messageId": "<c@test.local>", "thread": "2001", "from": "Lena Vogel <lena@test.local>", "inReplyTo": "<b@gmail.test>", "references": "<a@test.local> <b@gmail.test>", "subject": "Re: Team offsite in May", "text": "Great, then the second week. Should I book the house by the lake?\n\nLena", "minutesAgo": 400, "seen": true },
+    { "messageId": "<d@gmail.test>", "thread": "2001", "sent": true, "to": "Lena Vogel <lena@test.local>", "inReplyTo": "<c@test.local>", "references": "<a@test.local> <b@gmail.test> <c@test.local>", "subject": "Re: Team offsite in May", "text": "Yes, please book it. I'll send the agenda on Friday.\n\nMila", "minutesAgo": 300 },
+    { "messageId": "<e@test.local>", "thread": "2001", "from": "Lena Vogel <lena@test.local>", "inReplyTo": "<d@gmail.test>", "references": "<a@test.local> <b@gmail.test> <c@test.local> <d@gmail.test>", "subject": "Re: Team offsite in May", "text": "Booked! Looking forward to the agenda.\n\nLena", "minutesAgo": 200, "seen": true }
+  ]
+}

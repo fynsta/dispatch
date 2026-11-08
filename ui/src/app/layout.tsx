@@ -442,7 +442,9 @@ function listPage(scope: AppLayoutScope) {
   const { tasksOn, taskData } = tasks
   const { isOwn } = people
   const { accounts, besideList, arrived, lone, kb, messageList, startAt, safetyVersion, isFeed, reader, readOnOpen, images, removeInvite, answeredInvite, openMail } = scope
-  return openThread ? (
+  return openThread && !shownConversation ? (
+            <div className="empty" />
+          ) : openThread && shownConversation ? (
             <Reader
               key={openThread.id}
               startAt={startAt?.thread === openThread.id ? startAt.message : undefined}
