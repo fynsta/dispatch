@@ -39,13 +39,13 @@ import { useCalendar } from './app/useCalendar'
 import { useCompose } from './app/useCompose'
 import { useMailFiles } from './app/useMailFiles'
 import { listKey } from './app/useMailList'
-import { ListProvider, useList } from './app/listing'
+import { ListProvider, useLists } from './app/listing'
 import { usePeople } from './app/usePeople'
 import { useSearches } from './app/useSearches'
 import { useTasks } from './app/useTasks'
 import { useTriage } from './app/useTriage'
 import { windowLinks } from './app/windows'
-import { sectionsOn, windowTitle } from './app/sections'
+import { listOf, sectionsOn, windowTitle } from './app/sections'
 import { sectionOn } from '../../server/sections.ts'
 import { AppOverlays } from './app/overlays'
 import { AppLayout } from './app/layout'
@@ -90,7 +90,7 @@ function Main() {
     refreshScheduled, outbox, refreshOutbox, setDesktop, notify,
   } = data
   const { setOverlay } = screen
-  const { section, closeApart, view, setView, showSection, search, setSearch, searchText, setSearchText, viewRole } = looking
+  const { section, view, setView, showSection, search, setSearch, searchText, setSearchText, viewRole } = looking
   const shared = useShared()
   // With a reading pane, mail opens beside the list (right or below) instead of replacing it.
   const pane = settings.appearance?.readingPane ?? 'off'
@@ -117,8 +117,9 @@ function Main() {
   const reader = useRef<ReaderControl | null>(null)
   const images = useImages(settings.images === 'always', settings.imagesFrom ?? [], data.ownAddresses, trust)
 
-  // The mail list, the conversation selected in it, and the one being read.
-  const list = useList()
+  // The shown section's list, the conversation selected in it, and the one being read.
+  const lists = useLists()
+  const list = lists[listOf(section)]
   const {
     hasMore,
     loading,
@@ -129,7 +130,6 @@ function Main() {
     setStartAt,
     checked,
     all,
-    pendingOpen,
     keepOpen,
     threads,
     sizes,
@@ -227,7 +227,7 @@ function Main() {
     showDraft,
     searchFor,
     showView: () => setView({}),
-    showPeople: () => (closeApart(), setView({ account: CONTACTS })),
+    showPeople: () => showSection('people'),
     openFrom,
     look,
     trust,
@@ -254,18 +254,11 @@ function Main() {
     if (!search && !searchText?.trim()) setSearchText(null)
   }, [section])
 
-  // Leave People when it is turned off in Settings.
+  // An unsubscribed feed's view falls back to all feeds.
   useEffect(() => {
-    if (!peopleOn && inContacts) setView({})
-  }, [peopleOn, inContacts])
-
-  // An unsubscribed feed's view falls back to all feeds; turning feeds off falls back to the inbox.
-  useEffect(() => {
-    if (view.account !== FEEDS || !accounts) return
     const list = folders[FEEDS]
-    if (!sectionOn(settings, 'feeds')) setView({})
-    else if (list && view.folder && !list.some((f) => f.path === view.folder)) setView({ account: FEEDS })
-  }, [folders, view, accounts, settings.feeds])
+    if (view.account === FEEDS && list && view.folder && !list.some((f) => f.path === view.folder)) setView({ account: FEEDS })
+  }, [folders, view])
 
   // Poll for new mail every minute, also while reading (the open conversation stays put); server events bring it
   // sooner where the host supports them.
@@ -280,7 +273,7 @@ function Main() {
 
   useServerEvents({
     writeTo, openLink, replyFromNotification, runCommand, sendLater, openWindow, send,
-    recheckSafety, openMail, calendar, tasks, inboxFor, people, booking,
+    recheckSafety, openMail, show, calendar, tasks, inboxFor, people, booking,
   })
 
   // A conversation's own window closes once it has shown the conversation and the conversation is gone (done, deleted
@@ -487,33 +480,28 @@ function Main() {
    * a search of all mail finds it, shown over the inbox.
    */
   async function openMail(messageId: string, accountId?: string, split?: string) {
-    closeApart()
     const located = await call('GET /api/where', { messageId, ...(accountId && { account: accountId }) }).catch(() => null)
     if (!located) return findMail(messageId, accountId, split)
     const where = located.inbox ? { ...inboxFor(located.accountId), ...(split && { split }) } : { account: located.accountId, folder: located.folder }
-    pendingOpen.current = { id: '', accountId: located.accountId, messageId, where: listKey(where, ''), date: located.date, otherwise: () => findMail(messageId, located.accountId, split) }
-    setSearchText(null)
-    setSearch('')
-    setView(where)
+    lists.mail.pendingOpen.current = { id: '', accountId: located.accountId, messageId, where: listKey(where, ''), date: located.date, otherwise: () => findMail(messageId, located.accountId, split) }
+    show(where)
   }
 
   function findMail(messageId: string, accountId?: string, split?: string) {
     const where = { ...inboxFor(accountId), ...(split && { split }) }
     const query = `rfc822msgid:${messageId}`
-    pendingOpen.current = { id: '', accountId, messageId, where: listKey(where, query) }
+    lists.mail.pendingOpen.current = { id: '', accountId, messageId, where: listKey(where, query) }
     setView(where)
     searchFor(query)
     // Blur the search field so keys go to the conversation, as after searching with ↵.
     setTimeout(() => (document.activeElement as HTMLElement | null)?.closest('.search-field') && (document.activeElement as HTMLElement).blur())
   }
 
-  /** Switches to a view picked in the sidebar, which ends any search. */
+  /** Switches to a view picked in the sidebar, which ends its list's search. */
   function show(next: View) {
-    // The picked view may already be the one beneath the calendar; closing the calendar then shows it again.
-    closeApart()
+    setView(next)
     setSearchText(null)
     setSearch('')
-    setView(next)
   }
 
   function trust(address: string) {
@@ -526,7 +514,7 @@ function Main() {
   /** Opens a message's conversation found by the search `query`, within All accounts (or the message's account's inbox when All accounts is off), so U goes back to that search. */
   function openFrom(summary: Summary, query: string) {
     const where = inboxFor(summary.accountId)
-    pendingOpen.current = { id: summary.id, accountId: summary.accountId, messageId: summary.messageId, where: listKey(where, query) }
+    lists.mail.pendingOpen.current = { id: summary.id, accountId: summary.accountId, messageId: summary.messageId, where: listKey(where, query) }
     setView(where)
     searchFor(query)
   }

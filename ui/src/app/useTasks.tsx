@@ -9,7 +9,6 @@ import { listColor, listName, tasksByMail, type TaskMode } from '../tasks/tasks'
 import { type TaskData, type TasksHandle } from '../tasks/TasksView'
 import type { Thread } from '../mail/threads'
 import { useData } from './data'
-import { useList } from './listing'
 import { useScreen } from './screen'
 import { useView } from './view'
 import { useTaskActions } from '../tasks/taskActions'
@@ -32,8 +31,7 @@ export function mailOf(thread: Thread): TaskMail | undefined {
 export function useTasks({ openMail }: { openMail: (messageId: string, accountId?: string) => void }) {
   const { accounts, settings, notify } = useData()
   const { setOverlay, openSettings, remember } = useScreen()
-  const { section, showSection, closeApart } = useView()
-  const { setReading } = useList()
+  const { section, showSection } = useView()
   const tasksOpen = section === 'tasks'
   // The Tasks mode, the single list shown in Lists mode (picked in the sidebar), and the tasks being dragged onto a list.
   const [place, setPlace] = usePlace('tasks', { mode: 'today', list: null })
@@ -57,16 +55,12 @@ export function useTasks({ openMail }: { openMail: (messageId: string, accountId
   useEffect(() => {
     if (taskFocus && taskData && !taskData.lists.some((l) => l.id === taskFocus)) setTaskFocus(null)
   }, [taskFocus, taskData])
-  // Turning Tasks off in Settings closes them.
   useEffect(() => {
-    if (!tasksOn) closeApart('tasks')
-    else refreshTasks()
+    if (tasksOn) refreshTasks()
   }, [tasksOn])
 
   function openTasks() {
-    if (!tasksOn) return
-    setReading(false)
-    showSection('tasks')
+    if (tasksOn) showSection('tasks')
   }
   // What a reminder, link or the palette asks Tasks to show; applied once Tasks are open and loaded.
   const [toShow, setToShow] = useState<{ show: (view: TasksHandle) => void } | null>(null)

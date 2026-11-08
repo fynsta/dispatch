@@ -2,7 +2,7 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { account, day, mail } from '../../test/fake-backend'
-import { me, anna, ben, shop, inbox, files, twoAccounts, start, go, subjects, selected, picked, title, press, reading, field, inSentence, header, searchField, palette, item, command, typeInPalette, sidebarRow, sheet, sidebar, folderItems, runCommand, toasted, railItem } from '../../test/app'
+import { me, anna, ben, shop, inbox, files, twoAccounts, start, go, subjects, selected, picked, title, press, reading, field, inSentence, header, searchField, palette, item, command, typeInPalette, sidebarRow, sheet, sidebar, folderItems, runCommand, toasted, railItem, paletteItems } from '../../test/app'
 
 // Searching: the field and the palette, saved searches, the split inbox, and completing what is typed.
 
@@ -70,6 +70,22 @@ describe('search and the palette', () => {
     expect(server.requests('POST settings').at(-1)?.body).toEqual({ sectionOrder: ['tasks', 'mail', 'calendar', 'people', 'feeds'] })
     press('1', { metaKey: true, code: 'Digit1' })
     await waitFor(() => expect(document.querySelector('.tasks-view')).toBeTruthy())
+  })
+
+  it('comes back to the conversation left open in Mail, which nothing reaches while the calendar shows', async () => {
+    await start()
+    press('o')
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Quarterly numbers' })).toBeInTheDocument())
+    go('c')
+    await waitFor(() => expect(document.querySelector('.calendar')).toBeTruthy())
+    expect(reading()).toBeNull()
+    press('k', { metaKey: true })
+    typeInPalette('Type a command or folder…', 'Find in the conversation')
+    expect(paletteItems()).not.toContain('Find in the conversation')
+    press('Escape')
+    go('m')
+    expect(reading()).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Quarterly numbers' })).toBeInTheDocument()
   })
 
   it('hides a section from its menu on the rail, as Settings does', async () => {

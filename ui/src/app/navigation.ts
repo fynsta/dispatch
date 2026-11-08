@@ -41,21 +41,10 @@ export function appNavigation(scope: AppNavigationScope) {
     call('POST /api/settings', changes).then(recheckSafety, (e) => notify(e.message))
   }
 
-  /**
-   * Shows a section where it was left, picked in the rail, with ⌘1 and up, or with G plus its key: the conversation read
-   * and the search are left behind.
-   */
-  function openSection(section: SectionId) {
-    setReading(false)
-    setSearchText(null)
-    setSearch('')
-    showSection(section)
-  }
-
   /** G plus a key: goes to the section or folder role. When several accounts have one, the palette opens filtered to it. */
   function goTo(role: string) {
     const section = SECTIONS.find((s) => s.shortcut === role)
-    if (section) return sections.some((s) => s.id === section.id) && openSection(section.id)
+    if (section) return sections.some((s) => s.id === section.id) && showSection(section.id)
     if (role === 'inbox') return show(view.account && !inContacts && !inFeeds ? { account: view.account } : {})
     const candidates = inFeeds ? [FEEDS] : (accounts ?? []).filter((a) => !view.account || inContacts || a.id === view.account).map((a) => a.id)
     // Gmail's Done is not a folder but all mail outside the inbox, listed by role.
@@ -149,7 +138,7 @@ export function appNavigation(scope: AppNavigationScope) {
     setView(inboxes[(at + delta + inboxes.length) % inboxes.length])
     return true
   }
-  return { showLabel, dismissWarning, goTo, openSection, openSearch, openFound, openEvent, searchAsSaid, closeSearch, searchTyped, searchAll, short, cycleInbox }
+  return { showLabel, dismissWarning, goTo, openSearch, openFound, openEvent, searchAsSaid, closeSearch, searchTyped, searchAll, short, cycleInbox }
 }
 
 export type AppNavigationScope = {

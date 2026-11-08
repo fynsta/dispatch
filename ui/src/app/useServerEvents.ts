@@ -6,7 +6,7 @@ import { shown } from '../keys'
 import type { View } from '../mail/Sidebar'
 import { askGroupAddressesAgain } from '../people/groups'
 import { useData } from './data'
-import { useList } from './listing'
+import { useList, useLists } from './listing'
 import { useScreen } from './screen'
 import { useView } from './view'
 import { useBooking } from './useBooking'
@@ -24,10 +24,11 @@ export type ServerEvent = Event<Draft>
 export function useServerEvents(scope: UseServerEventsScope) {
   const {
     writeTo, openLink, replyFromNotification, runCommand, sendLater, openWindow, send,
-    recheckSafety, openMail, calendar, tasks, inboxFor, people, booking,
+    recheckSafety, openMail, show, calendar, tasks, inboxFor, people, booking,
   } = scope
-  const { load, reading, setConversationAsked, setReading, pendingOpen } = useList()
-  const { viewRole, search, setSearch, setSearchText, setView, closeApart } = useView()
+  const lists = useLists()
+  const { load, reading, setConversationAsked } = useList()
+  const { viewRole, search } = useView()
   const { accounts, settingsLoaded, foldersLoaded, setDesktop, notify, bodies, refreshUnread, refreshScheduled, refreshOutbox, refreshAccounts, refreshFolders, refreshMuted } = useData()
   const { setOverlay } = useScreen()
   // Events from the Mac app wait until there are accounts to write from, with their signatures and folders.
@@ -88,15 +89,12 @@ export function useServerEvents(scope: UseServerEventsScope) {
         // A notification was clicked: find its message by ID (like a dispatch: link does) in its account's inbox or the
         // split it went to, whatever list is shown and in whatever order.
         setOverlay(null)
-        setReading(false)
+        lists.mail.setReading(false)
         const accountId = event.accountId ?? event.id.split(':')[0]
         if (event.messageId) return openMail(event.messageId, accountId, event.split)
-        closeApart()
         const where = inboxFor(accountId)
-        pendingOpen.current = { id: event.id, where: listKey(where, '') }
-        setSearch('')
-        setSearchText(null)
-        return setView(where)
+        lists.mail.pendingOpen.current = { id: event.id, where: listKey(where, '') }
+        return show(where)
       }
       case 'calendar':
         bodies.forgetCalendared()
@@ -167,6 +165,8 @@ export type UseServerEventsScope = {
   send: ReturnType<typeof useCompose>['send']
   recheckSafety: () => void
   openMail: (messageId: string, accountId?: string, split?: string) => void
+  /** Shows a view, ending its list's search. */
+  show: (view: View) => void
   calendar: Pick<ReturnType<typeof useCalendar>, 'refreshCalendars' | 'showEvent'>
   tasks: Pick<ReturnType<typeof useTasks>, 'refreshTasks' | 'showTask' | 'showMode'>
   inboxFor: (accountId?: string) => View

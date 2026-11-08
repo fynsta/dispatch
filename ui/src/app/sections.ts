@@ -93,19 +93,14 @@ export const SECTIONS: Section[] = [
   },
 ]
 
-/** The sections shown in place of the list. */
-export type Apart = Extract<SectionId, 'calendar' | 'tasks'>
-export const isApart = (id: SectionId): id is Apart => id === 'calendar' || id === 'tasks'
+/** The sections with a list of mail of their own. */
+export type ListId = Extract<SectionId, 'mail' | 'feeds'>
 
-/** The sections that show a list, in place of which the calendar or Tasks show. */
-export type Listed = Exclude<SectionId, Apart>
+/** The list a section shows and searches: Feeds their own, every other section Mail's. */
+export const listOf = (section: SectionId): ListId => (section === 'feeds' ? 'feeds' : 'mail')
 
 /** The section a view belongs to, by its account. */
-export function listedOf(view: View): Listed {
-  if (view.account === CONTACTS) return 'people'
-  if (view.account === FEEDS) return 'feeds'
-  return 'mail'
-}
+export const sectionOf = (view: View): SectionId => (view.account === CONTACTS ? 'people' : view.account === FEEDS ? 'feeds' : 'mail')
 
 /** A window's title: its section, then the place in it that is shown ("Feeds – Unread"), or the section alone. */
 export function windowTitle(id: SectionId, place = '') {
@@ -113,9 +108,10 @@ export function windowTitle(id: SectionId, place = '') {
   return place && place !== section ? `${section} – ${place}` : section
 }
 
+const LINKED: Record<SectionId, View | 'calendar' | 'tasks'> = { mail: {}, calendar: 'calendar', tasks: 'tasks', people: { account: CONTACTS }, feeds: { account: FEEDS } }
+
 /** The view a section opens at, in the form `linkOf` takes. */
-export const placeOf = (id: SectionId): View | 'calendar' | 'tasks' =>
-  isApart(id) ? id : id === 'people' ? { account: CONTACTS } : id === 'feeds' ? { account: FEEDS } : {}
+export const placeOf = (id: SectionId) => LINKED[id]
 
 const inRailOrder = (settings: Settings) => inOrder(SECTIONS, (s) => s.id, settings.sectionOrder)
 

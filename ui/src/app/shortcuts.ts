@@ -19,9 +19,9 @@ const GO_TO: Record<string, string> = {
 /** Runs shortcut `id` in the current place; returns whether it did anything. */
 export function shortcut(id: string, scope: ShortcutScope): boolean {
   const { section, besideList, open, lone, reader, openedOut, people, sections, inFeeds } = scope
-  const { goTo, openSection, closeSearch } = scope.nav
+  const { goTo, closeSearch } = scope.nav
   const { splits, showSplit } = scope.saved
-  const { search, searchText } = scope.looking
+  const { search, searchText, showSection } = scope.looking
   const { openThread, step, extend, check, index, setReading, threads } = scope.list
   const { setOverlay } = scope.screen
   const { personThread, shownPerson } = people
@@ -32,7 +32,7 @@ export function shortcut(id: string, scope: ShortcutScope): boolean {
   // ⌘1 and up: the rail's sections in order.
   if (id.startsWith('section-')) {
     const to = sections[Number(id.slice('section-'.length)) - 1]
-    if (to) openSection(to.id)
+    if (to) showSection(to.id)
     return Boolean(to)
   }
   // While a split inbox's list shows: ⌘1 is the inbox's own list, ⌘2 and up its splits.
@@ -118,7 +118,8 @@ export type ShortcutScope = ActionScope &
   Pick<AppScope, 'open' | 'openedOut'> & {
     list: Pick<AppScope['list'], 'step' | 'extend' | 'check' | 'index' | 'setReading' | 'threads'>
     triage: Pick<AppScope['triage'], 'openRowMenu'>
-    nav: Pick<AppScope['nav'], 'openSection' | 'closeSearch'>
+    nav: Pick<AppScope['nav'], 'closeSearch'>
+    looking: Pick<AppScope['looking'], 'search' | 'searchText' | 'viewRole' | 'showSection'>
     saved: Pick<AppScope['saved'], 'splits' | 'showSplit'>
     people: Pick<AppScope['people'], 'actContacts' | 'intoPerson' | 'stepPerson' | 'openPersonMenu' | 'shownPerson'>
   }

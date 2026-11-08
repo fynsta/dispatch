@@ -7,7 +7,6 @@ import { t } from '../i18n'
 import type { AppLink } from '../links'
 import type { Command } from '../components/Palette'
 import { useData } from './data'
-import { useList } from './listing'
 import { useScreen } from './screen'
 import { usePlace } from './places'
 import { useView } from './view'
@@ -22,8 +21,7 @@ import type { Message } from '../../../server/api/mail.js'
  * or the palette.
  */
 export function useCalendar() {
-  const { section, showSection, closeApart } = useView()
-  const { setReading } = useList()
+  const { section, showSection } = useView()
   const { accounts, settings, saveSettings, notify } = useData()
   const { setOverlay, openSettings } = useScreen()
   const calendarOpen = section === 'calendar'
@@ -48,9 +46,9 @@ export function useCalendar() {
     refreshCalendars()
   }, [])
 
-  // Turning the calendar off in Settings closes it and the day panel.
+  // Turning the calendar off in Settings closes its day panel beside the mail too.
   useEffect(() => {
-    if (!calendarOn) (closeApart('calendar'), setDayShown(null))
+    if (!calendarOn) setDayShown(null)
   }, [calendarOn])
 
   // Event actions, plus the day and event a reminder or link asks to show, applied once the calendar is open.
@@ -66,7 +64,6 @@ export function useCalendar() {
 
   function openCalendar() {
     if (!calendarOn) return
-    setReading(false)
     showSection('calendar')
   }
 

@@ -3,26 +3,25 @@ import type { View } from '../mail/Sidebar'
 import { CONTACTS, FEEDS } from '../api'
 import { useData } from './data'
 import { usePlace } from './places'
-import { isApart, listedOf, type Apart, type Listed } from './sections'
-import type { SectionId } from '../../../server/sections.ts'
+import { listOf, sectionOf, type ListId } from './sections'
+import { sectionOn, type SectionId } from '../../../server/sections.ts'
 
 const PEOPLE: View = { account: CONTACTS }
 
 /*
- * What the window shows: its section, and in the list the view picked in the sidebar and the search typed, which
- * cancel each other. Read through `useView`.
+ * What the window shows: its section, and for each list, Mail's and Feeds', the view picked in the sidebar and the
+ * search typed, which cancel each other. Each section is shown as it was left. The view and search read here are the
+ * shown section's (see `listOf`). Read through `useView`.
  */
 
 export type Looking = {
-  /** The section shown: the calendar or Tasks in place of the list, else Mail, People or Feeds by the view's account. */
   section: SectionId
-  /** Shows a section where it was left: the calendar or Tasks in place of the list, the others as the list. */
   showSection: (section: SectionId) => void
-  /** Shows the list again in place of `apart`, or of whichever of them is shown when it is left out. */
-  closeApart: (apart?: Apart) => void
   view: View
   /** Shows the section the view belongs to, at that view. */
   setView: Dispatch<SetStateAction<View>>
+  /** Each list's view and search, shown or not. */
+  lists: Record<ListId, { view: View; search: string }>
   /** Contents of the search box; null while it is closed. */
   searchText: string | null
   setSearchText: Dispatch<SetStateAction<string | null>>
@@ -46,37 +45,59 @@ export function useView(): Looking {
 }
 
 export function ViewProvider({ children }: { children: ReactNode }) {
-  const { roleOf } = useData()
-  const [listed, setListed] = useState<Listed>('mail')
+  const { roleOf, settings } = useData()
+  const [section, setSection] = useState<SectionId>('mail')
   const [mail, setMail] = usePlace('mail', {})
   const [feeds, setFeeds] = usePlace('feeds', { account: FEEDS })
-  const views: Record<Listed, View> = { mail, feeds, people: PEOPLE }
-  const view = views[listed]
-  const viewNow = useRef(view)
-  viewNow.current = view
-  const setView = useCallback((to: SetStateAction<View>) => {
-    const next = typeof to === 'function' ? to(viewNow.current) : to
-    const section = listedOf(next)
-    setListed(section)
-    // People's view is always the same; its place is what People's own state keeps (usePeopleList).
-    if (section === 'mail') setMail(next)
-    if (section === 'feeds') setFeeds(next)
+  const [searches, setSearches] = useState<Record<ListId, string>>({ mail: '', feeds: '' })
+  const [searchTexts, setSearchTexts] = useState<Record<ListId, string | null>>({ mail: null, feeds: null })
+  const list = listOf(section)
+  // People's view is always the same; its place is what People's own state keeps (usePeopleList).
+  const view = section === 'people' ? PEOPLE : { mail, feeds }[list]
+  const search = searches[list]
+  const searchText = searchTexts[list]
+  const now = useRef({ view, list })
+  now.current = { view, list }
+
+  // A search set right after a section or view goes to that one's list, before the window shows it.
+  const showSection = useCallback((id: SectionId) => {
+    now.current.list = listOf(id)
+    setSection(id)
   }, [])
-  const [searchText, setSearchText] = useState<string | null>(null)
-  const [search, setSearch] = useState('')
+  const setView = useCallback((to: SetStateAction<View>) => {
+    const next = typeof to === 'function' ? to(now.current.view) : to
+    const shown = sectionOf(next)
+    showSection(shown)
+    if (shown === 'mail') setMail(next)
+    if (shown === 'feeds') setFeeds(next)
+  }, [])
+  /** Sets something kept per list, for the list of the section shown. */
+  function ofList<T>(set: Dispatch<SetStateAction<Record<ListId, T>>>): Dispatch<SetStateAction<T>> {
+    return (to) => {
+      const at = now.current.list
+      set((all) => ({ ...all, [at]: typeof to === 'function' ? (to as (was: T) => T)(all[at]) : to }))
+    }
+  }
+  const setSearch = useCallback(ofList(setSearches), [])
+  const setSearchText = useCallback(ofList(setSearchTexts), [])
+
+  // Mail's search shows in Mail, also when typed in the calendar.
+  useEffect(() => {
+    if (searches.mail) showSection('mail')
+  }, [searches.mail])
+  // A section turned off gives way to Mail.
+  useEffect(() => {
+    if (!sectionOn(settings, section)) showSection('mail')
+  }, [settings, section])
+
   const viewRole = view.role ?? (view.folder ? roleOf(view.account ?? '', view.folder) : 'inbox')
   const viewKey = JSON.stringify([view, search])
   const latestView = useRef(viewKey)
   latestView.current = viewKey
-  const [apart, setApart] = useState<Apart | null>(null)
-  // Picking any other view closes the calendar and Tasks.
-  useEffect(() => setApart(null), [viewKey])
-  const section = apart ?? listed
-  const closeApart = useCallback((which?: Apart) => setApart((shown) => (!which || shown === which ? null : shown)), [])
-  const showSection = useCallback((id: SectionId) => (isApart(id) ? setApart(id) : (setApart(null), setListed(id))), [])
+  const lists = useMemo(() => ({ mail: { view: mail, search: searches.mail }, feeds: { view: feeds, search: searches.feeds } }), [mail, feeds, searches])
   const looking = useMemo(
-    () => ({ section, showSection, closeApart, view, setView, searchText, setSearchText, search, setSearch, viewRole, viewKey, latestView }),
-    [section, showSection, closeApart, view, searchText, search, viewRole, viewKey],
+    () => ({ section, showSection, view, setView, lists, searchText, setSearchText, search, setSearch, viewRole, viewKey, latestView }),
+    [section, view, lists, searchText, search, viewRole, viewKey],
   )
   return <ViewContext.Provider value={looking}>{children}</ViewContext.Provider>
 }

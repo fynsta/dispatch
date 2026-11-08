@@ -30,10 +30,8 @@ export function useSearches({
 }) {
   const { accounts, settings, setSettings, saveSettings, notify, folders, settingsLoaded, refreshUnread } = useData()
   const { setOverlay } = useScreen()
-  const { view, setView, search, searchText, closeApart } = useView()
+  const { view, setView, search, searchText } = useView()
   const { setReading } = useList()
-  /** Closes the open conversation and the calendar to make way for a list. */
-  const leave = () => (setReading(false), closeApart('calendar'))
   const searches = settings.searches ?? []
   const shownSaved = savedShown(searches, view, search)
   const inFeeds = view.account === FEEDS
@@ -56,7 +54,7 @@ export function useSearches({
 
   /** Shows the inbox's own list, or one of its splits (⌘1 to ⌘9, tabs, sidebar). */
   function showSplit(id?: string) {
-    leave()
+    setReading(false)
     show({ ...inboxView, ...(id && { split: id }) })
   }
 
@@ -117,7 +115,7 @@ export function useSearches({
   function openSaved(saved: SavedSearch) {
     const savedView = viewOf(saved)
     const accountGone = savedView.account && savedView.account !== FEEDS && !accounts?.some((a) => a.id === savedView.account)
-    leave()
+    setReading(false)
     if (saved.split && !accountGone && splitsIn(searches, savedView).includes(saved)) return show({ ...savedView, split: saved.id })
     setView(accountGone ? {} : savedView)
     searchFor(saved.query)

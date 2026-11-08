@@ -2,7 +2,7 @@ import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/re
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { account, day, emit, mail } from '../../test/fake-backend'
-import { me, inbox, start, rows, subjects, selected, title, press, reading, paletteItems, field, header, palette, item, command, typeInPalette, sheet, sidebar, sidebarRow, railItem, toasted } from '../../test/app'
+import { me, inbox, start, rows, subjects, selected, title, press, reading, paletteItems, field, header, palette, item, command, typeInPalette, sheet, sidebar, sidebarRow, railItem, toasted, searchField } from '../../test/app'
 
 // Feeds: following them, their folders, their items in the list and the reader.
 
@@ -67,6 +67,34 @@ describe('feeds', () => {
     fireEvent.click(screen.getByRole('tab', { name: 'Sections' }))
     fireEvent.click(screen.getByRole('switch', { name: 'Feeds' }))
     await waitFor(() => expect(railNames()).not.toContain('Feeds'))
+  })
+
+  it('keeps Mail’s search and Feeds’ open post while the other shows, each shown again at once as it was', async () => {
+    await start(withFeed())
+    press('/')
+    await userEvent.type(searchField()!, 'lunch{Enter}')
+    await waitFor(() => expect(subjects()).toEqual(['Lunch on Friday?']))
+    openFeed('A Blog')
+    await waitFor(() => expect(subjects()).toEqual(['New post', 'Old post']))
+    press('o')
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'New post' })).toBeInTheDocument())
+    // Shown again with nothing to wait for: neither list was emptied and loaded anew.
+    press('g')
+    press('m')
+    expect(title()).toBe('Search')
+    expect(subjects()).toEqual(['Lunch on Friday?'])
+    press('g')
+    press('f')
+    expect(screen.getByRole('heading', { name: 'New post' })).toBeInTheDocument()
+  })
+
+  it('opens the message of a notification clicked while Feeds show, in Mail', async () => {
+    const server = await start(withFeed())
+    openFeed('A Blog')
+    await waitFor(() => expect(title()).toBe('A Blog'))
+    emit({ type: 'open', id: server.mail.find((m) => m.messageId === '<numbers@test>')!.id })
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Quarterly numbers' })).toBeInTheDocument())
+    expect(title()).toBe('Inbox')
   })
 
   it('lists the feeds followed once turned on, as the server tells their folders changed', async () => {
