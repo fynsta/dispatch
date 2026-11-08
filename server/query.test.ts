@@ -184,6 +184,12 @@ describe('forGmail', () => {
     expect(forGmail('is:bulk -from:github')).toBe('{category:promotions category:updates category:forums} -from:github')
     expect(forGmail('-is:bulk')).toBe('-{category:promotions category:updates category:forums}')
   })
+
+  it('names a label as Gmail does, which finds nothing by its name in quotes', () => {
+    expect(forGmail('label:"[Clients] Äpfel/Kind ✓" budget')).toBe('label:[clients]-äpfel-kind-✓ budget')
+    expect(forGmail('-label:Work/2026')).toBe('-label:work-2026')
+    expect(forGmail('mislabel:x')).toBe('mislabel:x')
+  })
 })
 
 describe('is:bulk on the server', () => {

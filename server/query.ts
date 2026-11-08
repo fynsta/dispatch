@@ -272,13 +272,17 @@ export function criteria(text: string, now: Date = new Date(), own: string[] = [
 
 /**
  * The query rewritten for Gmail: `with:` as from, to or cc in braces (Gmail's OR syntax); `is:bulk` as the categories
- * Gmail sorts such mail into.
+ * Gmail sorts such mail into; `label:` with the label's name as Gmail's search takes it.
  */
 export function forGmail(text: string) {
   return text
     .replace(/(^|\s)(-?)with:("[^"]*"?|\S+)/gi, (all, space, minus, value) => `${space}${minus}{from:${value} to:${value} cc:${value}}`)
     .replace(/(^|\s)(-?)is:bulk\b/gi, (all, space, minus) => `${space}${minus}{category:promotions category:updates category:forums}`)
+    .replace(/(^|\s)(-?)label:("[^"]*"?|\S+)/gi, (all, space, minus, value) => `${space}${minus}label:${gmailLabel(value.replace(/^"|"$/g, ''))}`)
 }
+
+/** A label's name as Gmail's search takes it: lowercase, with `-` for each space and `/`. */
+const gmailLabel = (name: string) => name.toLowerCase().replace(/[\s/]/g, '-')
 
 const named = (people: Person | Person[] | null | undefined) => [people ?? []].flat().map((p) => `${p.name ?? ''} <${p.address ?? ''}>`).join(', ')
 
@@ -327,10 +331,8 @@ export function matches(text: string, message: Matched, now: Date = new Date(), 
       case 'rfc822msgid':
         return message.messageId === `<${value.replace(/^<|>$/g, '')}>`
       // Labels match folder paths like the cache: case-insensitively, with `-` standing for `/` or a space.
-      case 'label': {
-        const wanted = value.toLowerCase()
-        return (message.labels ?? []).some((l) => l.toLowerCase() === wanted || l.toLowerCase().replace(/[\s/]/g, '-') === wanted.replace(/[\s/]/g, '-'))
-      }
+      case 'label':
+        return (message.labels ?? []).some((l) => gmailLabel(l) === gmailLabel(value))
       // Attachment name, where known; mail that is just arriving may not have its attachment names read yet.
       case 'filename':
         return (message.files ?? []).some((f) => has(f.name, value))
