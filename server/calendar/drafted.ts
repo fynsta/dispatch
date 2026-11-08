@@ -1,6 +1,6 @@
 import type { Booking, CalendarEvent, EventDraft } from '../api/calendar.js'
 
-/** Whether the user may move the event to another calendar: their own, and not one Gmail made (which Google lets other apps change only the reminders of). */
+/** Whether the user may move the event to another calendar: their own, and not one Gmail made, which Google lets no other app move. */
 export const movable = (event: Pick<CalendarEvent, 'mine' | 'fromGmail'>) => event.mine && !event.fromGmail
 
 /**

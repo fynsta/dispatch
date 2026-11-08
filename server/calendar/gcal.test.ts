@@ -236,7 +236,7 @@ describe('Google calendars', () => {
     expect(calendars.between(soon - HOUR, soon + 30 * 24 * HOUR).map((o) => o.summary)).toEqual([lunch.summary])
   })
 
-  it('changes no more of an event Gmail made than Google lets other apps: its reminders', async () => {
+  it('changes only the reminders of an event Gmail made, of all Dispatch edits the one part Google lets other apps change', async () => {
     events['me@gmail.com'] = [{ ...lunch, id: 'flight', iCalUID: 'flight@google.com', eventType: 'fromGmail', summary: 'Flight to Lisbon', organizer: { email: 'me@gmail.com', self: true } }]
     await calendars.refreshNow()
     const [found] = calendars.between(soon - HOUR, soon + 30 * 24 * HOUR)
