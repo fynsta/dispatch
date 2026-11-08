@@ -195,7 +195,7 @@ function sheetOverlays(scope: AppOverlaysScope) {
           onClose={() => setOverlay(null)}
         />
       )}
-      {overlay?.name === 'subscribe-calendar' && <SubscribeCalendar onDone={(c) => (calendar.refreshCalendars(), notify(t('Subscribed to {feed}', { feed: c.name })))} onClose={() => openSettings('calendars')} />}
+      {overlay?.name === 'subscribe-calendar' && <SubscribeCalendar onDone={(c) => (calendar.refreshCalendars(), notify(t('Subscribed to {feed}', { feed: c.name })))} onClose={() => (overlay.fromSettings ? openSettings('calendars') : setOverlay(null))} />}
       {overlay?.name === 'autoreply' && (
         <AutoReplySheet
           accounts={accountsOf(overlay.accountIds)}
@@ -282,7 +282,7 @@ function settingsOverlay(scope: AppOverlaysScope) {
               onDoneHidden={tasks.tasksOn ? (calendarDoneHidden) => saveSettings({ calendarDoneHidden }) : undefined}
               declinedHidden={calendar.declinedHidden}
               onDeclinedHidden={(calendarDeclinedHidden) => saveSettings({ calendarDeclinedHidden })}
-              onSubscribe={() => setOverlay({ name: 'subscribe-calendar' })}
+              onSubscribe={() => setOverlay({ name: 'subscribe-calendar', fromSettings: true })}
               onChanged={() => Promise.all([calendar.refreshCalendars(), refreshAccounts()])}
             />
           )}

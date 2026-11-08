@@ -456,6 +456,21 @@ describe('events in search', () => {
 })
 
 describe('managing calendars', () => {
+  it('goes back from subscribing to where it was asked for: the list from ⌘K, Settings from Settings', async () => {
+    await start()
+    press('k', { metaKey: true })
+    fireEvent.click(await screen.findByText('Subscribe to a calendar', { selector: '.palette *' }))
+    fireEvent.keyDown(await screen.findByRole('textbox', { name: 'Calendar address' }), { key: 'Escape' })
+    expect(screen.queryByRole('textbox', { name: 'Calendar address' })).toBeNull()
+    expect(screen.queryByRole('dialog', { name: 'Settings' })).toBeNull()
+
+    press('k', { metaKey: true })
+    fireEvent.click(await screen.findByText('Manage calendars'))
+    fireEvent.click(await screen.findByRole('button', { name: 'Subscribe to a calendar' }))
+    fireEvent.keyDown(await screen.findByRole('textbox', { name: 'Calendar address' }), { key: 'Escape' })
+    expect(await screen.findByRole('heading', { name: 'Calendars' })).toBeInTheDocument()
+  })
+
   it('shows a Google account’s calendars, signing in again first when Google has not allowed them', async () => {
     const google = { ...account('g1', 'me@gmail.com', 'Me'), kind: 'google' as const }
     const server = withCalendar()

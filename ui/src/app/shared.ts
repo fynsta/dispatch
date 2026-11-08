@@ -29,7 +29,8 @@ export type Overlay =
   | { name: 'source'; summary: Summary }
   | { name: 'file'; summary: Summary; files: Message['attachments']; at: number }
   | { name: 'subscribe' }
-  | { name: 'subscribe-calendar' }
+  /** `fromSettings` when Settings → Calendars asked, which closing goes back to. */
+  | { name: 'subscribe-calendar'; fromSettings?: boolean }
   | { name: 'booking-link' }
   | { name: 'ask' }
   | { name: 'save-contact'; account: Account; title: string; error: string; retry: () => void }
