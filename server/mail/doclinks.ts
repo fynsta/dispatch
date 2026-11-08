@@ -95,7 +95,7 @@ async function openersAs(account: Account, document: Document, link: string): Pr
     )
     if (!response.ok) return null
     const { name, permissions } = await response.json()
-    // Drive reveals permissions only to users who can share the file.
+    // Drive reveals permissions only to users who can share the file, and never for a file in a shared drive.
     if (!permissions) return null
     for (const p of permissions) {
       if (p.type === 'anyone') readers.anyone = true
