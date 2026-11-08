@@ -630,12 +630,12 @@ export function MailFrame({
   const fitted = useRef(new WeakSet<Document>())
 
   // The frame's load event waits for every image, which can take long from a slow site. So the size starts following
-  // the mail as soon as its document is parsed, and grows as images arrive.
+  // the mail as soon as its document is parsed, and grows as images arrive. A body already at hand can be parsed before
+  // this runs.
   useEffect(() => {
-    const before = frame.current?.contentDocument
     let next = requestAnimationFrame(function check() {
       const doc = frame.current?.contentDocument
-      if (doc && doc !== before && doc.URL === 'about:srcdoc' && doc.readyState !== 'loading') fit()
+      if (doc && !fitted.current.has(doc) && doc.URL === 'about:srcdoc' && doc.readyState !== 'loading') fit()
       else next = requestAnimationFrame(check)
     })
     return () => cancelAnimationFrame(next)

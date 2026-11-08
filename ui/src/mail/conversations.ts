@@ -12,7 +12,7 @@ export type Conversations = {
   ready: (thread: Thread) => Summary[] | undefined
   /** What the server found, as fetched before, else fetched now; none where it can't be looked up. */
   get: (thread: Thread) => Promise<Summary[]>
-  /** What the server finds now, in place of what was fetched before. */
+  /** What the server finds now, in place of what was fetched before, which stays `ready` until then. */
   refresh: (thread: Thread) => Promise<Summary[]>
   /** Fetches conversations one at a time in this order, replacing any earlier queue that hasn't started. */
   ahead: (threads: Thread[]) => void
@@ -46,7 +46,7 @@ export function conversationStore(most = MOST): Conversations {
   function fetchNow(thread: Thread) {
     const key = keyOf(thread)
     const loading = call('POST /api/conversation', { accountId: thread.accountId, folder: thread.folder, threadId: thread.latest.threadId, ids: idsOf(thread.messages) }).catch(() => [])
-    const entry: Entry = { loading }
+    const entry: Entry = { loading, found: kept.get(key)?.found }
     kept.delete(key)
     kept.set(key, entry)
     loading.then((found) => kept.get(key) === entry && (entry.found = found))
