@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { account, day, emit, FakeServer, FOLDERS, mail, Refusal } from '../../test/fake-backend'
 import type { RichText } from './compose/Editor'
 import { parse } from './times'
-import { me, anna, ben, shop, self, inbox, files, twoAccounts, start, rows, subjects, selected, toast, title, press, go, reading, focusedAsShown, paletteItems, field, body, chips, chipNames, arriving, itemsOf, inSentence, header, palette, item, command, typeInPalette, sidebar, openFolder, runCommand, toasted, folderItems } from '../../test/app'
+import { me, anna, ben, shop, self, inbox, files, twoAccounts, start, rows, subjects, selected, toast, title, press, go, reading, focusedAsShown, paletteItems, field, body, chips, chipNames, arriving, itemsOf, inSentence, header, palette, item, command, typeInPalette, sidebar, openFolder, runCommand, toasted, folderItems, searchField } from '../../test/app'
 import { recipientsIn } from '../../test/recipients.ts'
 
 // Writing and sending: the composer, Undo, drafts in windows of their own, templates, and mail sent offline.
@@ -521,6 +521,22 @@ describe('writing', () => {
     press('Escape')
     press('e')
     await toasted(said)
+    expect(server.requests('POST move')).toHaveLength(0)
+  })
+
+  it('says a conversation a search finds in Done is done already', async () => {
+    const server = inbox()
+    const done = mail({ folder: 'Archive', subject: 'Old thing', from: shop, seen: true, date: day(9) })
+    server.mail.push(done)
+    await start(server)
+    // As the server searches every folder but Spam and Trash, it finds it in Done.
+    server.on('GET messages', () => ({ messages: [done], cursor: null, errors: [] }))
+    press('/')
+    await userEvent.type(searchField()!, 'Old thing{Enter}')
+    await waitFor(() => expect(subjects()).toEqual(['Old thing']))
+    searchField()!.blur()
+    press('e')
+    await toasted('That’s done already.')
     expect(server.requests('POST move')).toHaveLength(0)
   })
 

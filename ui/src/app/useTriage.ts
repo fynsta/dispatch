@@ -44,7 +44,7 @@ export function useTriage({
   // `bulk`: every conversation of the view or search, selected with ⌘A; actions on it ask for confirmation first.
   const { latestLoad, load, hold, threads, all: bulk, index, checked, setChecked, setMessages, setSelectedId, setConversation, setReading } = useList()
   const facts = threadFacts({ folders, accounts, viewRole, draftReplies, muted, isOwn })
-  const { folderOf, mayMove, mayMark, isShared, snoozesHere, isGmail, leavesInboxOnly, isDrafts, isDraft, isDoneless, isMuted, isListMuted } = facts
+  const { folderOf, mayMove, mayMark, isShared, snoozesHere, isGmail, leavesInboxOnly, isDrafts, isDraft, isDone, isDoneless, isMuted, isListMuted } = facts
   /** Desktop capabilities: opening pages (behind Dispatch where asked) and saving mail dragged out to the Finder. */
   const canOpen = desktop
   // The list an action was just confirmed for; it then runs without asking again.
@@ -283,7 +283,7 @@ export function useTriage({
     if (list.length && list.every(isDraft)) return notify(t('Drafts aren’t marked done: send them or delete them.'))
     if (list.length && !list.some(isFeed) && !mayMove(list)) return readOnly(list)
     // Mail in Done is already done, sent mail is done as it goes, and Spam or Trash mail is on its way out.
-    if (list.length && list.every(isDoneless)) return notify(viewRole === 'archive' ? t('That’s done already.') : t('Mail in Sent, All Mail, Spam or Trash isn’t marked done.'))
+    if (list.length && list.every(isDoneless)) return notify(list.every(isDone) ? t('That’s done already.') : t('Mail in Sent, All Mail, Spam or Trash isn’t marked done.'))
     if (asksFirst(list, ...moveQuestion(list, 'archive'), () => markDone(list, undoneBy))) return
     list = list.filter((t) => !isDoneless(t))
     if (!list.some(isFeed)) return move(list, 'archive', tn(list.length, 'Marked done', '{n} marked done'), undoneBy)

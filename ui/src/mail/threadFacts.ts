@@ -39,12 +39,11 @@ export function threadFacts({ folders, accounts, viewRole, draftReplies, muted, 
   const isDrafts = (t: Thread) => roleOf(t) === 'drafts'
   /** A draft wherever it is found (Drafts or elsewhere): it is sent or deleted, never marked done. */
   const isDraft = (t: Thread) => isDrafts(t) || t.messages.every((m) => m.draft)
-  /**
-   * A conversation that is never marked done: a draft, or one in Sent, All mail, Done, Spam or Trash. Gmail's Done is
-   * All Mail without the inbox, so there the view (not the folder) decides.
-   */
+  /** A conversation in Done. Gmail's Done is All Mail without the inbox, so there the view (not the folder) decides. */
+  const isDone = (t: Thread) => viewRole === 'archive' || roleOf(t) === 'archive'
+  /** A conversation that is never marked done: a draft, or one in Sent, All mail, Done, Spam or Trash. */
   const isDoneless = (t: Thread) =>
-    isDraft(t) || viewRole === 'archive' || viewRole === 'all' || ['sent', 'all', 'archive', 'spam', 'trash'].includes(roleOf(t) ?? '') || (!isFeed(t) && !mayIn(folderOf(t), 'move'))
+    isDraft(t) || isDone(t) || viewRole === 'all' || ['sent', 'all', 'spam', 'trash'].includes(roleOf(t) ?? '') || (!isFeed(t) && !mayIn(folderOf(t), 'move'))
 
   /**
    * Whether the conversation has a draft, which the list shows by the names: one of its own messages (as in Gmail's
@@ -71,7 +70,7 @@ export function threadFacts({ folders, accounts, viewRole, draftReplies, muted, 
     )
   const isListMuted = (accountId: string, list: MailingList) => muted.some((e) => e.accountId === accountId && e.list === list.id)
 
-  return { folderOf, roleOf, mayMove, mayMark, isShared, snoozesHere, isGmail, leavesInboxOnly, isDrafts, isDraft, isDoneless, hasDraft, hasAnswer, hasForward, isMuted, isListMuted }
+  return { folderOf, roleOf, mayMove, mayMark, isShared, snoozesHere, isGmail, leavesInboxOnly, isDrafts, isDraft, isDone, isDoneless, hasDraft, hasAnswer, hasForward, isMuted, isListMuted }
 }
 
 export type ThreadFacts = ReturnType<typeof threadFacts>
