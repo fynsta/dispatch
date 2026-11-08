@@ -34,6 +34,9 @@ export function monthsFor(languages: string[]): Map<string, number> {
   return (cache.get(key) as Map<string, number>)
 }
 
+/** Whether `at` is a time Date can parse. */
+export const isTime = (at: unknown): at is string => typeof at === 'string' && !Number.isNaN(Date.parse(at))
+
 export const DAY_MS = 86_400_000
 // How far before a mail's date what it names may fall.
 export const BEFORE = 3 * DAY_MS

@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { isDay, repeatOf } from '../calendar/ical.ts'
 import * as log from '../log.ts'
+import { isTime } from '../text/dates.ts'
 import { sameName } from '../text/fold.ts'
 import { computer } from '../text/system.ts'
 import { t } from '../text/words.ts'
@@ -118,12 +119,12 @@ function dueOf(due: unknown) {
   const dated = typeof due === 'string' && /^\d{4}-\d{2}-\d{2}/.test(due)
   if (dated && !isDay(due.slice(0, 10))) throw new Error(t('That is not a day or a time.'))
   if (typeof due === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(due)) return due
-  if (typeof due === 'string' && !Number.isNaN(Date.parse(due))) return new Date(due).toISOString()
+  if (isTime(due)) return new Date(due).toISOString()
   throw new Error(t('That is not a day or a time.'))
 }
 
 function instantOf(at: unknown) {
-  if (typeof at === 'string' && /T/.test(at) && !Number.isNaN(Date.parse(at))) return new Date(at).toISOString()
+  if (isTime(at) && /T/.test(at)) return new Date(at).toISOString()
   throw new Error(t('That is not a time to remind at.'))
 }
 

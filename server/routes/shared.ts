@@ -72,9 +72,6 @@ export async function attachmentAt({ account, folder, uid, index }: { account: s
   return { attachment, name: attachmentName(attachment, Number(index)) }
 }
 
-/** Whether `at` is a time Date can parse; an unparseable job time would never come due. */
-export const isTime = (at: unknown) => typeof at === 'string' && !Number.isNaN(Date.parse(at))
-
 /** An account as the UI sees it, without its servers. */
 // `calendar` is the account's calendar address once calendars are shown; `tasks` is present once a Google or Microsoft
 // account's tasks are shown. `smime` and `pgp` carry the addresses their certificate or key is for and whether they sign

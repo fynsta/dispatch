@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { addWoken } from './woken.ts'
 import { messageIdFor } from '../text/addresses.ts'
+import { isTime } from '../text/dates.ts'
 import { getAccount, listAccounts, type Account } from '../accounts/accounts.ts'
 import { readData, writeData } from '../files.ts'
 import * as log from '../log.ts'
@@ -246,7 +247,7 @@ onMoved(({ accountId, folder, items }) => forget(accountId, folder, items))
 export function resnooze({ accountId, to: from, snoozes = [] }: Moved, back: Back[]) {
   // The window hands the snoozes back, so a job takes only a snooze's own fields, and only with a time that is one.
   const again = snoozes.flatMap(({ at, to, messages: were, ids, threadId }): Snooze[] => {
-    if (typeof at !== 'string' || Number.isNaN(Date.parse(at)) || typeof to !== 'string' || !Array.isArray(were) || !Array.isArray(ids)) return []
+    if (!isTime(at) || typeof to !== 'string' || !Array.isArray(were) || !Array.isArray(ids)) return []
     const messages = were.flatMap(({ was, uid, messageId }) => {
       const there = back.find((b) => b.was === uid)
       return there ? [{ was, uid: there.uid, messageId }] : []
