@@ -4,7 +4,7 @@ import { createHash, randomBytes, timingSafeEqual } from 'node:crypto'
 import { once } from 'node:events'
 import { getAccount, listAccounts, type Account } from './accounts/accounts.ts'
 import { onShown, showWhatIsAllowed } from './accounts/allowed.ts'
-import { calendarOn, settings, tasksOn } from './settings.ts'
+import { calendarOn, peopleOn, settings, tasksOn } from './settings.ts'
 import * as cache from './mail/cache.ts'
 import { bookingPages as servePages, startBooking } from './calendar/bookingapp.ts'
 import * as calendars from './calendar/calendars.ts'
@@ -270,7 +270,7 @@ export async function startServer({
   watchAll()
   mailFolders.onFoldersChanged((accountId) => broadcast({ type: 'folders', accountId }))
   onSavedNamesChanged(() => listAccounts().forEach((account) => broadcast({ type: 'mail', accountId: account.id })))
-  if (settings().people !== false) keepContactsCurrent()
+  if (peopleOn()) keepContactsCurrent()
 
   // Locally kept drafts that Drafts rejected, or that were open when Dispatch quit, are saved to Drafts once possible.
   kept.start(saveDraft, (saved) => {

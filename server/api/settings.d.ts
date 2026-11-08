@@ -116,6 +116,8 @@ export type Settings = {
   /** Whether Tasks show in the rail and palette (Settings → Sections). On unless turned off. */
   tasks?: boolean
   people?: boolean
+  /** Section IDs in the order they were dragged into on the rail; sections not in it follow in their own order. */
+  sectionOrder?: string[]
   /** Blocked senders by address, with the filters earlier blocks created, until they are removed (server/mail/block.ts). */
   blocked?: Record<string, { accountId: string; id: string }[]>
   appearance?: Appearance

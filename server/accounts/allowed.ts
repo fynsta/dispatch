@@ -8,7 +8,7 @@ import { onSignedInAgain } from '../forget.ts'
 import * as log from '../log.ts'
 import { hookable } from '../queue.ts'
 import { refusal } from '../refusal.ts'
-import { calendarOn, settings, tasksOn } from '../settings.ts'
+import { calendarOn, peopleOn, tasksOn } from '../settings.ts'
 import * as gtasks from '../tasks/gtasks.ts'
 import * as mstodo from '../tasks/mstodo.ts'
 import * as tasks from '../tasks/tasks.ts'
@@ -89,5 +89,5 @@ export function showWhatIsAllowed(account: MailAccount) {
   }
   if (account.calendar === undefined && calendarOn()) showCalendars(account, undefined, { quietly: true }).catch(leaveBe('calendar', null))
   if (account.tasks === undefined && account.kind !== 'password' && tasksOn()) showTasks(account, { quietly: true }).catch(leaveBe('tasks', false))
-  if (account.contacts === undefined && account.kind === 'password' && settings().people !== false) readContacts(account).catch(leaveBe('contacts', null))
+  if (account.contacts === undefined && account.kind === 'password' && peopleOn()) readContacts(account).catch(leaveBe('contacts', null))
 }

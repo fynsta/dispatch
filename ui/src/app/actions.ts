@@ -294,6 +294,7 @@ const ACTION_BY_ID: Record<string, Action> = {
   'new-folder': { group: phrase('Folders'), label: () => t('New folder'), available: always, run: (s) => s.folderOps.newFolder() },
   shortcuts: { group: phrase('Help'), label: () => t('Keyboard shortcuts'), available: always, run: (s) => s.screen.setOverlay({ name: 'shortcuts' }) },
 
+  mail: goToSection('mail'),
   calendar: goToSection('calendar'),
   tasks: goToSection('tasks'),
   contacts: goToSection('contacts'),

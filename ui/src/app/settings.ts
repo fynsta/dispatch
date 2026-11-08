@@ -2,6 +2,9 @@ import type * as React from 'react'
 import { call } from '../api'
 import { t } from '../i18n'
 import { system } from '../platform'
+import { moved } from '../order'
+import { sectionOrder } from './sections'
+import type { SectionId, Switched } from '../../../server/sections.ts'
 import type { AccountChanges } from '../settings/AccountSettings'
 import type { Account } from '../../../server/api/accounts.js'
 import type { Settings } from '../../../server/api/settings.js'
@@ -73,7 +76,16 @@ export function settingsActions(scope: SettingsActionsScope) {
       refreshAccounts()
     }
   }
-  return { openAtLogin, updateDispatch, makeDefaultMailApp, saveWriting, saveIdentities, saveAccount }
+
+  function turnSection(id: Switched, on: boolean) {
+    saveSettings({ [id]: on })
+  }
+
+  /** Moves a section in the rail to just before, or with `after` just after, another. */
+  function moveSection(from: SectionId, to: SectionId, after: boolean) {
+    saveSettings({ sectionOrder: moved(sectionOrder(settings), from, to, after) })
+  }
+  return { openAtLogin, updateDispatch, makeDefaultMailApp, saveWriting, saveIdentities, saveAccount, turnSection, moveSection }
 }
 
 export type SettingsActionsScope = {

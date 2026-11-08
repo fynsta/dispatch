@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { recipientsIn } from '../../../test/recipients'
@@ -97,6 +97,30 @@ describe('contacts', () => {
     expect(server.requests('GET person').at(-1)!.params.get('address')).toBe('ben@gmail.com')
     // Contacts are no mail to load.
     expect(server.requests('GET messages').every((r) => r.params.get('account') !== 'contacts')).toBe(true)
+  })
+
+  it('comes back to what it listed and the person picked, also after starting again', async () => {
+    const server = await start({}, [me], (server) => (server.on('GET address-books', () => []), server.on('GET account-contacts', () => [])))
+    await openContacts()
+    const sidebar = () => screen.getByRole('navigation', { name: 'People' })
+    fireEvent.click(within(sidebar()).getByRole('button', { name: /^Everyone/ }))
+    press('j')
+    await waitFor(() => expect(shown()).toBe('Ben Okafor'))
+    press('g')
+    press('m')
+    await waitFor(() => expect(rows()).toEqual([]))
+    press('g')
+    press('p')
+    await waitFor(() => expect(shown()).toBe('Ben Okafor'))
+    fireEvent.click(within(sidebar()).getByRole('button', { name: /^Saved/ }))
+    await waitFor(() => expect(shown()).toBe('Zoë Quiet'))
+    cleanup()
+    server.install()
+    render(<App />)
+    await waitFor(() => expect(document.querySelector('.list-row')).toBeTruthy())
+    fireEvent.click(screen.getByRole('button', { name: /^People/ }))
+    await waitFor(() => expect(rows()).toEqual(['Zoë Quiet']))
+    await waitFor(() => expect(shown()).toBe('Zoë Quiet'))
   })
 
   it('finds someone by name, address or organisation, and ↵ shows all mail with them', async () => {

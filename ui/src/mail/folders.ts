@@ -1,5 +1,6 @@
 
 import { t } from '../i18n'
+import { inOrder } from '../order'
 import { EXCHANGE_NAMES, ROLE_NAMES, roleSearch } from '../../../server/mail/foldernames.ts'
 import type { Account } from '../../../server/api/accounts.js'
 import type { Folder } from '../../../server/api/mail.js'
@@ -50,22 +51,6 @@ export function mayIn(f: Folder | undefined, what: 'seen' | 'flag' | 'move' | 'i
   }
 }
 
-/** Sorts `items` by their position in the saved `order`; items not in it keep their relative order at the end. */
-export function inOrder<T>(items: T[], key: (item: T) => string, order: string[] = []): T[] {
-  const at = (item: T) => {
-    const i = order.indexOf(key(item))
-    return i < 0 ? order.length : i
-  }
-  return [...items].sort((a, b) => at(a) - at(b))
-}
-
-/** `keys` with `from` moved to just before (or, with `after`, just after) `to`. */
-export function moved(keys: string[], from: string, to: string, after: boolean): string[] {
-  const rest = keys.filter((k) => k !== from)
-  const at = rest.indexOf(to)
-  if (at < 0) return keys
-  return [...rest.slice(0, at + (after ? 1 : 0)), from, ...rest.slice(at + (after ? 1 : 0))]
-}
 
 /**
  * An account's folders in sidebar order, each with its depth and parent: role folders first, then the user's own by

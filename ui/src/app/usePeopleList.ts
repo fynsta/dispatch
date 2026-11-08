@@ -5,6 +5,8 @@ import { byNextBirthday, filterContacts, memberRows, sortByName, type ContactRow
 import type { NewContactFields } from '../people/NewContact'
 import { useCalled, useDirectory } from '../useCalled'
 import { useData } from './data'
+import { usePlace } from './places'
+import { sectionOn } from '../../../server/sections.ts'
 import type { AddressBook, ContactGroup, Correspondent, DirectoryPerson } from '../../../server/api/people.js'
 
 /** A company-directory entry as People lists it: no mail with them yet and not a saved contact. */
@@ -49,9 +51,9 @@ export function usePeopleList({
   const [contacts, setContacts] = useState<Correspondent[] | null>(null)
   const [contactFilter, setContactFilter] = useState('')
   const [contactFinding, setContactFinding] = useState(false)
-  const [contactsShown, setContactsShown] = useState<ContactsShown>('all')
-  // ID of the group selected in the sidebar while `contactsShown` is 'groups'.
-  const [groupShown, setGroupShown] = useState<string | null>(null)
+  // `group` is the ID of the group selected in the sidebar while `shown` is 'groups'.
+  const [place, setPlace] = usePlace('people', { shown: 'all', group: null, person: null })
+  const { shown: contactsShown, group: groupShown } = place
   const [directory, setDirectory] = useState<Correspondent[]>([])
   const [contactIndex, setContactIndex] = useState(0)
   // Addresses checked in addition to the row the keys are on (X, ⇧J, ⇧K, ⌘A, or a click on the checkbox).
@@ -61,12 +63,16 @@ export function usePeopleList({
   const wanted = useRef<string | null>(null)
   // A just-saved new contact is selected once People lists them.
   const pickWhenListed = useRef<string | null>(null)
+  // The person picked when People was left, picked again as it shows, or the first row once the list is in without them.
+  const returnTo = useRef<string | null>(null)
 
-  // Contacts are refetched each time People is shown, since mail with someone new may have arrived; the filter resets.
+  // Contacts are refetched each time People is shown, since mail with someone new may have arrived; the filter resets,
+  // and the person picked last is picked again once listed.
   useEffect(() => {
     if (!inContacts || !accountIds) return
     setContactFilter(wanted.current ?? '')
     setContactFinding(wanted.current !== null)
+    if (wanted.current === null) returnTo.current = place.person
     wanted.current = null
     setContactIndex(0)
   }, [inContacts, accountIds])
@@ -102,7 +108,7 @@ export function usePeopleList({
     const known = new Set(contacts?.flatMap((c) => [c.address, ...(c.addresses ?? [])]))
     return [...sorted, ...(contactsShown === 'all' ? directory.filter((c) => !known.has(c.address)) : [])]
   }, [contacts, contactFilter, contactsShown, directory, shownGroup, order])
-  const showContacts = (shown: ContactsShown, group: string | null = null) => (setContactsShown(shown), setGroupShown(group), setContactIndex(0), setMarked(new Set()))
+  const showContacts = (shown: ContactsShown, group: string | null = null) => (setPlace({ shown, group, person: null }), setContactIndex(0), setMarked(new Set()))
   // If the shown group was deleted (here or elsewhere), fall back to everyone.
   useEffect(() => {
     if (contactsShown === 'groups' && groups && !shownGroup) showContacts('all')
@@ -111,8 +117,16 @@ export function usePeopleList({
   useEffect(() => {
     const at = shownContacts.findIndex((c) => c.address === pickWhenListed.current)
     if (at >= 0) (setContactIndex(at), (pickWhenListed.current = null))
-  }, [shownContacts])
+    if (!returnTo.current || !contacts) return
+    const back = shownContacts.findIndex((c) => c.address === returnTo.current)
+    if (back >= 0) setContactIndex(back)
+    returnTo.current = null
+  }, [shownContacts, inContacts])
   const pickedContact = inContacts && !elsewhere ? shownContacts[contactAt] : undefined
+  const pickedAddress = pickedContact?.address
+  useEffect(() => {
+    if (pickedAddress && !returnTo.current) setPlace((p) => ({ ...p, person: pickedAddress }))
+  }, [pickedAddress])
   /** Where ↑ or ↓ (`by` −1 or 1) goes from the row the keys are on. */
   const steppedTo = (by: number) => stepped(contactAt, by, Math.max(shownContacts.length, 1))
 
@@ -137,8 +151,8 @@ export function usePeopleList({
 
   /** Shows someone in People, found by address among everyone. */
   function showPerson(address: string) {
-    if (settings.people === false) return
-    setContactsShown('all')
+    if (!sectionOn(settings, 'people')) return
+    setPlace({ shown: 'all', group: null, person: address })
     if (inContacts) (setContactFilter(address), setContactFinding(true), setContactIndex(0))
     else wanted.current = address
     showPeople()

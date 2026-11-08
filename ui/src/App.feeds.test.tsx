@@ -1,8 +1,8 @@
-import { fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { account, day, emit, mail } from '../../test/fake-backend'
-import { me, inbox, start, rows, subjects, selected, title, press, reading, paletteItems, field, header, palette, item, command, typeInPalette, sheet, sidebar, railItem, toasted } from '../../test/app'
+import { me, inbox, start, rows, subjects, selected, title, press, reading, paletteItems, field, header, palette, item, command, typeInPalette, sheet, sidebar, sidebarRow, railItem, toasted } from '../../test/app'
 
 // Feeds: following them, their folders, their items in the list and the reader.
 
@@ -14,9 +14,10 @@ afterEach(() => {
 describe('feeds', () => {
   const blog = { name: 'A Blog', address: 'https://blog.example/feed.xml' }
 
-  /** The inbox, and a feed with two posts, one read. */
+  /** The inbox, and feeds on with one followed, of two posts, one read. */
   function withFeed() {
     const server = inbox()
+    server.settings.feeds = true
     server.feeds = [{ id: 'f1', url: blog.address, title: 'A Blog' }]
     server.mail.push(
       mail({ accountId: 'feeds', folder: 'f1', subject: 'New post', from: blog, to: [], feed: 'f1', link: 'https://blog.example/new', date: day(15) }),
@@ -68,10 +69,22 @@ describe('feeds', () => {
     await waitFor(() => expect(railNames()).not.toContain('Feeds'))
   })
 
-  it('leaves the feed shown for the inbox when feeds are turned off', async () => {
+  it('lists the feeds followed once turned on, as the server tells their folders changed', async () => {
     const server = withFeed()
-    server.settings.feeds = true
+    server.settings.feeds = false
     await start(server)
+    press(',', { metaKey: true })
+    fireEvent.click(screen.getByRole('tab', { name: 'Sections' }))
+    fireEvent.click(screen.getByRole('switch', { name: 'Feeds' }))
+    await waitFor(() => expect(server.requests('POST settings').at(-1)?.body).toEqual({ feeds: true }))
+    emit({ type: 'folders', accountId: 'feeds' })
+    emit({ type: 'mail', accountId: 'feeds' })
+    press('Escape')
+    await waitFor(() => expect(feedItems()).toEqual(['All feeds', 'Today', 'Unread1', 'Starred', 'A Blog1']))
+  })
+
+  it('leaves the feed shown for the inbox when feeds are turned off', async () => {
+    await start(withFeed())
     openFeed('A Blog')
     await waitFor(() => expect(title()).toBe('A Blog'))
     press(',', { metaKey: true })
@@ -244,6 +257,25 @@ describe('feeds', () => {
     expect(paletteItems()).toContain('Show mail oldest first')
   })
 
+  it('goes back to the feed and the folder each section was left at', async () => {
+    const server = withFeed()
+    await start(server)
+    fireEvent.click(sidebarRow('Sent'))
+    await waitFor(() => expect(title()).toBe('Sent'))
+    openFeed('A Blog')
+    await waitFor(() => expect(title()).toBe('A Blog'))
+    fireEvent.click(railItem(/^Mail/))
+    await waitFor(() => expect(title()).toBe('Sent'))
+    press('g')
+    press('f')
+    await waitFor(() => expect(title()).toBe('A Blog'))
+    press('1', { metaKey: true, code: 'Digit1' })
+    await waitFor(() => expect(title()).toBe('Sent'))
+    cleanup()
+    await start(server)
+    await waitFor(() => expect(title()).toBe('Sent'))
+  })
+
   it('subscribes to a feed from the sidebar, and shows it', async () => {
     const server = await start(feedsOn())
     expect(feedItems()).toEqual([])
@@ -380,6 +412,7 @@ describe('feeds', () => {
   it('leads a post about a page elsewhere to that page, by a card above it and by ⇧O, and its title to the post', async () => {
     const server = inbox()
     server.desktop.open = true
+    server.settings.feeds = true
     const fireball = { name: 'Daring Fireball', address: 'https://daringfireball.net/feeds/main' }
     server.feeds = [{ id: 'f2', url: fireball.address, title: 'Daring Fireball' }]
     const post = 'https://daringfireball.net/linked/2026/10/24/apple-music-ipod-404-page'

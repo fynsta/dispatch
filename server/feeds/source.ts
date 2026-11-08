@@ -1,12 +1,12 @@
 import { settings } from '../settings.ts'
+import { sectionOn } from '../sections.ts'
 import { addSource, type MessageOptions, type Source } from '../mail/sources.ts'
 import type { Message } from '../api/mail.js'
 import * as store from './store.ts'
 import * as reading from './reading.ts'
 import * as fetching from './fetching.ts'
 
-/** Whether feeds are enabled in Settings → Feeds: off until switched on, but on for anyone who followed feeds before the switch existed. */
-export const feedsOn = () => settings().feeds ?? store.list().length > 0
+export const feedsOn = () => sectionOn(settings(), 'feeds')
 
 const feedSource: Source = {
   id: store.ID,

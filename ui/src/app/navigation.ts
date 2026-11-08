@@ -1,15 +1,16 @@
 import { t } from '../i18n'
-import { call, CONTACTS, FEEDS, shortName } from '../api'
+import { call, FEEDS, shortName } from '../api'
 import { withRecent } from '../mail/searches'
 import { roleName } from '../mail/folders'
 import { roleSearch } from '../../../server/mail/foldernames.ts'
 import { msOf } from '../calendar/calendar'
 import { TOGETHER, type View } from '../mail/Sidebar'
-import { sectionOf, showsFeeds, showsPeople, type Section, type SectionId } from './sections'
+import { SECTIONS, type Section } from './sections'
+import type { SectionId } from '../../../server/sections.ts'
 import type { Overlay } from './shared'
+import type { Looking } from './view'
 import { useCalendar } from './useCalendar'
 import { useMailList } from './useMailList'
-import { useTasks } from './useTasks'
 import type * as React from 'react'
 import type { Account } from '../../../server/api/accounts.js'
 import type { Folder, Summary } from '../../../server/api/mail.js'
@@ -20,7 +21,7 @@ import type { Occurrence } from '../../../server/api/calendar.js'
 /** Navigation: Go to, cycling inboxes, labels, and search (typed, asked in words, or found by Ask) and leaving it. */
 export function appNavigation(scope: AppNavigationScope) {
   const {
-    together, setReading, show, settings, setSettings, notify, calendar, tasks, section: shown, view, inContacts, inFeeds,
+    together, setReading, show, settings, setSettings, notify, calendar, sections, view, showSection, inContacts, inFeeds,
     accounts, folders, setOverlay, setLeavingSearch, setSearchText, search, openFrom, setAsking, searchFor,
     openThread, besideList, keepOpen, setSearch, setView, saveSettings, recheckSafety
   } = scope
@@ -40,20 +41,22 @@ export function appNavigation(scope: AppNavigationScope) {
     call('POST /api/settings', changes).then(recheckSafety, (e) => notify(e.message))
   }
 
-  /** A section picked in the rail: when it is the one under the calendar or Tasks, returns to its view; otherwise like G plus its key. */
-  function openSection(section: Section) {
-    const under = sectionOf(null, view)
-    if (under === section.id && shown !== under) return show(view)
-    goTo(section.shortcut)
+  /**
+   * Shows a section where it was left, picked in the rail, with ⌘1 and up, or with G plus its key: the conversation read
+   * and the search are left behind.
+   */
+  function openSection(section: SectionId) {
+    setReading(false)
+    setSearchText(null)
+    setSearch('')
+    showSection(section)
   }
 
   /** G plus a key: goes to the section or folder role. When several accounts have one, the palette opens filtered to it. */
   function goTo(role: string) {
-    if (role === 'calendar') return calendar.openCalendar()
-    if (role === 'tasks') return tasks.openTasks()
+    const section = SECTIONS.find((s) => s.shortcut === role)
+    if (section) return sections.some((s) => s.id === section.id) && openSection(section.id)
     if (role === 'inbox') return show(view.account && !inContacts && !inFeeds ? { account: view.account } : {})
-    if (role === 'contacts') return showsPeople(settings) && show({ account: CONTACTS })
-    if (role === 'feeds') return showsFeeds(settings) && show({ account: FEEDS })
     const candidates = inFeeds ? [FEEDS] : (accounts ?? []).filter((a) => !view.account || inContacts || a.id === view.account).map((a) => a.id)
     // Gmail's Done is not a folder but all mail outside the inbox, listed by role.
     const found = candidates.flatMap((id): View[] =>
@@ -156,10 +159,10 @@ export type AppNavigationScope = {
   settings: Settings
   setSettings: React.Dispatch<React.SetStateAction<Settings>>
   notify: (text: string, undo?: boolean, duration?: number) => void
-  calendar: Pick<ReturnType<typeof useCalendar>, 'openCalendar' | 'showEvent'>
-  tasks: Pick<ReturnType<typeof useTasks>, 'openTasks'>
-  section: SectionId
+  calendar: Pick<ReturnType<typeof useCalendar>, 'showEvent'>
+  sections: Section[]
   view: View
+  showSection: Looking['showSection']
   inContacts: boolean
   inFeeds: boolean
   accounts: Account[] | null

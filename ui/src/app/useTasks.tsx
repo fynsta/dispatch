@@ -13,6 +13,8 @@ import { useList } from './listing'
 import { useScreen } from './screen'
 import { useView } from './view'
 import { useTaskActions } from '../tasks/taskActions'
+import { usePlace } from './places'
+import { sectionOn } from '../../../server/sections.ts'
 import type { Task, TaskList, TaskMail } from '../../../server/api/tasks.js'
 
 /** The mail a task made from a conversation links to: its newest message with a Message-ID; undefined without one. */
@@ -30,16 +32,18 @@ export function mailOf(thread: Thread): TaskMail | undefined {
 export function useTasks({ openMail }: { openMail: (messageId: string, accountId?: string) => void }) {
   const { accounts, settings, notify } = useData()
   const { setOverlay, openSettings, remember } = useScreen()
-  const { section, showApart, closeApart } = useView()
+  const { section, showSection, closeApart } = useView()
   const { setReading } = useList()
   const tasksOpen = section === 'tasks'
   // The Tasks mode, the single list shown in Lists mode (picked in the sidebar), and the tasks being dragged onto a list.
-  const [taskMode, setTaskMode] = useState<TaskMode>('today')
-  const [taskFocus, setTaskFocus] = useState<string | null>(null)
+  const [place, setPlace] = usePlace('tasks', { mode: 'today', list: null })
+  const { mode: taskMode, list: taskFocus } = place
+  const setTaskMode = (mode: TaskMode) => setPlace((p) => ({ ...p, mode }))
+  const setTaskFocus = (list: string | null) => setPlace((p) => ({ ...p, list }))
   const [draggedTasks, setDraggedTasks] = useState<Task[] | null>(null)
   const [taskData, setTaskData] = useState<TaskData | null>(null)
   const tasksView = useRef<TasksHandle | null>(null)
-  const tasksOn = settings.tasks !== false
+  const tasksOn = sectionOn(settings, 'tasks')
   const all = accounts ?? []
 
   // Maps a placeholder task ID to the real ID once the server created the task (server/tasks/waiting.ts), so the selected task can follow.
@@ -49,6 +53,10 @@ export function useTasks({ openMail }: { openMail: (messageId: string, accountId
     call('GET /api/tasks')
       .then((data) => (setTaskData(data), moved && setRenamed(moved)))
       .catch(() => {})
+  // A list kept from before that is gone shows all lists.
+  useEffect(() => {
+    if (taskFocus && taskData && !taskData.lists.some((l) => l.id === taskFocus)) setTaskFocus(null)
+  }, [taskFocus, taskData])
   // Turning Tasks off in Settings closes them.
   useEffect(() => {
     if (!tasksOn) closeApart('tasks')
@@ -58,9 +66,7 @@ export function useTasks({ openMail }: { openMail: (messageId: string, accountId
   function openTasks() {
     if (!tasksOn) return
     setReading(false)
-    // Reopening starts at Today.
-    if (!tasksOpen) (setTaskMode('today'), setTaskFocus(null))
-    showApart('tasks')
+    showSection('tasks')
   }
   // What a reminder, link or the palette asks Tasks to show; applied once Tasks are open and loaded.
   const [toShow, setToShow] = useState<{ show: (view: TasksHandle) => void } | null>(null)

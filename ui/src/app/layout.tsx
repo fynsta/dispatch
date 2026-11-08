@@ -81,6 +81,7 @@ function railPane(scope: AppLayoutScope) {
   const { openSection } = scope.nav
   const { draggedOne, markDone } = scope.triage
   const { linkOf, newWindow } = scope.windows
+  const { turnSection, moveSection } = scope.settingsOps
   const { tasks, sections, section } = scope
   if (focusedWindow) return null
   const badges = sectionBadges(scope)
@@ -88,7 +89,8 @@ function railPane(scope: AppLayoutScope) {
   return (
     <Rail
       items={sections.map((s, i) => {
-        const link = desktop.windows ? linkOf(placeOf(s.id)) : undefined
+        const { id } = s
+        const link = desktop.windows ? linkOf(placeOf(id)) : undefined
         return {
           id: s.id,
           label: t(s.label),
@@ -96,13 +98,15 @@ function railPane(scope: AppLayoutScope) {
           keys: k(`section-${i + 1}`) ?? k(s.shortcut),
           badge: badges[s.id],
           current: s.id === section && !settingsOpen,
-          open: () => openSection(s),
+          open: () => openSection(s.id),
           inWindow: link ? () => newWindow(link) : undefined,
           // Dropping a conversation on Tasks makes a task.
           takes: s.id === 'tasks' ? { fits: () => Boolean(draggedOne()), onDrop: () => tasks.taskFrom(draggedOne() ?? undefined, markDone) } : undefined,
+          hide: id === 'mail' ? undefined : () => turnSection(id, false),
         }
       })}
       settings={{ icon: Settings, keys: k('settings'), current: settingsOpen, open: () => openSettings('general') }}
+      onMove={moveSection}
     />
   )
 }
@@ -357,6 +361,8 @@ function mainPane(scope: AppLayoutScope) {
           {section === 'calendar' ? (
             <CalendarView ref={calendarView} calendars={calendar.calendars} accounts={accounts} version={calendar.calendarVersion} renamed={calendar.renamed} declinedHidden={calendar.declinedHidden} actions={calendar.dialogs.actions}
               pending={calendar.dialogs.pending}
+              mode={calendar.calendarMode}
+              onMode={calendar.setCalendarMode}
               onSettled={calendar.dialogs.settle}
               onManage={() => openSettings('calendars')}
               tasks={tasks.calendarTasks}
@@ -626,7 +632,7 @@ function hintsFooter(scope: AppLayoutScope) {
 export type AppLayoutScope = SidebarScope &
   Pick<
     AppScope,
-    | 'composer' | 'files' | 'fileDrop' | 'list' | 'nav' | 'sizeOf' | 'listWidth' | 'listHeight' | 'sections'
+    | 'composer' | 'files' | 'fileDrop' | 'list' | 'nav' | 'settingsOps' | 'sizeOf' | 'listWidth' | 'listHeight' | 'sections'
     | 'hideSidebar' | 'sash' | 'setDragged' | 'title' | 'subtitle' | 'lone' | 'arrived' | 'mailOnly' | 'spamLabel' | 'answering'
     | 'picked' | 'listed' | 'marksRead' | 'labelling' | 'elsewhere' | 'asking' | 'inFeeds' | 'inContacts' | 'fresh' | 'besideList'
     | 'pane' | 'measured' | 'cramped' | 'squeezed' | 'measureRoom' | 'room' | 'feedIcons' | 'kb' | 'startAt' | 'safetyVersion'

@@ -11,12 +11,8 @@ import type { Folder } from '../../../server/api/mail.js'
 import type { Settings } from '../../../server/api/settings.js'
 import { foldKey } from '../../../server/mail/foldernames.ts'
 
-/**
- * Feed actions: the sidebar's context menu for feeds and feed folders, mark all read, follow/unfollow, and turning
- * feeds on or off in Settings → Feeds.
- */
+/** Feed actions: the sidebar's context menu for feeds and feed folders, mark all read, follow/unfollow. */
 export function feedActions({
-  setSettings,
   notify,
   setOverlay,
   openSettings,
@@ -312,17 +308,5 @@ export function feedActions({
     notify(ids.length > 1 ? t('Unsubscribed from {n} feeds', { n: ids.length }) : t('Unsubscribed from {feed}', { feed: names[0] }))
   }
 
-  /** Settings → Feeds: turns feeds on or off; their folders appear or disappear once the server has applied it. */
-  async function turnFeeds(on: boolean) {
-    setSettings((s) => ({ ...s, feeds: on }))
-    try {
-      await call('POST /api/settings', { feeds: on })
-    } catch (e) {
-      return notify((e as Error).message)
-    }
-    refreshFolders().catch(() => {})
-    refreshUnread()
-  }
-
-  return { feedMenu, markAllRead, commands, newFeedFolder, moveFeed, followed, confirmUnfollow, turnFeeds }
+  return { feedMenu, markAllRead, commands, newFeedFolder, moveFeed, followed, confirmUnfollow }
 }

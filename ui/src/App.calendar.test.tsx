@@ -41,11 +41,6 @@ const agendaRows = () => [...document.querySelectorAll('.agenda-row .agenda-what
 
 afterEach(() => {
   vi.useRealTimers()
-  try {
-    localStorage.clear()
-  } catch {
-    // Without storage, the view starts as the week.
-  }
 })
 
 describe('the calendar’s sidebar', () => {

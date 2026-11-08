@@ -1,4 +1,5 @@
 import { readData, writeData } from './files.ts'
+import { sectionOn } from './sections.ts'
 
 // Preferences: { imagesFrom: [addresses and @domains whose mail loads remote images without asking],
 // dismissedWarnings: [Message-IDs whose caution reasons the user dismissed permanently],
@@ -10,7 +11,6 @@ import { readData, writeData } from './files.ts'
 export const settings = () => readData('settings.json', {})
 export const updateSettings = (changes: Record<string, unknown>) => writeData('settings.json', { ...settings(), ...changes })
 
-/** Whether calendars are shown and fetched (Settings → Calendar and People): on unless turned off. */
-export const calendarOn = () => settings().calendar !== false
-/** Whether tasks are shown and fetched (Settings → Views): on unless turned off. */
-export const tasksOn = () => settings().tasks !== false
+export const calendarOn = () => sectionOn(settings(), 'calendar')
+export const tasksOn = () => sectionOn(settings(), 'tasks')
+export const peopleOn = () => sectionOn(settings(), 'people')

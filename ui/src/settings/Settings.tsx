@@ -12,6 +12,7 @@ import { stepOf, stepped } from '../listKeys'
 import { rank } from '../meaning'
 import { ConversationLayout, Listing, OpenMail } from './Schematics'
 import { computer, mac, system } from '../platform'
+import { sectionOn, type Switched } from '../../../server/sections.ts'
 import type { Account } from '../../../server/api/accounts.js'
 import type { Settings, SettingsImported, Appearance } from '../../../server/api/settings.js'
 import type { Updates } from '../../../server/events.js'
@@ -725,14 +726,14 @@ export function AppearanceSettings({ appearance, single, onChange }: { appearanc
  * calendars, tasks or feeds are no longer fetched. Feeds start off; what they fetched is kept for when they are
  * turned on again.
  */
-export function ViewSettings({ settings, onSave, onFeeds }: { settings: Settings; onSave: (changes: Partial<Settings>) => void; onFeeds: (on: boolean) => void }) {
+export function ViewSettings({ settings, onTurn }: { settings: Settings; onTurn: (section: Switched, on: boolean) => void }) {
   return (
     <div className="views">
       <h2>{t('Sections')}</h2>
-      <Switch label={t('Calendar')} checked={settings.calendar !== false} onChange={(calendar) => onSave({ calendar })} />
-      <Switch label={t('Tasks')} checked={settings.tasks !== false} onChange={(tasks) => onSave({ tasks })} />
-      <Switch label={t('People')} checked={settings.people !== false} onChange={(people) => onSave({ people })} />
-      <Switch label={t('Feeds')} checked={settings.feeds === true} onChange={onFeeds} />
+      <Switch label={t('Calendar')} checked={sectionOn(settings, 'calendar')} onChange={(on) => onTurn('calendar', on)} />
+      <Switch label={t('Tasks')} checked={sectionOn(settings, 'tasks')} onChange={(on) => onTurn('tasks', on)} />
+      <Switch label={t('People')} checked={sectionOn(settings, 'people')} onChange={(on) => onTurn('people', on)} />
+      <Switch label={t('Feeds')} checked={sectionOn(settings, 'feeds')} onChange={(on) => onTurn('feeds', on)} />
     </div>
   )
 }

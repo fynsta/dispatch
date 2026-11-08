@@ -1907,6 +1907,7 @@ describe('feeds', () => {
   it('follows a feed, which then has folders of its own beside the accounts', async () => {
     const one = account('one@example.com')
     mail.folders.mockResolvedValue([{ path: 'INBOX', name: 'INBOX', role: 'inbox' }])
+    await api('settings', { feeds: true })
     const { body: feed } = await api('feeds', { url: feedUrl })
     expect(feed).toMatchObject({ url: feedUrl, title: 'Site' })
     expect((await api('feeds')).body).toEqual([feed])
@@ -1929,6 +1930,7 @@ describe('feeds', () => {
   it('makes, renames and deletes folders of feeds, and says why it cannot', async () => {
     account('one@example.com')
     mail.folders.mockResolvedValue([])
+    await api('settings', { feeds: true })
     const { body: feed } = await api('feeds', { url: feedUrl })
     expect((await api('feeds/folders', { name: 'Reading' })).body).toEqual({ name: 'Reading' })
     expect((await api('feeds/folders', { name: 'reading' })).body).toEqual({ error: 'There is already a folder named reading.' })
@@ -1940,15 +1942,12 @@ describe('feeds', () => {
     expect((await api('folders')).body.find((f) => f.accountId === 'feeds').folders.filter((f) => f.role === 'folder')).toEqual([])
   })
 
-  it('has feeds off until Settings turns them on, but on for whoever followed feeds before', async () => {
+  it('has feeds off until Settings turns them on, though some are followed', async () => {
     const one = account('one@example.com')
     mail.folders.mockResolvedValue([{ path: 'INBOX', name: 'INBOX', role: 'inbox' }])
     expect((await api('settings')).body.feeds).toBe(false)
-    // Feeds followed before there was the switch keep showing.
     await api('feeds', { url: feedUrl })
-    expect((await api('settings')).body.feeds).toBe(true)
-
-    expect((await api('settings', { feeds: false })).body.feeds).toBe(false)
+    expect((await api('settings')).body.feeds).toBe(false)
     expect((await api('folders')).body.map((f) => f.accountId)).toEqual([one.id])
     expect((await api('unread')).body.feeds).toEqual({})
     // What they brought is kept, for when they are on again.
@@ -1957,8 +1956,18 @@ describe('feeds', () => {
     expect((await api('unread')).body.feeds).toMatchObject({ INBOX: 2 })
   })
 
+  it('tells the window that feeds’ folders and unread counts changed when they are turned on or off', async () => {
+    account('one@example.com')
+    const stream = await events()
+    await api('settings', { feeds: true })
+    expect(await stream.next()).toEqual({ type: 'folders', accountId: 'feeds' })
+    expect(await stream.next()).toEqual({ type: 'mail', accountId: 'feeds' })
+    stream.close()
+  })
+
   it('lists, reads, flags and moves feed items through the same routes as mail, but leaves them out of all inboxes', async () => {
     account('one@example.com')
+    await api('settings', { feeds: true })
     const { body: feed } = await api('feeds', { url: feedUrl })
     const { body: page } = await api(`messages?account=feeds&folder=${feed.id}`)
     expect(page.messages.map((m) => m.subject)).toEqual(['Newer', 'Older'])

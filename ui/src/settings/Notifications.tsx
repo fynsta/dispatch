@@ -7,6 +7,7 @@ import { Choice, Hint, Switch } from '../components/Controls'
 import { t } from '../i18n'
 import { mac } from '../platform'
 import { TONES, toneFile } from '../../../server/system/tones.ts'
+import { sectionOn } from '../../../server/sections.ts'
 import type { Account } from '../../../server/api/accounts.js'
 import type { Notifications, Settings } from '../../../server/api/settings.js'
 
@@ -20,7 +21,9 @@ export function NotificationSettings({ settings, accounts, onSave }: { settings:
   const leftOut = notifications.left ?? []
   const set = (change: Notifications) => onSave({ notifications: { ...notifications, ...change } })
   const on = notifications.on !== false
-  const reminders = settings.calendar !== false || settings.tasks !== false
+  const calendarOn = sectionOn(settings, 'calendar')
+  const tasksOn = sectionOn(settings, 'tasks')
+  const reminders = calendarOn || tasksOn
   const reminderSound = notifications.reminderSound !== false
   return (
     <div className="notifications connections">
@@ -70,9 +73,9 @@ export function NotificationSettings({ settings, accounts, onSave }: { settings:
       {reminders && (
         <>
           <h3>{t('Reminders')}</h3>
-          {settings.calendar !== false && <Switch label={t('Event reminders')} checked={notifications.events !== false} onChange={(events) => set({ events })} />}
+          {calendarOn && <Switch label={t('Event reminders')} checked={notifications.events !== false} onChange={(events) => set({ events })} />}
 
-          {settings.tasks !== false && (
+          {tasksOn && (
             <>
               <Choice
                 label={t('Tasks due today')}

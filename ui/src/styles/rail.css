@@ -58,6 +58,30 @@
   background: var(--selected);
 }
 
+/* Dragging a section into another place: a line shows where it goes, and it fades where it was, as in the sidebar. */
+.section-rail-item.dragged {
+  opacity: 0.4;
+}
+
+.section-rail-item.drop-before::after,
+.section-rail-item.drop-after::after {
+  content: '';
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--accent);
+}
+
+.section-rail-item.drop-before::after {
+  top: -2px;
+}
+
+.section-rail-item.drop-after::after {
+  bottom: -2px;
+}
+
 .section-rail-label {
   max-width: 100%;
   overflow: hidden;

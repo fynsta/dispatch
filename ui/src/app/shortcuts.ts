@@ -32,7 +32,7 @@ export function shortcut(id: string, scope: ShortcutScope): boolean {
   // ⌘1 and up: the rail's sections in order.
   if (id.startsWith('section-')) {
     const to = sections[Number(id.slice('section-'.length)) - 1]
-    if (to) openSection(to)
+    if (to) openSection(to.id)
     return Boolean(to)
   }
   // While a split inbox's list shows: ⌘1 is the inbox's own list, ⌘2 and up its splits.

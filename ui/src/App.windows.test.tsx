@@ -74,6 +74,7 @@ describe('a window opened at one thing', () => {
   it('shows the feeds with their sidebar, to switch to Unread, and hides it in this window alone', async () => {
     const server = inbox()
     const blog = { name: 'A Blog', address: 'https://blog.example/feed.xml' }
+    server.settings.feeds = true
     server.feeds = [{ id: 'f1', url: blog.address, title: 'A Blog' }]
     server.mail.push(
       mail({ accountId: 'feeds', folder: 'f1', subject: 'New post', from: blog, to: [], feed: 'f1', date: day(15) }),

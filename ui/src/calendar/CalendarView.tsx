@@ -16,7 +16,6 @@ import { titled, useKey } from '../keys'
 import { tasksOnDay } from '../tasks/tasks'
 import { DayTasks, takesTasks, type TaskActions, type TaskData } from '../tasks/TasksView'
 import { DayColumn } from './DayColumn'
-import { store, stored } from '../stored'
 import { EventDetail, EventMenu } from './EventDetail'
 import type { Account } from '../../../server/api/accounts.js'
 import type { CalendarInfo, Occurrence } from '../../../server/api/calendar.js'
@@ -120,7 +119,6 @@ export function AllDay({
 const MONTH_ROW = 20
 const MONTH_DATE = 28
 const DRAGGED = 'application/x-dispatch-event'
-const MODE = 'calendar.mode'
 
 /**
  * The month grid: whole weeks, including days of the neighbouring months. Each day lists as many items as fit (all-day
@@ -272,7 +270,6 @@ function MonthGrid({
 export type CalendarHandle = {
   /** Runs a calendar shortcut by ID (see keys.ts); returns whether it did anything. */
   act: (id: string) => boolean
-  setMode: (mode: Mode) => void
   today: () => void
   /** Shows a day and opens an event in it, found by occurrence `id` or by iCalendar `uid` (which an invitation message carries). */
   show: (day: Date, id?: string, uid?: string) => void
@@ -295,6 +292,8 @@ export const CalendarView = forwardRef<
     actions: EventActions
     /** Time drawn for a new event until it loads (see useEventActions); `onSettled` reports that it has. */
     pending?: Pending | null
+    mode: Mode
+    onMode: (mode: Mode) => void
     onSettled?: () => void
     /** Opens the calendar settings to add a calendar when there is none. */
     onManage: () => void
@@ -307,8 +306,7 @@ export const CalendarView = forwardRef<
     /** Opens the mail an event came from. */
     onOpenMail?: (mail: TaskMail) => void
   }
->(function CalendarView({ calendars, accounts, version, renamed, declinedHidden, actions, pending, onSettled, onManage, tasks, eventSash, onPerson, onOpenMail }, ref) {
-  const [mode, setMode] = useState<Mode>(() => stored<Mode>(MODE) ?? 'week')
+>(function CalendarView({ calendars, accounts, version, renamed, declinedHidden, actions, pending, mode, onMode: setMode, onSettled, onManage, tasks, eventSash, onPerson, onOpenMail }, ref) {
   const gutterZone = useGutterZone()
   const [anchor, setAnchorOnly] = useState(() => startOfDay(new Date()))
   // Day of month the user last chose; month stepping returns to it after a shorter month.
@@ -357,11 +355,6 @@ export const CalendarView = forwardRef<
   const chosen = list.find((o) => o.id === (open ?? selected))
   useSettled(list, pending, onSettled)
 
-  function changeMode(next: Mode) {
-    setMode(next)
-    store(MODE, next)
-  }
-
   // J and K step through events in chronological order, starting from the first that hasn't ended.
   function move(by: number) {
     if (!list.length) return
@@ -407,7 +400,7 @@ export const CalendarView = forwardRef<
         case 'calendar-week':
         case 'calendar-month':
         case 'calendar-agenda':
-          changeMode(id.slice('calendar-'.length) as Mode)
+          setMode(id.slice('calendar-'.length) as Mode)
           return true
         case 'calendar-new':
           actions.create()
@@ -437,7 +430,6 @@ export const CalendarView = forwardRef<
           return false
       }
     },
-    setMode: changeMode,
     today: () => setAnchor(startOfDay(new Date())),
     show: (day, id, uid) => {
       setAnchor(startOfDay(day))
@@ -467,13 +459,13 @@ export const CalendarView = forwardRef<
         </div>
         <div className="segmented occasional" role="group" aria-label={t('View')}>
           {(['day', 'week', 'month', 'agenda'] as Mode[]).map((m) => (
-            <button key={m} aria-pressed={mode === m} title={titled(t(MODES[m]), key(`calendar-${m}`))} onClick={() => changeMode(m)}>
+            <button key={m} aria-pressed={mode === m} title={titled(t(MODES[m]), key(`calendar-${m}`))} onClick={() => setMode(m)}>
               {t(MODES[m])}
             </button>
           ))}
         </div>
         {/* Collapses the row of view buttons into a menu when the head is too narrow. */}
-        <select className="calendar-mode-menu" aria-label={t('View')} value={mode} onChange={(e) => changeMode(e.target.value as Mode)}>
+        <select className="calendar-mode-menu" aria-label={t('View')} value={mode} onChange={(e) => setMode(e.target.value as Mode)}>
           {(['day', 'week', 'month', 'agenda'] as Mode[]).map((m) => (
             <option key={m} value={m}>
               {t(MODES[m])}
@@ -504,7 +496,7 @@ export const CalendarView = forwardRef<
               colors={colors}
               selected={selected}
               onOpen={openOne}
-              onShowDay={(day) => (setAnchor(startOfDay(day)), changeMode('day'))}
+              onShowDay={(day) => (setAnchor(startOfDay(day)), setMode('day'))}
               onNew={writable.size ? (day) => actions.create(dayDraft(day), true) : undefined}
               onMove={(o, start, end, allDay) => void actions.move(o, start, end, allDay)}
               onMenu={(o, x, y) => (setSelected(o.id), setMenu({ occurrence: o, x, y }))}

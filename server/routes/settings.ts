@@ -1,5 +1,5 @@
 import { listAccounts } from '../accounts/accounts.ts'
-import { calendarOn, settings, tasksOn, updateSettings } from '../settings.ts'
+import { calendarOn, peopleOn, settings, tasksOn, updateSettings } from '../settings.ts'
 import * as ai from '../ai/ai.ts'
 import * as calendars from '../calendar/calendars.ts'
 import * as identities from '../accounts/identities.ts'
@@ -19,11 +19,9 @@ import * as following from '../feeds/following.ts'
 
 /** Routes for reading and changing settings, and for exporting and importing them as a file. */
 export function settingsRoutes(app: App, { broadcast, desktop, fetchCalendars, fetchFeeds, fetchReputation, fetchTasks, recount, speak }: Context) {
-  // `feeds` is feedsOn(), which also covers it never having been set.
-  // `calendar`, `tasks` and `people` are on unless turned off.
   // `ai` is Settings → AI from ai.ts, without the key.
   // `appleTranslates` is the languages Apple's translation has on this Mac.
-  const shownSettings = async () => ({ ...settings(), feeds: feedsOn(), calendar: calendarOn(), tasks: tasksOn(), people: settings().people !== false, ai: ai.state(), voice: voice.state(), appleTranslates: await appleTranslation.languages() })
+  const shownSettings = async () => ({ ...settings(), feeds: feedsOn(), calendar: calendarOn(), tasks: tasksOn(), people: peopleOn(), ai: ai.state(), voice: voice.state(), appleTranslates: await appleTranslation.languages() })
   app.get('/api/settings', async (req, res) => res.json(await shownSettings()))
 
   /** Applies the side effects of the settings in `changes`, once saved. */
@@ -36,7 +34,8 @@ export function settingsRoutes(app: App, { broadcast, desktop, fetchCalendars, f
     if ('keepMail' in changes) (sync.trimMail(), listAccounts().forEach(sync.everything), spotlight.soon())
     if ('keepOriginals' in changes) (sync.trimOriginals(), listAccounts().forEach(sync.everything))
     if ('spotlight' in changes) spotlight.update()
-    if ('feeds' in changes) fetchFeeds()
+    // Feeds' folders and unread counts are listed only while feeds are on.
+    if ('feeds' in changes) (fetchFeeds(), broadcast({ type: 'folders', accountId: FEEDS }), broadcast({ type: 'mail', accountId: FEEDS }))
     if ('linkSafety' in changes) fetchReputation()
     if ('calendar' in changes) fetchCalendars()
     if ('tasks' in changes || 'reminders' in changes) fetchTasks()

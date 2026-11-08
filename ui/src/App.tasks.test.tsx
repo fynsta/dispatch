@@ -1,5 +1,5 @@
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { describe, expect, it, vi } from 'vitest'
 import { account, emit, FakeServer, mail } from '../../test/fake-backend'
 import { App } from './App'
 import type { Task } from '../../server/api/tasks.js'
@@ -56,14 +56,6 @@ async function openTasks(server?: FakeServer) {
   return s
 }
 
-afterEach(() => {
-  try {
-    localStorage.clear()
-  } catch {
-    // Without storage, the last list is not remembered.
-  }
-})
-
 describe('the Tasks view', () => {
   it('opens with G then K in place of the list, Today first: what is overdue, then what is due today', async () => {
     await openTasks()
@@ -76,6 +68,19 @@ describe('the Tasks view', () => {
     expect(picked()).toBe('Check the cost estimate')
     expect(screen.getByRole('textbox', { name: 'Title' })).toHaveValue('Check the cost estimate')
     expect(screen.getByRole('button', { name: /Q4 roadmap review/ })).toBeInTheDocument()
+  })
+
+  it('opens again at the list it was left at, also after starting again', async () => {
+    const server = await openTasks()
+    press('3', { metaKey: true, shiftKey: true, code: 'Digit3' })
+    await waitFor(() => expect(rows()).toEqual(['Read Lea’s notes']))
+    go('i')
+    await waitFor(() => expect(document.querySelector('.list-row')).toBeTruthy())
+    go('k')
+    await waitFor(() => expect(rows()).toEqual(['Read Lea’s notes']))
+    cleanup()
+    await openTasks(server)
+    expect(rows()).toEqual(['Read Lea’s notes'])
   })
 
   it('sizes the task list by its edge, and gives it back on a double-click', async () => {

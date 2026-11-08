@@ -2,7 +2,7 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { account, day, mail } from '../../test/fake-backend'
-import { me, anna, ben, shop, inbox, files, twoAccounts, start, go, subjects, selected, picked, title, press, reading, field, inSentence, header, searchField, palette, item, command, typeInPalette, sidebarRow, sheet, sidebar, folderItems, runCommand, toasted } from '../../test/app'
+import { me, anna, ben, shop, inbox, files, twoAccounts, start, go, subjects, selected, picked, title, press, reading, field, inSentence, header, searchField, palette, item, command, typeInPalette, sidebarRow, sheet, sidebar, folderItems, runCommand, toasted, railItem } from '../../test/app'
 
 // Searching: the field and the palette, saved searches, the split inbox, and completing what is typed.
 
@@ -55,6 +55,31 @@ describe('search and the palette', () => {
     await waitFor(() => expect(document.querySelector('.tasks-view')).toBeTruthy())
     press('1', { metaKey: true, code: 'Digit1' })
     await waitFor(() => expect(title()).toBe('Inbox'))
+  })
+
+  it('keeps the order the rail’s sections are dragged into, which ⌘1 and on follow', async () => {
+    const server = await start()
+    const dataTransfer = { types: ['text/plain'], setData: () => {}, effectAllowed: '', dropEffect: '' }
+    const names = () => [...document.querySelectorAll('.section-rail-label')].map((n) => n.textContent)
+    expect(names()).toEqual(['Mail', 'Calendar', 'Tasks', 'People', 'Settings'])
+    fireEvent.dragStart(railItem(/^Tasks/), { dataTransfer })
+    fireEvent.dragOver(railItem(/^Mail/), { dataTransfer })
+    expect(railItem(/^Mail/)).toHaveClass('drop-before')
+    fireEvent.drop(railItem(/^Mail/), { dataTransfer })
+    await waitFor(() => expect(names()).toEqual(['Tasks', 'Mail', 'Calendar', 'People', 'Settings']))
+    expect(server.requests('POST settings').at(-1)?.body).toEqual({ sectionOrder: ['tasks', 'mail', 'calendar', 'people', 'feeds'] })
+    press('1', { metaKey: true, code: 'Digit1' })
+    await waitFor(() => expect(document.querySelector('.tasks-view')).toBeTruthy())
+  })
+
+  it('hides a section from its menu on the rail, as Settings does', async () => {
+    const server = await start()
+    fireEvent.contextMenu(railItem(/^People/))
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Hide' }))
+    await waitFor(() => expect(screen.queryByRole('button', { name: /^People/ })).toBeNull())
+    expect(server.requests('POST settings').at(-1)?.body).toEqual({ people: false })
+    fireEvent.contextMenu(railItem(/^Mail/))
+    expect(screen.queryByRole('menuitem', { name: 'Hide' })).toBeNull()
   })
 
   it('searches with /, and Escape ends the search', async () => {

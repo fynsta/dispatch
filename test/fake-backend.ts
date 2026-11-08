@@ -11,6 +11,7 @@ import type { Draft, Outbox, Template } from '../server/api/compose.js'
 import type { Imported, Offered } from '../server/api/feeds.js'
 import type { Reminder, Scheduled } from '../server/api/later.js'
 import type { Settings } from '../server/api/settings.js'
+import { sectionOn } from '../server/sections.ts'
 import type { Task, TaskList } from '../server/api/tasks.js'
 
 /** A request the UI made, and what it was answered. */
@@ -220,9 +221,8 @@ export class FakeServer {
     return m.folder === folder
   }
 
-  /** Whether feeds are on: as set in Settings, else as the server works it out, on where feeds are followed. */
   feedsOn() {
-    return this.settings.feeds ?? this.feeds.length > 0
+    return sectionOn(this.settings, 'feeds')
   }
 
   foldersOf(accountId: string): Folder[] {

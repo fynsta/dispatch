@@ -57,6 +57,10 @@ If you disagree with a change, ask why it is done that way. If you still disagre
 Dispatch has no users yet. Change settings, stored data and APIs as the design needs, with no fallbacks or migrations
 for what was saved before.
 
+The same goes for behaviour: a change that makes the code simpler or the app more alike is not held back because
+something would then work differently. Make it, or where it isn't yours to decide, propose it, and say plainly in your
+report what someone would notice: what used to happen, and what happens now.
+
 ## One rule, one place
 
 Don't write the same rule, list or table twice. Before writing a check, a list of names or a helper, look for the one there

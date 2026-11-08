@@ -4,7 +4,8 @@ import { hueOf } from '../../../server/colors.ts'
 import { accountName, shownColor } from '../api'
 import { ContextMenu } from '../components/ContextMenu'
 import { NavFolder, NavGroup, NavItem, SideNav } from '../components/SideNav'
-import { folderName, hasRole, mayIn, moved, roleName, sidebarFolders, unfoldedFolders } from './folders'
+import { folderName, hasRole, mayIn, roleName, sidebarFolders, unfoldedFolders } from './folders'
+import { isAfter, moved } from '../order'
 import { t } from '../i18n'
 import type { Command } from '../components/Palette'
 import { shown, useKey } from '../keys'
@@ -51,12 +52,6 @@ const fits = (drag: Drag, to: Drag) =>
   drag.folder === undefined ? to.folder === undefined : to.folder !== undefined && drag.account === to.account && drag.parent === to.parent
 
 const same = (a: Drag, b: Drag) => a.account === b.account && a.folder === b.folder
-
-// Dropping in the lower half of the hovered row puts the dragged item after it.
-const isAfter = (e: DragEvent<HTMLElement>) => {
-  const box = e.currentTarget.getBoundingClientRect()
-  return e.clientY > box.top + box.height / 2
-}
 
 type Props = {
   accounts: Account[]

@@ -31,7 +31,7 @@ or component by name. A new area or a folder that moves updates this map in the 
   toast, which only its `ToastLine` reads, so a toast renders nothing else.
   `sections.ts` lists the window's sections, Mail, Calendar, Tasks, People and Feeds, which the rail
   (`components/Rail.tsx`), the keys, the palette, the window links and the key bar go to; `badges.ts` says what each
-  shows on the rail, and `sidebars.tsx` which sidebar each has, all made of `components/SideNav.tsx`'s rows, folding folders and groups.
+  shows on the rail, `places.ts` where each was left, and `sidebars.tsx` which sidebar each has, all made of `components/SideNav.tsx`'s rows, folding folders and groups.
   Each section's title, what is done to what is picked in it, its controls and its search go in the window's one head
   through `components/SectionHead.tsx`; Tasks and People search what they list with `components/FindField.tsx`.
   App hands `commands.tsx`, `overlays.tsx`, `layout.tsx` and `shortcuts.ts` one `scope` (typed in `scope.ts`): its hooks' results, each as an area (among them the tour taken, `useTour.ts`, and files dragged onto the window, `useFileDrop.ts`), and what it works out of them; each types the part it reads. State that belongs to one part goes in that part's hook, not in App. `api.ts` calls the routes (`call`);
@@ -152,7 +152,7 @@ Server and UI have a folder per area, under `server/` and `ui/src/`:
   what the app may draw a first page of, and which files the window shows itself) (a message's row of them above
   its text is `mail/MessageFiles.tsx`, and a file shown in the window `mail/FileViewer.tsx`), and the switches and choices settings are made of (`Controls.tsx`).
   At the top of `ui/src/`: `useCalled.ts` calls a route from an effect, dropping answers that come too late;
-  `listKeys.ts` moves ↑ and ↓ through a list; `stored.ts` keeps a window's conveniences in the browser.
+  `listKeys.ts` moves ↑ and ↓ through a list; `order.ts` keeps the order things are dragged into; `stored.ts` keeps a window's conveniences in the browser.
 
 What the app as a whole runs on stays at the top of `server/` and `ui/src/`, such as `server/store.ts`, which opens
 every SQLite file and brings it to its version (`lazyStore` holds one open, with its `inTransaction`, which a transaction

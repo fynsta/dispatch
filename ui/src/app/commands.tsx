@@ -13,6 +13,7 @@ import { offer, type ActionScope } from './actions'
 import { SECTIONS } from './sections'
 import { timeOf } from './shared'
 import type { AppScope } from './scope'
+import { sectionOn } from '../../../server/sections.ts'
 import type { ListOrder, Summary } from '../../../server/api/mail.js'
 
 /** What the palette's commands read of App's scope: what the actions read, and what the commands of their own do. */
@@ -169,7 +170,7 @@ function feedAndAiCommands(scope: CommandsScope): Command[] {
   const { isFeed, feedOfView, reader } = scope
   return [
     // With feeds off, only "Turn on feeds" is listed.
-    ...(settings.feeds
+    ...(sectionOn(settings, 'feeds')
       ? [
           { id: 'subscribe', label: t('Subscribe to a feed'), group: t('Feeds'), run: () => setOverlay({ name: 'subscribe' }) },
           { id: 'new-feed-folder', label: t('New folder of feeds'), group: t('Feeds'), run: feedOps.newFeedFolder },

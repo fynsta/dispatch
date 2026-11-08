@@ -53,6 +53,7 @@ export const PORTABLE = [
   'peopleZones',
   'tasks',
   'people',
+  'sectionOrder',
   'blocked',
   'appearance',
   'keys',

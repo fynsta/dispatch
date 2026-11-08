@@ -1,7 +1,8 @@
 import { t, tn } from '../i18n'
 import { dueCount, late, topLevel } from '../tasks/tasks'
 import type { AppScope } from './scope'
-import type { Badge, SectionId } from './sections'
+import type { Badge } from './sections'
+import type { SectionId } from '../../../server/sections.ts'
 
 /** Rail badge per section: mail unread/offline, tasks due or overdue, calendars that failed to fetch, feed unread. Sections with nothing to report get none. */
 export function sectionBadges(scope: Pick<AppScope, 'data' | 'tasks' | 'calendar'>): Partial<Record<SectionId, Badge>> {

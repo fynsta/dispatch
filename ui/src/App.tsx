@@ -45,7 +45,8 @@ import { useSearches } from './app/useSearches'
 import { useTasks } from './app/useTasks'
 import { useTriage } from './app/useTriage'
 import { windowLinks } from './app/windows'
-import { sectionsOn, showsFeeds, showsPeople, windowTitle } from './app/sections'
+import { sectionsOn, windowTitle } from './app/sections'
+import { sectionOn } from '../../server/sections.ts'
 import { AppOverlays } from './app/overlays'
 import { AppLayout } from './app/layout'
 import type { AppScope } from './app/scope'
@@ -89,7 +90,7 @@ function Main() {
     refreshScheduled, outbox, refreshOutbox, setDesktop, notify,
   } = data
   const { setOverlay } = screen
-  const { section, closeApart, view, setView, search, setSearch, searchText, setSearchText, viewRole } = looking
+  const { section, closeApart, view, setView, showSection, search, setSearch, searchText, setSearchText, viewRole } = looking
   const shared = useShared()
   // With a reading pane, mail opens beside the list (right or below) instead of replacing it.
   const pane = settings.appearance?.readingPane ?? 'off'
@@ -178,8 +179,8 @@ function Main() {
   const { panelMax, roomForPerson, cramped, squeezed } = panels({ besideList, inContacts, dayShown: Boolean(dayShown) })
   // Whether dictation (⌘D) is available at all in this copy of Dispatch.
   const dictating = Boolean(settings.voice?.on && settings.voice.needs !== 'helper')
-  const peopleOn = showsPeople(settings)
-  const sections = sectionsOn(settings, calendarOn, tasksOn)
+  const peopleOn = sectionOn(settings, 'people')
+  const sections = sectionsOn(settings)
   // All accounts (inboxes and other folders combined) exists with more than one account, unless turned off in Settings → Appearance.
   const together = (accounts?.length ?? 0) > 1 && settings.appearance?.allAccounts !== false
   /** The inbox a message of `accountId` is listed in: All accounts' inbox, or its own account's when All accounts is off. */
@@ -262,7 +263,7 @@ function Main() {
   useEffect(() => {
     if (view.account !== FEEDS || !accounts) return
     const list = folders[FEEDS]
-    if (!showsFeeds(settings)) setView({})
+    if (!sectionOn(settings, 'feeds')) setView({})
     else if (list && view.folder && !list.some((f) => f.path === view.folder)) setView({ account: FEEDS })
   }, [folders, view, accounts, settings.feeds])
 
@@ -377,7 +378,7 @@ function Main() {
     if (composing) return notify(t('Send or close this message first.'), false, 6000)
     if ('message' in target) return setOverlay(null), setLone(focusedWindow), void openMail(target.message.messageId, target.message.accountId)
     if ('view' in target && target.view.account === CONTACTS && !peopleOn) return notify(t('People are off: Settings → Views turns them on.'), false, 6000)
-    if ('view' in target && target.view.account === FEEDS && !showsFeeds(settings)) return notify(t('Feeds are off: Settings → Views turns them on.'), false, 6000)
+    if ('view' in target && target.view.account === FEEDS && !sectionOn(settings, 'feeds')) return notify(t('Feeds are off: Settings → Views turns them on.'), false, 6000)
     setReading(false)
     if ('pick' in target) return setOverlay({ name: 'palette', text: target.pick })
     setOverlay(null)
@@ -541,7 +542,7 @@ function Main() {
   const { searches, inboxView, splits, splitShown, splitsShown, showSplit, splitOff, doneWithAll, saveSearch } = saved
 
   const nav = appNavigation({
-    together, setReading, show, settings, setSettings, notify, calendar, tasks, section, view, inContacts, inFeeds,
+    together, setReading, show, settings, setSettings, notify, calendar, sections, view, showSection, inContacts, inFeeds,
     accounts, folders, setOverlay, setLeavingSearch, setSearchText, search, openFrom, setAsking, searchFor,
     openThread, besideList, keepOpen, setSearch, setView, saveSettings, recheckSafety,
   })

@@ -9,7 +9,9 @@ import type { Command } from '../components/Palette'
 import { useData } from './data'
 import { useList } from './listing'
 import { useScreen } from './screen'
+import { usePlace } from './places'
 import { useView } from './view'
+import { sectionOn } from '../../../server/sections.ts'
 import type { CalendarInfo, Invite } from '../../../server/api/calendar.js'
 import type { Message } from '../../../server/api/mail.js'
 
@@ -20,7 +22,7 @@ import type { Message } from '../../../server/api/mail.js'
  * or the palette.
  */
 export function useCalendar() {
-  const { section, showApart, closeApart } = useView()
+  const { section, showSection, closeApart } = useView()
   const { setReading } = useList()
   const { accounts, settings, saveSettings, notify } = useData()
   const { setOverlay, openSettings } = useScreen()
@@ -30,8 +32,7 @@ export function useCalendar() {
   const calendarView = useRef<CalendarHandle | null>(null)
   const [dayShown, setDayShown] = useState<Date | null>(null)
   const [invited, setInvited] = useState<{ threadId: string; start: string; end: string; summary: string } | null>(null)
-  // On unless turned off in Settings → Views.
-  const calendarOn = settings.calendar !== false
+  const calendarOn = sectionOn(settings, 'calendar')
   // Declined events are hidden (like Outlook and Apple Calendar) unless Settings → Calendars shows them.
   const declinedHidden = settings.calendarDeclinedHidden !== false
 
@@ -54,10 +55,11 @@ export function useCalendar() {
 
   // Event actions, plus the day and event a reminder or link asks to show, applied once the calendar is open.
   const eventDialogs = useEventActions({ calendars, accounts: accounts ?? [], notify: (text) => notify(text, false, 6000) })
+  const [calendarMode, setCalendarMode] = usePlace('calendar', 'week')
   const [showInCalendar, setShowInCalendar] = useState<{ day: Date; id?: string; mode?: Mode; uid?: string } | null>(null)
   useEffect(() => {
     if (!showInCalendar || !calendarOpen || !calendarView.current) return
-    if (showInCalendar.mode) calendarView.current.setMode(showInCalendar.mode)
+    if (showInCalendar.mode) setCalendarMode(showInCalendar.mode)
     calendarView.current.show(showInCalendar.day, showInCalendar.id, showInCalendar.uid)
     setShowInCalendar(null)
   }, [showInCalendar, calendarOpen])
@@ -65,7 +67,7 @@ export function useCalendar() {
   function openCalendar() {
     if (!calendarOn) return
     setReading(false)
-    showApart('calendar')
+    showSection('calendar')
   }
 
   function showEvent(day: Date, id?: string, mode?: Mode, uid?: string) {
@@ -117,6 +119,8 @@ export function useCalendar() {
     calendars,
     calendarVersion,
     calendarView,
+    calendarMode,
+    setCalendarMode,
     refreshCalendars,
     renamed,
     dayShown,

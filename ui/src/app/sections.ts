@@ -1,11 +1,11 @@
 import { CalendarDays, CircleCheck, Inbox, Rss, Users, type LucideIcon } from 'lucide-react'
 import { CONTACTS, FEEDS } from '../api'
 import { t } from '../i18n'
+import { inOrder } from '../order'
 import type { View } from '../mail/Sidebar'
 import type { Settings } from '../../../server/api/settings.js'
 import { phrase } from '../../../server/text/i18n.ts'
-
-export type SectionId = 'mail' | 'calendar' | 'tasks' | 'people' | 'feeds'
+import { sectionOn, type SectionId } from '../../../server/sections.ts'
 
 /** Rail badge: `count` of items needing attention, or a `dot` when there is no number; `alert` draws it red; `label` is the tooltip and VoiceOver text. */
 export type Badge = { count?: number; dot?: boolean; alert?: boolean; label: string }
@@ -36,7 +36,7 @@ export const SECTIONS: Section[] = [
     id: 'mail',
     label: phrase('Mail'),
     icon: Inbox,
-    shortcut: 'inbox',
+    shortcut: 'mail',
     hints: [COMMANDS, hint(phrase('Compose'), 'compose'), hint(phrase('Done'), 'done'), hint(phrase('Snooze'), 'snooze'), hint(phrase('Select'), 'select'), hint(phrase('Undo'), 'undo'), hint(phrase('Search'), 'search'), SHORTCUTS],
   },
   {
@@ -95,10 +95,13 @@ export const SECTIONS: Section[] = [
 
 /** The sections shown in place of the list. */
 export type Apart = Extract<SectionId, 'calendar' | 'tasks'>
+export const isApart = (id: SectionId): id is Apart => id === 'calendar' || id === 'tasks'
 
-/** The section shown. The calendar or Tasks (`apart`) replace the list; otherwise the view's account decides. */
-export function sectionOf(apart: Apart | null, view: View): SectionId {
-  if (apart) return apart
+/** The sections that show a list, in place of which the calendar or Tasks show. */
+export type Listed = Exclude<SectionId, Apart>
+
+/** The section a view belongs to, by its account. */
+export function listedOf(view: View): Listed {
   if (view.account === CONTACTS) return 'people'
   if (view.account === FEEDS) return 'feeds'
   return 'mail'
@@ -112,14 +115,12 @@ export function windowTitle(id: SectionId, place = '') {
 
 /** The view a section opens at, in the form `linkOf` takes. */
 export const placeOf = (id: SectionId): View | 'calendar' | 'tasks' =>
-  id === 'calendar' || id === 'tasks' ? id : id === 'people' ? { account: CONTACTS } : id === 'feeds' ? { account: FEEDS } : {}
+  isApart(id) ? id : id === 'people' ? { account: CONTACTS } : id === 'feeds' ? { account: FEEDS } : {}
 
-/** People are on unless turned off in Settings → Views; feeds only once turned on. */
-export const showsPeople = (settings: Settings) => settings.people !== false
-export const showsFeeds = (settings: Settings) => settings.feeds === true
+const inRailOrder = (settings: Settings) => inOrder(SECTIONS, (s) => s.id, settings.sectionOrder)
 
-/** Sections that are on: Mail always, People and Feeds per Settings, the calendar and Tasks once they have something to show. */
-export function sectionsOn(settings: Settings, calendar: boolean, tasks: boolean): Section[] {
-  const shown: Record<SectionId, boolean> = { mail: true, calendar, tasks, people: showsPeople(settings), feeds: showsFeeds(settings) }
-  return SECTIONS.filter((s) => shown[s.id])
-}
+/** Every section's ID in the rail's order, as dragged there; those not dragged yet keep theirs at the end. */
+export const sectionOrder = (settings: Settings): SectionId[] => inRailOrder(settings).map((s) => s.id)
+
+/** The sections that are on, in the rail's order. */
+export const sectionsOn = (settings: Settings): Section[] => inRailOrder(settings).filter((s) => sectionOn(settings, s.id))

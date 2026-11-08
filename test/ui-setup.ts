@@ -35,4 +35,6 @@ Object.defineProperty(navigator, 'platform', { value: 'MacIntel', configurable: 
 afterEach(() => {
   vi.useRealTimers()
   cleanup()
+  // What the window keeps (stored.ts), such as the place each section was left at, doesn't carry into the next test.
+  localStorage.clear()
 })

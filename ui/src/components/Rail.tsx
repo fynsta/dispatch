@@ -4,11 +4,12 @@ import { t } from '../i18n'
 import { titled } from '../keys'
 import type { Badge } from '../app/sections'
 import { mac } from '../platform'
+import { isAfter } from '../order'
 import { ContextMenu } from './ContextMenu'
 import type { Command } from './Palette'
 
-export type RailItem = {
-  id: string
+export type RailItem<Id extends string = string> = {
+  id: Id
   label: string
   icon: LucideIcon
   keys?: string
@@ -19,35 +20,84 @@ export type RailItem = {
   inWindow?: () => void
   /** Drop target, e.g. a conversation dropped on Tasks makes a task. */
   takes?: { fits: () => boolean; onDrop: () => void }
+  /** Takes the section off the rail, as its switch in Settings does; absent for one that is always there. */
+  hide?: () => void
 }
 
-/** The section rail along the window's left edge, with Settings at the bottom. */
-export function Rail({ items, settings }: { items: RailItem[]; settings: Omit<RailItem, 'id' | 'icon' | 'label'> & { icon: LucideIcon } }) {
+/**
+ * The section rail along the window's left edge, with Settings at the bottom. Sections are dragged into another order
+ * (`onMove`).
+ */
+export function Rail<Id extends string>({
+  items,
+  settings,
+  onMove,
+}: {
+  items: RailItem<Id>[]
+  settings: Omit<RailItem, 'id' | 'icon' | 'label'> & { icon: LucideIcon }
+  /** Moves section `from` to just before, or with `after` just after, section `to`. */
+  onMove: (from: Id, to: Id, after: boolean) => void
+}) {
   const [menu, setMenu] = useState<{ x: number; y: number; items: Command[] } | null>(null)
   const [over, setOver] = useState<string | null>(null)
-  const button = (item: RailItem) => {
-    const { id, label, icon: Icon, keys, badge, current, open, inWindow, takes } = item
-    const click = (e: MouseEvent) => ((mac ? e.metaKey : e.ctrlKey) && inWindow ? inWindow() : open())
-    const menuOf = (e: MouseEvent) => {
-      if (!inWindow) return
+  const [dragged, setDragged] = useState<Id | null>(null)
+  const [dropAt, setDropAt] = useState<{ id: Id; after: boolean } | null>(null)
+  const endDrag = () => (setDragged(null), setDropAt(null))
+
+  /** What a section's button does with a section dragged over it: shows where it would go, and moves it there. */
+  const reorder = (id: Id) => ({
+    onDragStart: (e: DragEvent) => (e.dataTransfer.setData('text/plain', id), (e.dataTransfer.effectAllowed = 'move'), setDragged(id)),
+    onDragEnd: endDrag,
+    onDragOver: (e: DragEvent<HTMLElement>) => {
+      if (!dragged || dragged === id) return
       e.preventDefault()
-      setMenu({ x: e.clientX, y: e.clientY, items: [{ id: 'menu:window', label: t('Open in a new window'), group: '', run: inWindow }] })
+      e.dataTransfer.dropEffect = 'move'
+      setDropAt({ id, after: isAfter(e) })
+    },
+    onDrop: (e: DragEvent<HTMLElement>) => {
+      if (!dragged || dragged === id) return
+      e.preventDefault()
+      onMove(dragged, id, isAfter(e))
+      endDrag()
+    },
+  })
+  /** What a section's button does with something else dragged over it, such as a conversation over Tasks. */
+  const take = (id: string, takes: NonNullable<RailItem['takes']>) => ({
+    onDragOver: (e: DragEvent) => takes.fits() && (e.preventDefault(), (e.dataTransfer.dropEffect = 'copy'), setOver(id)),
+    onDragLeave: () => setOver(null),
+    onDrop: (e: DragEvent) => takes.fits() && (e.preventDefault(), setOver(null), takes.onDrop()),
+  })
+
+  const button = (item: RailItem, moving?: ReturnType<typeof reorder>) => {
+    const { id, label, icon: Icon, keys, badge, current, open, inWindow, takes, hide } = item
+    const click = (e: MouseEvent) => ((mac ? e.metaKey : e.ctrlKey) && inWindow ? inWindow() : open())
+    const menuItems: Command[] = [
+      ...(inWindow ? [{ id: 'menu:window', label: t('Open in a new window'), group: '', run: inWindow }] : []),
+      ...(hide ? [{ id: 'menu:hide', label: t('Hide'), group: '', run: hide }] : []),
+    ]
+    const menuOf = (e: MouseEvent) => {
+      if (!menuItems.length) return
+      e.preventDefault()
+      setMenu({ x: e.clientX, y: e.clientY, items: menuItems })
     }
-    const drop = takes && {
-      onDragOver: (e: DragEvent) => takes.fits() && (e.preventDefault(), (e.dataTransfer.dropEffect = 'copy'), setOver(id)),
-      onDragLeave: () => setOver(null),
-      onDrop: (e: DragEvent) => takes.fits() && (e.preventDefault(), setOver(null), takes.onDrop()),
-    }
+    const taking = takes ? take(id, takes) : undefined
+    const drop = dragged ? moving : taking
+    const line = dropAt?.id === id && (dropAt.after ? 'drop-after' : 'drop-before')
     return (
       <button
         key={id}
-        className={['section-rail-item', over === id && 'drop-into'].filter(Boolean).join(' ')}
+        className={['section-rail-item', over === id && 'drop-into', dragged === id && 'dragged', line].filter(Boolean).join(' ')}
         aria-current={current || undefined}
         aria-label={badge ? `${label}, ${badge.label}` : undefined}
         title={badge ? `${titled(label, keys)}\n${badge.label}` : titled(label, keys)}
         onClick={click}
         onContextMenu={menuOf}
-        {...drop}
+        draggable={Boolean(moving)}
+        onDragStart={moving?.onDragStart}
+        onDragEnd={moving?.onDragEnd}
+        onDragOver={drop?.onDragOver}
+        onDragLeave={taking?.onDragLeave}
+        onDrop={drop?.onDrop}
       >
         <span className="section-rail-icon">
           <Icon size={19} />
@@ -63,7 +113,7 @@ export function Rail({ items, settings }: { items: RailItem[]; settings: Omit<Ra
   }
   return (
     <nav className="section-rail" aria-label={t('Sections')}>
-      {items.map(button)}
+      {items.map((item) => button(item, reorder(item.id)))}
       <span className="spacer" />
       {button({ ...settings, id: 'settings', label: t('Settings') })}
       {menu && <ContextMenu {...menu} onClose={() => setMenu(null)} />}

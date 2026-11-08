@@ -39,6 +39,7 @@ import { ClearTrash } from './folders'
 import { aiTour, peopleTour, planningTour, searchTour, triageTour, windowTour, writingTour, yoursTour } from './tours'
 import type { AppScope } from './scope'
 import { ToastLine } from './toast'
+import { sectionOn } from '../../../server/sections.ts'
 
 /** Everything drawn over the window: tours, palette, sheets, settings, composer, drop hint, toast and menus. */
 export function AppOverlays(scope: AppOverlaysScope) {
@@ -306,11 +307,11 @@ function settingsOverlay(scope: AppOverlaysScope) {
           )}
           {overlay.section === 'identities' && <IdentitySettings accounts={accounts} identities={identities} settings={settings} onSave={saveIdentities} />}
           {overlay.section === 'views' && (
-            <ViewSettings settings={settings} onSave={saveSettings} onFeeds={feedOps.turnFeeds} />
+            <ViewSettings settings={settings} onTurn={scope.settingsOps.turnSection} />
           )}
           {overlay.section === 'feeds' && (
             <FeedSettings
-              on={settings.feeds === true}
+              on={sectionOn(settings, 'feeds')}
               onSections={() => openSettings('views')}
               behind={settings.feedsBehind === true}
               browser={desktop.browser ?? null}
