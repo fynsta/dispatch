@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { Tour } from './Tour'
 
@@ -41,6 +41,25 @@ describe('Tour', () => {
     await new Promise((r) => setTimeout(r, 50))
     expect(screen.queryByRole('dialog', { name: 'Missing' })).toBeNull()
     expect(await screen.findByRole('dialog', { name: 'Next' }, { timeout: 3000 })).toBeInTheDocument()
+  })
+
+  it('ends with Esc, unless Esc closes or leaves something the window shows', async () => {
+    const onClose = vi.fn()
+    render(<Tour steps={[{ title: 'First', text: 'A step' }, { title: 'Second', text: 'Another' }]} onClose={onClose} />)
+    await screen.findByRole('dialog', { name: 'First' })
+    // Going back from a conversation, as the window's keys do, takes Esc for itself.
+    window.addEventListener('keydown', (e) => e.preventDefault(), { once: true })
+    fireEvent.keyDown(window, { key: 'Escape' })
+    await new Promise((r) => setTimeout(r, 10))
+    expect(onClose).not.toHaveBeenCalled()
+    // A sheet over the window, such as a picker the step asked for, closes first.
+    const sheet = document.body.appendChild(Object.assign(document.createElement('div'), { className: 'scrim' }))
+    fireEvent.keyDown(window, { key: 'Escape' })
+    await new Promise((r) => setTimeout(r, 10))
+    expect(onClose).not.toHaveBeenCalled()
+    sheet.remove()
+    fireEvent.keyDown(window, { key: 'Escape' })
+    await waitFor(() => expect(onClose).toHaveBeenCalledOnce())
   })
 
   it('shows a step only once what it asks about has come', async () => {

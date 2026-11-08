@@ -1,6 +1,7 @@
-import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { t } from '../i18n'
 import { phrase } from '../../../server/text/i18n.ts'
+import { titled } from '../keys'
 
 /** Every tour, each started from ⌘K as "Tour: <name>". Add new tours here. */
 export const TOURS = [
@@ -113,6 +114,17 @@ export function Tour({ steps, onClose }: { steps: TourStep[]; onClose: () => voi
     // Restarts per step only; a new `steps` array for the same step keeps the running watch.
   }, [at])
 
+  // Esc ends the tour when nothing else takes it: a sheet or the composer over the window closes first, and the window's
+  // own use of it (back from a conversation) goes before, which it marks by preventing the default.
+  useEffect(() => {
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.key !== 'Escape' || document.querySelector('.scrim, .composer') || (e.target as Element | null)?.closest?.('input, textarea, select, [contenteditable]')) return
+      setTimeout(() => e.defaultPrevented || onClose())
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [onClose])
+
   useLayoutEffect(() => {
     const r = card.current?.getBoundingClientRect()
     if (r && (r.width !== cardSize.width || r.height !== cardSize.height)) setCardSize({ width: r.width, height: r.height })
@@ -140,7 +152,7 @@ export function Tour({ steps, onClose }: { steps: TourStep[]; onClose: () => voi
         <p>{step.text}</p>
         <div className="tour-actions">
           {!last && (
-            <button className="link" onClick={onClose}>
+            <button className="link" title={titled(t('Skip tour'), 'Esc')} onClick={onClose}>
               {t('Skip tour')}
             </button>
           )}
