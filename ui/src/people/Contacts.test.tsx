@@ -294,6 +294,7 @@ describe('groups', () => {
     await waitFor(() => expect(screen.getByText('No saved contact has a birthday yet. Edit contact adds one.')).toBeTruthy())
     press('3', { metaKey: true, shiftKey: true, code: 'Digit3' })
     await waitFor(() => expect(rows()).toEqual(['Zoë Quiet']))
+    expect(document.querySelector('.section-head-heading')?.textContent).toBe('Saved 1 person')
     press('2', { metaKey: true, shiftKey: true, code: 'Digit2' })
     await waitFor(() => expect(screen.getByText('Nobody waits for your answer.')).toBeTruthy())
   })

@@ -7,7 +7,8 @@ import type { ContactsShown } from './Contacts'
 import type { ContactGroup } from '../../../server/api/people.js'
 import { phrase } from '../../../server/text/i18n.ts'
 
-const SHOWN: { shown: Exclude<ContactsShown, 'groups'>; label: string; icon: LucideIcon; title?: string }[] = [
+/** People's lists in sidebar order, which the list's heading names too. */
+export const PEOPLE_LISTS: { shown: Exclude<ContactsShown, 'groups'>; label: string; icon: LucideIcon; title?: string }[] = [
   { shown: 'all', label: phrase('Everyone'), icon: Users },
   { shown: 'unanswered', label: phrase('Unanswered'), icon: Reply, title: phrase('Whose last message waits in your inbox for your answer') },
   { shown: 'saved', label: phrase('Saved'), icon: Bookmark, title: phrase('The contacts saved in your accounts and address books') },
@@ -58,7 +59,7 @@ export function PeopleSidebar({
         </>
       }
     >
-      {SHOWN.map((s) => (
+      {PEOPLE_LISTS.map((s) => (
         <NavItem
           key={s.shown}
           icon={s.icon}

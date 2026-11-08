@@ -13,6 +13,7 @@ import { Empty } from '../components/EmptyArt'
 import { FindButton, FindField } from '../components/FindField'
 import { SectionHead } from '../components/SectionHead'
 import type { ContactGroup, Correspondent } from '../../../server/api/people.js'
+import { PEOPLE_LISTS } from './PeopleSidebar'
 
 /** Contacts whose name, addresses or organisation contain every word of `filter`, in their original order. */
 export function filterContacts(contacts: Correspondent[], filter: string) {
@@ -32,6 +33,12 @@ export const sortByName = <T extends Correspondent>(contacts: T[]) => contacts.t
 
 /** Which list People shows: everyone, those awaiting your answer, saved contacts, those with a birthday, or one group's members. */
 export type ContactsShown = 'all' | 'unanswered' | 'saved' | 'birthdays' | 'groups'
+
+/** The heading of a list of People: the section's name over everyone, else the list's as the sidebar has it. */
+function headingOf(shown: ContactsShown) {
+  const list = shown === 'all' ? undefined : PEOPLE_LISTS.find((l) => l.shown === shown)
+  return list ? t(list.label) : t('People')
+}
 
 /** The heading a row is listed under: by recency of the last mail (today, this week, ...) or by the name's first letter. */
 export function bandOf(c: Correspondent, order: 'recent' | 'name', now = new Date()) {
@@ -129,7 +136,7 @@ export function Contacts({ contacts, filter, shown, index, field, finding, findK
   return (
     <div className="contacts">
       <SectionHead
-        title={group ? group.name : shown === 'unanswered' ? t('Unanswered') : shown === 'birthdays' ? t('Birthdays') : t('People')}
+        title={group ? group.name : headingOf(shown)}
         subtitle={contacts && (filter ? tn(contacts.length, '{n} found', '{n} found') : tn(contacts.length, '{n} person', '{n} people'))}
       >
         {/* Group actions, separate from the selected member's actions. */}
