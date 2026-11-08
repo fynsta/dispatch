@@ -124,6 +124,19 @@ describe('contacts', () => {
     await waitFor(() => expect(shown()).toBe('Zoë Quiet'))
   })
 
+  it('keeps the one picked picked when the list changes order around them', async () => {
+    let list = people
+    await start({}, [me], (server) => server.on('GET people', () => list))
+    await openContacts()
+    press('j')
+    await waitFor(() => expect(shown()).toBe('Ben Okafor'))
+    list = [people[2], people[0], people[1]]
+    act(() => emit({ type: 'people' }))
+    await waitFor(() => expect(rows()).toEqual(['Zoë Quiet', 'Anna Schmidt', 'Ben Okafor']))
+    expect(document.querySelector('.list-row.contact[data-selected] strong')?.textContent).toBe('Ben Okafor')
+    expect(shown()).toBe('Ben Okafor')
+  })
+
   it('finds someone by name, address or organisation, and ↵ shows all mail with them', async () => {
     const server = await start()
     await openContacts()
