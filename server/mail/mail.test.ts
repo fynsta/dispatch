@@ -255,6 +255,16 @@ describe('conversation', () => {
     ])
   })
 
+  it('finds the replies in the inbox of a conversation opened from Sent', async () => {
+    host.add('Sent', { messageId: '<1@x>', subject: 'Lunch?', date: day(1) })
+    host.add('INBOX', { messageId: '<2@x>', inReplyTo: '<1@x>', references: '<1@x>', date: day(2) })
+    const found = await finding.conversation(imapAccount(), 'Sent', { ids: ['<1@x>'] })
+    expect(found.map((m) => [m.folder, m.messageId])).toEqual([
+      ['Sent', '<1@x>'],
+      ['INBOX', '<2@x>'],
+    ])
+  })
+
   it('shows a message found in two folders once, from the folder itself', async () => {
     host.add('INBOX', { messageId: '<1@x>', date: day(1) })
     host.add('Archive', { messageId: '<1@x>', date: day(1) })

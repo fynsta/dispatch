@@ -140,7 +140,7 @@ export async function searchFolders(account: MailAccount, path: string, query: s
 /**
  * The whole conversation a thread in `path` belongs to, oldest first: found by Gmail's or the host's thread ID, or
  * else by the Message-IDs `ids` of its messages and those they reference. Besides the folder itself it searches All
- * Mail on Gmail, and elsewhere Sent and Archive, where replies and earlier messages live.
+ * Mail on Gmail, and elsewhere the inbox, Sent and Archive, where replies and earlier messages live.
  */
 export async function conversation(account: MailAccount, path: string, { threadId, ids }: { threadId?: string | null; ids?: string[] }) {
   const found = []
@@ -152,9 +152,9 @@ export async function conversation(account: MailAccount, path: string, { threadI
     .sort((a, b) => a.date.localeCompare(b.date) || a.uid - b.uid)
 }
 
-/** The folders searched for a conversation in `path`: that folder, plus All Mail on Gmail or Sent, Archive and Drafts elsewhere. */
+/** The folders searched for a conversation in `path`: that folder, plus All Mail on Gmail or the inbox, Sent, Archive and Drafts elsewhere. */
 export async function conversationFolders(account: MailAccount, path: string) {
-  const others = new Set((['sent', 'archive', 'drafts'] as const).map(providerOf(account).keptIn))
+  const others = new Set((['inbox', 'sent', 'archive', 'drafts'] as const).map(providerOf(account).keptIn))
   return [...new Set([path, ...(await Promise.all([...others].map((role) => folderFor(account, role))))].filter((p) => p !== undefined))]
 }
 

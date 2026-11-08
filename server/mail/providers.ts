@@ -18,7 +18,7 @@ export type MailProvider = {
    */
   labels: boolean
   /** The role of the folder that holds mail of `role`: All Mail where there are labels, else that role's own. */
-  keptIn: (role: 'sent' | 'archive' | 'drafts') => string
+  keptIn: (role: 'inbox' | 'sent' | 'archive' | 'drafts') => string
   /** Whether the copy keeps the folder with `role`; under labels, only those a message can't also be elsewhere. */
   syncs: (role: string | null) => boolean
   /** How mail goes out: through Gmail's API, Graph (`shared`, a shared mailbox's), or SMTP. The APIs file the Sent copy themselves. */

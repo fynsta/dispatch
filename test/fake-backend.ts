@@ -795,7 +795,7 @@ export class FakeServer {
       // Each feed item is its own conversation, which the server leaves to the list (sources.ts).
       if (accountId === FEEDS) return []
       return this.mail
-        .filter((m) => m.accountId === accountId && [folder, 'Sent', 'Archive', 'Drafts'].includes(m.folder))
+        .filter((m) => m.accountId === accountId && [folder, 'INBOX', 'Sent', 'Archive', 'Drafts'].includes(m.folder))
         .filter((m) => (threadId ? m.threadId === threadId : ids.includes(m.messageId ?? '') || m.parents.some((p) => ids.includes(p))))
         .sort(oldestFirst)
     },
@@ -804,7 +804,7 @@ export class FakeServer {
       const sizes: Record<string, number> = {}
       for (const { key, accountId, folder, threadId, ids } of body.conversations as { key: string; accountId: string; folder: string; threadId: string | null; ids: string[] }[]) {
         sizes[key] = this.mail
-          .filter((m) => m.accountId === accountId && !m.draft && [folder, 'Sent', 'Archive'].includes(m.folder))
+          .filter((m) => m.accountId === accountId && !m.draft && [folder, 'INBOX', 'Sent', 'Archive'].includes(m.folder))
           .filter((m) => (threadId ? m.threadId === threadId : ids.includes(m.messageId ?? '') || m.parents.some((p) => ids.includes(p)))).length
       }
       return { sizes }
