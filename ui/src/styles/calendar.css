@@ -366,10 +366,11 @@
 
 .all-day-event {
   position: static;
+  display: block;
   width: 100%;
   padding: 1px 6px;
-  flex-direction: row;
-  align-items: center;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 
 /* A month: its weeks share the height, and each day shows what is on it, as much as fits. */
