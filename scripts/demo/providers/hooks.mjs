@@ -3,7 +3,7 @@
 // (nodemailer.mjs).
 import { register } from 'node:module'
 
-const stand = { imapflow: '../../../test/fake-imap.ts', nodemailer: './nodemailer.mjs' }
+const stand = { imapflow: './imapflow.mjs', nodemailer: './nodemailer.mjs' }
 register(
   `data:text/javascript,${encodeURIComponent(`
     const stand = ${JSON.stringify(Object.fromEntries(Object.entries(stand).map(([name, path]) => [name, new URL(path, import.meta.url).href])))}
