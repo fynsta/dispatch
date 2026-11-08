@@ -170,7 +170,7 @@ describe('what it never does', () => {
   it('adds no one who is saved already, in any account', async () => {
     googleAllowed.add(google.id)
     vi.mocked(pictures.savedContacts).mockResolvedValue(new Map([['anna@acme.example', { name: 'Anna Schmidt', saved: true }]]))
-    await expect(saveContact(google, { address: 'ANNA@acme.example', name: 'Anna Schmidt' })).rejects.toThrow('Anna Schmidt is among your contacts already.')
+    await expect(saveContact(google, { address: 'ANNA@acme.example', name: 'Anna Second' })).rejects.toThrow('Anna Schmidt is among your contacts already.')
     expect(requests).toEqual([])
   })
 

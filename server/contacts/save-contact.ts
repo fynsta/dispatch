@@ -65,7 +65,8 @@ export async function saveContact(account: Target, { address, name = '', organiz
   if (inBook(account) && !addressBooks.list().some((b) => b.id === account.book)) throw new Error(t('That address book is no longer there.'))
   const writer = place.account ? writerAt(place) : null
   // Someone saved in any account counts as saved; a second contact would only be a duplicate to merge.
-  if ((await savedContacts()).has(address)) throw new Error(t('{name} is among your contacts already.', { name: name || address }))
+  const saved = (await savedContacts()).get(address)
+  if (saved) throw new Error(t('{name} is among your contacts already.', { name: saved.name || address }))
   await writer?.source.mayWrite(writer.account)
   wait({ kind: 'save', line: lineOf(place), place, address, name, organization })
   told()
