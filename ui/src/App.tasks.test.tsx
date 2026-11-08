@@ -405,6 +405,20 @@ describe('making tasks', () => {
     expect(screen.queryByText('New message')).toBeNull()
   })
 
+  it('makes one with C in the list shown alone, though it has no task to pick yet', async () => {
+    const server = withTasks()
+    server.taskLists.push({ ...server.taskLists[0], id: 'local:2', name: 'Garden' })
+    await openTasks(server)
+    const sidebar = screen.getByRole('navigation', { name: 'Tasks' })
+    fireEvent.click([...sidebar.querySelectorAll<HTMLElement>('.item')].find((b) => b.querySelector('.name')?.textContent === 'Garden')!)
+    await waitFor(() => expect(document.querySelector('.section-head-heading')?.textContent).toMatch(/^Garden/))
+    press('c')
+    const line = await screen.findByRole('textbox', { name: 'New task' })
+    fireEvent.change(line, { target: { value: 'Plant the tulips' } })
+    fireEvent.keyDown(line, { key: 'Enter' })
+    await waitFor(() => expect(server.requests('POST tasks')[0]?.body).toMatchObject({ list: 'local:2', title: 'Plant the tulips' }))
+  })
+
   it('makes one from the conversation picked with T, linked to it, and ⌘↵ marks the conversation Done too', async () => {
     const server = await start()
     press('j')

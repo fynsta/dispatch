@@ -412,7 +412,7 @@ export const TasksView = forwardRef<
           if (task && !task.done) shift(task, id === 'task-up' ? -1 : 1)
           return Boolean(task)
         case 'task-new':
-          actions.create(mode === 'lists' && task ? { list: task.list } : {})
+          actions.create(mode === 'lists' ? { list: task?.list ?? focus ?? undefined } : {})
           return true
         case 'task-find':
           setFinding((f) => f ?? '')
