@@ -10,11 +10,15 @@ import type { ContactDetails, PhoneKind, PlaceKind } from './details.ts'
 export const GOOGLE_DETAILS = 'phoneNumbers,addresses,birthdays,urls,biographies'
 
 type Kept = { metadata?: unknown }
+type GoogleBirthday = Kept & { date?: { year?: number; month?: number; day?: number }; text?: string }
+
+/** A Google birthday as a day; Google keeps one it couldn't read as a date as `text` alone. */
+const dayOf = ({ date, text }: GoogleBirthday) => (date?.month && date.day ? birthdayFrom(date as { year?: number; month: number; day: number }) : birthdayOf(text))
 
 export type GoogleDetails = {
   phoneNumbers?: (Kept & { type?: string; value?: string })[]
   addresses?: (Kept & { type?: string; streetAddress?: string; extendedAddress?: string; city?: string; region?: string; postalCode?: string; country?: string })[]
-  birthdays?: (Kept & { date?: { year?: number; month?: number; day?: number } })[]
+  birthdays?: GoogleBirthday[]
   urls?: (Kept & { value?: string })[]
   biographies?: (Kept & { value?: string })[]
 }
@@ -22,7 +26,6 @@ export type GoogleDetails = {
 /** A Google contact's details, normalised. workMobile counts as mobile; unknown types as other. */
 export function googleDetails(person: GoogleDetails): ContactDetails {
   const kind = <K extends string>(type: string | undefined, kinds: K[]) => (type === 'workMobile' ? 'mobile' : kinds.includes(type as K) ? type : 'other') as K
-  const birthday = person.birthdays?.find((b) => b.date?.month && b.date?.day)?.date
   return cleanDetails({
     phones: (person.phoneNumbers ?? []).map((p) => ({ kind: kind(p.type, PHONE_KINDS), value: p.value ?? '' })),
     places: (person.addresses ?? []).map((a) => ({
@@ -33,7 +36,7 @@ export function googleDetails(person: GoogleDetails): ContactDetails {
       postalCode: a.postalCode ?? '',
       country: a.country ?? '',
     })),
-    birthday: birthday && birthdayFrom(birthday as { year?: number; month: number; day: number }),
+    birthday: (person.birthdays ?? []).map(dayOf).find(Boolean) ?? null,
     websites: (person.urls ?? []).map((u) => u.value ?? ''),
     notes: person.biographies?.[0]?.value,
   })
@@ -60,7 +63,7 @@ export function googleFields(person: GoogleDetails, { phones, places, birthday, 
       const [first, ...rest] = p.street.split('\n')
       return kept('places', p, { type: p.kind, streetAddress: first, extendedAddress: rest.join(', ') || undefined, city: p.city, region: p.region, postalCode: p.postalCode, country: p.country })
     }),
-    birthdays: date ? [{ date: { ...(date.year && { year: date.year }), month: date.month, day: date.day } }] : [],
+    birthdays: date ? [{ date: { ...(date.year && { year: date.year }), month: date.month, day: date.day } }] : (person.birthdays ?? []).filter((b) => !dayOf(b)).map(bare),
     urls: websites.map((w) => kept('websites', w, { value: w })),
     biographies: notes ? [{ value: notes, contentType: 'TEXT_PLAIN' }] : [],
   }
