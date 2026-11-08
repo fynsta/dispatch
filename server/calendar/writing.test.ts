@@ -32,6 +32,8 @@ let away
 // nothing), and `unfetched` has them fail.
 let cursored
 let unfetched
+// `work` gives the account a second calendar, for moving events into.
+let work
 // `slow`, when set, holds a fetch's answer until it is opened, and says when the fetch has begun.
 let slow
 const answer = async (what) => {
@@ -46,11 +48,11 @@ let mailed
 
 beforeAll(() => {
   sources.addSource('queued', (a) => a?.id === 'queue', {
-    calendars: async () => [{ remote: '/cal/home/', name: 'Home', writable: true }],
+    calendars: async () => [{ remote: '/cal/home/', name: 'Home', writable: true }, ...(work ? [{ remote: '/cal/work/', name: 'Work', writable: true }] : [])],
     changes: async (owner, calendar) => {
       if (unfetched) throw Object.assign(new Error('connect ECONNREFUSED'), { code: 'ECONNREFUSED' })
       if (cursored && calendar.cursor) return { cursor: 'since', changed: [] }
-      const all = Object.entries(stored).map(([href, text]) => ({ href, etag: `"${text.length}"`, ics: text }))
+      const all = Object.entries(stored).filter(([href]) => href.startsWith(calendar.remote)).map(([href, text]) => ({ href, etag: `"${text.length}"`, ics: text }))
       if (slow) {
         slow.begun()
         await slow.held
@@ -59,7 +61,7 @@ beforeAll(() => {
     },
     create: async (owner, calendar, draft, { uid }) => {
       await answer(['create', draft.summary])
-      const href = `/cal/home/${uid}.ics`
+      const href = `${calendar.remote}${uid}.ics`
       stored[href] = ics([`UID:${uid}`, `DTSTART:${stamp(Date.parse(draft.start))}`, `DTEND:${stamp(Date.parse(draft.end))}`, `SUMMARY:${draft.summary}`])
       return { uid, href, resource: { href, etag: null, ics: stored[href] }, mail: [{ method: 'REQUEST', summary: draft.summary }] }
     },
@@ -92,6 +94,8 @@ beforeEach(async () => {
   away = false
   cursored = false
   unfetched = false
+  work = false
+  delete sources.sourceOf('queued').move
   slow = null
   let open
   gate = { held: new Promise((resolve) => (open = resolve)), open: () => open() }
@@ -239,6 +243,61 @@ describe('a change to an event', () => {
       await writing.settled()
       expect(asked.filter((a) => a[0] === 'respond').map((a) => a[1])).toEqual(['/cal/home/standup-1.ics', '/cal/home/standup-2.ics'])
     })
+  })
+})
+
+describe('moving an event to another calendar', () => {
+  const into = async () => {
+    work = true
+    await calendars.refreshNow()
+    return writing.writable().find((c) => c.name === 'Work').id
+  }
+  const shownIn = () => calendars.between(soon - HOUR, soon + 24 * HOUR).map((o) => [o.summary, o.calendar])
+
+  it('moves it whole where its server moves events, guests untold, and shows it there at once', async () => {
+    sources.sourceOf('queued').move = async (owner, calendar, resource, to) => {
+      await answer(['move', resource.href, to.remote])
+      stored[resource.href.replace(calendar.remote, to.remote)] = stored[resource.href]
+      delete stored[resource.href]
+    }
+    const workId = await into()
+    const [lunch] = calendars.between(soon - HOUR, soon + 2 * HOUR)
+    const { done } = await writing.move(lunch.id, workId)
+    expect(shownIn()).toEqual([['Lunch', workId]])
+    gate.open()
+    await done
+    await writing.settled()
+    expect(asked).toEqual([['move', '/cal/home/lunch.ics', '/cal/work/']])
+    expect(Object.keys(stored)).toEqual(['/cal/work/lunch.ics'])
+    expect(shownIn()).toEqual([['Lunch', workId]])
+    expect(mailed).toEqual([])
+  })
+
+  it('makes it in the other calendar, linked to the mail that booked it, then deletes it from its own once made, where its server moves none', async () => {
+    stored = { '/cal/home/gym.ics': ics(['UID:gym', `DTSTART:${stamp(soon)}`, `DTEND:${stamp(soon + HOUR)}`, 'SUMMARY:Gym', 'URL:mid:gym-booking@test']) }
+    const workId = await into()
+    const queued = sources.sourceOf('queued')
+    const create = queued.create
+    const drafts = []
+    queued.create = (owner, calendar, draft, options) => (drafts.push(draft), create(owner, calendar, draft, options))
+    const [gym] = calendars.between(soon - HOUR, soon + 2 * HOUR)
+    const { done } = await writing.move(gym.id, workId).finally(() => (queued.create = create))
+    expect(asked).toEqual([['create', 'Gym']])
+    expect(drafts).toEqual([expect.objectContaining({ summary: 'Gym', mail: { messageId: '<gym-booking@test>', subject: null } })])
+    gate.open()
+    await done
+    await writing.settled()
+    expect(asked).toEqual([['create', 'Gym'], ['remove', '/cal/home/gym.ics']])
+    expect(Object.keys(stored)).toEqual([expect.stringMatching(/^\/cal\/work\//)])
+    expect(shownIn()).toEqual([['Gym', workId]])
+  })
+
+  it('refuses one with guests where its server moves none, as they would be invited again', async () => {
+    const workId = await into()
+    const [lunch] = calendars.between(soon - HOUR, soon + 2 * HOUR)
+    await expect(writing.move(lunch.id, workId)).rejects.toThrow('An event with guests or repeats moves only between calendars of one Google account.')
+    expect(asked).toEqual([])
+    expect(shownIn()).toEqual([['Lunch', expect.not.stringMatching(workId)]])
   })
 })
 

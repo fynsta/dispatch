@@ -1,5 +1,5 @@
 import type { RefObject } from 'react'
-import { accountName, call, FOLDER_COLORS, mboxUrl } from '../api'
+import { accountName, call, mboxUrl } from '../api'
 import { refusal } from '../../../server/mail/foldernames.ts'
 import { Confirm } from '../components/Confirm'
 import { folderName, mayIn } from '../mail/folders'
@@ -8,21 +8,9 @@ import { shown } from '../keys'
 import { named, type Command } from '../components/Palette'
 import type { View } from '../mail/Sidebar'
 import type { Data } from './data'
-import { KIND_NAMES, type Shared, type Trash } from './shared'
+import { askColor, askName, KIND_NAMES, type Shared, type Trash } from './shared'
 import type { Account } from '../../../server/api/accounts.js'
 import type { Folder, FolderSize } from '../../../server/api/mail.js'
-
-/** Asks for a folder name in the palette; ↵ takes the typed text. When `refused` returns a reason (see folderRefuses) it is shown instead and ↵ does nothing. */
-export function askFolderName(
-  setOverlay: Shared['setOverlay'],
-  placeholder: string,
-  initial: string,
-  label: (name: string) => Pick<Command, 'label' | 'shown'>,
-  onName: (name: string) => void,
-  refused: (name: string) => string | null = () => null,
-) {
-  setOverlay({ name: 'palette', commands: [], text: initial, placeholder, typed: (name) => refused(name) ?? { id: 'name', ...label(name), group: t('Folder'), run: () => onName(name) } })
-}
 
 /** What happens to a deleted folder's messages: on Gmail the folder is a label, so they stay in All Mail. */
 const whatGoes = (account: Account, { messages }: FolderSize) =>
@@ -82,15 +70,7 @@ export function folderActions({
       call('POST /api/folders/color', { accountId: account.id, path: folder.path, color })
         .then(refreshFolders)
         .catch((e) => notify(e.message))
-    const where = account.kind === 'google' ? t('In Gmail too') : t('In Dispatch')
-    setOverlay({
-      name: 'palette',
-      commands: [
-        ...FOLDER_COLORS.map((c) => ({ id: `color:${c.color}`, label: t(c.name), group: where, swatch: c.shown, run: () => set(c.color) })),
-        { id: 'color:none', label: t('No color'), group: where, swatch: null, run: () => set(null) },
-      ],
-      placeholder: t('Color for {folder}…', { folder: folder.name }),
-    })
+    askColor(setOverlay, t('Color for {folder}…', { folder: folder.name }), account.kind === 'google' ? t('In Gmail too') : t('In Dispatch'), (c) => set(c && c.color))
   }
 
   /** Picks one of the user's own folders (any account) for a folder command. */
@@ -119,16 +99,22 @@ export function folderActions({
   function newFolder(account?: Account, parent: Folder | null = null) {
     if (!account) return chooseAccounts(t('New folder in…'), ([a]) => newFolder(a))
     const place = parent ? folderName(parent) : accountName(account)
-    askFolderName(setOverlay, t('Name of the new folder in {place}…', { place }), '', (name) => named('New folder {name} in {place}', { name, place }), async (name) => {
-      try {
-        const { path } = await call('POST /api/folders', { accountId: account.id, name, parent: parent?.path ?? null })
-        await refreshFolders()
-        notify(t('Made the folder {name}', { name }))
-        show({ account: account.id, folder: path })
-      } catch (e) {
-        notify((e as Error).message)
-      }
-    }, (name) => folderRefuses(account, name, parent?.path ?? null))
+    askName(setOverlay, {
+      placeholder: t('Name of the new folder in {place}…', { place }),
+      group: t('Folder'),
+      label: (name) => named('New folder {name} in {place}', { name, place }),
+      onName: async (name) => {
+        try {
+          const { path } = await call('POST /api/folders', { accountId: account.id, name, parent: parent?.path ?? null })
+          await refreshFolders()
+          notify(t('Made the folder {name}', { name }))
+          show({ account: account.id, folder: path })
+        } catch (e) {
+          notify((e as Error).message)
+        }
+      },
+      refused: (name) => folderRefuses(account, name, parent?.path ?? null),
+    })
   }
 
   /** Renames a folder, or with `parent` moves it there (null: out of any parent). The view follows it and the sidebar order is kept. */
@@ -147,14 +133,14 @@ export function folderActions({
   /** ⌘K → Rename folder. */
   function renameFolder(account?: Account, folder?: Folder) {
     if (!account || !folder) return chooseOwnFolder(t('Rename folder…'), (a, f) => renameFolder(a, f))
-    askFolderName(
-      setOverlay,
-      t('New name for {folder}…', { folder: folder.name }),
-      folder.name,
-      (name) => named('Rename {folder} to {name}', { folder: folder.name, name }),
-      (name) => changeFolder(account, folder, { name }, t('Renamed {folder} to {name}', { folder: folder.name, name })),
-      (name) => folderRefuses(account, name, folder.parent ?? null, folder.path),
-    )
+    askName(setOverlay, {
+      placeholder: t('New name for {folder}…', { folder: folder.name }),
+      group: t('Folder'),
+      initial: folder.name,
+      label: (name) => named('Rename {folder} to {name}', { folder: folder.name, name }),
+      onName: (name) => changeFolder(account, folder, { name }, t('Renamed {folder} to {name}', { folder: folder.name, name })),
+      refused: (name) => folderRefuses(account, name, folder.parent ?? null, folder.path),
+    })
   }
 
   /**

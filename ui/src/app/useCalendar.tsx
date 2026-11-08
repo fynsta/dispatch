@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
 import { call } from '../api'
+import { askColor, askName } from './shared'
+import { named, type Command } from '../components/Palette'
+import { computer } from '../platform'
 import { startOfDay, type Mode } from '../calendar/calendar'
 import type { CalendarHandle } from '../calendar/CalendarView'
 import { useEventActions } from '../calendar/Events'
 import { t } from '../i18n'
 import type { AppLink } from '../links'
-import type { Command } from '../components/Palette'
 import { useData } from './data'
 import { useScreen } from './screen'
 import { usePlace } from './places'
@@ -53,7 +55,12 @@ export function useCalendar() {
   }, [calendarOn])
 
   // Event actions, plus the day and event a reminder or link asks to show, applied once the calendar is open.
-  const eventDialogs = useEventActions({ calendars, accounts: accounts ?? [], notify: (text) => notify(text, false, 6000) })
+  const eventDialogs = useEventActions({
+    calendars,
+    accounts: accounts ?? [],
+    notify: (text) => notify(text, false, 6000),
+    choose: (commands, placeholder) => setOverlay({ name: 'palette', commands, placeholder }),
+  })
   const [calendarMode, setCalendarMode] = usePlace('calendar', 'week')
   const [showInCalendar, setShowInCalendar] = useState<{ day: Date; id?: string; mode?: Mode; uid?: string } | null>(null)
   useEffect(() => {
@@ -100,6 +107,34 @@ export function useCalendar() {
     return showEvent(link.date ?? new Date(), undefined, link.view ?? undefined)
   }
 
+  const changeCalendar = (calendar: CalendarInfo, change: { name?: string; color?: string | null; hidden?: boolean }, done?: string) =>
+    call('PATCH /api/calendars/:id', { id: calendar.id }, change)
+      .then(() => refreshCalendars())
+      .then(() => done && notify(done))
+      .catch((e) => notify((e as Error).message))
+
+  const showCalendar = (calendar: CalendarInfo, shown: boolean) => changeCalendar(calendar, { hidden: !shown })
+
+  const renameCalendar = (calendar: CalendarInfo) =>
+    askName(setOverlay, {
+      placeholder: t('New name for {list}…', { list: calendar.name }),
+      group: computer(t('On this Mac')),
+      initial: calendar.name,
+      label: (to) => named('Rename {list} to {name}', { list: calendar.name, name: to }),
+      onName: (to) => changeCalendar(calendar, { name: to }, t('Renamed {list} to {name}', { list: calendar.name, name: to })),
+    })
+
+  const colorCalendar = (calendar: CalendarInfo) =>
+    askColor(setOverlay, t('Color for {list}…', { list: calendar.name }), computer(t('On this Mac')), (c) =>
+      changeCalendar(calendar, { color: c && c.shown }, c ? t('Colored {list}', { list: calendar.name }) : t('Took the color off {list}', { list: calendar.name })),
+    )
+
+  const calendarMenu = (calendar: CalendarInfo): Command[] => [
+    { id: 'menu:rename', label: t('Rename…'), group: '', run: () => renameCalendar(calendar) },
+    { id: 'menu:color', label: t('Color…'), group: '', run: () => colorCalendar(calendar) },
+    { id: 'menu:hide', label: calendar.hidden ? t('Show') : t('Hide'), group: '', run: () => showCalendar(calendar, Boolean(calendar.hidden)) },
+  ]
+
   /**
    * Palette commands without a shortcut (those with one are in `actions.ts`). `doneHidden` (passed while Tasks are on)
    * says whether done tasks are hidden from their days.
@@ -122,6 +157,8 @@ export function useCalendar() {
     viewDay,
     setViewDay,
     refreshCalendars,
+    showCalendar,
+    calendarMenu,
     renamed,
     dayShown,
     setDayShown,

@@ -12,6 +12,7 @@ import { hookable, queue, REFUSED, SAID, standIn, standsIn, waitingTable, type R
 import { t } from '../text/words.ts'
 import { calendarRow, current, data, fetchWhole, fromId, idOf, inTransaction, keepReminders, list, ownReminders, putInCopy, rename, UNFOLDED } from './copy.ts'
 import { keptBy } from './reminders.ts'
+import { eventDraft, movable } from './drafted.ts'
 import { meOf, type Mail } from './davWriting.ts'
 import { answerIn, changeEvent, endingBefore, newEvent, splitEvent, untilFor, withoutOccurrence } from './events.ts'
 import { calendarOf, day, text } from './ical.ts'
@@ -29,7 +30,7 @@ import { phrase } from '../text/i18n.ts'
  * A queued server operation as stored in `waiting`, with the event's `title` for notices. A "this and following" change
  * also stores the stand-in href of the event it `made` and the reminders Dispatch keeps (`ours`, `kept`).
  */
-export type Action = { title?: string; resource?: Target; made?: string | null; ours?: number[]; kept?: number[] } & ({ kind: 'create'; href: string; uid: string; draft: Draft } | { kind: 'update'; resource: Target; patch: Draft; which: Which } | { kind: 'remove'; resource: Target; which: Which; untold: string[] } | { kind: 'respond'; resource: Target; answer: Rsvp; tell: boolean; which?: Answering; proposal?: Proposal })
+export type Action = { title?: string; resource?: Target; made?: string | null; ours?: number[]; kept?: number[] } & ({ kind: 'create'; href: string; uid: string; draft: Draft } | { kind: 'update'; resource: Target; patch: Draft; which: Which } | { kind: 'remove'; resource: Target; which: Which; untold: string[] } | { kind: 'respond'; resource: Target; answer: Rsvp; tell: boolean; which?: Answering; proposal?: Proposal } | { kind: 'move'; resource: Target; to: string })
 export type Done = { uid: string | null; mail: Mail[] }
 
 const written = hookable<{ changed: Broadcast; notice: (text: string, alert?: boolean) => void; mailGuests: (account: Account, mail: Mail[]) => Promise<void> }>({ changed: () => {}, notice: () => {}, mailGuests: async () => {} })
@@ -212,6 +213,32 @@ export async function remove(id: string, { which = 'all', untold = [] }: { which
 }
 
 /**
+ * Moves an event, all of it, into another calendar. A writer that moves events (Google's) does so within its account,
+ * guests and repeats included. Elsewhere the event is made in the other calendar and deleted from its own once made,
+ * which an event with guests or repeats can't be: its guests would be invited again, and its series start over.
+ * Resolves to { done } like `create`.
+ */
+export async function move(id: string, calendarId: string) {
+  const resource = resourceFor(id)
+  const read = event(id) as CalendarEvent
+  if (!movable(read)) throw new Error(t('Only its organizer can move this event.'))
+  const from = writerFor(resource.calendar)
+  const to = writerFor(calendarId)
+  if (from.calendar.id === to.calendar.id) return { done: Promise.resolve() }
+  if (from.account.id === to.account.id && from.writer.move) {
+    guess(from.calendar.id, () => ({ dropped: [resource.href] }))
+    guess(to.calendar.id, () => ({ set: [{ href: resource.href, ics: resource.ics }] }))
+    const done = wait(from.calendar, { kind: 'move', resource, to: to.calendar.id, title: read.summary })
+    // Fetched either way: refused, its guess in the other calendar goes again.
+    return { done: done.finally(() => refresh(to.calendar.id, { queue: false }).then(() => hooks.changed({ type: 'calendar' }))) }
+  }
+  const draft = eventDraft(read)
+  if (draft.guests.length || resource.repeats) throw new Error(t('An event with guests or repeats moves only between calendars of one Google account. Move it in its own calendar app.'))
+  const made = await create(calendarId, draft)
+  return { done: made.done.then(() => remove(id)).then((removed) => removed.done) }
+}
+
+/**
  * Answers an invitation (accepted, tentative or declined), notifying the organizer unless `tell` is false. For a
  * repeating event, `which` 'one' answers this occurrence only, 'all' every one. Resolves to { done } like `create`. An
  * answer the event already has is skipped, unless a `proposal` of another time ({ start, end, comment }) is given, which
@@ -365,6 +392,7 @@ async function replay(id: string, action: Action): Promise<Written | void> {
   if (action.kind === 'create') result = await writer.create(account, calendar, action.draft, { uid: action.uid })
   else if (action.kind === 'update') result = await writer.update(account, calendar, action.resource, action.patch, { which: action.which })
   else if (action.kind === 'remove') result = await writer.remove(account, calendar, action.resource, { which: action.which, untold: action.untold })
+  else if (action.kind === 'move') result = await writer.move!(account, calendar, action.resource, writerFor(action.to).calendar)
   else result = await writer.respond(account, calendar, action.resource, action.answer, { tell: action.tell !== false, which: action.which ?? 'all', ...(action.proposal && { proposal: action.proposal }) })
   log.info('calendars: done at the server', { calendar: id, kind: action.kind })
   // Later queued actions that reference a stand-in now reference the event that was made; those on the same resource get its new ETag.
@@ -406,4 +434,4 @@ function madeIn(calendarId: string, made: Written | null | undefined): Pick<Occu
   return (occurrence && data().prepare('SELECT uid FROM occurrences WHERE calendar = ? AND href = ? LIMIT 1').get(calendarId, occurrence.href) as Pick<OccurrenceRow, 'uid'> | undefined) ?? null
 }
 
-const describeAction = (action: Action) => t({ ...SAID, respond: phrase('Answer “{title}”') }[action.kind], { title: action.title || t('Untitled event') })
+const describeAction = (action: Action) => t({ ...SAID, respond: phrase('Answer “{title}”'), move: phrase('Move “{title}”') }[action.kind], { title: action.title || t('Untitled event') })

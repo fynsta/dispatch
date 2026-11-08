@@ -9,8 +9,11 @@ import type { TaskMail } from './tasks.js'
  * address), or the contacts' birthdays ('birthdays'). `color` is a CSS color set in Dispatch or by the server; `hidden`
  * calendars are left out of the views.
  */
-/** `reminders`: how many reminders before the start its provider keeps (reminders.ts `keptBy`); every one when absent. */
-export type CalendarInfo = { id: string; source: string; name: string; color: string | null; writable: boolean; reminders?: number; hidden: boolean; error: string | null; checked: string | null; url?: string }
+/**
+ * `reminders`: how many reminders before the start its provider keeps (reminders.ts `keptBy`); every one when absent.
+ * `main`: its account's main calendar (bookingSettings.ts `mainCalendar`), where events from that account's mail go.
+ */
+export type CalendarInfo = { id: string; source: string; name: string; color: string | null; writable: boolean; reminders?: number; hidden: boolean; error: string | null; checked: string | null; url?: string; main?: boolean }
 /** One occurrence of an event, as the views list it. */
 export type Occurrence = {
   id: string
@@ -198,7 +201,8 @@ export type Routes = {
   'GET /api/calendars/writable': { answer: CalendarInfo[] }
   // `id` is the occurrence it appears as right away; null when it falls outside the retained time span.
   'POST /api/event': { body: Partial<EventDraft> & { calendar: string }; answer: { id: string | null } }
-  'PATCH /api/event': { body: Partial<EventDraft> & { id: string; which?: Which }; answer: {} }
+  // `calendar` moves the whole event there, after the change.
+  'PATCH /api/event': { body: Partial<EventDraft> & { id: string; which?: Which; calendar?: string }; answer: {} }
   'DELETE /api/event': { body: { id: string; which?: Which; done?: boolean }; answer: {} }
   'POST /api/event/answer': { body: { id: string; answer: Rsvp; tell?: boolean; which?: Answering }; answer: { answer: Rsvp } }
 }

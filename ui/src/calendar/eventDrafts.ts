@@ -12,11 +12,11 @@ const LAST_CALENDAR = 'calendar.last'
 /** Calendars new events can go in (writable, not subscriptions), visible ones first. */
 export const writableOf = (calendars: CalendarInfo[]) => calendars.filter((c) => c.writable && c.source !== 'subscription').sort((a, b) => Number(a.hidden) - Number(b.hidden))
 
-/** The calendar for a new event: the last used while still writable, else the first writable one. */
-export function defaultCalendar(calendars: CalendarInfo[]) {
+/** The calendar for a new event: the main one of `account` (whose mail it comes from), else the last used while still writable, else the first writable one. */
+export function defaultCalendar(calendars: CalendarInfo[], account?: string) {
   const writable = writableOf(calendars)
   const last = stored<string>(LAST_CALENDAR)
-  return writable.find((c) => c.id === last) ?? writable[0] ?? null
+  return writable.find((c) => c.main && c.source === account) ?? writable.find((c) => c.id === last) ?? writable[0] ?? null
 }
 
 export const remember = (calendar: string) => store(LAST_CALENDAR, calendar)

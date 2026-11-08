@@ -33,6 +33,8 @@ export default {
   'The invitation was not answered': 'Die Einladung wurde nicht beantwortet',
   'Moved {event} to {when}': '{event} auf {when} verschoben',
   'Moved the end of {event} to {when}': 'Ende von {event} auf {when} verschoben',
+  'Moved {event} to {calendar}': '{event} nach {calendar} verschoben',
+  'Move to calendar…': 'In Kalender verschieben …',
   'The event was not moved': 'Das Ereignis wurde nicht verschoben',
   'Saved {event}': '{event} gespeichert',
   'The event was not saved': 'Das Ereignis wurde nicht gespeichert',

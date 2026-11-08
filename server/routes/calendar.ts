@@ -22,6 +22,7 @@ import { writtenTo } from '../mail/written.ts'
 import { isTime } from '../text/dates.ts'
 import { misfit, shown, type Context } from './shared.ts'
 import { bookingOf } from '../bookings/booked.ts'
+import { mainCalendar } from '../calendar/bookingSettings.ts'
 import type { MailAccount } from '../mail/imap.ts'
 import type { ParsedMail } from 'mailparser'
 import type { Person } from '../api/mail.js'
@@ -172,7 +173,11 @@ export function calendarRoutes(app: App, { broadcast, openExternal }: Context) {
   })
 
   // The shown calendars (calendars.ts): subscribing by address, renaming, recoloring and hiding.
-  app.get('/api/calendars', (req, res) => res.json(copy.list()))
+  app.get('/api/calendars', (req, res) => {
+    const writable = writing.writable()
+    const main = new Set(listAccounts().map((account) => mainCalendar(account.id, writable)))
+    res.json(copy.list().map((calendar) => (main.has(calendar.id) ? { ...calendar, main: true } : calendar)))
+  })
 
   app.post('/api/calendars', async (req, res) => {
     const calendar = await calendars.subscribe(req.body.url, { name: req.body.name })
@@ -268,8 +273,10 @@ export function calendarRoutes(app: App, { broadcast, openExternal }: Context) {
   })
 
   app.patch('/api/event', async (req, res) => {
-    const { id, which, ...fields } = req.body
-    await writing.change(id, draftOf(fields), { which: which && WHICH.includes(which) ? which : 'all' })
+    const { id, which, calendar, ...fields } = req.body
+    const draft = draftOf(fields)
+    if (Object.keys(draft).length) await writing.change(id, draft, { which: which && WHICH.includes(which) ? which : 'all' })
+    if (typeof calendar === 'string') await writing.move(id, calendar)
     res.json({})
   })
 

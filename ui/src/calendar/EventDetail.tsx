@@ -18,6 +18,7 @@ import { mac } from '../platform'
 import type { Booking, CalendarEvent, Occurrence } from '../../../server/api/calendar.js'
 import type { TaskMail } from '../../../server/api/tasks.js'
 import { phrase } from '../../../server/text/i18n.ts'
+import { movable } from '../../../server/calendar/drafted.ts'
 
 /** Renders an event's place: URLs become links, a place naming the meeting service links to the meeting, otherwise it opens in the map app. */
 function placeOf(place: string, meeting: string | null) {
@@ -276,6 +277,7 @@ export function EventMenu({
             group: 'Event',
             run: () => actions.edit(event.id),
           },
+          ...(movable(event) ? [{ id: 'event-move', label: t('Move to calendar…'), group: 'Event', run: () => actions.moveTo(event) }] : []),
         ]
       : []),
     {

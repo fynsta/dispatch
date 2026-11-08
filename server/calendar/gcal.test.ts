@@ -290,6 +290,11 @@ describe('writing to Google calendars', () => {
     })
   })
 
+  it('moves an event into another of the account’s calendars without telling its guests', async () => {
+    await gcal.move(account, calendar, { href: 'lunch' }, { remote: 'team@group.calendar.google.com' })
+    expect(written).toEqual([{ method: 'POST', path: '/calendars/me@gmail.com/events/lunch/move', params: { destination: 'team@group.calendar.google.com', sendUpdates: 'none' }, body: null }])
+  })
+
   it('links an event to the mail it was made from, as Gmail’s link to it, and reads the link back', async () => {
     await gcal.create(account, calendar, { summary: 'Flight to Lisbon', start: iso(soon), end: iso(soon + HOUR), mail: { messageId: '<hbrwdk/1@qatar.com>', subject: 'Your booking' } })
     const source = { title: 'Your booking', url: 'https://mail.google.com/mail/#search/rfc822msgid:hbrwdk%2F1%40qatar.com' }

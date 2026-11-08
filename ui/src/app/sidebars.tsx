@@ -1,4 +1,4 @@
-import { call, FEEDS } from '../api'
+import { FEEDS } from '../api'
 import { CalendarSidebar } from '../calendar/CalendarSidebar'
 import { FeedsSidebar } from '../mail/FeedsSidebar'
 import { splitsIn, unreadIn } from '../mail/searches'
@@ -16,7 +16,7 @@ export type SidebarScope = Pick<
 /** Sidebar of the shown section: mail accounts and folders, calendars, task lists, people, or feeds. */
 export function sectionSidebar(scope: SidebarScope) {
   const { folderOps, feedOps, calendar, tasks, people, section } = scope
-  const { folders, unread, outbox, feedUnread, draftCounts, splitUnread, sharedUnread, desktop, notify, settings, saveSettings } = scope.data
+  const { folders, unread, outbox, feedUnread, draftCounts, splitUnread, sharedUnread, desktop, settings, saveSettings } = scope.data
   const { setOverlay, openSettings } = scope.screen
   const { view } = scope.looking
   const { takesThreads, dropThreads } = scope.triage
@@ -36,11 +36,8 @@ export function sectionSidebar(scope: SidebarScope) {
           onCollapse={collapse}
           day={calendar.viewDay}
           onDay={(day) => calendar.calendarView.current?.show(day)}
-          onShown={(c, shown) =>
-            call('PATCH /api/calendars/:id', { id: c.id }, { hidden: !shown })
-              .then(() => calendar.refreshCalendars())
-              .catch((e) => notify((e as Error).message))
-          }
+          onShown={calendar.showCalendar}
+          calendarMenu={calendar.calendarMenu}
           onBookingLink={bookable ? () => setOverlay({ name: 'booking-link' }) : undefined}
           onManage={() => openSettings('calendars')}
           onHide={toggleSidebar}

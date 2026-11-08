@@ -4,8 +4,7 @@ import { t, tn } from '../i18n'
 import { named, type Command } from '../components/Palette'
 import { feedName } from '../mail/FeedsSidebar'
 import type { View } from '../mail/Sidebar'
-import { askFolderName } from './folders'
-import type { Shared } from './shared'
+import { askName, type Shared } from './shared'
 import type { Feed } from '../../../server/api/feeds.js'
 import type { Folder } from '../../../server/api/mail.js'
 import type { Settings } from '../../../server/api/settings.js'
@@ -138,33 +137,44 @@ export function feedActions({
 
   /** ⌘K → New feed folder, or New folder… on the feeds head: asks for the name in the palette. */
   function newFeedFolder() {
-    askFolderName(setOverlay, t('Name of the new folder of feeds…'), '', (name) => named('New folder {name}', { name }), async (name) => {
-      try {
-        const made = await call('POST /api/feeds/folders', { name })
-        await refreshFolders()
-        notify(t('Made the folder {name}', { name: made.name }))
-      } catch (e) {
-        notify((e as Error).message)
-      }
+    askName(setOverlay, {
+      placeholder: t('Name of the new folder of feeds…'),
+      group: t('Folder'),
+      label: (name) => named('New folder {name}', { name }),
+      onName: async (name) => {
+        try {
+          const made = await call('POST /api/feeds/folders', { name })
+          await refreshFolders()
+          notify(t('Made the folder {name}', { name: made.name }))
+        } catch (e) {
+          notify((e as Error).message)
+        }
+      },
     })
   }
 
   /** Renames a feeds folder; it stays shown (or folded) under its new name. */
   function renameFeedFolder(from: string) {
-    askFolderName(setOverlay, t('New name for {folder}…', { folder: from }), from, (name) => named('Rename {folder} to {name}', { folder: from, name }), async (name) => {
-      try {
-        const renamed = (await call('POST /api/feeds/folders/rename', { from, name })).name
-        const oldPath = `folder:${from}`
-        const collapsed = sidebar.collapsed ?? []
-        const folded = foldKey(FEEDS, oldPath)
-        if (collapsed.includes(folded)) saveSidebar({ collapsed: collapsed.map((c) => (c === folded ? foldKey(FEEDS, `folder:${renamed}`) : c)) })
-        await refreshFolders()
-        refreshUnread()
-        if (view.account === FEEDS && view.folder === oldPath) setView({ account: FEEDS, folder: `folder:${renamed}` })
-        notify(t('Renamed {folder} to {name}', { folder: from, name: renamed }))
-      } catch (e) {
-        notify((e as Error).message)
-      }
+    askName(setOverlay, {
+      placeholder: t('New name for {folder}…', { folder: from }),
+      group: t('Folder'),
+      initial: from,
+      label: (name) => named('Rename {folder} to {name}', { folder: from, name }),
+      onName: async (name) => {
+        try {
+          const renamed = (await call('POST /api/feeds/folders/rename', { from, name })).name
+          const oldPath = `folder:${from}`
+          const collapsed = sidebar.collapsed ?? []
+          const folded = foldKey(FEEDS, oldPath)
+          if (collapsed.includes(folded)) saveSidebar({ collapsed: collapsed.map((c) => (c === folded ? foldKey(FEEDS, `folder:${renamed}`) : c)) })
+          await refreshFolders()
+          refreshUnread()
+          if (view.account === FEEDS && view.folder === oldPath) setView({ account: FEEDS, folder: `folder:${renamed}` })
+          notify(t('Renamed {folder} to {name}', { folder: from, name: renamed }))
+        } catch (e) {
+          notify((e as Error).message)
+        }
+      },
     })
   }
 

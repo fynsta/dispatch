@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { account, emit, FakeServer, mail, occurrence, Refusal } from '../../test/fake-backend'
-import { firstShown, railItem, title } from '../../test/app'
+import { firstShown, palette, railItem, title } from '../../test/app'
 import { App } from './App'
 
 const me = account('a1', 'me@example.com', 'Me')
@@ -73,6 +73,23 @@ describe('the calendar’s sidebar', () => {
     await waitFor(() => expect(chosen()).toBe(named(later)))
     press('t')
     await waitFor(() => expect(chosen()).toBe(named(today)))
+  })
+
+  it('renames and colors a calendar from its right-click menu', async () => {
+    const server = await start()
+    go('c')
+    const sidebar = await screen.findByRole('navigation', { name: 'Calendar' })
+    fireEvent.contextMenu(within(sidebar).getByRole('button', { name: 'Team' }), { clientX: 40, clientY: 80 })
+    expect(screen.getAllByRole('menuitem').map((b) => b.textContent)).toEqual(['Rename…', 'Color…', 'Hide'])
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Rename…' }))
+    const field = screen.getByPlaceholderText('New name for Team…')
+    fireEvent.change(field, { target: { value: 'Crew' } })
+    fireEvent.keyDown(field, { key: 'Enter' })
+    await waitFor(() => expect(server.requests('PATCH calendars/c1')[0]?.body).toEqual({ name: 'Crew' }))
+    fireEvent.contextMenu(await within(sidebar).findByRole('button', { name: 'Crew' }), { clientX: 40, clientY: 80 })
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Color…' }))
+    fireEvent.click(screen.getByText('Green'))
+    await waitFor(() => expect(server.requests('PATCH calendars/c1')[1]?.body).toEqual({ color: '#0f9d58' }))
   })
 })
 
@@ -888,7 +905,30 @@ describe('making and changing events', () => {
     const dentist = [...document.querySelectorAll('.agenda-row')].find((r) => r.textContent?.includes('Dentist'))!
     fireEvent.contextMenu(dentist, { clientX: 300, clientY: 200 })
     const own = await screen.findByRole('menu')
-    expect(within(own).getAllByRole('menuitem').map((b) => b.textContent)).toEqual(['Open', 'Edit…', 'Duplicate…', 'Delete…'])
+    expect(within(own).getAllByRole('menuitem').map((b) => b.textContent)).toEqual(['Open', 'Edit…', 'Move to calendar…', 'Duplicate…', 'Delete…'])
+  })
+
+  it('moves an event of one’s own to another calendar from its right-click menu, or by its calendar in the editor', async () => {
+    const server = withHome()
+    server.calendars.push({ id: 'c3', source: 'a1', name: 'Work', color: null, writable: true, hidden: false, error: null, checked: null })
+    await start(server)
+    await openAgenda()
+    const dentist = () => [...document.querySelectorAll('.agenda-row')].find((r) => r.textContent?.includes('Dentist'))!
+    fireEvent.contextMenu(dentist(), { clientX: 300, clientY: 200 })
+    fireEvent.click(within(await screen.findByRole('menu')).getByRole('menuitem', { name: 'Move to calendar…' }))
+    expect(screen.getByPlaceholderText('Move “Dentist” to…')).toBeInTheDocument()
+    expect(palette().queryByText('Home')).toBeNull()
+    fireEvent.click(palette().getByText('Work'))
+    const id = 'Dentist@' + at(0, 16)
+    await waitFor(() => expect(server.changed).toEqual([{ changed: { id, which: 'all', calendar: 'c3' } }]))
+    pick('Dentist')
+    press('e')
+    const editor = await screen.findByRole('dialog', { name: 'Edit event' })
+    const calendar = within(editor).getByRole('combobox', { name: 'Calendar' })
+    await waitFor(() => expect(calendar).toHaveValue('c3'))
+    fireEvent.change(calendar, { target: { value: 'c2' } })
+    fireEvent.click(within(editor).getByRole('button', { name: /Save/ }))
+    await waitFor(() => expect(server.changed[1]).toEqual({ changed: { id, which: 'all', calendar: 'c2' } }))
   })
 
   it('makes an event longer by dragging its bottom edge, saying when it now ends', async () => {

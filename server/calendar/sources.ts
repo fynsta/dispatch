@@ -84,6 +84,8 @@ create(account: Account,calendar: CalendarRow,draft: Draft,options: { uid?: stri
 update(account: Account,calendar: CalendarRow,resource: Target,patch: Draft,options: { which: Which} ): Promise<Written|void>
 remove(account: Account,calendar: CalendarRow,resource: Target,options: { which: Which; untold?: string[]} ): Promise<Written|void>
 respond(account: Account,calendar: CalendarRow,resource: Target,answer: Rsvp,options: { tell?: boolean; proposal?: Proposal; which?: Answering} ): Promise<Written|void>
+/** Moves an event, whole and as it is, into another of the account's calendars. */
+move?(account: Account,calendar: CalendarRow,resource: Target,to: CalendarRow): Promise<Written|void>
 busy?(account: Account,addresses: string[],from: string,to: string): Promise<Record<string,{ start: string; end: string} []|null>>
 /** How many reminders before the start an event keeps there, the nearest first; every reminder when absent. */
 REMINDERS?: number

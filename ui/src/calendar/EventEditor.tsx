@@ -21,6 +21,7 @@ import type { Account } from '../../../server/api/accounts.js'
 import type { CalendarEvent, CalendarInfo, EventDraft } from '../../../server/api/calendar.js'
 import { phrase } from '../../../server/text/i18n.ts'
 import { dayKey } from '../../../server/tasks/due.ts'
+import { movable } from '../../../server/calendar/drafted.ts'
 
 const REMINDERS: [number, string][] = [
   [0, phrase('When it starts')],
@@ -62,6 +63,7 @@ export function EventEditor({
   onClose: () => void
 }) {
   const writable = writableOf(calendars)
+  const moves = !event || (movable(event) && writable.some((c) => c.id === event.calendar))
   const initial = useMemo(() => fieldsOf(event, draft, defaultCalendar(calendars)), [event?.id])
   const [fields, setFields] = useState<Fields>(initial)
   const [busy, setBusy] = useState(false)
@@ -167,14 +169,14 @@ export function EventEditor({
         <span className="event-editor-kind">{event || replacing ? t('Edit event') : t('New event')}</span>
         <label className="event-calendar-pick" title={t('Calendar')}>
           <span className="dot" />
-          <select aria-label={t('Calendar')} value={fields.calendar} disabled={Boolean(event)} onChange={(e) => set('calendar', e.target.value)}>
-            {(event ? calendars.filter((c) => c.id === event.calendar) : writable).map((c) => (
+          <select aria-label={t('Calendar')} value={fields.calendar} disabled={!moves} onChange={(e) => set('calendar', e.target.value)}>
+            {(moves ? writable : calendars.filter((c) => c.id === event?.calendar)).map((c) => (
               <option key={c.id} value={c.id}>
                 {c.name}
               </option>
             ))}
           </select>
-          {!event && <ChevronDown size={13} />}
+          {moves && <ChevronDown size={13} />}
         </label>
       </div>
       {replacing && (

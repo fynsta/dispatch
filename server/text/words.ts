@@ -248,6 +248,7 @@ export const GERMAN = {
   'Take {file} away from “{title}”': '{file} aus „{title}“ entfernen',
   'Change “{title}”': '„{title}“ ändern',
   'Delete “{title}”': '„{title}“ löschen',
+  'Move “{title}”': '„{title}“ verschieben',
   'The last list on this Mac can’t be deleted.': 'Die letzte Liste auf diesem Mac kann nicht gelöscht werden.',
   // contacts/writing.js, block.ts, save-contact.js and groups.js: blocking, saving and groups, done behind the windows.
   '{place} can’t be reached. Dispatch makes your change once it can.': '{place} ist nicht erreichbar. Dispatch nimmt deine Änderung vor, sobald es geht.',
@@ -403,6 +404,9 @@ export const GERMAN = {
   '{host} no longer sends a calendar.': '{host} sendet keinen Kalender mehr.',
   '{host} says the calendar is gone. Fetch it by hand to try again.': '{host} sagt, dass es den Kalender nicht mehr gibt. Lade ihn von Hand, um es erneut zu versuchen.',
   'Calendars come from https, http and webcal addresses only.': 'Kalender kommen nur von https-, http- und webcal-Adressen.',
+  'Only its organizer can move this event.': 'Nur sein Organisator kann dieses Ereignis verschieben.',
+  'An event with guests or repeats moves only between calendars of one Google account. Move it in its own calendar app.':
+    'Ein Ereignis mit Gästen oder Wiederholungen lässt sich nur zwischen Kalendern eines Google-Kontos verschieben. Verschiebe es in seiner eigenen Kalender-App.',
   'Only its organizer can change this event. You can answer it, or copy it into your own calendar.':
     'Nur sein Organisator kann dieses Ereignis ändern. Du kannst darauf antworten oder es in deinen eigenen Kalender kopieren.',
   'The mail it was made from': 'Die E-Mail, aus der es stammt',

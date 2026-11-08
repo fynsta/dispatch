@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { call, displayName, FEEDS, FOLDER_COLORS } from '../api'
+import { call, displayName, FEEDS } from '../api'
+import { askColor, askName } from './shared'
 import { Confirm } from '../components/Confirm'
 import { named, type Command } from '../components/Palette'
 import { t, tn } from '../i18n'
@@ -128,12 +129,12 @@ export function useTasks({ openMail }: { openMail: (messageId: string, accountId
   function renameTaskList(list?: TaskList) {
     if (!list) return chooseOwnList(t('Rename task list…'), renameTaskList)
     const name = listName(list, all)
-    setOverlay({
-      name: 'palette',
-      commands: [],
-      text: name,
+    askName(setOverlay, {
       placeholder: t('New name for {list}…', { list: name }),
-      typed: (to) => ({ id: 'name', ...named('Rename {list} to {name}', { list: name, name: to }), group: t('Tasks'), run: () => changeTaskList(list, { name: to }, t('Renamed {list} to {name}', { list: name, name: to })) }),
+      group: t('Tasks'),
+      initial: name,
+      label: (to) => named('Rename {list} to {name}', { list: name, name: to }),
+      onName: (to) => changeTaskList(list, { name: to }, t('Renamed {list} to {name}', { list: name, name: to })),
     })
   }
 
@@ -148,15 +149,9 @@ export function useTasks({ openMail }: { openMail: (messageId: string, accountId
   function colorTaskList(list?: TaskList) {
     if (!list) return chooseOwnList(t('Color for which list…'), colorTaskList)
     const name = listName(list, all)
-    const set = (color: string | null) => changeTaskList(list, { color }, color ? t('Colored {list}', { list: name }) : t('Took the color off {list}', { list: name }))
-    setOverlay({
-      name: 'palette',
-      commands: [
-        ...FOLDER_COLORS.map((c) => ({ id: `color:${c.color}`, label: t(c.name), group: computer(t('On this Mac')), swatch: c.shown, run: () => set(c.shown) })),
-        { id: 'color:none', label: t('No color'), group: computer(t('On this Mac')), swatch: null, run: () => set(null) },
-      ],
-      placeholder: t('Color for {list}…', { list: name }),
-    })
+    askColor(setOverlay, t('Color for {list}…', { list: name }), computer(t('On this Mac')), (c) =>
+      changeTaskList(list, { color: c && c.shown }, c ? t('Colored {list}', { list: name }) : t('Took the color off {list}', { list: name })),
+    )
   }
 
   /** ⌘K → Delete task list, or Delete… on a list in Tasks. Asks first; the last local list can't be deleted. */
@@ -213,26 +208,20 @@ export function useTasks({ openMail }: { openMail: (messageId: string, accountId
 
   /** ⌘K → New task list: asks for a name, creates the list on this Mac and shows it in Lists, where C adds a task to it. */
   function newTaskList() {
-    setOverlay({
-      name: 'palette',
-      commands: [],
-      text: '',
+    askName(setOverlay, {
       placeholder: computer(t('Name of the new list on this Mac…')),
-      typed: (name) => ({
-        id: 'name',
-        ...named('New list {name}', { name }),
-        group: t('Tasks'),
-        run: async () => {
-          try {
-            const list = await call('POST /api/tasks/lists', { name })
-            await refreshTasks()
-            notify(t('Made the list {name}', { name: list.name }))
-            showMode('lists')
-          } catch (e) {
-            notify((e as Error).message)
-          }
-        },
-      }),
+      group: t('Tasks'),
+      label: (name) => named('New list {name}', { name }),
+      onName: async (name) => {
+        try {
+          const list = await call('POST /api/tasks/lists', { name })
+          await refreshTasks()
+          notify(t('Made the list {name}', { name: list.name }))
+          showMode('lists')
+        } catch (e) {
+          notify((e as Error).message)
+        }
+      },
     })
   }
 

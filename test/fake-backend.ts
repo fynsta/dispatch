@@ -746,7 +746,7 @@ export class FakeServer {
     },
     'PATCH event': ({ body }) => {
       this.changed.push({ changed: body })
-      this.occurrences = this.occurrences.map((o) => (o.id === body.id ? { ...o, ...(body.summary != null && { summary: body.summary }), ...(body.start && { start: body.start, end: body.end }) } : o))
+      this.occurrences = this.occurrences.map((o) => (o.id === body.id ? { ...o, ...(body.summary != null && { summary: body.summary }), ...(body.start && { start: body.start, end: body.end }), ...(body.calendar && { calendar: body.calendar }) } : o))
       return {}
     },
     'DELETE event': ({ body }) => {

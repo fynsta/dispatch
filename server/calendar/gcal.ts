@@ -224,6 +224,11 @@ export async function create(account: CalendarAccount, calendar: Calendar, draft
   return { href: made.id, resource: resourceOf(made.id, [made]) ?? undefined }
 }
 
+/** Moves event `href`, all of it, into another of the account's calendars, where it keeps its ID; its guests aren't told. */
+export async function move(account: CalendarAccount, calendar: Calendar, { href }: Pick<Target, 'href'>, to: Calendar): Promise<void> {
+  await google(account, `${eventsOf(calendar)}/${encodeURIComponent(href)}/move`, { destination: to.remote, sendUpdates: 'none' }, { method: 'POST' })
+}
+
 const wallText = (ms: number) => new Date(ms).toISOString().replace(/[-:]/g, '').slice(0, 15)
 
 /** An instant's wall time in `zone` (a zone from knownZone), read as UTC, in ms. */

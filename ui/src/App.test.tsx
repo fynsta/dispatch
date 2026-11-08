@@ -715,6 +715,23 @@ describe('the toolbar', () => {
   })
 })
 
+describe('bookings', () => {
+  it('adds a booking to the main calendar of the account its mail came to, not the calendar used last', async () => {
+    const server = twoAccounts()
+    server.mail.find((m) => m.subject === 'Work news')!.messageId = '<work@test>'
+    const calendar = (id: string, source: string, main = false) => ({ id, source, name: id, color: null, writable: true, hidden: false, error: null, checked: null, ...(main && { main }) })
+    server.calendars = [calendar('Home', 'a1', true), calendar('Team', 'a2'), calendar('Work', 'a2', true)]
+    server.bodies.set('<work@test>', { flights: [{ airline: 'QR', number: '124', from: { code: 'ZRH' }, to: { code: 'DOH', city: 'Doha' }, departs: '2026-12-09T15:10', span: { start: '2026-12-09T14:10:00.000Z', end: '2026-12-09T19:50:00.000Z', timeZone: 'Europe/Zurich', endTimeZone: 'Asia/Qatar' } }] })
+    localStorage.setItem('dispatch.calendar.last', JSON.stringify('Home'))
+    await start(server)
+    fireEvent.click(folderItems('me@work.org')[0])
+    await waitFor(() => expect(subjects()).toEqual(['Work news']))
+    press('o')
+    fireEvent.click(await screen.findByRole('button', { name: 'Add to calendar' }))
+    await waitFor(() => expect(server.changed).toMatchObject([{ made: { calendar: 'Work' } }]))
+  })
+})
+
 describe('news from the server', () => {
   it('shows a booking’s event in a mail read before Gmail put it in the calendar, as soon as it opens again', async () => {
     const server = inbox()

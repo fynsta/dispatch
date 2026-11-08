@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
-import { call } from '../api'
+import { accountName, call } from '../api'
 import { Ask, Confirm, type Answer } from '../components/Confirm'
+import type { Command } from '../components/Palette'
+import { colorOf } from './Calendars'
 import { t } from '../i18n'
 import { shown } from '../keys'
 import { dayText, describe } from '../times'
@@ -13,6 +15,7 @@ import { appointmentText, tableText, ticketText, trainText } from '../mail/Booki
 import type { Account } from '../../../server/api/accounts.js'
 import type { Booking, CalendarEvent, CalendarInfo, EventDraft, Rsvp, Which as Occurrences, Occurrence } from '../../../server/api/calendar.js'
 import { dayKey } from '../../../server/tasks/due.ts'
+import { eventDraft } from '../../../server/calendar/drafted.ts'
 import { phrase } from '../../../server/text/i18n.ts'
 
 /*
@@ -67,8 +70,10 @@ export type EventActions = {
   copy: (o: Pick<Occurrence, 'id'>, start: Date, end: Date) => Promise<boolean>
   /** Opens the editor prefilled with a copy of the event. */
   duplicate: (id: string) => void
-  /** Makes events from `drafts` at once, without the editor, in the calendar new events go in. */
-  makeAll: (drafts: Partial<EventDraft>[]) => void
+  /** Asks which other calendar to move the event, all of it, into. */
+  moveTo: (event: Pick<CalendarEvent, 'id' | 'summary' | 'calendar'>) => void
+  /** Makes events from `drafts` at once, without the editor, in the main calendar of `account` (whose mail booked them). */
+  makeAll: (drafts: Partial<EventDraft>[], account: string) => void
 }
 
 const SAID = { accepted: phrase('You said yes to {event}'), tentative: phrase('You said maybe to {event}'), declined: phrase('You said no to {event}') }
@@ -132,7 +137,7 @@ type Dialog =
   | { name: 'confirm'; title: string; detail: string; confirm: string; onConfirm: () => void }
 
 /** The calendar's event operations and their dialogs; `notify` reports results and errors. The calendar reloads on the server's change event. */
-export function useEventActions({ calendars, accounts, notify }: { calendars: CalendarInfo[]; accounts: Account[]; notify: (text: string) => void }) {
+export function useEventActions({ calendars, accounts, notify, choose }: { calendars: CalendarInfo[]; accounts: Account[]; notify: (text: string) => void; choose: (commands: Command[], placeholder: string) => void }) {
   const [dialog, setDialog] = useState<Dialog | null>(null)
   // The time of a new event, drawn while the editor is open and, once `made`, until the calendar has loaded it (`settle`),
   // so the event doesn't vanish in between (e.g. after dragging over empty time).
@@ -178,20 +183,10 @@ export function useEventActions({ calendars, accounts, notify }: { calendars: Ca
     notify(name ? t('Made {event} in {calendar}', { event, calendar: name }) : t('Made {event}', { event }))
   }
 
-  /** A new-event draft copied from an event: text, length and reminders; guests only for the user's own events (copying an invitation invites nobody). Goes in the event's calendar while writable, and links the booking mail. */
+  /** A new-event draft copied from an event, in the event's calendar while writable. */
   const copyOf = (event: Opened): Partial<EventDraft> & { calendar?: string } => ({
     calendar: writableOf(calendars).some((c) => c.id === event.calendar) ? event.calendar : defaultCalendar(calendars)?.id,
-    summary: event.summary,
-    location: event.location,
-    description: event.description,
-    start: event.start,
-    end: event.end ?? event.start,
-    allDay: event.allDay,
-    ...(event.timeZone && { timeZone: event.timeZone }),
-    ...(event.endTimeZone && { endTimeZone: event.endTimeZone }),
-    guests: event.mine ? event.attendees.filter((a) => a.address !== event.organizer?.address) : [],
-    ...(event.reminders && { reminders: event.reminders }),
-    ...(event.booked && { mail: { messageId: event.booked.mail.messageId, subject: event.booked.mail.subject } }),
+    ...eventDraft(event, event.booked),
   })
   const organizerOf = (event: CalendarEvent) => event.organizer?.name || event.organizer?.address || t('its organizer')
   // Loads an event with its booking mail; if the event has no description, the mail supplies it (Gmail's own events carry only a "hidden by Google" note).
@@ -286,6 +281,22 @@ export function useEventActions({ calendars, accounts, notify }: { calendars: Ca
           return make(calendar, { ...draft, allDay: false, start: start.toISOString(), end: end.toISOString() }).then(() => true)
         })
         .catch((e) => (failed(t('The event was not copied'))(e), false)),
+    moveTo: (event) =>
+      choose(
+        writableOf(calendars)
+          .filter((c) => c.id !== event.calendar)
+          .map((c) => ({
+            id: `move:${c.id}`,
+            label: c.name,
+            group: accountName(accounts.find((a) => a.id === c.source)!),
+            swatch: colorOf(c, accounts),
+            run: () =>
+              call('PATCH /api/event', { id: event.id, which: 'all', calendar: c.id })
+                .then(() => notify(t('Moved {event} to {calendar}', { event: named(event), calendar: c.name })))
+                .catch(failed(t('The event was not moved'))),
+          })),
+        t('Move “{title}” to…', { title: event.summary || t('Untitled event') }),
+      ),
     duplicate: (id) =>
       opened(id)
         .then((event) =>
@@ -294,8 +305,8 @@ export function useEventActions({ calendars, accounts, notify }: { calendars: Ca
             : noCalendar(),
         )
         .catch(failed(t('The event could not be opened'))),
-    makeAll: (drafts) => {
-      const calendar = defaultCalendar(calendars)
+    makeAll: (drafts, account) => {
+      const calendar = defaultCalendar(calendars, account)
       if (!calendar) return noCalendar()
       Promise.all(drafts.map((draft) => call('POST /api/event', { calendar: calendar.id, ...draft })))
         .then(() =>
@@ -330,14 +341,12 @@ export function useEventActions({ calendars, accounts, notify }: { calendars: Ca
             return void call('DELETE /api/event', { id: replaced.id, which: 'all' }).catch(failed(t('The event Gmail made was not deleted')))
           }
           if (!event) return make(calendar, made)
-          if (!Object.keys(patch).length) return
-          const save = (w: Which) =>
-            call('PATCH /api/event', { id: event.id, which: w, ...patch })
-              .then(() => notify(t('Saved {event}', { event: named({ summary: draft.summary }) })))
-              .catch(failed(t('The event was not saved')))
-          // Ask after the editor closes (it closes on save).
-          if (event.repeats) setTimeout(() => which(event, 'repeat' in patch ? 'repeat' : 'change', save))
-          else await call('PATCH /api/event', { id: event.id, which: 'all', ...patch }).then(() => notify(t('Saved {event}', { event: named({ summary: draft.summary }) })))
+          const changed = { ...patch, ...(calendar !== event.calendar && { calendar }) }
+          if (!Object.keys(changed).length) return
+          const save = (w: Which) => call('PATCH /api/event', { id: event.id, which: w, ...changed }).then(() => notify(t('Saved {event}', { event: named({ summary: draft.summary }) })))
+          // Ask after the editor closes (it closes on save). Moving takes the whole series, so needs no asking.
+          if (event.repeats && Object.keys(patch).length) setTimeout(() => which(event, 'repeat' in patch ? 'repeat' : 'change', (w) => save(w).catch(failed(t('The event was not saved')))))
+          else await save('all')
         }}
       />
     ) : dialog?.name === 'which' ? (

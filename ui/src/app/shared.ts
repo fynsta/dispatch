@@ -1,11 +1,11 @@
 import type { Dispatch, SetStateAction } from 'react'
-import { itemOf } from '../api'
+import { FOLDER_COLORS, itemOf } from '../api'
 import { startOfDay } from '../calendar/calendar'
 import type { Command } from '../components/Palette'
 import type { Section } from '../settings/Settings'
 import type { Thread } from '../mail/threads'
 import { describe, type Choice } from '../times'
-import { locale } from '../i18n'
+import { locale, t } from '../i18n'
 import type { Account } from '../../../server/api/accounts.js'
 import type { Folder, FolderSize, Message, Summary } from '../../../server/api/mail.js'
 import type { Settings } from '../../../server/api/settings.js'
@@ -59,7 +59,35 @@ export type Shared = {
   k: (id: string) => string | undefined
 }
 
-export const newestFirst = (a: Summary, b: Summary) => (b.woke ?? b.date).localeCompare(a.woke ?? a.date) || b.uid - a.uid
+type Asking = {
+  placeholder: string
+  group: string
+  /** What ↵ does with the typed name, as a command's label. */
+  label: (name: string) => Pick<Command, 'label' | 'shown'>
+  onName: (name: string) => void
+  initial?: string
+  /** A reason the name can't be taken (as folderRefuses gives), shown instead; ↵ then does nothing. */
+  refused?: (name: string) => string | null
+}
+
+/** Asks for a name in the palette, `initial` typed in; ↵ takes the typed text. */
+export function askName(setOverlay: Shared['setOverlay'], { placeholder, group, label, onName, initial = '', refused = () => null }: Asking) {
+  setOverlay({ name: 'palette', commands: [], text: initial, placeholder, typed: (name) => refused(name) ?? { id: 'name', ...label(name), group, run: () => onName(name) } })
+}
+
+/** Asks for one of the folder colors in the palette, or none (null). */
+export function askColor(setOverlay: Shared['setOverlay'], placeholder: string, group: string, onColor: (color: (typeof FOLDER_COLORS)[number] | null) => void) {
+  setOverlay({
+    name: 'palette',
+    placeholder,
+    commands: [
+      ...FOLDER_COLORS.map((c) => ({ id: `color:${c.color}`, label: t(c.name), group, swatch: c.shown, run: () => onColor(c) })),
+      { id: 'color:none', label: t('No color'), group, swatch: null, run: () => onColor(null) },
+    ],
+  })
+}
+
+export const newestFirst =(a: Summary, b: Summary) => (b.woke ?? b.date).localeCompare(a.woke ?? a.date) || b.uid - a.uid
 // Date order, ignoring snooze wake times, so a message that woke from snoozing keeps its place in the conversation.
 export const oldestFirst = (a: Summary, b: Summary) => a.date.localeCompare(b.date) || a.uid - b.uid
 /** A time for use in a sentence ("snoozed until tomorrow, 08:00"): today and tomorrow are lowercased in any language. */

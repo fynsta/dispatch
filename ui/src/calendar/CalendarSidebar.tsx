@@ -1,6 +1,7 @@
 import { CalendarClock, Settings2 } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
 import { accountName } from '../api'
+import { ContextMenu } from '../components/ContextMenu'
 import { MonthGrid } from '../components/DatePicker'
 import { CheckDot, NavGroup, NavItem, SideNav } from '../components/SideNav'
 import { t } from '../i18n'
@@ -8,6 +9,7 @@ import { useKey } from '../keys'
 import { AccountBadge } from '../mail/Sidebar'
 import { listColor, listGroups, ownName, soleList } from '../tasks/tasks'
 import { colorOf } from './Calendars'
+import type { Command } from '../components/Palette'
 import type { Account } from '../../../server/api/accounts.js'
 import type { CalendarInfo } from '../../../server/api/calendar.js'
 import type { TaskList } from '../../../server/api/tasks.js'
@@ -17,7 +19,7 @@ const SUBSCRIPTIONS = 'calendar:subscriptions'
 
 /**
  * Calendar sidebar: a month picker, then calendars by account, subscriptions and task lists (drawn round, as calendars
- * of their tasks), each toggled by a click. The foot has booking links and calendar settings.
+ * of their tasks), each toggled by a click; right-click opens a calendar's menu. The foot has booking links and calendar settings.
  */
 export function CalendarSidebar({
   calendars,
@@ -27,6 +29,7 @@ export function CalendarSidebar({
   day,
   onDay,
   onShown,
+  calendarMenu,
   onBookingLink,
   onManage,
   onHide,
@@ -46,6 +49,7 @@ export function CalendarSidebar({
   day: Date
   onDay: (day: Date) => void
   onShown: (calendar: CalendarInfo, shown: boolean) => void
+  calendarMenu: (calendar: CalendarInfo) => Command[]
   onBookingLink?: () => void
   onManage: () => void
   onHide: () => void
@@ -53,6 +57,7 @@ export function CalendarSidebar({
   const key = useKey()
   const [focus, setFocus] = useState(day)
   useEffect(() => setFocus(day), [day.getTime()])
+  const [menu, setMenu] = useState<{ x: number; y: number; items: Command[] } | null>(null)
   const row = (calendar: CalendarInfo) => (
     <NavItem
       key={calendar.id}
@@ -61,6 +66,7 @@ export function CalendarSidebar({
       aria-pressed={!calendar.hidden}
       title={calendar.error ?? (calendar.hidden ? t('Show {name}', { name: calendar.name }) : t('Hide {name}', { name: calendar.name }))}
       onClick={() => onShown(calendar, Boolean(calendar.hidden))}
+      onContextMenu={(e) => (e.preventDefault(), setMenu({ x: e.clientX, y: e.clientY, items: calendarMenu(calendar) }))}
     />
   )
   const taskRow = (list: TaskList) => {
@@ -111,6 +117,7 @@ export function CalendarSidebar({
       {listGroups(shownLists, accounts)
         .filter((g) => !g.account)
         .map((g) => group(g.id, g.name, [], undefined, g.lists))}
+      {menu && <ContextMenu {...menu} onClose={() => setMenu(null)} />}
     </SideNav>
   )
 }
