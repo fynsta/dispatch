@@ -19,15 +19,13 @@ import type { AccountContacts } from '../api/people.js'
 
 // People's pictures (by address) and profiles for mail and the person panel, and the contacts saved, from every
 // account's contacts (sources.ts) and the address books. What one account knows shows in every account's mail.
-// - An account's own people: its contact list, loaded on first lookup, read whole once, then polled each minute for
+// - An account's own people: its contact list, loaded on first lookup, read whole once, then polled every five minutes for
 //   changes (changes.ts), so a contact saved or changed in Google or Outlook shows soon, with the previous list standing
 //   in meanwhile; and, for a Microsoft account, colleagues looked up one at a time.
 // - Address books (addressbooks.ts): CardDAV people with their pictures, and LDAP directory people with the picture
 //   the directory holds.
 // Results are kept for hours, failures for minutes.
 const FRESH = 6 * 3600_000
-const LIST_FRESH = 60_000
-const CURRENT_EVERY = 5 * 60_000
 const RETRY = 10 * 60_000
 const DOWNLOADED_FRESH = 7 * 24 * 3600_000
 const DOWNLOAD_TIMEOUT = 30_000
@@ -36,27 +34,37 @@ const MOST_REDIRECTS = 5
 /** The picture of whoever has `address`, if any source knows one; one a source links to is downloaded once and kept, to show offline. */
 export async function pictureOf(address: string): Promise<PhotoData | undefined> {
   const photo = await photoOf(address)
-  return photo && 'url' in photo ? download(photo.url) : photo
+  if (!photo || !('url' in photo)) return photo
+  const downloaded = await download(photo.url)
+  return downloaded && { type: downloaded.type, data: downloaded.data }
 }
 
-// By the link a source gives: the picture there.
+// By the link a source gives: the picture there, with what the site said tells a later version from it.
 const downloads = keeper('downloaded pictures')
+type Downloaded = PhotoData & { etag?: string | null; modified?: string | null }
 
-/** The picture at `url`, downloaded once a week at most; only over https, as a card's link may point anywhere. */
+/**
+ * The picture at `url`, asked again once a week at most, then downloaded only if the site says it changed; only over
+ * https, as a card's link may point anywhere.
+ */
 const download = async (url: string) =>
-  !secure(url) ? undefined : downloads.get<PhotoData | undefined>(url, async () => {
-    const response = await fetchSecurely(url)
+  !secure(url) ? undefined : downloads.get<Downloaded | undefined>(url, async (last) => {
+    const response = await fetchSecurely(url, {
+      ...(last?.etag && { 'if-none-match': last.etag }),
+      ...(last?.modified && { 'if-modified-since': last.modified }),
+    })
+    if (response?.status === 304 && last) return last
     const found = response && (await photoFrom(response))
     if (!found) throw new Error(t('The picture could not be downloaded.'))
-    return found
+    return { ...found, etag: response.headers.get('etag'), modified: response.headers.get('last-modified') }
   }, { fresh: DOWNLOADED_FRESH, retry: RETRY, fallback: undefined, failed: (error) => log.failing('pictures download', 'pictures: could not download one', { error }) })
 
 const secure = (url: string) => url.startsWith('https://')
 
 /** What `url` answers, following a few redirects, each only to https; null where one leads elsewhere. */
-async function fetchSecurely(url: string) {
+async function fetchSecurely(url: string, headers: Record<string, string>) {
   for (let hops = 0; hops <= MOST_REDIRECTS && secure(url); hops++) {
-    const response = await fetch(url, { redirect: 'manual', signal: AbortSignal.timeout(DOWNLOAD_TIMEOUT) })
+    const response = await fetch(url, { headers, redirect: 'manual', signal: AbortSignal.timeout(DOWNLOAD_TIMEOUT) })
     const next = response.status >= 300 && response.status < 400 && response.headers.get('location')
     if (!next) return response
     url = new URL(next, url).href
@@ -181,7 +189,7 @@ export function keepContactsCurrent() {
     await downloadPictures().catch((error) => log.warn('contacts: could not download the pictures', { error }))
   }
   void read()
-  scheduler.every(CURRENT_EVERY, () => void read())
+  scheduler.every(addressBooks.CONTACTS_EVERY, () => void read())
 }
 
 /** Re-reads an account's contacts now, e.g. after permission is granted. */
@@ -226,7 +234,7 @@ const NONE: People = { profiles: new Map(), unaddressed: [], records: [], allowe
 /** Whether the account allows its source to read `what`, asked as rarely as answers are. */
 const allows = async (account: Account, source: ContactSource, what: Lookup, keeping: Partial<Keeping<boolean>> = {}) => !source.allows || keep(`allows ${what}`, account, () => source.allows!(account, what), false, keeping)
 
-/** An account's people, read again each minute with the last read standing in; none until the account allows them. */
+/** An account's people, read again every five minutes with the last read standing in; none until the account allows them. */
 async function peopleOf({ account, source }: { account: Account; source: ContactSource }): Promise<People> {
   // A failed ask whether it is allowed is reported as an error, not as "not allowed".
   if (!(await allows(account, source, 'people', { failed: (error) => noteRead(account, { error: error.message }) }))) {
@@ -234,7 +242,7 @@ async function peopleOf({ account, source }: { account: Account; source: Contact
     return NONE
   }
   return keep('people', account, () => source.people(account), NONE, {
-    fresh: LIST_FRESH,
+    fresh: addressBooks.CONTACTS_EVERY,
     found: (found) => noteRead(account, { count: savedCount(found.profiles), allowed: found.allowed }),
     failed: (error) => noteRead(account, { error: error.message }),
   })

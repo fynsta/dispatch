@@ -19,7 +19,7 @@ import type { Profile, Unaddressed } from './sources.ts'
 /*
  * Address books beyond the accounts' own contacts: CardDAV books (iCloud, Fastmail, Nextcloud…), whose people count as
  * saved contacts, and company LDAP directories, searched for recipients, People and the person panel.
- * A CardDAV book is read whole once, then polled each minute for changes; directory answers are cached for an hour.
+ * A CardDAV book is read whole once, then polled every five minutes for changes; directory answers are cached for an hour.
  * Passwords are stored like accounts' passwords.
  */
 
@@ -31,7 +31,8 @@ export type Found = NonNullable<Awaited<ReturnType<typeof ldap.lookup>>>
 export const addressBooks = (): Book[] => readData('address-books.json', [])
 export const saveAddressBooks = (list: Book[]) => writeData('address-books.json', list)
 
-const FRESH = 60_000
+/** How often saved contacts, the accounts' and the address books', are asked again what changed. */
+export const CONTACTS_EVERY = 5 * 60_000
 const RETRY = 10 * 60_000
 const LOOKUP = 3600_000
 
@@ -124,13 +125,13 @@ export async function refresh(id: string) {
 const forget = (id: string) => cached.expire(ofBook(id))
 
 /**
- * A CardDAV book's address books and people. Re-reads at most each minute, asking only for changes (carddav.ts); after a
+ * A CardDAV book's address books and people. Re-reads at most every five minutes, asking only for changes (carddav.ts); after a
  * failure it serves the last contents, or none, for ten minutes.
  */
 function contactsOf(book: Book) {
   const failures = `address book ${book.id}`
   return cached.get(book.id, (last?: BookContents) => carddav.contacts(book, last?.read), {
-    fresh: FRESH,
+    fresh: CONTACTS_EVERY,
     retry: RETRY,
     fallback: { books: [], contacts: [], groups: [], read: new Map() } as BookContents,
     found(value) {

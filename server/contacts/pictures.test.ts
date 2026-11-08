@@ -34,8 +34,9 @@ let requests
 // a user { json }, or a status. A search by address has the path `users where <filter>`.
 let graph
 let graphRequests
-// Google's pictures, served at https://photos/<who> unless `offline`.
+// Google's pictures, served at https://photos/<who> unless `offline`, each the version `versions` gives (1 if none) as its ETag.
 let offline
+let versions = {}
 const fetch = vi.fn(async (url, init) => {
   const { host, pathname, searchParams } = new URL(url)
   if (host === 'photos') {
@@ -43,7 +44,9 @@ const fetch = vi.fn(async (url, init) => {
     const moved = { '/moved': 'https://photos/ivy', '/away': 'http://photos/gus' }[pathname]
     if (moved) return new Response(null, { status: 302, headers: { location: moved } })
     if (pathname === '/huge') return new Response(Buffer.alloc(6_000_000), { headers: { 'content-type': 'image/jpeg' } })
-    return new Response(Buffer.from(`picture ${pathname}`), { headers: { 'content-type': pathname === '/drawing' ? 'image/svg+xml' : 'image/jpeg' } })
+    const etag = `"${versions[pathname] ?? 1}"`
+    if (new Headers(init?.headers).get('if-none-match') === etag) return new Response(null, { status: 304, headers: { etag } })
+    return new Response(Buffer.from(`picture ${pathname} ${etag}`), { headers: { 'content-type': pathname === '/drawing' ? 'image/svg+xml' : 'image/jpeg', etag } })
   }
   if (host === 'graph.microsoft.com') {
     const asker = init.headers.authorization.replace(/^Bearer (?:photo|profile|contacts)-token-/, '')
@@ -80,6 +83,7 @@ beforeEach(() => {
   refused = new Map()
   contactsAllowed = new Set()
   offline = false
+  versions = {}
   standIn(oauth, { accessToken: tokenFor })
   vi.stubGlobal('fetch', fetch)
 })
@@ -174,6 +178,21 @@ describe('pictures from Google', () => {
     expect(await urlOf('anna@example.com')).toBeUndefined()
   })
 
+  it('reads the contacts again once five minutes have passed, not each time a picture is asked for before', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    google('me@gmail.com')
+    people['me@gmail.com'] = { connections: { connections: [person('https://photos/anna', 'anna@example.com')] } }
+    const reads = () => requests.filter((r) => r.path === 'people/me/connections').length
+    await urlOf('anna@example.com')
+    vi.advanceTimersByTime(5 * 60_000 - 1000)
+    await urlOf('anna@example.com')
+    await urlOf('ben@example.com')
+    expect(reads()).toBe(1)
+    vi.advanceTimersByTime(2000)
+    await urlOf('anna@example.com')
+    await vi.waitFor(() => expect(reads()).toBe(2))
+  })
+
   it('looks the contacts up once, and again a quarter of an hour later, the last ones standing in meanwhile', async () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     google('me@gmail.com')
@@ -242,10 +261,27 @@ describe('pictures from Google', () => {
   it('downloads a picture once and has it offline after that', async () => {
     google('me@gmail.com')
     people['me@gmail.com'] = { connections: { connections: [person('https://photos/cleo', 'cleo@example.com')] } }
-    expect(await pictureOf('cleo@example.com')).toEqual({ type: 'image/jpeg', data: Buffer.from('picture /cleo') })
+    expect(await pictureOf('cleo@example.com')).toEqual({ type: 'image/jpeg', data: Buffer.from('picture /cleo "1"') })
     offline = true
-    expect(await pictureOf('cleo@example.com')).toEqual({ type: 'image/jpeg', data: Buffer.from('picture /cleo') })
+    expect(await pictureOf('cleo@example.com')).toEqual({ type: 'image/jpeg', data: Buffer.from('picture /cleo "1"') })
     expect(fetch.mock.calls.filter(([url]) => url === 'https://photos/cleo')).toHaveLength(1)
+  })
+
+  it('asks again a week on only whether a picture changed, and downloads it once it did', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    google('me@gmail.com')
+    people['me@gmail.com'] = { connections: { connections: [person('https://photos/clara', 'clara@example.com')] } }
+    const downloads = () => fetch.mock.calls.filter(([url]) => url === 'https://photos/clara')
+    await pictureOf('clara@example.com')
+    vi.advanceTimersByTime(8 * 24 * 3600_000)
+    await pictureOf('clara@example.com')
+    await vi.waitFor(() => expect(downloads()).toHaveLength(2))
+    expect(new Headers(downloads()[1][1].headers).get('if-none-match')).toBe('"1"')
+    expect(await pictureOf('clara@example.com')).toEqual({ type: 'image/jpeg', data: Buffer.from('picture /clara "1"') })
+    versions['/clara'] = 2
+    vi.advanceTimersByTime(8 * 24 * 3600_000)
+    await pictureOf('clara@example.com')
+    await vi.waitFor(async () => expect(await pictureOf('clara@example.com')).toEqual({ type: 'image/jpeg', data: Buffer.from('picture /clara "2"') }))
   })
 
   it('downloads every picture ahead, to have them offline, and forgets those no longer linked to', async () => {
@@ -254,7 +290,7 @@ describe('pictures from Google', () => {
     await downloadPictures()
     expect(db.keptKeys('downloaded pictures').sort()).toEqual(['https://photos/eva', 'https://photos/finn'])
     offline = true
-    expect(await pictureOf('finn@example.com')).toEqual({ type: 'image/jpeg', data: Buffer.from('picture /finn') })
+    expect(await pictureOf('finn@example.com')).toEqual({ type: 'image/jpeg', data: Buffer.from('picture /finn "1"') })
     offline = false
     people['me@gmail.com'].connections.connections.pop()
     forget(me.id)
@@ -275,7 +311,7 @@ describe('pictures from Google', () => {
   it('follows a picture’s redirects only to https, and stops reading one too large', async () => {
     google('me@gmail.com')
     people['me@gmail.com'] = { connections: { connections: [person('https://photos/moved', 'ivy@example.com'), person('https://photos/away', 'jan@example.com'), person('https://photos/huge', 'kai@example.com')] } }
-    expect(await pictureOf('ivy@example.com')).toEqual({ type: 'image/jpeg', data: Buffer.from('picture /ivy') })
+    expect(await pictureOf('ivy@example.com')).toEqual({ type: 'image/jpeg', data: Buffer.from('picture /ivy "1"') })
     expect(await pictureOf('jan@example.com')).toBeUndefined()
     expect(await pictureOf('kai@example.com')).toBeUndefined()
     const asked = fetch.mock.calls.filter(([url]) => String(url).includes('//photos/'))
@@ -292,7 +328,7 @@ describe('pictures from Google', () => {
     expect(await pictureOf('dora@example.com')).toBeUndefined()
     offline = false
     vi.advanceTimersByTime(11 * 60_000)
-    expect(await pictureOf('dora@example.com')).toEqual({ type: 'image/jpeg', data: Buffer.from('picture /dora') })
+    expect(await pictureOf('dora@example.com')).toEqual({ type: 'image/jpeg', data: Buffer.from('picture /dora "1"') })
   })
 })
 
