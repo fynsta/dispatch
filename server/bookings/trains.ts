@@ -1,5 +1,5 @@
-import { A_REFERENCE, bookingsIn, linked, nextDay, plain, sameName, short, startsAt, valueAfter, withCancelled, type BookingEvent, type EventsFor, type Mail } from './bookings.ts'
-import { datesIn, timesOn } from '../text/dates.ts'
+import { A_REFERENCE, bookingsIn, linked, plain, sameName, short, startsAt, valueAfter, withCancelled, type BookingEvent, type EventsFor, type Mail } from './bookings.ts'
+import { datesIn, nextDay, timesOn } from '../text/dates.ts'
 import { first, wall, type Item } from '../text/markup.ts'
 import { patternsFor, wordsFor } from '../text/languages.ts'
 import type { Train } from '../api/mail.js'

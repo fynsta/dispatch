@@ -1,5 +1,5 @@
 import { A_PHONE, A_REFERENCE, bookingsIn, linked, plain, short, valueAfter, withCancelled, type EventsFor, type Mail } from './bookings.ts'
-import { DAY_MS, datesIn, timesOn } from '../text/dates.ts'
+import { DAY_MS, datesIn, nextDay, timesOn } from '../text/dates.ts'
 import { addressOf, first, itemsOf, wall, type Item } from '../text/markup.ts'
 import { patternsFor, wordsFor } from '../text/languages.ts'
 import type { Hotel } from '../api/mail.js'
@@ -56,9 +56,8 @@ export function hotelsIn({ html, text, subject, date }: Mail, eventsFor: EventsF
 }
 
 /**
- * Whether a calendar event's dates and title identify this stay: start and end dates equal check-in and check-out, and
- * the hotel name matches (loosely, or exactly with `exactName` for titles of unknown format). The event, whether
- * Gmail's or one from "Add to calendar", ends on the check-out day.
+ * Whether a calendar event's dates and title identify this stay: it is all day from check-in through check-out, and the
+ * hotel name matches (loosely, or exactly with `exactName` for titles of unknown format).
  */
 export function matchesStay(stay: Hotel, name: string, event: { start: string; end: string }, exactName = false) {
   const plainStay = plain(stay.name)
@@ -66,7 +65,7 @@ export function matchesStay(stay: Hotel, name: string, event: { start: string; e
   return (
     Boolean(plainStay && plainName) &&
     event.start.slice(0, 10) === stay.checkIn.slice(0, 10) &&
-    event.end.slice(0, 10) === stay.checkOut.slice(0, 10) &&
+    event.end.slice(0, 10) === nextDay(stay.checkOut.slice(0, 10)) &&
     (exactName ? plainStay === plainName : plainStay.includes(plainName) || plainName.includes(plainStay))
   )
 }

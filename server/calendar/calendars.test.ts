@@ -796,7 +796,7 @@ describe('accounts’ calendars', () => {
     ]
     changes = () => ({
       cursor: 'local-stays',
-      all: [stay('fr', 'Séjour au Hotel Linde', 3), stay('ja', '京都ホテル', 3), stay('wrong', '京都ホテル', 5)].map(
+      all: [stay('fr', 'Séjour au Hotel Linde', 4), stay('ja', '京都ホテル', 4), stay('wrong', '京都ホテル', 5)].map(
         (e, i) => ({ href: `/local-stay${i}.ics`, ics: ics([e], []) }),
       ),
     })

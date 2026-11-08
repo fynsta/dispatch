@@ -2,6 +2,7 @@
 import { t, tx } from '../i18n'
 import { at, BookedCard, Between, ChangedMail, dayIn, dayOf, End, said, whenIn } from './Booked'
 import { useBooked } from './Flights'
+import { nextDay } from '../../../server/text/dates.ts'
 import type { EventDraft } from '../../../server/api/calendar.js'
 import type { Hotel, Message, Summary } from '../../../server/api/mail.js'
 
@@ -16,9 +17,9 @@ const draftOf = (stay: Hotel): Partial<EventDraft> => ({
   summary: t('Stay at {hotel}', { hotel: stay.name }),
   location: stay.address ?? '',
   description: stayText(stay),
-  // All-day span ending on the check-out day, like Gmail's events.
+  // All day through the check-out day, like Gmail's events.
   start: stay.checkIn.slice(0, 10),
-  end: stay.checkOut.slice(0, 10),
+  end: nextDay(stay.checkOut.slice(0, 10)),
   allDay: true,
 })
 

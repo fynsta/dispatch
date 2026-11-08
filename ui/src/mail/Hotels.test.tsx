@@ -55,7 +55,7 @@ describe('the hotel stays a message books', () => {
     expect(server.requests('GET bookings')).toHaveLength(1)
   })
 
-  it('adds a stay the calendar hasn’t, all day its nights, ending on the day out, as Gmail names and makes it', () => {
+  it('adds a stay the calendar hasn’t, all day through the day out, as Gmail names and makes it', () => {
     const add = vi.fn()
     render(card([losAngeles, { ...zermatt, event: { ...event, start: '2027-01-08', end: '2027-01-15' } }], { onShowEvent: () => {}, onAddEvents: add }))
     expect(screen.getAllByRole('button', { name: 'Add to calendar' })).toHaveLength(1)
@@ -66,7 +66,7 @@ describe('the hotel stays a message books', () => {
         location: '9250 Cedar Ridge Way, Seattle, WA 98188',
         description: 'Pinecrest Inn\n9250 Cedar Ridge Way, Seattle, WA 98188\n+1 310-555-0142\n\nCheck-in: Thu, Dec 10, 2026 4:00 PM\nCheck-out: Fri, Dec 11, 2026 11:00 AM\nBooking 3846190527',
         start: '2026-12-10',
-        end: '2026-12-11',
+        end: '2026-12-12',
         allDay: true,
       },
     ])

@@ -38,6 +38,9 @@ export function monthsFor(languages: string[]): Map<string, number> {
 export const isTime = (at: unknown): at is string => typeof at === 'string' && !Number.isNaN(Date.parse(at))
 
 export const DAY_MS = 86_400_000
+
+/** The day after a day, '2026-11-14'. */
+export const nextDay = (day: string) => new Date(Date.parse(`${day}T00:00:00Z`) + DAY_MS).toISOString().slice(0, 10)
 // How far before a mail's date what it names may fall.
 export const BEFORE = 3 * DAY_MS
 

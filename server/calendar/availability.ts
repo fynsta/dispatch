@@ -1,4 +1,5 @@
-import { DAY, instantOf, wallIn, wallMs } from './ical.ts'
+import { instantOf, wallIn, wallMs } from './ical.ts'
+import { nextDay } from '../text/dates.ts'
 import type { BookingSettings } from '../api/link.js'
 
 /*
@@ -74,7 +75,6 @@ export function dayIn(instant: number, zone: string) {
   return `${wall.slice(0, 4)}-${wall.slice(4, 6)}-${wall.slice(6, 8)}`
 }
 
-const nextDay = (day: string) => new Date(Date.parse(`${day}T00:00:00Z`) + DAY).toISOString().slice(0, 10)
 const weekday = (day: string) => new Date(`${day}T00:00:00Z`).getUTCDay()
 
 /**

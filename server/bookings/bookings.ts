@@ -31,8 +31,6 @@ export type EventsFor<B> = (from: number, to: number, booked: B[]) => { name: st
 /** When a mail was sent, or now when it doesn't say. */
 export const sentOf = (date: Mail['date']) => (date ? new Date(date) : new Date())
 
-/** The day after a day, '2026-11-14'. */
-export const nextDay = (day: string) => new Date(Date.parse(`${day}T00:00:00Z`) + DAY_MS).toISOString().slice(0, 10)
 
 /**
  * How one kind of booking is read from mail: the schema.org `type` of its markup, how an item of it reads (`marked`), what

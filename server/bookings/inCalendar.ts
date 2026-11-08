@@ -43,9 +43,10 @@ export function flightOf(summary: Title) {
 export function stayEvents(from: number, to: number, stays: Parameters<typeof matchesStay>[0][] = []) {
   return starting(from, to).flatMap((found) => {
     if (!found.allDay) return []
-    if (stays.some((stay) => matchesStay(stay, found.summary, found, true))) return [{ name: found.summary, event: bookingEvent(found) }]
+    const booked = bookingEvent(found)
+    if (stays.some((stay) => matchesStay(stay, found.summary, booked, true))) return [{ name: found.summary, event: booked }]
     const name = stayOf(found.summary)
-    return name ? [{ name, event: bookingEvent(found) }] : []
+    return name ? [{ name, event: booked }] : []
   })
 }
 

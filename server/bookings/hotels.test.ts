@@ -278,7 +278,7 @@ describe('hotelsIn', () => {
   // Gmail's events, as inCalendar.stayEvents gives them.
   const stay = (name, start, id = name) => ({
     name,
-    event: { id, start, end: '2026-11-22', summary: `Stay at ${name}`, location: '' },
+    event: { id, start, end: '2026-11-23', summary: `Stay at ${name}`, location: '' },
   })
 
   it('gives a stay its event, on its day in, at the hotel by its name more or less in full, and asks for the mail’s days only', () => {
@@ -290,7 +290,7 @@ describe('hotelsIn', () => {
     expect(hotelsIn({ html, date: sent }, eventsFor)[0].event).toEqual({
       id: 'krone',
       start: '2026-11-20',
-      end: '2026-11-22',
+      end: '2026-11-23',
       summary: 'Stay at Hotel Linde',
     })
     expect(asked).toEqual([[Date.parse(sent) - 3 * 86_400_000, Date.parse(sent) + 400 * 86_400_000]])
@@ -303,10 +303,10 @@ describe('hotelsIn', () => {
     expect(eventsFor).not.toHaveBeenCalled()
   })
 
-  it('links only one ending on the day out, as Gmail and Add to calendar make them, not through it', () => {
-    const through = stay('Hotel Linde', '2026-11-20')
-    through.event.end = '2026-11-23'
-    expect(hotelsIn({ html, date: sent }, () => [through])[0].event).toBeUndefined()
+  it('links only one through the day out, as Gmail and Add to calendar make them, not one ending on it', () => {
+    const nights = stay('Hotel Linde', '2026-11-20')
+    nights.event.end = '2026-11-22'
+    expect(hotelsIn({ html, date: sent }, () => [nights])[0].event).toBeUndefined()
   })
 
   it('does not link an event of a different length, or choose arbitrarily between matching events', () => {
