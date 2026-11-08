@@ -67,7 +67,9 @@ beforeAll(async () => {
 afterAll(() => server.close())
 
 const HOUR = 3600_000
-const soon = Math.ceil(Date.now() / HOUR) * HOUR + 24 * HOUR
+// 10:00 the day after tomorrow, whenever the tests run: free times don't run past midnight, so one found an hour or two
+// after `soon` must not either.
+const soon = new Date(new Date().setDate(new Date().getDate() + 2)).setHours(10, 0, 0, 0)
 const iso = (ms) => new Date(ms).toISOString()
 const crlf = (lines) => lines.join('\r\n') + '\r\n'
 const account = { id: 'g1', kind: 'google', email: 'me@gmail.com', name: 'Me', calendar: { url: 'https://www.googleapis.com/calendar/v3' }, imap: {}, smtp: {} }
