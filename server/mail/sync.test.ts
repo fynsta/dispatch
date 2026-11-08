@@ -122,6 +122,29 @@ describe('a change the server announces, on a host without CONDSTORE', () => {
   })
 })
 
+describe('a folder whose messages are the same as the last sync saw', () => {
+  const searches = () => host.called('search').filter((c) => c.args[0].all)
+
+  // Gmail's HIGHESTMODSEQ is the account's: any change anywhere changes it in every folder, so each is synced again.
+  it('is not searched for which messages it holds, only for what changed of them', async () => {
+    host.add('INBOX', [{ subject: 'A', date: new Date() }, { subject: 'B', date: new Date() }])
+    await sync.soon(account, 'INBOX')
+    const before = searches().length
+    host.messages('INBOX')[0].flags.add('\\Seen')
+    await sync.soon(account, 'INBOX', { heard: true })
+    expect(searches()).toHaveLength(before)
+    expect(seen(1)).toBe(true)
+  })
+
+  it('is searched once a message went, and drops it', async () => {
+    host.add('INBOX', [{ subject: 'A', date: new Date() }, { subject: 'B', date: new Date() }])
+    await sync.soon(account, 'INBOX')
+    host.messages('INBOX').shift()
+    await sync.soon(account, 'INBOX', { heard: true })
+    expect(cache.uids(account.id, 'INBOX')).toEqual([2])
+  })
+})
+
 describe('mail another app woke from Snoozed', () => {
   it('comes to the top of the inbox, by when it came back, though Dispatch wasn’t watching when it did', async () => {
     host = new FakeHost('outlook.example.com', { folders: [...IMAP_FOLDERS, { path: 'Scheduled' }] })
@@ -451,12 +474,12 @@ describe('what the user does while a folder syncs', () => {
   })
 
   it('leaves a message archived meanwhile out of the inbox', async () => {
-    const search = held('search', { answered: true })
+    const opening = held('mailboxOpen', { answered: true })
     const moving = held('messageMove')
     const syncing = sync.soon(account, 'INBOX', { heard: true })
-    await search.reached
+    await opening.reached
     await outbox.move(account, 'INBOX', [message('INBOX', 1)], { role: 'archive' })
-    search.release()
+    opening.release()
     await syncing
     expect(uids('INBOX')).toEqual([2])
     moving.release()
@@ -467,13 +490,13 @@ describe('what the user does while a folder syncs', () => {
 
   it('keeps a message moved into the folder meanwhile, before and after the server gave it its UID', async () => {
     for (const first of ['sync', 'move']) {
-      const search = held('search', { answered: true })
+      const opening = held('mailboxOpen', { answered: true })
       const moving = held('messageMove')
       const syncing = sync.soon(account, 'Archive', { heard: true })
-      await search.reached
+      await opening.reached
       await outbox.move(account, 'INBOX', [message('INBOX', uids('INBOX')[0])], { role: 'archive' })
       if (first === 'move') (moving.release(), await outbox.flush(account.id))
-      search.release()
+      opening.release()
       await syncing
       expect(cache.count(account.id, 'Archive')).toBe(first === 'sync' ? 2 : 3)
       moving.release()

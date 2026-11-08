@@ -384,7 +384,7 @@ async function sync(account: Account, syncer: Syncer, path: string) {
     state = null
   }
   const touched = syncer.touched!
-  const found = (state && box.qresync && (await resynced(account, client, path, state, box, vanished, flagged, live, touched))) || (await compared(account, client, path, state, box, modseq, live, touched))
+  const found = (state && box.qresync && (await resynced(account, client, path, state, box, vanished, flagged, live, touched))) || (await compared(account, client, path, state, box, syncer.seen.get(path)?.status, modseq, live, touched))
   const { gone, flags } = found
   const wanted = found.missing.filter((uid) => !syncer.skipped.has(`${path} ${uid}`))
   const keep = async (fetched: Map<number, Fetched>) => {
@@ -473,10 +473,11 @@ async function resynced(account: Account, client: ImapFlow, path: string, state:
  * What changed in a folder, found by comparing its UIDs with the cached ones, plus flag changes from changedFlags.
  * Changes the user made meanwhile (`touched`) are left as the cache has them.
  */
-async function compared(account: Account, client: ImapFlow, path: string, state: State | null, box: Box, modseq: string | null, live: () => void, touched: Watch): Promise<Found> {
-  const there = box.exists ? await searched(client, { all: true }) : []
-  live()
+async function compared(account: Account, client: ImapFlow, path: string, state: State | null, box: Box, before: Status | undefined, modseq: string | null, live: () => void, touched: Watch): Promise<Found> {
   const kept = cache.uids(account.id, path)
+  const onServer = kept.filter((uid) => uid > 0)
+  const there = state && before && sameMessages(before, box, onServer.length) ? onServer : box.exists ? await searched(client, { all: true }) : []
+  live()
   const has = new Set(there)
   const gone = touched.untouched(kept.filter((uid) => !has.has(uid)))
   cache.remove(account.id, path, gone)
@@ -485,6 +486,13 @@ async function compared(account: Account, client: ImapFlow, path: string, state:
   const missing = touched.untouched(there.filter((uid) => !known.has(uid))).sort((a, b) => b - a)
   return { gone, missing, flags, allFlags: all, state }
 }
+
+/**
+ * Whether the folder holds the messages it held at the last sync, which the copy has (`kept` of them): no UID was given
+ * since (UIDNEXT), so none came, and as many are there, so none went. Gmail's HIGHESTMODSEQ is the account's, so its
+ * folders are synced again after any change anywhere; this spares them a search of all their UIDs.
+ */
+const sameMessages = (before: Status, box: Box, kept: number) => before.uidvalidity === String(box.uidValidity) && before.uidNext === Number(box.uidNext) && before.messages === box.exists && kept === box.exists
 
 /**
  * The UIDs UID SEARCH returns. ImapFlow returns false for a failed search; that stops the folder's sync instead of being
