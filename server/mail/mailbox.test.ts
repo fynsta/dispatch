@@ -454,6 +454,13 @@ describe('folder colors', () => {
     await expect(mailbox.setFolderColor(a, 'INBOX', '#fad165')).rejects.toThrow('Only labels of your own')
   })
 
+  it('are taken off a Gmail label with no color at all, as Gmail refuses one with neither of its colors', async () => {
+    routes['GET labels'] = { labels: [{ id: 'Label_1', name: 'Receipts', type: 'user', color: { backgroundColor: '#16a766', textColor: '#ffffff' } }] }
+    routes['PATCH labels/Label_1'] = {}
+    await mailbox.setFolderColor(account('google', 'me@gmail.com'), 'Receipts', null)
+    expect(calls.find((c) => c.key === 'PATCH labels/Label_1').body).toEqual({ color: null })
+  })
+
   it('are kept in Dispatch for other hosts', async () => {
     const a = account('password', 'me@example.com')
     await mailbox.setFolderColor(a, 'Receipts', '#4a86e8')

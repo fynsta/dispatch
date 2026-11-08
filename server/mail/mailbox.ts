@@ -692,8 +692,7 @@ export async function setFolderColor(account: Account, path: string, color: stri
   if (providerOf(account).labels) {
     const label = (await labels(account, { fresh: true })).find((l) => l.name === path && l.type === 'user')
     if (!label) throw new Error(t('Only labels of your own have colors in Gmail.'))
-    // Gmail removes a label's color when it is sent without one.
-    await gmail(account, `labels/${encodeURIComponent(label.id)}`, { method: 'PATCH', body: { color: choice ? { backgroundColor: choice.color, textColor: choice.text } : { backgroundColor: null, textColor: null } } })
+    await gmail(account, `labels/${encodeURIComponent(label.id)}`, { method: 'PATCH', body: { color: choice ? { backgroundColor: choice.color, textColor: choice.text } : null } })
     labelCache.delete(account.id)
   } else {
     const all = settings().folderColors ?? {}
