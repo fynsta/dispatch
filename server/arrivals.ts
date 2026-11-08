@@ -25,7 +25,9 @@ const LATE_NEWS = 10 * 60_000
 
 // Mail moved anywhere but the inbox takes its notification with it, through the running server's withdrawRead.
 let withdraw: (items: Named[]) => void = () => {}
-onMoved(({ items, to }) => intoInbox(to) || withdraw(items.flatMap(({ uid, ...item }) => (uid == null ? [] : [{ ...item, uid }]))))
+onMoved(({ items, to }) => {
+  if (!intoInbox(to)) withdraw(items.flatMap(({ uid, ...item }) => (uid == null ? [] : [{ ...item, uid }])))
+})
 
 // Accounts whose copy was synced whole once since Dispatch started, and whose muted and filtered mail was swept: one
 // signed in again is synced whole again, and one removed is synced and swept again if it comes back.

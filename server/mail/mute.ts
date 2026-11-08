@@ -116,7 +116,9 @@ export function forget(items: Pick<Item, 'accountId' | 'messageId'>[]) {
   const after = before.filter((e) => !items.some((i) => i.accountId === e.accountId && i.messageId && e.ids.includes(i.messageId)))
   if (after.length !== before.length) saveMuted(after)
 }
-onMoved(({ items, to }) => intoInbox(to) && forget(items))
+onMoved(({ items, to }) => {
+  if (intoInbox(to)) forget(items)
+})
 
 /**
  * Moves the new inbox `messages` that belong to muted conversations to Done, marked read, and returns the rest. Their

@@ -4,7 +4,7 @@ import { messageIdFor } from '../text/addresses.ts'
 import { getAccount, listAccounts, type Account } from '../accounts/accounts.ts'
 import { readData, writeData } from '../files.ts'
 import * as log from '../log.ts'
-import { moveFrom, onMoved } from './moving.ts'
+import { moveFrom, onMoved, onUndone } from './moving.ts'
 import * as outbox from './outbox.ts'
 import * as reach from '../net/reach.ts'
 import * as scheduler from '../scheduler.ts'
@@ -12,10 +12,10 @@ import * as smtp from './send.ts'
 import { afterSent, failureOf, nameOf, onSent, reason, sentNotice, type Failure } from './sending.ts'
 import { t } from '../text/words.ts'
 import type { Draft, Sent } from '../api/compose.js'
-import type { Action, Moved } from './outbox.ts'
+import type { Action, Back, Moved } from './outbox.ts'
 import type { Loop } from '../scheduler.ts'
 import type { Broadcast } from '../events.js'
-import type { Conversation, Summary } from '../api/mail.js'
+import type { Conversation, Snoozing, Summary } from '../api/mail.js'
 import type { Refused } from './send.ts'
 import * as folders from './folders.ts'
 import * as changes from './changes.ts'
@@ -51,7 +51,7 @@ import * as mailDrafts from './drafts.ts'
 /** A message identified by folder and UID or by Message-ID, since either may be all that is known. */
 export type Item = { uid?: number | null; messageId?: string | null }
 type Fields = { id: string; at: string; retry?: string; error?: string; sending?: string; soon?: boolean; held?: boolean; orphaned?: boolean }
-export type Snooze = Fields & { kind: 'snooze'; accountId: string; from: string; to: string; messages: { was: number; uid?: number | null; messageId: string | null }[]; ids: string[]; threadId: string | null }
+export type Snooze = Fields & { kind: 'snooze'; accountId: string; from: string } & Snoozing
 export type SnoozeHere = Fields & { kind: 'snooze-here'; accountId: string; folder: string; messages: { uid: number; messageId: string | null }[]; ids: string[]; threadId: string | null }
 export type Send = Fields & { kind: 'send'; draft: Draft }
 export type Remind = Fields & { kind: 'remind'; accountId: string; messageId: string; subject: string; to: string }
@@ -210,22 +210,52 @@ export function unsnoozeHere(id: string) {
   changed()
 }
 
-/** Messages that left `folder` (moved by hand or by undoing the snooze) are no longer snoozed. */
-export function forget(accountId: string, folder: string, items: Item[]) {
-  if (!Array.isArray(items) || !items.length) return
-  const gone = matches(items)
-  const before = jobs()
-  const after = before.flatMap((j): Job[] => {
+/**
+ * `list` without the messages `items` names in the account's snoozes in `folder` (`after`), and for each snooze they
+ * leave its time with the messages that left (`ended`), which `resnooze` puts back.
+ */
+export function unsnoozed(list: Job[], accountId: string, folder: string, items: Item[]) {
+  const gone = matches(Array.isArray(items) ? items : [])
+  const ended: Snoozing[] = []
+  const after = list.flatMap((j): Job[] => {
     if (j.kind !== 'snooze' || j.accountId !== accountId || j.from !== folder) return [j]
+    const left = j.messages.filter(gone)
+    if (!left.length) return [j]
+    ended.push({ at: j.at, to: j.to, messages: left, ids: j.ids, threadId: j.threadId })
     const messages = j.messages.filter((m) => !gone(m))
-    return messages.length === j.messages.length ? [j] : messages.length ? [{ ...j, messages }] : []
+    return messages.length ? [{ ...j, messages }] : []
   })
-  if (after.some((j, i) => j !== before[i]) || after.length !== before.length) {
+  return { after, ended }
+}
+
+/** Messages that left `folder` (moved by hand or by undoing the snooze) are no longer snoozed; returns the snoozes they leave. */
+export function forget(accountId: string, folder: string, items: Item[]): Snoozing[] {
+  const { after, ended } = unsnoozed(jobs(), accountId, folder, items)
+  if (ended.length) {
     saveJobs(after)
     changed()
   }
+  return ended
 }
 onMoved(({ accountId, folder, items }) => forget(accountId, folder, items))
+
+/**
+ * Snoozes again the messages an undone move brings back to Snoozed, until the time they had, by their UIDs there now.
+ * The job is this Mac's until handed to the linked server, as a new snooze is.
+ */
+export function resnooze({ accountId, to: from, snoozes = [] }: Moved, back: Back[]) {
+  const again = snoozes.flatMap((snooze): Snooze[] => {
+    const messages = snooze.messages.flatMap((m) => {
+      const there = back.find((b) => b.was === m.uid)
+      return there ? [{ ...m, uid: there.uid }] : []
+    })
+    return messages.length ? [{ id: randomUUID(), kind: 'snooze', accountId, from, ...snooze, messages }] : []
+  })
+  if (!again.length) return
+  update((list) => [...list, ...again])
+  changed()
+}
+onUndone(resnooze)
 
 /** A new reply to a snoozed conversation wakes it immediately; a reply to a message with a reminder cancels the reminder. */
 export function answered(account: Account, messages: Summary[]) {

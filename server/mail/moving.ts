@@ -1,30 +1,35 @@
 import type { Account } from '../accounts/accounts.ts'
 import { sourceOf, type Source } from './sources.ts'
-import type { Item, Moved, MoveTo } from '../api/mail.js'
-import type { To } from './outbox.ts'
+import type { Item, Moved, MoveTo, Snoozing } from '../api/mail.js'
+import type { Back, To } from './outbox.ts'
 
 /*
  * Every move of mail goes through here, whoever asks for it (the window, a notification's button, muting, snoozing,
  * undoing a move), so what follows a move follows every one: a snooze of mail that left Snoozed ends, a notification of
- * mail that left the inbox is taken back. Each module registers its own step with `onMoved`, as with forget.ts's onForget.
+ * mail that left the inbox is taken back. Each module registers its own step with `onMoved`, as with forget.ts's
+ * onForget. What a step ends goes with the move's undo, and its `onUndone` step brings it back.
  */
 
 /** Messages of one account's folder, moved to `to`; a message moved offline and back may be known by its Message-ID alone. */
 export type Left = { accountId: string; folder: string; items: (Omit<Item, 'uid'> & { uid?: number | null })[]; to: To }
 
-const steps: ((left: Left) => void)[] = []
+const steps: ((left: Left) => Snoozing[] | void)[] = []
+const undoneSteps: ((move: Moved, back: Back[]) => void)[] = []
 
-export const onMoved = (step: (left: Left) => void) => void steps.push(step)
+/** A step for every move; it returns the snoozes the move ended, which go with the move's undo. */
+export const onMoved = (step: (left: Left) => Snoozing[] | void) => void steps.push(step)
+/** A step for an undone move, given the move and where each message is back (`back`). */
+export const onUndone = (step: (move: Moved, back: Back[]) => void) => void undoneSteps.push(step)
 
-const followed = (left: Left) => steps.forEach((step) => step(left))
+const followed = (left: Left) => steps.flatMap((step) => step(left) ?? [])
 
 export const intoInbox = (to: To) => to.role === 'inbox' || to.path?.toUpperCase() === 'INBOX'
 
 /** Moves messages of one folder of a source, then does what follows a move; returns how to undo it. */
 async function moveIn(source: Source, folder: string, items: Item[], to: To) {
   const moved = await source.move(folder, items, to)
-  followed({ accountId: source.id, folder, items, to })
-  return moved
+  const snoozes = followed({ accountId: source.id, folder, items, to })
+  return moved && (snoozes.length ? { ...moved, snoozes } : moved)
 }
 
 /** Moves messages of one folder of an account like outbox.move, then does what follows a move; returns how to undo it. */
@@ -35,6 +40,7 @@ export async function undoMove(move: Moved) {
   const { accountId, from, to, messages } = move
   const back = await sourceOf(accountId).restore(move)
   followed({ accountId, folder: from, items: messages.map(({ uid, messageId }) => ({ accountId, folder: from, uid, messageId })), to: { path: to } })
+  if (back) undoneSteps.forEach((step) => step(move, back))
   return back
 }
 

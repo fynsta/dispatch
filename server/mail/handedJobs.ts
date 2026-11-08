@@ -1,8 +1,9 @@
 import { addPart, announce, call, linked } from '../link.ts'
 import * as log from '../log.ts'
 import { onMoved } from './moving.ts'
-import { jobs, saveJobs, type Job } from './schedule.ts'
+import { jobs, saveJobs, unsnoozed, type Job } from './schedule.ts'
 import { addWoken } from './woken.ts'
+import type { Snoozing } from '../api/mail.js'
 
 /*
  * The schedule's jobs on the linked Dispatch server (link.ts). Jobs are created here and handed over as soon as the
@@ -48,12 +49,19 @@ async function fetchWoken() {
   for (const accountId of new Set(added.map((w) => w.accountId))) announce({ type: 'mail', accountId })
 }
 
-/** Tells the server that messages left a folder here, so they're no longer snoozed there. */
-export function forget(accountId: string, folder: string, items: { uid?: number | null; messageId?: string | null }[]) {
-  if (!linked() || !remote.some((job) => job.kind === 'snooze' && job.accountId === accountId && job.from === folder)) return
+/**
+ * Tells the server that messages left a folder here, so they're no longer snoozed there; returns the server's snoozes
+ * they leave, for undoing the move to snooze them again.
+ */
+export function forget(accountId: string, folder: string, items: { uid?: number | null; messageId?: string | null }[]): Snoozing[] {
+  if (!linked()) return []
+  const { after, ended } = unsnoozed(remote, accountId, folder, items)
+  if (!ended.length) return []
+  remote = after
   call('POST', '/api/link/forget', { accountId, folder, items: items.map(({ uid, messageId }) => ({ uid, messageId })) })
     .then(() => fetchJobs())
     .catch((error) => log.warn('link: could not tell the server that snoozed mail moved', { account: accountId, error }))
+  return ended
 }
 onMoved(({ accountId, folder, items }) => forget(accountId, folder, items))
 

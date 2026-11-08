@@ -1510,8 +1510,9 @@ describe('triage', () => {
     const snoozed = (accountId, from, uid) => ({ id: `${accountId}-${from}`, kind: 'snooze', at: '2026-10-22T08:00:00.000Z', accountId, from, to: 'INBOX', messages: [{ was: uid, uid, messageId: `<${uid}@x>` }], ids: [], threadId: null })
     saveJobs([snoozed(one.id, 'INBOX', 1), snoozed(two.id, 'Trash', 2), snoozed(two.id, 'Trash', 3)])
     const { body } = await api('move', { items, to: 'archive' })
-    // Under stand-in UIDs until the servers give theirs, and called off while they wait.
-    const waiting = (accountId, to, was, messageId) => ({ accountId, from: 'Archive', to, messages: [{ was, uid: expect.any(Number), messageId }], queued: expect.any(String) })
+    // Under stand-in UIDs until the servers give theirs, and called off while they wait; with the snoozes they end, for undoing.
+    const ended = (uid) => [{ at: '2026-10-22T08:00:00.000Z', to: 'INBOX', messages: [{ was: uid, uid, messageId: `<${uid}@x>` }], ids: [], threadId: null }]
+    const waiting = (accountId, to, was, messageId) => ({ accountId, from: 'Archive', to, messages: [{ was, uid: expect.any(Number), messageId }], queued: expect.any(String), snoozes: ended(was) })
     expect(body).toEqual({ undo: [waiting(one.id, 'INBOX', 1, '<1@x>'), waiting(two.id, 'Trash', 2, '<2@x>')] })
     await settled()
     expect(mail.move.mock.calls.map(([a, folder, group, to]) => [a.id, folder, group, to])).toEqual([

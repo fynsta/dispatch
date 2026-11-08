@@ -291,11 +291,16 @@ export type Bounce = {
    */
   invitation: { id: string; calendar: string; uid: string; summary: string; start: string; end: string; allDay: boolean; booking: string | null } | null
 }
+/** A message moved: its UID before (`was`) and where it is now, if known yet. */
+export type MovedMessage = { was: number; uid?: number | null; messageId: string | null }
+/** A conversation snoozed in Snoozed: when it wakes, the folder it then goes `to`, and what recognizes replies to it. */
+export type Snoozing = { at: string; to: string; messages: MovedMessage[]; ids: string[]; threadId: string | null }
 /**
  * How to undo a move: the messages, now in `from`, go back to `to`. `here` (a snooze job's ID) marks a snooze for the
- * user alone, which moved nothing.
+ * user alone, which moved nothing. `snoozes` are those the move ended by taking mail out of Snoozed, which undoing it
+ * puts back.
  */
-export type Moved = { accountId: string; from: string; to: string; messages: { was: number; uid?: number | null; messageId: string | null }[]; here?: string }
+export type Moved = { accountId: string; from: string; to: string; messages: MovedMessage[]; here?: string; snoozes?: Snoozing[] }
 /** A message by location. */
 export type Item = { accountId: string; folder: string; uid: number; messageId?: string | null }
 /** A conversation as the server completes it: its messages, the Message-IDs they have and reply to, and the host's thread ID. */

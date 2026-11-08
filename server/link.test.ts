@@ -2,7 +2,7 @@ import express from 'express'
 import { once } from 'node:events'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { resetData } from '../test/platform.ts'
-import { jobs, saveJobs } from './mail/schedule.ts'
+import { jobs, resnooze, saveJobs } from './mail/schedule.ts'
 import { woken } from './mail/woken.ts'
 import { removeAccount, saveAccount } from './accounts/accounts.ts'
 import { saveCalendarChoices } from './calendar/choices.ts'
@@ -260,6 +260,17 @@ describe('linked', () => {
     handedJobs.forget(account.id, 'Snoozed', [{ uid: 12, messageId: '<1@x>', subject: 'not sent' }])
     await new Promise((resolve) => setTimeout(resolve, 100))
     expect(held.forgot).toEqual([{ accountId: account.id, folder: 'Snoozed', items: [{ uid: 12, messageId: '<1@x>' }] }])
+  })
+
+  it('keeps the server’s snooze of mail moved out of Snoozed for undoing, which hands it to the server again', async () => {
+    saveJobs([snooze(12)])
+    await link.link(url, 'tok')
+    const snoozes = handedJobs.forget(account.id, 'Snoozed', [{ uid: 12, messageId: '<1@x>' }])
+    expect(snoozes).toEqual([{ at: '2026-10-21T10:00:00Z', to: 'INBOX', messages: [{ was: 1, uid: 12, messageId: '<1@x>' }], ids: [], threadId: null }])
+    held.jobs = []
+    resnooze({ accountId: account.id, from: 'Archive', to: 'Snoozed', messages: [{ was: 12, uid: 40, messageId: '<1@x>' }], snoozes }, [{ was: 12, uid: 13 }])
+    await handedOver()
+    expect(held.jobs).toEqual([{ ...snooze(13), id: expect.any(String) }])
   })
 
   it('brings the jobs back on unlinking, and takes the accounts, muted conversations and filters off the server', async () => {

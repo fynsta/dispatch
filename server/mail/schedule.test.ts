@@ -20,6 +20,7 @@ vi.mock('./connections.ts', { spy: true })
 vi.mock('./send.ts', { spy: true })
 
 import * as outbox from './outbox.ts'
+import { moveMail, undoMove } from './moving.ts'
 import * as reach from '../net/reach.ts'
 import * as schedule from './schedule.ts'
 import * as scheduler from '../scheduler.ts'
@@ -268,6 +269,34 @@ describe('forget', () => {
     await begin([snoozeJob({ messages: [{ was: 1, uid: undefined, messageId: null }] })])
     schedule.forget(account.id, 'Snoozed', [{ uid: undefined, messageId: null }])
     expect(jobs()).toHaveLength(1)
+  })
+})
+
+describe('undoing a move out of Snoozed', () => {
+  const snoozed = (uid, messageId) => ({ accountId: account.id, folder: 'Snoozed', uid, messageId })
+
+  it('snoozes the conversation again, until the time it had', async () => {
+    await begin([snoozeJob()])
+    vi.mocked(changes.move).mockResolvedValue({ accountId: account.id, from: 'Archive', to: 'Snoozed', messages: [{ was: 11, uid: 41, messageId: '<1@x>' }, { was: 12, uid: 42, messageId: '<2@x>' }] })
+    const [undo] = await moveMail([snoozed(11, '<1@x>'), snoozed(12, '<2@x>')], { path: 'Archive' })
+    await outbox.flush(account.id)
+    expect(jobs()).toEqual([])
+    vi.mocked(changes.restore).mockResolvedValue([{ was: 11, uid: 51 }, { was: 12, uid: 52 }])
+    await undoMove(undo)
+    await outbox.flush(account.id)
+    expect(jobs()).toEqual([{ ...snoozeJob(), id: expect.any(String), messages: [{ was: 1, uid: 51, messageId: '<1@x>' }, { was: 2, uid: 52, messageId: '<2@x>' }] }])
+  })
+
+  it('snoozes again only the messages that left, by the UIDs they have once back', async () => {
+    await begin([snoozeJob()])
+    vi.mocked(changes.move).mockResolvedValue({ accountId: account.id, from: 'Archive', to: 'Snoozed', messages: [{ was: 11, uid: 41, messageId: '<1@x>' }] })
+    const [undo] = await moveMail([snoozed(11, '<1@x>')], { path: 'Archive' })
+    await outbox.flush(account.id)
+    vi.mocked(changes.restore).mockResolvedValue([{ was: 11, uid: 51 }])
+    await undoMove(undo)
+    await outbox.flush(account.id)
+    expect(jobs().map((j) => j.messages)).toEqual([[{ was: 2, uid: 12, messageId: '<2@x>' }], [{ was: 1, uid: 51, messageId: '<1@x>' }]])
+    expect(jobs()[1]).toMatchObject({ at: iso(60 * MINUTE), to: 'INBOX', ids: ['<root@x>'] })
   })
 })
 
