@@ -1,10 +1,11 @@
+import { createHash } from 'node:crypto'
 import type { Account } from '../accounts/accounts.ts'
 import { askGoogle, googlePages, lacksScope, needsAccess } from '../accounts/apis.ts'
 import type { Call } from '../accounts/apis.ts'
 import { GOOGLE_CONTACTS_WRITE_SCOPE, hasScope } from '../accounts/oauth.ts'
 import * as log from '../log.ts'
 import type { AddressLabels } from './address-labels.ts'
-import { googleList } from './changes.ts'
+import { googleList, seldom } from './changes.ts'
 import { GOOGLE_DETAILS, googleDetails, googleFields } from './contactfields.ts'
 import type { GoogleDetails } from './contactfields.ts'
 import { noDetails } from './details.ts'
@@ -79,7 +80,7 @@ async function people(account: Account): Promise<People> {
   }
   // Other contacts (people mailed but not saved) have no organisations.
   const fields = 'names,emailAddresses,photos,organizations'
-  const me = await get('people/me', [['personFields', `${fields},birthdays`]])
+  const me = await seldom(account.id, 'people/me', '', () => get('people/me', [['personFields', `${fields},birthdays`]]))
   add(me)
   // The account's own birthday, for the Birthdays calendar.
   const born = googleDetails(me).birthday
@@ -90,7 +91,9 @@ async function people(account: Account): Promise<People> {
   try {
     const connections: GooglePerson[] = await changed('people/me/connections', [['personFields', `${fields},memberships,metadata,${GOOGLE_DETAILS}`]], 'connections')
     for (const person of connections) add(person, true)
-    const labels: { resourceName: string; name: string; formattedName?: string }[] = (await all('contactGroups', [['groupFields', 'name,groupType']], 'contactGroups')).filter((g) => g.groupType === 'USER_CONTACT_GROUP')
+    // Labels have no sync token; a label made, emptied or deleted changes its contacts' memberships.
+    const memberships = createHash('sha256').update(JSON.stringify(connections.map((p) => [p.resourceName, p.memberships]))).digest('hex')
+    const labels: { resourceName: string; name: string; formattedName?: string }[] = (await seldom(account.id, 'contactGroups', memberships, () => all('contactGroups', [['groupFields', 'name,groupType']], 'contactGroups'))).filter((g) => g.groupType === 'USER_CONTACT_GROUP')
     for (const label of labels) {
       const members = connections
         .filter((p) => p.memberships?.some((m) => m.contactGroupMembership?.contactGroupResourceName === label.resourceName))

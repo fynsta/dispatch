@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { platform, resetData } from '../../test/platform.ts'
-import { forgetChanges, googleList, graphDelta } from './changes.ts'
+import { forgetChanges, googleList, graphDelta, seldom } from './changes.ts'
 import * as db from './db.ts'
 
 /** changes.ts as Dispatch has it after a restart: nothing in memory, contacts.db opened anew. */
@@ -15,6 +15,27 @@ afterEach(() => {
   forgetChanges('a1')
   db.close()
   resetData()
+})
+
+describe('what seldom changes, as Google’s labels', () => {
+  it('is read once an hour, again at once when what it hangs on changed, and after Dispatch writes to the account', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    try {
+      let n = 0
+      const read = vi.fn(async () => ++n)
+      expect(await seldom('a1', 'labels', 'm1', read)).toBe(1)
+      expect(await seldom('a1', 'labels', 'm1', read)).toBe(1)
+      const again = await restarted()
+      expect(await again.seldom('a1', 'labels', 'm1', read)).toBe(1)
+      expect(await again.seldom('a1', 'labels', 'm2', read)).toBe(2)
+      vi.advanceTimersByTime(3600_000)
+      expect(await again.seldom('a1', 'labels', 'm2', read)).toBe(3)
+      again.forgetChanges('a1')
+      expect(await again.seldom('a1', 'labels', 'm2', read)).toBe(4)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
 })
 
 describe('Google’s contacts by their sync token', () => {

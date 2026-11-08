@@ -180,7 +180,7 @@ describe('pictures from Google', () => {
     people['me@gmail.com'] = { connections: { connections: [person('https://photos/anna', 'anna@example.com')] } }
     await Promise.all([pictureOf('anna@example.com'), pictureOf('ben@example.com')])
     await pictureOf('anna@example.com')
-    expect(requests.filter((r) => r.path === 'people/me')).toHaveLength(1)
+    expect(requests.filter((r) => r.path === 'people/me/connections')).toHaveLength(1)
 
     people['me@gmail.com'].connections.connections.push(person('https://photos/ben', 'ben@example.com'))
     vi.advanceTimersByTime(15 * 60_000 - 1000)
@@ -190,7 +190,7 @@ describe('pictures from Google', () => {
     expect(await urlOf('anna@example.com')).toBe('https://photos/anna')
     expect(await reading).toBeUndefined()
     await vi.waitFor(async () => expect(await urlOf('ben@example.com')).toBe('https://photos/ben'))
-    expect(requests.filter((r) => r.path === 'people/me')).toHaveLength(2)
+    expect(requests.filter((r) => r.path === 'people/me/connections')).toHaveLength(2)
   })
 
   it('keeps the last contacts when reading them again fails', async () => {
@@ -198,10 +198,10 @@ describe('pictures from Google', () => {
     google('me@gmail.com')
     people['me@gmail.com'] = { connections: { connections: [person('https://photos/anna', 'anna@example.com')] } }
     expect(await urlOf('anna@example.com')).toBe('https://photos/anna')
-    people['me@gmail.com'].refuse = { 'people/me': { status: 500, error: { message: 'Backend Error' } } }
+    people['me@gmail.com'].refuse = { 'people/me/connections': { status: 500, error: { message: 'Backend Error' } } }
     vi.advanceTimersByTime(16 * 60_000)
     expect(await urlOf('anna@example.com')).toBe('https://photos/anna')
-    await vi.waitFor(() => expect(requests.filter((r) => r.path === 'people/me')).toHaveLength(2))
+    await vi.waitFor(() => expect(requests.filter((r) => r.path === 'people/me/connections')).toHaveLength(2))
     expect(await urlOf('anna@example.com')).toBe('https://photos/anna')
   })
 

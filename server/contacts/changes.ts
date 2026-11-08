@@ -21,8 +21,28 @@ const keptAt = (key: string) => {
 const keepAt = (key: string, kept: Kept) => db.keep(KEEPER, key, serialize(kept))
 const forgetAt = (key: string) => db.unkeep(KEEPER, [key])
 
+// By `${account id} ${what}`: what `seldom` read, when, and what it hung on.
+const SELDOM_KEEPER = 'seldom'
+const SELDOM_FOR = 3600_000
+
 /** Drops the kept lists of the account, so the next read is complete. */
-export const forgetChanges = (accountId: string) => db.unkeep(KEEPER, db.keptKeys(KEEPER).filter((key) => key.split(' ')[0] === accountId))
+export function forgetChanges(accountId: string) {
+  for (const keeper of [KEEPER, SELDOM_KEEPER]) db.unkeep(keeper, db.keptKeys(keeper).filter((key) => key.split(' ')[0] === accountId))
+}
+
+/**
+ * What `read` gives of an account that seldom changes and has no sync token (Google's labels, its own profile), read
+ * again after an hour, or at once when `on`, what it hangs on, is other than when it was read.
+ */
+export async function seldom<T>(accountId: string, what: string, on: string, read: () => Promise<T>): Promise<T> {
+  const key = `${accountId} ${what}`
+  const bytes = db.keptValue(SELDOM_KEEPER, key)
+  const was = bytes && (deserialize(bytes) as { at: number; on: string; value: T })
+  if (was && was.on === on && Date.now() - was.at < SELDOM_FOR) return was.value
+  const value = await read()
+  db.keep(SELDOM_KEEPER, key, serialize({ at: Date.now(), on, value }))
+  return value
+}
 
 // Google refuses a token it can't read with a bare 400 INVALID_ARGUMENT, giving no reason.
 const unknownToken = (error: unknown) => (error as Partial<Refusal>).status === 400 || Boolean((error as Partial<Refusal>).reasons?.includes('EXPIRED_SYNC_TOKEN'))
