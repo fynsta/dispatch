@@ -270,6 +270,11 @@ describe('Google calendars', () => {
     expect(written.at(-1).body).toEqual({ timeMin: iso(soon), timeMax: iso(soon + 24 * HOUR), items: [{ id: 'anna@example.com' }, { id: 'stranger@example.org' }, { id: 'nobody@example.net' }] })
   })
 
+  it('finds the busy times of a guest written with capitals, which Google answers in lowercase', async () => {
+    freeBusy = { 'anna@example.com': { busy: [{ start: iso(soon), end: iso(soon + HOUR) }] } }
+    expect(await gcal.busy(account, ['Anna@Example.com'], iso(soon), iso(soon + 24 * HOUR))).toEqual({ 'Anna@Example.com': [{ start: iso(soon), end: iso(soon + HOUR) }] })
+  })
+
   it('asks for another sign-in to see when guests are free', async () => {
     oauth.hasScope.mockResolvedValueOnce(false)
     await expect(gcal.busy(account, ['anna@example.com'], iso(soon), iso(soon + HOUR))).rejects.toMatchObject({ access: 'google', permission: 'free-busy' })

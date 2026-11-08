@@ -87,7 +87,9 @@ export async function calendars(account: CalendarAccount): Promise<RemoteCalenda
 export async function busy(account: CalendarAccount, addresses: string[], from: string, to: string): Promise<Record<string, Span[] | null>> {
   if (!(await hasScope(account, GOOGLE_FREE_BUSY_SCOPE))) throw needsAccess('google', NO_FREE_BUSY, 'free-busy')
   const { calendars = {} } = await google(account, 'freeBusy', {}, { method: 'POST', body: { timeMin: from, timeMax: to, items: addresses.map((id) => ({ id })) } })
-  return Object.fromEntries(addresses.map((a) => [a, calendars[a] && !calendars[a].errors?.length ? (calendars[a].busy ?? []).map(({ start, end }: Json) => ({ start, end })) : null]))
+  // Google answers each address in lowercase.
+  const spansOf = (found: Json) => (found && !found.errors?.length ? (found.busy ?? []).map(({ start, end }: Json) => ({ start, end })) : null)
+  return Object.fromEntries(addresses.map((a) => [a, spansOf(calendars[a.toLowerCase()])]))
 }
 
 /**
