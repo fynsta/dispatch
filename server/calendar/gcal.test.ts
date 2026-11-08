@@ -182,6 +182,23 @@ describe('Google calendars', () => {
     expect(summaries()).toEqual(['Trip'])
   })
 
+  it('puts the occurrences changed apart back to the rule when Google lists them by their ID alone, as when the series moves', async () => {
+    const week = 7 * 24 * HOUR
+    const instance = (ms) => `standup_${iso(ms).replace(/[-:]/g, '').replace('.000', '')}`
+    events['me@gmail.com'] = [standup, { ...moved, id: instance(soon + week) }, { ...cancelled, id: instance(soon + 2 * week) }]
+    await calendars.refreshNow()
+    expect(summaries()).toEqual(['Standup', 'Standup, later', 'Standup'])
+    // Moving the whole series an hour on, Google drops what was changed apart and lists each with only its ID and status.
+    const later = { ...standup, start: { dateTime: iso(soon + HOUR), timeZone: 'UTC' }, end: { dateTime: iso(soon + 1.25 * HOUR), timeZone: 'UTC' } }
+    changes['sync-1@me@gmail.com'] = [later, { id: instance(soon + week), status: 'cancelled' }, { id: instance(soon + 2 * week), status: 'cancelled' }]
+    await calendars.refreshNow('g1')
+    expect(summaries()).toEqual(['Standup', 'Standup', 'Standup', 'Standup'])
+    // Moved back, nothing that was changed apart comes back with it.
+    changes['sync-1@me@gmail.com+'] = [standup]
+    await calendars.refreshNow('g1')
+    expect(summaries()).toEqual(['Standup', 'Standup', 'Standup', 'Standup'])
+  })
+
   it('leaves out an occurrence cancelled without its event’s iCalendar UID, the first time or since its token', async () => {
     // Google gives a cancelled occurrence only its ID, its event's and its original start.
     const { iCalUID: _, ...bare } = cancelled

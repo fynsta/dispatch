@@ -61,6 +61,9 @@ async function google(account: CalendarAccount, path: string, params: Record<str
 /** The call that changes an event only if its ETag is still `etag`; any call when there is none. */
 const ifMatch = (etag: string | null | undefined, call: Call = {}): Call => (etag ? { ...call, headers: { 'if-match': etag } } : call)
 
+/** The original start that ends an occurrence's ID, after its event's ID, as its RECURRENCE-ID gives it: `_20261117T080000Z`, `_20261123`. */
+const INSTANCE = /_(\d{8}(?:T\d{6}Z)?)$/
+
 /** All pages of a listing, with the sync token its last page returns. */
 const fetchAll = (account: CalendarAccount, path: string, params: Record<string, unknown>) => googlePages((pageToken) => google(account, path, { ...params, pageToken }))
 
@@ -107,7 +110,7 @@ async function sync(account: CalendarAccount, calendar: Synced, token: string | 
   // Google's contact birthdays are skipped; the Birthdays calendar (birthdays.ts) covers them.
   const series = Map.groupBy(
     items.filter((e) => e.eventType !== 'birthday'),
-    (e) => e.recurringEventId ?? e.id,
+    (e) => e.recurringEventId ?? e.id.replace(INSTANCE, ''),
   )
   if (!token) return { cursor: syncToken, all: ([...series].map(([href, events]) => resourceOf(href, events)).filter(Boolean) as Resource[]) }
   const changed: Resource[] = []
@@ -131,8 +134,10 @@ function resourceOf(href: string, events: Json[], stored?: string, etag?: string
   // A cancelled occurrence may arrive without its event's UID, which it needs to belong to the series.
   const uid = events.find((e) => e.iCalUID)?.iCalUID ?? (kept[0] && first(kept[0], 'UID')?.value) ?? href
   for (const event of events) {
-    const lines = veventOf({ iCalUID: uid, ...event })
-    vevents.set(event.recurringEventId ? (recurrenceOf(event).split(':').pop() as string) : '', lines)
+    // Google lists an occurrence without its original start once it is no longer changed apart, as when its event moved.
+    const reverted = event.id !== href && !event.originalStartTime && event.id.match(INSTANCE)?.[1]
+    if (reverted) vevents.delete(reverted)
+    else vevents.set(event.recurringEventId ? (recurrenceOf(event).split(':').pop() as string) : '', veventOf({ iCalUID: uid, ...event }))
   }
   if (!vevents.size) return null
   const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Dispatch//Google Calendar//EN', ...[...vevents.values()].flat(), 'END:VCALENDAR']
