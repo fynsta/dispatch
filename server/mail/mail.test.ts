@@ -853,12 +853,12 @@ describe('sent mail and drafts', () => {
     expect(host.messages('Trash')).toHaveLength(0)
   })
 
-  it('discards a Gmail draft through Trash, so All Mail does not keep it', async () => {
+  it('deletes a Gmail draft in Drafts, as Gmail then deletes it from All Mail too', async () => {
     gmail.add('[Gmail]/Drafts', {})
     await drafts.discardDraft(gmailAccount(), { folder: '[Gmail]/Drafts', uid: 1 })
     expect(gmail.messages('[Gmail]/Drafts')).toHaveLength(0)
-    expect(gmail.messages('[Gmail]/Trash')).toHaveLength(0)
-    expect(gmail.called('messageDelete')[0].path).toBe('[Gmail]/Trash')
+    expect(gmail.called('messageMove')).toHaveLength(0)
+    expect(gmail.called('messageDelete').map((call) => call.path)).toEqual(['[Gmail]/Drafts'])
   })
 
   it('says when the host refuses to delete a discarded draft', async () => {

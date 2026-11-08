@@ -5,7 +5,7 @@ import { about, imap, inMailbox, opened, type MailAccount } from './imap.ts'
 import { providerOf } from './providers.ts'
 import { summaries } from './messages.ts'
 import type { Saved } from '../api/compose.js'
-import { expunge, moveOn, toldOf, uidOf } from './changes.ts'
+import { expunge, toldOf, uidOf } from './changes.ts'
 import { SUMMARY } from './finding.ts'
 import { documentOf, htmlToMarkdown } from '../text/html.ts'
 import { QUOTE_START, WRITTEN_START } from './markdown.ts'
@@ -86,28 +86,19 @@ function messageIdOf(raw: Buffer) {
 }
 
 /**
- * Deletes a saved draft. Gmail keeps a message deleted from Drafts in All Mail, so there it goes through Trash. With
- * `uidvalidity`, only while the folder is still the one the UID came from: in a recreated folder the UID is another message.
+ * Deletes a saved draft; Gmail deletes it from All Mail too. With `uidvalidity`, only while the folder is still the one
+ * the UID came from: in a recreated folder the UID is another message.
  */
 export async function discardDraft(account: MailAccount, { folder, uid, uidvalidity }: { folder: string; uid: number | null; uidvalidity?: number | string }) {
   if (!uid) return
-  const trash = providerOf(account).labels ? await folderFor(account, 'trash') : null
-  let anew = false
-  const moved = await inMailbox(account, folder, async (client) => {
-    if ((anew = Boolean(uidvalidity) && String(opened(client).uidValidity) !== String(uidvalidity))) return
+  const anew = await inMailbox(account, folder, async (client) => {
+    if (uidvalidity && String(opened(client).uidValidity) !== String(uidvalidity)) return true
     await toldOf(account, client, folder, [uid])
-    return trash ? moveOn(client, String(uid), trash) : expunge(client, [Number(uid)])
+    await expunge(client, [Number(uid)])
+    return false
   })
   if (anew) return log.warn('drafts: the folder was made anew, so the draft is no longer there to delete', { ...about(account), folder })
   cache.remove(account.id, folder, [Number(uid)])
-  // Out of Drafts it is discarded; a message left in Gmail's Trash is deleted from there after 30 days.
-  const inTrash = trash ? (moved as { uidMap?: Map<number, number> }).uidMap?.get(Number(uid)) : undefined
-  if (trash && inTrash) {
-    await inMailbox(account, trash, async (client) => {
-      await toldOf(account, client, trash, [inTrash])
-      await expunge(client, [inTrash])
-    }).catch((error) => log.warn('drafts: could not delete a discarded draft from Trash', { ...about(account), error }))
-  }
 }
 
 /** The quoted original in a saved draft's HTML (mailparser gives `false` for a draft without HTML). */
