@@ -12,6 +12,10 @@ describe('what an address is', () => {
     }
   })
 
+  it('refuses a domain with an empty part, which mail servers reject', () => {
+    for (const text of ['lena@test.local.', 'lena@.test.local', 'lena@test..local', 'lena@.']) expect(isAddress(text)).toBe(false)
+  })
+
   it('finds the address in a recipient as typed', () => {
     expect(addressIn('Anna Weber <Anna@Example.com>')).toBe('anna@example.com')
     expect(addressIn('"Weber, Anna" <anna@example.com> ')).toBe('anna@example.com')

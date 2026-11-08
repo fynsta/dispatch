@@ -2,11 +2,15 @@
 // address's parts say: its domain, whether anyone reads it, whether it is at a consumer mail provider.
 import { fold } from './fold.ts'
 
+const PART = String.raw`[^\s@<>",;]+`
+const LABEL = String.raw`[^\s@<>",;.]+`
+const ADDRESS = new RegExp(`^${PART}@${LABEL}(?:\\.${LABEL})*$`)
+
 /**
- * Whether `text` is a single bare address: one @ with text on both sides and no space, quote, bracket, comma or semicolon.
- * The domain needs no dot (user@localhost, intranet hosts).
+ * Whether `text` is a single bare address: one @ with text on both sides and no space, quote, bracket, comma or semicolon,
+ * and no empty part between the domain's dots. The domain needs no dot (user@localhost, intranet hosts).
  */
-export const isAddress = (text: unknown): text is string => typeof text === 'string' && text.length <= 254 && /^[^\s@<>",;]+@[^\s@<>",;]+$/.test(text)
+export const isAddress = (text: unknown): text is string => typeof text === 'string' && text.length <= 254 && ADDRESS.test(text)
 
 /** The lower-cased address of a recipient entry, either `Name <address>` or a bare address. */
 export const addressIn = (entry: string): string => (entry.match(/<([^>]*)>\s*$/)?.[1] ?? entry).trim().toLowerCase()
