@@ -662,6 +662,27 @@ describe('blocking someone', () => {
     press('.')
     await waitFor(() => expect(menu().at(-1)).toBe('Block'))
   })
+
+  it('lists them where their mail puts them once Z has given it back', async () => {
+    let blocked: Record<string, unknown> = {}
+    let back = true
+    // Blocked, Anna's mail is in Spam and she comes last; given back, it makes her first again.
+    const listed = () => (back ? people : [people[1], people[2], people[0]])
+    const server = await start({}, [me], (s) => s.on('GET people', () => listed()))
+    const told = () => emit({ type: 'people' })
+    server.on('POST block', ({ body }) => ((blocked = { [body.address]: [] }), (back = false), told(), { blocked: true }))
+    server.on('POST unblock', () => ((blocked = {}), told(), {}))
+    server.on('GET settings', () => ({ blocked }))
+    server.on('GET messages', ({ params }) => ({ messages: params.get('q') === 'from:anna@acme.example' ? [server.mail[0]] : [], cursor: null, errors: [] }))
+    server.on('POST restore', () => ((back = true), { restored: [] }))
+    await openContacts()
+    press('.')
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Block' }))
+    await waitFor(() => expect(screen.getByRole('status').textContent).toMatch(/^Blocked Anna Schmidt/))
+    press('z')
+    await waitFor(() => expect(server.requests('POST restore')).toHaveLength(1))
+    await waitFor(() => expect(rows()).toEqual(['Anna Schmidt', 'Ben Okafor', 'Zoë Quiet']))
+  })
 })
 
 describe('blocking someone in another window', () => {
