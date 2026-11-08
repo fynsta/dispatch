@@ -1,5 +1,6 @@
 import { useCallback, useState } from 'react'
 import { isAddress } from '../../../server/text/addresses.ts'
+import { sameName } from '../../../server/text/fold.ts'
 import { call, displayName } from '../api'
 import { forgetGroups, loadGroups } from '../compose/AddressInput'
 import type { ContactPlace } from '../people/NewContact'
@@ -41,6 +42,7 @@ export function useGroups({
   const placeOf = (place: ContactPlace) => ('email' in place ? { account: place.id } : { book: place.id })
   const placeName = (place: ContactPlace) => ('email' in place ? place.email : place.name)
   const who = (people: Person[]) => (people.length === 1 ? displayName(people[0]) : tn(people.length, '{n} person', '{n} people'))
+  const taken = (name: string, known = groups ?? [], renaming?: ContactGroup) => known.some((g) => g.id !== renaming?.id && sameName(g.name, name))
 
   /** Asks where to keep a new group when there is a choice, then calls `then` with the place. */
   function choosePlace(then: (place: ContactPlace) => void) {
@@ -57,7 +59,7 @@ export function useGroups({
         name: 'palette',
         commands: [],
         placeholder: t('Name of the new group…'),
-        typed: (name: string) => ({ id: 'group-new', ...named('New group {name}', { name }), group: placeName(place), run: () => void makeGroup(place, name, people) }),
+        typed: (name: string) => (taken(name) ? null : { id: 'group-new', ...named('New group {name}', { name }), group: placeName(place), run: () => void makeGroup(place, name, people) }),
       }),
     )
   }
@@ -82,7 +84,7 @@ export function useGroups({
       commands: known.filter((g) => !hasAll(g)).map((g) => ({ id: `group ${g.id}`, label: g.name, group: g.where, run: () => void putIn(g, people) })),
       placeholder: t('Add to group…'),
       typed: (name: string) =>
-        known.some((g) => g.name.toLowerCase() === name.toLowerCase()) ? null : { id: 'group-new', ...named('New group {name}', { name }), group: t('Groups'), run: () => choosePlace((place) => void makeGroup(place, name, people)) },
+        taken(name, known) ? null : { id: 'group-new', ...named('New group {name}', { name }), group: t('Groups'), run: () => choosePlace((place) => void makeGroup(place, name, people)) },
     })
   }
 
@@ -125,7 +127,7 @@ export function useGroups({
       commands: [],
       placeholder: t('New name for {group}…', { group: group.name }),
       typed: (name: string) =>
-        name.trim() && name.trim() !== group.name
+        name.trim() && name.trim() !== group.name && !taken(name, groups ?? [], group)
           ? {
               id: 'group-rename',
               ...named('Rename to {name}', { name: name.trim() }),

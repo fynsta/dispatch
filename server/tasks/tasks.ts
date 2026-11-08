@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { isDay, repeatOf } from '../calendar/ical.ts'
 import * as log from '../log.ts'
+import { sameName } from '../text/fold.ts'
 import { computer } from '../text/system.ts'
 import { t } from '../text/words.ts'
 import { LOCAL, data, deleteRow, dropList, inTransaction, listRow, row, type FileRow, type ListRow, type PositionRow, type TaskRow } from './db.ts'
@@ -41,7 +42,7 @@ export type Fields = Omit<TaskFields, 'list'>
 
 /** Creates a local list; returns it. */
 export function makeList(given: ListFields = {}) {
-  const name = nameOf(given.name)
+  const name = unused(nameOf(given.name))
   const id = `local:${randomUUID()}`
   data().prepare('INSERT INTO lists (id, source, name, color, writable) VALUES (?, ?, ?, ?, 1)').run(id, LOCAL, name, colorOf(given.color))
   log.info('tasks: list made')
@@ -54,7 +55,7 @@ export function changeList(id: string, given: ListFields) {
   if (!list) throw new Error(t('That list no longer exists.'))
   if (typeof given.hidden === 'boolean') data().prepare('UPDATE lists SET hidden = ? WHERE id = ?').run(given.hidden ? 1 : 0, id)
   if (('name' in given || 'color' in given) && list.source !== LOCAL) throw new Error(t('{list} is named where it is kept.', { list: list.name }))
-  if ('name' in given) data().prepare('UPDATE lists SET name = ? WHERE id = ?').run(nameOf(given.name), id)
+  if ('name' in given) data().prepare('UPDATE lists SET name = ? WHERE id = ?').run(unused(nameOf(given.name), id), id)
   if ('color' in given) data().prepare('UPDATE lists SET color = ? WHERE id = ?').run(colorOf(given.color), id)
   return lists().find((l) => l.id === id) ?? null
 }
@@ -75,6 +76,13 @@ function nameOf(name: unknown) {
   const named = typeof name === 'string' ? name.trim() : ''
   if (!named) throw new Error(t('Give the list a name.'))
   return named.slice(0, 200)
+}
+
+/** `name`, unless another list on this Mac than `list` has it already. */
+function unused(name: string, list?: string) {
+  const other = (data().prepare('SELECT id, name FROM lists WHERE source = ?').all(LOCAL) as Pick<ListRow, 'id' | 'name'>[]).find((l) => l.id !== list && sameName(l.name, name))
+  if (other) throw new Error(t('There is already a list named {name}.', { name: other.name }))
+  return name
 }
 
 /** A list color as lowercase #rrggbb, or null for the account's or accent color. */

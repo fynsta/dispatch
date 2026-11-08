@@ -156,6 +156,13 @@ describe('more lists on this Mac', () => {
     expect(() => tasks.deleteList('local')).toThrow(`The last list on ${here} can’t be deleted.`)
   })
 
+  it('refuses a name another list on this Mac has, made or renamed to, whatever its case', () => {
+    const work = tasks.makeList({ name: 'Work' })
+    expect(() => tasks.makeList({ name: 'work ' })).toThrow('There is already a list named Work.')
+    expect(() => tasks.changeList(work.id, { name: 'On this Mac' })).toThrow('There is already a list named On this Mac.')
+    expect(tasks.changeList(work.id, { name: 'WORK' })).toMatchObject({ name: 'WORK' })
+  })
+
   it('keeps the first deleted once another is there, when Dispatch opens again', () => {
     const errands = tasks.makeList({ name: 'Errands' })
     tasks.deleteList('local')

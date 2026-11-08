@@ -47,6 +47,9 @@ export function variants(query: string): string[] {
   return alike === folded ? [folded] : [folded, alike]
 }
 
+/** Whether two names given to something, such as a list or a group, are the same name: a second would be taken for the first. */
+export const sameName = (a: string, b: string) => fold(a.trim()) === fold(b.trim())
+
 /** Whether the folded `text` contains the folded `query`, treating ä/ae, ö/oe and ü/ue as equal. */
 export function has(text: string | null | undefined, query: string): boolean {
   const haystack = fold(text)

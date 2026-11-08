@@ -845,6 +845,30 @@ describe('a group shown alone', () => {
     await waitFor(() => expect(document.querySelector('.section-head-heading')?.textContent).toBe('People 3 people'))
   }, 20000)
 
+  it('renames it to no name another group has, as a new group can’t take one, but to its own in another case', async () => {
+    const work = { ...account('a1', 'me@work.example'), kind: 'google' as const }
+    const club: ContactGroup = { ...board, id: 'contactGroups/club', name: 'Book club', members: [] }
+    const server = await start({}, [work], (s) => {
+      s.on('GET groups', () => [board, club])
+      s.on('PATCH groups', () => ({ changed: true }))
+    })
+    await openContacts()
+    fireEvent.click(within(screen.getByRole('navigation', { name: 'People' })).getByRole('button', { name: /^Board/ }))
+    await waitFor(() => expect(document.querySelector('.section-head-heading')?.textContent).toBe('Board 2 people'))
+    press('r')
+    const field = await screen.findByPlaceholderText('New name for Board…')
+    await userEvent.type(field, 'book CLUB')
+    expect(document.querySelector('.palette')?.textContent).not.toMatch(/Rename to/)
+    await userEvent.clear(field)
+    await userEvent.type(field, 'BOARD{Enter}')
+    await waitFor(() => expect(server.requests('PATCH groups')[0]?.body).toEqual({ place: { account: 'a1' }, id: 'contactGroups/board', name: 'BOARD' }))
+
+    press('k', { metaKey: true })
+    await userEvent.type(screen.getByPlaceholderText('Type a command or folder…'), 'new group{Enter}')
+    await userEvent.type(await screen.findByPlaceholderText('Name of the new group…'), 'Book Club')
+    expect(document.querySelector('.palette')?.textContent).not.toMatch(/New group/)
+  })
+
   it('opens its menu at the pointer from a right-click in the sidebar, without its keys where it isn’t shown', async () => {
     const work = { ...account('a1', 'me@work.example'), kind: 'google' as const }
     await start({}, [work], (s) => s.on('GET groups', () => [board]))

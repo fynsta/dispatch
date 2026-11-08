@@ -689,6 +689,7 @@ export const GERMAN = {
   '{list} is named where it is kept.': '{list} wird dort benannt, wo sie geführt wird.',
   '{list} is deleted where it is kept.': '{list} wird dort gelöscht, wo sie geführt wird.',
   'Give the list a name.': 'Gib der Liste einen Namen.',
+  'There is already a list named {name}.': 'Es gibt schon eine Liste namens {name}.',
   'That is not a color.': 'Das ist keine Farbe.',
   'There is nothing to put in order.': 'Es gibt nichts zu ordnen.',
   'That task is no longer there.': 'Diese Aufgabe ist nicht mehr da.',
