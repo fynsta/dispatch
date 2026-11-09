@@ -10,7 +10,7 @@ import { bookingDefaults, bookingSettings, mainCalendar } from '../calendar/book
 import * as calendars from '../calendar/calendars.ts'
 import * as link from '../link.ts'
 import * as log from '../log.ts'
-import { forgetAccount } from '../accounts/removing.ts'
+import { forgetAccount } from '../removing.ts'
 import { signedInAgain } from '../forget.ts'
 import * as schedule from '../mail/schedule.ts'
 import { invitationOf } from '../mail/invitations.ts'

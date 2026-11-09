@@ -93,8 +93,9 @@ Server and UI have a folder per area, under `server/` and `ui/src/`:
   `usePreSendQuestions` (what is asked before sending), `useMessageSecurity` (signing, encrypting, a password),
   `useDictatedText`, `useWriteWithAi`, `snippets.ts`, `useFind`, `useGroupExposure` (Move to Bcc), `useClosedLinks`
   (linked documents recipients can't open) and `senders.ts` (the From select).
-- `accounts/` (server): accounts, signing in to Google and Microsoft, their APIs, send-as addresses; `allowed.ts` shows
-  what an account allows besides mail (its calendars, tasks, contacts), `removing.ts` removes one. `apis.ts` is every
+- `accounts/` (server): accounts, signing in to Google and Microsoft, their APIs, send-as addresses. What reaches from an
+  account into calendars, tasks and contacts is at the top of `server/`, not here: `allowed.ts` shows what an account
+  allows besides mail, `removing.ts` removes one. `apis.ts` is every
   request to Google's and Graph's APIs (`askGoogle`, `askGraph`, their pagers), which calendars, tasks and contacts ask through.
 - `calendar/`: calendars, iCalendar, invitations, availability and booking (`bookingSettings.ts` keeps Settings →
   Booking, with its defaults and each account's main calendar); `freebusy.ts` when an event's guests are

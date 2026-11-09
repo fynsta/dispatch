@@ -1,5 +1,5 @@
 import { getAccount, listAccounts } from './accounts/accounts.ts'
-import { onShown, showWhatIsAllowed } from './accounts/allowed.ts'
+import { onShown, showWhatIsAllowed } from './allowed.ts'
 import { startArrivals } from './arrivals.ts'
 import { BIRTHDAYS } from './calendar/birthdays.ts'
 import { startBooking } from './calendar/bookingapp.ts'

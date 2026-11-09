@@ -1,5 +1,5 @@
 import { getAccount, listAccounts, saveAccount } from '../accounts/accounts.ts'
-import { showTasks } from '../accounts/allowed.ts'
+import { showTasks } from '../allowed.ts'
 import { tasksOn, updateSettings } from '../settings.ts'
 import * as cached from '../mail/cacheReading.ts'
 import * as log from '../log.ts'
