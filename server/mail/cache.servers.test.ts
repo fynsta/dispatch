@@ -388,6 +388,7 @@ describe('the copy of mail against Dovecot', () => {
     expect(kept(renamed.path)).toEqual([])
     expect(kept(inside)).toEqual([])
     expect(cached.folder(account.id, inside)).toBeNull()
+    await outbox.ready(account.id)
     expect((await mailFolders.folders(account)).map((f) => f.path)).not.toContain(renamed.path)
   })
 
