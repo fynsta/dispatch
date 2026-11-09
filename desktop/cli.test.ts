@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -35,10 +35,25 @@ describe.runIf(unix)('the installed command', () => {
     expect(run(file, ['unread', '--json'], '/usr/bin:/bin')).toBe('it’s the app --cli unread --json\n')
   })
 
+  it('runs the app where the script is not beside it, as in the Mac’s build', () => {
+    const file = join(dir, 'dispatch')
+    writeFileSync(file, shim({ script: join(dir, 'app.asar.unpacked', 'server', 'cli.ts'), app: ['/bin/echo', 'it’s the app'] }, 'darwin'))
+    expect(run(file, ['--help'])).toBe('it’s the app --cli --help\n')
+  })
+
   it('runs an AppImage itself, which keeps no script to run', () => {
     const text = shim({ script: null, app: ['/home/me/Dispatch.AppImage'] }, 'linux')
     expect(text).not.toContain('node')
     expect(text).toContain(`exec '/home/me/Dispatch.AppImage' --cli "$@"`)
+  })
+})
+
+describe('what the installers unpack beside the asar', () => {
+  it('is all server/cli.ts needs for Node to run it there', () => {
+    const root = dirname(dirname(script))
+    const unpacked: string[] = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).build.asarUnpack
+    for (const file of unpacked) cpSync(join(root, file), join(dir, file))
+    expect(execFileSync(process.execPath, [join(dir, 'server', 'cli.ts'), '--help'], { encoding: 'utf8' })).toMatch(/^Usage: dispatch/)
   })
 })
 

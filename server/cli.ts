@@ -5,8 +5,8 @@
 // The server's address comes from cli.json in the app data folder, which the app writes while running
 // (desktop/connections.ts), or from DISPATCH_URL and DISPATCH_TOKEN, which also reach a standalone Dispatch server
 // (standalone.ts). DISPATCH_DATA overrides the data folder. Without Node, the app runs it: `Dispatch --cli …`
-// (main.ts, desktop/cli.ts). It imports only shortcuts.ts, which has no imports of its own, because both run outside the
-// app's asar (package.json's asarUnpack).
+// (main.ts, desktop/cli.ts). What it imports, and what those import, runs outside the app's asar, so
+// each is listed in package.json's asarUnpack (desktop/cli.test.ts runs it from those files alone).
 // Exit codes: 0 done, 1 server refused or nothing found, 2 misused, 3 Dispatch not reachable.
 import { randomUUID } from 'node:crypto'
 import { readFileSync, realpathSync } from 'node:fs'

@@ -29,7 +29,7 @@ export function shim({ script, app }: Runs, system: NodeJS.Platform) {
   return [
     '#!/bin/sh',
     `# ${MARK}, from Help → Install Command Line Tool.`,
-    ...(script ? [`if node -e '${typescript}' 2>/dev/null; then exec node ${quoted(script)} "$@"; fi`] : []),
+    ...(script ? [`if [ -f ${quoted(script)} ] && node -e '${typescript}' 2>/dev/null; then exec node ${quoted(script)} "$@"; fi`] : []),
     `exec ${app.map(quoted).join(' ')} --cli "$@"`,
     '',
   ].join('\n')
