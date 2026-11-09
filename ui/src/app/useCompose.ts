@@ -141,14 +141,9 @@ export function useCompose({
       if (kind === 'list' && !message.list && !group) return notify(t('This conversation didn’t come through a mailing list or a group.'))
       if (kind === 'list' && message.list && !message.list.post) return notify(t('{list} takes no replies: only its owners write to it.', { list: message.list.name }))
       // Reply all omits known members of a group address it goes to, since the group reaches them.
-      const members = new Set<string>()
-      if (kind === 'all') {
-        const going = [...message.to, ...message.cc].filter((p) => p.address && groups.has(p.address.toLowerCase()))
-        for (const g of going) {
-          const found = await call('GET /api/group-members', { address: g.address! }).catch(() => ({ members: null }))
-          for (const m of found.members ?? []) members.add(m.address.toLowerCase())
-        }
-      }
+      const going = kind === 'all' ? [...message.to, ...message.cc].filter((p) => p.address && groups.has(p.address.toLowerCase())) : []
+      const found = await Promise.all(going.map((g) => call('GET /api/group-members', { address: g.address! }).catch(() => ({ members: null }))))
+      const members = new Set(found.flatMap((f) => (f.members ?? []).map((m) => m.address.toLowerCase())))
       // Sent from the address the message was sent to, with that address's signature.
       const draft = withQuoteImages(
         replyAs(kind, message, account, identities[account.id] ?? [], settings.signatures ?? {}, to?.part, {
