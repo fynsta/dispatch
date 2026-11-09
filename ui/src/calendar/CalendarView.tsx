@@ -27,12 +27,20 @@ const OPENS_AT = 8
 
 const MODES: Record<Mode, string> = { day: phrase('Day'), week: phrase('Week'), month: phrase('Month'), agenda: phrase('Agenda') }
 
-/** Loads the occurrences of the visible calendars in a span, reloading when `version` changes. */
+/** Loads the occurrences of the visible calendars in a span, reloading when `version` changes. A span loaded before
+ * shows what it held then until it has loaded again. */
 export function useOccurrences(from: Date, to: Date, version: number, renamed?: Record<string, string>, declinedHidden = false) {
-  const [found, setFound] = useState<Occurrence[] | null>(null)
+  const spans = useRef(new Map<string, Occurrence[]>())
+  const [last, setLast] = useState<Occurrence[] | null>(null)
   const [error, setError] = useState<string | null>(null)
   const span = `${from.toISOString()} ${to.toISOString()}`
-  useCalled('GET /api/occurrences', [{ from: from.toISOString(), to: to.toISOString() }], [span, version], (list) => (setFound(list), setError(null)), { failed: (e) => setError(e.message) })
+  const loaded = (list: Occurrence[]) => {
+    spans.current.set(span, list)
+    setLast(list)
+    setError(null)
+  }
+  useCalled('GET /api/occurrences', [{ from: from.toISOString(), to: to.toISOString() }], [span, version], loaded, { failed: (e) => setError(e.message) })
+  const found = spans.current.get(span) ?? last
   // Until the reload finishes, list events under the IDs the server has since assigned.
   const occurrences = useMemo(
     () => (found ? withStayTimes(found.filter((o) => !(declinedHidden && o.answer === 'declined')).map((o) => (renamed?.[o.id] ? { ...o, id: renamed[o.id] } : o))) : null),

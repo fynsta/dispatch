@@ -261,6 +261,19 @@ describe('the calendar', () => {
     expect(server.requests('GET occurrences')).toHaveLength(2)
   })
 
+  it('shows a week seen before with its events at once while they load again', async () => {
+    const server = await start()
+    go('c')
+    await waitFor(() => expect(document.querySelectorAll('.week .event').length).toBeGreaterThan(0))
+    const events = document.querySelectorAll('.week .event').length
+    press('ArrowRight')
+    await waitFor(() => expect(server.requests('GET occurrences')).toHaveLength(2))
+    server.on('GET occurrences', () => new Promise(() => {}))
+    press('ArrowLeft')
+    await waitFor(() => expect(server.requests('GET occurrences')).toHaveLength(3))
+    expect(document.querySelectorAll('.week .event')).toHaveLength(events)
+  })
+
   it('moves a period with ← and →, and back to today with T', async () => {
     const server = await start()
     go('c')
