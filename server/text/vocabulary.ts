@@ -21,7 +21,7 @@ export const VOCABULARY: Record<string, Record<string, RegExp>> = {
       /^(?:(?:confirmation(?: number| no\.?| code)?|booking (?:number|reference|code|no\.?)|reservation number|reference number|order (?:number|no\.?))\b\s*#?|order\s*#)\s*:?\s*/iu,
     // Labels for a flight's booking code (PNR), in addition to the `reference` words.
     airlineReference: /^(?:airline (?:reference|confirmation|booking reference)|record locator|reservation code|booking ref\.?)(?!\p{L})\s*:?\s*/iu,
-    bookedAt: /\b(?:confirmed|booking|reservation|stay) at (.+?)[.!]?$/iu,
+    bookedAt: /\b(?:confirmed|booking|reservation|stay) at (.+?)(?: (?:is|has been) confirmed)?[.!]?$/iu,
     cancelledFor: /\b(?:booking|reservation|stay) cancell?ed (?:for|at) (.+?)[.!]?$/iu,
     confirmed: /\bconfirmed: (.+?)[.!]?$/iu,
     hostel: /\bconfirmed booking from \S+ [-–] (.+?)(?:, [^,]+)?$/iu,

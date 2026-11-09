@@ -105,6 +105,13 @@ describe('hotelsOf, from text', () => {
         date: sent,
       }),
     ).toMatchObject([{ name: 'Hotel Linde', checkIn: '2026-11-20', checkOut: '2026-11-22' }])
+    expect(
+      hotelsOf({
+        subject: '[Booking confirmation] Your booking at Hotel Linde (Old Town) has been confirmed-NoReply',
+        text: 'Check-in: 20 November 2026\nCheck-out: 22 November 2026',
+        date: sent,
+      }),
+    ).toMatchObject([{ name: 'Hotel Linde (Old Town)' }])
   })
 
   it('uses the hotel’s structured name and time attributes without a translated confirmation sentence', () => {
