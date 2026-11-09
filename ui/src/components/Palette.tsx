@@ -1,5 +1,5 @@
 import { Check, Minus, Search } from 'lucide-react'
-import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
+import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { commandRan } from '../focusBack'
 import { english, t, tx } from '../i18n'
 import { composingKey, shown } from '../keys'
@@ -75,7 +75,10 @@ export function Palette({
   const pickedFor = (q: string) =>
     q && (learned.findLast(([p, typed]) => p === palette && typed === q) ?? (q.length >= 3 ? learned.findLast(([p, typed]) => p === palette && typed.startsWith(q)) : undefined))?.[2]
   const picked = pickedFor(query)
-  const found = rank(commands, text, (c) => ({ name: c.label, group: c.group, also: c.also })).toSorted((a, b) => Number(b.item.id === picked) - Number(a.item.id === picked))
+  const found = useMemo(
+    () => rank(commands, text, (c) => ({ name: c.label, group: c.group, also: c.also })).toSorted((a, b) => Number(b.item.id === picked) - Number(a.item.id === picked)),
+    [commands, text, picked],
+  )
   const matches = [...found.map((f) => f.item), ...(own ? [own] : [])]
   // Clamped so the selection stays in range as the list shrinks.
   const index = Math.min(chosen, Math.max(0, matches.length - 1))
