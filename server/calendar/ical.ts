@@ -6,7 +6,7 @@
 import { createHash } from 'node:crypto'
 import { windowsZones } from './data/windows-zones.js'
 import { ruleOfParts, ruleParts } from './rrule.ts'
-import { components, escapeText, unescape, type Component, type Line } from '../text/contentlines.ts'
+import { components, unescape, type Component, type Line } from '../text/contentlines.ts'
 import type { EventFile } from '../api/calendar.js'
 
 const DAYS = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA']
