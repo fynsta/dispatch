@@ -3,6 +3,7 @@ import { useEffect, useState, type KeyboardEvent } from 'react'
 import { attachmentUrl } from '../api'
 import { Dialog } from '../components/Dialog'
 import { FileName } from '../components/FileCard'
+import { VideoPlayer } from '../components/VideoPlayer'
 import { lookOf } from '../../../server/mail/filekinds.ts'
 import { t } from '../i18n'
 import { titled } from '../keys'
@@ -71,7 +72,7 @@ export function FileViewer({ summary, files, at, onClose }: { summary: Summary; 
         {look === 'pdf' && <iframe src={`${url}&view=1`} title={file.filename} />}
         {look === 'text' && <Text url={url} />}
         {look === 'audio' && <audio src={url} controls />}
-        {look === 'video' && <video src={url} controls />}
+        {look === 'video' && <VideoPlayer src={url} />}
       </div>
     </Dialog>
   )

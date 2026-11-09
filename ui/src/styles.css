@@ -10,6 +10,7 @@
 @import './styles/empty.css';
 @import './styles/reader.css';
 @import './styles/files.css';
+@import './styles/video-player.css';
 @import './styles/forwarded.css';
 @import './styles/avatar.css';
 @import './styles/recipients.css';

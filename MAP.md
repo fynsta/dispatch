@@ -152,7 +152,8 @@ Server and UI have a folder per area, under `server/` and `ui/src/`:
   tours, tooltips, date and time pickers, avatars, the cards (`Note.tsx`) and one-line strips (`Strip.tsx`) above a
   message, `FileCard.tsx` a file as a card, of the kind `server/mail/filekinds.ts` reads from its name (which also says
   what the app may draw a first page of, and which files the window shows itself) (a message's row of them above
-  its text is `mail/MessageFiles.tsx`, and a file shown in the window `mail/FileViewer.tsx`), and the switches and choices settings are made of (`Controls.tsx`).
+  its text is `mail/MessageFiles.tsx`, and a file shown in the window `mail/FileViewer.tsx`), `VideoPlayer.tsx` the
+  video player of both the file viewer and mail frames (`playersIn`), and the switches and choices settings are made of (`Controls.tsx`).
   At the top of `ui/src/`: `useCalled.ts` calls a route from an effect, dropping answers that come too late;
   `listKeys.ts` moves ↑ and ↓ through a list; `order.ts` keeps the order things are dragged into; `stored.ts` keeps a window's conveniences in the browser.
 

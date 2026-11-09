@@ -65,6 +65,7 @@ import Shortcuts from './de/Shortcuts'
 import Sidebar from './de/Sidebar'
 import Source from './de/Source'
 import FileViewer from './de/FileViewer'
+import VideoPlayer from './de/VideoPlayer'
 import Splits from './de/Splits'
 import Subscribe from './de/Subscribe'
 import Toolbar from './de/Toolbar'
@@ -157,6 +158,7 @@ export const TABLES: Record<string, Record<string, string>> = {
   Sidebar: Sidebar,
   Source: Source,
   FileViewer: FileViewer,
+  VideoPlayer: VideoPlayer,
   Splits: Splits,
   Subscribe: Subscribe,
   Toolbar: Toolbar,

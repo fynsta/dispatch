@@ -293,6 +293,17 @@
   overflow: hidden;
 }
 
+.file-viewer-body .video-player {
+  width: 100%;
+  height: 100%;
+  background: #000;
+}
+
+.file-viewer-body .video-player > video {
+  width: 100%;
+  height: 100%;
+}
+
 .file-viewer-body img,
 .file-viewer-body video {
   max-width: 100%;

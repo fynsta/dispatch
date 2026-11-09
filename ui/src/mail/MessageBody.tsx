@@ -27,6 +27,8 @@ import { senderDomain, linkCommands, type Images } from './reading'
 import { shownHost } from '../../../server/net/hosts.ts'
 import { MessageFiles } from './MessageFiles'
 import { Strip } from '../components/Strip'
+import { playersIn } from '../components/VideoPlayer'
+import videoPlayerStyle from '../styles/video-player.css?raw'
 import { standingWarnings } from '../../../server/trust/warnings.ts'
 import type { Message, Person, Summary } from '../../../server/api/mail.js'
 import type { Security } from '../../../server/api/trust.js'
@@ -567,6 +569,7 @@ export const frameStyle = (dark: boolean, size: number) => {
   ::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: transparent; }
   ::-webkit-scrollbar-thumb { min-width: 32px; border: 3px solid transparent; border-radius: 999px; background: color-mix(in srgb, ${ink} 24%, transparent); background-clip: padding-box; }
   ::-webkit-scrollbar-thumb:hover, ::-webkit-scrollbar-thumb:active { border-width: 2px; background-color: color-mix(in srgb, ${ink} 45%, transparent); }
+  ${videoPlayerStyle}
 </style>`
 }
 
@@ -659,7 +662,7 @@ export function MailFrame({
     backArrows(doc)
     linkText(doc)
     opensOutside(doc)
-    autoplays(doc)
+    playersIn(doc)
     // Re-measure whenever the mail changes size: an image or font arrives, or the frame narrows and text wraps.
     const view = doc.defaultView as (Window & typeof globalThis) | null
     if (view?.ResizeObserver) new view.ResizeObserver(measure).observe(doc.body)
@@ -727,6 +730,7 @@ export function MailFrame({
       className="mail"
       title={t('Message')}
       sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox"
+      allow="fullscreen"
       srcDoc={srcDoc}
       style={{ height, colorScheme: dark ? 'dark' : 'light' }}
       onLoad={fit}
@@ -754,17 +758,6 @@ export function goTo(doc: Document, id: string) {
  * `_self` or a frame name would load the page inside the reader. */
 export function opensOutside(doc: Document) {
   for (const link of doc.querySelectorAll('a[href], area[href]')) if (!link.getAttribute('href')!.startsWith('#')) link.setAttribute('target', '_blank')
-}
-
-/** Plays muted autoplay videos (a blog's moving pictures) while they are in view: a sandboxed frame ignores `autoplay`. */
-export function autoplays(doc: Document) {
-  const videos = [...doc.querySelectorAll<HTMLVideoElement>('video[autoplay][muted]')]
-  const view = doc.defaultView as (Window & typeof globalThis) | null
-  if (!videos.length || !view?.IntersectionObserver || view.matchMedia('(prefers-reduced-motion: reduce)').matches) return
-  const watch = new view.IntersectionObserver((seen) => {
-    for (const { target, isIntersecting } of seen) isIntersecting ? (target as HTMLVideoElement).play().catch(() => {}) : (target as HTMLVideoElement).pause()
-  })
-  videos.forEach((video) => watch.observe(video))
 }
 
 /** Substack footnotes only link back from their numbers; adds a ↩ link at the end of each note, like Markdown footnotes have. */
