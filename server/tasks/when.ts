@@ -1,9 +1,10 @@
 // When tasks are due: reminder times, tasks due today and this morning, and the next occurrence of a repeating task.
 import { DAY, day } from '../calendar/ical.ts'
 import { parseRule, walls } from '../calendar/recur.ts'
+import { dayKey } from '../text/dates.ts'
 import { t } from '../text/words.ts'
 import { data, type TypedRow } from './db.ts'
-import { dayKey, isDueBy } from './due.ts'
+import { isDueBy } from './due.ts'
 import { all } from './reading.ts'
 import type { Task } from '../api/tasks.js'
 

@@ -88,7 +88,7 @@ export const EXCHANGE_NAMES: Record<string, string[]> = {
 }
 
 /** Gmail's maximum label length in characters, counting parent labels. */
-export const GMAIL_LONGEST = 225
+const GMAIL_LONGEST = 225
 /** Gmail's maximum label length in UTF-8 bytes, which a name with umlauts or emoji reaches first. */
 const GMAIL_BYTES = 255
 

@@ -9,6 +9,7 @@ import { randomUUID } from 'node:crypto'
 import { addressesOf } from '../mail/identities.ts'
 import * as log from '../log.ts'
 import { hookable, queue, REFUSED, SAID, standIn, standsIn, waitingTable, type Ran } from '../queue.ts'
+import { hereZone } from '../text/dates.ts'
 import { t } from '../text/words.ts'
 import { calendarRow, current, data, fetchWhole, fromId, idOf, inTransaction, keepReminders, list, ownReminders, putInCopy, rename, UNFOLDED } from './copy.ts'
 import { keptBy } from './reminders.ts'
@@ -83,7 +84,7 @@ export const writable = () => list().filter((c) => c.writable && c.source !== SU
 function ruled(draft: Draft, event: { allDay?: boolean; timeZone?: string | null }): Draft {
   if (!draft.repeat) return draft
   const allDay = draft.allDay ?? event.allDay
-  const zone = draft.timeZone ?? event.timeZone ?? (allDay ? undefined : Intl.DateTimeFormat().resolvedOptions().timeZone)
+  const zone = draft.timeZone ?? event.timeZone ?? (allDay ? undefined : hereZone())
   return { ...draft, ...(zone && !allDay && draft.start && { timeZone: zone }), repeat: untilFor(draft.repeat, { allDay, zone }) }
 }
 

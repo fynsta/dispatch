@@ -20,7 +20,7 @@ export type Mail = { method: string; ics: string; to: Person[]; summary: string;
 
 export const meOf = (account: CalendarAccount) => ({ name: account.name ?? '', address: account.email })
 
-export const absoluteHref = (calendar: Calendar, href: string) => new URL(href, calendar.remote).href
+const absoluteHref = (calendar: Calendar, href: string) => new URL(href, calendar.remote).href
 
 /*
  * Each writer returns what the queue (writing.ts) continues with: the mail for guests, the created event `{ uid, href }`,
@@ -101,7 +101,7 @@ export async function davRespond(account: CalendarAccount, calendar: Calendar, r
 }
 
 /** The invitation (or CANCEL) mail for `guests` of an event the user organizes; empty when the server schedules itself. */
-export async function invitations(account: CalendarAccount, calendar: Calendar, ics: string, uid: string, { guests, method = 'REQUEST', key = null }: { guests: Person[]; method?: string; key?: string | null }): Promise<Mail[]> {
+async function invitations(account: CalendarAccount, calendar: Calendar, ics: string, uid: string, { guests, method = 'REQUEST', key = null }: { guests: Person[]; method?: string; key?: string | null }): Promise<Mail[]> {
   if (!guests.length || (await caldav.schedules(account, calendar.remote))) return []
   const read = (calendarOf(ics) as NonNullable<ReturnType<typeof calendarOf>>)
   const summary = text(read.events.find((e) => text(e, 'UID') === uid) ?? read.events[0], 'SUMMARY')

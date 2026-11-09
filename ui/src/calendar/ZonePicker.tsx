@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react'
 import { t } from '../i18n'
 import { computer } from '../platform'
-import { hereZone, zoneName } from './calendar'
+import { zoneName } from './calendar'
+import { hereZone } from '../../../server/text/dates.ts'
 
 let zones: string[] | null = null
 const allZones = () => (zones ??= (Intl as unknown as { supportedValuesOf?: (key: string) => string[] }).supportedValuesOf?.('timeZone') ?? [hereZone()])

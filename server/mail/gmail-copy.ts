@@ -32,7 +32,7 @@ const ROLES = ['inbox', 'all', 'trash', 'spam', 'drafts', 'sent', 'starred', 'sn
 const standIn = () => -randomInt(1, 2 ** 31)
 
 /** The account's special Gmail folders by role (inbox defaults to 'INBOX'). */
-export async function rolesOf(account: Account): Promise<Roles> {
+async function rolesOf(account: Account): Promise<Roles> {
   const paths: (string | null | undefined)[] = await Promise.all(ROLES.map((role) => folders.folderFor(account, role)))
   const roles = Object.fromEntries(ROLES.map((role, i) => [role, paths[i] ?? null]))
   roles.inbox ??= 'INBOX'
@@ -43,7 +43,7 @@ export async function rolesOf(account: Account): Promise<Roles> {
 const roleIn: (roles: Roles, path: string) => string | null = (roles, path): string | null => Object.keys(roles).find((role) => role !== 'snoozed' && roles[role] === path) ?? null
 
 /** The state of each message with these Gmail IDs, reconstructed from cached copies; messages with no cached copy are omitted. */
-export function statesOf(account: Account, roles: Roles, emailIds: string[]) {
+function statesOf(account: Account, roles: Roles, emailIds: string[]) {
   const states: Map<string, State> = new Map()
   for (const row of cacheGmail.gmailCopies(account.id, emailIds)) {
     const state = states.get(row.emailId) ?? { emailId: row.emailId, inbox: false, trash: false, spam: false, draft: false, sent: false, gone: false, labels: [], flags: {}, at: {} }
@@ -116,7 +116,7 @@ function foldersOf(state: State, roles: Roles): string[] {
  * with the labels (minus the folder's own) and flags. A new copy gets the UID from `state.at` for that folder, or a
  * placeholder.
  */
-export function reconcile(account: Account, roles: Roles, state: State) {
+function reconcile(account: Account, roles: Roles, state: State) {
   const copies = cacheGmail.gmailCopies(account.id, [state.emailId])
   if (!copies.length) return
   const wanted = new Set(foldersOf(state, roles).filter((path) => cached.folder(account.id, path)))

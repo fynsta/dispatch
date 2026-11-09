@@ -4,13 +4,13 @@ import { folderName, mayIn } from '../mail/folders'
 import { t, tn } from '../i18n'
 import { named, type Command } from '../components/Palette'
 import { isFeed, threadFacts } from '../mail/threadFacts'
-import type { Thread } from '../mail/threads'
-import { describe, snoozeChoices } from '../times'
+import { conversationOf, many, newestFirst, type Thread } from '../mail/threads'
+import { describe, snoozeChoices, timeInSentence } from '../times'
 import { useData } from './data'
 import { useList } from './listing'
 import { useScreen } from './screen'
 import { useView } from './view'
-import { conversationOf, many, newestFirst, timeOf, type Undo } from './shared'
+import type { Undo } from './shared'
 import { shownHost } from '../../../server/net/hosts.ts'
 import { useLabels } from './useLabels'
 import { useMailDrag } from './useMailDrag'
@@ -63,7 +63,7 @@ export function useTriage({
   function moveQuestion(list: Thread[], to: Destination): [string, string] {
     const n = many(list)
     const count = list.length
-    if (typeof to === 'object' && 'until' in to) return [tn(count, 'Snooze {n} conversation until {time}?', 'Snooze {n} conversations until {time}?', { n, time: timeOf(to.until) }), t('Snooze')]
+    if (typeof to === 'object' && 'until' in to) return [tn(count, 'Snooze {n} conversation until {time}?', 'Snooze {n} conversations until {time}?', { n, time: timeInSentence(to.until) }), t('Snooze')]
     if (typeof to === 'object' && 'mute' in to) return [tn(count, 'Mute {n} conversation?', 'Mute {n} conversations?', { n }), t('Mute')]
     if (typeof to === 'object') {
       const folder = folderOf({ accountId: list[0].accountId, folder: to.path })
@@ -379,8 +379,8 @@ export function useTriage({
     const pick = (at: Date) => {
       // If others read it too, it stays put for them and only leaves this user's list until then.
       const done = snoozesHere(list)
-        ? tn(list.length, 'Snoozed for you until {time}', '{n} snoozed for you until {time}', { time: timeOf(at) })
-        : tn(list.length, 'Snoozed until {time}', '{n} snoozed until {time}', { time: timeOf(at) })
+        ? tn(list.length, 'Snoozed for you until {time}', '{n} snoozed for you until {time}', { time: timeInSentence(at) })
+        : tn(list.length, 'Snoozed until {time}', '{n} snoozed until {time}', { time: timeInSentence(at) })
       if (viewRole !== 'snoozed') return move(list, { until: at }, done)
       if (asksFirst(list, ...moveQuestion(list, { until: at }), () => pick(at))) return
       setChecked(new Set())

@@ -85,7 +85,7 @@ const trustedBefore: Map<string, boolean> = new Map()
  * authorities or else the user's own certificates (`anchors`). On macOS this asks `security verify-cert`; elsewhere
  * `trustedByRoots`. Makes no network requests.
  */
-export async function trusts(chain: Buffer[], at: Date, anchors: Buffer[] = []): Promise<boolean> {
+async function trusts(chain: Buffer[], at: Date, anchors: Buffer[] = []): Promise<boolean> {
   if (process.platform !== 'darwin') return trustedByRoots(chain, at, anchors)
   const key = `${chain.map((c) => createHash('sha256').update(c).digest('hex')).join()} ${at.toISOString().slice(0, 10)} ${anchors.length}`
   const before = trustedBefore.get(key)

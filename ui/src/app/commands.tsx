@@ -1,6 +1,5 @@
 // ⌘K commands: everything the palette lists, depending on what is shown and what can be done to it.
 import { accountName, FEEDS } from '../api'
-import { withWords } from '../commandWords'
 import { named, type Command } from '../components/Palette'
 import { TOURS } from '../components/Tour'
 import { translatableOf } from '../ai/Translation'
@@ -9,9 +8,10 @@ import { copyCode } from '../mail/Code'
 import { folderName, hasRole, roleName } from '../mail/folders'
 import { TOGETHER } from '../mail/Sidebar'
 import { computer } from '../platform'
+import { timeInSentence } from '../times'
 import { offer, TASK_VIEWS, type ActionScope } from './actions'
+import { withWords } from './commandWords'
 import { SECTIONS } from './sections'
-import { timeOf } from './shared'
 import type { AppScope } from './scope'
 import { sectionOn } from '../../../server/sections.ts'
 import type { ListOrder, Summary } from '../../../server/api/mail.js'
@@ -287,13 +287,13 @@ function pendingCommands(scope: CommandsScope): Command[] {
       .map((s) => ({
         id: `send:${s.id}`,
         ...named('Edit {subject} to {to}', { subject: s.subject || t('(no subject)'), to: s.to.replace(/[\s,]+$/, '') }),
-        group: s.error ? t('Not sent yet: {error}', { error: s.error }) : t('Scheduled for {time}', { time: timeOf(new Date(s.at)) }),
+        group: s.error ? t('Not sent yet: {error}', { error: s.error }) : t('Scheduled for {time}', { time: timeInSentence(new Date(s.at)) }),
         run: () => editScheduled(s.id),
       })),
     ...reminders.map((r) => ({
       id: `remind:${r.id}`,
       ...named('Stop waiting for a reply to {subject}', { subject: r.subject || t('(no subject)') }),
-      group: t('Back {time} if nobody answers', { time: timeOf(new Date(r.at)) }),
+      group: t('Back {time} if nobody answers', { time: timeInSentence(new Date(r.at)) }),
       run: () => cancelReminder(r.id),
     })),
   ]

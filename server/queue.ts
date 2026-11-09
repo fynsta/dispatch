@@ -18,7 +18,7 @@ import { phrase } from './text/i18n.ts'
 /** Attempts in total before an action the server keeps failing "just now" counts as refused. */
 export const TRIES = 10
 /** Milliseconds a stopped line waits before it is retried. */
-export const RETRY = 30_000
+const RETRY = 30_000
 
 /** Why a run stopped early: the server was unreachable, or couldn't do the action just now. */
 export type Stop = { why: 'down' | 'passing'; error: Error }

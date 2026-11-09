@@ -4,6 +4,7 @@ import { betaOf, CALENDAR_SCOPE, GRAPH, SHARED_CALENDAR_SCOPE } from '../account
 import { NO_ALARM, timeLine as zonedLine } from './events.ts'
 import { addressesOf } from '../mail/identities.ts'
 import * as log from '../log.ts'
+import { hereZone } from '../text/dates.ts'
 import { htmlToText } from '../text/html.ts'
 import { attachLine, calendarOf, cn, DAY, ianaZone, instantOf, knownZone, stamp, text, wallIn, wallMs } from './ical.ts'
 import { escapeText, fold } from '../text/contentlines.ts'
@@ -378,7 +379,7 @@ const dayBefore = (date: string) => new Date(Date.parse(`${date}T00:00:00Z`) - D
 const wallOf = (at: number, zone: string) => (wallIn(at, zone) as string)
 
 /** The day (YYYY-MM-DD) an occurrence of a series would start on, from its key (see recur.ts), in the series' zone. */
-const dayOfKey = (key: string, zone: string | null | undefined) => (key.length === 10 ? key : dateOf(wallOf(Date.parse(key), knownZone(zone) ? (zone as string) : here())))
+const dayOfKey = (key: string, zone: string | null | undefined) => (key.length === 10 ? key : dateOf(wallOf(Date.parse(key), knownZone(zone) ? (zone as string) : hereZone())))
 
 /** How many occurrences a series has before occurrence `key`, counted as a numbered range counts them. */
 async function countBefore(account: CalendarAccount, series: string, startDate: string, key: string) {
@@ -398,11 +399,9 @@ function carried(master: Json): Json {
 
 // --- Writing
 
-const here = () => Intl.DateTimeFormat().resolvedOptions().timeZone
-
 /** A draft's time in Graph's form: a wall time with its zone, or local midnight for all-day events. */
 function timeOf(at: string, allDay: boolean | undefined, zone?: string | null): { dateTime: string; timeZone: string } {
-  if (allDay) return { dateTime: `${at.slice(0, 10)}T00:00:00`, timeZone: here() }
+  if (allDay) return { dateTime: `${at.slice(0, 10)}T00:00:00`, timeZone: hereZone() }
   const wall = zone && wallIn(Date.parse(at), zone)
   if (!wall) return toGraph(at)
   return { dateTime: wall.replace(/(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})/, '$1-$2-$3T$4:$5:$6'), timeZone: (zone as string) }
@@ -487,7 +486,7 @@ function seriesOf({ href, ics }: Pick<Target, 'href' | 'ics'>) {
 
 /** Creates an event from a draft; Graph invites the guests itself. */
 export async function create(account: CalendarAccount, calendar: Calendar, draft: Draft): Promise<Written> {
-  const made = await graph(account, `me/calendars/${encodeURIComponent(calendar.remote)}/events`, { method: 'POST', body: bodyOf({ ...draft, timeZone: draft.timeZone || here() }, account) })
+  const made = await graph(account, `me/calendars/${encodeURIComponent(calendar.remote)}/events`, { method: 'POST', body: bodyOf({ ...draft, timeZone: draft.timeZone || hereZone() }, account) })
   // Don't fail (and retry) after the event exists, or it would be created twice; files can still be added in Outlook.
   if (draft.files?.length) await linkFiles(account, made.id, draft.files).catch((error) => log.warn('mscal: could not link files to an event made', { error: error.message }))
   // The copy keeps a series as its occurrences, which only a fetch gives.
@@ -496,7 +495,7 @@ export async function create(account: CalendarAccount, calendar: Calendar, draft
 }
 
 /** The YYYY-MM-DD day of an instant (or of a date, unchanged) in `zone`. */
-const dayIn = (at: string, zone: string | undefined) => (at.length === 10 ? at : dateOf(wallOf(Date.parse(at), knownZone(zone) ? (zone as string) : here())))
+const dayIn = (at: string, zone: string | undefined) => (at.length === 10 ? at : dateOf(wallOf(Date.parse(at), knownZone(zone) ? (zone as string) : hereZone())))
 
 const VOID = new Set(['br', 'hr', 'img', 'meta', 'link', 'input', 'col', 'wbr', 'area', 'base', 'source'])
 
@@ -553,7 +552,7 @@ export async function update(account: CalendarAccount, calendar: Calendar, resou
   if (body.body) body.body = (await meetingNotes(account, target, body.body.content, event ? text(event, 'DESCRIPTION') : '')) ?? body.body
   // The recurrence belongs to the series, not to one occurrence; an event made to repeat starts repeating on its own day.
   if (repeats && which === 'one') delete body.recurrence
-  if (!repeats && draft.repeat && !body.start && was) body.recurrence = recurrenceOf(draft.repeat, dayIn(was.start, draft.timeZone), draft.timeZone ?? here())
+  if (!repeats && draft.repeat && !body.start && was) body.recurrence = recurrenceOf(draft.repeat, dayIn(was.start, draft.timeZone), draft.timeZone ?? hereZone())
   if (Array.isArray(draft.files)) await linkFiles(account, target, draft.files)
   if (!repeats || which === 'one') return void (await graph(account, `me/events/${encodeURIComponent(href)}`, { method: 'PATCH', body }))
   const series = seriesOf(resource)
@@ -595,7 +594,7 @@ async function following(account: CalendarAccount, calendar: Calendar, resource:
   const left = range.type === 'numbered' ? range.numberOfOccurrences - (await countBefore(account, series, range.startDate, key)) : null
   const allDay = draft.allDay ?? was.start.length === 10
   const body: Json = { ...carried(master), ...bodyOf(draft, account), isAllDay: allDay }
-  const given = knownZone(draft.timeZone) ? draft.timeZone : knownZone(zone) ? zone : here()
+  const given = knownZone(draft.timeZone) ? draft.timeZone : knownZone(zone) ? zone : hereZone()
   body.start = timeOf(draft.start ?? was.start, allDay, given)
   body.end = timeOf(draft.end ?? was.end, allDay, given)
   const startDate = body.start.dateTime.slice(0, 10)

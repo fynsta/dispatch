@@ -186,7 +186,7 @@ const SUBJECT_LINE = /^(?:subject|betreff|objet|oggetto|asunto|onderwerp|assunto
  * with a Subject line a few lines below ("Von: …", "Betreff: …", possibly quoted with ">"), and in the From header of
  * attached message/rfc822 parts.
  */
-export function forwardedSenders(parsed: ParsedMail) {
+function forwardedSenders(parsed: ParsedMail) {
   const found: { name: string; address: string; attached: boolean }[] = []
   const add = (value: string, attached: boolean) => {
     const person = addressparser(value.replace(/\[mailto:([^\]\s]+)\]/i, '<$1>'), { flatten: true })[0]
@@ -244,7 +244,7 @@ function fromUser(parsed: ParsedMail, own: string[], account?: Receiver) {
  * for that domain with no passing DKIM signature of it. Only the topmost Authentication-Results header added by the
  * account's own provider counts, since a sender can put any further ones in the message.
  */
-export function unauthenticated(parsed: ParsedMail, account: Receiver | undefined, domain: string) {
+function unauthenticated(parsed: ParsedMail, account: Receiver | undefined, domain: string) {
   const results = trustedResults(parsed.headerLines ?? [], account)
   if (!results) return null
   const of = (method: string) => results.filter((r) => r.method === method)
@@ -471,7 +471,7 @@ const displayed = (name: string, said: string) =>
  * A sentence when `domain` only looks like one of `others` or like one of the most imitated domains; else null.
  * `what` is the subject of the sentence: "This" or "The message forwarded here".
  */
-export function lookalike(domain: string, others: string[], what = 'This') {
+function lookalike(domain: string, others: string[], what = 'This') {
   domain = domainToASCII(domain.toLowerCase().replace(/\.$/, '')) || domain
   const at = siteOf(domain)
   const label = labelOf(at)

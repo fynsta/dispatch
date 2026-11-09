@@ -8,7 +8,7 @@ import { TASK_MODES, type TaskMode } from './tasks/tasks'
 import type { Account, Identity } from '../../server/api/accounts.js'
 import type { EventDraft } from '../../server/api/calendar.js'
 import type { Folder } from '../../server/api/mail.js'
-import { dayKey } from '../../server/tasks/due.ts'
+import { dayKey } from '../../server/text/dates.ts'
 import { ROLE_NAMES } from '../../server/mail/foldernames.ts'
 
 /**

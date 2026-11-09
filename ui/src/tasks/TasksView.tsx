@@ -14,7 +14,7 @@ import { listStyle, Picked, starrable, TaskPage, TaskTools, Tick } from './TaskP
 import { dueDay, dueText, groupsOf, late, listColor, listName, matches, notesLine, reordered, snoozes, stepsOf, TASK_MODES, tasksOnDay, type TaskGroup, type TaskMode } from './tasks'
 import type { Account } from '../../../server/api/accounts.js'
 import type { Task, TaskFields, TaskFile, TaskList, TaskMail } from '../../../server/api/tasks.js'
-import { dayKey } from '../../../server/tasks/due.ts'
+import { dayKey } from '../../../server/text/dates.ts'
 import { phrase } from '../../../server/text/i18n.ts'
 
 /*
@@ -61,7 +61,7 @@ export type TaskActions = {
 }
 
 /** Task context menu (right-click or `.`) wherever a task appears (Tasks, calendar, day panel, conversation strip), each item with its key. `onOpen` shows the task in Tasks from elsewhere. */
-export function TaskMenu({ task, lists, actions, x, y, onOpen, onClose }: { task: Task; lists: TaskList[]; actions: TaskActions; x: number; y: number; onOpen?: () => void; onClose: () => void }) {
+function TaskMenu({ task, lists, actions, x, y, onOpen, onClose }: { task: Task; lists: TaskList[]; actions: TaskActions; x: number; y: number; onOpen?: () => void; onClose: () => void }) {
   const key = useKey()
   const list = lists.find((l) => l.id === task.list)
   const own = !task.parent

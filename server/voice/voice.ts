@@ -7,6 +7,7 @@ import { phrases, RATE, wav } from './phrases.ts'
 import { refusal } from '../refusal.ts'
 import * as speech from './speech.ts'
 import * as whisper from './whisper.ts'
+import { thisMonth } from '../text/dates.ts'
 import { t } from '../text/words.ts'
 import type { Heard, ListenRequest, ModelStatus, VoiceChanges, VoiceEngine, VoiceLanguage, VoiceState } from '../api/voice.js'
 import type { Readable, Writable } from 'node:stream'
@@ -34,7 +35,6 @@ export type Say = (line: Heard) => void
 
 // Null-prototype object: the language comes from a request, and "constructor" must not match.
 const LOCALES: Record<string, string> = Object.assign(Object.create(null), { en: 'en-US', de: 'de-DE' })
-const month = () => new Date().toISOString().slice(0, 7)
 const config = (): VoiceConfig => settings().voice ?? {}
 
 // The helper for Apple's recognition, which streams what it hears as JSON lines rather than answering once.
@@ -138,7 +138,7 @@ export function state(): VoiceState {
     borrowed: c.provider ? speech.borrowed(c.provider) : false,
     tidy: c.tidy === 'always' ? 'always' : 'ask',
     commands: c.commands !== false,
-    usage: c.usage?.[month()] ?? 0,
+    usage: c.usage?.[thisMonth()] ?? 0,
     needs: needs(c),
     why: engineOf(c) === 'provider' ? speech.readiness(providerOf(c)) : null,
   }
@@ -345,7 +345,7 @@ export function listen({ language, names = [] }: ListenRequest, say: Say) {
     if (sent) {
       const now = config()
       const usage = now.usage ?? {}
-      updateSettings({ voice: { ...now, usage: { ...usage, [month()]: Math.round((usage[month()] ?? 0) + sent) } } })
+      updateSettings({ voice: { ...now, usage: { ...usage, [thisMonth()]: Math.round((usage[thisMonth()] ?? 0) + sent) } } })
     }
     log.info('voice: dictated', { engine, language: spoken, seconds, ms: Date.now() - started, ...(engine === 'provider' && { provider: c.provider }), reason })
     ended(reason)

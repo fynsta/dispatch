@@ -2,16 +2,13 @@ import { ShieldCheck } from 'lucide-react'
 import { useRef, useState, type FormEvent } from 'react'
 import { call } from '../api'
 import { useCalled } from '../useCalled'
-import { language, locale, t } from '../i18n'
+import { either, t } from '../i18n'
+import { longDay } from '../times'
 import { shown } from '../keys'
 import { mac } from '../platform'
 import { Switch } from '../components/Controls'
 import type { Account, Certificate, KeychainIdentity } from '../../../server/api/accounts.js'
 import { phrase } from '../../../server/text/i18n.ts'
-
-// English uses the en-GB format ("3 November 2026"); other languages use their own locale.
-const day = (iso: string) => new Date(iso).toLocaleDateString(language() === 'en' ? 'en-GB' : locale(), { day: 'numeric', month: 'long', year: 'numeric' })
-const either = (addresses: string[]) => new Intl.ListFormat(locale(), { type: 'disjunction' }).format(addresses)
 
 /**
  * Settings for the account's S/MIME certificate: shows it and whether new mail is signed, or adds one (on a Mac from
@@ -89,11 +86,11 @@ export function CertificateSettings({ account, onChanged }: { account: Account; 
                 {' '}
                 {new Date(certificate.expires) < new Date()
                   ? certificate.issuer
-                    ? t('from {issuer}, expired {date}', { issuer: certificate.issuer, date: day(certificate.expires) })
-                    : t('expired {date}', { date: day(certificate.expires) })
+                    ? t('from {issuer}, expired {date}', { issuer: certificate.issuer, date: longDay(certificate.expires) })
+                    : t('expired {date}', { date: longDay(certificate.expires) })
                   : certificate.issuer
-                    ? t('from {issuer}, until {date}', { issuer: certificate.issuer, date: day(certificate.expires) })
-                    : t('until {date}', { date: day(certificate.expires) })}
+                    ? t('from {issuer}, until {date}', { issuer: certificate.issuer, date: longDay(certificate.expires) })
+                    : t('until {date}', { date: longDay(certificate.expires) })}
               </span>
             </span>
           </p>
@@ -145,7 +142,7 @@ export function CertificateSettings({ account, onChanged }: { account: Account; 
                     <span>
                       {identity.name ?? identity.addresses[0]}
                       <span className="muted small block">
-                        {identity.addresses.join(', ')} · {identity.issuer ? t('from {issuer}, until {date}', { issuer: identity.issuer, date: day(identity.expires) }) : t('until {date}', { date: day(identity.expires) })}
+                        {identity.addresses.join(', ')} · {identity.issuer ? t('from {issuer}, until {date}', { issuer: identity.issuer, date: longDay(identity.expires) }) : t('until {date}', { date: longDay(identity.expires) })}
                       </span>
                     </span>
                     <button type="button" className="ghost" disabled={busy} onClick={() => useFromKeychain(identity.id)}>

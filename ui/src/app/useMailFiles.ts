@@ -9,13 +9,12 @@ import { useScreen } from './screen'
 import type { ReaderControl } from '../mail/Reader'
 import type { Images } from '../mail/reading'
 import type { View } from '../mail/Sidebar'
+import { isFeed } from '../mail/threadFacts'
 import type { Thread } from '../mail/threads'
 import { useData } from './data'
 import { useList } from './listing'
 import { useView } from './view'
 import type { Summary } from '../../../server/api/mail.js'
-
-const isFeed = (thread: Thread) => thread.accountId === FEEDS
 
 /** Mail as files: Quick Look, print and Save as PDF, .eml and mbox export, Save all attachments, and importing mail files into the shown folder. */
 export function useMailFiles({

@@ -39,6 +39,14 @@ export const isTime = (at: unknown): at is string => typeof at === 'string' && !
 
 export const DAY_MS = 86_400_000
 
+/** A day here, as YYYY-MM-DD, as a task due on a day and an all-day event keep it. */
+export const dayKey = (date: Date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
+
+/** The month it is, as YYYY-MM. */
+export const thisMonth = () => new Date().toISOString().slice(0, 7)
+
+export const hereZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone
+
 /** The day after a day, '2026-11-14'. */
 export const nextDay = (day: string) => new Date(Date.parse(`${day}T00:00:00Z`) + DAY_MS).toISOString().slice(0, 10)
 // How far before a mail's date what it names may fall.

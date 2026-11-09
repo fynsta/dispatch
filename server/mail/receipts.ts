@@ -13,7 +13,7 @@ import { groups, valueOf } from './bounce.ts'
  * { [Message-ID]: 'sent' | 'refused' }.
  */
 
-export const receiptsAnswered = (): { [messageId: string]: 'sent' | 'refused' } => readData('receipts.json', {})
+const receiptsAnswered = (): { [messageId: string]: 'sent' | 'refused' } => readData('receipts.json', {})
 export const saveReceipt = (messageId: string, how: 'sent' | 'refused') => writeData('receipts.json', { ...receiptsAnswered(), [messageId]: how })
 
 const REPORT = /^message\/(global-)?disposition-notification$/i

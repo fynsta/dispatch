@@ -89,6 +89,7 @@ export default {
   'Open in the browser: a feed item’s page, or the page a message points to': 'Im Browser öffnen: die Seite eines Feed-Beitrags oder die Seite, auf die eine Nachricht verweist',
   'Save this search': 'Diese Suche speichern',
   '{key} is the system’s': '{key} ist für das System reserviert',
+  '{first} then {second}': '{first}, dann {second}',
   // Tasks.
   'New task': 'Neue Aufgabe',
   'Next task': 'Nächste Aufgabe',

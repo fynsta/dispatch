@@ -209,7 +209,7 @@ export const trimMail = () => cache.dropOld(keptSince())
  * Advanced's days, else ORIGINALS_DAYS, and no further back than text and HTML are kept (they are derived from the
  * source). Null when the setting is 0 (keep none).
  */
-export function originalsSince(now = Date.now()) {
+function originalsSince(now = Date.now()) {
   const days = Number(settings().keepOriginals ?? ORIGINALS_DAYS)
   if (days === 0) return null
   const since = new Date(now - (Number.isFinite(days) && days > 0 ? days : ORIGINALS_DAYS) * 24 * 3600_000).toISOString()

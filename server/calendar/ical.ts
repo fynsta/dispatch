@@ -71,52 +71,6 @@ export function messageOfMid(url: string | null | undefined) {
   }
 }
 
-/**
- * Reads a VTODO: title and notes; `due` (a YYYY-MM-DD day or an instant); `done` time or null; `remind` instant or null;
- * `repeat` (see repeatOf); `important` (PRIORITY 1 to 4, which covers Apple's and Thunderbird's high and medium);
- * `parent` (UID of the task it is a step of); and `messageId`, the Message-ID of the mail it came from (its `mid:` URL).
- */
-export function readTodo(todo: Component, zones: Component[] = []) {
-  const due = time(first(todo, 'DUE'), zones)
-  const status = text(todo, 'STATUS').toUpperCase()
-  const completed = time(first(todo, 'COMPLETED'), zones)
-  const priority = Number(text(todo, 'PRIORITY')) || 0
-  const parent = todo.lines.find((l) => l.name === 'RELATED-TO' && (l.params.RELTYPE ?? 'PARENT').toUpperCase() === 'PARENT')
-  // The first display or audio alarm: an absolute time, or an offset from the due time.
-  let remind: string | null = null
-  for (const alarm of todo.children.filter((c) => c.name === 'VALARM' && ['DISPLAY', 'AUDIO'].includes(text(c, 'ACTION').toUpperCase()))) {
-    const trigger = first(alarm, 'TRIGGER')
-    if (trigger?.params.VALUE === 'DATE-TIME') remind = time(trigger, zones)?.at ?? null
-    else if (trigger && due) {
-      const offset = duration(trigger.value)
-      const from = due.allDay ? new Date(`${due.at}T00:00:00`).getTime() : Date.parse(due.at)
-      if (offset != null) remind = new Date(from + offset).toISOString()
-    }
-    if (remind) break
-  }
-  const attachments = todo.lines
-    .filter((l) => l.name === 'ATTACH' && (l.params.ENCODING ?? '').toUpperCase() === 'BASE64')
-    .map((l) => {
-      const name = l.params.FILENAME || l.params['X-FILENAME'] || 'file'
-      return { id: fileId(name, l.value), name, type: l.params.FMTTYPE || 'application/octet-stream', content: l.value, size: Math.floor((l.value.length * 3) / 4) }
-    })
-  const messageId = messageOfMid(text(todo, 'URL'))
-  return {
-    uid: text(todo, 'UID'),
-    title: text(todo, 'SUMMARY'),
-    notes: text(todo, 'DESCRIPTION'),
-    due: due?.at ?? null,
-    done: status === 'COMPLETED' || completed ? (completed?.at ?? time(first(todo, 'LAST-MODIFIED'), zones)?.at ?? new Date(0).toISOString()) : null,
-    cancelled: status === 'CANCELLED',
-    important: priority >= 1 && priority <= 4,
-    parent: parent ? unescape(parent.value).trim() : null,
-    created: time(first(todo, 'CREATED'), zones)?.at ?? null,
-    remind,
-    repeat: repeatOf(text(todo, 'RRULE')),
-    messageId,
-    attachments,
-  }
-}
 
 /** A stable ID for a file in a task's ATTACH line, derived from its name and content. */
 export const fileId = (name: string, base64: string) => createHash('sha1').update(`${name}\n${base64}`).digest('hex').slice(0, 16)
@@ -135,7 +89,7 @@ const nameOfLink = (url: string) => {
 export const linksFile = (l: Line) => l.name === 'ATTACH' && /^https?:\/\//i.test(l.value)
 
 /** The files an event links to as [{ name, url, type }]. */
-export const filesOf = (event: Component): EventFile[] =>
+const filesOf = (event: Component): EventFile[] =>
   event.lines
     .filter(linksFile)
     .map((l) => ({ name: l.params.FILENAME || l.params['X-FILENAME'] || nameOfLink(l.value), url: l.value, type: l.params.FMTTYPE || null }))
@@ -230,7 +184,7 @@ export function time(line: Omit<Line, 'raw'> | null | undefined, zones: Componen
 const formats: Map<string, Intl.DateTimeFormat | null> = new Map()
 
 /** The offset from UTC (ms) of a wall time `wall` (digits read as UTC) in an IANA zone; undefined for an unknown zone. */
-export function namedOffset(zone: string, wall: number) {
+function namedOffset(zone: string, wall: number) {
   if (!formats.has(zone)) {
     try {
       formats.set(zone, new Intl.DateTimeFormat('en-US', { timeZone: zone, hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', second: 'numeric' }))

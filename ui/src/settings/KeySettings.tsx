@@ -3,10 +3,9 @@ import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { has } from '../../../server/text/fold.ts'
 import { t, tx } from '../i18n'
 import { byId, clash, clashes, commanded, SHORTCUTS, type Keymap } from '../../../server/keys.ts'
-import { DEFAULT_KEYMAP, keymapOf, keyOf, refused, shown as asShown } from '../keys'
+import { DEFAULT_KEYMAP, keymapOf, keyOf, refused, shown as asShown, spokenKey } from '../keys'
 import { mac } from '../platform'
 import { Hint } from '../components/Controls'
-import { spoken } from '../components/Shortcuts'
 
 // How long a key waits for a second key to form a sequence such as G I.
 const SEQUENCE_WAIT = 1000
@@ -77,17 +76,17 @@ export function ShortcutSettings({ keys, onSave }: { keys?: Keymap; onSave: (key
     const why = refused(key)
     if (why) return setNotice(why)
     const mine = keymap[id] ?? []
-    if (mine.includes(key) && key !== replacing) return setNotice(t('{key} is already {name}’s', { key: spoken(key), name: label(id) }))
+    if (mine.includes(key) && key !== replacing) return setNotice(t('{key} is already {name}’s', { key: spokenKey(key), name: label(id) }))
     // E with E X, or E X with E: the first would run before the second key of the other came.
     const own = mine.find((k) => k !== replacing && clash(k, key))
-    if (own) return setNotice(t('{name} can’t have both {own} and {key}', { name: label(id), own: spoken(own), key: spoken(key) }))
+    if (own) return setNotice(t('{name} can’t have both {own} and {key}', { name: label(id), own: spokenKey(own), key: spokenKey(key) }))
     const next: Keymap = { ...keymap }
     const others = take(next, id, key)
     next[id] = replacing ? mine.map((k) => (k === replacing ? key : k)) : [...mine, key]
     // The replaced key goes back to the shortcut it was originally taken from.
     const back = replacing ? giveBack(next, id, [replacing]) : []
     onSave(changesOf(next))
-    setNotice([others.length ? t('{key} is {name}’s now, no longer {others}’s', { key: spoken(key), name: label(id), others: either(others) }) : '', gotBack(back)].filter(Boolean).join(' '))
+    setNotice([others.length ? t('{key} is {name}’s now, no longer {others}’s', { key: spokenKey(key), name: label(id), others: either(others) }) : '', gotBack(back)].filter(Boolean).join(' '))
   }
 
   function onRecordKey(e: KeyboardEvent) {
@@ -124,7 +123,7 @@ export function ShortcutSettings({ keys, onSave }: { keys?: Keymap; onSave: (key
   }
 
   const words = filter.trim().toLowerCase()
-  const shown = (id: string) => !words || has(label(id), words) || keymap[id].some((k) => spoken(k).toLowerCase() === words || k.toLowerCase() === words)
+  const shown = (id: string) => !words || has(label(id), words) || keymap[id].some((k) => spokenKey(k).toLowerCase() === words || k.toLowerCase() === words)
   const changed = Object.keys(changesOf(keymap)).length > 0
 
   return (
@@ -166,10 +165,10 @@ export function ShortcutSettings({ keys, onSave }: { keys?: Keymap; onSave: (key
                     <div className="key-chips">
                       {keymap[id].map((key) => (
                         <span key={key} className="key-chip">
-                          <button className="key" aria-label={t('Change {key} for {name}', { key: spoken(key), name })} onClick={() => setRecording({ id, replacing: key })} {...waiting(key)}>
+                          <button className="key" aria-label={t('Change {key} for {name}', { key: spokenKey(key), name })} onClick={() => setRecording({ id, replacing: key })} {...waiting(key)}>
                             <kbd>{here?.replacing === key ? (here.first ? `${asShown(here.first)} …` : t('Press keys')) : asShown(key)}</kbd>
                           </button>
-                          <button className="icon small" aria-label={t('Remove {key} from {name}', { key: spoken(key), name })} onClick={() => remove(id, key)}>
+                          <button className="icon small" aria-label={t('Remove {key} from {name}', { key: spokenKey(key), name })} onClick={() => remove(id, key)}>
                             <X size={12} />
                           </button>
                         </span>

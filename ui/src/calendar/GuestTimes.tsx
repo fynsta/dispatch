@@ -8,7 +8,7 @@ import { addDays, minuteOn, msOf, startOfDay } from './calendar'
 import type { Account } from '../../../server/api/accounts.js'
 import type { FreeBusy, Span } from '../../../server/api/calendar.js'
 import type { Person } from '../../../server/api/mail.js'
-import { dayKey } from '../../../server/tasks/due.ts'
+import { dayKey } from '../../../server/text/dates.ts'
 
 const HOUR = 3_600_000
 const HALF_HOUR = HOUR / 2

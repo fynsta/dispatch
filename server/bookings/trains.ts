@@ -36,7 +36,7 @@ export type Leg = { train: string | null; from: { name: string; platform?: strin
 export type DayOn = { iso: string; index: number; length: number }
 
 /** The journeys the mail books (`booked`) and cancels (`cancelled`), from its html, text and subject (see bookingsIn). */
-export const journeysIn = (mail: Mail) =>
+const journeysIn = (mail: Mail) =>
   bookingsIn<Found, Train>(mail, {
     type: 'TrainReservation',
     marked: reservation,
@@ -65,7 +65,7 @@ export function trainsIn({ html, text, subject, date }: Mail, eventsFor: EventsF
 }
 
 /** Whether an event whose title names the station `name` belongs to this journey: it goes there and starts when the train leaves. */
-export const matchesTrain = (train: Train, name: string, event: BookingEvent) => sameName(train.to.name, name) && startsAt(train.departs, event)
+const matchesTrain = (train: Train, name: string, event: BookingEvent) => sameName(train.to.name, name) && startsAt(train.departs, event)
 
 function fill(marked: Found, read: Found): Found {
   const merged = (primary: object | undefined, fallback: object | undefined) => ({ ...fallback, ...Object.fromEntries(Object.entries(primary ?? {}).filter(([, v]) => v)) })

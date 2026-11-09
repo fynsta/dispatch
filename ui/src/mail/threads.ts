@@ -1,4 +1,5 @@
-
+import { itemOf } from '../api'
+import { locale } from '../i18n'
 import type { Person, Summary } from '../../../server/api/mail.js'
 
 /** A conversation: the messages of one folder that belong together, oldest first. */
@@ -15,6 +16,22 @@ export type Thread = {
   seen: boolean
   starred: boolean
 }
+
+export const newestFirst = (a: Summary, b: Summary) => (b.woke ?? b.date).localeCompare(a.woke ?? a.date) || b.uid - a.uid
+// Date order, ignoring snooze wake times, so a message that woke from snoozing keeps its place in the conversation.
+export const oldestFirst = (a: Summary, b: Summary) => a.date.localeCompare(b.date) || a.uid - b.uid
+
+/** How many conversations there are, as a question about them says it. */
+export const many = (list: Thread[]) => list.length.toLocaleString(locale())
+
+/** Cache key for a conversation's size: its ID plus how many messages the list has. */
+export const sizeKey = (t: Thread) => `${t.id}\n${t.messages.length}`
+/** Every Message-ID a conversation's messages have or reference, used to find its other messages. */
+export const idsOf = (messages: Pick<Summary, 'messageId' | 'parents'>[]) => [...new Set(messages.flatMap((m) => [m.messageId, ...m.parents]).filter((id): id is string => Boolean(id)))]
+/** User labels on a conversation's messages, as folder paths. */
+export const labelsOn = (messages: Summary[]) => [...new Set(messages.flatMap((m) => m.labels ?? []))].sort()
+/** A conversation as the server wants it when looking for the rest: items, Message-IDs and the host's thread ID. */
+export const conversationOf = (t: Thread) => ({ items: t.messages.map(itemOf), ids: idsOf(t.messages), threadId: t.latest.threadId })
 
 /**
  * Groups messages into conversations, newest first: by the provider's thread ID (Gmail's) and by the Message-IDs named
@@ -41,7 +58,7 @@ export function threadsOf(messages: Summary[]): Thread[] {
   const groups = Map.groupBy(messages, (m) => find(m.id))
   return [...groups.values()]
     .map((group) => {
-      const list = group.toSorted((a, b) => a.date.localeCompare(b.date) || a.uid - b.uid)
+      const list = group.toSorted(oldestFirst)
       const first = list[0]
       const latest = list.at(-1)!
       // A conversation back from snooze is dated by when it woke.

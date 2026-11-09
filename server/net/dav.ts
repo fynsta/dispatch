@@ -154,7 +154,7 @@ export const xml = (body: string) => `<?xml version="1.0" encoding="utf-8"?>\n${
 export const hrefOf = (value: any): string | null => (typeof value === 'object' ? [value?.href].flat()[0] : value) ?? null
 export const absolute = (href: string, base: string | URL) => new URL(href, base).href
 /** The privilege names in a response's current-user-privilege-set. */
-export const privilegesOf = (props: Props): string[] => (props['current-user-privilege-set']?.privilege ?? []).flatMap((p: unknown) => Object.keys(Object(p)))
+const privilegesOf = (props: Props): string[] => (props['current-user-privilege-set']?.privilege ?? []).flatMap((p: unknown) => Object.keys(Object(p)))
 /** Whether a collection is writable; true when the server lists no privileges. */
 export const writable = (props: Props) => {
   const privileges = privilegesOf(props)

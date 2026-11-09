@@ -2,7 +2,7 @@ import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { useEffect, useRef, useState, type HTMLAttributes, type KeyboardEvent, type RefObject } from 'react'
 import { addDays, daysOf, sameDay, useWeekStart } from '../calendar/calendar'
 import { locale, t } from '../i18n'
-import { dayKey } from '../../../server/tasks/due.ts'
+import { dayKey } from '../../../server/text/dates.ts'
 
 const dateOf = (key: string) => new Date(`${key}T00:00:00`)
 

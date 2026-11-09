@@ -23,7 +23,7 @@ import { phrase } from '../text/i18n.ts'
 const PEOPLE = 'https://people.googleapis.com/v1/'
 const NO_GOOGLE = phrase('Google hasn’t allowed Dispatch to add to this account’s contacts.')
 /** The error for an account that hasn't allowed Dispatch to write its contacts. */
-export const refused = () => needsAccess('google', NO_GOOGLE, 'save-contacts')
+const refused = () => needsAccess('google', NO_GOOGLE, 'save-contacts')
 
 /** A People API person, limited to the fields Dispatch requests. */
 type GooglePerson = GoogleDetails & {
@@ -145,7 +145,7 @@ const GOOGLE_TYPES = ['home', 'work', 'other']
 const isLabel = (type: string | undefined): type is string => Boolean(type && !GOOGLE_TYPES.includes(type.toLowerCase()))
 
 /** A Google person's address labels: their addresses' own types. */
-export const labelsOf = (person: Pick<GooglePerson, 'emailAddresses'>): AddressLabels =>
+const labelsOf = (person: Pick<GooglePerson, 'emailAddresses'>): AddressLabels =>
   Object.fromEntries((person.emailAddresses ?? []).flatMap(({ value, type }) => (value && isLabel(type) ? [[value.toLowerCase(), type]] : [])))
 
 /** A Google address entry typed `label`; without one, it keeps a type Google offers. */

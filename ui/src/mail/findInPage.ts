@@ -10,7 +10,7 @@ export type PageMatch = { range: Range; frame: HTMLIFrameElement | null }
 // Elements that never show text.
 const SKIP = new Set(['SCRIPT', 'STYLE', 'NOSCRIPT', 'TEMPLATE', 'TITLE', 'HEAD'])
 /** Highlight names, styled with `::highlight(find)` in the page and in each frame. */
-export const MARKS = ['find', 'find-current'] as const
+const MARKS = ['find', 'find-current'] as const
 
 /** All matches of `query` under `root` in document order, including inside iframes. */
 export function findIn(root: Element, query: string, matchCase = false): PageMatch[] {

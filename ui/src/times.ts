@@ -231,6 +231,9 @@ const twelveHour = new Intl.DateTimeFormat(undefined, { hour: 'numeric' }).resol
 /** The time of day in the system's clock format. */
 export const clock = (date: Date) => date.toLocaleTimeString(locale(), { hour: twelveHour ? 'numeric' : '2-digit', minute: '2-digit' })
 
+/** A day written out, "3 November 2026": English as en-GB writes it, other languages as their own locale does. */
+export const longDay = (iso: string) => new Date(iso).toLocaleDateString(language() === 'en' ? 'en-GB' : locale(), { day: 'numeric', month: 'long', year: 'numeric' })
+
 /** A date and time as a message header shows it: "Oct 29, 2:31 PM", with the year only for other years. */
 export function stamp(date: Date, now = new Date()) {
   const year = date.getFullYear() === now.getFullYear() ? undefined : 'numeric'
@@ -252,6 +255,9 @@ export function dayText(date: Date, now = new Date(), { inSentence = false } = {
 
 /** `dayText` with the time: "Today, 15:00", "Friday, 08:00", "Tue, Oct 20, 08:00". */
 export const describe = (date: Date, now = new Date(), { inSentence = false } = {}) => t('{day}, {time}', { day: dayText(date, now, { inSentence }), time: clock(date) })
+
+/** `describe` inside a sentence: "snoozed until tomorrow, 08:00". */
+export const timeInSentence = (date: Date) => describe(date, new Date(), { inSentence: true })
 
 /** A new event parsed from a typed line: summary, location, start and end (null until a time is given), all-day flag, and RRULE repeat (see repeatIn) or null. */
 export type EventLine = { summary: string; location: string; start: Date | null; end: Date | null; allDay: boolean; repeat: string | null }

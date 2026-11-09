@@ -5,9 +5,9 @@ import { VOCABULARY } from '../text/vocabulary.ts'
 // Shared by the reader, saved drafts and text sent to AI. Provider quote markup is stronger evidence than localized prose.
 const QUOTE_CLASSES = ['gmail_quote_container', 'gmail_quote', 'moz-cite-prefix', 'yahoo_quoted']
 const QUOTE_IDS = ['appendonsend', 'divRplyFwdMsg']
-export const TO_THE_END = QUOTE_IDS.map((id) => `#${id}`).join(', ')
+const TO_THE_END = QUOTE_IDS.map((id) => `#${id}`).join(', ')
 export const QUOTES = [...QUOTE_CLASSES.map((name) => `.${name}`), TO_THE_END, 'blockquote[type="cite"]'].join(', ')
-export const LONGEST_ATTRIBUTION = 300
+const LONGEST_ATTRIBUTION = 300
 
 // The labels of a header that quotes a mail are in the replier's language, which may not be the mail's.
 const LANGUAGES = Object.keys(VOCABULARY)
@@ -114,7 +114,7 @@ const isOriginalLine = (line: string, languages: string[]) => /^-{3,}/.test(line
  * Whether an element begins with the header of a mail it quotes, as replies from Outlook, Outlook for iPhone and web.de
  * begin their quote, with no marker to say so.
  */
-export function headerBlock(element: Element): boolean {
+function headerBlock(element: Element): boolean {
   return LABEL.test(linesOf(element, 1)[0] ?? '') && headerAt(linesOf(element, HEADER_LINES), 0, LANGUAGES)
 }
 

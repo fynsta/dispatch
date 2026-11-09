@@ -170,7 +170,7 @@ async function find(account: Account, address: string) {
  * An Outlook contact's address labels. Outlook has none, so each address's own name holds it after the contact's
  * (`labelled`). Outlook fills that name in itself with the contact's name or the address, which is no label.
  */
-export function labelsOf(contact: { displayName?: string; emailAddresses?: { name?: string; address?: string }[] }): AddressLabels {
+function labelsOf(contact: { displayName?: string; emailAddresses?: { name?: string; address?: string }[] }): AddressLabels {
   const name = contact.displayName ?? ''
   return Object.fromEntries(
     (contact.emailAddresses ?? []).flatMap(({ name: written = '', address = '' }) => {

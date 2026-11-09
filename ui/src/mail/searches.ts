@@ -60,7 +60,7 @@ const unquoted = (value: string) => value.replace(/^"(.*)"$/, '$1')
  * Converts a search into filter conditions: from:, to:, subject:, has:attachment and plain words. Terms a filter
  * can't express (is:unread, before:, -, OR, in:, …) are returned in `left` so the user can be told.
  */
-export function whenOf(query: string): { when: FilterWhen; left: string[] } {
+export function filterOf(query: string): { when: FilterWhen; left: string[] } {
   const when: FilterWhen = {}
   const words: string[] = []
   const left: string[] = []
@@ -79,7 +79,7 @@ export function whenOf(query: string): { when: FilterWhen; left: string[] } {
 }
 
 /** The search operators offered as completions, with a hint of what each finds (English; translated when shown). */
-export const OPERATORS: { term: string; hint: string }[] = [
+const OPERATORS: { term: string; hint: string }[] = [
   { term: 'from:', hint: phrase('Mail from someone') },
   { term: 'to:', hint: phrase('Mail to someone, or copied to them') },
   { term: 'with:', hint: phrase('Mail from, to or copied to someone') },

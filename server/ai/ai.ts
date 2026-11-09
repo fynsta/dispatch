@@ -3,6 +3,7 @@ import { getSecret, hasSecret, removeSecret, setSecret } from '../secrets.ts'
 import { listAccounts } from '../accounts/accounts.ts'
 import { settings, updateSettings } from '../settings.ts'
 import * as log from '../log.ts'
+import { thisMonth } from '../text/dates.ts'
 import { computer } from '../text/system.ts'
 import { refusal } from '../refusal.ts'
 import { t } from '../text/words.ts'
@@ -27,7 +28,7 @@ export type Listed = { id: string; name?: string; created: number }
 
 // `families` are model names that stand for the newest model of that family; Settings suggests them. For Anthropic the
 // values are the IDs used when the model list can't be fetched.
-export const PROVIDERS: Record<AiProvider, Provider> = {
+const PROVIDERS: Record<AiProvider, Provider> = {
   anthropic: { name: 'Anthropic', model: 'Sonnet', quick: 'Haiku', families: { Opus: 'claude-opus-5-5', Sonnet: 'claude-sonnet-5-5', Haiku: 'claude-haiku-5-5', Fable: 'claude-fable-5-1' } },
   openai: { name: 'OpenAI', url: 'https://api.openai.com/v1', families: {} },
   gemini: { name: 'Google', url: 'https://generativelanguage.googleapis.com/v1beta', families: { Pro: null, Flash: null, 'Flash-Lite': null } },
@@ -56,7 +57,6 @@ const PRICES: Record<string, [ number, number, { over: number; price: [ number, 
 
 const config = (): AiConfig => settings().ai ?? {}
 const secretId = (provider: AiProvider) => `ai:${provider}`
-const month = () => new Date().toISOString().slice(0, 7)
 
 function keyOf(provider: AiProvider) {
   if (!hasSecret(secretId(provider))) return null
@@ -91,7 +91,7 @@ export function state() {
     key: key ? key.slice(-4) : null,
     ready: readiness(c) === null,
     resolved: { model: known(c, c.model), quick: known(c, c.quick) },
-    usage: usageOf(c.usage?.[month()]),
+    usage: usageOf(c.usage?.[thisMonth()]),
   }
 }
 
@@ -175,11 +175,11 @@ export async function* ask({ system, prompt, feature, quick = false, maxTokens =
 function count({ provider, url, model }: AiConfig & { model: string }, { input = 0, output = 0 }: Partial<Tokens>) {
   const c = config()
   const usage = c.usage ?? {}
-  const monthUse = usage[month()] ?? { input: 0, output: 0 }
+  const monthUse = usage[thisMonth()] ?? { input: 0, output: 0 }
   const before = monthUse.models?.[model] ?? { input: 0, output: 0, cost: 0 }
   const cost = costOf({ provider, url, model }, { input, output })
   const modelUse = { input: before.input + input, output: before.output + output, cost: cost === null || before.cost === null ? null : before.cost + cost }
-  updateSettings({ ai: { ...c, usage: { ...usage, [month()]: { input: monthUse.input + input, output: monthUse.output + output, models: { ...monthUse.models, [model]: modelUse } } } } })
+  updateSettings({ ai: { ...c, usage: { ...usage, [thisMonth()]: { input: monthUse.input + input, output: monthUse.output + output, models: { ...monthUse.models, [model]: modelUse } } } } })
 }
 
 /** A request's cost in dollars at list prices: 0 for a local server, null where the price is unknown. */

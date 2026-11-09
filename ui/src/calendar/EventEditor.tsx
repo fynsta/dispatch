@@ -20,7 +20,7 @@ import { keptBy } from '../../../server/calendar/reminders.ts'
 import type { Account } from '../../../server/api/accounts.js'
 import type { CalendarEvent, CalendarInfo, EventDraft } from '../../../server/api/calendar.js'
 import { phrase } from '../../../server/text/i18n.ts'
-import { dayKey } from '../../../server/tasks/due.ts'
+import { dayKey } from '../../../server/text/dates.ts'
 import { movable } from '../../../server/calendar/drafted.ts'
 import { providerOf } from '../../../server/mail/providers.ts'
 

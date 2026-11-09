@@ -1,7 +1,7 @@
 import * as cache from './cache.ts'
 import * as cached from './cacheReading.ts'
 import * as log from '../log.ts'
-import { anyOf } from '../query.ts'
+import { anyOf } from './criteria.ts'
 import { t } from '../text/words.ts'
 import { SNOOZED, destinationFor, folderFor, folders, noFolder, roleOf } from './folders.ts'
 import { about, imap, inMailbox, opened, pack, withConnection, type MailAccount } from './imap.ts'

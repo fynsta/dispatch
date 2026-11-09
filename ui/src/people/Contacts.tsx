@@ -41,7 +41,7 @@ function headingOf(shown: ContactsShown) {
 }
 
 /** The heading a row is listed under: by recency of the last mail (today, this week, ...) or by the name's first letter. */
-export function bandOf(c: Correspondent, order: 'recent' | 'name', now = new Date()) {
+function bandOf(c: Correspondent, order: 'recent' | 'name', now = new Date()) {
   if (order === 'name') {
     const first = (c.name || c.address).trim().charAt(0).toLocaleUpperCase(locale())
     return /\p{L}/u.test(first) ? first : '#'

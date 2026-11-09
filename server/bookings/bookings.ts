@@ -169,7 +169,7 @@ export function linked<B>(bookings: B[], date: Mail['date'], eventsFor: EventsFo
 }
 
 /** The one event Gmail made among several; null when it made none or more than one. */
-export function onlyGmails<F extends { event: BookingEvent }>(found: F[]) {
+function onlyGmails<F extends { event: BookingEvent }>(found: F[]) {
   const made = found.filter((e) => e.event.fromGmail)
   return made.length === 1 ? made[0] : null
 }

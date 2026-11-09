@@ -1,11 +1,10 @@
 import type { Dispatch, SetStateAction } from 'react'
-import { FOLDER_COLORS, itemOf } from '../api'
-import { startOfDay } from '../calendar/calendar'
+import { FOLDER_COLORS } from '../api'
 import type { Command } from '../components/Palette'
 import type { Section } from '../settings/Settings'
 import type { Thread } from '../mail/threads'
-import { describe, type Choice } from '../times'
-import { locale, t } from '../i18n'
+import type { Choice } from '../times'
+import { t } from '../i18n'
 import type { Account } from '../../../server/api/accounts.js'
 import type { Folder, FolderSize, Message, Summary } from '../../../server/api/mail.js'
 import type { Settings } from '../../../server/api/settings.js'
@@ -87,23 +86,3 @@ export function askColor(setOverlay: Shared['setOverlay'], placeholder: string, 
   })
 }
 
-export const newestFirst =(a: Summary, b: Summary) => (b.woke ?? b.date).localeCompare(a.woke ?? a.date) || b.uid - a.uid
-// Date order, ignoring snooze wake times, so a message that woke from snoozing keeps its place in the conversation.
-export const oldestFirst = (a: Summary, b: Summary) => a.date.localeCompare(b.date) || a.uid - b.uid
-/** A time for use in a sentence ("snoozed until tomorrow, 08:00"): today and tomorrow are lowercased in any language. */
-export const timeOf = (at: Date) => {
-  const label = describe(at)
-  const days = Math.round((startOfDay(at).getTime() - startOfDay(new Date()).getTime()) / 86_400_000)
-  return days === 0 || days === 1 ? label.charAt(0).toLowerCase() + label.slice(1) : label
-}
-/** Cache key for a conversation's size: its ID plus how many messages the list has. */
-/** How many conversations there are, as a question about them says it. */
-export const many = (list: Thread[]) => list.length.toLocaleString(locale())
-
-export const sizeKey =(t: Thread) => `${t.id}\n${t.messages.length}`
-/** Every Message-ID a conversation's messages have or reference, used to find its other messages. */
-export const idsOf = (messages: Pick<Summary, 'messageId' | 'parents'>[]) => [...new Set(messages.flatMap((m) => [m.messageId, ...m.parents]).filter((id): id is string => Boolean(id)))]
-/** User labels on a conversation's messages, as folder paths. */
-export const labelsOn = (messages: Summary[]) => [...new Set(messages.flatMap((m) => m.labels ?? []))].sort()
-/** A conversation as the server wants it when looking for the rest: items, Message-IDs and the host's thread ID. */
-export const conversationOf = (t: Thread) => ({ items: t.messages.map(itemOf), ids: idsOf(t.messages), threadId: t.latest.threadId })

@@ -213,12 +213,6 @@ export const GROUPS: [string, Line[], 'typed'?][] = [
   ],
 ]
 
-/** Spoken form of a key sequence: "G I" becomes "G then I", with modifiers named as the system names them. */
-export const spoken = (key: string) => {
-  const [first, second] = shown(key).split(' ')
-  return second ? t('{first} then {second}', { first, second }) : first
-}
-
 /**
  * Key presses for a line, one list per alternative way (empty when no shortcut has a key). Several IDs show their first
  * keys joined by "/" ("J / K"), or one after the other for a `then` line ("⇧I then ."); a single ID shows all its keys

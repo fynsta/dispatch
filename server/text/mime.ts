@@ -31,11 +31,11 @@ export function entity(raw: Buffer) {
   return { headers, body: raw.subarray(at + 4) }
 }
 
-export const nameOf = (line: string) => line.slice(0, line.indexOf(':')).trim().toLowerCase()
+const nameOf = (line: string) => line.slice(0, line.indexOf(':')).trim().toLowerCase()
 /** The values of every header line (as `entity` gives them) named `name`, unfolded and trimmed. */
 export const valuesOf = (headers: string[], name: string) => headers.filter((l) => nameOf(l) === name).map((l) => unfold(l.slice(l.indexOf(':') + 1)).trim())
 export const valueOf = (headers: string[], name: string) => valuesOf(headers, name)[0] ?? ''
-export const isContent = (line: string) => nameOf(line).startsWith('content-')
+const isContent = (line: string) => nameOf(line).startsWith('content-')
 
 /** A part's body with its base64 transfer encoding undone. */
 export function decoded(headers: string[], body: Buffer) {

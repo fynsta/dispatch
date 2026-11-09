@@ -1,6 +1,5 @@
 import { call } from '../api'
-import { idsOf, oldestFirst } from '../app/shared'
-import type { Thread } from './threads'
+import { idsOf, oldestFirst, type Thread } from './threads'
 import type { Summary } from '../../../server/api/mail.js'
 
 /**

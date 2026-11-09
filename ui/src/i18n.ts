@@ -64,6 +64,9 @@ export const locale = (): string | undefined => (chosen === 'system' ? undefined
 /** Items joined as the language lists them: "A, B and C". */
 export const listed = (items: string[]) => new Intl.ListFormat(locale(), { type: 'conjunction' }).format(items)
 
+/** Items of which one is meant: "A, B or C". */
+export const either = (items: string[]) => new Intl.ListFormat(locale(), { type: 'disjunction' }).format(items)
+
 const subscribe = (listener: () => void) => (listeners.add(listener), () => listeners.delete(listener))
 
 /** The language shown; re-renders the component when it changes. */

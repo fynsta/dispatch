@@ -64,7 +64,7 @@ const SECTIONS = GROUPS.flatMap((g) => g.sections)
 
 /** The senders whose images show without asking, as Settings → Privacy lists them: none while all images show. */
 export const imagesAllowedFrom = (settings: Settings) => ((settings.images ?? 'ask') === 'ask' ? [...(settings.imagesFrom ?? [])].sort() : [])
-export const blockedOf = (settings: Settings) => Object.keys(settings.blocked ?? {}).sort()
+const blockedOf = (settings: Settings) => Object.keys(settings.blocked ?? {}).sort()
 const feedsOn = (settings: Settings) => sectionOn(settings, 'feeds')
 
 /**
@@ -635,7 +635,7 @@ function SettingsFile({ onImported }: { onImported?: (shown: Settings) => void }
 }
 
 /** The status line shown under the version. */
-export function updateStatus(updates: Updates): string {
+function updateStatus(updates: Updates): string {
   if (updates.status === 'checking') return t('Looking for a new version…')
   if (updates.status === 'downloading') return t('Downloading {version}… {percent}%', { version: updates.next ?? '', percent: updates.percent ?? 0 })
   if (updates.status === 'ready') return t('{version} is downloaded and installs when you quit.', { version: updates.next ?? '' })

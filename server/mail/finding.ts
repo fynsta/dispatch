@@ -1,5 +1,6 @@
 import * as cache from './cache.ts'
-import { anyOf, forGmail, criteria as toCriteria, scope } from '../query.ts'
+import { scope } from '../query.ts'
+import { anyOf, forGmail, criteria as toCriteria } from './criteria.ts'
 import { t } from '../text/words.ts'
 import { folderFor, knownFolders } from './folders.ts'
 import { inMailbox, opened, pack, type MailAccount } from './imap.ts'

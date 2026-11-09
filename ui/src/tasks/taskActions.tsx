@@ -13,7 +13,7 @@ import type { NewTask, TaskActions, TaskData } from './TasksView'
 import type { Account } from '../../../server/api/accounts.js'
 import type { Task, TaskFields, TaskFile, TaskList, TaskMail } from '../../../server/api/tasks.js'
 import { read as readFile } from '../compose/useComposerFiles'
-import { dayKey } from '../../../server/tasks/due.ts'
+import { dayKey } from '../../../server/text/dates.ts'
 import { tooLong } from '../../../server/tasks/limits.ts'
 
 const LAST_LIST = 'tasks.list'
@@ -238,7 +238,7 @@ export function useTaskActions({
  * Quick entry of a task as one line, parsed while typing: ↵ creates it in the list it names, ⌘↵ creates it and runs
  * `from.andDone` (marks the source conversation Done), Tab creates it and shows it in Tasks for more detail.
  */
-export function QuickTask({
+function QuickTask({
   lists,
   accounts,
   from,
@@ -323,7 +323,7 @@ export function QuickTask({
 }
 
 /** Picker for a due date: today, tomorrow, the weekend, next week, none, or a typed day or time such as "fri 10:00". */
-export function DuePicker({ tasks, onPick, onClose }: { tasks: Task[]; onPick: (due: string | null) => void; onClose: () => void }) {
+function DuePicker({ tasks, onPick, onClose }: { tasks: Task[]; onPick: (due: string | null) => void; onClose: () => void }) {
   const now = new Date()
   return (
     <Choose
@@ -349,7 +349,7 @@ const timeOption = (label: string, value: string | null, now: Date): Option<stri
 }
 
 /** Picker for a reminder: at the due time (if timed), that day's morning, this evening, tomorrow morning, none, or a typed time such as "fri 9:00". */
-export function RemindPicker({ task, onPick, onClose }: { task: Task; onPick: (remind: string | null) => void; onClose: () => void }) {
+function RemindPicker({ task, onPick, onClose }: { task: Task; onPick: (remind: string | null) => void; onClose: () => void }) {
   const now = new Date()
   const at = (day: Date, hour: number) => on(day, 0, hour)
   const day = task.due ? dueDay(task)! : null
@@ -378,7 +378,7 @@ export function RemindPicker({ task, onPick, onClose }: { task: Task; onPick: (r
 }
 
 /** Picker for a repeat rule: never, daily, weekly, every two weeks, monthly, yearly, or typed such as "every 3 days". */
-export function RepeatPicker({ task, onPick, onClose }: { task: Task; onPick: (repeat: string | null) => void; onClose: () => void }) {
+function RepeatPicker({ task, onPick, onClose }: { task: Task; onPick: (repeat: string | null) => void; onClose: () => void }) {
   const presets = ['FREQ=DAILY', 'FREQ=WEEKLY', 'FREQ=WEEKLY;INTERVAL=2', 'FREQ=MONTHLY', 'FREQ=YEARLY']
   // A rule no preset matches (custom days or end, set by another app) is offered first as it is, so ↵ keeps it.
   const kept = task.repeat && !presets.includes(task.repeat) ? [task.repeat] : []

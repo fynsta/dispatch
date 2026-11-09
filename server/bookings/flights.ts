@@ -39,7 +39,7 @@ type Read = Pick<Mail, 'html' | 'text' | 'subject' | 'date' | 'sender'> & { pass
  * they leave out (see itineraries.ts), and a flight's own event among those the mail carries (`events`) gives its
  * times. Cancellation comes from the markup, or when there is none from the subject (see callsOff).
  */
-export function flightsRead({ html, text, subject, date, sender, passes = [], events = [] }: Read): { booked: Flight[]; cancelled: Flight[] } {
+function flightsRead({ html, text, subject, date, sender, passes = [], events = [] }: Read): { booked: Flight[]; cancelled: Flight[] } {
   const markup = html && /FlightReservation/i.test(html) ? reservationsIn(html) : []
   const fromPasses = passes.flatMap((pass) => fromPass(pass, date ?? Date.now()))
   const read = fromText({ html, text, date: sentOf(date), sender })
@@ -192,7 +192,7 @@ function wallIn(instant: string, zone: string) {
 }
 
 /** A key (airline, number and day) for detecting the same flight stated twice. */
-export const keyOf = (flight: Flight) => `${flight.airline}${flight.number} ${flight.departs.slice(0, 10)}`
+const keyOf = (flight: Flight) => `${flight.airline}${flight.number} ${flight.departs.slice(0, 10)}`
 
 function dedupe(flights: Flight[]) {
   const seen = new Map()

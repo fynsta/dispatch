@@ -22,7 +22,7 @@ const nameOf = (person: Person, own: Own) => (own(person) ? t('Me') : displayNam
 const toOf = (to: Person[], own: Own) => (to.length ? t('to {name}', { name: to.map((p) => recipientName(p, own)).join(', ') }) : '')
 
 /** The header's date formatted for the UI if it parses; otherwise as the forwarding app wrote it. */
-export function shownDate(date: string) {
+function shownDate(date: string) {
   const time = Date.parse(date.replace(/\s+at\s+/i, ' '))
   return Number.isNaN(time) ? date : stamp(new Date(time))
 }

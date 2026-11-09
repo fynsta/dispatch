@@ -9,7 +9,7 @@ import type { VoiceLanguage } from '../../../server/api/voice.js'
 export type Command = 'line' | 'paragraph' | 'bullet' | 'quote' | 'delete' | 'stop'
 
 /** The spoken commands. A command only counts when said alone between pauses; inside a sentence the words are written. */
-export const COMMANDS: Record<Command, string[]> = {
+const COMMANDS: Record<Command, string[]> = {
   line: ['new line', 'next line', 'neue zeile', 'nächste zeile'],
   paragraph: ['new paragraph', 'next paragraph', 'neuer absatz', 'nächster absatz', 'neuer abschnitt'],
   bullet: ['bullet', 'next bullet', 'bullet point', 'new bullet', 'aufzählung', 'aufzählungspunkt', 'nächster punkt', 'neuer punkt'],
@@ -128,7 +128,7 @@ const COMMON = new Set([...GERMAN, ...ENGLISH, ...'hi hey dear thanks thank yes 
  * A rough phonetic key, for English and German alike, so spellings that sound alike (Fynn/Finn, Meier/Meyer,
  * Kathrin/Catherine, Schmidt/Smith) get the same key: the first sound, then the consonants with repeats collapsed.
  */
-export function soundOf(word: string): string {
+function soundOf(word: string): string {
   let w = fold(word).replace(/[^a-z]/g, '')
   for (const [from, to] of [
     [/^kn/, 'n'],

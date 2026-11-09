@@ -9,7 +9,7 @@ import type { Draft, Saved } from '../../../server/api/compose.js'
 /** Where a closed draft ended up: saved in Drafts, or kept locally until Drafts can take it. */
 export type Stored = { saved?: Saved; kept?: boolean }
 
-export const contentOf = (d: Draft) => JSON.stringify({ ...d, saved: undefined, newer: undefined })
+const contentOf = (d: Draft) => JSON.stringify({ ...d, saved: undefined, newer: undefined })
 
 type Scope = {
   initial: Draft

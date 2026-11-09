@@ -13,7 +13,7 @@ export const templates = (): Template[] => readData('templates.json', [])
 export const saveTemplates = (list: Template[]) => writeData('templates.json', list)
 
 /** Normalizes a name to one word without the leading `;`. */
-export const nameOf = (name: unknown) => String(name ?? '').trim().replace(/^;+/, '').replace(/\s+/g, '-')
+const nameOf = (name: unknown) => String(name ?? '').trim().replace(/^;+/, '').replace(/\s+/g, '-')
 
 const sameName = (a: string, b: string) => a.toLowerCase() === b.toLowerCase()
 

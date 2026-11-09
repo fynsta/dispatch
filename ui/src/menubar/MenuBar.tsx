@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { call } from '../api'
-import { idsOf } from '../app/shared'
+import { idsOf } from '../mail/threads'
 import { Avatar } from '../components/Avatar'
 import { setLanguage, t, tn, useLanguage } from '../i18n'
 import { keymapOf, keyOf, shown } from '../keys'

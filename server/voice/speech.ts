@@ -12,7 +12,7 @@ import { phrase } from '../text/i18n.ts'
  * VOICE.md has the design.
  */
 
-export const PROVIDERS: Record<SpeechProvider, { name: string; url?: string; model: string }> = {
+const PROVIDERS: Record<SpeechProvider, { name: string; url?: string; model: string }> = {
   groq: { name: 'Groq', url: 'https://api.groq.com/openai/v1', model: 'whisper-large-v3-turbo' },
   mistral: { name: 'Mistral', url: 'https://api.mistral.ai/v1', model: 'voxtral-mini-latest' },
   openai: { name: 'OpenAI', url: 'https://api.openai.com/v1', model: 'gpt-transcribe' },
@@ -43,7 +43,7 @@ export function saveKey(provider: string, key: string) {
 export type Provider = { provider?: string | null; url?: string; model?: string };
 
 /** The provider's base URL: its own address, or the one given for another server. */
-export const baseOf = ({ provider, url }: Provider) => (url?.trim() || known(provider)?.url || '').replace(/\/+$/, '')
+const baseOf = ({ provider, url }: Provider) => (url?.trim() || known(provider)?.url || '').replace(/\/+$/, '')
 
 /** A user-readable reason the provider can't be used yet, or null when it is ready. */
 export function readiness({ provider, url, model }: Provider = {}) {

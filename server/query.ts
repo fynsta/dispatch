@@ -6,12 +6,11 @@
  * Any term can be negated with a leading -, and `OR` (capitals) between two terms matches either; `me` in from:, to:,
  * cc:, bcc: and with: means the account's own addresses. Gmail evaluates all of it itself except `with:` (mail from, to
  * or cc someone) and `is:bulk` (mail sent to many: newsletters, lists, machine-sent), which are Dispatch's own. Other
- * hosts get an IMAP SEARCH. `in:` selects the folders to search, for every host. `has:task` (mail that an open task was
+ * hosts get an IMAP SEARCH (mail/criteria.ts writes both). `in:` selects the folders to search, for every host. `has:task` (mail that an open task was
  * made from) is also Dispatch's own: `withTasks` turns it into those Message-IDs before anything else reads the query.
  */
 
 import { fold as folded, has as hasText, variants } from './text/fold.ts'
-import type { SearchObject } from 'imapflow'
 import type { Person } from './api/mail.js'
 
 export type Token = { negated: boolean; key: string | null; value: string; raw: string }
@@ -146,7 +145,7 @@ export function bytes(value: string) {
 }
 
 // `me` in from:me, to:me and similar means the account's own addresses.
-const isMe = (value: string) => value.toLowerCase() === 'me'
+export const isMe = (value: string) => value.toLowerCase() === 'me'
 
 // The `is:` and `has:` values the local cache can answer.
 const IS = new Set(['unread', 'read', 'starred', 'flagged', 'bulk'])
@@ -169,120 +168,8 @@ export function serversOnly(text: string, { labels = false } = {}) {
   })
 }
 
-/** A search for messages any of `list` finds; undefined for an empty list. */
-export const anyOf = (list: SearchObject[]): SearchObject => (list.length > 1 ? { or: list } : list[0])
-
-/** One term as an ImapFlow search query, or null if it isn't a recognized term (it is then searched as text). `own` is what `me` means. */
-function criterion({ key, value }: Token, now: Date, own: string[] = []): SearchObject | null {
-  if (!value) return null
-  const whom: (field: 'from' | 'to' | 'cc' | 'bcc') => SearchObject = (field): SearchObject => (isMe(value) && own.length ? anyOf(own.map((address) => ({ [field]: address }))) : { [field]: value })
-  switch (key) {
-    case null:
-      return { text: value }
-    case 'from':
-    case 'cc':
-    case 'bcc':
-      return whom(key)
-    case 'subject':
-      return { [key]: value }
-    // `to:` also matches Cc and Bcc, like Gmail.
-    case 'to':
-      return { or: [whom('to'), whom('cc'), whom('bcc')] }
-    case 'with':
-      return { or: [whom('from'), whom('to'), whom('cc')] }
-    case 'larger':
-    case 'size':
-    case 'smaller': {
-      const size = bytes(value)
-      return size == null ? null : { [key === 'smaller' ? 'smaller' : 'larger']: size }
-    }
-    case 'list':
-      return { header: { 'list-id': value } }
-    case 'deliveredto':
-      return { header: { 'delivered-to': value } }
-    // Hosts without labels have IMAP keywords, the nearest equivalent.
-    case 'label':
-      return { keyword: value }
-    // A message with attachments is almost always multipart/mixed.
-    case 'has':
-      return /^attachments?$/i.test(value) ? { header: { 'content-type': 'multipart/mixed' } } : null
-    // IMAP has no search key for an attachment's name; it appears in the attachment part's headers, which are part of the
-    // TEXT of a message with attachments.
-    case 'filename':
-      return { header: { 'content-type': 'multipart/mixed' }, or: [{ text: value }] }
-    // The message with that Message-ID (how a task refers to its source mail).
-    case 'rfc822msgid':
-      return { header: { 'message-id': value.replace(/^<|>$/g, '') } }
-    case 'is': {
-      // Bulk mail is recognized from its headers (see isBulk in mail/messages.ts).
-      if (value.toLowerCase() === 'bulk') return { or: [{ header: { 'list-id': true } }, { header: { 'list-unsubscribe': true } }] }
-      const flags: Record<string, SearchObject> = { unread: { seen: false }, read: { seen: true }, starred: { flagged: true }, flagged: { flagged: true } }
-      const flag = flags[value.toLowerCase()]
-      return flag ?? null
-    }
-    case 'before':
-    case 'after':
-    case 'since': {
-      const date = day(value)
-      return date && (key === 'before' ? { before: calendarDay(date) } : { since: calendarDay(date) })
-    }
-    case 'older_than':
-    case 'newer_than': {
-      const date = ago(value, now)
-      return date && (key === 'older_than' ? { before: calendarDay(date) } : { since: calendarDay(date) })
-    }
-  }
-  return null
-}
-
-/**
- * A local day as the Date IMAP needs: ImapFlow writes a Date's day in UTC, so local midnight east of Greenwich would
- * ask for the previous day; midnight UTC of the same calendar day asks for the right one.
- */
-const calendarDay = (date: Date) => new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()))
-
-/**
- * ANDs the non-empty `list` of search queries. ImapFlow has no AND, so each further query is wrapped in a one-armed OR,
- * which passes it through unchanged.
- */
-function all(list: SearchObject[]) {
-  const joined = list.reduceRight((next: SearchObject | null, c) => {
-    if (!next) return c
-    // A term that is itself an OR has no room for a second operand, so it is put in twice, with the operands swapped.
-    return { ...('or' in c ? { not: { not: c } } : c), or: [next] }
-  }, null)
-  return (joined as SearchObject)
-}
-
-/** The query without its `in:` terms as an ImapFlow search query; `own` is what `me` means. */
-export function criteria(text: string, now: Date = new Date(), own: string[] = []): SearchObject {
-  const one: (token: Token) => SearchObject = (token): SearchObject => {
-    const c = criterion(token, now, own) ?? { text: token.raw.replace(/^-/, '') }
-    return token.negated ? { not: c } : c
-  }
-  const groups = clauses(text)
-  const list = groups.map((group) => (group.length > 1 ? { or: group.map(one) } : one(group[0])))
-  // Hosts with a full-text index (Dovecot among them) drop stop words such as "with" and "this", so such a word alone
-  // finds nothing; the typed words together as one phrase still match.
-  const plain: (group: Token[]) => boolean = ([token, other]): boolean => !other && !token.key && !token.negated && !token.raw.startsWith('"')
-  const words = list.filter((c, i) => plain(groups[i]))
-  if (words.length > 1) list.splice(0, list.length, { or: [all(words), { text: words.map((w) => w.text).join(' ') }] }, ...list.filter((c) => !words.includes(c)))
-  return list.length ? all(list) : { all: true }
-}
-
-/**
- * The query rewritten for Gmail: `with:` as from, to or cc in braces (Gmail's OR syntax); `is:bulk` as the categories
- * Gmail sorts such mail into; `label:` with the label's name as Gmail's search takes it.
- */
-export function forGmail(text: string) {
-  return text
-    .replace(/(^|\s)(-?)with:("[^"]*"?|\S+)/gi, (all, space, minus, value) => `${space}${minus}{from:${value} to:${value} cc:${value}}`)
-    .replace(/(^|\s)(-?)is:bulk\b/gi, (all, space, minus) => `${space}${minus}{category:promotions category:updates category:forums}`)
-    .replace(/(^|\s)(-?)label:("[^"]*"?|\S+)/gi, (all, space, minus, value) => `${space}${minus}label:${gmailLabel(value.replace(/^"|"$/g, ''))}`)
-}
-
 /** A label's name as Gmail's search takes it: lowercase, with `-` for each space and `/`. */
-const gmailLabel = (name: string) => name.toLowerCase().replace(/[\s/]/g, '-')
+export const gmailLabel = (name: string) => name.toLowerCase().replace(/[\s/]/g, '-')
 
 const named = (people: Person | Person[] | null | undefined) => [people ?? []].flat().map((p) => `${p.name ?? ''} <${p.address ?? ''}>`).join(', ')
 

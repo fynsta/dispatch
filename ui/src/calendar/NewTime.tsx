@@ -5,9 +5,9 @@ import { DatePicker } from '../components/DatePicker'
 import { TimePicker } from '../components/TimePicker'
 import { t } from '../i18n'
 import { describe } from '../times'
-import { addDays, hereZone, instantIn, wallOf } from './calendar'
+import { addDays, instantIn, wallOf } from './calendar'
 import { useGuestClocks } from './GuestClocks'
-import { dayKey } from '../../../server/tasks/due.ts'
+import { dayKey, hereZone } from '../../../server/text/dates.ts'
 import type { Invite, Span } from '../../../server/api/calendar.js'
 
 /**

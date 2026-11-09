@@ -411,7 +411,7 @@ export function MessageBody({
 }
 
 /** Whether two links are the same URL after normalization; falls back to string equality if either is unparseable. */
-export function sameUrl(a: string, b: string) {
+function sameUrl(a: string, b: string) {
   try {
     return new URL(a).href === new URL(b).href
   } catch {
@@ -420,7 +420,7 @@ export function sameUrl(a: string, b: string) {
 }
 
 /** Dialog to dismiss a message's warning for good: for this message only, or for all of its sender's mail (`sender` is '' when already trusted). ↵ and Esc keep the warning. */
-export function DismissAsk({ sender, listed, onMessage, onSender, onClose }: { sender: string; listed: boolean; onMessage: () => void; onSender: () => void; onClose: () => void }) {
+function DismissAsk({ sender, listed, onMessage, onSender, onClose }: { sender: string; listed: boolean; onMessage: () => void; onSender: () => void; onClose: () => void }) {
   return (
     <Ask
       className="confirm-alarm"
@@ -444,7 +444,7 @@ export function DismissAsk({ sender, listed, onMessage, onSender, onClose }: { s
 }
 
 /** Tooltip near the pointer showing where the hovered link goes, kept inside the window. */
-export function LinkTip({ url, x, y, note }: { url: string; x: number; y: number; note?: boolean }) {
+function LinkTip({ url, x, y, note }: { url: string; x: number; y: number; note?: boolean }) {
   const tip = useRef<HTMLDivElement>(null)
   const [at, setAt] = useState({ left: x + 14, top: y + 20 })
   useLayoutEffect(() => {
@@ -464,7 +464,7 @@ export function LinkTip({ url, x, y, note }: { url: string; x: number; y: number
 }
 
 /** A URL with its host in bold and the rest (path, query, hash) muted. */
-export function LinkAddress({ url, className }: { url: string; className: string }) {
+function LinkAddress({ url, className }: { url: string; className: string }) {
   let site = url
   let rest = ''
   try {
@@ -483,7 +483,7 @@ export function LinkAddress({ url, className }: { url: string; className: string
 }
 
 /** Confirmation before opening a link in a suspicious message: shows where it goes (host large) and why to doubt it. ↵ and Esc don't open; opening needs a click, or Tab then ↵. */
-export function LinkAsk({ url, reasons, onOpen, onClose }: { url: string; reasons: string[]; onOpen?: () => void; onClose: () => void }) {
+function LinkAsk({ url, reasons, onOpen, onClose }: { url: string; reasons: string[]; onOpen?: () => void; onClose: () => void }) {
   const open = () => (onOpen ? onOpen() : void window.open(url, '_blank', 'noreferrer'))
   return (
     <Ask className="confirm-alarm link-ask" icon={<ShieldAlert size={20} />} title={t('Open this link?')} answers={[{ label: t('Open anyway'), danger: true, run: open }, { label: t('Don’t open') }]} onClose={onClose}>
@@ -574,17 +574,17 @@ export const frameStyle = (dark: boolean, size: number) => {
 }
 
 // Lucide's image-off icon in a frame color, for the placeholder box of a blocked image.
-export const IMAGE_OFF = (colour: string) =>
+const IMAGE_OFF = (colour: string) =>
   encodeURIComponent(
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="${colour}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="2" x2="22" y1="2" y2="22"/><path d="M10.41 10.41a2 2 0 1 1-2.83-2.83"/><line x1="13.5" x2="6" y1="13.5" y2="21"/><line x1="18" x2="21" y1="12" y2="15"/><path d="M3.59 3.59A1.99 1.99 0 0 0 3 5v14a2 2 0 0 0 2 2h14c.55 0 1.052-.22 1.41-.59"/><path d="M21 15V5a2 2 0 0 0-2-2H9"/></svg>`,
   )
 
 // Mail text size in px for each app text size.
-export const FRAME_TEXT = { small: 13, medium: 14, large: 16 }
+const FRAME_TEXT = { small: 13, medium: 14, large: 16 }
 
 // Until images are allowed the frame loads nothing from the web; images the message carries as data: URIs still show.
 // Images shown one at a time are allowed by their URLs.
-export const nothingRemote = (allowed: string[] = []) =>
+const nothingRemote = (allowed: string[] = []) =>
   `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: blob:${allowed.map((source) => ` ${source}`).join('')}; style-src 'unsafe-inline'; font-src data:">`
 
 /**
@@ -733,7 +733,7 @@ export function MailFrame({
 }
 
 /** Scrolls to the element a `#id` link names (centered in the reader) and highlights it briefly: a whole footnote rather than just its number. */
-export function goTo(doc: Document, id: string) {
+function goTo(doc: Document, id: string) {
   let name = id
   try {
     name = decodeURIComponent(id)
@@ -755,7 +755,7 @@ export function opensOutside(doc: Document) {
 }
 
 /** Substack footnotes only link back from their numbers; adds a ↩ link at the end of each note, like Markdown footnotes have. */
-export function backArrows(doc: Document) {
+function backArrows(doc: Document) {
   for (const note of doc.querySelectorAll('.footnote')) {
     const number = note.querySelector(':scope > a.footnote-number[href^="#"]')
     if (!number || note.querySelector('a.dispatch-back, a.footnote-backref, a[role="doc-backlink"]')) continue
@@ -770,11 +770,11 @@ export function backArrows(doc: Document) {
 }
 
 // Minimum zoom: mail wider than this shrinks no further and scrolls sideways, since smaller text would be unreadable.
-export const SMALLEST = 0.5
+const SMALLEST = 0.5
 
 /** Shrinks mail laid out wider than its frame (newsletters' fixed-width tables) to fit, like Gmail's apps, instead of
  * scrolling sideways. Measured at natural size each time, adding the right padding that overflow leaves out. */
-export function fitWidth(doc: Document) {
+function fitWidth(doc: Document) {
   const root = doc.documentElement
   doc.body.style.zoom = ''
   const wide = root.scrollWidth + (parseFloat(doc.defaultView?.getComputedStyle(doc.body).paddingRight ?? '') || 0)

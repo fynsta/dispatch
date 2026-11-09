@@ -3,6 +3,7 @@ import { organizersZones } from '../calendar/zones.ts'
 import { learnt, type Told } from './learnt-zones.ts'
 import type { Whereabouts } from '../api/people.js'
 import * as cachePages from '../mail/cachePages.ts'
+import { hereZone } from '../text/dates.ts'
 
 /*
  * Guesses each person's time zone for the event editor's guests and the person panel, from: the zone Exchange gives for
@@ -26,8 +27,6 @@ const MAJOR = [
   'Asia/Jakarta', 'Asia/Shanghai', 'Asia/Singapore', 'Asia/Tokyo', 'Asia/Seoul', 'Australia/Perth', 'Australia/Brisbane', 'Australia/Adelaide',
   'Australia/Sydney', 'Pacific/Auckland',
 ]
-
-const here = () => Intl.DateTimeFormat().resolvedOptions().timeZone
 
 const formats = new Map<string, Intl.DateTimeFormat>()
 /** A zone's UTC offset at an instant in Date header form, e.g. "+0900". */
@@ -61,7 +60,7 @@ function fitting(sent: { at: number; zone: string }[], prefer?: string) {
   for (const n of [sent.length, NEWEST, 1]) {
     const some = sent.slice(0, n)
     const zones = placesAll().filter((z) => some.every((s) => offsetIn(z, s.at) === s.zone))
-    if (zones.length) return [prefer, here(), ...MAJOR].find((z) => z && zones.includes(z)) ?? zones[0]
+    if (zones.length) return [prefer, hereZone(), ...MAJOR].find((z) => z && zones.includes(z)) ?? zones[0]
   }
   return null
 }

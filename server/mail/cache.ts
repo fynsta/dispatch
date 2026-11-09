@@ -474,7 +474,7 @@ export function sweep() {
 const imagesOf: (rowid: number) => Map<string, Image> = (rowid): Map<string, Image> => new Map((db!.prepare('SELECT cid, type, data FROM images WHERE message = ?').all(rowid) as Image[]).map((r) => [r.cid, r]))
 
 /** Replaces `cid:` references in a message's HTML with stored images as data: URIs, matching what mailparser does for a freshly fetched message. */
-export function withImages(html: string, images: Map<string, Pick<Image, 'type' | 'data'>>) {
+function withImages(html: string, images: Map<string, Pick<Image, 'type' | 'data'>>) {
   if (!images.size) return html
   return html.replace(/cid:([^"'\s)>]+)/gi, (all, cid) => {
     const image = images.get(safely(cid).toLowerCase())

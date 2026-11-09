@@ -1,5 +1,5 @@
 /** Mail file extensions: .eml, Apple Mail's .emlx, .mbox/.mbx, and Outlook's .pst, .ost and .olm. */
-export const MAIL_FILE = /\.(eml|emlx|mbox|mbx|pst|ost|olm)$/i
+const MAIL_FILE = /\.(eml|emlx|mbox|mbx|pst|ost|olm)$/i
 /** Accept list for the import file picker; Thunderbird's mbox files have no extension, so any file can be picked too. */
 export const MAIL_ACCEPT = '.eml,.emlx,.mbox,.mbx,.pst,.ost,.olm,message/rfc822,application/mbox,application/vnd.ms-outlook'
 

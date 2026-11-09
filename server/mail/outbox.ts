@@ -419,7 +419,7 @@ function told(action: Action) {
 const FOLDER_KINDS = ['make', 'rename', 'delete', 'color']
 
 /** Whether queued folder changes are waiting for an account's server, which lists the old folders until it has them. */
-export const foldersWait = (accountId: string) => keptFor(accountId).some((a) => ['make', 'rename', 'delete'].includes(a.kind))
+const foldersWait = (accountId: string) => keptFor(accountId).some((a) => ['make', 'rename', 'delete'].includes(a.kind))
 holdFolders(foldersWait)
 
 /** Restores the cache to its state before an action that will not run (cancelled or refused). For a move, returns each message's restored UID. */

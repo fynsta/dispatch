@@ -1,8 +1,8 @@
 import * as caldav from '../calendar/caldav.ts'
-import { calendarOf, fileId, readTodo } from '../calendar/ical.ts'
+import { calendarOf, fileId } from '../calendar/ical.ts'
 import { t } from '../text/words.ts'
 import { data, type ListRow, type ResourceRow } from './db.ts'
-import { changeTodo, newTodo, type Patch } from './todos.ts'
+import { changeTodo, newTodo, readTodo, type Patch } from './todos.ts'
 import type { Resource } from '../calendar/copy.ts'
 import type { Account, Changes, FoundFile, FoundList, FoundTask, SourceFields, SourceTask } from './sources.ts'
 

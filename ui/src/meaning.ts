@@ -14,7 +14,7 @@
 import { fold, variants } from '../../server/text/fold.ts'
 
 /** Synonym groups (English and German): typing one word finds the others in its group. */
-export const WORDS: string[][] = [
+const WORDS: string[][] = [
   ['export', 'save', 'download', 'backup', 'exportieren', 'sichern', 'speichern', 'herunterladen', 'export'],
   ['import', 'upload', 'importieren', 'hochladen'],
   ['delete', 'remove', 'trash', 'bin', 'erase', 'discard', 'löschen', 'entfernen', 'papierkorb', 'wegwerfen'],

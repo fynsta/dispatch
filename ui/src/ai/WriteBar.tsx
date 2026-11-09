@@ -17,7 +17,7 @@ const PROMPTS: Record<WriteMode, string> = {
 }
 
 /** Quick rewrite instructions on ⌘1 to ⌘4: sent to the model in English, shown in the app's language. */
-export const QUICK = [phrase('Shorter'), phrase('Longer'), phrase('Friendlier'), phrase('More formal')]
+const QUICK = [phrase('Shorter'), phrase('Longer'), phrase('Friendlier'), phrase('More formal')]
 
 /**
  * The line above the composer text for Write with AI: ↵ submits the instruction, ⌘1–⌘4 submit a quick rewrite

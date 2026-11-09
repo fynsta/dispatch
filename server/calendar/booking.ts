@@ -103,12 +103,6 @@ function load(now = Date.now()): Data {
 }
 const save = (data: Partial<Data>) => saveBookingData(data)
 
-/** Whether booking is usable: settings from the app, a public server address and a calendar to book into. */
-export const ready = () => {
-  const { settings, address } = load()
-  return Boolean(settings?.bookedIn && address)
-}
-
 /** Stores the booking settings, personal link and public address from the app; null removes them along with all links and bookings. */
 export function configure(given: { settings: Data['settings']; personal?: Data['personal']; address?: string | null } | null | undefined) {
   if (!given?.settings) return save({})
@@ -117,7 +111,7 @@ export function configure(given: { settings: Data['settings']; personal?: Data['
 }
 
 const settingsOf = (data: Data) => settled(data.settings ?? undefined)
-export const urlOf = (data: Data, id: string) => `${data.address}/book/${id}`
+const urlOf = (data: Data, id: string) => `${data.address}/book/${id}`
 
 /**
  * Creates a single-use link for meetings of `length` minutes on `days`, for the recipients in `to`, booking into

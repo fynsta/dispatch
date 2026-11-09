@@ -24,7 +24,7 @@ import * as log from '../log.ts'
 // never listed, nor are people the user marked as different.
 
 /** How long a merge waits for Undo, in milliseconds. */
-export const HOLD = 10_000
+const HOLD = 10_000
 
 /** The contacts as they will be once waiting merges run: merged-away contacts are gone, survivors hold the merged data. */
 function laidOver(records: ContactRecord[]): ContactRecord[] {

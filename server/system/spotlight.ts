@@ -47,9 +47,9 @@ const spotlight = helper(
 export const available = spotlight.available
 
 /** Whether indexing is active: enabled in Settings and available. */
-export const on = () => settings().spotlight === true && available()
+const on = () => settings().spotlight === true && available()
 
-export const run = spotlight.run
+const run = spotlight.run
 
 const stateFile = () => join(dataDir(), 'spotlight.json')
 
@@ -65,7 +65,7 @@ function indexed() {
 const save = (state: Map<string, unknown>) => (state.size ? writeFileSync(stateFile(), JSON.stringify(Object.fromEntries(state))) : rmSync(stateFile(), { force: true }))
 
 /** The items Spotlight should hold, by link: the mail kept for `accounts` since `since`, in the helper's format. */
-export function itemsOf(accounts: Account[], since = keptSince()) {
+function itemsOf(accounts: Account[], since = keptSince()) {
   const byId = new Map(accounts.map((account) => [account.id, account]))
   const skip = accounts.flatMap((account) => cached.leftOut(account.id).map((path) => ({ account: account.id, path })))
   const items: Map<string, Item> = new Map()

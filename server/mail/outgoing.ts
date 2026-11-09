@@ -64,7 +64,7 @@ export async function newestCopy(id: string | undefined, saved: Saved | null | u
 }
 
 /** Logs a saved draft that could not be deleted, leaving a stale copy in Drafts. */
-export const couldNotDiscard = (saved: Saved) => (error: unknown) => log.warn('drafts: could not delete the saved draft', { account: saved.accountId, folder: saved.folder, error })
+const couldNotDiscard = (saved: Saved) => (error: unknown) => log.warn('drafts: could not delete the saved draft', { account: saved.accountId, folder: saved.folder, error })
 
 /** Deletes the copy a draft was saved as in Drafts, and the one kept on this Mac, once it went or waits to go. */
 export async function discardCopies(keptAs: string | undefined, saved: Saved | null | undefined) {

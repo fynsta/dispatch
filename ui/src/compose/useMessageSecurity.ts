@@ -82,7 +82,7 @@ export function useMessageSecurity({ accounts, draft, setDraft, setStatus }: Sco
 const UNMISTAKABLE = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 
 /** A password that is easy to read out or type: 16 unambiguous letters and digits in groups of four. */
-export function newPassword() {
+function newPassword() {
   const characters = [...crypto.getRandomValues(new Uint8Array(16))].map((b) => UNMISTAKABLE[b % UNMISTAKABLE.length]).join('')
   return characters.match(/.{4}/g)!.join('-')
 }

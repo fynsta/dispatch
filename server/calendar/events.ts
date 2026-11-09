@@ -5,6 +5,7 @@ import { components, contentLine, escapeText, fold, type Component, type Line } 
 import { occurrencesOf } from './recur.ts'
 import { ruleOfParts, ruleParts } from './rrule.ts'
 import { isAddress } from '../text/addresses.ts'
+import { hereZone } from '../text/dates.ts'
 import { t } from '../text/words.ts'
 import type { EventDraft } from '../api/calendar.js'
 
@@ -38,7 +39,6 @@ export const BIRTHDAY_OF = 'X-DISPATCH-BIRTHDAY-OF'
 
 const line: (raw: string) => Line = (raw): Line => ({ ...contentLine(raw), raw })
 const write = (calendar: Component) => block(calendar).map(fold).join('\r\n') + '\r\n'
-const here = () => Intl.DateTimeFormat().resolvedOptions().timeZone
 const ms = (at: string) => (at.length === 10 ? Date.parse(`${at}T00:00:00Z`) : Date.parse(at))
 /** An instant's YYYYMMDDTHHMMSS wall time in a zone known to the runtime. */
 const wallInKnown = (instant: number | string, zone: string) => (wallIn(instant, zone) as string)
@@ -151,7 +151,7 @@ export function newEvent(draft: Patch, { organizer, uid = `${randomUUID()}@dispa
   const [calendar] = components(['BEGIN:VCALENDAR', 'VERSION:2.0', PRODID, 'CALSCALE:GREGORIAN', 'BEGIN:VEVENT', `UID:${uid}`, 'END:VEVENT', 'END:VCALENDAR'].join('\r\n'))
   const event = calendar.children[0]
   // A repeating timed event gets a zone (this machine's if the draft has none) so it keeps its wall-clock time.
-  const zone = draft.repeat && !draft.allDay && !draft.timeZone ? here() : draft.timeZone
+  const zone = draft.repeat && !draft.allDay && !draft.timeZone ? hereZone() : draft.timeZone
   apply(event, calendar, { summary: '', location: '', description: '', ...draft, ...(zone && { timeZone: zone }) }, { organizer })
   event.lines.splice(1, 0, line('SEQUENCE:0'))
   if (draft.repeat) repeatAs(calendar, event, draft.repeat)
@@ -270,7 +270,7 @@ function shifted(l: Line, zones: Component[], by: number, { wall = by, zone } = 
     // Moved by `wall` ms on the event's zone clock, so a daylight saving change in between doesn't shift the time.
     const instant = value.endsWith('Z') ? (zone ? instantOf(wallMs(wallInKnown(read.wall, zone)) + wall, zone) : read.wall + by) : read.instant(read.wall + wall)
     const tzid = l.params.TZID?.replace(/^\//, '')
-    if (value.endsWith('Z') || !tzid) return value.endsWith('Z') ? stamp(new Date(instant)) : wallIn(instant, Intl.DateTimeFormat().resolvedOptions().timeZone)
+    if (value.endsWith('Z') || !tzid) return value.endsWith('Z') ? stamp(new Date(instant)) : wallIn(instant, hereZone())
     return knownZone(tzid) ? wallIn(instant, tzid) : stamp(new Date(instant))
   })
   const utc = !l.params.VALUE && l.params.TZID && !knownZone(l.params.TZID.replace(/^\//, ''))
@@ -286,7 +286,7 @@ function wallOf(instant: number, l: Line) {
   const tzid = l.params.TZID?.replace(/^\//, '')
   if (tzid && knownZone(tzid)) return wallMs(wallInKnown(instant, tzid))
   if (l.value.endsWith('Z')) return instant
-  return wallMs(wallInKnown(instant, Intl.DateTimeFormat().resolvedOptions().timeZone))
+  return wallMs(wallInKnown(instant, hereZone()))
 }
 
 const digits = (wall: number) => day(wall).replace(/-/g, '')
@@ -330,7 +330,7 @@ export function changeEvent(ics: string, { uid, key, was }: { uid: string; key?:
     const event = (partsOf(after, uid).master as Component)
     // An event at the second occurrence of a repeated wall time has its start in UTC while its end is still in its zone.
     const ends = first(event, 'DTEND')?.params.TZID?.replace(/^\//, '')
-    const zone = patch.timeZone ?? (ends && knownZone(ends) ? ends : here())
+    const zone = patch.timeZone ?? (ends && knownZone(ends) ? ends : hereZone())
     if (repeat) zoned(after, event, zone)
     repeatAs(after, event, repeat)
     if (repeat) pinned(after, event, zone)
@@ -472,7 +472,7 @@ export function splitRule(master: Component, zones: Component[], key: string) {
   const { COUNT, UNTIL: _, ...rest } = ruleParts(rrule.value)
   // A timed series ends on the previous day in its zone, as the editor's "last day" does (not one second before the
   // occurrence, which would name the occurrence's own day).
-  const zone = seriesZone(master) ?? here()
+  const zone = seriesZone(master) ?? hereZone()
   const before = day(wallMs(wallInKnown(ms(key), zone)) - DAY).replace(/-/g, '')
   const until = start.allDay ? day(ms(key) - DAY).replace(/-/g, '') : (untilFor(`FREQ=DAILY;UNTIL=${before}`, { allDay: false, zone }).match(/UNTIL=(\w+)/) as RegExpMatchArray)[1]
   return {

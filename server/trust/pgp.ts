@@ -122,7 +122,7 @@ async function keyHeader(address: string, armored: string, attributes: string) {
 export const autocryptHeader = (address: string, armored: string) => keyHeader(address, armored, ' prefer-encrypt=mutual;')
 
 /** Autocrypt-Gossip header value telling other recipients the key `armored` belongs to `address`. */
-export const gossipHeader = (address: string, armored: string) => keyHeader(address, armored, '')
+const gossipHeader = (address: string, armored: string) => keyHeader(address, armored, '')
 
 /** The { address, key } pairs from the Autocrypt-Gossip headers among `headers`, skipping unreadable ones. */
 async function gossipOf(headers: string[]) {

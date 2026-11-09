@@ -72,7 +72,7 @@ export const restaurantsIn = (mail: Mail, eventsFor: EventsFor<Restaurant> = () 
 export const ticketsIn = (mail: Mail, eventsFor: EventsFor<Ticket> = () => []) => linked(ticketsOf(mail), mail.date, eventsFor, matches)
 export const appointmentsIn = (mail: Mail, eventsFor: EventsFor<Appointment> = () => []) => linked(appointmentsOf(mail), mail.date, eventsFor, matches)
 
-export const matches = (booked: { name: string; start: string }, name: string, event: BookingEvent) => sameName(booked.name, name) && startsAt(booked.start, event)
+const matches = (booked: { name: string; start: string }, name: string, event: BookingEvent) => sameName(booked.name, name) && startsAt(booked.start, event)
 
 /**
  * The bookings of one kind in a message: from its markup items of `type` (each read by `marked`), else from its text

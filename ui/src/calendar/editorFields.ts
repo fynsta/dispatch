@@ -1,8 +1,8 @@
 import { formatPerson } from '../api'
 import { peopleIn } from '../compose/drafts'
-import { addDays, endOf, hereZone, instantIn, linkOf, msOf, wallOf, withoutEnd } from './calendar'
+import { addDays, endOf, instantIn, linkOf, msOf, wallOf, withoutEnd } from './calendar'
 import type { CalendarEvent, CalendarInfo, EventDraft, EventFile } from '../../../server/api/calendar.js'
-import { dayKey } from '../../../server/tasks/due.ts'
+import { dayKey, hereZone } from '../../../server/text/dates.ts'
 
 /** The editor's form state: dates and times as typed, on the wall clock in `zone`. */
 export type Fields = {

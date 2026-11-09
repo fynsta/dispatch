@@ -1,5 +1,6 @@
 import { tidied } from './said.ts'
 import { own } from '../mail/own.ts'
+import { dayKey, hereZone } from '../text/dates.ts'
 import { languagesOf } from '../text/languages.ts'
 import type { Person, Summary } from '../api/mail.js'
 import type { Occurrence } from '../api/calendar.js'
@@ -90,7 +91,7 @@ export function contextOf({ me = [], people = [], folders = [], calendars = [], 
 }
 
 const base = (now: Date) => [
-  `You turn what someone wants to find in their mail and calendar into searches for Dispatch, a mail client. Today is ${now.toDateString()} (${iso(now)}). ${weeks(now)}`,
+  `You turn what someone wants to find in their mail and calendar into searches for Dispatch, a mail client. Today is ${now.toDateString()} (${dayKey(now)}). ${weeks(now)}`,
   GUIDE,
   ADVICE,
 ]
@@ -168,21 +169,19 @@ export function queriesIn(text: string, many = true) {
 }
 
 const pad = (n: number) => String(n).padStart(2, '0')
-// A local day as YYYY-MM-DD.
-const iso = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
 const plus = (d: Date, days: number) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + days)
 // A timestamp as local YYYY-MM-DD HH:MM plus the UTC offset; an all-day event's plain day is returned unchanged.
 const local = (when: string | null | undefined) => {
   if (!String(when ?? '').includes('T')) return when ?? ''
   const d = new Date((when as string))
   const offset = -d.getTimezoneOffset()
-  return `${iso(d)} ${pad(d.getHours())}:${pad(d.getMinutes())} ${offset < 0 ? '-' : '+'}${pad(Math.floor(Math.abs(offset) / 60))}:${pad(Math.abs(offset) % 60)}`
+  return `${dayKey(d)} ${pad(d.getHours())}:${pad(d.getMinutes())} ${offset < 0 ? '-' : '+'}${pad(Math.floor(Math.abs(offset) / 60))}:${pad(Math.abs(offset) % 60)}`
 }
 
 /** The previous, current and next week from Monday, spelled out because models often count them wrong. */
 export function weeks(now: Date) {
   const monday = plus(now, -((now.getDay() + 6) % 7))
-  const span = (by: number) => `${iso(plus(monday, 7 * by))} to ${iso(plus(monday, 7 * by + 6))}`
+  const span = (by: number) => `${dayKey(plus(monday, 7 * by))} to ${dayKey(plus(monday, 7 * by + 6))}`
   return `Last week was ${span(-1)}, this week is ${span(0)}, next week is ${span(1)}.`
 }
 const person = (p: Person | null | undefined) => (p?.name ? `${p.name} <${p.address}>` : (p?.address ?? 'someone'))
@@ -224,7 +223,7 @@ const quote = (value: unknown) => String(value ?? '').replace(/"/g, "'")
 /** Prompt asking `me`'s question to be answered from `sources` (messages and events), which are numbered from 1 in order. */
 export function answering(question: string, sources: Source[], me: Me, now = new Date()) {
   const system = [
-    `You answer questions about the mail and calendar of ${me.name ? `${me.name} <${me.email}>` : me.email} in Dispatch, a mail client. Today is ${now.toDateString()}. Their time zone is ${Intl.DateTimeFormat().resolvedOptions().timeZone}, which the events' times are in.`,
+    `You answer questions about the mail and calendar of ${me.name ? `${me.name} <${me.email}>` : me.email} in Dispatch, a mail client. Today is ${now.toDateString()}. Their time zone is ${hereZone()}, which the events' times are in.`,
     [
       '- Answer from the messages and events in <mail> alone, in a few sentences, in the language of the question.',
       '- After each fact, name the message or event it comes from by its number in brackets, such as [2]. Never make one up.',

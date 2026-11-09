@@ -8,12 +8,13 @@ import { computer } from '../platform'
 import { plainAsMarkdown } from '../compose/rich'
 import type { Images } from '../mail/reading'
 import { isFeed } from '../mail/threadFacts'
-import type { Thread } from '../mail/threads'
+import { oldestFirst, type Thread } from '../mail/threads'
+import { timeInSentence } from '../times'
 import { useData } from './data'
 import { useList } from './listing'
 import { useScreen } from './screen'
 import { useView } from './view'
-import { oldestFirst, timeOf, type Undo } from './shared'
+import type { Undo } from './shared'
 import type { Draft, Saved, Sent, TemplateInfo } from '../../../server/api/compose.js'
 import type { Message, Summary } from '../../../server/api/mail.js'
 import { read, type Attaching } from '../compose/useComposerFiles'
@@ -393,7 +394,7 @@ export function useCompose({
           notify(email ? t('Not sent yet: {email} can’t be reached. It goes once it can.', { email }) : t('Not sent yet: its account can’t be reached. It goes once it can.'), false, 6000)
         }
         else if (warning) notify(warning, false, 6000)
-        else notify(draft.remind ? t('Sent. It comes back {time} if nobody answers.', { time: timeOf(new Date(draft.remind)) }) : t('Sent'))
+        else notify(draft.remind ? t('Sent. It comes back {time} if nobody answers.', { time: timeInSentence(new Date(draft.remind)) }) : t('Sent'))
         if (draft.remind || queued) refreshScheduled()
         // The server marks the replied-to or forwarded message; mirror that in the list at once (the conversation also gains a message).
         const marks = [draft.inReplyTo && ([draft.inReplyTo, 'answered'] as const), draft.forwarding && ([draft.forwarding, 'forwarded'] as const)].filter((x) => !!x)
@@ -420,7 +421,7 @@ export function useCompose({
     try {
       const { id } = await call('POST /api/schedule', { draft, at: at.toISOString() })
       remember({ run: () => editScheduled(id) })
-      notify(t('Scheduled for {time}', { time: timeOf(at) }), true)
+      notify(t('Scheduled for {time}', { time: timeInSentence(at) }), true)
       if (draft.saved && viewRole === 'drafts') latestLoad.current()
     } catch (e) {
       back(draft, (e as Error).message)

@@ -90,7 +90,7 @@ function change(train: Train, next: Train) {
 }
 
 /** A card for each train a message books, with the layover shown between connecting trains. */
-export function TrainsCard({ message, summary, version, ...props }: Props) {
+function TrainsCard({ message, summary, version, ...props }: Props) {
   const trains = useBooked('trains', message, summary, version)
   if (!trains.length) return null
   return (
@@ -119,7 +119,7 @@ function Visit({ type, label, kind, booked, party, details, draft, ...props }: {
 }
 
 /** Restaurant table bookings. */
-export function RestaurantsCard({ message, summary, version, ...props }: Props) {
+function RestaurantsCard({ message, summary, version, ...props }: Props) {
   const tables = useBooked('restaurants', message, summary, version)
   if (!tables.length) return null
   return (
@@ -147,7 +147,7 @@ const seated = (ticket: Ticket) =>
   line(ticket.section && t('Section {section}', { section: ticket.section }), ticket.row && t('Row {row}', { row: ticket.row }), ticket.seats && (/[,–-]/.test(ticket.seats) ? t('Seats {seats}', { seats: ticket.seats }) : t('Seat {seat}', { seat: ticket.seats }))).join('')
 
 /** Tickets for games, concerts and the like; their calendar events are titled by the ticket's own name. */
-export function TicketsCard({ message, summary, version, ...props }: Props) {
+function TicketsCard({ message, summary, version, ...props }: Props) {
   const tickets = useBooked('tickets', message, summary, version)
   if (!tickets.length) return null
   return (
@@ -170,7 +170,7 @@ export function TicketsCard({ message, summary, version, ...props }: Props) {
 }
 
 /** Appointment bookings. */
-export function AppointmentsCard({ message, summary, version, ...props }: Props) {
+function AppointmentsCard({ message, summary, version, ...props }: Props) {
   const appointments = useBooked('appointments', message, summary, version)
   if (!appointments.length) return null
   return (

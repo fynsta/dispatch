@@ -6,7 +6,7 @@ import { Dialog } from '../components/Dialog'
 import { folderName } from '../mail/folders'
 import { t } from '../i18n'
 import { titled } from '../keys'
-import { whenOf } from '../mail/searches'
+import { filterOf } from '../mail/searches'
 import type { Account } from '../../../server/api/accounts.js'
 import type { Audience, AutoReply, Filter, FilterThen, FilterWhen, Filters, Folder } from '../../../server/api/mail.js'
 import type { SavedSearch } from '../../../server/api/settings.js'
@@ -72,7 +72,7 @@ function Problems({ problems, onAllowed }: { problems: Extract<Each<unknown>, { 
 }
 
 /** The sheet title for these accounts: "New filter for Studio", "for 2 accounts", "for all accounts". */
-export function titleFor(what: 'autoreply' | 'filter', accounts: Account[], all: Account[]) {
+function titleFor(what: 'autoreply' | 'filter', accounts: Account[], all: Account[]) {
   const vars = { account: accounts.length === 1 ? accountName(accounts[0]) : '', n: accounts.length }
   const which = accounts.length === 1 ? 'one' : accounts.length === all.length ? 'all' : 'some'
   if (what === 'autoreply')
@@ -413,7 +413,7 @@ export function NewFilterSheet({ accounts, all = accounts, folders, searches = [
 }) {
   const [loaded, reload] = useEach(accounts, (a) => call('GET /api/filters', { account: a.id }))
   const [start, setStart] = useState(initialQuery ?? '')
-  const [draft, setDraft] = useState<Draft>(() => ({ when: initialQuery ? whenOf(initialQuery).when : {}, then: {} }))
+  const [draft, setDraft] = useState<Draft>(() => ({ when: initialQuery ? filterOf(initialQuery).when : {}, then: {} }))
   const [saving, setSaving] = useState<{ busy?: boolean; problems?: Extract<Each<unknown>, { error: string }>[] } | null>(null)
   // Accounts already saved to, which a retry skips.
   const [done, setDone] = useState<string[]>([])
@@ -427,9 +427,9 @@ export function NewFilterSheet({ accounts, all = accounts, folders, searches = [
   const then = ready[0].can.then.filter((x) => ready.every((r) => r.can.then.includes(x)))
   const targets = targetsOf(folders[ready[0].account.id] ?? []).filter((path) => ready.every((r) => targetsOf(folders[r.account.id] ?? []).includes(path)))
   // The parts of the search a filter can't express: terms no filter has, and fields these hosts' filters lack.
-  const fromSearch = start ? whenOf(start) : null
+  const fromSearch = start ? filterOf(start) : null
   const leftOut = fromSearch ? [...fromSearch.left, ...(Object.keys(fromSearch.when) as (keyof FilterWhen)[]).filter((key) => !when.includes(key)).map((key) => termOf(key, fromSearch.when))] : []
-  const startFrom = (query: string) => (setStart(query), setDraft({ ...draft, when: query ? whenOf(query).when : {} }))
+  const startFrom = (query: string) => (setStart(query), setDraft({ ...draft, when: query ? filterOf(query).when : {} }))
 
   async function save() {
     setSaving({ busy: true })

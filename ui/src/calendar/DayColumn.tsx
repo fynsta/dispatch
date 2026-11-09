@@ -8,9 +8,9 @@ import { clock } from '../times'
 import type { Occurrence } from '../../../server/api/calendar.js'
 
 // Dragging snaps to this many minutes.
-export const SNAP = 15
+const SNAP = 15
 
-export const DRAGS_AFTER = 4
+const DRAGS_AFTER = 4
 
 /** An event drag in progress: resizing by the bottom edge, moving, or copying (with ⌥). */
 export type Drag = {
@@ -31,10 +31,10 @@ export type Drag = {
 /** A drag over empty time to create an event: minutes of the day where it began and where the pointer is. */
 export type Making = { from: number; to: number; moved: boolean }
 
-export const snapped = (minutes: number) => Math.max(0, Math.min(24 * 60, Math.round(minutes / SNAP) * SNAP))
+const snapped = (minutes: number) => Math.max(0, Math.min(24 * 60, Math.round(minutes / SNAP) * SNAP))
 
 /** The start and end an event would have after `drag`. */
-export function dragged(o: Occurrence, drag: Drag): [Date, Date] {
+function dragged(o: Occurrence, drag: Drag): [Date, Date] {
   const [start, end] = [new Date(msOf(o.start)), new Date(msOf(o.end))]
   if (drag.resize) return [start, new Date(Math.max(end.getTime() + drag.minutes * 60_000, start.getTime() + SNAP * 60_000))]
   return [shiftedBy(start, drag.days, drag.minutes), shiftedBy(end, drag.days, drag.minutes)]

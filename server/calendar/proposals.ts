@@ -1,5 +1,6 @@
 import { answers } from './answers.ts'
 import { settings } from '../settings.ts'
+import { hereZone } from '../text/dates.ts'
 import { dayIn, freeTimes } from './availability.ts'
 import { between, inCalendar } from './calendars.ts'
 import { msOf } from './copy.ts'
@@ -19,7 +20,7 @@ import { event } from './reading.ts'
  * day when free, else its first free slot. The meeting itself (`uid`) and declined events don't count as busy.
  */
 export function timesFor({ start, end, uid }: { start: string; end: string; uid?: string }, now = Date.now()) {
-  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone
+  const zone = hereZone()
   const slotSettings = { ...settings().booking?.settings, zone, notice: 0, ahead: 14, perDay: null, gap: 0 }
   const busy = between(now - DAY, now + 15 * DAY).filter((o) => o.busy && o.uid !== uid && o.answer !== 'declined')
   const length = Math.round((msOf(end) - msOf(start)) / 60_000)

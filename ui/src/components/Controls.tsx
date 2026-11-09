@@ -3,7 +3,7 @@ import { useId, type ReactNode } from 'react'
 import { t } from '../i18n'
 
 /** Whether the options are too many or too long for a button row, so a select is used instead. */
-export const asMenu = (options: [unknown, string][]) => options.length > 5 || options.reduce((n, [, text]) => n + text.length, 0) > 44
+const asMenu = (options: [unknown, string][]) => options.length > 5 || options.reduce((n, [, text]) => n + text.length, 0) > 44
 
 /** One of a few values beside its label: a button row, or a select when `asMenu` says the row would be too much. */
 export function Choice<T extends string | number>({ label, value, options, onChange }: { label: string; value: T; options: [T, string][]; onChange: (value: T) => void }) {

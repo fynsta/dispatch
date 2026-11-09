@@ -7,7 +7,7 @@ import type { Draft } from '../../../server/api/compose.js'
 export const MANY_RECIPIENTS = 8
 
 /** Contact weight (suggestions count three per message sent) from which someone counts as a frequent correspondent. */
-export const OFTEN = 9
+const OFTEN = 9
 
 /** What a reply draft knows about the message it answers; used to find recipients the reply needn't reach. */
 export type Answering = NonNullable<Draft['answering']>

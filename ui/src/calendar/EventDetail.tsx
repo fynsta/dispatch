@@ -36,7 +36,7 @@ function placeOf(place: string, meeting: string | null) {
   )
 }
 
-export const ANSWERS: Record<string, string> = { accepted: phrase('Going'), tentative: phrase('Maybe'), declined: phrase('Not going'), 'needs-action': phrase('Not answered yet') }
+const ANSWERS: Record<string, string> = { accepted: phrase('Going'), tentative: phrase('Maybe'), declined: phrase('Not going'), 'needs-action': phrase('Not answered yet') }
 
 /** One occurrence in full, beside the calendar or in the day panel, with its actions at the top. Clicking a guest shows them in People. */
 export function EventDetail({ id, occurrence, renamed, color, calendar, version, actions, onClose, onPerson, onOpenMail }: { id: string; occurrence?: Occurrence; renamed?: Record<string, string>; color: string; calendar?: string; version?: number; actions?: EventActions; onClose: () => void; onPerson?: (address: string) => void; onOpenMail?: (mail: TaskMail) => void }) {

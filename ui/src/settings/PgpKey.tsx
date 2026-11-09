@@ -2,16 +2,13 @@ import { KeyRound } from 'lucide-react'
 import { useRef, useState, type FormEvent } from 'react'
 import { call } from '../api'
 import { useCalled } from '../useCalled'
-import { language, locale, t } from '../i18n'
+import { either, t } from '../i18n'
+import { longDay } from '../times'
 import { Switch } from '../components/Controls'
 import type { Account, PgpKey } from '../../../server/api/accounts.js'
 
-// English uses the en-GB format ("3 November 2026"); other languages use their own locale.
-const day = (iso: string) => new Date(iso).toLocaleDateString(language() === 'en' ? 'en-GB' : locale(), { day: 'numeric', month: 'long', year: 'numeric' })
-const either = (addresses: string[]) => new Intl.ListFormat(locale(), { type: 'disjunction' }).format(addresses)
-
 /** Splits a fingerprint into groups of four so two can be compared by eye. */
-export const grouped = (fingerprint: string) => fingerprint.match(/.{1,4}/g)?.join(' ') ?? fingerprint
+const grouped = (fingerprint: string) => fingerprint.match(/.{1,4}/g)?.join(' ') ?? fingerprint
 
 /**
  * Settings for the account's PGP key: shows it, whether new mail is signed and its public key, or creates one for the
@@ -69,10 +66,10 @@ export function PgpSettings({ account, onChanged }: { account: Account; onChange
               <span className="muted small">
                 {' '}
                 {!key.expires
-                  ? t('made {date}', { date: day(key.created) })
+                  ? t('made {date}', { date: longDay(key.created) })
                   : new Date(key.expires) < new Date()
-                    ? t('made {date}, expired {until}', { date: day(key.created), until: day(key.expires) })
-                    : t('made {date}, until {until}', { date: day(key.created), until: day(key.expires) })}
+                    ? t('made {date}, expired {until}', { date: longDay(key.created), until: longDay(key.expires) })
+                    : t('made {date}, until {until}', { date: longDay(key.created), until: longDay(key.expires) })}
               </span>
               <span className="fingerprint muted small" title={t('Its fingerprint, to compare with what its owner sees')}>
                 {grouped(key.fingerprint)}

@@ -104,6 +104,12 @@ export function shown(text: string, on = system): string {
   )
 }
 
+/** Spoken form of a key sequence: "G I" becomes "G then I", with modifiers named as the system names them. */
+export const spokenKey = (key: string) => {
+  const [first, second] = shown(key).split(' ')
+  return second ? t('{first} then {second}', { first, second }) : first
+}
+
 const ARIA: Record<string, string> = { '↵': 'Enter', '⌫': 'Backspace', '⌦': 'Delete', Esc: 'Escape', '↑': 'ArrowUp', '↓': 'ArrowDown', '←': 'ArrowLeft', '→': 'ArrowRight' }
 
 /**

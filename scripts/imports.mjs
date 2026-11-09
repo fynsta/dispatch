@@ -64,7 +64,8 @@ if (command === 'cycles') {
   process.exit(found.length ? 1 : 0)
 } else if (command === 'users') {
   if (!target) throw new Error('Which module? node scripts/imports.mjs users server/settings.ts')
-  const users = {}
+  // No prototype: a module may export `valueOf` or `constructor`.
+  const users = Object.create(null)
   for (const file of all) {
     for (const m of readFileSync(file, 'utf8').matchAll(/(?:import|export)\s+(?:type\s+)?\{([^}]*)\}\s+from\s+['"]([^'"]+)['"]/g)) {
       if (resolve(file, m[2]) !== target) continue

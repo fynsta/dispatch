@@ -8,6 +8,7 @@ import { FROM_GMAIL, NO_ALARM, splitRule, timeLine as zonedLine } from './events
 import { addressesOf } from '../mail/identities.ts'
 import { GOOGLE_CALENDAR_SCOPES, GOOGLE_FREE_BUSY_SCOPE, hasScope } from '../accounts/oauth.ts'
 import { movedRule } from './recur.ts'
+import { hereZone } from '../text/dates.ts'
 import { t } from '../text/words.ts'
 import type { CalendarAccount, Changes, RemoteCalendar, Synced, Target } from './caldav.ts'
 import type { CalendarRow, Resource } from './copy.ts'
@@ -209,8 +210,6 @@ function veventOf(event: Json): string[] {
 
 // --- Writing
 
-const here = () => Intl.DateTimeFormat().resolvedOptions().timeZone
-
 /** A draft's time in Google's form: a date, or an instant with its zone. */
 const timeOf = (at: string, allDay: boolean | undefined, zone: string | null | undefined) => (allDay ? { date: at.slice(0, 10), dateTime: null } : { dateTime: new Date(at).toISOString(), timeZone: zone || undefined, date: null })
 
@@ -242,7 +241,7 @@ function bodyOf(draft: Draft, account: CalendarAccount) {
 
 /** Gives the body's times without a zone this machine's. */
 function zonedHere(body: Json) {
-  for (const at of [body.start, body.end]) if (at?.dateTime && !at.timeZone) at.timeZone = here()
+  for (const at of [body.start, body.end]) if (at?.dateTime && !at.timeZone) at.timeZone = hereZone()
   return body
 }
 
@@ -327,7 +326,7 @@ export async function update(account: CalendarAccount, calendar: Calendar, resou
   if (master && draft.repeat) body.recurrence.push(...(master.recurrence ?? []).filter((l: string) => !/^RRULE:/i.test(l)))
   if (!repeats && draft.repeat && !draft.start && was) {
     const allDay = was.start.length === 10
-    Object.assign(body, { start: timeOf(was.start, allDay, here()), end: timeOf(was.end, allDay, here()) })
+    Object.assign(body, { start: timeOf(was.start, allDay, hereZone()), end: timeOf(was.end, allDay, hereZone()) })
   }
   if (repeats && !one && draft.start && was) {
     // The series' start moves by the same shift, in its own zone.
@@ -386,7 +385,7 @@ async function following(account: CalendarAccount, calendar: Calendar, { href, k
   const series = await google(account, path)
   const others = (series.recurrence ?? []).filter((l: string) => !/^RRULE:/i.test(l))
   const allDay = draft.allDay ?? was.start.length === 10
-  const zone = draft.timeZone ?? series.start?.timeZone ?? here()
+  const zone = draft.timeZone ?? series.start?.timeZone ?? hereZone()
   const body = { ...carried(series), ...bodyOf(draft, account) }
   body.start = timeOf(draft.start ?? was.start, allDay, zone)
   body.end = timeOf(draft.end ?? was.end, allDay, zone)

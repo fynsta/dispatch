@@ -222,7 +222,7 @@ export const SHORTCUTS: Shortcut[] = [
 ]
 
 /** Fixed keys per place; they work alongside the shortcuts and can't be assigned to one. */
-export const FIXED: Record<Place, Record<string, string>> = {
+const FIXED: Record<Place, Record<string, string>> = {
   list: { '↓': 'next', '↑': 'previous', '↵': 'open' },
   reading: { '↓': 'next', '↑': 'previous', '↵': 'open' },
   calendar: { '↓': 'calendar-next', '↑': 'calendar-previous', '↵': 'calendar-open' },

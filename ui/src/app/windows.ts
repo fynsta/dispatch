@@ -2,13 +2,12 @@ import { call, CONTACTS, FEEDS, query } from '../api'
 import { t } from '../i18n'
 import type { Command } from '../components/Palette'
 import type { View } from '../mail/Sidebar'
+import { isFeed } from '../mail/threadFacts'
 import type { Thread } from '../mail/threads'
 import { placeOf, type Section } from './sections'
 import type { SectionId } from '../../../server/sections.ts'
 import type { Shared } from './shared'
 import { mailOf } from './useTasks'
-
-const isFeed = (t: Thread) => t.accountId === FEEDS
 
 /** Opens extra main windows at a dispatch: link, and builds the links for what is shown (⇧⌘O, sidebar). */
 export function windowLinks({

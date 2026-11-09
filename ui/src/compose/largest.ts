@@ -6,10 +6,10 @@ import type { Attachment } from '../../../server/api/compose.js'
 const MB = 1_000_000
 
 /** Size factor of an encoded attachment: base64 plus a line break every 76 characters. */
-export const ENCODED = (4 / 3) * (78 / 76)
+const ENCODED = (4 / 3) * (78 / 76)
 
 /** Attachment limit assumed when the account's server doesn't report one. */
-export const USUAL = 25 * MB
+const USUAL = 25 * MB
 
 /** Total size of the files a message sends: attachments plus inline images still referenced in the text. */
 export const filesSize = (attachments: Attachment[], text: string) =>

@@ -205,7 +205,7 @@ function numbersOn(lines: readonly string[], languages: string[], airline: strin
 const YEAR = /^(?:199\d|20[0-3]\d)$/
 
 /** The airline whose name the sender's begins with ("TAP Air Portugal Flight Info"); null when none does. */
-export function airlineSending(sender: string | null | undefined): string | null {
+function airlineSending(sender: string | null | undefined): string | null {
   const name = sender?.trim()
   if (!name) return null
   byAirlineName()

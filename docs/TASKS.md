@@ -158,7 +158,7 @@ Apple's Reminders answer on this Mac, and are changed there first.
 | Part | Server | UI |
 |---|---|---|
 | Store, sync round, writing, links to mail | `tasks.ts` (beside `calendars.ts`) | `api.ts` (types) |
-| Providers | `gtasks.ts`, `mstodo.ts`; for CalDAV, `taskLists` in `caldav.ts`, `readTodo` in `ical.ts`, VTODOs written by `todos.ts` | |
+| Providers | `gtasks.ts`, `mstodo.ts`; for CalDAV, `taskLists` in `caldav.ts`, VTODOs read and written by `todos.ts` | |
 | Permissions | `oauth.ts`: `tasks` in `PERMISSIONS` for both, not `atSignIn` | `Access.tsx` |
 | Routes | `/api/tasks` (GET, POST), `/api/tasks/:id` (PATCH, DELETE), `/api/tasks/restore`, `/api/tasks/refresh` in `server/routes/tasks.ts`; `{ type: 'tasks' }` on `/api/events` | |
 | View and editor | | `TasksView.tsx` (view, page, line, picker, strip, `useTaskActions`), `tasks.ts` (groups, days, lists), `Sidebar.tsx` (foot) |

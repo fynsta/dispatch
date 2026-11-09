@@ -2,6 +2,7 @@ import { listAccounts, type Account } from '../accounts/accounts.ts'
 import { settings, updateSettings } from '../settings.ts'
 import { bookable, handOver, publicAddress } from '../link.ts'
 import type { BookingHanded } from '../api/link.js'
+import { hereZone } from '../text/dates.ts'
 import { DEFAULTS } from './availability.ts'
 import { linkId } from './booking.ts'
 import * as writing from './writing.ts'
@@ -57,7 +58,7 @@ export function bookingDefaults() {
 function bookingHanded(): BookingHanded {
   if (!bookable()) return { settings: null }
   const { settings: own = {}, personal } = bookingSettings()
-  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone
+  const zone = hereZone()
   return { settings: { ...bookingDefaults(), ...own, zone }, personal, address: publicAddress() }
 }
 

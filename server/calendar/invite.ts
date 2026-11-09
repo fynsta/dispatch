@@ -108,7 +108,7 @@ function iTip(ics: string, method: string, extraNames: string[], lines: string[]
 }
 
 /** The words a reply's subject and text use for each answer. */
-export const ANSWER_WORDS: Record<string, string> = { accepted: 'Accepted', tentative: 'Tentatively accepted', declined: 'Declined' }
+const ANSWER_WORDS: Record<string, string> = { accepted: 'Accepted', tentative: 'Tentatively accepted', declined: 'Declined' }
 
 const WORDS: Record<string, string> = { REQUEST: 'Invitation', CANCEL: 'Cancelled', COUNTER: 'New time proposed', DECLINECOUNTER: 'New time declined' }
 

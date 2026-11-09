@@ -272,7 +272,7 @@ const dateText = (lang: string, zone: string, iso: string) => fmt(lang, zone, { 
 const noon = (day: string) => new Date(`${day}T12:00:00Z`)
 
 /** A meeting's time as the page shows it, e.g. "Thursday, 29 October 2026, 14:30–15:30". */
-export const whenText = (lang: string, zone: string, start: string, end: string) => `${dateText(lang, zone, start)}, ${timeText(lang, zone, start)}–${timeText(lang, zone, end)}`
+const whenText = (lang: string, zone: string, start: string, end: string) => `${dateText(lang, zone, start)}, ${timeText(lang, zone, start)}–${timeText(lang, zone, end)}`
 
 /** The picked time as a block: day and hours, followed by any extra `lines`. */
 const pickedBlock = (lang: string, zone: string, start: string, end: string, lines: string[] = []) =>

@@ -14,7 +14,7 @@ import { stayText } from '../mail/Hotels'
 import { appointmentText, tableText, ticketText, trainText } from '../mail/Bookings'
 import type { Account } from '../../../server/api/accounts.js'
 import type { Booking, CalendarEvent, CalendarInfo, EventDraft, Rsvp, Which as Occurrences, Occurrence } from '../../../server/api/calendar.js'
-import { dayKey } from '../../../server/tasks/due.ts'
+import { dayKey } from '../../../server/text/dates.ts'
 import { eventDraft } from '../../../server/calendar/drafted.ts'
 import { phrase } from '../../../server/text/i18n.ts'
 
@@ -48,7 +48,7 @@ export function bookingText(booking: Booking) {
 type Opened = CalendarEvent & { booked?: Booking }
 
 // Same name as the `Which` dialog component below.
-export type Which = Occurrences
+type Which = Occurrences
 
 export type EventActions = {
   /** Creates an event from a typed line, or opens the editor prefilled from `draft`. */
@@ -96,7 +96,7 @@ const OFFERED: Partial<Record<keyof typeof ASKS, Which[]>> = {
 }
 
 /** Asks which occurrences of a repeating event to change or delete: T this one, F this and following, A all, Esc none. `offered` limits the choices (the rule itself can't change for one occurrence only). */
-export function Which({
+function Which({
   title,
   question,
   offered = ['one', 'following', 'all'],

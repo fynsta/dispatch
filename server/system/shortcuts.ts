@@ -23,7 +23,7 @@ export const accountsOf = (accounts: Account[]) => accounts.map((account) => ({ 
 export const linkOf = (messageId: string, address: string) => `dispatch://message?id=${encodeURIComponent(messageId)}&account=${encodeURIComponent(address)}`
 
 /** A message in the shape the actions get, built from the list summary (cache.js); null without a Message-ID, since no link could reopen it. */
-export function messageOf(summary: Summary, account: Account) {
+function messageOf(summary: Summary, account: Account) {
   if (!summary.messageId) return null
   const from: Partial<Summary['from']> = summary.from ?? {}
   return {

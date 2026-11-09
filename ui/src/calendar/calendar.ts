@@ -1,7 +1,7 @@
 import { useSyncExternalStore, type CSSProperties } from 'react'
 import type { Occurrence } from '../../../server/api/calendar.js'
 import { ruleOfParts, ruleParts } from '../../../server/calendar/rrule.ts'
-import { dayKey } from '../../../server/tasks/due.ts'
+import { dayKey, hereZone } from '../../../server/text/dates.ts'
 import { language, listed, locale, t, tn } from '../i18n'
 import { clock, stamp } from '../times'
 import { phrase } from '../../../server/text/i18n.ts'
@@ -25,7 +25,7 @@ export function stateOf(o: Occurrence) {
 export type Mode = 'day' | 'week' | 'month' | 'agenda'
 
 const DAY = 86_400_000
-export const AGENDA_DAYS = 14
+const AGENDA_DAYS = 14
 
 /** Milliseconds of a start or end: an ISO instant, or local midnight of a YYYY-MM-DD day. */
 export const msOf = (at: string) => (at.length === 10 ? new Date(`${at}T00:00:00`).getTime() : Date.parse(at))
@@ -197,9 +197,6 @@ export function titleOf(mode: Mode, days: Date[]) {
 /** The range to fetch for a view: midnight of its first day to midnight after its last. */
 export const spanOf = (days: Date[]) => ({ from: startOfDay(days[0]), to: addDays(days.at(-1)!, 1) })
 
-/** Timed occurrences still running or yet to start at `now`. */
-export const upcoming = (occurrences: Occurrence[], now = Date.now()) => occurrences.filter((o) => !o.allDay && msOf(o.end) > now)
-
 export const minutesOfDay = (date: Date) => date.getHours() * 60 + date.getMinutes()
 
 /**
@@ -211,10 +208,6 @@ export function minuteOn(day: Date, ms: number) {
   if (ms >= addDays(day, 1).getTime()) return 24 * 60
   return minutesOfDay(new Date(ms)) + (ms % 60_000) / 60_000
 }
-export const DAY_MS = DAY
-
-/** The system's time zone. */
-export const hereZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone
 
 /** Date (YYYY-MM-DD) and time (HH:MM) of an instant on the wall clock in `zone`. */
 export function wallOf(at: Date, zone = hereZone()) {
@@ -258,7 +251,7 @@ export function clockIn(at: Date, zone: string, from = hereZone()) {
 }
 
 /** The time on the clock in `zone` at an instant; minutes only when not :00 (zones like India's). */
-export function hourIn(at: Date, zone: string) {
+function hourIn(at: Date, zone: string) {
   const whole = wallOf(at, zone).time.endsWith(':00')
   return new Intl.DateTimeFormat(locale(), { hour: 'numeric', ...(!whole && { minute: '2-digit' }), timeZone: zone }).format(at)
 }
@@ -284,7 +277,7 @@ const mostOf = (values: string[]) => {
 }
 
 /** A zone's UTC offset at an instant: "UTC+9", "UTC−3:30", "UTC". */
-export const offsetName = (at: Date, zone: string) =>
+const offsetName = (at: Date, zone: string) =>
   (new Intl.DateTimeFormat('en-US', { timeZone: zone, timeZoneName: 'shortOffset' }).formatToParts(at).find((p) => p.type === 'timeZoneName')?.value ?? 'GMT').replace('GMT', 'UTC').replace('-', '−')
 
 /** City of the zone, or its UTC offset when the zone was inferred from mail times and names no place. */

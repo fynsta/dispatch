@@ -65,7 +65,6 @@ export default {
   'Only there; in:anywhere for all': 'Nur dort; in:anywhere für alle',
   'Leaves those out': 'Lässt diese weg',
   Either: 'Eines von beiden',
-  '{first} then {second}': '{first}, dann {second}',
   ' or ': ' oder ',
   then: 'dann',
   'Change shortcuts': 'Kurzbefehle ändern',

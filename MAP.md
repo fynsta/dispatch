@@ -53,7 +53,7 @@ Server and UI have a folder per area, under `server/` and `ui/src/`:
 - `mail/`: IMAP, sending, sync, search, the outbox, later, filters, splits, templates; in the UI the list, the reader,
   the sidebar and toolbar. On the server, `imap.ts` holds the connections, `connections.ts` checks and forgets an
   account's and closes them all, `watch.ts` idles in each inbox for new mail, `finding.ts` lists and searches folders on
-  the server, `changes.ts` changes messages there (flags, moves, labels, emptying, importing), `drafts.ts` keeps drafts
+  the server, with `criteria.ts` writing a search as IMAP and Gmail take it, `changes.ts` changes messages there (flags, moves, labels, emptying, importing), `drafts.ts` keeps drafts
   in Drafts and reads them back, `messages.ts` fetches and parses messages, `folders.ts` lists and changes folders, and
   `correspondents.ts` is whom an account writes with most. `cache.ts` keeps the copy of mail, and
   `cacheReading.ts` answers what is asked of it (a folder's state, the folders listed, a message by its Message-ID, who
@@ -116,7 +116,7 @@ Server and UI have a folder per area, under `server/` and `ui/src/`:
   `EventFiles.tsx` the Drive and OneDrive files an event links to, and `eventDrafts.ts` what they share; `Invite.tsx` the cards above a message about a meeting, `NewTime.tsx` proposing
   another time from one, picked with the editor's `DatePicker` and `TimePicker`, and `meetingTimes.ts` how they say a meeting's time.
 - `tasks/`: tasks, their providers and Apple's Reminders; `tasks.ts` writes tasks, below it
-  `db.ts` holds tasks.db and its rows, `sources.ts` which account and source a list is in (`davtasks.ts` CalDAV's,
+  `db.ts` holds tasks.db and its rows, `sources.ts` which account and source a list is in (`davtasks.ts` CalDAV's, whose VTODOs `todos.ts` reads and writes,
   `gtasks.ts` Google's, `mstodo.ts` To Do's, `reminders.ts` Apple's Reminders), `fetching.ts` takes an
   account's lists into the copy, `waiting.ts` queues changes for their servers, `reading.ts` gives the lists and tasks as
   the windows have them, `files.ts` holds a task's files, `when.ts` when tasks are due (with `due.ts`, what counts as due today, which the
@@ -196,7 +196,8 @@ The rest of the top of `server/`, by what it is for:
 - `text/`, reading and writing text, for every area: `words.ts` (the server's own text, with `system.ts` for "this Mac"; `i18n.ts` holds how text
   is translated, by key and context, for it and the window's `ui/src/i18n.ts`), `languages.ts` (which
   languages a text is in, the one a message is written in for the reader to offer it translated, and the patterns for
-  them in `vocabulary.ts`, with month names in `dates.ts`, which mail, bookings, trust, feeds and AI read with),
+  them in `vocabulary.ts`, with month names in `dates.ts`, which mail, bookings, trust, feeds and AI read with; it also has a day here as
+  YYYY-MM-DD and this computer's time zone, for both sides),
   `fold.ts` (text folded for matching, for both sides), `html.ts` (HTML as a document, as plain text and as Markdown),
   `escape.ts` (text escaped for HTML and XML, for both sides), `mime.ts` (raw headers and parts, for import, lists and
   signing alike), `contentlines.ts` (the lines iCalendar and vCard are both written in: components, folding, escapes), `markup.ts` (the schema.org items senders embed) and `addresses.ts` (what an address is and what it

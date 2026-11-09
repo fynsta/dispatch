@@ -1,4 +1,5 @@
 import { day as dayOf, tokens } from '../query.ts'
+import { dayKey } from '../text/dates.ts'
 
 /*
  * Parses natural-language search (`?` in the search field, English or German) into Dispatch's query syntax (query.ts)
@@ -103,8 +104,6 @@ const OPERATORS = set('from to cc bcc with subject has is before after since old
 // Words that say whose mail it is, and the operator each maps to.
 const ROLES: Record<string, string> = { from: 'from', von: 'from', vom: 'from', by: 'from', to: 'to', an: 'to', with: 'with', mit: 'with', cc: 'cc' }
 
-const pad = (n: number) => String(n).padStart(2, '0')
-const iso = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
 const midnight = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate())
 const plus = (d: Date, days: number) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + days)
 const monthStart = (year: number, month: number) => new Date(year, month, 1)
@@ -135,7 +134,7 @@ export function understood(text: string, now = new Date()) {
   const terms: string[] = []
   const used = new Set()
   const word = (i: number) => (items[i] && !used.has(i) ? (items[i].word ?? null) : null)
-  const range = (from: Date | null | undefined, to: Date | null | undefined) => ([from && `after:${iso(from)}`, to && `before:${iso(to)}`].filter(Boolean) as string[])
+  const range = (from: Date | null | undefined, to: Date | null | undefined) => ([from && `after:${dayKey(from)}`, to && `before:${dayKey(to)}`].filter(Boolean) as string[])
 
   /** A number at item `i`, in digits or words: { n, next }. */
   const number = (i: number) => {
@@ -518,7 +517,7 @@ export function tidied(query: string) {
     .replace(/(^|\s)(-?)newer:(\S+)/gi, '$1$2after:$3')
     .replace(/(^|\s)on:(\S+)/gi, (all: string, space: string, value: string) => {
       const at = dayOf(value)
-      return at ? `${space}after:${iso(at)} before:${iso(plus(at, 1))}` : all
+      return at ? `${space}after:${dayKey(at)} before:${dayKey(plus(at, 1))}` : all
     })
   return withoutRepeats(tokens(replaced).map((t) => t.raw))
 }

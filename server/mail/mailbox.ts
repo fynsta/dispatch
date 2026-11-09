@@ -5,6 +5,7 @@ import { localRules, saveLocalRules } from './rules.ts'
 import { settings, updateSettings } from '../settings.ts'
 import { gmail, graph } from '../accounts/apis.ts'
 import { forgetGraphFolders, graphFolders, type GraphFolders } from './graphmail.ts'
+import { dayKey } from '../text/dates.ts'
 import { htmlToMarkdown, htmlToText } from '../text/html.ts'
 import { identities } from './identities.ts'
 import * as log from '../log.ts'
@@ -123,10 +124,7 @@ const dayStart = (day: string) => {
   return new Date(y, m - 1, d)
 }
 const dayAfter = (day: string) => new Date(dayStart(day).getTime() + 36 * 3600_000).setHours(0, 0, 0, 0)
-const dayOf = (time: number) => {
-  const d = new Date(time)
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
-}
+const dayOf = (time: number) => dayKey(new Date(time))
 
 async function gmailVacation(account: Account): Promise<AutoReply> {
   const v = await gmail(account, 'settings/vacation')

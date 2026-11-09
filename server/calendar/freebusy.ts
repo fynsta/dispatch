@@ -1,4 +1,5 @@
 import { settings } from '../settings.ts'
+import { hereZone } from '../text/dates.ts'
 import { dayIn, freeTimes, instantAt } from './availability.ts'
 import { between } from './calendars.ts'
 import { calendarRow, msOf } from './copy.ts'
@@ -21,7 +22,7 @@ const DAYS = 7
  * slots as long as the event where everyone is free, within the weekday hours of Settings → Booking.
  */
 export async function freeBusy({ calendar, guests, start, end, uid }: { calendar: string; guests: string[]; start: string; end: string; uid?: string }, now = Date.now()): Promise<FreeBusy> {
-  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone
+  const zone = hereZone()
   const from = (instantAt(dayIn(msOf(start), zone), '00:00', zone, { forward: true }) as number)
   const to = from + DAYS * DAY
   const you = between(from, to)

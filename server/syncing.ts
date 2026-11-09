@@ -93,7 +93,7 @@ export function failed(db: DatabaseSync, kind: Kind, id: string, { message, erro
 }
 
 /** Logs that a row which failed was fetched again. */
-export const workingAgain = (kind: Kind, id: string) => log.recovered(`${kind.area} ${id}`) && log.info(`${kind.area}: working again`, { [kind.one]: id })
+const workingAgain = (kind: Kind, id: string) => log.recovered(`${kind.area} ${id}`) && log.info(`${kind.area}: working again`, { [kind.one]: id })
 
 /**
  * For a table with `gone` and `due` columns, whose rows come from a site: what to say of a row the site says is `gone`

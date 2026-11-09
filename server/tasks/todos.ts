@@ -1,12 +1,12 @@
 import { randomUUID } from 'node:crypto'
-import { block, calendarOf, fileId, first, midOf, stamp, text } from '../calendar/ical.ts'
-import { components, contentLine, escapeText, fold, type Component } from '../text/contentlines.ts'
+import { block, calendarOf, duration, fileId, first, messageOfMid, midOf, repeatOf, stamp, text, time } from '../calendar/ical.ts'
+import { components, contentLine, escapeText, fold, unescape, type Component } from '../text/contentlines.ts'
 import { t } from '../text/words.ts'
 import type { Fields } from './tasks.ts'
 
 /*
- * Writes tasks as iCalendar VTODOs for CalDAV task lists (see tasks.ts): creates new ones and changes existing ones,
- * preserving properties Dispatch doesn't know, as events.ts does for events.
+ * Tasks as iCalendar VTODOs, for CalDAV task lists (see tasks.ts): reads them, creates new ones and changes existing
+ * ones, preserving properties Dispatch doesn't know, as events.ts does for events.
  *
  * Files are inline ATTACH lines, added by `attach` ({ name, type, content as base64 }) and removed by `detach` (a file ID).
  * Fields: { title, notes, due, remind, repeat, important, done, parent, messageId }.
@@ -24,6 +24,53 @@ const IMPORTANT = 1
 
 /** Changes to a VTODO: task fields plus a file to add (`attach`) or a file ID to remove (`detach`). */
 export type Patch = Fields & { messageId?: string | null; attach?: { name: string; type: string; content: string }; detach?: string | null }
+
+/**
+ * Reads a VTODO: title and notes; `due` (a YYYY-MM-DD day or an instant); `done` time or null; `remind` instant or null;
+ * `repeat` (see repeatOf); `important` (PRIORITY 1 to 4, which covers Apple's and Thunderbird's high and medium);
+ * `parent` (UID of the task it is a step of); and `messageId`, the Message-ID of the mail it came from (its `mid:` URL).
+ */
+export function readTodo(todo: Component, zones: Component[] = []) {
+  const due = time(first(todo, 'DUE'), zones)
+  const status = text(todo, 'STATUS').toUpperCase()
+  const completed = time(first(todo, 'COMPLETED'), zones)
+  const priority = Number(text(todo, 'PRIORITY')) || 0
+  const parent = todo.lines.find((l) => l.name === 'RELATED-TO' && (l.params.RELTYPE ?? 'PARENT').toUpperCase() === 'PARENT')
+  // The first display or audio alarm: an absolute time, or an offset from the due time.
+  let remind: string | null = null
+  for (const alarm of todo.children.filter((c) => c.name === 'VALARM' && ['DISPLAY', 'AUDIO'].includes(text(c, 'ACTION').toUpperCase()))) {
+    const trigger = first(alarm, 'TRIGGER')
+    if (trigger?.params.VALUE === 'DATE-TIME') remind = time(trigger, zones)?.at ?? null
+    else if (trigger && due) {
+      const offset = duration(trigger.value)
+      const from = due.allDay ? new Date(`${due.at}T00:00:00`).getTime() : Date.parse(due.at)
+      if (offset != null) remind = new Date(from + offset).toISOString()
+    }
+    if (remind) break
+  }
+  const attachments = todo.lines
+    .filter((l) => l.name === 'ATTACH' && (l.params.ENCODING ?? '').toUpperCase() === 'BASE64')
+    .map((l) => {
+      const name = l.params.FILENAME || l.params['X-FILENAME'] || 'file'
+      return { id: fileId(name, l.value), name, type: l.params.FMTTYPE || 'application/octet-stream', content: l.value, size: Math.floor((l.value.length * 3) / 4) }
+    })
+  const messageId = messageOfMid(text(todo, 'URL'))
+  return {
+    uid: text(todo, 'UID'),
+    title: text(todo, 'SUMMARY'),
+    notes: text(todo, 'DESCRIPTION'),
+    due: due?.at ?? null,
+    done: status === 'COMPLETED' || completed ? (completed?.at ?? time(first(todo, 'LAST-MODIFIED'), zones)?.at ?? new Date(0).toISOString()) : null,
+    cancelled: status === 'CANCELLED',
+    important: priority >= 1 && priority <= 4,
+    parent: parent ? unescape(parent.value).trim() : null,
+    created: time(first(todo, 'CREATED'), zones)?.at ?? null,
+    remind,
+    repeat: repeatOf(text(todo, 'RRULE')),
+    messageId,
+    attachments,
+  }
+}
 
 const line = (raw: string) => ({ ...contentLine(raw), raw })
 const write = (calendar: Component) => block(calendar).map(fold).join('\r\n') + '\r\n'

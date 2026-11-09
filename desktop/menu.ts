@@ -12,7 +12,7 @@ export type Item = MenuItemConstructorOptions
  * Converts a shortcut key ("⇧M", "⌥⌘U") to an Electron accelerator ("Shift+M", "Alt+Cmd+U"); a sequence such as
  * "G I" has none. Off the Mac ⌘ is Ctrl and ⌃ is the Windows or Super key, matching the window.
  */
-export function accelerator(key: string | undefined) {
+function accelerator(key: string | undefined) {
   if (!key || key.includes(' ')) return undefined
   const words: Record<string, string> = { '⌃': mac ? 'Ctrl' : 'Super', '⌥': 'Alt', '⇧': 'Shift', '⌘': mac ? 'Cmd' : 'Ctrl' }
   const named: Record<string, string> = { '↵': 'Enter', '⌫': 'Backspace', '⌦': 'Delete', '←': 'Left', '→': 'Right', '↑': 'Up', '↓': 'Down', '+': 'Plus' }

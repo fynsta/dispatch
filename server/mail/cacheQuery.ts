@@ -20,15 +20,15 @@ export function matching(text: string, now: Date, own: string[] = []): Condition
 }
 
 /** SQL for folded text `expression` containing `value`, or its ae/oe/ue transliteration variants. */
-export const likeAny: (expression: string, value: string) => Condition = (expression, value): Condition => {
+const likeAny: (expression: string, value: string) => Condition = (expression, value): Condition => {
   const found = variants(value).map((v) => like(v))
   return { sql: `(${found.map(() => `${expression} LIKE ? ESCAPE '\\'`).join(' OR ')})`, params: found }
 }
 
-export const contains: (column: string, value: string) => Condition = (column, value): Condition => likeAny(`fold(${column})`, value)
+const contains: (column: string, value: string) => Condition = (column, value): Condition => likeAny(`fold(${column})`, value)
 
 /** FTS5 match for words or a phrase. Each word is quoted so none is read as FTS syntax; with `prefix` each matches as a prefix. */
-export function words(text: string, prefix: boolean): Condition {
+function words(text: string, prefix: boolean): Condition {
   // The index holds folded text, so the query is folded too, including the ae/oe/ue spellings of ä/ö/ü.
   const lists = variants(text.replace(/^"|"$/g, '')).map((v) => v.match(/[\p{L}\p{N}]+/gu) ?? [])
   // A query of only punctuation matches nothing.
@@ -42,14 +42,14 @@ export function words(text: string, prefix: boolean): Condition {
  * Matches people in the given address `columns`: anyone with `value` in their name or address; for `me`, any of the
  * account's addresses `own` as a whole address.
  */
-export function whom(columns: string[], value: string, own: string[]): Condition {
+function whom(columns: string[], value: string, own: string[]): Condition {
   const values = value.toLowerCase() === 'me' && own.length ? own.map((address) => `<${address}>`) : [value]
   const likes = values.flatMap((v) => variants(v).map(like))
   return { sql: `(${columns.flatMap((column) => likes.map(() => `fold(${column}) LIKE ? ESCAPE '\\'`)).join(' OR ')})`, params: columns.flatMap(() => likes) }
 }
 
 /** SQL for one query.ts token, or null when it isn't a recognized term (it is then searched as words). `own` is what `me` means. */
-export function term({ key, value, raw }: Token, now: Date, own: string[] = []): Condition | null {
+function term({ key, value, raw }: Token, now: Date, own: string[] = []): Condition | null {
   if (!value) return null
   switch (key) {
     case null:

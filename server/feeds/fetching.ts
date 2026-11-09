@@ -10,7 +10,7 @@ import { ALL, FOLDER } from './folders.ts'
 import { data, feedOf, FEEDS, inTransaction, type FeedRow, type ItemRow } from './store.ts'
 import { mayRead } from '../onScreen.ts'
 
-export const READER = 'Dispatch (feed reader; +https://dispatch.fynnstarke.com)'
+const READER = 'Dispatch (feed reader; +https://dispatch.fynnstarke.com)'
 const ACCEPT = 'application/rss+xml, application/atom+xml, application/feed+json, application/xml;q=0.9, text/xml;q=0.9, text/html;q=0.5, */*;q=0.1'
 
 // A feed is fetched this often; after each failure the wait doubles, up to LONGEST. A site can ask for longer: the

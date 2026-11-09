@@ -207,7 +207,7 @@ export async function setPublic(address: string) {
 }
 
 /** Whether the server's booking pages answer at `address`. */
-export async function answersAt(address: string) {
+async function answersAt(address: string) {
   try {
     const res = await fetch(`${address}/book`, { signal: AbortSignal.timeout(10_000), redirect: 'follow' })
     return res.headers.get('x-dispatch') === 'booking'

@@ -35,7 +35,7 @@ export const waitingIn = (list: Pick<ListRow, 'id' | 'source'>): Waiting[] =>
     .filter((w) => w.seq !== lines.doing(list.source))
     .map((w) => ({ seq: w.seq, action: JSON.parse(w.action) }))
 
-export const setWaiting = waiting.set
+const setWaiting = waiting.set
 
 export const unwait = waiting.drop
 
@@ -56,7 +56,7 @@ export function making(source: string, id: string) {
 export const remoteOf = (id: string) => (data().prepare('SELECT remote FROM tasks WHERE id = ?').get(id) as Pick<TaskRow, 'remote'> | undefined)?.remote ?? null
 
 /** The account's display name for notices. */
-export const ownerOf = (source: string) => (source === REMINDERS ? t('Reminders') : ((accountOf(source) as Account | null)?.email ?? t('An account')))
+const ownerOf = (source: string) => (source === REMINDERS ? t('Reminders') : ((accountOf(source) as Account | null)?.email ?? t('An account')))
 
 /** Queues a change for the list's account server, after those already queued. */
 export function wait(list: Pick<ListRow, 'id' | 'source'>, action: Action) {
@@ -77,7 +77,7 @@ export async function reaching<T>(list: Pick<ListRow, 'source'>, work: (() => T 
 }
 
 /** Sends the account's queued changes in the background, then tells the windows. */
-export const soon = (source: string) => lines.soon(source)
+const soon = (source: string) => lines.soon(source)
 
 /** Whether queued changes are waiting because the server can't be reached, not just because they haven't been sent yet. */
 export const waitsUnreached = (source: string) => lines.isDown(source) && waitsFor(source)
@@ -139,7 +139,7 @@ export const forgetDown = () => lines.reset()
 export const settled = lines.settled
 
 /** Sends a queued change to its server; returns the new remote ID for a create. */
-export async function replay(list: ListRow, account: TaskAccount, action: Action): Promise<string | undefined> {
+async function replay(list: ListRow, account: TaskAccount, action: Action): Promise<string | undefined> {
   const source = sourceOf(account)?.source
   if (!source) throw new Error(t('{name} cannot be changed from Dispatch', { name: list.name }))
   if (action.kind === 'create') {
@@ -182,7 +182,7 @@ const ids = standIns()
 export const current = ids.current
 
 /** Replaces a locally created task's placeholder ID with the ID derived from its remote ID, in the tables and the queue. */
-export function renamed(made: string, listId: string, remote: string) {
+function renamed(made: string, listId: string, remote: string) {
   const id = taskIdFor(listId, remote)
   ids.renamed(made, id)
   inTransaction(() => {
@@ -213,7 +213,7 @@ export function renamed(made: string, listId: string, remote: string) {
 }
 
 /** A queued change described for a notice. */
-export const what = (action: Action) => {
+const what = (action: Action) => {
   const said = { ...SAID, attach: phrase('Add {file} to “{title}”'), detach: phrase('Take {file} away from “{title}”') }[action.kind]
   return t(said, { title: action.title, file: action.name })
 }

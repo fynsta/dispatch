@@ -1,6 +1,7 @@
 import { createContext, useContext, useMemo, type ReactNode } from 'react'
 import { t } from '../i18n'
-import { hereZone, zoneHours } from './calendar'
+import { zoneHours } from './calendar'
+import { hereZone } from '../../../server/text/dates.ts'
 import type { Settings } from '../../../server/api/settings.js'
 import type { Whereabouts } from '../../../server/api/people.js'
 import { phrase } from '../../../server/text/i18n.ts'
@@ -13,7 +14,7 @@ const ZonesContext = createContext<Zones>({ gutter: null, picked: {}, pick: () =
 export const useZones = () => useContext(ZonesContext)
 
 /** The week's second zone, if set and different from the local zone. */
-export function useGutterZone() {
+function useGutterZone() {
   const { gutter } = useZones()
   return gutter && gutter !== hereZone() ? gutter : null
 }
