@@ -2,12 +2,13 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import type { ComponentProps } from 'react'
 import { afterEach, describe, expect, it, vi, beforeEach } from 'vitest'
 import { account, day, FakeServer, mail, Refusal } from '../../../test/fake-backend'
+import { framed } from '../../../test/frames'
 import { applyAppearance } from './appearance'
 import { bodyStore, type Bodies } from './bodies'
 import { Reader, SignedMark, type ReaderControl } from './Reader'
 import { useImages } from './reading'
 import { threadsOf } from './threads'
-import { backArrows, SecurityNote, frameStyle, hasRemoteContent, keepSizes, opensOutside } from './MessageBody'
+import { SecurityNote, frameStyle, hasRemoteContent, keepSizes, opensOutside } from './MessageBody'
 import { linkText } from './links'
 import { keyOf } from '../keys'
 import type { Message, Summary } from '../../../server/api/mail.js'
@@ -878,12 +879,7 @@ describe('find', () => {
       '<div class="footnote"><a id="footnote-1" href="#footnote-anchor-1" class="footnote-number" target="_self">1</a><div class="footnote-content"><p>Between major statewide contests.</p></div></div>'
     open([mail({ messageId: '<notes@test>' })], {}, { '<notes@test>': { html: note } })
     await waitFor(() => expect(frame()).toBeInTheDocument())
-    // jsdom shows no srcdoc: the frame is given what Chromium would show of it, and told it has loaded.
     const doc = frame().contentDocument!
-    doc.body.innerHTML = note
-    fireEvent.load(frame())
-    // jsdom's frame loaded, empty, before it was given the note: its ↩s are added as they would be on loading.
-    backArrows(doc)
     const [mark, number] = [doc.getElementById('footnote-anchor-1')!, doc.getElementById('footnote-1')!]
     mark.scrollIntoView = vi.fn()
     number.scrollIntoView = vi.fn()
@@ -905,14 +901,18 @@ describe('find', () => {
     expect(screen.queryByRole('menu')).toBeNull()
   })
 
+  it('has the mail in its frame as the frame first shows, so it never shows empty', async () => {
+    open([mail({ messageId: '<first@test>' })], {}, { '<first@test>': { html: '<p>The <b>budget</b> is attached.</p>' } })
+    await waitFor(() => expect(frame()).toBeInTheDocument())
+    expect(frame().contentDocument!.body).toHaveTextContent('The budget is attached.')
+  })
+
   it('finds in HTML mail, in its frame', async () => {
     highlights()
     const message = mail({ messageId: '<html@test>' })
     const c = { current: null as ReaderControl | null }
     open([message], { control: c }, { '<html@test>': { html: '<p>The <b>budget</b> is attached.</p>' } })
     await waitFor(() => expect(frame()).toBeInTheDocument())
-    // jsdom shows no srcdoc: the frame is given what Chromium would show of it.
-    frame().contentDocument!.body.innerHTML = '<p>The <b>budget</b> is attached.</p><style>.budget {}</style>'
     const marked = highlights(frame().contentWindow!)
     act(() => void c.current!.act('find'))
     fireEvent.change(field(), { target: { value: 'budget' } })
@@ -963,7 +963,7 @@ describe('HTML mail', () => {
     open([message], {}, bodies)
     await screen.findByText(/Images are off/)
     expect(frame()).toHaveAttribute('sandbox', 'allow-same-origin allow-popups allow-popups-to-escape-sandbox')
-    const doc = frame().getAttribute('srcdoc')!
+    const doc = framed(frame())
     expect(doc).toContain(NO_REMOTE)
     expect(doc).toContain('<base target="_blank">')
     expect(doc).toContain('<h1>Sale</h1>')
@@ -995,14 +995,14 @@ describe('HTML mail', () => {
     open([message], {}, bodies)
     await waitFor(() => expect(frame()).toBeInTheDocument())
     expect(screen.queryByText(/Images are off/)).toBeNull()
-    expect(frame().getAttribute('srcdoc')).toContain(NO_REMOTE)
+    expect(framed(frame())).toContain(NO_REMOTE)
   })
 
   it('sends no referrer from the frame, so images the user allows do not learn the local server', async () => {
     const { message, bodies } = html('<p>Hi</p>')
     open([message], {}, bodies)
     await waitFor(() => expect(frame()).toBeInTheDocument())
-    expect(frame().getAttribute('srcdoc')).toContain('<meta name="referrer" content="no-referrer">')
+    expect(framed(frame())).toContain('<meta name="referrer" content="no-referrer">')
   })
 
   it.each([
@@ -1013,7 +1013,7 @@ describe('HTML mail', () => {
     const { message, bodies } = html(body)
     open([message], {}, bodies)
     await waitFor(() => expect(frame()).toBeInTheDocument())
-    const doc = frame().getAttribute('srcdoc')!
+    const doc = framed(frame())
     expect(doc.match(/<meta[^>]*referrer[^>]*>/gi)).toEqual(['<meta name="referrer" content="no-referrer">'])
     expect(doc).toContain('<p>Hi</p>')
   })
@@ -1023,7 +1023,7 @@ describe('HTML mail', () => {
     const { onTrust } = open([message], {}, bodies)
     fireEvent.click(await screen.findByRole('button', { name: 'Show' }))
     expect(screen.queryByText(/Images are off/)).toBeNull()
-    expect(frame().getAttribute('srcdoc')).not.toContain(NO_REMOTE)
+    expect(framed(frame())).not.toContain(NO_REMOTE)
     expect(onTrust).not.toHaveBeenCalled()
   })
 
@@ -1035,7 +1035,7 @@ describe('HTML mail', () => {
     expect(count).toHaveAttribute('title', 'SendGrid, GitHub')
     expect(screen.getByText('Images are off to prevent tracking.')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Show' }))
-    const doc = frame().getAttribute('srcdoc')!
+    const doc = framed(frame())
     expect(doc).toContain('https://images.example.com/a.png')
     expect(doc).not.toContain('sendgrid')
     expect(doc).not.toContain('beacon')
@@ -1048,7 +1048,7 @@ describe('HTML mail', () => {
     expect(await screen.findByRole('button', { name: '1 tracker blocked' })).toHaveAttribute('title', 'Mailchimp')
     expect(document.querySelector('.strip')).toBeNull()
     expect(screen.queryByText(/Images are off/)).toBeNull()
-    expect(frame().getAttribute('srcdoc')).not.toContain('list-manage')
+    expect(framed(frame())).not.toContain('list-manage')
   })
 
   it('shows every sender’s images when Privacy says always, and still blocks trackers', async () => {
@@ -1056,7 +1056,7 @@ describe('HTML mail', () => {
     open([message], { always: true }, bodies)
     expect(await screen.findByRole('button', { name: '1 tracker blocked' })).toBeInTheDocument()
     expect(screen.queryByText(/Images are off/)).toBeNull()
-    const doc = frame().getAttribute('srcdoc')!
+    const doc = framed(frame())
     expect(doc).not.toContain(NO_REMOTE)
     expect(doc).not.toContain('sendgrid')
   })
@@ -1077,7 +1077,7 @@ describe('HTML mail', () => {
     const { message, bodies } = html('<img src="https://images.example.com/a.png">')
     open([message], {}, bodies)
     await screen.findByText(/Images are off/)
-    expect(frame().getAttribute('srcdoc')).toContain('<img data-blocked-src="https://images.example.com/a.png">')
+    expect(framed(frame())).toContain('<img data-blocked-src="https://images.example.com/a.png">')
   })
 
   it('trusts the sender for good when asked', async () => {
@@ -1118,8 +1118,8 @@ describe('HTML mail', () => {
     const { message, bodies } = html('<table bgcolor="#ffffff"><tr><td style="color: #000">Sale</td></tr></table>')
     open([message], {}, bodies)
     await waitFor(() => expect(frame()).toBeInTheDocument())
-    expect(frame().getAttribute('srcdoc')).toContain('<table bgcolor="#ffffff">')
-    expect(frame().getAttribute('srcdoc')).toContain('color-scheme: light')
+    expect(framed(frame())).toContain('<table bgcolor="#ffffff">')
+    expect(framed(frame())).toContain('color-scheme: light')
     expect(screen.queryByRole('button', { name: 'Original colors' })).toBeNull()
   })
 
@@ -1128,14 +1128,14 @@ describe('HTML mail', () => {
     const { message, bodies } = html('<table bgcolor="#ffffff"><tr><td style="color: #000">Sale</td></tr></table>')
     open([message], {}, bodies)
     await waitFor(() => expect(frame()).toBeInTheDocument())
-    expect(frame().getAttribute('srcdoc')).toContain('<table bgcolor="#12171b">')
-    expect(frame().getAttribute('srcdoc')).toContain('style="color: #e6ebee"')
-    expect(frame().getAttribute('srcdoc')).toContain('color-scheme: dark')
+    expect(framed(frame())).toContain('<table bgcolor="#12171b">')
+    expect(framed(frame())).toContain('style="color: #e6ebee"')
+    expect(framed(frame())).toContain('color-scheme: dark')
     fireEvent.click(screen.getByRole('button', { name: 'Original colors' }))
-    expect(frame().getAttribute('srcdoc')).toContain('<table bgcolor="#ffffff">')
-    expect(frame().getAttribute('srcdoc')).toContain('color-scheme: light')
+    expect(framed(frame())).toContain('<table bgcolor="#ffffff">')
+    expect(framed(frame())).toContain('color-scheme: light')
     fireEvent.click(screen.getByRole('button', { name: 'Dark colors' }))
-    expect(frame().getAttribute('srcdoc')).toContain('<table bgcolor="#12171b">')
+    expect(framed(frame())).toContain('<table bgcolor="#12171b">')
   })
 
   // jsdom evaluates no media queries, so this checks the frame's color-scheme, which Chromium answers them from.
@@ -1154,9 +1154,9 @@ describe('HTML mail', () => {
     const { message, bodies } = html('<p style="background: white">Sale</p>')
     open([message], {}, bodies)
     await waitFor(() => expect(frame()).toBeInTheDocument())
-    expect(frame().getAttribute('srcdoc')).toContain('background: white')
+    expect(framed(frame())).toContain('background: white')
     act(() => scheme.set(true))
-    expect(frame().getAttribute('srcdoc')).toContain('background: #12171b')
+    expect(framed(frame())).toContain('background: #12171b')
   })
 
   it('shows mail dark in the dark theme set in Dispatch, whatever the system shows', async () => {
@@ -1165,9 +1165,9 @@ describe('HTML mail', () => {
     const { message, bodies } = html('<p style="background: white">Sale</p>')
     open([message], {}, bodies)
     await waitFor(() => expect(frame()).toBeInTheDocument())
-    expect(frame().getAttribute('srcdoc')).toContain('background: white')
+    expect(framed(frame())).toContain('background: white')
     act(() => (scheme.set(false), applyAppearance({ theme: 'dark' })))
-    expect(frame().getAttribute('srcdoc')).toContain('background: #12171b')
+    expect(framed(frame())).toContain('background: #12171b')
   })
 
   it('shows mail as sent in the dark scheme when set to, with the moon to turn it dark', async () => {
@@ -1176,9 +1176,9 @@ describe('HTML mail', () => {
     const { message, bodies } = html('<table bgcolor="#ffffff"><tr><td>Sale</td></tr></table>')
     open([message], {}, bodies)
     await waitFor(() => expect(frame()).toBeInTheDocument())
-    expect(frame().getAttribute('srcdoc')).toContain('<table bgcolor="#ffffff">')
+    expect(framed(frame())).toContain('<table bgcolor="#ffffff">')
     fireEvent.click(screen.getByRole('button', { name: 'Dark colors' }))
-    expect(frame().getAttribute('srcdoc')).toContain('<table bgcolor="#12171b">')
+    expect(framed(frame())).toContain('<table bgcolor="#12171b">')
   })
 
   it("sizes mail's text with the app's", async () => {
@@ -1186,7 +1186,7 @@ describe('HTML mail', () => {
     const { message, bodies } = html('<p>Sale</p>')
     open([message], {}, bodies)
     await waitFor(() => expect(frame()).toBeInTheDocument())
-    expect(frame().getAttribute('srcdoc')).toContain('font: 16px/1.6')
+    expect(framed(frame())).toContain('font: 16px/1.6')
   })
 
   it('shows the images of a trusted sender at once', async () => {
@@ -1194,7 +1194,7 @@ describe('HTML mail', () => {
     open([message], { imagesFrom: ['news@shop.example'] }, bodies)
     await waitFor(() => expect(frame()).toBeInTheDocument())
     expect(screen.queryByText(/Images are off/)).toBeNull()
-    expect(frame().getAttribute('srcdoc')).not.toContain(NO_REMOTE)
+    expect(framed(frame())).not.toContain(NO_REMOTE)
   })
 
   it('shows the images of anyone at a trusted domain at once', async () => {
@@ -1202,7 +1202,7 @@ describe('HTML mail', () => {
     open([message], { imagesFrom: ['@shop.example'] }, bodies)
     await waitFor(() => expect(frame()).toBeInTheDocument())
     expect(screen.queryByText(/Images are off/)).toBeNull()
-    expect(frame().getAttribute('srcdoc')).not.toContain(NO_REMOTE)
+    expect(framed(frame())).not.toContain(NO_REMOTE)
   })
 
   it('keeps images off for another domain that ends the same', async () => {
@@ -1212,10 +1212,10 @@ describe('HTML mail', () => {
   })
   it('hides an HTML reply’s quote, and shows it whole on asking', async () => {
     open([mail({ messageId: '<re@test>' })], {}, { '<re@test>': { html: '<p>Yes, at noon.</p><p>On Tue, Anna wrote:</p><blockquote type="cite">Lunch?</blockquote>' } })
-    await waitFor(() => expect(frame().srcdoc).toContain('Yes, at noon.'))
-    expect(frame().srcdoc).not.toContain('Lunch?')
+    await waitFor(() => expect(framed(frame())).toContain('Yes, at noon.'))
+    expect(framed(frame())).not.toContain('Lunch?')
     fireEvent.click(screen.getByRole('button', { name: 'Show quoted text' }))
-    expect(frame().srcdoc).toContain('Lunch?')
+    expect(framed(frame())).toContain('Lunch?')
   })
 
   it('keeps the height of an image sized by its height alone, and lets one with a width keep its shape', () => {
@@ -1297,10 +1297,7 @@ describe('links in mail', () => {
     vi.stubGlobal('open', vi.fn())
     open([mail({ messageId: '<links@test>' })], props, { '<links@test>': { html: body, ...message } })
     await waitFor(() => expect(frame()).toBeInTheDocument())
-    // jsdom shows no srcdoc: the frame is given what Chromium would show of it, and told it has loaded.
     const doc = frame().contentDocument!
-    doc.body.innerHTML = body
-    fireEvent.load(frame())
     const click = (link: Element) => {
       let opens = true
       act(() => void (opens = link.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }))))
@@ -1472,12 +1469,9 @@ describe('keys in HTML mail', () => {
 
   /** A mail with a survey's field in its frame, and the keydowns the window gets from it. */
   async function survey() {
-    open([mail({ messageId: '<survey@test>' })], {}, { '<survey@test>': { html: '<p>Quick survey</p><input id="answer"><div id="rich" contenteditable="true"></div>' } })
+    open([mail({ messageId: '<survey@test>' })], {}, { '<survey@test>': { html: '<p id="text">Quick survey</p><input id="answer"><div id="rich" contenteditable="true"></div>' } })
     await waitFor(() => expect(frame()).toBeInTheDocument())
-    // jsdom shows no srcdoc: the frame is given what Chromium would show of it, and told it has loaded.
     const doc = frame().contentDocument!
-    doc.body.innerHTML = '<p id="text">Quick survey</p><input id="answer"><div id="rich" contenteditable="true"></div>'
-    fireEvent.load(frame())
     // As the keyboard sends it: keyDown on the element in the frame's own realm, with its keyCode and code.
     const type = (id: string, key: string) =>
       doc.getElementById(id)!.dispatchEvent(new (doc.defaultView as typeof globalThis).KeyboardEvent('keydown', { key, code: `Key${key.toUpperCase()}`, bubbles: true, cancelable: true }))

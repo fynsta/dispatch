@@ -2,6 +2,7 @@ import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/re
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { account, day, emit, mail } from '../../test/fake-backend'
+import { framed } from '../../test/frames'
 import { me, inbox, start, rows, subjects, selected, title, press, reading, paletteItems, field, header, palette, item, command, typeInPalette, sheet, sidebar, sidebarRow, railItem, toasted, searchField, dragTo } from '../../test/app'
 
 // Feeds: following them, their folders, their items in the list and the reader.
@@ -532,7 +533,7 @@ describe('feeds', () => {
     press('Enter')
     const frame = await waitFor(() => document.querySelector<HTMLIFrameElement>('.mail-frame iframe')!)
     expect(screen.queryByText(/Images are off/)).toBeNull()
-    expect(frame.getAttribute('srcdoc')).not.toContain('Content-Security-Policy')
+    expect(framed(frame)).not.toContain('Content-Security-Policy')
   })
 
   it('unsubscribes from the feed shown, from the palette, after asking', async () => {
@@ -677,7 +678,7 @@ describe('feeds', () => {
     await waitFor(() => expect(feedItems()).toContain('A Blog1'))
     openFeed('A Blog')
     await waitFor(() => expect(subjects()).toEqual(['New post', 'Old post']))
-    const shown = () => reading()?.querySelector('iframe')?.getAttribute('srcdoc') ?? ''
+    const shown = () => framed(reading()?.querySelector('iframe'))
     press('Enter')
     await waitFor(() => expect(shown()).toContain('The whole article'))
     press('Escape')
@@ -698,7 +699,7 @@ describe('feeds', () => {
     await start(server)
     openFeed('A Blog')
     await waitFor(() => expect(subjects()).toEqual(['New post', 'Old post']))
-    const shown = () => reading()?.querySelector('iframe')?.getAttribute('srcdoc') ?? ''
+    const shown = () => framed(reading()?.querySelector('iframe'))
     press('Enter')
     await waitFor(() => expect(shown()).toContain('As first posted'))
 

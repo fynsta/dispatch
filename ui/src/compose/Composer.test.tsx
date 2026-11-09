@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import type { ComponentProps } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { recipientsIn } from '../../../test/recipients'
+import { framed } from '../../../test/frames'
 import { account, FakeServer, Refusal } from '../../../test/fake-backend'
 import { Composer } from './Composer'
 import { signatureBlock, replyDraft } from './drafts'
@@ -1328,7 +1329,7 @@ describe('formatting', () => {
     const quote = '<p>---------- Forwarded message ----------<br>From: Anna &lt;anna@example.com&gt;<br>Date: Oct 20, 2026<br>Subject: Lunch<br>To: Me &lt;me@example.com&gt;</p><p>Lunch on <b>Friday</b>?</p>'
     const { onSend } = open({ to: 'ben@example.com', subject: 'Fwd: Lunch', text: 'FYI', forward: true, quote })
     expect(screen.queryByRole('button', { name: /Quoted message/ })).toBeNull()
-    const shown = document.querySelector('.composer-forwarded iframe')?.getAttribute('srcdoc') ?? ''
+    const shown = framed(document.querySelector('.composer-forwarded iframe'))
     expect(shown).toMatch(/class="dispatch-forwarded-from"[^>]*>Anna</)
     expect(shown).toContain('<b>Friday</b>')
     expect(shown).not.toContain('Forwarded message')
@@ -1343,7 +1344,7 @@ describe('formatting', () => {
     const { onSend } = open({ to: 'anna@example.com', subject: 'Re: Lunch', text: 'Yes', quote: '<p>Anna wrote:</p><blockquote><b>Lunch?</b></blockquote>' })
     expect(document.querySelector('iframe')).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: /Quoted message/ }))
-    expect(document.querySelector('iframe')?.getAttribute('srcdoc')).toContain('<b>Lunch?</b>')
+    expect(framed(document.querySelector('iframe'))).toContain('<b>Lunch?</b>')
     fireEvent.click(screen.getByRole('button', { name: 'Leave out the quoted message' }))
     expect(screen.queryByRole('button', { name: /Quoted message/ })).toBeNull()
     fireEvent.keyDown(body(), { key: 'Enter', metaKey: true })

@@ -6,6 +6,7 @@ import type { RichText } from './compose/Editor'
 import { parse } from './times'
 import { me, anna, ben, shop, self, inbox, files, twoAccounts, start, rows, subjects, selected, toast, title, press, go, reading, focusedAsShown, paletteItems, field, body, chips, chipNames, arriving, itemsOf, inSentence, header, palette, item, command, typeInPalette, sidebar, openFolder, runCommand, toasted, folderItems, searchField } from '../../test/app'
 import { recipientsIn } from '../../test/recipients.ts'
+import { framed } from '../../test/frames.ts'
 
 // Writing and sending: the composer, Undo, drafts in windows of their own, templates, and mail sent offline.
 
@@ -71,7 +72,7 @@ describe('writing', () => {
     expect(recipientsIn('To')).toBe('')
     // The mail passed on shows below what is written, as a card, and not in the text to edit.
     expect(body().value).not.toContain('Forwarded message')
-    expect(document.querySelector('.composer-forwarded iframe')?.getAttribute('srcdoc')).toMatch(/class="dispatch-forwarded-from"[^>]*>Ben Okafor</)
+    expect(framed(document.querySelector('.composer-forwarded iframe'))).toMatch(/class="dispatch-forwarded-from"[^>]*>Ben Okafor</)
     expect(server.requests('GET attachments')).toHaveLength(0)
   })
 
@@ -188,7 +189,7 @@ describe('writing', () => {
     const first = document.querySelectorAll<HTMLElement>('section.reader-message')[0]
     fireEvent.click(within(first).getByRole('button', { name: 'Forward this message' }))
     await waitFor(() => expect(field('Subject')).toHaveValue('Fwd: Lunch on Friday?'))
-    expect(document.querySelector('.composer-forwarded iframe')?.getAttribute('srcdoc')).toMatch(/Text of Lunch on Friday\?/)
+    expect(framed(document.querySelector('.composer-forwarded iframe'))).toMatch(/Text of Lunch on Friday\?/)
   })
 
   it('quotes the images the reader shows, and leaves the others off', async () => {
@@ -202,10 +203,10 @@ describe('writing', () => {
       await start(server)
       press('Enter')
       if (show) fireEvent.click(await screen.findByRole('button', { name: 'Show' }))
-      await waitFor(() => expect(document.querySelector('.mail-frame iframe')?.getAttribute('srcdoc')).toContain('The chart:'))
+      await waitFor(() => expect(framed(document.querySelector('.mail-frame iframe'))).toContain('The chart:'))
       press('r')
       fireEvent.click(await screen.findByRole('button', { name: 'Quoted message' }))
-      const frame = document.querySelector('.quoted iframe')!.getAttribute('srcdoc')!
+      const frame = framed(document.querySelector('.quoted iframe'))
       document.body.innerHTML = ''
       return frame
     }
@@ -401,7 +402,7 @@ describe('writing', () => {
     fireEvent.keyDown(body(), { key: 'Enter', metaKey: true })
     await toasted('Sending…')
     await waitFor(() => expect(shown().at(-1)).toEqual(['', 'sending']))
-    await waitFor(() => expect(document.querySelector('.reader-message.is-sending iframe')?.getAttribute('srcdoc')).toContain('See <strong>you</strong> there'))
+    await waitFor(() => expect(framed(document.querySelector('.reader-message.is-sending iframe'))).toContain('See <strong>you</strong> there'))
     await act(() => vi.advanceTimersByTimeAsync(5000))
     await toasted('Sent')
     await waitFor(() => expect(shown().at(-1)).toEqual(['Sent', 'message']))

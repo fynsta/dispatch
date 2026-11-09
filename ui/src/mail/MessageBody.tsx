@@ -628,21 +628,15 @@ export function MailFrame({
   // The frame sends no referrer (frameStyle); strip the mail's own referrer meta tags, since the last one in a page wins.
   const page = useMemo(() => (dark ? darken(off?.html ?? html) : (off?.html ?? html)).replace(/<meta\b[^<>]*\bname\s*=\s*["']?referrer\b[^<>]*>/gi, ''), [html, off, dark])
   const size = FRAME_TEXT[useAppearance().textSize ?? 'medium']
-  const srcDoc = (off ? nothingRemote(off.allowed) : '') + frameStyle(dark, size) + page
-  // Documents whose size the frame already follows.
-  const fitted = useRef(new WeakSet<Document>())
+  const source = (off ? nothingRemote(off.allowed) : '') + frameStyle(dark, size) + page
 
-  // The frame's load event waits for every image, which can take long from a slow site. So the size starts following
-  // the mail as soon as its document is parsed, and grows as images arrive. A body already at hand can be parsed before
-  // this runs.
-  useEffect(() => {
-    let next = requestAnimationFrame(function check() {
-      const doc = frame.current?.contentDocument
-      if (doc && !fitted.current.has(doc) && doc.URL === 'about:srcdoc' && doc.readyState !== 'loading') fit()
-      else next = requestAnimationFrame(check)
-    })
-    return () => cancelAnimationFrame(next)
-  }, [srcDoc])
+  useLayoutEffect(() => {
+    const doc = frame.current!.contentDocument!
+    doc.open()
+    doc.write(source)
+    doc.close()
+    return fit(doc)
+  }, [source])
 
   /** Sets the frame height to the mail's. A page is never shorter than its frame, so mail shorter than the frame is
    * measured by its own box, rounded up (a fraction of a pixel short would scroll). */
@@ -654,19 +648,17 @@ export function MailFrame({
     setHeight(own < frame.current!.clientHeight ? own : Math.max(own, doc.documentElement.scrollHeight))
   }
 
-  function fit() {
-    const doc = frame.current?.contentDocument
-    if (!doc?.body || fitted.current.has(doc)) return
-    fitted.current.add(doc)
+  function fit(doc: Document) {
     keepSizes(doc)
     backArrows(doc)
     linkText(doc)
     opensOutside(doc)
     playersIn(doc)
+    measure()
     // Re-measure whenever the mail changes size: an image or font arrives, or the frame narrows and text wraps.
     const view = doc.defaultView as (Window & typeof globalThis) | null
-    if (view?.ResizeObserver) new view.ResizeObserver(measure).observe(doc.body)
-    else measure()
+    const sizes = view?.ResizeObserver && new view.ResizeObserver(measure)
+    sizes?.observe(doc.body)
     // Forwards keys typed while the mail has focus to the app's shortcuts, except keys typed into a field in the mail
     // (a survey's), which the window would otherwise see as coming from no field. Caps Lock is passed as `modifierCapsLock`.
     doc.onkeydown = (e) => {
@@ -720,6 +712,7 @@ export function MailFrame({
     }
     doc.documentElement.onmouseleave = () => onHover?.(null)
     onReady?.()
+    return () => sizes?.disconnect()
   }
 
   // Chromium answers the mail's prefers-color-scheme from the frame's own color-scheme, not its document's; left to
@@ -731,9 +724,7 @@ export function MailFrame({
       title={t('Message')}
       sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox"
       allow="fullscreen"
-      srcDoc={srcDoc}
       style={{ height, colorScheme: dark ? 'dark' : 'light' }}
-      onLoad={fit}
     />
   )
 }
