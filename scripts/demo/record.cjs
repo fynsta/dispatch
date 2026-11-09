@@ -133,6 +133,10 @@ async function encoder() {
   return win
 }
 
+// The film keeps no sound, and a page's video or tone would otherwise play out loud on the Mac while it is made: audio
+// goes to a fake device that keeps time but reaches no speaker.
+app.commandLine.appendSwitch('disable-audio-output')
+
 app.whenReady().then(async () => {
   if (DEMO_THEME) nativeTheme.themeSource = DEMO_THEME
   // An offscreen window paints at 1x: a larger one zoomed in lays out the same at DEMO_SCALE times the pixels.
