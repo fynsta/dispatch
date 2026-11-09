@@ -1605,6 +1605,20 @@ describe('sidebar', () => {
     await waitFor(() => expect(document.querySelector('.spinner')).toBeNull())
   })
 
+  it('shows a folder shown before with its mail at once while it loads again', async () => {
+    const server = await start(twoAccounts())
+    openFolder('me@work.org')
+    await waitFor(() => expect(subjects()).toEqual(['Work news']))
+    openFolder('me@work.org', 'Sent')
+    await waitFor(() => expect(title()).toBe('Sent'))
+    await waitFor(() => expect(document.querySelector('.spinner')).toBeNull())
+    server.on('GET messages', () => new Promise(() => {}))
+    openFolder('me@work.org')
+    await waitFor(() => expect(title()).toBe('Inbox'))
+    expect(subjects()).toEqual(['Work news'])
+    expect(document.querySelector('.spinner')).toBeNull()
+  })
+
   it('pages on in a folder whose first page was still loading when new mail came', async () => {
     const server = await start(twoAccounts())
     let answer = () => {}

@@ -85,8 +85,10 @@ export function useMailList(view: View, search: string, shown: boolean) {
   // `date`, older pages load until the list passes it, and `otherwise` runs if it still isn't there.
   const pendingOpen = useRef<{ id: string; accountId?: string; messageId?: string | null; where: string; date?: string; otherwise?: () => void } | null>(null)
   const where = listKey(view, search)
-  // The list (`listKey`) whose first page has arrived; until then the previous list's content stays shown.
+  // The list (`listKey`) whose first page has arrived.
   const loadedFor = useRef<string | null>(null)
+  // What each list held when another was shown, by `listKey`, shown again at once while it reloads.
+  const lastShown = useRef(new Map<string, Summary[]>())
   // A conversation open when a search closes is reopened if the next loaded list contains it.
   const keepOpen = useRef<Summary | null>(null)
 
@@ -260,8 +262,11 @@ export function useMailList(view: View, search: string, shown: boolean) {
     setReading(false)
     setChecked(new Set())
     shownAt.current++
-    // Clear the previous view's mail so the spinner shows instead of stale mail.
-    setMessages([])
+    const before = loadedFor.current
+    setMessages((list) => {
+      if (before) lastShown.current.set(before, list)
+      return lastShown.current.get(where) ?? []
+    })
     setHasMore(false)
     cursor.current = null
     deeperCursor.current = null
