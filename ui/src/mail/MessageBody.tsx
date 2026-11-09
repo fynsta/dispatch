@@ -659,6 +659,7 @@ export function MailFrame({
     backArrows(doc)
     linkText(doc)
     opensOutside(doc)
+    autoplays(doc)
     // Re-measure whenever the mail changes size: an image or font arrives, or the frame narrows and text wraps.
     const view = doc.defaultView as (Window & typeof globalThis) | null
     if (view?.ResizeObserver) new view.ResizeObserver(measure).observe(doc.body)
@@ -753,6 +754,17 @@ export function goTo(doc: Document, id: string) {
  * `_self` or a frame name would load the page inside the reader. */
 export function opensOutside(doc: Document) {
   for (const link of doc.querySelectorAll('a[href], area[href]')) if (!link.getAttribute('href')!.startsWith('#')) link.setAttribute('target', '_blank')
+}
+
+/** Plays muted autoplay videos (a blog's moving pictures) while they are in view: a sandboxed frame ignores `autoplay`. */
+export function autoplays(doc: Document) {
+  const videos = [...doc.querySelectorAll<HTMLVideoElement>('video[autoplay][muted]')]
+  const view = doc.defaultView as (Window & typeof globalThis) | null
+  if (!videos.length || !view?.IntersectionObserver || view.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+  const watch = new view.IntersectionObserver((seen) => {
+    for (const { target, isIntersecting } of seen) isIntersecting ? (target as HTMLVideoElement).play().catch(() => {}) : (target as HTMLVideoElement).pause()
+  })
+  videos.forEach((video) => watch.observe(video))
 }
 
 /** Substack footnotes only link back from their numbers; adds a ↩ link at the end of each note, like Markdown footnotes have. */

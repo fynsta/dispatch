@@ -430,8 +430,9 @@ export async function startServer({
   aiRoutes(app, ctx)
   voiceRoutes(app, ctx)
 
-  // Only the app's own scripts run; mail is shown in a frame without scripts and may load images and styles from anywhere.
-  const policy = "default-src 'self'; script-src 'self'; img-src * data: blob:; style-src * 'unsafe-inline'; font-src * data:; frame-src 'self'; connect-src 'self'"
+  // Only the app's own scripts run; mail is shown in a frame without scripts and may load images, video and styles from
+  // anywhere. The frame's srcdoc inherits this policy, so what it may load is allowed here.
+  const policy = "default-src 'self'; script-src 'self'; img-src * data: blob:; media-src * data: blob:; style-src * 'unsafe-inline'; font-src * data:; frame-src 'self'; connect-src 'self'"
   app.use((req: Req, res: Res, next: Next) => (res.set('Content-Security-Policy', policy), next()))
   if (staticDir) app.use(express.static(staticDir))
 

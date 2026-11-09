@@ -216,7 +216,7 @@ describe('who may ask', () => {
     expect(response.status).toBe(200)
     expect(await response.text()).toContain('<title>Dispatch</title>')
     expect(response.headers.get('content-security-policy')).toBe(
-      "default-src 'self'; script-src 'self'; img-src * data: blob:; style-src * 'unsafe-inline'; font-src * data:; frame-src 'self'; connect-src 'self'",
+      "default-src 'self'; script-src 'self'; img-src * data: blob:; media-src * data: blob:; style-src * 'unsafe-inline'; font-src * data:; frame-src 'self'; connect-src 'self'",
     )
   })
 
