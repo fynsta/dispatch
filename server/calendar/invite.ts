@@ -1,4 +1,5 @@
-import { block, calendarOf, cn, components, escapeText, first, fold, readEvent, stamp, text, time, wallIn, type Component, type Line } from './ical.ts'
+import { block, calendarOf, cn, first, readEvent, stamp, text, time, wallIn } from './ical.ts'
+import { components, escapeText, fold, type Component, type Line } from '../text/contentlines.ts'
 import { t } from '../text/words.ts'
 import type { Person } from '../api/mail.js'
 

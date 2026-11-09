@@ -197,7 +197,7 @@ The rest of the top of `server/`, by what it is for:
   them in `vocabulary.ts`, with month names in `dates.ts`, which mail, bookings, trust, feeds and AI read with),
   `fold.ts` (text folded for matching, for both sides), `html.ts` (HTML as a document, as plain text and as Markdown),
   `escape.ts` (text escaped for HTML and XML, for both sides), `mime.ts` (raw headers and parts, for import, lists and
-  signing alike), `markup.ts` (the schema.org items senders embed) and `addresses.ts` (what an address is and what it
+  signing alike), `contentlines.ts` (the lines iCalendar and vCard are both written in: components, folding, escapes), `markup.ts` (the schema.org items senders embed) and `addresses.ts` (what an address is and what it
   says, its domain, no-reply, free mail, for the server and every field in the window that takes one).
 - `net/`, reaching other servers: `dav.ts` (WebDAV for CalDAV and CardDAV, and their sync-collection), `reach.ts`
   (which accounts' servers can't be reached now), `public-only.ts` (addresses from mail or a site reach only the
@@ -226,7 +226,8 @@ or none (`server/mail/codes.mails.test.ts`). `scripts/mail-fixtures.mjs` makes s
 - `site/`: the website and the reference, deployed by `.github/workflows/deploy-site.yml`.
 - `scripts/`: packaging (`package.sh`, `harden-mac.sh`), deploying the server, the test runner, and `demo/` for
   videos and screenshots (see AGENTS.md). For reviewing the architecture: `imports.mjs` (the import graph, its cycles,
-  and who imports a module's names) and `frozen-reads.mjs` (where server code may change what `files.ts` read in place).
+  who imports a module's names, and whether a server module the window bundles imports Node's, which
+  `npm run typecheck` checks) and `frozen-reads.mjs` (where server code may change what `files.ts` read in place).
 - `docs/`: designs of the larger parts and plans for later ([PLANS.md](docs/PLANS.md)), and what Google's APIs were
   measured to do ([GOOGLE.md](docs/GOOGLE.md)); `design/`: mockups.
 - `LICENSE` (AGPL-3.0-or-later) and `NOTICE`.

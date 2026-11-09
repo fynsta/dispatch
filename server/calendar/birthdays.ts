@@ -6,7 +6,7 @@ import { savedContacts, unaddressed } from '../contacts/pictures.ts'
 import { together } from '../contacts/together.ts'
 import { fold } from '../text/fold.ts'
 import { BIRTHDAY, BIRTHDAY_OF, NO_ALARM } from './events.ts'
-import { escapeText, fold as foldLine } from './ical.ts'
+import { escapeText, fold as foldLine } from '../text/contentlines.ts'
 import { t } from '../text/words.ts'
 import { phrase } from '../text/i18n.ts'
 

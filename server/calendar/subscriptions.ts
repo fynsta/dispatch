@@ -1,5 +1,6 @@
 // Subscriptions: calendars fetched from an address as .ics files, and what changed in them.
-import { calendarOf, text, type Component } from './ical.ts'
+import { calendarOf, text } from './ical.ts'
+import type { Component } from '../text/contentlines.ts'
 import { t } from '../text/words.ts'
 import { get as getPage, type Fetched } from '../net/http.ts'
 import { shownHost } from '../net/hosts.ts'

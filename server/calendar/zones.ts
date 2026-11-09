@@ -1,5 +1,6 @@
 import { data, UNFOLDED, type ResourceRow } from './copy.ts'
-import { calendarOf, first, ianaZone, time, type Component } from './ical.ts'
+import { calendarOf, first, ianaZone, time } from './ical.ts'
+import type { Component } from '../text/contentlines.ts'
 
 // UTC and Etc/GMT±n name an offset, not a place someone is in.
 const placeless = (zone: string) => zone === 'UTC' || zone.startsWith('Etc/')

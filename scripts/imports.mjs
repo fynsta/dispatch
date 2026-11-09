@@ -3,6 +3,8 @@
 //                                             often each of the server's areas imports another
 //   node scripts/imports.mjs cycles           the cycles alone; exits 1 when there are any
 //   node scripts/imports.mjs users <module>   which modules import each of <module>'s names (server/settings.ts)
+//   node scripts/imports.mjs window [list]    exits 1 when a server module the window bundles (what ui/src imports,
+//                                             and what those import) imports Node's or Electron's; `list` lists them
 import { execFileSync } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
 import { dirname, join, normalize } from 'node:path'
@@ -25,16 +27,10 @@ function resolve(from, spec) {
 // A dynamic import() is one at run time; `import('./x.ts').Name` is a type, which leaves no cycle.
 const IMPORTS = /(?:import|export)\s+(type\s+)?(?:(\{[^}]*\})|\*\s+as\s+\w+|\w+(?:\s*,\s*\{[^}]*\})?)\s+from\s+['"]([^'"]+)['"]|import\(\s*['"]([^'"]+)['"]\s*\)(?!\.(?!then\b)\w)|^import\s+['"]([^'"]+)['"]/gm
 
-/** What `file` imports at run time: type-only imports leave no cycle. */
-function importsOf(file) {
-  const found = new Set()
-  for (const m of readFileSync(file, 'utf8').matchAll(IMPORTS)) {
-    if (m[1]) continue
-    const to = resolve(file, m[3] ?? m[4] ?? m[5])
-    if (to) found.add(to)
-  }
-  return [...found]
-}
+/** What `file` names in its imports at run time: type-only imports leave no cycle. */
+const namedIn = (file) => [...new Set([...readFileSync(file, 'utf8').matchAll(IMPORTS)].filter((m) => !m[1]).map((m) => m[3] ?? m[4] ?? m[5]))]
+
+const importsOf = (file) => namedIn(file).map((spec) => resolve(file, spec)).filter(Boolean)
 
 function graph() {
   return Object.fromEntries(code.map((f) => [f, importsOf(f).filter((d) => code.includes(d))]))
@@ -78,6 +74,16 @@ if (command === 'cycles') {
       if (resolve(file, m[2]) === target) (users[`* as ${m[1]}`] ??= []).push(file)
   }
   for (const [name, files] of Object.entries(users).sort()) console.log(`${name.padEnd(24)} ${files.join(' ')}`)
+} else if (command === 'window') {
+  const g = graph()
+  const bundled = new Set()
+  const take = (file) => bundled.has(file) || (bundled.add(file), g[file].forEach(take))
+  for (const file of code) if (file.startsWith('ui/src/')) g[file].filter((d) => d.startsWith('server/')).forEach(take)
+  // The window's typecheck knows Node's types too (its test tools bring them), so it lets these through.
+  const ofNode = [...bundled].flatMap((file) => namedIn(file).filter((spec) => /^node:|^electron$/.test(spec)).map((spec) => `${file} imports ${spec}, which the window has not`))
+  if (ofNode.length) console.error(ofNode.join('\n'))
+  else if (target === 'list') console.log([...bundled].sort().join('\n'))
+  process.exit(ofNode.length ? 1 : 0)
 } else {
   const g = graph()
   const into = {}

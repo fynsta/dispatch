@@ -1,6 +1,6 @@
 import { simpleParser } from 'mailparser'
 import { describe, expect, it } from 'vitest'
-import { components } from './ical.ts'
+import { components } from '../text/contentlines.ts'
 import { counterTo, declineCounterTo, imip, inviteText, readInvite, replyTo } from './invite.ts'
 
 const crlf = (lines) => lines.join('\r\n') + '\r\n'

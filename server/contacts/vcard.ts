@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { components, escapeText, fold, quotedPrintable, unescape, type Component, type Line } from '../calendar/ical.ts'
+import { components, escapeText, fold, quotedPrintable, unescape, type Component, type Line } from '../text/contentlines.ts'
 import { isAddress } from '../text/addresses.ts'
 import type { AddressLabels } from './address-labels.ts'
 import { birthdayParts, cleanDetails, PHONE_KINDS, PLACE_KINDS } from './details.ts'

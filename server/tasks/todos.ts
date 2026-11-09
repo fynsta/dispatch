@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto'
-import { block, calendarOf, components, contentLine, escapeText, fileId, first, fold, midOf, stamp, text, type Component } from '../calendar/ical.ts'
+import { block, calendarOf, fileId, first, midOf, stamp, text } from '../calendar/ical.ts'
+import { components, contentLine, escapeText, fold, type Component } from '../text/contentlines.ts'
 import { t } from '../text/words.ts'
 import type { Fields } from './tasks.ts'
 

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { calendarOf, components, duration, instantOf, readEvent, time, wallTime, zoneBlock } from './ical.ts'
+import { calendarOf, duration, instantOf, readEvent, time, wallTime, zoneBlock } from './ical.ts'
+import { components } from '../text/contentlines.ts'
 
 const crlf = (lines) => lines.join('\r\n') + '\r\n'
 

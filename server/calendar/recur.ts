@@ -1,4 +1,5 @@
-import { DAY, day, duration, first, text, time, wallTime, type Component, type Wall } from './ical.ts'
+import { DAY, day, duration, first, text, time, wallTime, type Wall } from './ical.ts'
+import type { Component } from '../text/contentlines.ts'
 import { ruleOfParts, ruleParts } from './rrule.ts'
 
 /*
