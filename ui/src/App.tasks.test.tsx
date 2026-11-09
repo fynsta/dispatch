@@ -183,7 +183,7 @@ describe('the Tasks view', () => {
     server.taskLists.unshift({ id: 'work', source: 'a1', kind: 'caldav', name: 'Reminders', color: '#ff2968', writable: true, hidden: false, keeps: { time: true, important: true, steps: true, reminder: true, repeat: true, files: true }, error: null })
     await openTasks(server)
     press('v')
-    fireEvent.click(await screen.findByText('example.com · Reminders', { selector: '.palette *' }))
+    fireEvent.click(await screen.findByText('me@example.com · Reminders', { selector: '.palette *' }))
     await waitFor(() => expect(patches('t1')[0]?.body).toEqual({ list: 'work' }))
   })
 
@@ -653,7 +653,7 @@ describe('managing task lists', () => {
     const sidebar = screen.getByRole('navigation', { name: 'Tasks' })
     const heads = [...sidebar.querySelectorAll('.sidebar-account')].map((g) => [g.querySelector('.account-head .name')?.textContent ?? null, ...[...g.querySelectorAll('.item .name')].map((n) => n.textContent)])
     expect(heads).toEqual([
-      ['example.com', 'Reminders'],
+      ['me@example.com', 'Reminders'],
       [null, 'On this Mac'],
     ])
   })
@@ -675,7 +675,7 @@ describe('managing task lists', () => {
     expect(row('On this Mac')).toHaveClass('drop-before')
     dragTo('drop', row('On this Mac'), 0)
     expect(listed()).toEqual([
-      ['example.com', 'Reminders'],
+      ['me@example.com', 'Reminders'],
       ['On this Mac', 'Groceries', 'On this Mac', 'Errands'],
     ])
     expect(server.requests('POST settings').at(-1)!.body).toEqual({ sidebar: { order: { taskLists: ['work', 'local:3', 'local', 'local:2'] } } })
@@ -684,7 +684,7 @@ describe('managing task lists', () => {
     fireEvent.dragStart(groupsHeld()[1].querySelector('.account-head')!)
     dragTo('dragover', groupsHeld()[0], 0)
     dragTo('drop', groupsHeld()[0], 0)
-    expect(listed().map(([head]) => head)).toEqual(['On this Mac', 'example.com'])
+    expect(listed().map(([head]) => head)).toEqual(['On this Mac', 'me@example.com'])
 
     go('c')
     const calendar = await screen.findByRole('navigation', { name: 'Calendar' })

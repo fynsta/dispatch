@@ -335,6 +335,8 @@ export function AddressInput({
     }
     else if (e.key === 'Escape') setOpen(false)
     else return
+    // Tab takes the address and still goes on to the next field.
+    if (e.key === 'Tab') return
     e.preventDefault()
     e.stopPropagation()
   }

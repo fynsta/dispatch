@@ -3,6 +3,8 @@ import { useEffect, useMemo, useState, type KeyboardEvent } from 'react'
 import { call } from '../api'
 import { useCalled } from '../useCalled'
 import { lengthText } from './BookingSettings'
+import { calendarName } from './Calendars'
+import type { Account } from '../../../server/api/accounts.js'
 import { locale, t } from '../i18n'
 import { clock } from '../times'
 import { Switch } from '../components/Controls'
@@ -40,6 +42,7 @@ export function Availability({
   const [lengths, setLengths] = useState<number[] | null>(null)
   const [length, setLength] = useState(30)
   const [calendars, setCalendars] = useState<CalendarInfo[]>([])
+  const [accounts, setAccounts] = useState<Account[]>([])
   const [calendar, setCalendar] = useState<string | null>(null)
   const [times, setTimes] = useState<FreeTimes | null>(null)
   const [left, setLeft] = useState<Set<string>>(new Set())
@@ -48,10 +51,11 @@ export function Availability({
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
-    Promise.all([call('GET /api/booking'), call('GET /api/calendars/writable')])
-      .then(([state, writable]) => {
+    Promise.all([call('GET /api/booking'), call('GET /api/calendars/writable'), call('GET /api/accounts')])
+      .then(([state, writable, accounts]) => {
         if (!state.available) return setError(t('Booking needs a Dispatch server with a public address, in Settings → Dispatch server.'))
         setCalendars(writable)
+        setAccounts(accounts)
         setCalendar(state.main[accountId] ?? state.settings.bookedIn ?? writable[0]?.id ?? null)
         setLengths(state.settings.lengths)
         setLength(state.settings.lengths[0] ?? 30)
@@ -144,7 +148,7 @@ export function Availability({
           <select value={calendar ?? ''} onChange={(e) => setCalendar(e.target.value)}>
             {calendars.map((c) => (
               <option key={c.id} value={c.id}>
-                {c.name}
+                {calendarName(c, accounts)}
               </option>
             ))}
           </select>

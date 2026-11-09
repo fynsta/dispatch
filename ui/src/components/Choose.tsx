@@ -26,7 +26,7 @@ export function Choose<T>({
   placeholder: string
   options: Option<T>[]
   read: (typed: string) => Option<T> | null
-  nothing: string
+  nothing: string | ((typed: string) => string)
   onPick: (value: T) => void
   onClose: () => void
 }) {
@@ -68,7 +68,7 @@ export function Choose<T>({
             {!('typed' in o) && o.hint && <span className="muted small">{o.hint}</span>}
           </div>
         ))}
-        {!listed.length && <div className="palette-item muted">{nothing}</div>}
+        {!listed.length && <div className="palette-item muted">{typeof nothing === 'string' ? nothing : nothing(term)}</div>}
       </div>
     </Dialog>
   )

@@ -181,22 +181,27 @@ describe('AddressInput', () => {
     expect(options()).toEqual([])
   })
 
-  it('picks after the addresses already there with Tab, staying in the field for the next', async () => {
+  it('picks after the addresses already there with Tab, and goes on to the next field', async () => {
     const { input, chips, changes, user } = setup('x@example.com,')
     await user.type(input, 'car{Tab}')
     expect(chips()).toEqual(['x@example.com', 'Carla'])
     expect(changes.at(-1)).toBe('x@example.com, Carla <carla@example.com>, ')
     expect(input).toHaveValue('')
-    expect(input).toHaveFocus()
+    expect(input).not.toHaveFocus()
   })
 
-  it('makes a chip of what is typed on Tab with nobody suggested, staying in the field, and leaves it on Tab once empty', async () => {
+  it('makes a chip of what is typed on Tab with nobody suggested, and goes on, so the subject typed next isn’t a recipient', async () => {
+    const { field, user } = pair('', '')
+    await user.type(field('To'), 'x@example.com{Tab}')
+    expect(chipsIn('To')).toEqual(['x@example.com'])
+    expect(field('Cc')).toHaveFocus()
+  })
+
+  it('stays in the field for the next address on Enter', async () => {
     const { input, chips, user } = setup()
-    await user.type(input, 'x@example.com{Tab}')
+    await user.type(input, 'x@example.com{Enter}')
     expect(chips()).toEqual(['x@example.com'])
     expect(input).toHaveFocus()
-    await user.keyboard('{Tab}')
-    expect(input).not.toHaveFocus()
   })
 
   it('writes a person without a name as the address alone', async () => {

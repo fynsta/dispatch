@@ -21,6 +21,14 @@ function open(accounts: Account[], event: CalendarEvent | null = null) {
 
 const pdf = () => new File(['%PDF'], 'Agenda.pdf', { type: 'application/pdf' })
 
+describe('the calendar picker', () => {
+  it('names each calendar with its account, as accounts’ calendars share names', () => {
+    const work: Account = { ...account('a2', 'anna@launch.example', 'Anna'), label: 'LAUNCH' }
+    const { editor } = open([google, work])
+    expect(within(within(editor).getByLabelText('Calendar')).getAllByRole('option').map((o) => o.textContent)).toEqual(['me@gmail.com · Work', 'LAUNCH · Work'])
+  })
+})
+
 describe('an event’s files', () => {
   it('are put in the account’s Drive, picked or dropped, and linked to from the event made', async () => {
     const { server, onSave, editor } = open([google])

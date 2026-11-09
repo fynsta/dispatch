@@ -1,6 +1,6 @@
 import { Clock } from 'lucide-react'
 import { t } from '../i18n'
-import { describe, parse, type Choice } from '../times'
+import { describe, parse, read, type Choice } from '../times'
 import { Choose } from './Choose'
 
 /** Picks a time: one of the usual choices, or a typed time, shown as it was read before it is taken. */
@@ -15,7 +15,7 @@ export function When({ title, choices, onPick, onClose }: { title: string; choic
         const at = parse(typed.toLowerCase())
         return at && { label: describe(at), value: at }
       }}
-      nothing={t('Not a time Dispatch can read. Try “tomorrow 9am” or “next week”.')}
+      nothing={(typed) => (read(typed, new Date(), { past: true }) ? t('That time has passed.') : t('Not a time Dispatch can read. Try “tomorrow 9am” or “next week”.'))}
       onPick={onPick}
       onClose={onClose}
     />

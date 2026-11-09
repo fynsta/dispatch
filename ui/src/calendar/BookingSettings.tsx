@@ -4,6 +4,8 @@ import { call } from '../api'
 import { locale, t, tn } from '../i18n'
 import { useCalled } from '../useCalled'
 import { Choice, Hint, Switch } from '../components/Controls'
+import { calendarName } from './Calendars'
+import type { Account } from '../../../server/api/accounts.js'
 import type { BookingChanges, BookingState } from '../../../server/api/link.js'
 import type { CalendarInfo } from '../../../server/api/calendar.js'
 
@@ -12,7 +14,7 @@ import type { CalendarInfo } from '../../../server/api/calendar.js'
  * the booking link, bookable hours and lengths, which calendars count as busy, the calendar bookings go into, and the
  * page text. Every change is saved and sent to the server immediately.
  */
-export function BookingSettings({ calendars, onCopy }: { calendars: CalendarInfo[]; onCopy: (url: string) => void }) {
+export function BookingSettings({ calendars, accounts, onCopy }: { calendars: CalendarInfo[]; accounts: Account[]; onCopy: (url: string) => void }) {
   const [state, setState] = useState<BookingState | null>(null)
   const [writable, setWritable] = useState<CalendarInfo[]>([])
   const [error, setError] = useState<string | null>(null)
@@ -197,7 +199,7 @@ export function BookingSettings({ calendars, onCopy }: { calendars: CalendarInfo
       <Hint>{t('Events marked busy count, all-day ones too; those marked free, cancelled or declined don’t.')}</Hint>
       <div className="settings-card">
         {calendars.map((c) => (
-          <Switch key={c.id} label={c.name} checked={counts(c)} onChange={(on) => setCounts(c, on)} />
+          <Switch key={c.id} label={calendarName(c, accounts)} checked={counts(c)} onChange={(on) => setCounts(c, on)} />
         ))}
         {!calendars.length && <p className="settings-card-empty">{t('No calendars shown yet.')}</p>}
       </div>
@@ -210,7 +212,7 @@ export function BookingSettings({ calendars, onCopy }: { calendars: CalendarInfo
             <select value={s.bookedIn ?? ''} onChange={(e) => save({ bookedIn: e.target.value })}>
               {writable.map((c) => (
                 <option key={c.id} value={c.id}>
-                  {c.name}
+                  {calendarName(c, accounts)}
                 </option>
               ))}
             </select>

@@ -5,7 +5,7 @@ import { locale, t, tx } from '../i18n'
 import { shown } from '../keys'
 import { parseEvent, type EventLine } from '../times'
 import { msOf, repeatText, whenOf } from './calendar'
-import { colorOf } from './Calendars'
+import { calendarName, colorOf } from './Calendars'
 import { defaultCalendar } from './eventDrafts'
 import type { Account } from '../../../server/api/accounts.js'
 import type { CalendarInfo, EventDraft } from '../../../server/api/calendar.js'
@@ -24,8 +24,12 @@ function draftOf(line: EventLine): Partial<EventDraft> {
   }
 }
 
-const whenText = (draft: Pick<EventDraft, 'start' | 'end' | 'allDay'>) =>
-  `${new Intl.DateTimeFormat(locale(), { weekday: 'short', day: 'numeric', month: 'short' }).format(new Date(msOf(draft.start)))}, ${whenOf(draft, new Date(msOf(draft.start)))}`
+/** When the event is, its day first, unless the times already name their days as an event past midnight's do. */
+function whenText(draft: Pick<EventDraft, 'start' | 'end' | 'allDay'>) {
+  const start = new Date(msOf(draft.start))
+  const when = whenOf(draft, start)
+  return when === whenOf(draft) ? `${new Intl.DateTimeFormat(locale(), { weekday: 'short', day: 'numeric', month: 'short' }).format(start)}, ${when}` : when
+}
 
 /** Quick entry of a new event as one line, parsed while typing; ↵ creates it, Tab opens the editor with it. */
 export function QuickEvent({
@@ -62,7 +66,7 @@ export function QuickEvent({
       label={t('New event')}
       placeholder={t('New event… “Lunch with Anna tomorrow 12:30 for 1h at Café Rosa”')}
       text={text}
-      hint={calendar ? (enter) => tx('{enter} in {calendar} · {tab} for the calendar, guests and more', { enter, calendar: calendar.name, tab: <kbd key="tab">Tab</kbd> }) : undefined}
+      hint={calendar ? (enter) => tx('{enter} in {calendar} · {tab} for the calendar, guests and more', { enter, calendar: calendarName(calendar, accounts), tab: <kbd key="tab">Tab</kbd> }) : undefined}
       onText={setText}
       onSend={send}
       onClose={onClose}

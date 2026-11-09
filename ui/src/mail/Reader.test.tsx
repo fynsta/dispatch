@@ -1027,6 +1027,17 @@ describe('HTML mail', () => {
     expect(onTrust).not.toHaveBeenCalled()
   })
 
+  // Chromium keeps a document's <meta> policy when the document is written again, so the images would stay blocked in
+  // the same frame; jsdom enforces no policy, so the test checks that the frame is a new one.
+  it('shows the images in a new frame, free of the policy that blocked them', async () => {
+    const { message, bodies } = html('<img src="https://images.example.com/a.png">')
+    open([message], {}, bodies)
+    await screen.findByRole('button', { name: 'Show' })
+    const blocked = frame()
+    fireEvent.click(screen.getByRole('button', { name: 'Show' }))
+    expect(frame()).not.toBe(blocked)
+  })
+
   it('says how many trackers it blocked, and never loads them, even with images shown', async () => {
     const pixel = '<img src="https://u1.ct.sendgrid.net/wf/open?upn=a" width="1" height="1">'
     const { message, bodies } = html(`<img src="https://images.example.com/a.png">${pixel}<img src="https://github.com/notifications/beacon/A.gif">`)

@@ -181,7 +181,7 @@ export function read(input: string, now = new Date(), { past = false, afternoon 
   take(/ (\d{4})-(\d{1,2})-(\d{1,2}) /, (m) => date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), true))
   take(/ (\d{1,2})\.(\d{1,2})(?:\.(\d{4}|\d{2})?)? /, (m) => date(fullYear(m[3]), Number(m[2]) - 1, Number(m[1]), Boolean(m[3])))
   take(/ (\d{1,2})\/(\d{1,2})(?:\/(\d{4}|\d{2}))? /, (m) => {
-    const monthFirst = navigator.language === 'en-US'
+    const monthFirst = navigator.language === 'en-US' && Number(m[1]) <= 12
     date(fullYear(m[3]), Number(monthFirst ? m[1] : m[2]) - 1, Number(monthFirst ? m[2] : m[1]), Boolean(m[3]))
   })
   take(new RegExp(` (\\d{1,2})(?:st|nd|rd|th|\\.)? ${month}(?: (\\d{4}))? `), (m) => date(fullYear(m[3]), monthOf(m[2]), Number(m[1]), Boolean(m[3])))
@@ -197,11 +197,11 @@ export function read(input: string, now = new Date(), { past = false, afternoon 
   })
   take(new RegExp(` (?:next |on )?(${WEEKDAY}) `), (m) => (got.day = on(now, ahead(now, DAYS.indexOf(m[1].slice(0, 3))), MORNING)))
   take(new RegExp(` (?:nächste[nr]? |kommenden |am )?(${wochentage()})\\.? `), (m) => (got.day = on(now, ahead(now, TAGE.indexOf(m[1].slice(0, 2))), MORNING)))
-  take(/ (?:at |um )?(\d{1,2})(?::(\d{2}))? ?(am|pm|uhr)? /, (m) => {
+  take(/ (?:at |um )?(\d{1,2})(?::(\d{2}))? ?(am|pm|uhr|(?<=\d\d ?)h)? /, (m) => {
     const hour = Number(m[1])
-    // 12 am is midnight and 12 pm noon; 13 pm is invalid. "15 Uhr" and "05:00" are 24-hour times.
+    // 12 am is midnight and 12 pm noon; 13 pm is invalid. "15 Uhr", "19h" and "05:00" are 24-hour times; "2h" is a length.
     const later = afternoon && !m[3] && m[2] === undefined && !m[1].startsWith('0') && hour >= 1 && hour <= 7
-    got.hour = later ? hour + 12 : !m[3] || m[3] === 'uhr' ? hour : hour > 12 ? 24 : (hour % 12) + (m[3] === 'pm' ? 12 : 0)
+    got.hour = later ? hour + 12 : !m[3] || m[3] === 'uhr' || m[3] === 'h' ? hour : hour > 12 ? 24 : (hour % 12) + (m[3] === 'pm' ? 12 : 0)
     got.minute = Number(m[2] ?? 0)
     got.exact = Boolean(m[3]) || m[1].startsWith('0')
   })
@@ -258,7 +258,7 @@ export type EventLine = { summary: string; location: string; start: Date | null;
 
 // The patterns below also accept German: "für 1 Std", "für eine halbe Stunde", "von 10 bis 11:30 Uhr", "ganztägig", "um 12", "bei Rosa".
 const LENGTH = / (?:for|für) (\d+(?:[.,]\d+)?|an?|half an?|(?:eine )?halbe|eine[mnr]?) ?(m|min\.?|mins?|minutes?|minuten?|h|hrs?|hours?|std\.?|stunden?|d|days?|tage?n?|w|wks?|weeks?|wochen?)(?= |$)/
-const CLOCK = '\\d{1,2}(?::\\d{2})? ?(?:am|pm|uhr)?'
+const CLOCK = '\\d{1,2}(?::\\d{2})? ?(?:am|pm|uhr|(?<=\\d\\d ?)h)?'
 const RANGE = new RegExp(` (?:from |von )?(${CLOCK}) ?(?:-|–|to|until|till|bis) ?(${CLOCK})(?= |$)`)
 const JOINS = new Set(['at', 'on', 'in', 'um', 'am', 'by', 'due', 'until', 'till', 'bis'])
 // Words that introduce the location: a last "at", or in German "bei".
@@ -292,7 +292,7 @@ export function parseEvent(input: string, now = new Date()): EventLine {
   if (whole) (allDay = true), cut(whole)
   const range = lower().match(RANGE)
   // A range needs two times, at least one with minutes, am, pm or Uhr; two bare numbers only count after "von … bis".
-  if (range && (/:|am|pm|uhr/.test(range[1] + range[2]) || /^ von .* bis /.test(range[0]))) {
+  if (range && (/:|am|pm|uhr|h/.test(range[1] + range[2]) || /^ von .* bis /.test(range[0]))) {
     until = range[2]
     cut(range, ` ${range[1]} `)
   }

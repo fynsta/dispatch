@@ -39,6 +39,14 @@ export function SubscribeCalendar({ onDone, onClose }: { onDone: (calendar: Cale
 /** A calendar's color: its own, else its account's, else the accent. */
 export const colorOf = (calendar: CalendarInfo | undefined, accounts: Account[] | null) => calendarColor(calendar, accounts) ?? 'var(--accent)'
 
+/** A calendar's name beside other accounts' calendars: "account · calendar", or the account's name alone for its calendar named after it. */
+export function calendarName(calendar: Pick<CalendarInfo, 'source' | 'name'>, accounts: Account[]) {
+  const account = accounts.find((a) => a.id === calendar.source)
+  if (!account) return calendar.name
+  const owner = accountName(account)
+  return [owner, account.email].includes(calendar.name) ? owner : `${owner} · ${calendar.name}`
+}
+
 /**
  * Settings list of calendars: Google and Microsoft accounts', IMAP accounts' (found on the host's CalDAV server on request)
  * and subscriptions. Each can be renamed, recolored, hidden, refetched or, for subscriptions, unfollowed.

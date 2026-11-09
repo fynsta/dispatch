@@ -628,7 +628,8 @@ export function MailFrame({
   // The frame sends no referrer (frameStyle); strip the mail's own referrer meta tags, since the last one in a page wins.
   const page = useMemo(() => (dark ? darken(off?.html ?? html) : (off?.html ?? html)).replace(/<meta\b[^<>]*\bname\s*=\s*["']?referrer\b[^<>]*>/gi, ''), [html, off, dark])
   const size = FRAME_TEXT[useAppearance().textSize ?? 'medium']
-  const source = (off ? nothingRemote(off.allowed) : '') + frameStyle(dark, size) + page
+  const policy = off ? nothingRemote(off.allowed) : ''
+  const source = policy + frameStyle(dark, size) + page
 
   useLayoutEffect(() => {
     const doc = frame.current!.contentDocument!
@@ -719,6 +720,8 @@ export function MailFrame({
   // inherit the app's, mail shown as sent in the dark scheme would still take its dark styles.
   return (
     <iframe
+      // A document keeps the policy it was first written with, so a looser one needs a new frame.
+      key={policy}
       ref={frame}
       className="mail"
       title={t('Message')}

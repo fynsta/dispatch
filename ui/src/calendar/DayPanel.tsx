@@ -1,7 +1,7 @@
 import { ChevronLeft, ChevronRight, X } from 'lucide-react'
 import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { addDays, HOUR, isAllDay, movableIn, onDay, sameDay, startOfDay } from './calendar'
-import { colorOf } from './Calendars'
+import { calendarName, colorOf } from './Calendars'
 import { rangeDraft, slotDraft, writableOf, type Pending } from './eventDrafts'
 import type { EventActions } from './Events'
 import { AllDay, Hours, useFollow, useOccurrences, useSettled, type CalendarTasks } from './CalendarView'
@@ -63,6 +63,10 @@ export function DayPanel({
   const { occurrences } = useOccurrences(from, to, version, renamed, declinedHidden)
   const byId = useMemo(() => new Map(calendars.map((c) => [c.id, c])), [calendars])
   const colors = (o: Occurrence) => colorOf(byId.get(o.calendar), accounts)
+  const named = (o: Occurrence) => {
+    const calendar = byId.get(o.calendar)
+    return calendar && calendarName(calendar, accounts)
+  }
   const list = occurrences ?? []
   const allDay = list.filter((o) => onDay(o, day) && isAllDay(o, day))
   const hours = useRef<HTMLDivElement>(null)
@@ -92,7 +96,7 @@ export function DayPanel({
         </button>
       </div>
       {open ? (
-        <EventDetail id={open.id} occurrence={open} renamed={renamed} color={colors(open)} version={version} actions={actions} onClose={() => setOpen(null)} onPerson={onPerson} onOpenMail={onOpenMail} />
+        <EventDetail id={open.id} occurrence={open} renamed={renamed} color={colors(open)} calendar={named(open)} version={version} actions={actions} onClose={() => setOpen(null)} onPerson={onPerson} onOpenMail={onOpenMail} />
       ) : (
         <>
           {!calendars.length && <p className="muted small day-panel-note">{shown(t('No calendars yet: ⌘K → Manage calendars sets them up.'))}</p>}

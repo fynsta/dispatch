@@ -1,4 +1,4 @@
-import { shortName } from '../api'
+import { accountName } from '../api'
 import { listColor as colorOfList } from '../../../server/colors.ts'
 import { has } from '../../../server/text/fold.ts'
 import { isDueBy, dayKey } from '../../../server/tasks/due.ts'
@@ -73,13 +73,13 @@ export function listName(list: TaskList | undefined, accounts: Account[]) {
   // Apple's default list is already called Reminders; don't repeat the word.
   if (list.kind === 'reminders') return [t('Reminders'), 'Reminders'].includes(list.name) ? list.name : `${t('Reminders')} · ${list.name}`
   const account = accounts.find((a) => a.id === list.source)
-  return account ? `${shortName(account, accounts)} · ${list.name}` : list.name
+  return account ? `${accountName(account)} · ${list.name}` : list.name
 }
 
 /** Lists grouped for the sidebars, as calendars are: per account, local, and Reminders, each list under its own name. `id` is the key in `collapsed`. */
 export function listGroups(lists: TaskList[], accounts: Account[]): { id: string; name: string; account?: Account; lists: TaskList[] }[] {
   return [
-    ...accounts.map((account) => ({ id: `tasks:${account.id}`, name: shortName(account, accounts), account, lists: lists.filter((l) => l.source === account.id) })),
+    ...accounts.map((account) => ({ id: `tasks:${account.id}`, name: accountName(account), account, lists: lists.filter((l) => l.source === account.id) })),
     { id: 'tasks:local', name: computer(t('On this Mac')), lists: lists.filter((l) => l.source === 'local') },
     { id: 'tasks:reminders', name: t('Reminders'), lists: lists.filter((l) => l.kind === 'reminders') },
   ].filter((g) => g.lists.length > 0)

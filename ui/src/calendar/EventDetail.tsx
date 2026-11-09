@@ -39,7 +39,7 @@ function placeOf(place: string, meeting: string | null) {
 export const ANSWERS: Record<string, string> = { accepted: phrase('Going'), tentative: phrase('Maybe'), declined: phrase('Not going'), 'needs-action': phrase('Not answered yet') }
 
 /** One occurrence in full, beside the calendar or in the day panel, with its actions at the top. Clicking a guest shows them in People. */
-export function EventDetail({ id, occurrence, renamed, color, version, actions, onClose, onPerson, onOpenMail }: { id: string; occurrence?: Occurrence; renamed?: Record<string, string>; color: string; version?: number; actions?: EventActions; onClose: () => void; onPerson?: (address: string) => void; onOpenMail?: (mail: TaskMail) => void }) {
+export function EventDetail({ id, occurrence, renamed, color, calendar, version, actions, onClose, onPerson, onOpenMail }: { id: string; occurrence?: Occurrence; renamed?: Record<string, string>; color: string; calendar?: string; version?: number; actions?: EventActions; onClose: () => void; onPerson?: (address: string) => void; onOpenMail?: (mail: TaskMail) => void }) {
   const [event, setEvent] = useState<CalendarEvent | null>(null)
   const [error, setError] = useState<string | null>(null)
   // The booking mail behind the event; Gmail adds flights and stays to the calendar without the mail's details.
@@ -93,7 +93,7 @@ export function EventDetail({ id, occurrence, renamed, color, version, actions, 
             )}
           </p>
           <p className="calendar-name">
-            <span className="dot" /> {event?.calendarName}
+            <span className="dot" /> {calendar ?? event?.calendarName}
           </p>
         </header>
       )}

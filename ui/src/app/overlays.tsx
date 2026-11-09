@@ -349,7 +349,7 @@ function settingsOverlay(scope: AppOverlaysScope) {
               onImported={(shown) => (setSettings(shown), refreshAccounts(), refreshTemplates())}
             />
           )}
-          {overlay.section === 'booking' && <BookingSettings calendars={calendar.calendars} onCopy={booking.copyBookingLink} />}
+          {overlay.section === 'booking' && <BookingSettings calendars={calendar.calendars} accounts={accounts} onCopy={booking.copyBookingLink} />}
           {overlay.section === 'server' && <ServerSettings />}
           {overlay.section === 'ai' && <AiSettings state={settings.ai ?? OFF} accounts={accounts} onChange={(ai) => setSettings((s) => ({ ...s, ai }))} onTour={settings.toursTaken?.includes('ai') ? undefined : () => (setOverlay(null), setTouring('ai'))} />}
         </SettingsWindow>

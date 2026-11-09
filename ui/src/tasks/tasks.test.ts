@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { dueCount, dueText, groupsOf, late, listFor, listName, matches, reordered, tasksByMail, tasksOnDay, withOrder } from './tasks'
 import { clock } from '../times'
 import type { Task, TaskList } from '../../../server/api/tasks.js'
+import type { Account } from '../../../server/api/accounts.js'
 
 // Thursday 22 October 2026, 13:00 in Berlin.
 const now = new Date(2026, 9, 22, 13)
@@ -128,6 +129,15 @@ describe('order', () => {
   it('gives every task a place, those never put in order after, and the tasks moved theirs among themselves', () => {
     const placed = withOrder([task('X', { position: 1 }), ...list], ['Coffee', 'Bread'])
     expect(placed.toSorted((a, b) => a.position! - b.position!).map((t) => t.title)).toEqual(['X', 'Milk', 'Coffee', 'Eggs', 'Bread'])
+  })
+})
+
+describe('accounts’ lists', () => {
+  it('are named by the account’s name, else its whole address, as a domain may be anyone’s', () => {
+    const gmail = { ...local, id: 'a1:list', source: 'a1', kind: 'google', name: 'My Tasks' } as TaskList
+    const me = { id: 'a1', email: 'me@gmail.com' } as Account
+    expect(listName(gmail, [me])).toBe('me@gmail.com · My Tasks')
+    expect(listName(gmail, [{ ...me, label: 'Private' }])).toBe('Private · My Tasks')
   })
 })
 

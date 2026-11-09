@@ -379,6 +379,12 @@ describe('writing to Google calendars', () => {
     expect(written[1]).toMatchObject({ method: 'PATCH', path: '/calendars/me@gmail.com/events/standup', body: { start: { dateTime: iso(soon + HOUR), timeZone: 'UTC' }, end: { dateTime: iso(soon + 2 * HOUR), timeZone: 'UTC' } } })
   })
 
+  it('makes an event given no zone in this machine’s, not the calendar’s', async () => {
+    await gcal.create(account, calendar, { summary: 'Dentist', start: iso(soon), end: iso(soon + HOUR), allDay: false })
+    const here = Intl.DateTimeFormat().resolvedOptions().timeZone
+    expect(written[0].body).toMatchObject({ start: { dateTime: iso(soon), timeZone: here }, end: { dateTime: iso(soon + HOUR), timeZone: here } })
+  })
+
   it('makes an event repeat, its times in a zone, and changes how one repeats keeping the dates it leaves out', async () => {
     await gcal.create(account, calendar, { summary: 'Yoga', start: iso(soon), end: iso(soon + HOUR), allDay: false, repeat: 'FREQ=WEEKLY;COUNT=3' })
     expect(written[0].body).toMatchObject({ recurrence: ['RRULE:FREQ=WEEKLY;COUNT=3'], start: { timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone } })

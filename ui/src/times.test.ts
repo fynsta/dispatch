@@ -76,6 +76,8 @@ describe('parse', () => {
   it('reads slashed dates month first only in American English', () => {
     expect(navigator.language).toBe('en-US')
     expect(read('11/3')).toBe(at(11, 3, 8).getTime())
+    // A first number above 12 can only be the day.
+    expect(read('15/12')).toBe(at(12, 15, 8).getTime())
     vi.spyOn(navigator, 'language', 'get').mockReturnValue('de-DE')
     expect(read('11/3')).toBe(at(3, 11, 8, 0, 2027).getTime())
     expect(read('3/11/2026')).toBe(at(11, 3, 8).getTime())
@@ -281,6 +283,11 @@ describe('parseEvent', () => {
   it('lasts an hour without a length, and takes "at" before a time as part of it', () => {
     expect(event('Call Ben at 3pm')).toMatchObject({ summary: 'Call Ben', location: '', start: at(10, 21, 15).getTime(), end: at(10, 21, 16).getTime() })
     expect(event('Standup fri 9:30 for 15 min')).toMatchObject({ summary: 'Standup', start: at(10, 23, 9, 30).getTime(), end: at(10, 23, 9, 45).getTime() })
+  })
+
+  it('reads a two-digit hour with h as the time, and leaves a length such as 2h alone', () => {
+    expect(event('Essen fri 19h')).toMatchObject({ summary: 'Essen', start: at(10, 23, 19).getTime() })
+    expect(event('Workshop fri 2h')).toMatchObject({ summary: 'Workshop 2h', allDay: true })
   })
 
   it('reads a range as the start and the end', () => {

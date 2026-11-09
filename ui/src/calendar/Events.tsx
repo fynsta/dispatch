@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { accountName, call } from '../api'
 import { Ask, Confirm, type Answer } from '../components/Confirm'
 import type { Command } from '../components/Palette'
-import { colorOf } from './Calendars'
+import { calendarName, colorOf } from './Calendars'
 import { t } from '../i18n'
 import { shown } from '../keys'
 import { dayText, describe } from '../times'
@@ -178,7 +178,8 @@ export function useEventActions({ calendars, accounts, notify, choose }: { calen
     await call('POST /api/event', { calendar, ...draft })
     setPending((p) => p && { ...p, made: true })
     remember(calendar)
-    const name = calendars.find((c) => c.id === calendar)?.name
+    const made = calendars.find((c) => c.id === calendar)
+    const name = made && calendarName(made, accounts)
     const event = named({ summary: draft.summary ?? '' })
     notify(name ? t('Made {event} in {calendar}', { event, calendar: name }) : t('Made {event}', { event }))
   }
@@ -312,8 +313,8 @@ export function useEventActions({ calendars, accounts, notify, choose }: { calen
         .then(() =>
           notify(
             drafts.length === 1
-              ? t('Made {event} in {calendar}', { event: named({ summary: drafts[0].summary ?? '' }), calendar: calendar.name })
-              : t('Made {n} events in {calendar}', { n: drafts.length, calendar: calendar.name }),
+              ? t('Made {event} in {calendar}', { event: named({ summary: drafts[0].summary ?? '' }), calendar: calendarName(calendar, accounts) })
+              : t('Made {n} events in {calendar}', { n: drafts.length, calendar: calendarName(calendar, accounts) }),
           ),
         )
         .catch(failed(t('The events were not made')))

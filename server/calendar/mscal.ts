@@ -486,7 +486,7 @@ function seriesOf({ href, ics }: Pick<Target, 'href' | 'ics'>) {
 
 /** Creates an event from a draft; Graph invites the guests itself. */
 export async function create(account: CalendarAccount, calendar: Calendar, draft: Draft): Promise<Written> {
-  const made = await graph(account, `me/calendars/${encodeURIComponent(calendar.remote)}/events`, { method: 'POST', body: bodyOf(draft, account) })
+  const made = await graph(account, `me/calendars/${encodeURIComponent(calendar.remote)}/events`, { method: 'POST', body: bodyOf({ ...draft, timeZone: draft.timeZone || here() }, account) })
   // Don't fail (and retry) after the event exists, or it would be created twice; files can still be added in Outlook.
   if (draft.files?.length) await linkFiles(account, made.id, draft.files).catch((error) => log.warn('mscal: could not link files to an event made', { error: error.message }))
   // The copy keeps a series as its occurrences, which only a fetch gives.

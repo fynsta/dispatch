@@ -317,6 +317,24 @@ describe('starting', () => {
     expect(document.querySelector('.empty-art')).toHaveAttribute('data-kind', 'sent')
   })
 
+  it('says a folder is empty only once it has loaded, not while the empty one before it still shows', async () => {
+    const server = new FakeServer({ accounts: [me] })
+    await start(server)
+    expect(screen.getByText('All done. Inbox is empty.')).toBeInTheDocument()
+    let answer = (_: unknown) => {}
+    server.on('GET messages', () => new Promise((resolve) => (answer = resolve)))
+    // Chromium paints between a render and its effects, so what any render showed counts, not only where it settles.
+    const shown: string[] = []
+    const watch = new MutationObserver((changes) => changes.forEach((c) => shown.push(c.target.textContent ?? '', ...[...c.addedNodes].map((n) => n.textContent ?? ''))))
+    watch.observe(document.body, { childList: true, subtree: true, characterData: true })
+    go('t')
+    await waitFor(() => expect(title()).toBe('Sent'))
+    watch.disconnect()
+    expect(shown.filter((text) => text.includes('Sent is empty'))).toEqual([])
+    await act(async () => answer({ messages: [], cursor: null, errors: [] }))
+    expect(await screen.findByText('Sent is empty.')).toBeInTheDocument()
+  })
+
   it('shows an account that could not be read', async () => {
     const server = twoAccounts()
     server.errors = [{ email: 'me@work.org', error: 'Login failed' }]

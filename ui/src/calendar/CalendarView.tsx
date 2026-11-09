@@ -3,7 +3,7 @@ import { forwardRef, useEffect, type ComponentProps, useImperativeHandle, useLay
 import { useCalled } from '../useCalled'
 import { daysOf, useWeekStart, eventAfter, eventStyle, HOUR, HOUR_LINES, isAllDay, keyOf, movableIn, msOf, onDay, sameDay, shiftedBy, spanOf, startOfDay, stateOf, step, titleOf, whenOf, withStayTimes, zoneName, type Mode, type ZoneHours } from './calendar'
 import { useZoneHours } from './zones'
-import { colorOf } from './Calendars'
+import { calendarName, colorOf } from './Calendars'
 import { EventName } from './EventName'
 import { dayDraft, rangeDraft, slotDraft, writableOf, type Pending } from './eventDrafts'
 import type { EventActions } from './Events'
@@ -354,6 +354,10 @@ export const CalendarView = forwardRef<
 
   const byId = useMemo(() => new Map(calendars.map((c) => [c.id, c])), [calendars])
   const colors = (o: Occurrence) => colorOf(byId.get(o.calendar), accounts)
+  const named = (o: Occurrence) => {
+    const calendar = byId.get(o.calendar)
+    return calendar && calendarName(calendar, accounts)
+  }
   const list = occurrences ?? []
   const writable = new Set(writableOf(calendars).map((c) => c.id))
   // Only the organizer can move an event; an invitation can only be answered, or copied with ⌥.
@@ -580,7 +584,7 @@ export const CalendarView = forwardRef<
           )}
           {menu && <EventMenu {...menu} writable={writable.has(menu.occurrence.calendar)} actions={actions} onOpen={openOne} onClose={() => setMenu(null)} />}
           {opened && eventSash && <Sash label="event" sizes="after" {...eventSash} />}
-          {opened && <EventDetail id={opened.id} occurrence={opened} renamed={renamed} color={colors(opened)} version={version} actions={actions} onClose={() => setOpen(null)} onPerson={onPerson} onOpenMail={onOpenMail} />}
+          {opened && <EventDetail id={opened.id} occurrence={opened} renamed={renamed} color={colors(opened)} calendar={named(opened)} version={version} actions={actions} onClose={() => setOpen(null)} onPerson={onPerson} onOpenMail={onOpenMail} />}
         </div>
       )}
       {calendars.length > 0 && !shown.length && <p className="muted small calendar-note">{t('Every calendar is hidden; Manage calendars shows them.')}</p>}

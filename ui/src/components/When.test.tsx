@@ -61,6 +61,22 @@ describe('When', () => {
     expect(onPick).not.toHaveBeenCalled()
   })
 
+  it('says a time it can read has passed, rather than that it can’t read it', async () => {
+    const { items, onPick, user } = setup()
+    await user.keyboard('today 9:00{Enter}')
+    expect(items()).toEqual(['That time has passed.'])
+    expect(onPick).not.toHaveBeenCalled()
+  })
+
+  it('reads tonight and an hour written with h', async () => {
+    const { items, user } = setup()
+    await user.keyboard('tonight')
+    expect(items()).toEqual([describeTime(new Date(2026, 9, 21, 20))])
+    await user.clear(screen.getByRole('textbox'))
+    await user.keyboard('fri 19h')
+    expect(items()).toEqual([describeTime(new Date(2026, 9, 23, 19))])
+  })
+
   it('moves with the arrows and picks the selected choice', async () => {
     const { log, selected, user } = setup()
     await user.keyboard('{ArrowUp}')

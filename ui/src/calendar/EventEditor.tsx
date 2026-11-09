@@ -7,7 +7,7 @@ import { TimePicker } from '../components/TimePicker'
 import { t, tn } from '../i18n'
 import { composingKey, shown } from '../keys'
 import { addDays, instantIn, linkOf, meetingName, msOf, repeatChoices, repeatText, sameRule, wallOf } from './calendar'
-import { colorOf } from './Calendars'
+import { calendarName, colorOf } from './Calendars'
 import { changes, defaultReminders, draftFrom, fieldsOf, KEPT, rezoned, type Fields } from './editorFields'
 import { peopleIn } from '../compose/drafts'
 import { defaultCalendar, remember, writableOf } from './eventDrafts'
@@ -172,7 +172,7 @@ export function EventEditor({
           <select aria-label={t('Calendar')} value={fields.calendar} disabled={!moves} onChange={(e) => set('calendar', e.target.value)}>
             {(moves ? writable : calendars.filter((c) => c.id === event?.calendar)).map((c) => (
               <option key={c.id} value={c.id}>
-                {c.name}
+                {calendarName(c, accounts)}
               </option>
             ))}
           </select>

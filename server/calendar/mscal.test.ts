@@ -379,6 +379,12 @@ describe('writing to Microsoft calendars', () => {
     expect(written[0].body).toMatchObject({ start: { dateTime: '2026-11-12T01:55:00', timeZone: 'Asia/Qatar' }, end: { dateTime: '2026-11-12T14:50:00', timeZone: 'Asia/Hong_Kong' } })
   })
 
+  it('makes an event given no zone in this machine’s, not in UTC', async () => {
+    await mscal.create(account, calendar, { summary: 'Dentist', start: '2026-11-03T11:30:00.000Z', end: '2026-11-03T12:30:00.000Z', allDay: false })
+    const here = Intl.DateTimeFormat().resolvedOptions().timeZone
+    expect(written[0].body).toMatchObject({ start: { timeZone: here }, end: { timeZone: here } })
+  })
+
   it('sends the notes only when they changed, so Outlook keeps its own as they were', async () => {
     const ics = 'BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:lunch@outlook\r\nDESCRIPTION:Bring the plans\\, please.\\nJoin: https://teams.example/1\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n'
     const resource = { href: 'lunch', repeats: false, ics }

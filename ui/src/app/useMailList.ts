@@ -217,7 +217,9 @@ export function useMailList(view: View, search: string, shown: boolean) {
           deeper.errors.forEach((e) => notify(`${e.email}: ${e.error}`))
         }
       } catch (e) {
-        if (id === loadId.current) notify((e as Error).message)
+        if (id !== loadId.current) return
+        notify((e as Error).message)
+        if (mode === 'replace') loadedFor.current = listKey(view, search)
       } finally {
         if (id === loadId.current) setLoading(false)
       }
@@ -415,7 +417,8 @@ export function useMailList(view: View, search: string, shown: boolean) {
     setMessages,
     hasMore,
     unloaded,
-    loading,
+    // A list just switched to still shows the one before until its own first page arrives.
+    loading: loading || loadedFor.current !== where,
     selectedId,
     setSelectedId,
     reading: shown && reading,

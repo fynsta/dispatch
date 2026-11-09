@@ -764,11 +764,23 @@ describe('making and changing events', () => {
     const read = document.querySelector('.quick-event .quick-line-read')!
     expect(read.textContent).toContain('Lunch with Anna')
     expect(read.textContent).toContain('Café Rosa')
-    expect(screen.getByText(/in Home/)).toBeTruthy()
+    expect(screen.getByText(/in me@example.com · Home/)).toBeTruthy()
     fireEvent.keyDown(input, { key: 'Enter' })
     await waitFor(() => expect(server.changed).toEqual([{ made: { calendar: 'c2', summary: 'Lunch with Anna', location: 'Café Rosa', allDay: false, start: at(1, 12, 30), end: at(1, 13, 30) } }]))
     await waitFor(() => expect(screen.queryByRole('textbox', { name: 'New event' })).toBeNull())
-    expect(await screen.findByText(/Made “Lunch with Anna” in Home/)).toBeTruthy()
+    expect(await screen.findByText(/Made “Lunch with Anna” in me@example.com · Home/)).toBeTruthy()
+  })
+
+  it('reads an event past midnight with each day once', async () => {
+    await start(withHome())
+    press('b')
+    const input = await screen.findByRole('textbox', { name: 'New event' })
+    fireEvent.change(input, { target: { value: 'Call tomorrow 23:30 for 2h' } })
+    const read = document.querySelector('.quick-event .quick-line-read')!.textContent!
+    const [today, tomorrow, after] = [0, 1, 2].map((n) => new Intl.DateTimeFormat('en', { month: 'short', day: 'numeric' }).format(new Date(at(n, 12))))
+    expect(read.split(tomorrow)).toHaveLength(2)
+    expect(read).toContain(after)
+    expect(read).not.toContain(today)
   })
 
   it('opens the editor from the line with Tab, filled in, and makes the event with ⌘↵', async () => {

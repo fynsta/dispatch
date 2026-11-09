@@ -234,8 +234,14 @@ function bodyOf(draft: Draft, account: CalendarAccount) {
   if (draft.mail) body.source = { title: draft.mail.subject || t('The mail it was made from'), url: `${GMAIL_SOURCE}${encodeURIComponent(draft.mail.messageId.replace(/^<|>$/g, ''))}` }
   if (draft.meeting) body.conferenceData = { createRequest: { requestId: crypto.randomUUID(), conferenceSolutionKey: { type: 'hangoutsMeet' } } }
   if ('repeat' in draft) body.recurrence = draft.repeat ? [`RRULE:${draft.repeat}`] : []
-  // A repeating event's times need a zone so each occurrence keeps its wall time: this machine's, unless given.
-  if (draft.repeat) for (const at of [body.start, body.end]) if (at?.dateTime && !at.timeZone) at.timeZone = here()
+  // A repeating event's times need a zone so each occurrence keeps its wall time.
+  if (draft.repeat) zonedHere(body)
+  return body
+}
+
+/** Gives the body's times without a zone this machine's. */
+function zonedHere(body: Json) {
+  for (const at of [body.start, body.end]) if (at?.dateTime && !at.timeZone) at.timeZone = here()
   return body
 }
 
@@ -248,7 +254,8 @@ const instanceId = (href: string, key: string) => `${href}_${key.length === 10 ?
 
 /** Creates an event from a draft; returns its ID, which is the resource's href. */
 export async function create(account: CalendarAccount, calendar: Calendar, draft: Draft): Promise<Written> {
-  const made = await google(account, eventsOf(calendar), TELL, { method: 'POST', body: bodyOf(draft, account) })
+  // Google files a time without a zone in the calendar's, which needn't be where the event was typed.
+  const made = await google(account, eventsOf(calendar), TELL, { method: 'POST', body: zonedHere(bodyOf(draft, account)) })
   return { href: made.id, resource: resourceOf(made.id, [made]) ?? undefined }
 }
 

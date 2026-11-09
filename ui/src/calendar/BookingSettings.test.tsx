@@ -37,7 +37,7 @@ const settle = () => act(async () => {})
 
 describe('Busy in', () => {
   it('counts the calendars shown, and keeps only what differs, so one added later follows the default', async () => {
-    render(<BookingSettings calendars={CALENDARS} onCopy={() => {}} />)
+    render(<BookingSettings calendars={CALENDARS} accounts={[]} onCopy={() => {}} />)
     await settle()
     await settle()
     const box = (name: string) => screen.getByRole('switch', { name }) as HTMLInputElement
