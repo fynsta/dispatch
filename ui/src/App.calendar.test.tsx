@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { account, emit, FakeServer, mail, occurrence, Refusal } from '../../test/fake-backend'
 import { dragTo, firstShown, palette, railItem, title } from '../../test/app'
 import { App } from './App'
@@ -8,7 +8,9 @@ const me = account('a1', 'me@example.com', 'Me')
 const anna = { name: 'Anna Schmidt', address: 'anna@example.com' }
 
 // The calendar works from today, whenever the tests run: these are hours of today and tomorrow, here.
-const today = new Date()
+// Read again before each test, so one that starts after midnight isn't given yesterday.
+let today = new Date()
+beforeEach(() => (today = new Date()))
 const at = (days: number, hour: number, minute = 0) => new Date(today.getFullYear(), today.getMonth(), today.getDate() + days, hour, minute).toISOString()
 const dayOf = (days: number) => {
   const d = new Date(today.getFullYear(), today.getMonth(), today.getDate() + days)

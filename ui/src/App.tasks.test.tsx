@@ -1,5 +1,5 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { account, emit, FakeServer, mail } from '../../test/fake-backend'
 import { dragTo, firstShown } from '../../test/app'
 import { App } from './App'
@@ -9,7 +9,9 @@ const me = account('a1', 'me@example.com', 'Me')
 const anna = { name: 'Anna Weber', address: 'anna@acme.de' }
 
 // Tasks work from today, whenever the tests run: these are days around today, here.
-const today = new Date()
+// Read again before each test, so one that starts after midnight isn't given yesterday.
+let today = new Date()
+beforeEach(() => (today = new Date()))
 const dayOf = (days: number) => {
   const d = new Date(today.getFullYear(), today.getMonth(), today.getDate() + days)
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
