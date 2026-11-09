@@ -62,7 +62,8 @@ describe('exportMail', () => {
     for (const subject of ['One', 'Two', 'Three', 'Four']) expect(held.filter((text) => text.includes(`Subject: ${subject}`))).toHaveLength(1)
   })
 
-  it('fails a folder the disk refuses, and goes on, rather than stopping the server', async () => {
+  // Windows ignores a folder's mode, so it can't be made to refuse files this way there.
+  it.skipIf(process.platform === 'win32')('fails a folder the disk refuses, and goes on, rather than stopping the server', async () => {
     const folders = [folder('INBOX', 'Inbox'), folder('Archive', 'Archive')]
     const { chmod } = await import('node:fs/promises')
     await exportMail(account, into, { format: 'mbox', reading: reading([folders[0]], {}) })

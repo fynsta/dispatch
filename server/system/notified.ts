@@ -13,7 +13,7 @@ export type Named = { accountId: string; folder: string; uid: number | string }
 /** Records that notifications were shown for these messages. */
 export function add(accountId: string, messages: { uid: number }[], now = Date.now()) {
   for (const [key, notification] of shown) if (now - notification.at > KEPT) shown.delete(key)
-  for (const message of messages) shown.set(keyOf(accountId, message.uid), { accountId, uid: message.uid, at: now })
+  for (const message of messages) if (message.uid != null) shown.set(keyOf(accountId, message.uid), { accountId, uid: message.uid, at: now })
 }
 
 /**

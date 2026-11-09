@@ -32,6 +32,7 @@ import * as mute from './mute.ts'
 import * as outbox from './outbox.ts'
 import * as reach from '../net/reach.ts'
 import * as schedule from './schedule.ts'
+import * as scheduler from '../scheduler.ts'
 import { keepFolders, keptFolders } from './folders.ts'
 import * as cachePages from './cachePages.ts'
 
@@ -108,7 +109,7 @@ beforeEach(() => {
   outbox.start((event) => events.push(event))
 })
 
-afterEach(() => cache.close())
+afterEach(() => (scheduler.stopAll(), cache.close()))
 
 describe('what waits, kept with the copy', () => {
   // What SQLite says once the disk takes no more, of the table `table` alone.

@@ -1278,7 +1278,7 @@ describe('on Windows and Linux', () => {
     expect(fake.app.dock.setBadge).toHaveBeenLastCalledWith('5')
     // The dot goes with the unread mail.
     fake.options.onBadge('')
-    expect(fake.tray.image.from).toMatch(/\/TrayTemplate\.png$/)
+    expect(fake.tray.image.from).toMatch(/[\\/]TrayTemplate\.png$/)
     fake.options.onBadge('5')
     expect(fake.tray.image.from).toMatch(/TrayUnreadTemplate\.png$/)
     // A right-click has the menu; a click has the popover.

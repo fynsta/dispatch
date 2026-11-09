@@ -69,7 +69,7 @@ describe('installing the command', () => {
     expect(onPath).toBe(false)
   })
 
-  it('prefers a folder on the PATH, and writes over its own', () => {
+  it.runIf(unix)('prefers a folder on the PATH, and writes over its own', () => {
     const [mine, shared] = [join(dir, 'mine'), join(dir, 'shared')]
     mkdirSync(mine)
     mkdirSync(shared)

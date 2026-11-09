@@ -38,7 +38,7 @@ describe('sealing again what the Keychain sealed', () => {
     expect(read('pgp.json').a).toMatchObject({ fingerprint: 'F' })
     expect(server.decryptString(Buffer.from(read('pgp.json').a.key, 'base64'))).toBe('pgp-key')
     // The user's alone, as the server writes its files.
-    expect(statSync(join(dir, 'secrets.json')).mode & 0o777).toBe(0o600)
+    if (process.platform !== 'win32') expect(statSync(join(dir, 'secrets.json')).mode & 0o777).toBe(0o600)
   })
 
   it('leaves what the Keychain doesn’t open either, and says which', () => {
