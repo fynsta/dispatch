@@ -639,7 +639,6 @@ describe('moving around', () => {
     const numbers = server.mail.find((m) => m.messageId === '<numbers@test>')!
     await waitFor(() => expect(server.requests('GET message').find((r) => r.params.get('uid') === String(numbers.uid))?.result).toBeDefined())
     await act(async () => {})
-    expect(server.requests('GET message').every((r) => r.params.get('peek') === '1')).toBe(true)
     expect(server.requests('POST flag')).toHaveLength(0)
     expect(rows()[0]).toHaveClass('unread')
     const before = server.requests('GET message').length

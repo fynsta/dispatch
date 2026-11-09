@@ -781,8 +781,6 @@ export class FakeServer {
     'GET message': ({ params }) => {
       const m = this.find(params)
       if (!m) throw new Refusal('This message is gone; it may have been moved.')
-      // Fetched ahead of being opened, a message stays unread.
-      if (params.get('peek') !== '1') this.mail = this.mail.map((x) => (x === m ? { ...x, seen: true } : x))
       return this.messageOf(m)
     },
     'GET attachments': ({ params }) => {

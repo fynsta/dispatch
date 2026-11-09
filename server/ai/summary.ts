@@ -3,7 +3,6 @@ import * as cache from '../mail/cache.ts'
 import { isDay } from '../calendar/ical.ts'
 import { MESSAGE_LIMIT, ownOf } from '../mail/own.ts'
 import type { Person, Summary } from '../api/mail.js'
-import type { MessageOptions } from '../mail/sources.ts'
 import type { TaskSuggestion } from '../api/ai.js'
 
 /*
@@ -19,11 +18,11 @@ export type Me = { name?: string; email: string }
 /** A message as sent to the model. */
 export type Read = { from: Person; to?: Person[]; date: string; text: string }
 
-/** A message's own text without quoted earlier messages, from the mail cache or else fetched from the source without marking it read. */
-export async function textOf(source: { message: (path: string, uid: number, options: MessageOptions) => Promise<{ subject?: string; html?: string | null; text?: string | null }> }, { accountId, folder, uid }: { accountId: string; folder: string; uid: number }, limit = MESSAGE_LIMIT) {
+/** A message's own text without quoted earlier messages, from the mail cache or else fetched from the source. */
+export async function textOf(source: { message: (path: string, uid: number) => Promise<{ subject?: string; html?: string | null; text?: string | null }> }, { accountId, folder, uid }: { accountId: string; folder: string; uid: number }, limit = MESSAGE_LIMIT) {
   const kept = cache.kept(accountId, folder, Number(uid))
   if (kept?.html || kept?.body) return ownOf({ html: kept.html, text: kept.body, subject: kept.subject }, limit)
-  return ownOf(await source.message(folder, uid, { peek: true }), limit)
+  return ownOf(await source.message(folder, uid), limit)
 }
 
 /** The cache key of a conversation: a hash of its messages' Message-IDs, or folder:UID where a message has none. */

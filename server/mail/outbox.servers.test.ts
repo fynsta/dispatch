@@ -131,8 +131,8 @@ describe('the outbox against Dovecot', () => {
     await expect(connections.reconnect(account)).rejects.toThrow()
     const { sourceOf } = await import('./sources.ts')
     // Recent mail is kept as it came, so it opens in full.
-    expect(await sourceOf(account.id).message('INBOX', invoice.uid, { peek: true })).toMatchObject({ subject: 'Invoice', html: null })
-    const read = await sourceOf(account.id).message('INBOX', newsletter.uid, { peek: true })
+    expect(await sourceOf(account.id).message('INBOX', invoice.uid)).toMatchObject({ subject: 'Invoice', html: null })
+    const read = await sourceOf(account.id).message('INBOX', newsletter.uid)
     expect(read).toMatchObject({ subject: 'Newsletter' })
     expect(read.offline).toBeUndefined()
     expect(read.html).toContain('<h1>October news</h1>')

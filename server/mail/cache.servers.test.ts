@@ -350,7 +350,7 @@ describe('the copy of mail against Dovecot', () => {
       { name: 'plan.pdf', size: 300, type: 'application/pdf' },
       { name: 'site.jpg', size: expect.any(Number), type: 'image/jpeg' },
     ])
-    const message = await api(`message?${query({ account: account.id, folder: 'Shared files', uid: plan.uid, peek: 1 })}`)
+    const message = await api(`message?${query({ account: account.id, folder: 'Shared files', uid: plan.uid })}`)
     expect(message.attachments.map((a) => a.filename)).toEqual(kept.files.map((f) => f.name))
   })
 
@@ -390,14 +390,14 @@ describe('the copy of mail against Dovecot', () => {
     expect((await mailFolders.folders(account)).map((f) => f.path)).not.toContain(renamed.path)
   })
 
-  it('opens recent mail from the copy, files and all, and marks it read on the server behind it', async () => {
+  it('opens recent mail from the copy, files and all', async () => {
     await client.mailboxCreate('Copy first')
     const uid = await put('Copy first', {
       subject: 'Slides',
       contentType: 'multipart/mixed; boundary="mixed"',
       body: ['--mixed', 'Content-Type: text/plain', '', 'The slides.', '--mixed', 'Content-Type: application/pdf; name="slides.pdf"', 'Content-Disposition: attachment; filename="slides.pdf"', '', '%PDF-1.4', '--mixed--'].join('\r\n'),
     }, [])
-    const unread = await put('Copy first', { subject: 'Unread' }, [])
+    await put('Copy first', { subject: 'Unread' }, [])
     await sync.everything(account)
     expect(cache.keptSource(account.id, 'Copy first', uid)).toBeTruthy()
     // The server no longer has it, so whatever opens has come from the copy.
@@ -409,16 +409,6 @@ describe('the copy of mail against Dovecot', () => {
     const eml = await fetch(`${base}/api/eml?${at}`, { headers: { 'x-dispatch-token': TOKEN } })
     expect(await eml.text()).toContain('The slides.')
     expect((await api(`source?${at}`)).source).toContain('Subject: Slides')
-    await api(`message?${query({ account: account.id, folder: 'Copy first', uid: String(unread) })}`)
-    await eventually(async () => {
-      const lock = await client.getMailboxLock('Copy first')
-      try {
-        await client.noop()
-        return (await client.fetchOne(String(unread), { flags: true }, { uid: true }))?.flags?.has('\\Seen')
-      } finally {
-        lock.release()
-      }
-    })
   })
 
   it('lists the folders from the copy at once, and tells the windows once another app has changed them', async () => {

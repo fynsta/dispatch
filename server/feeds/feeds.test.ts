@@ -71,7 +71,7 @@ describe('following feeds', () => {
     const { messages, next } = reading.page('INBOX')
     expect(subjects(messages)).toEqual(['Post 15', 'Post 14', 'Post 13', 'Post 12', 'Post 11', 'Post 10', 'Post 9', 'Post 8', 'Post 7', 'Post 6', 'Post 5', 'Post 4', 'Post 3', 'Post 2', 'Post 1'])
     expect(messages.map((m) => m.seen)).toEqual([...Array(10).fill(false), ...Array(5).fill(true)])
-    expect((await reading.message(messages[14].uid, { peek: true })).text).toContain('Words of post 1')
+    expect((await reading.message(messages[14].uid)).text).toContain('Words of post 1')
     // Read now, they stay as long as anything read today, however old they are.
     feedsFetching.forgetOld()
     expect(reading.page('INBOX').messages).toHaveLength(15)
@@ -482,13 +482,10 @@ describe('feed items as messages', () => {
     })
   })
 
-  it('reads an item with the page it links to, which marks it read unless peeked at', async () => {
+  it('reads an item with the page it links to, leaving it unread', async () => {
     const [three] = reading.page('INBOX').messages
-    expect(await reading.message(three.uid, { peek: true })).toMatchObject({ subject: 'Post 3', html: '<p>Words of post 3</p>', link: `${base}/posts/3`, attachments: [] })
+    expect(await reading.message(three.uid)).toMatchObject({ subject: 'Post 3', html: '<p>Words of post 3</p>', link: `${base}/posts/3`, attachments: [] })
     expect(reading.page('INBOX').messages[0].seen).toBe(false)
-    await reading.message(three.uid)
-    expect(reading.page('INBOX').messages[0].seen).toBe(true)
-    expect(reading.unread()).toEqual({ INBOX: 2, today: 0, [feed.id]: 2 })
   })
 
   it('shows the whole article from the page an item links to, fetched once, as it is first opened', async () => {
@@ -530,10 +527,10 @@ describe('feed items as messages', () => {
     pages['/posts/3'] = { type: 'text/html', after: 3000, body: `<html><body><article><p>Words of post 3. ${words}</p><p>${words}</p></article></body></html>` }
     const [three] = reading.page('INBOX').messages
     const started = Date.now()
-    const first = await reading.message(three.uid, { peek: true })
+    const first = await reading.message(three.uid)
     expect(Date.now() - started).toBeLessThan(2000)
     expect(first).toMatchObject({ html: '<p>Words of post 3</p>', fetching: true })
-    const whole = await reading.message(three.uid, { peek: true, whole: true })
+    const whole = await reading.message(three.uid, { whole: true })
     expect(whole.html).toContain('Feeds keep the web open')
     expect(whole.fetching).toBeUndefined()
     expect(asked.filter((a) => a.path === '/posts/3')).toHaveLength(1)
@@ -580,7 +577,7 @@ describe('feed items as messages', () => {
 
   it('takes what the feed says of an item kept before when it changes, as a post corrected, without marking it unread', async () => {
     const [three] = reading.page('INBOX').messages
-    await reading.message(three.uid)
+    reading.setFlag([three.uid], 'seen', true)
     pages['/feed.xml'] = { body: rss(3).replace('Post 3</title>', 'Post 3, corrected</title>').replace('Words of post 3', 'Words of post 3, put right') }
     expect(await feedsFetching.refresh(feed.id)).toEqual({ shown: 0, edited: 1 })
     const [now] = reading.page('INBOX').messages

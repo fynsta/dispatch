@@ -51,7 +51,7 @@ describe('a message sent on behalf of another address', () => {
     host.add('INBOX', { from: 'Support <support@acme.de>', headers: ['Sender: Lena Vogel <lena@acme.de>'] })
     host.add('INBOX', { from: 'Lena Vogel <lena@acme.de>', headers: ['Sender: lena@ACME.de'] })
     host.add('INBOX', { from: 'Lena Vogel <lena@acme.de>' })
-    const [behalf, herself, plain] = await Promise.all([1, 2, 3].map((uid) => sourceOf(account.id).message('INBOX', uid, { peek: true })))
+    const [behalf, herself, plain] = await Promise.all([1, 2, 3].map((uid) => sourceOf(account.id).message('INBOX', uid)))
     expect(behalf.by).toEqual({ name: 'Lena Vogel', address: 'lena@acme.de' })
     expect(herself.by).toBeUndefined()
     expect(plain.by).toBeUndefined()
@@ -63,7 +63,7 @@ describe('a message in another language', () => {
     const quoted = 'Hi Claire, thanks for the update. Can we move the meeting to Thursday afternoon? I have a conflict on Wednesday. Best, Fynn'
     host.add('INBOX', { body: `Bonjour Fynn, merci pour ton message. Jeudi après-midi me convient très bien, on se voit au bureau. Bonne journée, Claire\n\nOn Mon, Fynn wrote:\n> ${quoted}` })
     host.add('INBOX', { body: 'Merci !' })
-    const [french, short] = await Promise.all([1, 2].map((uid) => sourceOf(account.id).message('INBOX', uid, { peek: true })))
+    const [french, short] = await Promise.all([1, 2].map((uid) => sourceOf(account.id).message('INBOX', uid)))
     expect(french.language).toBe('fr')
     expect(short.language).toBeUndefined()
   })
@@ -93,7 +93,7 @@ describe('a message that brings a one-time code', () => {
     const body = readFileSync(new URL('../../test/hotels/booking-confirmed.html', import.meta.url), 'utf8')
     const { subject, sent, hotels } = JSON.parse(readFileSync(new URL('../../test/hotels/booking-confirmed.json', import.meta.url), 'utf8'))
     host.add('INBOX', { from: 'Booking <bookings@acme.de>', subject, date: sent, contentType: 'text/html; charset=utf-8', body })
-    const message = await sourceOf(account.id).message('INBOX', 1, { peek: true })
+    const message = await sourceOf(account.id).message('INBOX', 1)
     expect(message.hotels).toEqual(hotels)
     expect(message.html).toContain('PIN: 4417')
     expect(message.code).toBeUndefined()
@@ -101,7 +101,7 @@ describe('a message that brings a one-time code', () => {
 
   it('leaves a flight’s confirmation code with its booking', async () => {
     host.add('INBOX', { from: 'Airline <bookings@acme.de>', subject: 'Your flight', body: 'Your confirmation code: X7K2PQ\nLX 1902\nZRH\nFCO\n20 November 2026' })
-    const message = await sourceOf(account.id).message('INBOX', 1, { peek: true })
+    const message = await sourceOf(account.id).message('INBOX', 1)
     expect(message.flights).toMatchObject([{ airline: 'LX', number: '1902', departs: '2026-11-20' }])
     expect(message.text).toContain('X7K2PQ')
     expect(message.code).toBeUndefined()
@@ -111,7 +111,7 @@ describe('a message that brings a one-time code', () => {
     const flight = { from: '"booking.com" <trips@acme.de>', subject: 'Your flight', body: 'Booking reference: X7K2PQ\nLX 1902\nZRH\nFCO\n20 November 2026' }
     host.add('INBOX', { ...flight, messageId: '<one@acme.de>' })
     host.add('INBOX', { ...flight, messageId: '<two@acme.de>' })
-    const open = (uid) => sourceOf(account.id).message('INBOX', uid, { peek: true })
+    const open = (uid) => sourceOf(account.id).message('INBOX', uid)
     const warned = await open(1)
     expect(warned.hints).toEqual([expect.stringContaining('booking.com')])
     expect(warned.flights).toBeUndefined()
@@ -125,7 +125,7 @@ describe('a message that brings a one-time code', () => {
   it('says its code, from its HTML where it has no text', async () => {
     host.add('INBOX', { from: 'Acme <accounts@acme.de>', subject: 'Your sign-in code', contentType: 'text/html; charset=utf-8', body: '<h2>Sign in</h2><p>Use this code to finish signing in.</p><p style="font-size:32px">724403</p><p>© 2026 Acme</p>' })
     host.add('INBOX', { from: 'Lena Vogel <lena@acme.de>', subject: 'Offsite', body: 'Room 4021 at 1400.' })
-    const [code, none] = await Promise.all([1, 2].map((uid) => sourceOf(account.id).message('INBOX', uid, { peek: true })))
+    const [code, none] = await Promise.all([1, 2].map((uid) => sourceOf(account.id).message('INBOX', uid)))
     expect(code.code).toBe('724403')
     expect(none.code).toBeUndefined()
   })
@@ -134,7 +134,7 @@ describe('a message that brings a one-time code', () => {
 describe('a message to groups of addresses', () => {
   it('lists the members of a group as the people it went to, and none for one that names nobody', async () => {
     host.add('INBOX', { from: 'Lena <lena@acme.de>', headers: ['Cc: undisclosed-recipients:;, Board: anna@acme.de, ben@acme.de;, Carl <carl@acme.de>'] })
-    const message = await sourceOf(account.id).message('INBOX', 1, { peek: true })
+    const message = await sourceOf(account.id).message('INBOX', 1)
     expect(message.cc.map((p) => p.address)).toEqual(['anna@acme.de', 'ben@acme.de', 'carl@acme.de'])
   })
 })
@@ -179,7 +179,7 @@ describe('recent mail with attachments, offline', () => {
     host.down = true
     reach.wentDown(account.id)
     try {
-      const message = await sourceOf(account.id).message('INBOX', 1, { peek: true })
+      const message = await sourceOf(account.id).message('INBOX', 1)
       expect(message).toMatchObject({ subject: 'Ticket', attachments: [{ filename: 'ticket.pdf', contentType: 'application/pdf' }] })
       // What /api/attachment, Save all and Show original read.
       expect((await mailMessages.message(account, 'INBOX', 1)).attachments[0].content.toString()).toBe('%PDF-1.4 ticket')
@@ -194,8 +194,8 @@ describe('recent mail with attachments, offline', () => {
     await synced()
     // The server is back, but the move hasn't reached it: the message is in Archive under a placeholder UID.
     cache.copy(account.id, 'INBOX', 'Archive', [{ from: 1, to: -7 }])
-    expect(await sourceOf(account.id).message('Archive', -7, { peek: true })).toMatchObject({ subject: 'Ticket', attachments: [{ filename: 'ticket.pdf' }] })
-    expect((await readMessage(account, 'Archive', -7, { peek: true })).attachments[0].content.toString()).toBe('%PDF-1.4 ticket')
+    expect(await sourceOf(account.id).message('Archive', -7)).toMatchObject({ subject: 'Ticket', attachments: [{ filename: 'ticket.pdf' }] })
+    expect((await readMessage(account, 'Archive', -7)).attachments[0].content.toString()).toBe('%PDF-1.4 ticket')
   })
 
   it('isn’t kept where Settings → Advanced keeps none', async () => {
@@ -211,7 +211,7 @@ describe('a message the server won’t send', () => {
     host.add('INBOX', { subject: 'Hello', body: 'Hi there', unreadable: 'all' })
     kept(1)
     cache.putBodies(account.id, 'INBOX', new Map([[1, 'Hi there']]))
-    expect(await sourceOf(account.id).message('INBOX', 1, { peek: true })).toMatchObject({ subject: 'Hello', text: 'Hi there', offline: true })
+    expect(await sourceOf(account.id).message('INBOX', 1)).toMatchObject({ subject: 'Hello', text: 'Hi there', offline: true })
   })
 
   it('opens from the copy when the server refuses to connect, as Gmail does past its limit, and the copy has its HTML', async () => {
@@ -219,7 +219,7 @@ describe('a message the server won’t send', () => {
     host.refuseLogin = '[ALERT] Too many simultaneous connections. (Failure)'
     kept(1)
     cache.putHtml(account.id, 'INBOX', new Map([[1, '<p>Hi there</p>']]))
-    expect(await sourceOf(account.id).message('INBOX', 1, { peek: true })).toMatchObject({ subject: 'Hello', html: expect.stringContaining('Hi there'), offline: true })
+    expect(await sourceOf(account.id).message('INBOX', 1)).toMatchObject({ subject: 'Hello', html: expect.stringContaining('Hi there'), offline: true })
   })
 
   it('still warns of a link whose text is an address on another site', async () => {
@@ -227,7 +227,7 @@ describe('a message the server won’t send', () => {
     host.refuseLogin = '[ALERT] Too many simultaneous connections. (Failure)'
     kept(1)
     cache.putHtml(account.id, 'INBOX', new Map([[1, '<p><a href="https://evil.example/collect">https://paypal.com</a></p>']]))
-    expect(await sourceOf(account.id).message('INBOX', 1, { peek: true })).toMatchObject({
+    expect(await sourceOf(account.id).message('INBOX', 1)).toMatchObject({
       deceptive: [{ href: 'https://evil.example/collect', says: 'paypal.com', goes: 'evil.example' }],
       offline: true,
     })
@@ -237,7 +237,7 @@ describe('a message the server won’t send', () => {
     host.add('INBOX', { subject: 'Hello', unreadable: 'all' })
     kept(1)
     cache.putHtml(account.id, 'INBOX', new Map([[1, '<p>Your verification code is 482913</p>']]))
-    expect(await sourceOf(account.id).message('INBOX', 1, { peek: true })).toMatchObject({ code: '482913', offline: true })
+    expect(await sourceOf(account.id).message('INBOX', 1)).toMatchObject({ code: '482913', offline: true })
   })
 
   it('warns, and brings no code, where the mail provider could not confirm the sender', async () => {
@@ -257,7 +257,7 @@ describe('a message the server won’t send', () => {
     }
     await connections.forget(account.id)
     host.refuseLogin = '[ALERT] Too many simultaneous connections. (Failure)'
-    const message = await sourceOf(account.id).message('INBOX', 1, { peek: true })
+    const message = await sourceOf(account.id).message('INBOX', 1)
     expect(message).toMatchObject({ hints: [expect.stringContaining('could not confirm')], offline: true })
     expect(message.code).toBeUndefined()
   })
@@ -266,7 +266,7 @@ describe('a message the server won’t send', () => {
     host.add('INBOX', { subject: 'Hello', unreadable: 'all' })
     kept(1)
     cache.putHtml(account.id, 'INBOX', new Map([[1, '<p>Your verification code is 482913</p><p><a href="https://evil.example/collect">https://paypal.com</a></p>']]))
-    expect((await sourceOf(account.id).message('INBOX', 1, { peek: true })).code).toBeFalsy()
+    expect((await sourceOf(account.id).message('INBOX', 1)).code).toBeFalsy()
   })
 
   it('keeps whom to answer, its Reply-To, where that isn’t whom it is from', async () => {
@@ -281,21 +281,21 @@ describe('a message the server won’t send', () => {
     await connections.forget(account.id)
     host.refuseLogin = '[ALERT] Too many simultaneous connections. (Failure)'
     cache.putBodies(account.id, 'INBOX', new Map([[1, 'Hi there']]))
-    expect(await sourceOf(account.id).message('INBOX', 1, { peek: true })).toMatchObject({ replyTo: [{ name: 'Support', address: 'support@example.com' }], offline: true })
+    expect(await sourceOf(account.id).message('INBOX', 1)).toMatchObject({ replyTo: [{ name: 'Support', address: 'support@example.com' }], offline: true })
   })
 
   it('isn’t opened from a copy that kept no headers, which say whether the sender is who it claims', async () => {
     host.add('INBOX', { subject: 'Hello', unreadable: 'all' })
     cache.put(account.id, 'INBOX', [{ uid: 1, subject: 'Hello', date: new Date().toISOString(), seen: true, from: { address: 'anna@example.com' }, to: [] }])
     cache.putBodies(account.id, 'INBOX', new Map([[1, 'Your verification code is 482913']]))
-    await expect(sourceOf(account.id).message('INBOX', 1, { peek: true })).rejects.toThrow()
+    await expect(sourceOf(account.id).message('INBOX', 1)).rejects.toThrow()
   })
 
   it('says why in words when the copy has only its headers', async () => {
     host.add('INBOX', { subject: 'Hello' })
     host.refuseLogin = '[ALERT] Too many simultaneous connections. (Failure)'
     kept(1)
-    await expect(sourceOf(account.id).message('INBOX', 1, { peek: true })).rejects.toThrow(
+    await expect(sourceOf(account.id).message('INBOX', 1)).rejects.toThrow(
       'imap.example.com has too many connections open for me@example.com just now, from Dispatch and the other apps and devices that read it. Try again in a few minutes.',
     )
   })

@@ -113,7 +113,6 @@ describe('a body', () => {
     expect(bodies.ready(message)?.text).toBe(`Text of ${message.subject}`)
     await bodies.get(message)
     expect(server.requests('GET message')).toHaveLength(1)
-    expect(server.requests('GET message')[0].params.get('peek')).toBe('1')
     expect(server.mail[0].seen).toBe(false)
   })
 

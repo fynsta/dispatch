@@ -181,11 +181,11 @@ function summary(row: ListedRow, path: string) {
 }
 
 /**
- * An item as the reader shows a message. Opening marks it read unless `peek`. On first open the full article is fetched
- * from the linked page and replaces the feed's content when it is longer. If the page takes longer than ARTICLE_WAIT, the
- * feed's content is returned with `fetching` set; a later call with `whole` waits for the page.
+ * An item as the reader shows a message, left unread. On first open the full article is fetched from the linked page and
+ * replaces the feed's content when it is longer. If the page takes longer than ARTICLE_WAIT, the feed's content is
+ * returned with `fetching` set; a later call with `whole` waits for the page.
  */
-export async function message(uid: number | string, { peek = false, whole = false } = {}) {
+export async function message(uid: number | string, { whole = false } = {}) {
   const find = () => itemOf(uid)
   let row = find()
   if (!row) throw new Error(t('This item is gone.'))
@@ -196,7 +196,6 @@ export async function message(uid: number | string, { peek = false, whole = fals
     fetching = !(await (whole ? fetched : Promise.race([fetched, new Promise<boolean>((resolve) => scheduler.after(ARTICLE_WAIT, () => resolve(false)))])))
     row = find() ?? row
   }
-  if (!peek && !row.seen) data().prepare('UPDATE items SET seen = 1, read_at = ? WHERE uid = ?').run(new Date().toISOString(), row.uid)
   const html = (articles && row.article) || row.html
   const language = writtenIn(html ? textFromHtml(html) : (row.text ?? ''))
   return {

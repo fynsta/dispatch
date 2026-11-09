@@ -122,6 +122,7 @@ describe('from the Mac app', () => {
     await toasted('Sending…')
     await act(() => vi.advanceTimersByTimeAsync(5000))
     expect(server.requests('POST send')[0].body.text).toMatch(/^Make it \\\*two\\\*\n\nOn /)
+    expect(server.requests('POST flag')[0].body).toMatchObject({ items: [{ uid: numbers.uid }], flag: 'seen', value: true })
   })
 
   it('sends a reply typed into a notification after the usual delay, which Z takes back', async () => {

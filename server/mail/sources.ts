@@ -26,7 +26,7 @@ import * as mailMessages from './messages.ts'
 type ConversationOf = { threadId?: string | null; ids?: string[] }
 type Paged = { messages: Summary[]; next: string | number | null; left?: number }
 
-export type MessageOptions = { peek?: boolean; whole?: boolean; writtenTo?: () => Set<string> }
+export type MessageOptions = { whole?: boolean; writtenTo?: () => Set<string> }
 
 /**
  * Where messages come from: each mail account (via the IMAP modules and the copy in cache.ts) and the sources other
@@ -131,12 +131,12 @@ function mailSource(account: MailAccount): Source {
       return finding.page(account, path, at, oldest, size)
     },
     search: (path: string, q: string, deep?: boolean, at?: string | null, most?: number) => find(account, path, q, deep, at, most),
-    async message(path: string, uid: number | string, { peek, writtenTo = () => new Set<string>() }: MessageOptions = {}): Promise<Message> {
+    async message(path: string, uid: number | string, { writtenTo = () => new Set<string>() }: MessageOptions = {}): Promise<Message> {
       let parsed: Parsed
       try {
-        parsed = await readMessage(account, path, uid, { peek })
+        parsed = await readMessage(account, path, uid)
       } catch (error) {
-        parsed = await fromCopy(account, path, uid, error, peek)
+        parsed = await fromCopy(account, path, uid, error)
       }
       const found = await enrich(parsed, account, writtenTo())
       learnOrganizer(account, parsed)
@@ -263,7 +263,7 @@ export async function callingOff(id: string): Promise<Item | null> {
   const account = organizer && listAccounts().find((a: MailAccount) => a.id === calendars.accountIdOf(event.calendar))
   if (!account) return null
   const found = await firstFound([account], `in:inbox from:${organizer} "${event.summary.replace(/"/g, '')}"`, async (account, m) => {
-    const parsed = await mailMessages.message(account, m.folder, m.uid, { peek: true }).catch(() => null)
+    const parsed = await mailMessages.message(account, m.folder, m.uid).catch(() => null)
     return parsed && (await meetingOfMail(account, parsed))?.event === id
   })
   return found && { accountId: found.account.id, folder: found.m.folder, uid: found.m.uid, messageId: found.m.messageId ?? null }

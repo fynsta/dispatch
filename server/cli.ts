@@ -191,8 +191,7 @@ const person = (p: { name?: string; address?: string }) => (p.name && p.address 
 async function show(call: Call, options: Options, { out }: Terminal) {
   const id = options.rest[1]
   if (!id) throw new Usage('Say which message: dispatch show <id>.')
-  // `peek` keeps the message unread; a script reading mail shouldn't mark it read.
-  const message: Message = await call('GET /api/message', { ...idOf(id), peek: '1' })
+  const message: Message = await call('GET /api/message', idOf(id))
   if (one(options, 'json')) return out(`${JSON.stringify({ ...message, html: undefined }, null, 2)}\n`)
   const header = [['From', person(message.from)], ['To', message.to.map(person).join(', ')], ['Cc', message.cc.map(person).join(', ')], ['Date', new Date(message.date).toString()], ['Subject', message.subject]]
   for (const [name, value] of header) if (value) out(`${name}: ${value}\n`)

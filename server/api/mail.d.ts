@@ -372,8 +372,7 @@ export type Routes = {
   'GET /api/messages': { query: View & { order?: ListOrder; deep?: string; cursor?: string }; answer: Page }
   // `more` is set when an account has more than the maximum returned.
   'GET /api/every': { query: View; answer: { messages: Summary[]; more?: boolean; errors: Failed[] } }
-  // `peek: '1'` leaves the message unread.
-  'GET /api/message': { query: { account: string; folder: string; uid: string; peek?: string; whole?: string }; answer: Message }
+  'GET /api/message': { query: { account: string; folder: string; uid: string; whole?: string }; answer: Message }
   // Null when the local copy doesn't have it.
   'GET /api/where': { query: { messageId: string; account?: string }; answer: { accountId: string; folder: string; inbox: boolean; date: string } | null }
   // What a message books, requested again as the calendars change.

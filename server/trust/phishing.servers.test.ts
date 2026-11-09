@@ -24,7 +24,7 @@ async function delivered(message, context = {}) {
   const { uid } = await client.append('INBOX', message)
   // Dispatch's connection may have the inbox open already, and sees the new message once it asks.
   await changes.refresh(account, 'INBOX')
-  return hintsOf(await messages.message(account, 'INBOX', uid, { peek: true }), { account, ...context })
+  return hintsOf(await messages.message(account, 'INBOX', uid), { account, ...context })
 }
 
 describe('phishing hints, read from Dovecot', () => {

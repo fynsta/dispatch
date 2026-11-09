@@ -861,7 +861,7 @@ describe('a message', () => {
   it('reads a message for the reader', async () => {
     mail.message.mockResolvedValue(await simpleParser(report))
     const { body } = await api(`message?account=${one.id}&folder=INBOX&uid=7`)
-    expect(mail.message).toHaveBeenCalledWith(expect.objectContaining({ id: one.id }), 'INBOX', '7', { peek: false })
+    expect(mail.message).toHaveBeenCalledWith(expect.objectContaining({ id: one.id }), 'INBOX', '7')
     expect(body).toEqual({
       subject: 'Report',
       from: { address: 'anna@example.com', name: 'Anna Schmidt' },
@@ -890,13 +890,6 @@ describe('a message', () => {
     mail.message.mockResolvedValue(await simpleParser(phish))
     const { body } = await api(`message?account=${one.id}&folder=INBOX&uid=8`)
     expect(body.hints).toEqual(["This says it's from PayPal, but it was sent from random.ru.", 'Replies would go to help@paypal-help.example, not to random.ru.'])
-  })
-
-  it('reads a message ahead of its opening without marking it read', async () => {
-    mail.message.mockResolvedValue(await simpleParser(report))
-    const { body } = await api(`message?account=${one.id}&folder=INBOX&uid=7&peek=1`)
-    expect(mail.message).toHaveBeenCalledWith(expect.objectContaining({ id: one.id }), 'INBOX', '7', { peek: true })
-    expect(body.subject).toBe('Report')
   })
 
   it('leaves out the images HTML shows inline, keeping the other attachments’ places', async () => {
@@ -953,7 +946,7 @@ describe('a message', () => {
   it('gives a forward the files the reader lists, with their content', async () => {
     mail.message.mockResolvedValue(await simpleParser(report))
     const { body } = await api(`attachments?account=${one.id}&folder=INBOX&uid=7`)
-    expect(mail.message).toHaveBeenCalledWith(expect.objectContaining({ id: one.id }), 'INBOX', '7', { peek: false })
+    expect(mail.message).toHaveBeenCalledWith(expect.objectContaining({ id: one.id }), 'INBOX', '7')
     expect(body).toEqual([
       { filename: 'report.pdf', contentType: 'application/pdf', size: 8, content: Buffer.from('%PDF-1.4').toString('base64') },
       { filename: 'attachment-2', contentType: 'application/octet-stream', size: 3, content: Buffer.from([0, 1, 2]).toString('base64') },
@@ -1977,7 +1970,7 @@ describe('feeds', () => {
 
     const [newer] = page.messages
     expect((await api(`message?account=feeds&folder=${feed.id}&uid=${newer.uid}`)).body).toMatchObject({ subject: 'Newer', text: 'Two', link: feedUrl.replace('feed.xml', 'posts/2') })
-    expect((await api('unread')).body.feeds).toEqual({ INBOX: 1, today: 0, [feed.id]: 1 })
+    expect((await api('unread')).body.feeds).toEqual({ INBOX: 2, today: 0, [feed.id]: 2 })
 
     const item = { accountId: 'feeds', folder: feed.id, uid: newer.uid, messageId: newer.messageId }
     await api('flag', { items: [item], flag: 'starred', value: true })
@@ -2746,7 +2739,7 @@ describe('the Mac app', () => {
           folder: basename(folder),
           files: ['q3 2.pdf', 'q3.csv'],
         })
-        expect(mail.message).toHaveBeenCalledWith(expect.objectContaining({ id: one.id }), 'INBOX', 7, { peek: false })
+        expect(mail.message).toHaveBeenCalledWith(expect.objectContaining({ id: one.id }), 'INBOX', 7)
         expect(readFileSync(join(folder, 'q3.pdf'), 'utf8')).toBe('mine')
         desktop.chooseFolder.mockResolvedValueOnce(undefined)
         expect((await call('attachments/save', { account: one.id, folder: 'INBOX', uid: 7 })).body).toEqual({
@@ -2918,7 +2911,7 @@ describe('the Mac app', () => {
         status: 200,
         body: {},
       })
-      expect(mail.message).toHaveBeenCalledWith(expect.objectContaining({ id: one.id }), 'INBOX', 4, { peek: false })
+      expect(mail.message).toHaveBeenCalledWith(expect.objectContaining({ id: one.id }), 'INBOX', 4)
       expect(desktop.quickLook).toHaveBeenCalledWith('q3.pdf', content)
       await call('quicklook', { account: one.id, folder: 'INBOX', uid: 4, index: 1 })
       expect(desktop.quickLook).toHaveBeenLastCalledWith('attachment-2', Buffer.from('x'))
@@ -3065,7 +3058,7 @@ describe('AI', () => {
     expect(textIn(await streamOf('ai/summary', { items, subject: 'Lunch' }))).toBe(
       'Lunch on Friday. Anna asks if 1pm works.',
     )
-    expect(mail.message).toHaveBeenCalledWith(expect.objectContaining({ id: me.id }), 'INBOX', 7, { peek: true })
+    expect(mail.message).toHaveBeenCalledWith(expect.objectContaining({ id: me.id }), 'INBOX', 7)
     const [request] = stub.requests
     expect(request.body.model).toBe('small-1')
     expect(request.body.messages[1].content).toContain('Does 1pm work?')
@@ -3127,7 +3120,7 @@ describe('AI', () => {
     expect(textIn(await streamOf('translate', { item, subject: 'Mittag', language: 'en' }))).toBe(
       'Does 1pm work for you?',
     )
-    expect(mail.message).toHaveBeenCalledWith(expect.objectContaining({ id: me.id }), 'INBOX', 7, { peek: true })
+    expect(mail.message).toHaveBeenCalledWith(expect.objectContaining({ id: me.id }), 'INBOX', 7)
     const [request] = stub.requests
     expect(request.body.model).toBe('small-1')
     expect(request.body.messages[0].content).toContain('into English')

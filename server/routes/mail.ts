@@ -194,13 +194,12 @@ export function mailRoutes(app: App, { broadcast, withSplitMail, withTaskMail, w
     return { all, pathOf, splitOf, queryOf }
   }
 
-  // With `peek`, the reader prefetches a message without opening it and marks it read itself when it is opened; with
-  // `whole`, a feed item waits for its full article (feeds.message).
+  // Leaves the message unread: the reader marks it read with POST /api/flag. With `whole`, a feed item waits for its full
+  // article (feeds.message).
   app.get('/api/message', async (req, res) => {
-    const { account, folder, uid, peek, whole } = req.query
+    const { account, folder, uid, whole } = req.query
     // `writtenTo` helps flag mail that may not be from whom it claims (phishing.ts).
-    res.json(await sourceOf(account).message(folder, uid, { peek: peek === '1', whole: whole === '1', writtenTo }))
-    if (peek !== '1') withdrawRead([{ accountId: account, folder, uid }])
+    res.json(await sourceOf(account).message(folder, uid, { whole: whole === '1', writtenTo }))
   })
 
   // The folder a message's link opens in: in `account` if given, else the first account that has it.
@@ -213,7 +212,7 @@ export function mailRoutes(app: App, { broadcast, withSplitMail, withTaskMail, w
   // What a message books; requested again once the calendars change, since Gmail adds its bookings after the mail arrives.
   app.get('/api/bookings', async (req, res) => {
     const { account, folder, uid } = req.query
-    const message = await sourceOf(account).message(folder, uid, { peek: true, writtenTo })
+    const message = await sourceOf(account).message(folder, uid, { writtenTo })
     res.json((Object.fromEntries(BOOKED.map((kind) => [kind, message[kind] ?? []])) as Booked))
   })
 
@@ -223,7 +222,7 @@ export function mailRoutes(app: App, { broadcast, withSplitMail, withTaskMail, w
   app.post('/api/receipt', async (req, res) => {
     const { accountId, folder, uid, send, automatically = false } = req.body
     const account = getAccount(accountId)
-    const parsed = await readMessage(account, folder, uid, { peek: true })
+    const parsed = await readMessage(account, folder, uid)
     const asked = askedBy(parsed)
     if (!asked) return res.status(400).json({ error: t('This message asks for no read receipt.') })
     if (send) {

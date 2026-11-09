@@ -133,7 +133,7 @@ describe('mail against Dovecot', () => {
     ])
   })
 
-  it('opens a message, which marks it read, while reading its list headers does not', async () => {
+  it('opens a message and reads its list headers, leaving it unread', async () => {
     const uid = await put('INBOX', { subject: 'Newsletter', headers: ['List-Unsubscribe: <https://news.example.com/u/1>, <mailto:leave@news.example.com>'] })
     const headers = await finding.listHeaders(account, 'INBOX', uid)
     expect(headers).toMatch(/^List-Unsubscribe: <https:\/\/news\.example\.com\/u\/1>/im)
@@ -141,7 +141,7 @@ describe('mail against Dovecot', () => {
     const parsed = await mailMessages.message(account, 'INBOX', uid)
     expect(parsed.subject).toBe('Newsletter')
     expect(parsed.text.trim()).toBe('Hi there.')
-    expect((await flagsOf('INBOX', uid)).has('\\Seen')).toBe(true)
+    expect((await flagsOf('INBOX', uid)).has('\\Seen')).toBe(false)
   })
 
   it('says when a message is gone', async () => {

@@ -68,7 +68,7 @@ export function bodyStore(limit = LIMIT): Bodies {
       kept.set(m.id, entry)
       return entry.loading
     }
-    const loading = call('GET /api/message', { account: m.accountId, folder: m.folder, uid: String(m.uid), peek: '1' })
+    const loading = call('GET /api/message', { account: m.accountId, folder: m.folder, uid: String(m.uid) })
     const fresh: Entry = { loading, size: 0, feed: m.feed, version: m.version }
     kept.set(m.id, fresh)
     loading.then(
@@ -79,7 +79,7 @@ export function bodyStore(limit = LIMIT): Bodies {
         fresh.message = message
         // A feed item whose article is still being fetched is requested again with `whole`; the article replaces the entry when it arrives.
         if (message.fetching) {
-          fresh.whole = call('GET /api/message', { account: m.accountId, folder: m.folder, uid: String(m.uid), peek: '1', whole: '1' }).then(
+          fresh.whole = call('GET /api/message', { account: m.accountId, folder: m.folder, uid: String(m.uid), whole: '1' }).then(
             (article) => {
               if (kept.get(m.id) !== fresh) return article
               const size = (article.html?.length ?? 0) + article.text.length

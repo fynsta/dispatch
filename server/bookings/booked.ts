@@ -49,7 +49,7 @@ export async function bookingOf(id: string, writtenTo: (() => Set<string>) | und
   // The booking in the message that matches this event.
   const bookedIn: (accountId: string, m: { folder: string; uid: number }, kind: keyof Booked) => Promise<Booked[keyof Booked][number] | undefined> = async (accountId, m, kind): Promise<Booked[keyof Booked][number] | undefined> =>
     (((await sourceOf(accountId)
-      .message(m.folder, m.uid, { peek: true, writtenTo })
+      .message(m.folder, m.uid, { writtenTo })
       .catch(() => null)) as Booked | null)?.[kind] as Booked[keyof Booked][number][] | undefined)?.find((b) => b.event?.id === event.id)
   const by = bookedBy(event)
   // An event synced from Gmail records the Message-ID of its mail, even if the title has since changed.

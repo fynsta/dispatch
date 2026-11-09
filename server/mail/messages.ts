@@ -337,11 +337,10 @@ export const PARSING = { keepDeliveryStatus: true }
 
 /**
  * The full parsed message. S/MIME- or PGP-signed or encrypted mail is parsed by its inner content, and `security` carries
- * the smime.ts/pgp.ts result (null for other mail). From the server, opening it marks it read (a `peek`, prefetching ahead
- * of opening, does not) and it comes with its `flags`. From the copy (`kept`), whoever opens it marks it read, and it has
- * flags only when it asks for a read receipt, which the server is asked for whether one was sent.
+ * the smime.ts/pgp.ts result (null for other mail). Reading it leaves it unread. From the server it comes with its
+ * `flags`; from the copy (`kept`) only when it asks for a read receipt, which the server is asked for whether one was sent.
  */
-export function message(account: MailAccount, path: string, uid: number | string, { peek = false } = {}) {
+export function message(account: MailAccount, path: string, uid: number | string) {
   const fromCopy = async (bytes: Buffer): Promise<Parsed> => {
     const message = await parsed(bytes)
     const flags = message.headers.has('disposition-notification-to') ? await serverFlags(account, path, uid).catch(() => undefined) : undefined
@@ -351,10 +350,6 @@ export function message(account: MailAccount, path: string, uid: number | string
     inMailbox(account, path, async (client) => {
       const fetched = await client.fetchOne(String(uid), { source: true, flags: true }, { uid: true })
       if (!fetched || !fetched.source) throw new Error(t('This message is gone; it may have been moved.'))
-      if (!peek && !fetched.flags?.has('\\Seen')) {
-        await client.messageFlagsAdd(String(uid), ['\\Seen'], { uid: true })
-        cache.setFlag(account.id, path, [Number(uid)], '\\Seen', true)
-      }
       // The flags are fetched with it; they record whether a read receipt was sent.
       return parsed(fetched.source, fetched.flags)
     }),

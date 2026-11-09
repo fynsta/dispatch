@@ -1775,12 +1775,13 @@ describe('summaries', () => {
 })
 
 describe('message', () => {
-  it('parses the message and marks it read', async () => {
+  it('parses the message and leaves it unread', async () => {
     host.add('INBOX', { subject: 'Hello', body: 'Hi there.' })
     const parsed = await mailMessages.message(imapAccount(), 'INBOX', 1)
     expect(parsed.subject).toBe('Hello')
     expect(parsed.text.trim()).toBe('Hi there.')
-    expect([...host.messages('INBOX')[0].flags]).toEqual(['\\Seen'])
+    expect([...host.messages('INBOX')[0].flags]).toEqual([])
+    expect(host.called('messageFlagsAdd')).toHaveLength(0)
   })
 
   describe('PGP keys', () => {
@@ -1835,14 +1836,6 @@ describe('message', () => {
       // Not the account's own, which it has.
       expect(Object.keys(peopleKeys().pgp)).toEqual(['ben@example.com'])
     })
-  })
-
-  it('leaves a message unread when it is only fetched ahead', async () => {
-    host.add('INBOX', { subject: 'Hello' })
-    const parsed = await mailMessages.message(imapAccount(), 'INBOX', 1, { peek: true })
-    expect(parsed.subject).toBe('Hello')
-    expect([...host.messages('INBOX')[0].flags]).toEqual([])
-    expect(host.called('messageFlagsAdd')).toHaveLength(0)
   })
 
   it('leaves a read message’s flags alone', async () => {
@@ -1913,11 +1906,20 @@ describe('Show original', () => {
   })
 })
 
+describe('reading a message', () => {
+  // A GET reads it, which an image in mail can ask for with the window's cookie; the window marks it read with POST /api/flag.
+  it('leaves it unread', async () => {
+    host.add('INBOX', [{ subject: 'One' }])
+    expect(await mailMessages.message(imapAccount(), 'INBOX', 1)).toMatchObject({ subject: 'One' })
+    expect(host.messages('INBOX')[0].flags.has('\\Seen')).toBe(false)
+  })
+})
+
 describe('a message as it came', () => {
   it('is read over the connection opening mail uses, rather than one of its own, and left unread', async () => {
     const account = imapAccount()
     host.add('INBOX', [{ subject: 'One' }, { subject: 'Two' }])
-    await mailMessages.message(account, 'INBOX', 1, { peek: true })
+    await mailMessages.message(account, 'INBOX', 1)
     expect((await mailMessages.original(account, 'INBOX', 2)).toString()).toContain('Subject: Two')
     expect(host.connections).toHaveLength(1)
     expect(host.messages('INBOX')[1].flags.has('\\Seen')).toBe(false)

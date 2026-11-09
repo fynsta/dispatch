@@ -75,7 +75,7 @@ describe('reading', () => {
     mail.message.mockResolvedValue(await simpleParser(['From: Anna <anna@example.com>', 'To: me@example.com', 'Subject: Plan', 'Date: Thu, 22 Oct 2026 08:00:00 +0000', 'Message-ID: <p@x>', '', 'See you at ten.', ''].join('\r\n')))
     const { code, out } = await dispatch(['show', `${one.id}:INBOX:7`])
     expect(code).toBe(0)
-    expect(mail.message).toHaveBeenCalledWith(expect.objectContaining({ id: one.id }), 'INBOX', '7', expect.objectContaining({ peek: true }))
+    expect(mail.message).toHaveBeenCalledWith(expect.objectContaining({ id: one.id }), 'INBOX', '7')
     expect(out).toContain('From: Anna <anna@example.com>')
     expect(out).toContain('Subject: Plan')
     expect(out).toMatch(/\n\nSee you at ten\.\n$/)

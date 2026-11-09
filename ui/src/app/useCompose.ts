@@ -325,6 +325,7 @@ export function useCompose({
       // Sent from the address the message was sent to, with that address's signature (as R does).
       const draft = replyAs('reply', message, account, identities[account.id] ?? [], settings.signatures ?? {})
       send({ ...draft, text: plainAsMarkdown(text.trim()) + draft.text })
+      await call('POST /api/flag', { items: [item], flag: 'seen', value: true })
     } catch (e) {
       notify(t('The reply was not sent: {error}', { error: (e as Error).message }), false, 6000)
     }

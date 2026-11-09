@@ -81,7 +81,7 @@ describe('the backend against Dovecot and Mailpit', () => {
     expect(folders.map((f) => f.role)).toEqual(['inbox', 'sent', 'drafts', 'archive', 'spam', 'trash'])
   })
 
-  it('shows new mail in the inbox, opens it and counts what is unread', async () => {
+  it('shows new mail in the inbox, opens it unread and counts it read once marked', async () => {
     await client.append('INBOX', raw({ to: email, subject: 'Lunch on Friday?', id: '<lunch@test.local>', body: 'There is a new place by the river.' }))
     const [message] = await inbox()
     expect(message).toMatchObject({ subject: 'Lunch on Friday?', seen: false, snippet: 'There is a new place by the river.' })
@@ -90,6 +90,8 @@ describe('the backend against Dovecot and Mailpit', () => {
     const opened = await api(`message?${query({ account: account.id, folder: 'INBOX', uid: message.uid })}`)
     expect(opened).toMatchObject({ subject: 'Lunch on Friday?', from: { address: 'anna@example.com', name: 'Anna Schmidt' }, html: null, unsubscribe: false })
     expect(opened.text.trim()).toBe('There is a new place by the river.')
+    expect((await api('unread')).accounts[account.id]).toBe(1)
+    await api('flag', { items: [itemOf(message)], flag: 'seen', value: true })
     expect((await api('unread')).accounts[account.id]).toBe(0)
   })
 
@@ -249,7 +251,7 @@ describe('the backend against Dovecot and Mailpit', () => {
     const subject = `Receipt ${Date.now()}`
     await client.append('INBOX', raw({ to: email, from: 'Anna Schmidt <anna@example.com>', subject, headers: ['Disposition-Notification-To: Anna Schmidt <anna@example.com>'] }))
     const message = (await inbox()).find((m) => m.subject === subject)
-    const open = () => api(`message?${query({ account: account.id, folder: 'INBOX', uid: message.uid, peek: '1' })}`)
+    const open = () => api(`message?${query({ account: account.id, folder: 'INBOX', uid: message.uid })}`)
     expect((await open()).asksReceipt).toEqual({ address: 'anna@example.com', name: 'Anna Schmidt', auto: false })
 
     expect(await api('receipt', { accountId: account.id, folder: 'INBOX', uid: message.uid, send: true })).toEqual({ sent: true })

@@ -17,7 +17,6 @@ import { listOf } from './lists.ts'
 import { writtenIn } from '../text/languages.ts'
 import { ownOf } from './own.ts'
 import { fileName } from './mailfiles.ts'
-import * as outbox from './outbox.ts'
 import { deceptiveLinks, hintsOf, validatedMark } from '../trust/phishing.ts'
 import { listedLinks } from '../trust/reputation.ts'
 import { standingWarnings } from '../trust/warnings.ts'
@@ -44,19 +43,13 @@ const people = (field: Field) =>
     .flatMap((v) => v.group ?? [v])
     .map(fromMail)
 
-const markRead = (account: MailAccount, path: string, uid: number) => {
-  if (!cache.kept(account.id, path, uid)?.seen) outbox.flag(account, path, [uid], '\\Seen', true).catch(() => {})
-}
-
 /**
- * A message in full, parsed: from the copy's original where it keeps one (marked read through the outbox unless `peek`),
- * else from its server. A refusal comes in the server's own words.
+ * A message in full, parsed: from the copy's original where it keeps one, else from its server. A refusal comes in the
+ * server's own words.
  */
-export async function readMessage(account: MailAccount, path: string, uid: number | string, { peek = false } = {}): Promise<Parsed> {
+export async function readMessage(account: MailAccount, path: string, uid: number | string): Promise<Parsed> {
   try {
-    const parsed = await messages.message(account, path, uid, { peek })
-    if (parsed.kept && !peek) markRead(account, path, Number(uid))
-    return parsed
+    return await messages.message(account, path, uid)
   } catch (error) {
     throw reach.unreachable(error) ? error : changes.failedWhy(account, error as Error)
   }
@@ -65,14 +58,13 @@ export async function readMessage(account: MailAccount, path: string, uid: numbe
 /**
  * A message `readMessage` failed to read with `error`, parsed from what the copy keeps of it: all its headers, HTML and
  * plain text if recent enough to be stored, otherwise just its first lines, without attachments; inline images as far
- * as they were stored. Opening it marks it read, as online, once the server answers. Throws `error` again when the copy
- * has no headers, which say whether the sender is who it claims, or has only those and the server answered.
+ * as they were stored. Throws `error` again when the copy has no headers, which say whether the sender is who it claims,
+ * or has only those and the server answered.
  */
-export async function fromCopy(account: MailAccount, path: string, uid: number | string, error: unknown, peek?: boolean): Promise<Parsed> {
+export async function fromCopy(account: MailAccount, path: string, uid: number | string, error: unknown): Promise<Parsed> {
   const m = cache.kept(account.id, path, Number(uid))
   if (!m?.headers || !(reach.unreachable(error) || m.body || m.html)) throw error
   log.warn('message: shown from the copy', { error })
-  if (!peek) markRead(account, path, m.uid)
   const parsed = await parse(Buffer.from(`${m.headers}\r\n\r\n`))
   // Must not replace the server's version, which opening the message again fetches once the server is reachable.
   return { ...parsed, html: m.html || false, text: m.body ?? m.snippet ?? '', security: null, offline: true }
