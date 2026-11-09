@@ -37,8 +37,8 @@ function bookedBy(event: CalendarEvent): { kind: keyof Booked; words: string[] }
 
 /**
  * The mail that booked a calendar event: the message whose bookings of the event's kind (parsed as in the message
- * cards: flights, hotels, trains, reservations) include this event. Resolution order: the mail a Gmail-synced event
- * links to; the mail found earlier (calendar/links.ts); otherwise a search for `bookedBy`'s words in mail from about a
+ * cards: flights, hotels, trains, reservations) include this event. Resolution order: the mail and booking found earlier
+ * (calendar/links.ts), without reading the mail again; the mail a Gmail-synced event links to; otherwise a search for `bookedBy`'s words in mail from about a
  * year before the event to just after it, in the event's own account first. Returns the mail and the matching booking
  * where the mail has it; for a flight, the mail is the one that booked it first, with the last that changed it
  * (`changed`). Null if no mail has it. `writtenTo` is passed on to sources' `message`.
@@ -51,17 +51,14 @@ export async function bookingOf(id: string, writtenTo: (() => Set<string>) | und
     (((await sourceOf(accountId)
       .message(m.folder, m.uid, { writtenTo })
       .catch(() => null)) as Booked | null)?.[kind] as Booked[keyof Booked][number][] | undefined)?.find((b) => b.event?.id === event.id)
+  // A link recorded earlier (by a message card or the search below), if that mail still exists.
+  const known = linkOf(event.uid)
+  const kept = known && cached.withMessageId(known.account, known.messageId)
+  if (kept) return bookingIn(known.account, kept, known.kind as keyof Booked, known.booked)
   const by = bookedBy(event)
   // An event synced from Gmail records the Message-ID of its mail, even if the title has since changed.
   const linked = event.mail && listAccounts().map((a: Account) => cached.withMessageId(a.id, event.mail)).find(Boolean)
   if (linked) return bookingIn(linked.accountId, linked, by?.kind, by ? await bookedIn(linked.accountId, linked, by.kind) : undefined)
-  // A link recorded earlier (by a message card or the search below), if that mail still exists.
-  const known = linkOf(event.uid)
-  const kept = known && cached.withMessageId(known.account, known.messageId)
-  if (kept) {
-    const kind = known.kind as keyof Booked
-    return bookingIn(known.account, kept, kind, await bookedIn(known.account, kept, kind))
-  }
   if (!by) return null
   const start = Date.parse(event.start)
   const day = (ms: number) => new Date(ms).toISOString().slice(0, 10)

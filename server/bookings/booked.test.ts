@@ -27,7 +27,7 @@ const message = (uid, subject) => ({ uid, folder: '[Gmail]/All Mail', messageId:
 // The event asked about, the accounts, what each search finds, what each message books and the copy of mail, as the tests set them.
 let state
 beforeEach(() => {
-  state = { event: flight, accounts: [{ id: 'home', email: 'me@gmail.com' }, { id: 'work', email: 'me@work.com' }], found: {}, booked: {}, searched: [], kept: {}, links: {}, histories: {} }
+  state = { event: flight, accounts: [{ id: 'home', email: 'me@gmail.com' }, { id: 'work', email: 'me@work.com' }], found: {}, booked: {}, searched: [], read: [], kept: {}, links: {}, histories: {} }
   standIn(reading, { event: () => state.event })
   standIn(calendars, { accountIdOf: (id) => (id === 'mine' ? 'work' : undefined) })
   standIn(accounts, { listAccounts: () => state.accounts })
@@ -36,7 +36,7 @@ beforeEach(() => {
   standIn(finding, { searchPage: async (account, path, query) => (state.searched.push([account.id, query]), { messages: state.found[account.id] ?? [], next: null, left: 0 }) })
   standIn(links, { linkOf: (uid) => state.links[uid] ?? null })
   standIn(cached, { withMessageId: (accountId, id) => state.kept[`${accountId} ${id}`] ?? null, folder: () => null })
-  standIn(sources, { sourceOf: () => ({ message: async (folder, uid) => state.booked[uid] ?? {} }) })
+  standIn(sources, { sourceOf: () => ({ message: async (folder, uid) => (state.read.push(uid), state.booked[uid] ?? {}) }) })
   standIn(flightChanges, { historyOf: (accountId, id) => state.histories[`${accountId} ${id}`] ?? null })
 })
 
@@ -107,13 +107,14 @@ describe('the mail that booked an event', () => {
     expect(unchanged.changed).toBeUndefined()
   })
 
-  it('is the message found for the event before, without looking through mail again, while that message is still here', async () => {
-    state.event = { ...flight, uid: 'qr96@google.com' }
-    state.links['qr96@google.com'] = { account: 'work', messageId: '<2@qatar>', kind: 'flights' }
+  it('is the message and booking found for the event before, without reading mail again, while that message is still here', async () => {
+    state.event = { ...flight, uid: 'qr124@google.com', mail: '<2@qatar>' }
+    state.links['qr124@google.com'] = { account: 'work', messageId: '<2@qatar>', kind: 'flights', booked: { airline: 'QR', number: '124', event: { id: 'qr124' } } }
     state.kept['work <2@qatar>'] = message(2, 'Your trip to Doha')
-    state.booked[2] = { flights: [{ airline: 'QR', number: '124', event: { id: 'qr124' } }] }
     expect(await bookingOf('qr124')).toMatchObject({ mail: { messageId: '<2@qatar>', accountId: 'work' }, kind: 'flights', booked: { number: '124' } })
+    expect(state.read).toEqual([])
     expect(state.searched).toEqual([])
+    state.event = { ...state.event, mail: undefined }
     // Gone since, it is looked for again.
     state.kept = {}
     await bookingOf('qr124')

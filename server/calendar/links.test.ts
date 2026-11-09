@@ -13,7 +13,7 @@ const eventOf = (uid) => ({ id: copy.idOf({ calendar: 'c1', href: `${uid}.ics`, 
 describe('which message booked which event', () => {
   it('keeps the events a message’s bookings have, by their UID, and what of the message each is', () => {
     keepLinks('a1', '<hbrwdk@qatar.com>', 'flights', [{ airline: 'QR', number: '124', event: eventOf('qr124@google.com') }, { airline: 'QR', number: '306' }])
-    expect(linkOf('qr96@google.com')).toEqual({ account: 'a1', messageId: '<znqjix@qatar.com>', kind: 'flights' })
+    expect(linkOf('qr124@google.com')).toEqual({ account: 'a1', messageId: '<hbrwdk@qatar.com>', kind: 'flights', booked: { airline: 'QR', number: '124', event: eventOf('qr124@google.com') } })
     expect(linkOf('qr306@google.com')).toBeNull()
   })
 

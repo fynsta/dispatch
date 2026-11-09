@@ -30,8 +30,8 @@ import type { CalendarInfo, Occurrence } from '../api/calendar.js'
 // without daylight saving. 8: every reminder of an event, not just the first. 9: only adds `waiting`, which a version-8
 // file may already have. 10: Gmail-made events, without the placeholder note Google gives instead of their content.
 // 11: adds `booked`. 12: drops Google's own birthday events, which the Birthdays calendar covers. 13: adds a stay's
-// times to `booked`. 15: a subscription's `gone` and `due`.
-const VERSION = 15
+// times to `booked`. 15: a subscription's `gone` and `due`. 16: the whole booking in `booked`, in place of a stay's times.
+const VERSION = 16
 const SCHEMA = `
   CREATE TABLE calendars (
     id TEXT PRIMARY KEY,
@@ -59,9 +59,9 @@ const SCHEMA = `
   );
   CREATE INDEX occurrences_by_time ON occurrences (start_ms, end_ms);
   CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
-  -- Which message booked an event, by the event's UID, the booking's kind (flights, hotels, …), once found (see links.ts);
-  -- for a stay, when one may check in and must check out, as JSON, where the mail gives the times.
-  CREATE TABLE booked (uid TEXT PRIMARY KEY, account TEXT NOT NULL, message_id TEXT NOT NULL, kind TEXT NOT NULL, times TEXT);
+  -- Which message booked an event, by the event's UID, the booking's kind (flights, hotels, …) and what the message
+  -- says of it, as JSON, once found (see links.ts).
+  CREATE TABLE booked (uid TEXT PRIMARY KEY, account TEXT NOT NULL, message_id TEXT NOT NULL, kind TEXT NOT NULL, booking TEXT NOT NULL);
 `
 // Actions queued for a calendar's server (see writing.ts). They are the user's changes, so they survive a rebuild of the copy.
 const WAITING =
@@ -73,7 +73,7 @@ export type ResourceRow = { calendar: string; href: string; etag: string | null;
 
 export type OccurrenceRow = { calendar: string; href: string; uid: string; key: string; start: string; end: string; all_day: number; start_ms: number; end_ms: number; summary: string; location: string; status: string; busy: number; answer: string | null; repeats: number; alarms: string | null; lead: number | null; mine: number }
 
-export type BookedRow = { uid: string; account: string; message_id: string; kind: string; times: string | null }
+export type BookedRow = { uid: string; account: string; message_id: string; kind: string; booking: string }
 
 export type WaitingRow = { seq: number; calendar: string; action: string }
 export type Window = { from: number; to: number }
