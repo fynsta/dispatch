@@ -14,10 +14,10 @@ import { roleOf } from '../mail/folders.ts'
 
 const DAY_MS = 86_400_000
 
-/** Whether `folder` is the account's spam or trash, whose mail is read for bookings only when the user opens it. */
+/** Whether `folder` is, or may be, the account's spam or trash, whose mail is read for bookings only when the user opens it. */
 const inJunk = async (accountId: string, folder: string) => {
   const account = getAccount(accountId)
-  return !account || ['spam', 'trash'].includes((await roleOf(account, folder).catch(() => null)) ?? '')
+  return !account || ['spam', 'trash'].includes((await roleOf(account, folder).catch(() => 'spam')) ?? '')
 }
 
 /** Reads the messages `uids` in `folder` as the reader does, which keeps the events they book linked to them. */

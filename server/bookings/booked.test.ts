@@ -40,7 +40,12 @@ beforeEach(() => {
   standIn(cached, { withMessageId: (accountId, id) => state.kept[`${accountId} ${id}`] ?? null, folder: () => null })
   standIn(sources, { sourceOf: () => ({ message: async (folder, uid) => (state.read.push(uid), state.booked[uid] ?? {}) }) })
   standIn(flightChanges, { historyOf: (accountId, id) => state.histories[`${accountId} ${id}`] ?? null })
-  standIn(folders, { roleOf: async (account, path) => ({ INBOX: 'inbox', Junk: 'spam', Bin: 'trash' })[path] ?? null })
+  standIn(folders, {
+    roleOf: async (account, path) => {
+      if (path === 'Unlisted') throw new Error('No folders listed')
+      return ({ INBOX: 'inbox', Junk: 'spam', Bin: 'trash' })[path] ?? null
+    },
+  })
 })
 
 describe('the mail that booked an event', () => {
@@ -143,6 +148,8 @@ describe('keeping bookings before an event is opened', () => {
   it('leaves spam and trash unread', async () => {
     await readBookings(state.accounts[0], 'Junk', [4])
     await readBookings(state.accounts[0], 'Bin', [5])
+    // Nor where it can't be told whether a folder is either.
+    await readBookings(state.accounts[0], 'Unlisted', [7])
     state.unlinked = ['qr5']
     state.found.work = [{ ...message(6, 'QR 124 for less'), folder: 'Junk' }]
     await linkBookedEvents()
