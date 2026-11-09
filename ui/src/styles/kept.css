@@ -9,6 +9,10 @@
   overflow: auto;
 }
 
+.kept-page:not(:has(.kept-page)) {
+  scrollbar-gutter: stable;
+}
+
 .kept-page[hidden] {
   display: none;
 }
