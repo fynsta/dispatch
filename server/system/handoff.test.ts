@@ -1,15 +1,15 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { standIn } from '../../test/stand-in.ts'
-import * as apis from '../accounts/apis.ts'
+import * as graphmail from '../mail/graphmail.ts'
 import { webpageOf } from './handoff.ts'
 
-vi.mock('../accounts/apis.ts', { spy: true })
-const graph = vi.mocked(apis.graphMessages)
+vi.mock('../mail/graphmail.ts', { spy: true })
+const graph = vi.mocked(graphmail.graphMessages)
 
 beforeEach(() => {
   graph.mockReset()
-  standIn(apis, { graphMessages: async () => [] })
+  standIn(graphmail, { graphMessages: async () => [] })
 })
 
 describe('the page Handoff offers a device without Dispatch', () => {

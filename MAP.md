@@ -74,6 +74,8 @@ Server and UI have a folder per area, under `server/` and `ui/src/`:
   boundaries between the reader, drafts and AI, and `own.ts` gives what a message says itself, without its quote; `forwarded.ts` finds the mail a forward passes on and its header, which the reader shows as a card (`ui/src/mail/forwards.tsx`); `quotedmail.ts` reads the earlier mails out of a reply's quote, which the reader shows as messages of their own where the conversation lacks them (`ui/src/mail/quoted.ts`, whose bodies `bodies.ts` makes from the reply's). The window fetches bodies (`bodies.ts`) and whole conversations (`conversations.ts`) ahead of the reader, which opens only with all of a conversation;
   `markdown.ts` writes the composer's Markdown as mail's HTML, for both sides; `foldernames.ts` what folders are called
   (by role, Exchange's own) and may be called, for both sides.
+  `identities.ts` is the addresses an account sends from, `sharedMailboxes.ts` Microsoft's shared mailboxes,
+  `graphmail.ts` Outlook's folders and messages as Graph knows them, and `sendGmail.ts` sends through Gmail's API.
   `backup.ts` and `export.ts` write the account's mail, and with it `calendar/export.ts`'s calendars and the address books'
   cards, as files into a folder the app asks for (Settings → Advanced, `ui/src/settings/ExportMail.tsx`).
 - `bookings/` (server): what mail books, which mail shows and calendar names events by. `inMail.ts` is what a message
@@ -93,9 +95,9 @@ Server and UI have a folder per area, under `server/` and `ui/src/`:
   `usePreSendQuestions` (what is asked before sending), `useMessageSecurity` (signing, encrypting, a password),
   `useDictatedText`, `useWriteWithAi`, `snippets.ts`, `useFind`, `useGroupExposure` (Move to Bcc), `useClosedLinks`
   (linked documents recipients can't open) and `senders.ts` (the From select).
-- `accounts/` (server): accounts, signing in to Google and Microsoft, their APIs, send-as addresses. What reaches from an
-  account into calendars, tasks and contacts is at the top of `server/`, not here: `allowed.ts` shows what an account
-  allows besides mail, `removing.ts` removes one. `apis.ts` is every
+- `accounts/` (server): accounts, signing in to Google and Microsoft, their APIs. It imports nothing of mail, calendars, tasks or contacts. What reaches
+  from an account into calendars, tasks and contacts is at the top of `server/`: `allowed.ts` shows what an account
+  allows besides mail, `removing.ts` removes one; what an account's mail adds to it is in `mail/`. `apis.ts` is every
   request to Google's and Graph's APIs (`askGoogle`, `askGraph`, their pagers), which calendars, tasks and contacts ask through.
 - `calendar/`: calendars, iCalendar, invitations, availability and booking (`bookingSettings.ts` keeps Settings →
   Booking, with its defaults and each account's main calendar); `freebusy.ts` when an event's guests are

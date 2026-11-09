@@ -1,6 +1,6 @@
 import { listAccounts, type Account } from './accounts/accounts.ts'
 import { settings } from './settings.ts'
-import * as identities from './accounts/identities.ts'
+import * as identities from './mail/identities.ts'
 import { perAccount } from './accounts/peraccount.ts'
 import { badgeOf } from './system/notifications.ts'
 import * as cached from './mail/cacheReading.ts'

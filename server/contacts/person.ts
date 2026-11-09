@@ -1,7 +1,7 @@
 import { listAccounts } from '../accounts/accounts.ts'
 import * as cached from '../mail/cacheReading.ts'
 import { groupAddresses, groupMembers, membersAllowed } from './groups.ts'
-import { identities } from '../accounts/identities.ts'
+import { identities } from '../mail/identities.ts'
 import { profileOf, savedContacts } from './pictures.ts'
 import { together } from './together.ts'
 import { labelled } from './address-labels.ts'

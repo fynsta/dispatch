@@ -1,7 +1,7 @@
 import { join } from 'node:path'
 import { calendarChoices, saveCalendarChoices } from './choices.ts'
 import { listAccounts, type Account } from '../accounts/accounts.ts'
-import { addressesOf } from '../accounts/identities.ts'
+import { addressesOf } from '../mail/identities.ts'
 import { NO_ALARM } from './events.ts'
 import { calendarOf, DAY, duration, first, text } from './ical.ts'
 import type { Component } from '../text/contentlines.ts'

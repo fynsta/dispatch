@@ -1,6 +1,6 @@
 import libmime from 'libmime'
 import { listAccounts } from '../accounts/accounts.ts'
-import { ownAddresses } from '../accounts/identities.ts'
+import { ownAddresses } from './identities.ts'
 import { settings } from '../settings.ts'
 import * as cache from './cache.ts'
 import { actionOf } from './actions.ts'

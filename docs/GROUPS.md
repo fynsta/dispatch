@@ -7,7 +7,7 @@ together. What is built is in *Today*; the rest is designed, not built.
 
 - **Mailing lists** are read from their headers ([server/mail/lists.ts](../server/mail/lists.ts)): "via" the list after the sender,
   ⇧L replying to its List-Post, muting a list by its List-Id, ⌘U unsubscribing.
-- **Send-as addresses** ([server/accounts/identities.ts](../server/accounts/identities.ts)): Gmail's "Send mail as", and addresses typed in
+- **Send-as addresses** ([server/mail/identities.ts](../server/mail/identities.ts)): Gmail's "Send mail as", and addresses typed in
   by hand for any account, a Microsoft shared mailbox among them. A reply goes from the address the mail came to
   (`identityFor` in `ui/src/compose/drafts.ts`).
 - **Contacts** come from Google, Outlook, CardDAV and LDAP; the recipients field suggests people one address at a time.
@@ -29,7 +29,7 @@ together. What is built is in *Today*; the rest is designed, not built.
   the panel offers to ask for. Learnt from mail alone too (`learntGroups`): an address mail from two people or more came
   to the user through, in To or Cc where none of their addresses is, as a Google Group's does; learnt again as the copy
   of mail changes.
-- **Microsoft shared mailboxes** ([server/accounts/shared.ts](../server/accounts/shared.ts)): added by address in a Microsoft account's
+- **Microsoft shared mailboxes** ([server/mail/sharedMailboxes.ts](../server/mail/sharedMailboxes.ts)): added by address in a Microsoft account's
   settings, as accounts of their own (`via` the account), as *Shared mailboxes* below says, *by Name* after a message's
   sender where its `Sender:` differs (`sources.ts`, the reader's `byWhom`), and the retry on behalf of the mailbox where
   Send As is refused (`send.ts` `deliver`, `sendsOnBehalf`), and *Snooze for me* (`schedule.ts`'s `snooze-here` jobs,

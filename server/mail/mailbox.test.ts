@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { resetData } from '../../test/platform.ts'
 import { standIn } from '../../test/stand-in.ts'
-import * as identities from '../accounts/identities.ts'
+import * as identities from './identities.ts'
 import * as oauth from '../accounts/oauth.ts'
 import * as folders from './folders.ts'
 import * as mailbox from './mailbox.ts'
@@ -11,7 +11,7 @@ import { saveAccount } from '../accounts/accounts.ts'
 import { settings, updateSettings } from '../settings.ts'
 
 vi.mock('../accounts/oauth.ts', { spy: true })
-vi.mock('../accounts/identities.ts', { spy: true })
+vi.mock('./identities.ts', { spy: true })
 vi.mock('./folders.ts', { spy: true })
 vi.mock('./sieve.ts', { spy: true })
 

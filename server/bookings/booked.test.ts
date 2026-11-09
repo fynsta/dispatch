@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { standIn } from '../../test/stand-in.ts'
 import * as accounts from '../accounts/accounts.ts'
-import * as identities from '../accounts/identities.ts'
+import * as identities from '../mail/identities.ts'
 import * as calendars from '../calendar/calendars.ts'
 import * as links from '../calendar/links.ts'
 import * as reading from '../calendar/reading.ts'
@@ -12,7 +12,7 @@ import { bookingOf } from './booked.ts'
 import * as flightChanges from './flightChanges.ts'
 
 vi.mock('../accounts/accounts.ts', { spy: true })
-vi.mock('../accounts/identities.ts', { spy: true })
+vi.mock('../mail/identities.ts', { spy: true })
 vi.mock('../calendar/calendars.ts', { spy: true })
 vi.mock('../calendar/links.ts', { spy: true })
 vi.mock('../calendar/reading.ts', { spy: true })

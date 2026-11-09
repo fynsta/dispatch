@@ -2,7 +2,7 @@
 // so the server they start uses these.
 import { vi } from 'vitest'
 import * as discover from '../server/accounts/discover.ts'
-import * as identities from '../server/accounts/identities.ts'
+import * as identities from '../server/mail/identities.ts'
 import * as oauth from '../server/accounts/oauth.ts'
 import * as caldav from '../server/calendar/caldav.ts'
 import * as gcal from '../server/calendar/gcal.ts'
@@ -144,7 +144,7 @@ vi.mock('../server/mail/schedule.ts', { spy: true })
 vi.mock('../server/accounts/oauth.ts', { spy: true })
 vi.mock('../server/accounts/discover.ts', { spy: true })
 vi.mock('../server/contacts/pictures.ts', { spy: true })
-vi.mock('../server/accounts/identities.ts', { spy: true })
+vi.mock('../server/mail/identities.ts', { spy: true })
 vi.mock('../server/mail/unsubscribe.ts', { spy: true })
 vi.mock('../server/calendar/caldav.ts', { spy: true })
 vi.mock('../server/calendar/gcal.ts', { spy: true })

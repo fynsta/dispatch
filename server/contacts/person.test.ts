@@ -6,7 +6,7 @@ import { resetData } from '../../test/platform.ts'
 import { standIn } from '../../test/stand-in.ts'
 import { noAnswer } from './no-answer.ts'
 import { saveAccount } from '../accounts/accounts.ts'
-import * as identities from '../accounts/identities.ts'
+import * as identities from '../mail/identities.ts'
 import * as calendar from '../calendar/reading.ts'
 import * as cache from '../mail/cache.ts'
 import * as cached from '../mail/cacheReading.ts'
@@ -21,7 +21,7 @@ vi.mock('./pictures.ts', { spy: true })
 vi.mock('./groups.ts', { spy: true })
 // The events a search of the calendars finds (see calendar/reading.js).
 vi.mock('../calendar/reading.ts', { spy: true })
-vi.mock('../accounts/identities.ts', { spy: true })
+vi.mock('../mail/identities.ts', { spy: true })
 
 let made = 0
 let work

@@ -6,7 +6,7 @@
  * (`waiting:…`) until then; queued changes to it are applied to the event that was made.
  */
 import { randomUUID } from 'node:crypto'
-import { addressesOf } from '../accounts/identities.ts'
+import { addressesOf } from '../mail/identities.ts'
 import * as log from '../log.ts'
 import { hookable, queue, REFUSED, SAID, standIn, standsIn, waitingTable, type Ran } from '../queue.ts'
 import { t } from '../text/words.ts'

@@ -1,4 +1,5 @@
-import { graph, graphMessages } from '../accounts/apis.ts'
+import { graph } from '../accounts/apis.ts'
+import { graphMessages } from './graphmail.ts'
 import { MAIL_WRITE_SCOPE } from '../accounts/graph.ts'
 import { onForget, onSignedInAgain } from '../forget.ts'
 import * as log from '../log.ts'

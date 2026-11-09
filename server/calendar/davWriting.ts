@@ -1,6 +1,6 @@
 // Writes to CalDAV calendars: stores the whole event resource and returns mail for the guests unless the server schedules itself.
 import * as caldav from './caldav.ts'
-import { addressesOf, identities } from '../accounts/identities.ts'
+import { addressesOf, identities } from '../mail/identities.ts'
 import { answerIn, changeEvent, endingBefore, guestsOf, newEvent, organizes, splitEvent, withoutOccurrence } from './events.ts'
 import { calendarOf, readEvent, text } from './ical.ts'
 import type { Component } from '../text/contentlines.ts'

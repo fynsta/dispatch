@@ -1,13 +1,13 @@
-import { getAccount, listAccounts, saveAccount, type Account } from './accounts.ts'
+import { getAccount, listAccounts, saveAccount, type Account } from '../accounts/accounts.ts'
 import { settings, updateSettings } from '../settings.ts'
-import { needsAccess } from './apis.ts'
-import { SHARED_READ_SCOPE, SHARED_SEND_SCOPE } from './graph.ts'
+import { needsAccess } from '../accounts/apis.ts'
+import { SHARED_READ_SCOPE, SHARED_SEND_SCOPE } from '../accounts/graph.ts'
 import * as log from '../log.ts'
 import { isAddress } from '../text/addresses.ts'
-import { mayUse } from './oauth.ts'
+import { mayUse } from '../accounts/oauth.ts'
 import { t } from '../text/words.ts'
 import { phrase } from '../text/i18n.ts'
-import * as mailImap from '../mail/imap.ts'
+import * as mailImap from './imap.ts'
 
 /*
  * Microsoft shared mailboxes (GROUPS.md). Each is an account of its own whose `via` is the ID of the Microsoft account

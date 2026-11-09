@@ -1,6 +1,6 @@
 // An account's folders: listing them with roles (including Exchange's and shared ones), and creating, renaming, sizing and deleting them.
 import { encodePath } from 'imapflow/lib/tools.js'
-import { graphFolders } from '../accounts/apis.ts'
+import { graphFolders } from './graphmail.ts'
 import * as cache from './cache.ts'
 import * as cached from './cacheReading.ts'
 import { cleaned, deletesForGood, EXCHANGE_NAMES, GMAIL_OWN, holdsFolders, OUTLOOK_ROLES, refusal, ROLE_NAMES } from './foldernames.ts'

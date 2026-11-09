@@ -2,7 +2,7 @@ import { asMailbox, askGraph, graphPages, graphToken, needsAccess } from '../acc
 import type { Call } from '../accounts/apis.ts'
 import { betaOf, CALENDAR_SCOPE, GRAPH, SHARED_CALENDAR_SCOPE } from '../accounts/graph.ts'
 import { NO_ALARM, timeLine as zonedLine } from './events.ts'
-import { addressesOf } from '../accounts/identities.ts'
+import { addressesOf } from '../mail/identities.ts'
 import * as log from '../log.ts'
 import { htmlToText } from '../text/html.ts'
 import { attachLine, calendarOf, cn, DAY, ianaZone, instantOf, knownZone, stamp, text, wallIn, wallMs } from './ical.ts'

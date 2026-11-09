@@ -1,4 +1,4 @@
-import { graphMessages } from '../accounts/apis.ts'
+import { graphMessages } from '../mail/graphmail.ts'
 import * as log from '../log.ts'
 import type { MailAccount } from '../mail/imap.ts'
 

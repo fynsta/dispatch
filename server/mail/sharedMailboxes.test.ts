@@ -1,17 +1,17 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { resetData } from '../../test/platform.ts'
-import { listAccounts, saveAccount } from './accounts.ts'
+import { listAccounts, saveAccount } from '../accounts/accounts.ts'
 import { settings } from '../settings.ts'
-import { graph } from './apis.ts'
-import { capabilities } from '../mail/mailbox.ts'
+import { graph } from '../accounts/apis.ts'
+import { capabilities } from './mailbox.ts'
 import { standIn } from '../../test/stand-in.ts'
-import * as mail from '../mail/imap.ts'
-import * as oauth from './oauth.ts'
-import { addShared, sharedOf } from './shared.ts'
+import * as mail from './imap.ts'
+import * as oauth from '../accounts/oauth.ts'
+import { addShared, sharedOf } from './sharedMailboxes.ts'
 
 // Whether the account may open shared mailboxes, and how the IMAP login of one goes: by its address, opening or refused.
-vi.mock('./oauth.ts', { spy: true })
-vi.mock('../mail/imap.ts', { spy: true })
+vi.mock('../accounts/oauth.ts', { spy: true })
+vi.mock('./imap.ts', { spy: true })
 
 const microsoft = () =>
   saveAccount({ kind: 'microsoft', name: 'Fynn', email: 'fynn@company.com', username: 'fynn@company.com', imap: { host: 'outlook.office365.com', port: 993 }, smtp: { host: 'smtp.office365.com', port: 587 } })

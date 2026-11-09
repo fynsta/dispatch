@@ -1,6 +1,6 @@
 import { answers, type Answer } from '../calendar/answers.ts'
 import * as calendars from '../calendar/calendars.ts'
-import { addressesOf } from '../accounts/identities.ts'
+import { addressesOf } from './identities.ts'
 import { inviteChanges } from '../calendar/inviteChanges.ts'
 import { occurrenceUid, readInvite, inviteText } from '../calendar/invite.ts'
 import { proposalOf } from '../calendar/proposals.ts'

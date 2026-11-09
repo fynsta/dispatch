@@ -1,14 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { resetData } from '../../test/platform.ts'
 import { standIn } from '../../test/stand-in.ts'
-import { removeAccount, saveAccount } from './accounts.ts'
+import { removeAccount, saveAccount } from '../accounts/accounts.ts'
 import { settings, updateSettings } from '../settings.ts'
 import { forget, identities, pushSignatures, sender } from './identities.ts'
-import * as cached from '../mail/cacheReading.ts'
-import * as oauth from './oauth.ts'
+import * as cached from './cacheReading.ts'
+import * as oauth from '../accounts/oauth.ts'
 
-vi.mock('./oauth.ts', { spy: true })
-vi.mock('../mail/cacheReading.ts', { spy: true })
+vi.mock('../accounts/oauth.ts', { spy: true })
+vi.mock('./cacheReading.ts', { spy: true })
 // The folders the copy of mail has listed for each account, which show the mailboxes sharing theirs.
 const folders = new Map<string, unknown[]>()
 

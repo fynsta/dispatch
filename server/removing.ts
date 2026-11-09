@@ -1,5 +1,5 @@
 import { removeAccount } from './accounts/accounts.ts'
-import { sharedOf } from './accounts/shared.ts'
+import { sharedOf } from './mail/sharedMailboxes.ts'
 import * as log from './log.ts'
 import * as cache from './mail/cache.ts'
 import * as spotlight from './system/spotlight.ts'

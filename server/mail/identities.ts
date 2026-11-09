@@ -1,14 +1,14 @@
 import { onForget, onSignedInAgain } from '../forget.ts'
 import { settings, updateSettings } from '../settings.ts'
-import { gmail } from './apis.ts'
+import { gmail } from '../accounts/apis.ts'
 import { isAddress } from '../text/addresses.ts'
-import * as cached from '../mail/cacheReading.ts'
+import * as cached from './cacheReading.ts'
 import { htmlToMarkdown } from '../text/html.ts'
 import * as log from '../log.ts'
 import { t } from '../text/words.ts'
-import { listAccounts, type Account } from './accounts.ts'
+import { listAccounts, type Account } from '../accounts/accounts.ts'
 import type { Identity } from '../api/accounts.js'
-import { markdownToHtml } from '../mail/markdown.ts'
+import { markdownToHtml } from './markdown.ts'
 
 // An identity is a name and address an account sends from: { name, email, source: 'account' | 'google' | 'manual' }.
 // The account's own comes first. Google accounts add Gmail's "Send mail as" addresses; any account may add addresses typed

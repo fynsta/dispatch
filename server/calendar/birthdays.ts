@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
 import { listAccounts } from '../accounts/accounts.ts'
-import { identities } from '../accounts/identities.ts'
+import { identities } from '../mail/identities.ts'
 import { birthdayParts } from '../contacts/details.ts'
 import { savedContacts, unaddressed } from '../contacts/pictures.ts'
 import { together } from '../contacts/together.ts'

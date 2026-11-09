@@ -1,7 +1,7 @@
 import { listAccounts, type Account } from './accounts/accounts.ts'
 import { onForget, onSignedInAgain } from './forget.ts'
 import { settings } from './settings.ts'
-import * as identities from './accounts/identities.ts'
+import * as identities from './mail/identities.ts'
 import * as cached from './mail/cacheReading.ts'
 import { linked } from './link.ts'
 import * as log from './log.ts'
