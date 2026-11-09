@@ -14,6 +14,7 @@ import { homedir } from 'node:os'
 import { basename, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { accountNamed } from './system/shortcuts.ts'
+import { deletesForGood } from './mail/foldernames.ts'
 import type { All as Routes } from './api/routes.js'
 import type { Occurrence } from './api/calendar.js'
 import type { Message } from './api/mail.js'
@@ -32,12 +33,13 @@ class Refused extends Error {}
 const USAGE = `Usage: dispatch <command> [options]
 
   unread [--account <name>] [--json]       how many messages are unread, and the newest
-  search <query> [--account <name>] [--limit <n>] [--json]
+  search <query> [--account <name>] [--limit <n> | --all] [--json]
                                            the inboxes, as Dispatch's search finds; in:anywhere for all mail
   show <id> [--json]                       a message as plain text; <id> is what search prints
   send --to <address> --subject <text> [--cc <address>] [--bcc <address>] [--account <name>]
        [--body <text> | text on stdin] [--attach <file>]... [--now]
                                            goes after the undo delay, or at once with --now
+  move <id>... --to <folder>               to archive, trash, spam, inbox or a folder by its path
   task add <title> [--due <date>] [--json] due: 2026-12-24, 2026-12-24T09:30, today or tomorrow
   agenda [--days <n>] [--json]             today's events, or the next n days'
 
@@ -90,7 +92,7 @@ type Options = { flags: Map<string, string[]>; rest: string[] }
 
 /** Splits arguments into repeatable `--name value` options (`--json`, `--now` and `--help` take no value) and the rest. */
 export function parse(args: string[]): Options {
-  const switches = new Set(['json', 'now', 'help'])
+  const switches = new Set(['json', 'now', 'all', 'help'])
   const flags = new Map<string, string[]>()
   const rest: string[] = []
   for (let i = 0; i < args.length; i++) {
@@ -154,10 +156,27 @@ async function unread(call: Call, options: Options, terminal: Terminal) {
 async function search(call: Call, options: Options, terminal: Terminal) {
   const q = options.rest.slice(1).join(' ').trim()
   if (!q) throw new Usage('Say what to search for: dispatch search <query>.')
-  const { messages } = await call('GET /api/shortcuts/find', { q, account: one(options, 'account'), limit: String(number(options, 'limit', 20)) })
+  const account = one(options, 'account')
+  const messages = one(options, 'all')
+    ? await everyPage(call, q, account ? [account] : (await call('GET /api/shortcuts/accounts')).accounts.map((a) => a.id))
+    : (await call('GET /api/shortcuts/find', { q, account, limit: String(number(options, 'limit', 20)) })).messages
   if (one(options, 'json')) terminal.out(`${JSON.stringify(messages, null, 2)}\n`)
   else lines(messages, terminal)
   return messages.length ? 0 : 1
+}
+
+/** Every message matching `q` in each of `accounts`, a page at a time; a cursor goes with a single account. */
+async function everyPage(call: Call, q: string, accounts: string[]) {
+  const found: ShortcutsMessage[] = []
+  for (const account of accounts) {
+    let at: string | null | undefined
+    do {
+      const page = await call('GET /api/shortcuts/find', { q, account, limit: '100', ...(at && { at }) })
+      found.push(...page.messages)
+      at = page.next
+    } while (at)
+  }
+  return found
 }
 
 /** Splits an ID into the account, the folder (which may contain colons) and the UID that /api/message takes. */
@@ -228,6 +247,23 @@ function report(sent: { messageId?: string; warning?: string; queued?: boolean }
   out(sent.queued ? 'Not sent yet: its account can’t be reached. It goes once it can.\n' : 'Sent.\n')
 }
 
+const ROLES = ['archive', 'trash', 'spam', 'inbox'] as const
+
+async function move(call: Call, options: Options, { out }: Terminal) {
+  const ids = options.rest.slice(1)
+  const to = one(options, 'to')
+  if (!ids.length || !to) throw new Usage('Say what to move and where: dispatch move <id>... --to <folder>.')
+  const items = ids.map(idOf).map(({ account, folder, uid }) => ({ accountId: account, folder, uid: Number(uid) }))
+  const folders = (await call('GET /api/folders')).flatMap((a) => ('folders' in a ? a.folders.map((f) => ({ ...f, accountId: a.accountId })) : []))
+  const has = (accountId: string, path: string) => folders.find((f) => f.accountId === accountId && f.path === path)
+  if (to === 'trash' && items.some((item) => deletesForGood(has(item.accountId, item.folder)?.role)))
+    throw new Refused('Moving mail out of Trash or Spam into Trash deletes it for good. Do that in Dispatch.')
+  const role = ROLES.find((r) => r === to)
+  if (!role) for (const accountId of new Set(items.map((item) => item.accountId))) if (!has(accountId, to)) await call('POST /api/folders', { accountId, name: to })
+  await call('POST /api/move', { items, to: role ?? { path: to } })
+  out(`Moved ${items.length} ${items.length === 1 ? 'message' : 'messages'}.\n`)
+}
+
 /** Parses --due into the API format: a day ('YYYY-MM-DD') or a moment (ISO string in UTC). */
 export function dueOf(text: string, now: Date) {
   const day = (days: number) => dateKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() + days))
@@ -271,9 +307,10 @@ async function agenda(call: Call, options: Options, { out, now }: Terminal) {
 /** Each command with the options it accepts; any other option is an error (catches typos like --sbject). */
 const COMMANDS: Record<string, [(call: Call, options: Options, terminal: Terminal) => Promise<number | void>, string[]]> = {
   unread: [unread, ['account', 'json']],
-  search: [search, ['account', 'limit', 'json']],
+  search: [search, ['account', 'limit', 'all', 'json']],
   show: [show, ['json']],
   send: [send, ['to', 'cc', 'bcc', 'subject', 'body', 'attach', 'account', 'now', 'json']],
+  move: [move, ['to']],
   task: [task, ['due', 'json']],
   agenda: [agenda, ['days', 'json']],
 }

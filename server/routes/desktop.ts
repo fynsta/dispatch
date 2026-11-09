@@ -104,8 +104,10 @@ export function desktopRoutes(app: App, { broadcast, desktop, lastUnread, tell, 
     const q = String(req.query.q ?? '').trim()
     if (!q) return res.status(400).json({ error: t('Say what to search for.') })
     const limit = Math.min(Math.max(Number(req.query.limit) || 10, 1), 100)
-    const results = await perAccount('search', account ? [account] : listAccounts(), async (candidate) => ({ account: candidate, messages: (await sourceOf(candidate.id).search('INBOX', await withTaskMail(q), false)).messages }))
-    res.json({ messages: shortcutsFound(results.filter((result) => result.messages), limit) })
+    const searched = account ? [account] : listAccounts()
+    const at = req.query.at ? String(req.query.at) : null
+    const results = await perAccount('search', searched, async (candidate) => ({ account: candidate, ...(await sourceOf(candidate.id).search('INBOX', await withTaskMail(q), false, at, limit)) }))
+    res.json({ messages: shortcutsFound(results.filter((result) => result.messages), limit), ...(searched.length === 1 && { next: results[0].next ?? null }) })
   })
 
   // What the app can do beyond a browser: Quick Look; whether it handles mail links ('default' if it does, 'other' if it

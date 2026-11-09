@@ -107,8 +107,9 @@ export type Routes = {
   // Shortcuts actions; an account is named by address, name or label. `id` is an account's address.
   'GET /api/shortcuts/accounts': { answer: { accounts: { id: string; name: string }[] } }
   'GET /api/shortcuts/unread': { query: { account?: string }; answer: { unread: number } }
-  // The newest `limit` (default 10) messages matching `q`.
-  'GET /api/shortcuts/find': { query: { account?: string; q?: string; limit?: string }; answer: { messages: ShortcutsMessage[] } }
+  // The newest `limit` (default 10) messages matching `q`, or with `at` the page after. `next` is the cursor for the page
+  // after, given only when a single account is searched; null when there is none.
+  'GET /api/shortcuts/find': { query: { account?: string; q?: string; limit?: string; at?: string }; answer: { messages: ShortcutsMessage[]; next?: string | null } }
   'GET /api/desktop': { answer: Desktop }
   // A bug-report draft: recipient and subject, `about` (build and system), and the newest part of the log.
   'GET /api/bug-report': { answer: Pick<Draft, 'to' | 'subject' | 'attachments'> & { about: string } }

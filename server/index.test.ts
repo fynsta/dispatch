@@ -69,7 +69,7 @@ describe('Shortcuts', () => {
     account('me@example.com')
     mail.search.mockResolvedValue([found(1, '2026-10-20T10:00:00.000Z'), found(2, '2026-10-22T10:00:00.000Z', { seen: true }), found(3, '2026-10-21T10:00:00.000Z', { messageId: null })])
     const { body } = await ask('find?q=from%3Aanna&limit=5')
-    expect(mail.search).toHaveBeenCalledWith(expect.objectContaining({ email: 'me@example.com' }), 'INBOX', 'from:anna', [], undefined)
+    expect(mail.search).toHaveBeenCalledWith(expect.objectContaining({ email: 'me@example.com' }), 'INBOX', 'from:anna', [], 5)
     expect(body.messages.map((m) => m.subject)).toEqual(['Message 2', 'Message 1'])
     expect(body.messages[0]).toEqual({
       id: 'me@example.com:INBOX:2',

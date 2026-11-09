@@ -41,14 +41,14 @@ describe('reading', () => {
     expect(out.split('\n')[0]).toMatch(/^\d+ unread$/)
     expect(out).toContain('Message 1')
     expect(out).toContain('me@example.com:INBOX:1')
-    expect(mail.search).toHaveBeenCalledWith(expect.anything(), 'INBOX', 'is:unread', [], undefined)
+    expect(mail.search).toHaveBeenCalledWith(expect.anything(), 'INBOX', 'is:unread', [], 10)
   })
 
   it('searches, for people and for scripts', async () => {
     account('me@example.com')
     mail.search.mockResolvedValue([found(2, '2026-10-22T08:00:00.000Z', { seen: true })])
     const plain = await dispatch(['search', 'from:anna', 'budget'])
-    expect(mail.search).toHaveBeenCalledWith(expect.anything(), 'INBOX', 'from:anna budget', [], undefined)
+    expect(mail.search).toHaveBeenCalledWith(expect.anything(), 'INBOX', 'from:anna budget', [], 20)
     expect(plain).toMatchObject({ code: 0, out: '  10:00   Anna                    Message 2  me@example.com:INBOX:2\n' })
     // In a terminal, the subject gets what its width leaves.
     mail.search.mockResolvedValue([found(2, '2026-10-22T08:00:00.000Z', { subject: 'A subject far too long for a narrow terminal' })])
@@ -57,6 +57,17 @@ describe('reading', () => {
     mail.search.mockResolvedValue([found(2, '2026-10-22T08:00:00.000Z', { seen: true })])
     const json = JSON.parse((await dispatch(['search', 'anna', '--json'])).out)
     expect(json).toEqual([expect.objectContaining({ id: 'me@example.com:INBOX:2', subject: 'Message 2', unread: false })])
+  })
+
+  it('searches through every page with --all', async () => {
+    account('me@example.com')
+    mail.searchPage
+      .mockResolvedValueOnce({ messages: [found(2, '2026-10-22T08:00:00.000Z')], next: 'imap:{"Archive":2}', left: 1 })
+      .mockResolvedValueOnce({ messages: [found(1, '2026-10-21T08:00:00.000Z')], next: null, left: 0 })
+    const { code, out } = await dispatch(['search', 'in:archive', '--all', '--json'])
+    expect(code).toBe(0)
+    expect(JSON.parse(out).map((m: { subject: string }) => m.subject)).toEqual(['Message 2', 'Message 1'])
+    expect(mail.searchPage).toHaveBeenLastCalledWith(expect.anything(), 'INBOX', 'in:archive', 'imap:{"Archive":2}', [], 100)
   })
 
   it('shows a message as plain text without marking it read', async () => {
@@ -106,6 +117,33 @@ describe('changing', () => {
     expect(code).toBe(0)
     expect(out).toBe('Sent.\n')
     expect(smtp.send).toHaveBeenCalledWith(expect.objectContaining({ id: one.id }), expect.objectContaining({ to: 'a@example.com, b@example.com', subject: 'Hi', text: 'From the terminal', attachments: [expect.objectContaining({ filename: 'notes.txt', contentType: 'text/plain', size: 5 })] }))
+  })
+
+  it('moves messages to a folder by its role or its path', async () => {
+    const me = account('me@example.com')
+    const { code, out } = await dispatch(['move', `${me.id}:Archive:4`, `${me.id}:Archive:5`, '--to', 'To delete'])
+    expect(code).toBe(0)
+    expect(out).toBe('Moved 2 messages.\n')
+    expect(mail.move).toHaveBeenCalledWith(expect.objectContaining({ id: me.id }), 'Archive', [expect.objectContaining({ uid: 4 }), expect.objectContaining({ uid: 5 })], { path: 'To delete' })
+    await dispatch(['move', `${me.id}:To delete:9`, '--to', 'trash'])
+    expect(mail.move).toHaveBeenLastCalledWith(expect.anything(), 'To delete', [expect.objectContaining({ uid: 9 })], { path: 'Trash' })
+  })
+
+  it('makes the folder it moves to where the account lacks it', async () => {
+    const me = account('me@example.com')
+    mail.folders.mockResolvedValue([{ path: 'Archive', name: 'Archive', role: 'archive' }])
+    expect((await dispatch(['move', `${me.id}:Archive:4`, '--to', 'To delete'])).code).toBe(0)
+    expect(mail.makeFolderOnServer).toHaveBeenCalledWith(expect.objectContaining({ id: me.id }), 'To delete')
+    expect(mail.move).toHaveBeenCalledWith(expect.anything(), 'Archive', [expect.objectContaining({ uid: 4 })], { path: 'To delete' })
+  })
+
+  it('never deletes mail for good', async () => {
+    const me = account('me@example.com')
+    mail.folders.mockResolvedValue([{ path: 'Trash', name: 'Trash', role: 'trash' }])
+    const { code, err } = await dispatch(['move', `${me.id}:Trash:3`, '--to', 'trash'])
+    expect(code).toBe(1)
+    expect(err).toContain('for good')
+    expect(mail.move).not.toHaveBeenCalled()
   })
 
   it('asks for what a message lacks', async () => {
