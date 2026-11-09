@@ -34,6 +34,7 @@ import { plainWords, useFound } from './app/useFound'
 import { useHandoff } from './app/useHandoff'
 import { useOpenedOut } from './app/useOpenedOut'
 import { useRoom } from './app/useRoom'
+import { useSidebar } from './app/useSidebar'
 import { useBooking } from './app/useBooking'
 import { useCalendar } from './app/useCalendar'
 import { useCompose } from './app/useCompose'
@@ -95,7 +96,7 @@ function Main() {
   // With a reading pane, mail opens beside the list (right or below) instead of replacing it.
   const pane = settings.appearance?.readingPane ?? 'off'
   const listKept = pane !== 'off'
-  const { room, measureRoom, measured, sizeOf, setDragged, listWidth, listHeight, paneFits, sash, panels } = useRoom({ pane, settings, saveSettings })
+  const room = useRoom({ pane, settings, saveSettings })
   // Whether AI is turning words typed after ? into a search.
   const [asking, setAsking] = useState(false)
   // The search was closed while reading one of its results; it ends once that conversation is left, and stays open until then.
@@ -174,9 +175,9 @@ function Main() {
   const inContacts = view.account === CONTACTS
   // The calendar or Tasks is showing in place of the list and the reader.
   const elsewhere = section === 'calendar' || section === 'tasks'
-  const besideList = listKept && paneFits && !elsewhere && !inContacts && !focusedWindow
+  const besideList = listKept && room.paneFits && !elsewhere && !inContacts && !focusedWindow
   listBeside.current = besideList
-  const { panelMax, roomForPerson, cramped, squeezed } = panels({ besideList, inContacts, dayShown: Boolean(dayShown) })
+  const space = { ...room, ...room.panels({ besideList, inContacts, dayShown: Boolean(dayShown) }) }
   // Whether dictation (⌘D) is available at all in this copy of Dispatch.
   const dictating = Boolean(settings.voice?.on && settings.voice.needs !== 'helper')
   const peopleOn = sectionOn(settings, 'people')
@@ -222,7 +223,7 @@ function Main() {
     elsewhere,
     listThread,
     dayShown,
-    roomForPerson,
+    roomForPerson: space.roomForPerson,
     writingAccount,
     showDraft,
     searchFor,
@@ -396,23 +397,10 @@ function Main() {
     setDesktop, notify, saveSettings, setSettings, refreshIdentities, settings, setAccounts, refreshAccounts,
   })
 
-  // A window opened at one place starts with the sidebar as the main window has it, and hides or shows it on its own.
-  const [hiddenHere, setHiddenHere] = useState<boolean>()
-  const sidebar = { ...settings.sidebar, hidden: lone || !arrived || (hiddenHere ?? settings.sidebar?.hidden) }
-  function saveSidebar(changes: NonNullable<Settings['sidebar']>) {
-    const next = { ...settings.sidebar, ...changes }
-    setSettings((s) => ({ ...s, sidebar: next }))
-    call('POST /api/settings', { sidebar: next }).catch((e) => notify(e.message))
-  }
-  const hideSidebar = (hidden: boolean) => (focusedWindow ? setHiddenHere(hidden) : saveSidebar({ hidden }))
-  const toggleSidebar = () => hideSidebar(!sidebar.hidden)
-  const collapse = (id: string) => {
-    const collapsed = sidebar.collapsed ?? []
-    saveSidebar({ collapsed: collapsed.includes(id) ? collapsed.filter((c) => c !== id) : [...collapsed, id] })
-  }
+  const side = useSidebar({ alone: focusedWindow, absent: lone || !arrived })
 
   // Following, unfollowing and arranging feeds from ⌘K and the sidebar menus.
-  const feedOps = feedActions({ ...shared, folders, refreshFolders, refreshUnread, sidebar, saveSidebar, view, setView, show, load, bodies })
+  const feedOps = feedActions({ ...shared, folders, refreshFolders, refreshUnread, sidebar: side.sidebar, saveSidebar: side.saveSidebar, view, setView, show, load, bodies })
 
   // Actions on conversations, from keys, the toolbar, the right-click menu and dragging.
   const triage = useTriage({
@@ -619,14 +607,13 @@ function Main() {
   // Everything the window builders need: the hooks' results and the values derived from them above.
   const scope: AppScope = {
     data, screen, looking, list, composer, triage, files, saved, nav, windows, outboxOps, settingsOps, calendar, tasks,
-    people, booking, feedOps, folderOps, tour, fileDrop,
-    accounts: accounts ?? [], accountsOf, answering, arrived, asking, besideList, collapse, cramped, dictating,
+    people, booking, feedOps, folderOps, tour, fileDrop, space, side,
+    accounts: accounts ?? [], accountsOf, answering, arrived, asking, besideList, dictating,
     dismissWarning, elsewhere, feedOfView, feedIcons, fresh, inContacts, inFeeds, isFeed, kb,
-    labelling, listCommands, listHeight, listWidth, listed, lone, mailOnly, marksRead, measureRoom, measured,
-    open, openedOut, openConversationLength, openMail, pane, panelMax, peopleOn, picked, readOnOpen, reader, refresh,
-    removeInvite, answeredInvite, room, safetyVersion, sash, section, sections, saveSidebar, sendAndDone, setDragged,
-    show, showOriginal, sidebar, sizeOf, spamLabel, squeezed, startAt, subtitle, title, together,
-    hideSidebar, toggleSidebar, images,
+    labelling, listCommands, listed, lone, mailOnly, marksRead,
+    open, openedOut, openConversationLength, openMail, pane, peopleOn, picked, readOnOpen, reader, refresh,
+    removeInvite, answeredInvite, safetyVersion, section, sections, sendAndDone,
+    show, showOriginal, spamLabel, startAt, subtitle, title, together, images,
   }
 
   if (!accounts) return <div className="app"><div className="empty app-loading"><span className="spinner" /></div></div>

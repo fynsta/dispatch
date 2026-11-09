@@ -36,7 +36,8 @@ import type * as React from 'react'
 /** The window layout: rail, sidebar, list with the reader beside or below it (or the calendar, Tasks or People), side panels, sashes, and `overlays` on top. */
 export function AppLayout(scope: AppLayoutScope) {
   const { keymap } = scope.data
-  const { sizeOf, listWidth, listHeight, overlays } = scope
+  const { overlays } = scope
+  const { sizeOf, listWidth, listHeight } = scope.space
   const { dropping, filesOver } = scope.fileDrop
   // A sidebar that was dragged down to nothing (the rail replaces it) reopens at its default width.
   const sidebarWidth = sizeOf('sidebar') > 0 && sizeOf('sidebar') < SIZES.sidebar[1] ? SIZES.sidebar[0] : sizeOf('sidebar')
@@ -114,7 +115,8 @@ function railPane(scope: AppLayoutScope) {
 
 /** The sidebar and its resize sash. */
 function sidebarPane(scope: AppLayoutScope) {
-  const { sidebar, hideSidebar, sash, setDragged } = scope
+  const { sidebar, hideSidebar } = scope.side
+  const { sash, setDragged } = scope.space
   return (
     <>
       {!sidebar.hidden && (
@@ -137,7 +139,8 @@ function sidebarPane(scope: AppLayoutScope) {
 function headerBar(scope: AppLayoutScope) {
   const { k } = scope.data
   const { openThread } = scope.list
-  const { sidebar, toggleSidebar, title, subtitle, section, lone, arrived } = scope
+  const { sidebar, toggleSidebar } = scope.side
+  const { title, subtitle, section, lone, arrived } = scope
   const listed = section === 'mail' || section === 'feeds'
   return (
         <header ref={fitting} className="top">
@@ -317,7 +320,8 @@ function headerTools(scope: AppLayoutScope) {
 function besidePane(scope: AppLayoutScope) {
   const { saveSettings, settings } = scope.data
   const { openThread } = scope.list
-  const { sizeOf, besideList, pane, measured, cramped, squeezed, measureRoom, messageList, sash, room, setDragged } = scope
+  const { besideList, pane, messageList } = scope
+  const { sizeOf, measured, cramped, squeezed, measureRoom, sash, room, setDragged } = scope.space
   return (
         <div ref={measureRoom} className={['beside', besideList && `split ${pane}`, besideList && openThread && 'reading', measured && cramped && 'cramped', measured && squeezed && 'squeezed', sizeOf('person') === 0 && 'person-hiding', sizeOf('day') === 0 && 'day-hiding', (sizeOf('list') === 0 || sizeOf('listHeight') === 0) && 'list-hiding'].filter(Boolean).join(' ')}>
         <div className="panes">
@@ -359,7 +363,8 @@ function mainPane(scope: AppLayoutScope) {
   const { searchAll } = scope.nav
   const { calendarView } = calendar
   const { taskData, tasksView } = tasks
-  const { section, accounts, inContacts, sash, measured, room } = scope
+  const { section, accounts, inContacts } = scope
+  const { sash, measured, room } = scope.space
   const page = section === 'calendar' ? (
             <CalendarView ref={calendarView} calendars={calendar.calendars} accounts={accounts} version={calendar.calendarVersion} renamed={calendar.renamed} declinedHidden={calendar.declinedHidden} actions={calendar.dialogs.actions}
               pending={calendar.dialogs.pending}
@@ -527,7 +532,8 @@ function sidePanels(scope: AppLayoutScope) {
   const { openThread } = scope.list
   const { dayShown, setDayShown } = calendar
   const { personVisible, isOwn, shownPerson } = people
-  const { accounts, inContacts, elsewhere, squeezed, cramped, measured, sash, panelMax, setDragged } = scope
+  const { accounts, inContacts, elsewhere } = scope
+  const { squeezed, cramped, measured, sash, panelMax, setDragged } = scope.space
   return (
     <>
         {personVisible && shownPerson && (inContacts ? !squeezed : !cramped || !measured) && (
@@ -658,9 +664,9 @@ function hintsFooter(scope: AppLayoutScope) {
 export type AppLayoutScope = SidebarScope &
   Pick<
     AppScope,
-    | 'composer' | 'files' | 'fileDrop' | 'list' | 'nav' | 'settingsOps' | 'sizeOf' | 'listWidth' | 'listHeight' | 'sections'
-    | 'hideSidebar' | 'sash' | 'setDragged' | 'title' | 'subtitle' | 'lone' | 'arrived' | 'mailOnly' | 'spamLabel' | 'answering'
+    | 'composer' | 'files' | 'fileDrop' | 'list' | 'nav' | 'settingsOps' | 'space' | 'sections'
+    | 'title' | 'subtitle' | 'lone' | 'arrived' | 'mailOnly' | 'spamLabel' | 'answering'
     | 'picked' | 'listed' | 'marksRead' | 'labelling' | 'elsewhere' | 'asking' | 'inFeeds' | 'inContacts' | 'fresh' | 'besideList'
-    | 'pane' | 'measured' | 'cramped' | 'squeezed' | 'measureRoom' | 'room' | 'feedIcons' | 'kb' | 'startAt' | 'safetyVersion'
-    | 'isFeed' | 'reader' | 'readOnOpen' | 'images' | 'removeInvite' | 'answeredInvite' | 'openMail' | 'panelMax'
+    | 'pane' | 'feedIcons' | 'kb' | 'startAt' | 'safetyVersion'
+    | 'isFeed' | 'reader' | 'readOnOpen' | 'images' | 'removeInvite' | 'answeredInvite' | 'openMail'
   > & { messageList: React.JSX.Element; overlays: React.JSX.Element }

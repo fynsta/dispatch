@@ -37,7 +37,7 @@ or component by name. A new area or a folder that moves updates this map in the 
   through `components/SectionHead.tsx`; Tasks and People search what they list with `components/FindField.tsx`. Each
   section's page stays on the page while another shows, as Mail's and Feeds' list stays under the conversation open in
   it (`components/Kept.tsx`), so it comes back as it was left.
-  App hands `commands.tsx`, `overlays.tsx`, `layout.tsx` and `shortcuts.ts` one `scope` (typed in `scope.ts`): its hooks' results, each as an area (among them the tour taken, `useTour.ts`, and files dragged onto the window, `useFileDrop.ts`), and what it works out of them; each types the part it reads. State that belongs to one part goes in that part's hook, not in App. `api.ts` calls the routes (`call`);
+  App hands `commands.tsx`, `overlays.tsx`, `layout.tsx` and `shortcuts.ts` one `scope` (typed in `scope.ts`): its hooks' results, each as an area (among them the tour taken, `useTour.ts`, files dragged onto the window, `useFileDrop.ts`, the room panels have and the sizes they are dragged to, `useRoom.ts`, and the sidebar, `useSidebar.ts`), and what it works out of them; each types the part it reads. State that belongs to one part goes in that part's hook, not in App. `api.ts` calls the routes (`call`);
   the window takes the routes' types from `server/api/<area>.d.ts` itself. `styles.css` and `styles/` style it; `locales/` holds the translations.
 
 No module re-exports another's names: each is imported from the module that defines it.
@@ -135,7 +135,7 @@ Server and UI have a folder per area, under `server/` and `ui/src/`:
   sync-collection is `net/dav.ts`'s).
   `duplicates.ts` says which saved contacts are one person, what merging them keeps and what it does in each account
   (merged within one, kept in sync between them), for both sides too; `merge.ts` lists them and queues the merge, held a
-  few seconds for Undo; `links.ts` keeps the copies a merge left in several accounts in sync from then on, and `copies.ts` offers a saved contact a linked copy in the accounts their mail comes to. In the UI, `app/usePeople.tsx` holds the person panel, People's keys and what changes contacts, `app/usePeopleList.ts` People's list, what it shows and who is picked in it, `app/useGroups.ts` what changes groups, and `people/` the
+  few seconds for Undo; `links.ts` keeps the copies a merge left in several accounts in sync from then on, and `copies.ts` offers a saved contact a linked copy in the accounts their mail comes to. In the UI, `app/usePeople.tsx` holds the person panel, People's keys and what changes contacts (saving them in `app/useContactSaving.ts`, blocking in `app/useBlocking.ts`), `app/usePeopleList.ts` People's list, what it shows and who is picked in it, `app/useGroups.ts` what changes groups, and `people/` the
   list, the panel and its parts in People (`PersonInPeople.tsx`, `PeoplePicked.tsx`, `EditContact.tsx` with
   `EditDetails.tsx`, `ContactFacts.tsx`, the details in the panel, and `DuplicateContacts.tsx`, the merge sheet).
 - `feeds/` (server): feeds. `store.ts` keeps feeds.db, `following.ts` follows a feed or an

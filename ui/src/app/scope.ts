@@ -1,4 +1,4 @@
-import type { Dispatch, JSX, RefObject, SetStateAction } from 'react'
+import type { JSX, RefObject } from 'react'
 import type { Command } from '../components/Palette'
 import type { ReaderControl } from '../mail/Reader'
 import type { Images } from '../mail/reading'
@@ -27,11 +27,12 @@ import { useTasks } from './useTasks'
 import { useTriage } from './useTriage'
 import { useTour } from './useTour'
 import { useFileDrop } from './useFileDrop'
+import { useRoom } from './useRoom'
+import { useSidebar } from './useSidebar'
 import type { Account } from '../../../server/api/accounts.js'
 import type { Draft, Saved } from '../../../server/api/compose.js'
 import type { Folder, Summary } from '../../../server/api/mail.js'
 import type { Invite } from '../../../server/api/calendar.js'
-import type { Settings, Sizes } from '../../../server/api/settings.js'
 
 /**
  * Everything App passes to `appCommands`, `AppOverlays`, `AppLayout` and `shortcut`: its hooks' results as returned,
@@ -59,6 +60,9 @@ export type AppScope = {
   folderOps: ReturnType<typeof folderActions>
   tour: ReturnType<typeof useTour>
   fileDrop: ReturnType<typeof useFileDrop>
+  /** The room under the toolbar, the sizes panels are dragged to, and what fits beside what. */
+  space: Omit<ReturnType<typeof useRoom>, 'panels'> & ReturnType<ReturnType<typeof useRoom>['panels']>
+  side: ReturnType<typeof useSidebar>
   // Derived by App.
   // Accounts once loaded; App renders nothing before.
   accounts: Account[]
@@ -67,8 +71,6 @@ export type AppScope = {
   arrived: boolean
   asking: boolean
   besideList: boolean
-  collapse: (id: string) => void
-  cramped: boolean
   dictating: boolean
   dismissWarning: (how: { messageId: string } | { sender: string }) => void
   elsewhere: boolean
@@ -84,20 +86,15 @@ export type AppScope = {
   kb: (id: string) => '' | JSX.Element
   labelling: boolean
   listCommands: () => Command[]
-  listHeight: number
-  listWidth: number
   listed: Thread[]
   lone: boolean
   mailOnly: boolean
   marksRead: boolean
-  measureRoom: (el: HTMLDivElement | null) => void
-  measured: boolean
   open: (i: number, messageId?: string) => void
   openedOut: ReturnType<typeof useOpenedOut>
   openConversationLength: number
   openMail: (messageId: string, accountId?: string, split?: string) => void
   pane: 'below' | 'off' | 'right'
-  panelMax: number | undefined
   peopleOn: boolean
   picked: number
   readOnOpen: (summary: Summary) => void
@@ -105,24 +102,14 @@ export type AppScope = {
   refresh: () => Promise<void>
   removeInvite: (invite: Invite) => void
   answeredInvite: () => void
-  room: { width: number; height: number }
   safetyVersion: number
-  sash: (name: keyof Sizes, max?: number) => { min: number; max: number; onSize: (size: number | null) => void; onDone: (size: number | null) => void }
   sendAndDone: (draft: Draft, saved: Promise<Saved | undefined>, thread: Thread) => void
-  setDragged: Dispatch<SetStateAction<Sizes>>
   show: (next: View) => void
   showOriginal: () => void
-  sidebar: NonNullable<Settings['sidebar']>
-  sizeOf: (name: keyof Sizes) => number
   spamLabel: string
-  squeezed: boolean
   startAt: { thread: string; message: string } | undefined
   subtitle: string
   title: string
   together: boolean
-  /** Hides or shows the sidebar: in a window opened at one place, there alone. */
-  hideSidebar: (hidden: boolean) => void
-  toggleSidebar: () => void
   images: Images
-  saveSidebar: (changes: NonNullable<Settings['sidebar']>) => void
 }

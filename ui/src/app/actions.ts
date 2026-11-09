@@ -14,7 +14,7 @@ import type { SectionId } from '../../../server/sections.ts'
 export type ActionScope = Pick<
   AppScope,
   | 'mailOnly' | 'inFeeds' | 'inContacts' | 'isFeed' | 'answering' | 'labelling' | 'showOriginal' | 'dictating' | 'lone'
-  | 'besideList' | 'reader' | 'refresh' | 'sidebar' | 'toggleSidebar' | 'peopleOn' | 'section' | 'sections'
+  | 'besideList' | 'reader' | 'refresh' | 'side' | 'peopleOn' | 'section' | 'sections'
   | 'openConversationLength'
 > & {
   composer: Pick<AppScope['composer'], 'compose' | 'forwardAll' | 'reply' | 'composeInWindow'>
@@ -289,7 +289,7 @@ const ACTION_BY_ID: Record<string, Action> = {
     run: (s) => (s.list.openThread && !s.isFeed(s.list.openThread) ? Boolean(s.reader.current?.act('ai')) : s.screen.setOverlay({ name: 'ask' })),
   },
 
-  sidebar: { group: ACTIONS, label: (s) => (s.sidebar.hidden ? t('Show sidebar') : t('Hide sidebar')), available: (s) => !s.lone, run: (s) => s.toggleSidebar() },
+  sidebar: { group: ACTIONS, label: (s) => (s.side.sidebar.hidden ? t('Show sidebar') : t('Hide sidebar')), available: (s) => !s.lone, run: (s) => s.side.toggleSidebar() },
   'person-panel': {
     group: ACTIONS,
     label: (s) => (s.people.personVisible ? t('Hide person panel') : t('Show person panel')),

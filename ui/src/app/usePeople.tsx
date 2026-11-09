@@ -4,11 +4,12 @@ import { accountName, call, displayName, FEEDS, formatPerson, itemOf } from '../
 import type { ContactFields } from '../people/EditContact'
 import { withAll, type ContactRow, type ContactsShown } from '../people/Contacts'
 import { stepped } from '../listKeys'
+import { useBlocking } from './useBlocking'
+import { useContactSaving } from './useContactSaving'
 import { useGroups } from './useGroups'
 import { usePeopleList } from './usePeopleList'
 import { blankDraft } from '../compose/drafts'
-import type { ContactPlace, NewContactFields } from '../people/NewContact'
-import { t, tn } from '../i18n'
+import { t } from '../i18n'
 import { named, type Command } from '../components/Palette'
 import { rowsOf, type PersonRow } from '../people/PersonPanel'
 import type { Thread } from '../mail/threads'
@@ -16,12 +17,12 @@ import type { QuickLook } from '../mail/FileViewer'
 import { useData } from './data'
 import { useList } from './listing'
 import { useScreen } from './screen'
-import { idsOf, KIND_NAMES } from './shared'
+import { idsOf } from './shared'
 import { imagesAllowed } from '../mail/reading'
 import { useCalled } from '../useCalled'
 import type { Account } from '../../../server/api/accounts.js'
 import type { AddressBook, ContactGroup, PersonFile, PersonInfo } from '../../../server/api/people.js'
-import type { Cursor, Moved, Page, Person, Summary } from '../../../server/api/mail.js'
+import type { Person, Summary } from '../../../server/api/mail.js'
 import type { Draft } from '../../../server/api/compose.js'
 import type { Settings } from '../../../server/api/settings.js'
 
@@ -67,15 +68,8 @@ export function usePeople({
   look: QuickLook
   trust: (address: string) => void
 }) {
-  const { openThread, openConversation, setMessages, setReading, latestLoad } = useList()
-  /** Removes messages from the list and closes the reader if the open conversation contains any. */
-  const dropMail = (ids: Set<string>) => {
-    setMessages((ms) => ms.filter((m) => !ids.has(m.id)))
-    if (openThread?.messages.some((m) => ids.has(m.id))) setReading(false)
-  }
-  /** Reloads the list, keeping the pages below the newest. */
-  const reload = () => latestLoad.current('merge')
-  const { accounts, settings, setSettings, saveSettings, refreshSettings, notify, ownAddresses, isOwn, bodies } = useData()
+  const { openThread, openConversation } = useList()
+  const { accounts, settings, setSettings, saveSettings, notify, ownAddresses, isOwn, bodies } = useData()
   const { setOverlay, remember } = useScreen()
   /** The account IDs as one string, which changes when accounts are added or removed; null until loaded. */
   const accountIds = accounts?.map((a) => a.id).join(' ') ?? null
@@ -169,6 +163,18 @@ export function usePeople({
   // Number of people saved more than once; People offers to merge them above its list.
   const [duplicates, setDuplicates] = useState(0)
   useCalled('GET /api/contacts/duplicates', inContacts ? [] : null, [inContacts, askedAgain], (groups) => setDuplicates(groups.length))
+
+  const { blockPerson, unblockPerson, refreshBlocked } = useBlocking({ listAgain: list.listAgain })
+  const { contactPlaces, savable, canAddToContact, addToContact, stopSyncing, merged, saveNewContact, chooseWhereToSave, saveToContacts, keepCopy, keepApart, copyAccounts } = useContactSaving({
+    people,
+    setPeople,
+    list,
+    addressBooks,
+    contactsChanged,
+    askAgain: () => setAskedAgain((n) => n + 1),
+    // The panel then shows their contact to fill in.
+    afterSaving: (address) => address === shownAddress && personVisible && setEditing(address),
+  })
 
   function savePerson(changes: NonNullable<Settings['person']>) {
     const next = { ...settings.person, ...changes }
@@ -285,24 +291,12 @@ export function usePeople({
     notify(on ? t('{name} is a VIP: their mail always notifies', { name }) : t('{name} is no longer a VIP', { name }))
   }
 
-  /** Places Save to contacts can add someone to (see `contactPlaces`); none when they are already saved or are a mailing list or automated sender. */
-  function savable(address: string): ContactPlace[] {
-    if (isSaved(address) !== false || people[address]?.bulk) return []
-    return contactPlaces()
-  }
-
-  /** Whether someone is saved as a contact; undefined while unknown. */
-  const isSaved = (address: string) => people[address]?.saved ?? shownContacts.find((c) => c.address === address || c.addresses?.includes(address))?.saved
-
   /** Edit contact: shows the contact's fields in the panel, over the conversation if it doesn't fit beside it. */
   function editPerson(address: string) {
     if (!inContacts) setPersonPicked(address)
     if (!personVisible) setPersonOver(true)
     setEditing(address)
   }
-
-  /** Everywhere a contact can be saved: Google and Microsoft accounts, and writable CardDAV address books. */
-  const contactPlaces = (): ContactPlace[] => [...(accounts ?? []).filter((a) => a.kind !== 'password'), ...addressBooks.filter((b) => b.kind === 'carddav' && b.writable)]
 
   /** Saves the panel's contact edits to where the contact is stored, then refreshes People and the panel. */
   async function saveEdits(address: string, fields: ContactFields) {
@@ -317,42 +311,6 @@ export function usePeople({
     setPeople({})
     setAskedAgain((n) => n + 1)
     list.listAgain()
-  }
-
-  /** Whether Add to contact… can be offered: the address is no contact's, and there are contacts to add it to. */
-  const canAddToContact = (address: string) => isSaved(address) === false && Boolean(contacts?.some((c) => c.saved))
-
-  /** Add to contact…: adds an address no contact has as another address of a saved contact chosen in the palette. */
-  function addToContact(person: Person) {
-    const address = person.address!.toLowerCase()
-    const saved = (contacts ?? []).filter((c) => c.saved && c.address !== address)
-    setOverlay({
-      name: 'palette',
-      placeholder: t('Add {address} to…', { address }),
-      commands: saved.map((c) => ({
-        id: `add-to ${c.address}`,
-        label: c.name || c.address,
-        group: [c.address, ...(c.addresses ?? [])].join(', '),
-        run: async () => {
-          try {
-            const info = await call('GET /api/person', { address: c.address })
-            await call('PATCH /api/contacts', {
-              address: c.address,
-              name: info.name,
-              organization: info.organization ?? '',
-              title: info.title ?? '',
-              addresses: [c.address, ...info.addresses, address],
-              labels: info.labels,
-            })
-            notify(t('{address} is {name}’s now', { address, name: c.name || c.address }))
-            list.pickWhenListed(c.address)
-            contactsChanged()
-          } catch (e) {
-            notify((e as Error).message)
-          }
-        },
-      })),
-    })
   }
 
   /** Done for the newest message awaiting an answer: marks it as needing none, or archives it like E does (per Settings); Z undoes it. */
@@ -376,161 +334,6 @@ export function usePeople({
   /** Opens the new-contact sheet; in People it starts with the find field's text. */
   function newContact() {
     setOverlay({ name: 'new-contact', start: inContacts ? contactFilter : '' })
-  }
-
-  /** Stops syncing the contact with its copies in other accounts; each copy stays as it is. */
-  async function stopSyncing(address: string, name: string) {
-    try {
-      await call('POST /api/contacts/unlink', { address })
-      notify(t('{name}’s copies are no longer kept in sync', { name: name || address }))
-    } catch (e) {
-      notify((e as Error).message)
-    }
-  }
-
-  /** Called after duplicates were merged; Z undoes the merge until the server starts on it. */
-  function merged(name: string, id: string) {
-    notify(t('Merged {name}', { name }), true)
-    remember({ run: () => call('POST /api/contacts/merge/undo', { id }).then(() => notify(t('Undone'))) })
-  }
-
-  /** Saves a new contact to `place` and selects them in People. Errors are thrown for the sheet to show, except a missing account permission, which is requested like Save to contacts does. */
-  async function saveNewContact({ name, address, organization }: NewContactFields, place: ContactPlace) {
-    address = address.toLowerCase()
-    try {
-      await call('POST /api/contacts/save', { ...('email' in place ? { accountId: place.id } : { bookId: place.id }), address, name, organization })
-    } catch (e) {
-      const error = e as Error & { access?: string }
-      if (!error.access || !('email' in place)) throw error
-      return askAccess(place, t('Save {name} to contacts', { name: name || address }), error, () => saveToContacts({ name, address }, place, organization))
-    }
-    setOverlay(null)
-    saved(place, { name, address, organization }, true)
-  }
-
-  /** Marks someone saved in People and the panel and notifies. A new contact (`added`) is also listed in People, unfiltered, and selected. */
-  function saved(place: ContactPlace, { name, address, organization }: NewContactFields, added = false) {
-    setPeople((known) => (known[address] ? { ...known, [address]: { ...known[address], saved: true } } : known))
-    list.listSaved({ name, address, organization }, added)
-    const shown = name || address
-    notify('email' in place ? t('Saved {name} to {account}’s contacts', { name: shown, account: accountName(place) }) : t('Saved {name} to {book}', { name: shown, book: place.name }))
-  }
-
-  /** Saves someone, first asking where when there is more than one place; the accounts their mail is in come first. */
-  function chooseWhereToSave(person: Person) {
-    const address = person.address!.toLowerCase()
-    const mailIn = people[address]?.mailIn ?? []
-    const rank = (place: ContactPlace) => ('email' in place && mailIn.includes(place.id) ? mailIn.indexOf(place.id) : mailIn.length)
-    const among = savable(address).toSorted((a, b) => rank(a) - rank(b))
-    if (among.length === 1) return saveToContacts(person, among[0])
-    setOverlay({
-      name: 'palette',
-      placeholder: t('Save to the contacts of…'),
-      commands: among.map((place) =>
-        'email' in place
-          ? { id: `save:${place.id}`, label: accountName(place), group: place.label ? place.email : KIND_NAMES[place.kind], run: () => saveToContacts(person, place) }
-          : { id: `save:${place.id}`, label: place.name, group: t('Address books'), run: () => saveToContacts(person, place) },
-      ),
-    })
-  }
-
-  /** Adds someone to an account's contacts or an address book, asking for permission first if the account hasn't granted it; the panel then shows their contact to fill in. */
-  async function saveToContacts(person: Person, place: ContactPlace, given?: string) {
-    const address = person.address!.toLowerCase()
-    const info = people[address]
-    const contact = shownContacts.find((c) => c.address === address)
-    const name = info?.name || contact?.name || displayName(person)
-    const organization = given ?? info?.organization ?? contact?.organization ?? ''
-    try {
-      await call('POST /api/contacts/save', { ...('email' in place ? { accountId: place.id } : { bookId: place.id }), address, name, organization })
-      saved(place, { name, address, organization })
-      if (address === shownAddress && personVisible) setEditing(address)
-    } catch (e) {
-      const error = e as Error & { access?: string }
-      if (error.access && 'email' in place) askAccess(place, t('Save {name} to contacts', { name }), error, () => saveToContacts(person, place, organization))
-      else notify(error.message)
-    }
-  }
-
-  /** Asks the account to allow writing its contacts, then does `retry`. */
-  const askAccess = (account: Account, title: string, error: Error, retry: () => void) => setOverlay({ name: 'save-contact', account, title, error: error.message, retry })
-
-  /** Keeps a copy of someone's saved contact in an account their mail comes to, kept in sync with it. */
-  async function keepCopy(address: string, name: string, account: Account) {
-    try {
-      await call('POST /api/contacts/copy', { address, accountId: account.id })
-      notify(t('Saved a copy of {name} to {account}’s contacts', { name, account: accountName(account) }))
-      setAskedAgain((n) => n + 1)
-    } catch (e) {
-      const error = e as Error & { access?: string }
-      if (error.access) askAccess(account, t('Keep a copy of {name} in {account}', { name, account: accountName(account) }), error, () => void keepCopy(address, name, account))
-      else notify(error.message)
-    }
-  }
-
-  /** Stops offering copies of someone's contact to the accounts. */
-  async function keepApart(address: string, accountIds: string[]) {
-    try {
-      await call('POST /api/contacts/keep-apart', { address, accountIds })
-      setAskedAgain((n) => n + 1)
-    } catch (e) {
-      notify((e as Error).message)
-    }
-  }
-
-  /** The accounts offered a copy of someone's saved contact (`copyTo`). */
-  const copyAccounts = (address: string) => (people[address]?.copyTo ?? []).flatMap((id) => (accounts ?? []).filter((a) => a.id === id))
-
-  const refreshBlocked = () => refreshSettings('blocked')
-
-  /** Everything from `address`, on every page of the search, up to 5000 messages. */
-  async function allMailFrom(address: string) {
-    const found: Summary[] = []
-    let at: Cursor | null = null
-    do {
-      const page: Page = await call('GET /api/messages', { q: `from:${address}`, cursor: at ? JSON.stringify(at) : undefined })
-      found.push(...page.messages)
-      at = page.cursor
-    } while (at && found.length < 5000)
-    return found.filter((m) => m.from.address?.toLowerCase() === address)
-  }
-
-  /** Blocks someone: a filter in every account sends their future mail to Spam, and their existing mail moves there now. Z undoes both. */
-  async function blockPerson(address: string, name: string) {
-    try {
-      // An account that rejects the filter reports it shortly after through a server notice.
-      await call('POST /api/block', { address })
-      await refreshBlocked()
-      const gone = await allMailFrom(address)
-      dropMail(new Set(gone.map((m) => m.id)))
-      const moved = gone.length ? call('POST /api/move', { items: gone.map(itemOf), to: 'spam' }) : Promise.resolve({ undo: [] as Moved[] })
-      remember({
-        run: async () => {
-          await unblockPerson(address, false)
-          const { undo } = await moved
-          if (undo.length) await call('POST /api/restore', { moves: undo })
-          reload()
-          list.listAgain()
-          notify(t('{name} is no longer blocked', { name }))
-        },
-      })
-      await moved
-      // Where People lists them depends on their mail, which has only now moved; the server told of the block before.
-      list.listAgain()
-      notify(gone.length ? tn(gone.length, 'Blocked {name}; {n} message moved to Spam', 'Blocked {name}; {n} messages moved to Spam', { name }) : t('Blocked {name}', { name }), true)
-    } catch (e) {
-      notify((e as Error).message)
-    }
-  }
-
-  async function unblockPerson(address: string, tell = true) {
-    try {
-      await call('POST /api/unblock', { address })
-      await refreshBlocked()
-      if (tell) notify(t('{name} is no longer blocked', { name: address }))
-    } catch (e) {
-      notify((e as Error).message)
-    }
   }
 
   /** Opens a person's menu at `at`, else under their name in the panel (for .), else under the picked contact. */

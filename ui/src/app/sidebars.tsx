@@ -11,7 +11,7 @@ import type { SidebarOrder } from '../../../server/api/settings.js'
 export type SidebarScope = Pick<
   AppScope,
   | 'folderOps' | 'feedOps' | 'calendar' | 'tasks' | 'people' | 'section' | 'data' | 'screen' | 'looking' | 'triage' | 'saved'
-  | 'windows' | 'outboxOps' | 'booking' | 'accounts' | 'sidebar' | 'together' | 'saveSidebar' | 'show' | 'collapse' | 'toggleSidebar'
+  | 'windows' | 'outboxOps' | 'booking' | 'accounts' | 'side' | 'together' | 'show'
 >
 
 /** Sidebar of the shown section: mail accounts and folders, calendars, task lists, people, or feeds. */
@@ -25,7 +25,8 @@ export function sectionSidebar(scope: SidebarScope) {
   const { linkOf, newWindow } = scope.windows
   const { waitingCommands, showWaiting } = scope.outboxOps
   const { bookable } = scope.booking
-  const { accounts, sidebar, together, saveSidebar, show, collapse, toggleSidebar } = scope
+  const { accounts, together, show } = scope
+  const { sidebar, saveSidebar, collapse, toggleSidebar } = scope.side
   const collapsed = sidebar.collapsed ?? []
   const order = sidebar.order ?? {}
   const onOrder = (name: keyof SidebarOrder, keys: string[]) => saveSidebar({ order: { ...order, [name]: keys } })
