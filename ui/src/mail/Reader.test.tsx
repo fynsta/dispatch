@@ -7,7 +7,7 @@ import { bodyStore, type Bodies } from './bodies'
 import { Reader, SignedMark, type ReaderControl } from './Reader'
 import { useImages } from './reading'
 import { threadsOf } from './threads'
-import { backArrows, SecurityNote, frameStyle, hasRemoteContent, keepSizes, opensOutside } from './MessageBody'
+import { autoplays, backArrows, SecurityNote, frameStyle, hasRemoteContent, keepSizes, opensOutside } from './MessageBody'
 import { linkText } from './links'
 import { keyOf } from '../keys'
 import type { Message, Summary } from '../../../server/api/mail.js'
@@ -1273,6 +1273,53 @@ describe('HTML mail', () => {
     opensOutside(doc)
     const target = (id: string) => doc.getElementById(id)!.getAttribute('target')
     expect([target('self'), target('top'), target('plain'), target('note')]).toEqual(['_blank', '_blank', '_blank', '_self'])
+  })
+
+  describe('muted autoplay videos', () => {
+    // jsdom lays nothing out and plays no media, so what is in view is told by hand and play() is spied on.
+    let inView: ((video: Element, visible: boolean) => void) | undefined
+    function videos(reducedMotion = false) {
+      inView = undefined
+      document.body.innerHTML = '<video id="loop" autoplay muted loop></video><video id="talk" autoplay></video>'
+      vi.stubGlobal('matchMedia', (query: string) => ({ matches: reducedMotion && query.includes('reduce') }))
+      vi.stubGlobal('IntersectionObserver', class {
+        watched = new Set<Element>()
+        constructor(seen: IntersectionObserverCallback) {
+          inView = (target, isIntersecting) => this.watched.has(target) && seen([{ target, isIntersecting } as IntersectionObserverEntry], this as unknown as IntersectionObserver)
+        }
+        observe(target: Element) {
+          this.watched.add(target)
+        }
+      })
+      const [loop, talk] = [...document.querySelectorAll('video')]
+      for (const video of [loop, talk]) {
+        video.play = vi.fn(() => Promise.resolve())
+        video.pause = vi.fn()
+      }
+      autoplays(document)
+      return { loop, talk }
+    }
+    afterEach(() => vi.unstubAllGlobals())
+
+    it('play while in view and pause once scrolled away, as a sandboxed frame ignores autoplay', () => {
+      const { loop } = videos()
+      inView!(loop, true)
+      expect(loop.play).toHaveBeenCalledOnce()
+      inView!(loop, false)
+      expect(loop.pause).toHaveBeenCalledOnce()
+    })
+
+    it('leave a video with sound alone', () => {
+      const { talk } = videos()
+      expect(inView).toBeDefined()
+      inView!(talk, true)
+      expect(talk.play).not.toHaveBeenCalled()
+    })
+
+    it('stay still when the Mac reduces motion', () => {
+      videos(true)
+      expect(inView).toBeUndefined()
+    })
   })
 
   it('makes a web address written as text a link, but not one in a link, a style or a field', () => {
