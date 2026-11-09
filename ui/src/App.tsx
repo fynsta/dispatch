@@ -33,6 +33,7 @@ import { shortcut } from './app/shortcuts'
 import { plainWords, useFound } from './app/useFound'
 import { useHandoff } from './app/useHandoff'
 import { useOpenedOut } from './app/useOpenedOut'
+import { providerOf } from '../../server/mail/providers.ts'
 import { useRoom } from './app/useRoom'
 import { useSidebar } from './app/useSidebar'
 import { useBooking } from './app/useBooking'
@@ -577,7 +578,7 @@ function Main() {
   // Mail-only actions are hidden from the toolbar and palette for feed items, and where the list isn't shown.
   const mailOnly = !elsewhere && (openThread ? !isFeed(openThread) : !inFeeds && !inContacts)
   // L labels Gmail conversations: the open one, else the account shown, or in All accounts any Gmail account.
-  const labelling = mailOnly && (openThread ? isGmail(openThread.accountId) : view.account ? isGmail(view.account) : Boolean(accounts?.some((a) => a.kind === 'google')))
+  const labelling = mailOnly && (openThread ? isGmail(openThread.accountId) : view.account ? isGmail(view.account) : Boolean(accounts?.some((a) => providerOf(a).labels)))
   const openConversationLength = openThread ? (openConversation ?? openThread.messages).length : 0
   const feedOfView = inFeeds && folderOfView && !folderOfView.role ? folderOfView : undefined
 

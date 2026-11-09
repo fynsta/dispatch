@@ -8,6 +8,7 @@ import { filesLimit, filesSize, largestOf, size } from './largest'
 import type { Edit } from './rich'
 import type { Account } from '../../../server/api/accounts.js'
 import type { Attachment, Draft } from '../../../server/api/compose.js'
+import { providerOf } from '../../../server/mail/providers.ts'
 
 /** A forward's files while they load: their names are known at once; sending, sending later and closing wait for the promise. */
 export type Attaching = { names: string[]; files: Promise<Attachment[] | Error> }
@@ -69,8 +70,8 @@ export function useComposerFiles({ attaching, draft, setDraft, latest, own, arri
 
   // Files too large to send are uploaded to the account's Drive or OneDrive and replaced in the text by a link, if the
   // account allows it (the `uploads` permission). `inside`: the link opens only for the organisation's people.
-  const canShare = own?.kind === 'google' || own?.kind === 'microsoft'
-  const cloud = own?.kind === 'microsoft' ? 'OneDrive' : 'Drive'
+  const cloud = own ? providerOf(own).cloud : null
+  const canShare = Boolean(cloud)
   const [unshared, setUnshared] = useState<{ error: string; access: boolean; files: Attachment[] } | null>(null)
   const [inside, setInside] = useState(false)
 

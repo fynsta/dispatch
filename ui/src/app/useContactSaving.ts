@@ -9,6 +9,7 @@ import type { usePeopleList } from './usePeopleList'
 import type { Account } from '../../../server/api/accounts.js'
 import type { AddressBook, PersonInfo } from '../../../server/api/people.js'
 import type { Person } from '../../../server/api/mail.js'
+import { providerOf } from '../../../server/mail/providers.ts'
 
 /**
  * Saving people as contacts: where someone can be saved, Save to contacts and the new-contact sheet, adding an address
@@ -41,7 +42,7 @@ export function useContactSaving({
   const isSaved = (address: string) => people[address]?.saved ?? shownContacts.find((c) => c.address === address || c.addresses?.includes(address))?.saved
 
   /** Everywhere a contact can be saved: Google and Microsoft accounts, and writable CardDAV address books. */
-  const contactPlaces = (): ContactPlace[] => [...(accounts ?? []).filter((a) => a.kind !== 'password'), ...addressBooks.filter((b) => b.kind === 'carddav' && b.writable)]
+  const contactPlaces = (): ContactPlace[] => [...(accounts ?? []).filter((a) => providerOf(a).contacts),...addressBooks.filter((b) => b.kind === 'carddav' && b.writable)]
 
   /** Places Save to contacts can add someone to (see `contactPlaces`); none when they are already saved or are a mailing list or automated sender. */
   function savable(address: string): ContactPlace[] {

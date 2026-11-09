@@ -6,6 +6,7 @@ import { AllowAccess } from '../settings/Access'
 import type { Account } from '../../../server/api/accounts.js'
 import type { EventFile } from '../../../server/api/calendar.js'
 import { carriesFiles, read } from '../compose/useComposerFiles'
+import { providerOf } from '../../../server/mail/providers.ts'
 
 /** Links to an event's files; in the editor (`onRemove`) each has a × to remove it. */
 export function FileLinks({ files, onRemove }: { files: EventFile[]; onRemove?: (file: EventFile) => void }) {
@@ -32,8 +33,8 @@ export function useEventFiles(account: Account | undefined, files: EventFile[], 
   const [uploading, setUploading] = useState<string[]>([])
   const [failed, setFailed] = useState<{ error: string; access: boolean; files: File[] } | null>(null)
   const input = useRef<HTMLInputElement>(null)
-  const can = account?.kind === 'google' || account?.kind === 'microsoft'
-  const cloud = account?.kind === 'microsoft' ? 'OneDrive' : 'Drive'
+  const cloud = account ? providerOf(account).cloud : null
+  const can = Boolean(cloud)
   // Current list, so files uploaded one after another append to each other's result.
   const latest = useRef(files)
   latest.current = files

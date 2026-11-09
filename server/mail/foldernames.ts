@@ -5,12 +5,16 @@
 // (server/text/words.ts, ui/src/locales).
 
 import { phrase } from '../text/i18n.ts'
+import { providerOf } from './providers.ts'
 
 /** A folder's key in the sidebar's `collapsed` settings while it is folded; the server carries it along when the folder is renamed. */
 export const foldKey = (accountId: string, path: string): string => `${accountId}:${path}`
 
 /** Whether Delete in the folder with this role removes mail permanently instead of moving it to Trash (Trash and Spam). */
 export const deletesForGood = (role: string | null | undefined): boolean => role === 'trash' || role === 'spam'
+
+/** Whether folders can be made in `folder`: one without a role, or the inbox where folders aren't labels. */
+export const holdsFolders = (account: { kind: string; via?: string }, folder: { role?: string | null }): boolean => !folder.role || (folder.role === 'inbox' && !providerOf(account).labels)
 
 /**
  * The search that stands in for a role folder the account kind lacks: on Gmail, Done is mail outside the inbox

@@ -22,6 +22,7 @@ import type { CalendarEvent, CalendarInfo, EventDraft } from '../../../server/ap
 import { phrase } from '../../../server/text/i18n.ts'
 import { dayKey } from '../../../server/tasks/due.ts'
 import { movable } from '../../../server/calendar/drafted.ts'
+import { providerOf } from '../../../server/mail/providers.ts'
 
 const REMINDERS: [number, string][] = [
   [0, phrase('When it starts')],
@@ -78,7 +79,7 @@ export function EventEditor({
   const kind = account?.kind
   const guests = useMemo(() => peopleIn(fields.guests), [fields.guests])
   const { clock } = useGuestClocks(guests, instantIn(fields.startDate, fields.startTime, fields.zone), fields.zone)
-  const maker = kind === 'google' ? 'Google Meet' : kind === 'microsoft' ? 'Teams' : null
+  const maker = account ? providerOf(account).meetings : null
   // A Meet/Teams link created by the provider, managed by it: not a "Join:" line in the notes nor part of the place.
   const made = event?.meeting && !initial.link && !(event.location ?? '').includes(event.meeting) ? event.meeting : null
   const files = useEventFiles(account, fields.files, (changed) => set('files', changed))

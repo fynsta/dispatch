@@ -3,6 +3,7 @@ import { mayIn } from './folders'
 import type { Thread } from './threads'
 import type { Account } from '../../../server/api/accounts.js'
 import type { DraftReply, Folder, MailingList, Muted, Person } from '../../../server/api/mail.js'
+import { providerOf } from '../../../server/mail/providers.ts'
 
 /** What the facts about conversations are worked out from: the window's folders, accounts, drafts, muted mail and the role of the list shown. */
 export type Known = {
@@ -30,7 +31,7 @@ export function threadFacts({ folders, accounts, viewRole, draftReplies, muted, 
   const isShared = (list: Thread[]) => list.some((t) => folderOf(t)?.shared)
   /** Whether others also see each one (shared mailbox or shared folder); snoozing then only affects the user's own view. */
   const snoozesHere = (list: Thread[]) => list.length > 0 && list.every((t) => Boolean(folderOf(t)?.shared) || Boolean(accounts?.find((a) => a.id === t.accountId)?.via))
-  const isGmail = (accountId?: string) => accounts?.find((a) => a.id === accountId)?.kind === 'google'
+  const isGmail = (accountId?: string) => Boolean(accounts?.some((a) => a.id === accountId && providerOf(a).labels))
 
   /** Whether Done only removes the conversation from the inbox, leaving it in the shown list: on Gmail, one in a label, Starred or Important. Snoozed mail is done by leaving Snoozed. */
   const leavesInboxOnly = (t: Thread) => isGmail(t.accountId) && !['inbox', 'snoozed'].includes(roleOf(t) ?? '') && t.folder !== 'INBOX'

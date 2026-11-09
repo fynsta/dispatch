@@ -1,5 +1,4 @@
 import type { Audience } from '../api/mail.js'
-import type { Account } from '../accounts/accounts.ts'
 
 /** Largest message the Gmail API takes (also Exchange Online's default), measured as encoded for sending. */
 export const PROVIDER_LARGEST = 35 * 1024 * 1024
@@ -7,7 +6,8 @@ export const PROVIDER_LARGEST = 35 * 1024 * 1024
 /*
  * What sets one kind of mail account apart from another: Gmail, Microsoft (a shared mailbox of it apart), or any other
  * IMAP host. `providerOf` chooses it once for an account; a module that works differently by provider keeps its ways in
- * a table keyed by what the provider says (`sends`, `keeper.where`), as calendar/sources.ts does for calendars.
+ * a table keyed by what the provider says (`sends`, `keeper.where`), as calendar/sources.ts does for calendars. The
+ * window asks it too, rather than an account's kind.
  */
 export type MailProvider = {
   /** How Dispatch names the host to the user; null names it by its server's address. */
@@ -35,6 +35,13 @@ export type MailProvider = {
   addsBookings: boolean
   /** Exchange knows which meeting a mail is about by the mail's Message-ID, though it carries no invitation. */
   meetingsByMail: boolean
+  /** Where files too large to send, and an event's files, are put and linked from. */
+  cloud: 'Drive' | 'OneDrive' | null
+  /** The meetings its calendar makes links for. */
+  meetings: 'Google Meet' | 'Teams' | null
+  /** Whether contacts are saved with the account itself, and whether its contacts have groups Dispatch can change. */
+  contacts: boolean
+  groups: boolean
 }
 
 // The folders the copy keeps on Gmail, where labels appear as folders and All Mail holds everything.
@@ -50,6 +57,10 @@ const imap: MailProvider = {
   keeper: 'sieve',
   addsBookings: false,
   meetingsByMail: false,
+  cloud: null,
+  meetings: null,
+  contacts: false,
+  groups: false,
 }
 
 const google: MailProvider = {
@@ -62,6 +73,10 @@ const google: MailProvider = {
   largest: PROVIDER_LARGEST,
   keeper: { where: 'google', audiences: ['all', 'contacts', 'organisation'], stars: true },
   addsBookings: true,
+  cloud: 'Drive',
+  meetings: 'Google Meet',
+  contacts: true,
+  groups: true,
 }
 
 const microsoft: MailProvider = {
@@ -71,10 +86,13 @@ const microsoft: MailProvider = {
   largest: PROVIDER_LARGEST,
   keeper: { where: 'microsoft', audiences: ['all', 'contacts', 'organisation'], stars: false },
   meetingsByMail: true,
+  cloud: 'OneDrive',
+  meetings: 'Teams',
+  contacts: true,
 }
 
 const shared: MailProvider = { ...microsoft, sends: 'shared', keeper: 'dispatch' }
 
 /** The provider of an account's mail. */
-export const providerOf = (account: Pick<Account, 'kind' | 'via'>): MailProvider =>
+export const providerOf = (account: { kind: string; via?: string }): MailProvider =>
   account.kind === 'google' ? google : account.kind === 'microsoft' ? (account.via ? shared : microsoft) : imap

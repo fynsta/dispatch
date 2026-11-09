@@ -13,6 +13,7 @@ import { googleGroups } from './pictures.ts'
 import type { Place } from './sources.ts'
 import { changeGoogleGroup, changeGoogleLabel, lineOf, nameOf, newGoogleGroup } from './save-contact.ts'
 import { callOff, current, doer, rewrite, say, told, wait, waitingOf } from './writing.ts'
+import { providerOf } from '../mail/providers.ts'
 import type { Account } from '../accounts/accounts.ts'
 import type { ContactGroup, GroupAddress } from '../api/people.js'
 import { standIn, standsIn } from '../queue.ts'
@@ -99,7 +100,7 @@ function placeOf(place: PlaceInput): Place {
 
 function googleAccount(place: PlaceInput) {
   const account = getAccount(place?.account as string)
-  if (account.kind !== 'google') throw new Error(t('Only Google accounts and CardDAV address books keep groups Dispatch can change.'))
+  if (!providerOf(account).groups) throw new Error(t('Only Google accounts and CardDAV address books keep groups Dispatch can change.'))
   return account
 }
 

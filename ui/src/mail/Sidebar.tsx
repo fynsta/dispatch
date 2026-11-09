@@ -13,6 +13,7 @@ import { mac } from '../platform'
 import type { Account } from '../../../server/api/accounts.js'
 import type { Folder } from '../../../server/api/mail.js'
 import { foldKey, GMAIL_OWN } from '../../../server/mail/foldernames.ts'
+import { providerOf } from '../../../server/mail/providers.ts'
 
 /**
  * A list of mail: an account's folder; without `folder`, one account's inbox (or all accounts' inbox without
@@ -280,7 +281,7 @@ export function Sidebar({
                   const spot = folderSpot(a.id, f.path, parent)
                   if (f.role === 'inbox') return inbox({ account: a.id }, unread[a.id], undefined, spot)
                   // Gmail's own folders are labels: shown with a tag in the label's color under their own heading.
-                  const gmailLabel = a.kind === 'google' && !f.role && !GMAIL_OWN.test(f.path) && !f.shared
+                  const gmailLabel = providerOf(a).labels &&!f.role && !GMAIL_OWN.test(f.path) && !f.shared
                   const open = !collapsed.includes(foldKey(a.id, f.path))
                   const plain = (f.role && ICONS[f.role]) || (holds && open ? FolderOpen : FolderIcon)
                   const folderRow = item(

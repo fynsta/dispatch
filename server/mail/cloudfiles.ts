@@ -11,6 +11,7 @@ import { GRAPH, UPLOAD_SCOPE } from '../accounts/graph.ts'
 import * as log from '../log.ts'
 import { accessToken, GOOGLE_UPLOAD_SCOPE, hasScope } from '../accounts/oauth.ts'
 import { refusal } from '../refusal.ts'
+import { providerOf } from './providers.ts'
 import { t } from '../text/words.ts'
 import type { Account } from '../accounts/accounts.ts'
 import type { Shared } from '../api/compose.js'
@@ -115,9 +116,9 @@ async function toOneDrive(account: Account, { filename, content }: File): Promis
 
 /** Uploads `file` to the account's Drive or OneDrive; returns `{ link, scope }` with scope 'anyone' or 'organization'. Fails with `access` set if the account hasn't granted permission. */
 export async function upload(account: Account, file: File) {
-  if (account.kind !== 'google' && account.kind !== 'microsoft') throw new Error(t('Only Google and Microsoft accounts can share files as links.'))
-  const put = account.kind === 'google' ? toDrive : toOneDrive
-  const shared = await put(account, file)
+  const { cloud } = providerOf(account)
+  if (!cloud) throw new Error(t('Only Google and Microsoft accounts can share files as links.'))
+  const shared = await (cloud === 'Drive' ? toDrive : toOneDrive)(account, file)
   log.info('cloudfiles: shared a file as a link', { account: account.id, provider: account.kind, bytes: file.content.length, scope: shared.scope })
   return shared
 }

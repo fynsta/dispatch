@@ -1,6 +1,7 @@
 import type { RefObject } from 'react'
 import { accountName, call, mboxUrl } from '../api'
-import { refusal } from '../../../server/mail/foldernames.ts'
+import { holdsFolders, refusal } from '../../../server/mail/foldernames.ts'
+import { providerOf } from '../../../server/mail/providers.ts'
 import { Confirm } from '../components/Confirm'
 import { folderName, mayIn } from '../mail/folders'
 import { t, tn } from '../i18n'
@@ -16,7 +17,7 @@ import type { Folder, FolderSize } from '../../../server/api/mail.js'
 const whatGoes = (account: Account, { messages }: FolderSize) =>
   !messages
     ? t('It holds no messages.')
-    : account.kind === 'google'
+    : providerOf(account).labels
       ? tn(messages, 'Its {n} message stays in All Mail.', 'Its {n} messages stay in All Mail.')
       : tn(messages, '{n} message will be deleted.', '{n} messages will be deleted.')
 
@@ -70,7 +71,7 @@ export function folderActions({
       call('POST /api/folders/color', { accountId: account.id, path: folder.path, color })
         .then(refreshFolders)
         .catch((e) => notify(e.message))
-    askColor(setOverlay, t('Color for {folder}…', { folder: folder.name }), account.kind === 'google' ? t('In Gmail too') : t('In Dispatch'), (c) => set(c && c.color))
+    askColor(setOverlay, t('Color for {folder}…', { folder: folder.name }), providerOf(account).labels ? t('In Gmail too') : t('In Dispatch'), (c) => set(c && c.color))
   }
 
   /** Picks one of the user's own folders (any account) for a folder command. */
@@ -90,7 +91,7 @@ export function folderActions({
   function folderRefuses(account: Account, name: string, parent: string | null, itself?: string) {
     const list = folders[account.id] ?? []
     const nested = list.find((f) => f.parent && f.path.startsWith(f.parent))
-    const delimiter = nested ? nested.path.charAt(nested.parent!.length) : account.kind === 'google' ? '/' : null
+    const delimiter = nested ? nested.path.charAt(nested.parent!.length) : providerOf(account).labels ? '/' : null
     const refused = refusal({ kind: account.kind, list, delimiter, name, parent, itself })
     return refused && t(refused.text, refused.values)
   }
@@ -152,7 +153,7 @@ export function folderActions({
     const list = folders[account.id] ?? []
     // A child's path is its parent's path plus the server's delimiter.
     const inIt = (f: Folder) => f.path === folder.path || (f.parent && f.path.startsWith(folder.path + f.path.charAt(f.parent.length)))
-    const places = list.filter((f) => (!f.role || (f.role === 'inbox' && account.kind !== 'google')) && !inIt(f) && f.path !== folder.parent)
+    const places = list.filter((f) => holdsFolders(account, f) && !inIt(f) && f.path !== folder.parent)
     const parent = list.find((f) => f.path === folder.parent)
     const from = parent ? folderName(parent) : (folder.parent ?? '')
     const move = (to: Folder | null) =>
@@ -244,7 +245,7 @@ export function folderActions({
     const account = accounts?.find((a) => a.id === accountId)
     if (!account) return []
     const folder = path ? folders[accountId]?.find((f) => f.path === path) : undefined
-    const canHold = (!folder || !folder.role || (folder.role === 'inbox' && account.kind !== 'google')) && mayIn(folder, 'create')
+    const canHold = (!folder || holdsFolders(account, folder)) && mayIn(folder, 'create')
     // A folder shared by another user can only be changed as far as their rights allow.
     const changes = folder && !folder.role && mayIn(folder, 'change')
     return [

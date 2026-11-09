@@ -659,7 +659,7 @@ export type ComposerLayoutScope = {
   setChoice: React.Dispatch<React.SetStateAction<number>>
   arriving: string[]
   uploading: Attachment[]
-  cloud: string
+  cloud: string | null
   setFileMenu: React.Dispatch<React.SetStateAction<{ x: number; y: number; at: number; } | null>>
   total: number
   tooLarge: boolean

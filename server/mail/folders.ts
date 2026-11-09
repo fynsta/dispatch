@@ -3,7 +3,7 @@ import { encodePath } from 'imapflow/lib/tools.js'
 import { graphFolders } from '../accounts/apis.ts'
 import * as cache from './cache.ts'
 import * as cached from './cacheReading.ts'
-import { cleaned, deletesForGood, EXCHANGE_NAMES, GMAIL_OWN, OUTLOOK_ROLES, refusal, ROLE_NAMES } from './foldernames.ts'
+import { cleaned, deletesForGood, EXCHANGE_NAMES, GMAIL_OWN, holdsFolders, OUTLOOK_ROLES, refusal, ROLE_NAMES } from './foldernames.ts'
 import * as log from '../log.ts'
 import * as reach from '../net/reach.ts'
 import { t } from '../text/words.ts'
@@ -318,7 +318,7 @@ export function parentOf(account: MailAccount, { list }: Pick<Tree, 'list'>, par
   if (parent == null || parent === '') return null
   const folder = list.find((f) => f.path === parent)
   if (!folder) throw new Error(t('{account} has no folder “{folder}”.', { account: account.email, folder: parent }))
-  if (folder.role && (folder.role !== 'inbox' || account.kind === 'google'))
+  if (!holdsFolders(account, folder))
     throw new Error(folder.role === 'inbox' ? t('Folders can’t go in the inbox here.') : t('Folders can’t go in {folder}.', { folder: folder.name }))
   return folder.path
 }
