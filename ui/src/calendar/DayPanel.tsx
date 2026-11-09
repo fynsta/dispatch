@@ -92,7 +92,7 @@ export function DayPanel({
         </button>
       </div>
       {open ? (
-        <EventDetail id={open.id} renamed={renamed} color={colors(open)} version={version} actions={actions} onClose={() => setOpen(null)} onPerson={onPerson} onOpenMail={onOpenMail} />
+        <EventDetail id={open.id} occurrence={open} renamed={renamed} color={colors(open)} version={version} actions={actions} onClose={() => setOpen(null)} onPerson={onPerson} onOpenMail={onOpenMail} />
       ) : (
         <>
           {!calendars.length && <p className="muted small day-panel-note">{shown(t('No calendars yet: ⌘K → Manage calendars sets them up.'))}</p>}

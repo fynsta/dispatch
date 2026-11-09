@@ -39,7 +39,7 @@ function placeOf(place: string, meeting: string | null) {
 export const ANSWERS: Record<string, string> = { accepted: phrase('Going'), tentative: phrase('Maybe'), declined: phrase('Not going'), 'needs-action': phrase('Not answered yet') }
 
 /** One occurrence in full, beside the calendar or in the day panel, with its actions at the top. Clicking a guest shows them in People. */
-export function EventDetail({ id, renamed, color, version, actions, onClose, onPerson, onOpenMail }: { id: string; renamed?: Record<string, string>; color: string; version?: number; actions?: EventActions; onClose: () => void; onPerson?: (address: string) => void; onOpenMail?: (mail: TaskMail) => void }) {
+export function EventDetail({ id, occurrence, renamed, color, version, actions, onClose, onPerson, onOpenMail }: { id: string; occurrence?: Occurrence; renamed?: Record<string, string>; color: string; version?: number; actions?: EventActions; onClose: () => void; onPerson?: (address: string) => void; onOpenMail?: (mail: TaskMail) => void }) {
   const [event, setEvent] = useState<CalendarEvent | null>(null)
   const [error, setError] = useState<string | null>(null)
   // The booking mail behind the event; Gmail adds flights and stays to the calendar without the mail's details.
@@ -55,7 +55,8 @@ export function EventDetail({ id, renamed, color, version, actions, onClose, onP
   useCalled('GET /api/event/booking', [{ id }], [id], setBooking)
   useCalled('GET /api/event', [{ id }], [id, version], (e) => (setEvent(e), setError(null)), { failed: (e) => setError(e.message) })
   const invited = event && !event.mine && event.answer && event.writable && !event.cancelled
-  const at = event && new Date(msOf(event.start))
+  const head = event ?? occurrence
+  const at = head ? new Date(msOf(head.start)) : new Date()
   // The user's own entry first.
   const guests = event?.attendees.filter((a) => a.address !== event.organizer?.address).sort((a, b) => Number(!!b.me) - Number(!!a.me)) ?? []
   const going = guests.filter((a) => a.status === 'accepted').length
@@ -78,25 +79,27 @@ export function EventDetail({ id, renamed, color, version, actions, onClose, onP
         <Action icon={<X size={16} />} label={t('Close')} keys="Esc" className="event-detail-close" onClick={onClose} />
       </div>
       {error && <p className="error">{error}</p>}
+      {head && (
+        <header className="event-detail-head">
+          {event?.cancelled && <p className="event-detail-state">{t('Cancelled')}</p>}
+          <h2 className={event?.cancelled ? 'cancelled' : undefined}>{head.summary || t('Untitled event')}</h2>
+          <p className="event-detail-day">{new Intl.DateTimeFormat(locale(), { weekday: 'long', day: 'numeric', month: 'long' }).format(at)}</p>
+          <p className="event-detail-time">
+            {whenOf({ start: head.start, end: head.end ?? head.start, allDay: head.allDay }, at)}
+            {head.repeats && (
+              <span className="event-detail-repeats">
+                <Repeat size={12} /> {event?.repeat ? repeatText(event.repeat, { start: at, zone: event.timeZone }) : t('Repeats')}
+              </span>
+            )}
+          </p>
+          <p className="calendar-name">
+            <span className="dot" /> {event?.calendarName}
+          </p>
+        </header>
+      )}
       {!event && !error && <span className="spinner" />}
-      {event && at && (
+      {event && (
         <>
-          <header className="event-detail-head">
-            {event.cancelled && <p className="event-detail-state">{t('Cancelled')}</p>}
-            <h2 className={event.cancelled ? 'cancelled' : undefined}>{event.summary || t('Untitled event')}</h2>
-            <p className="event-detail-day">{new Intl.DateTimeFormat(locale(), { weekday: 'long', day: 'numeric', month: 'long' }).format(at)}</p>
-            <p className="event-detail-time">
-              {whenOf({ start: event.start, end: event.end ?? event.start, allDay: event.allDay }, at)}
-              {event.repeats && (
-                <span className="event-detail-repeats">
-                  <Repeat size={12} /> {event.repeat ? repeatText(event.repeat, { start: at, zone: event.timeZone }) : t('Repeats')}
-                </span>
-              )}
-            </p>
-            <p className="calendar-name">
-              <span className="dot" /> {event.calendarName}
-            </p>
-          </header>
           {/* A cancelled event can't be joined; offer to remove it immediately (matches Outlook). */}
           {actions && event.cancelled && event.writable && (
             <button className="ghost event-remove" onClick={() => actions.remove(event, { now: true })}>

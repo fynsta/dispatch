@@ -17,6 +17,17 @@ it('opens a Teams meeting from its location instead of looking it up in Maps', a
   expect(screen.getByRole('link', { name: 'Microsoft Teams-Besprechung' })).toHaveAttribute('href', meeting)
 })
 
+it('shows what the calendar shows of the event while the rest of it loads', () => {
+  const server = new FakeServer({ accounts: [] }).install()
+  server.on('GET event', () => new Promise(() => {}))
+  const occurrence = {
+    id: 'standup', calendar: 'work', uid: 'standup', start: '2026-09-12T09:00:00Z', end: '2026-09-12T09:15:00Z', allDay: false,
+    summary: 'Standup', location: '', status: 'confirmed', busy: true, answer: null, repeats: false, mine: true,
+  }
+  render(<EventDetail id="standup" occurrence={occurrence} color="#123456" onClose={() => {}} />)
+  expect(screen.getByRole('heading', { name: 'Standup' })).toBeInTheDocument()
+})
+
 it('still offers Maps for a physical location alongside a Teams meeting', async () => {
   const server = new FakeServer({ accounts: [] }).install()
   server.on('GET event', () => ({
