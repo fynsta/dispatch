@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { clock, read } from '../times'
 
 const STEP = 15
@@ -21,7 +21,7 @@ export function TimePicker({ label, value, onChange }: { label: string; value: s
   const [moved, setMoved] = useState(false)
   const list = useRef<HTMLUListElement>(null)
   useEffect(() => setText(shownAs(value)), [value])
-  useEffect(() => {
+  useLayoutEffect(() => {
     const item = list.current?.children[at] as HTMLElement | undefined
     if (open && item) list.current!.scrollTop = item.offsetTop - (list.current!.clientHeight - item.offsetHeight) / 2
   }, [open])
