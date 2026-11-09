@@ -4,11 +4,11 @@ import { standIn } from '../../test/stand-in.ts'
 import { removeAccount, saveAccount } from './accounts.ts'
 import { settings, updateSettings } from '../settings.ts'
 import { forget, identities, pushSignatures, sender } from './identities.ts'
-import * as cache from '../mail/cache.ts'
+import * as cached from '../mail/cacheReading.ts'
 import * as oauth from './oauth.ts'
 
 vi.mock('./oauth.ts', { spy: true })
-vi.mock('../mail/cache.ts', { spy: true })
+vi.mock('../mail/cacheReading.ts', { spy: true })
 // The folders the copy of mail has listed for each account, which show the mailboxes sharing theirs.
 const folders = new Map<string, unknown[]>()
 
@@ -37,7 +37,7 @@ beforeEach(() => {
   patched = []
   folders.clear()
   standIn(oauth, { accessToken: async (account) => `token-${account.email}`, hasScope: async () => true })
-  standIn(cache, { folderList: (id: string) => folders.get(id) ?? null })
+  standIn(cached, { folderList: (id: string) => folders.get(id) ?? null })
   vi.stubGlobal('fetch', fetch)
 })
 

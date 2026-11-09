@@ -2,7 +2,7 @@ import { readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { listAccounts, type Account } from '../accounts/accounts.ts'
 import { settings } from '../settings.ts'
-import * as cache from '../mail/cache.ts'
+import * as cached from '../mail/cacheReading.ts'
 import * as log from '../log.ts'
 import * as scheduler from '../scheduler.ts'
 import { dataDir } from '../platform.ts'
@@ -30,7 +30,6 @@ const TIMEOUT = 60_000
 // Spotlight gets at most the newest MOST items; BATCH is how many go to the helper per call.
 const MOST = 20_000
 const BATCH = 500
-const SKIPPED = ['drafts', 'spam', 'trash']
 
 const spotlight = helper(
   'dispatch-spotlight',
@@ -68,9 +67,9 @@ const save = (state: Map<string, unknown>) => (state.size ? writeFileSync(stateF
 /** The items Spotlight should hold, by link: the mail kept for `accounts` since `since`, in the helper's format. */
 export function itemsOf(accounts: Account[], since = keptSince()) {
   const byId = new Map(accounts.map((account) => [account.id, account]))
-  const skip = accounts.flatMap((account) => (cache.folderList(account.id) ?? []).filter((folder) => SKIPPED.includes(folder.role ?? '')).map((folder) => ({ account: account.id, path: folder.path })))
+  const skip = accounts.flatMap((account) => cached.leftOut(account.id).map((path) => ({ account: account.id, path })))
   const items: Map<string, Item> = new Map()
-  for (const message of cache.forSpotlight(since, skip, MOST)) {
+  for (const message of cached.forSpotlight(since, skip, MOST)) {
     const account = byId.get(message.accountId)
     if (!account || !message.messageId) continue
     const id = linkOf(message.messageId, account.email)

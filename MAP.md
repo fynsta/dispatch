@@ -55,7 +55,9 @@ Server and UI have a folder per area, under `server/` and `ui/src/`:
   account's and closes them all, `watch.ts` idles in each inbox for new mail, `finding.ts` lists and searches folders on
   the server, `changes.ts` changes messages there (flags, moves, labels, emptying, importing), `drafts.ts` keeps drafts
   in Drafts and reads them back, `messages.ts` fetches and parses messages, `folders.ts` lists and changes folders, and
-  `correspondents.ts` is whom an account writes with most. `sources.ts` is where messages come from, each account and
+  `correspondents.ts` is whom an account writes with most. `cache.ts` keeps the copy of mail, and
+  `cacheReading.ts` answers what is asked of it (a folder's state, the folders listed, a message by its Message-ID, who
+  wrote whom), which is where other areas ask. `sources.ts` is where messages come from, each account and
   what other areas add with `addSource`, as the feeds do (a `Source`);
   `reading.ts` reads a message in full (`readMessage`, which every route that reads one goes through, from the copy
   while its server can't be reached) and finds what the reader shows besides what it says (`enrich`, which asks

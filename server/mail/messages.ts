@@ -6,6 +6,7 @@ import { simpleParser, type Attachment as ParsedAttachment, type ParsedMail } fr
 import { pgpIdentities, smimeIdentities } from '../trust/own-keys.ts'
 import { woken } from './woken.ts'
 import * as cache from './cache.ts'
+import * as cached from './cacheReading.ts'
 import { listedFiles } from './cachePages.ts'
 import { keysOf, learn, learnGossip, learnKey, learnKeyFiles } from '../trust/keys.ts'
 import { listIdOf } from './lists.ts'
@@ -134,7 +135,7 @@ export function flagsOf(m: { flags?: Iterable<string>; labels?: Iterable<string>
 
 /** Whether `folder` is the account's Drafts folder, per the last folder listing. */
 export const isDrafts = (accountId: string, folder: string) =>
-  (cache.folderList(accountId) ?? []).some((f: Folder) => f.path === folder && f.role === 'drafts')
+  (cached.folderList(accountId) ?? []).some((f: Folder) => f.path === folder && f.role === 'drafts')
 
 /** A Gmail message's user-created labels as folder paths, excluding system labels like \\Inbox and \\Important. */
 export const ownLabels = (labels: Iterable<string>) => [...labels].filter((l) => !l.startsWith('\\')).sort()

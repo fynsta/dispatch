@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { getAccount, listAccounts } from '../accounts/accounts.ts'
 import { jobs } from '../mail/schedule.ts'
 import * as cache from '../mail/cache.ts'
+import * as cached from '../mail/cacheReading.ts'
 import { draftOfHtml, quoteOf } from '../mail/drafts.ts'
 import * as kept from '../mail/kept.ts'
 import * as log from '../log.ts'
@@ -51,7 +52,7 @@ export function composeRoutes(app: App, { broadcast }: Context) {
     const { account, folder, uid } = req.query
     const parsed = await readMessage(getAccount(account), folder, uid)
     // The UID belongs to the copy of the folder at that time; in a recreated folder it is another message's.
-    const uidvalidity = cache.folder(account, folder)?.uidvalidity
+    const uidvalidity = cached.folder(account, folder)?.uidvalidity
     const list = (field: AddressObject | AddressObject[] | undefined) => [field ?? []].flat().flatMap((addresses) => addresses.value).flatMap((entry) => entry.group ?? [entry]).filter((entry) => entry.address).map(formatPerson).join(', ')
     const from = parsed.from?.value[0]?.address?.toLowerCase()
     // A draft written in Gmail or another program is read from its HTML (mail/drafts.ts).

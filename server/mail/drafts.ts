@@ -1,4 +1,5 @@
 import * as cache from './cache.ts'
+import * as cached from './cacheReading.ts'
 import * as log from '../log.ts'
 import { folderFor, noFolder } from './folders.ts'
 import { about, imap, inMailbox, opened, type MailAccount } from './imap.ts'
@@ -16,7 +17,7 @@ import * as cachePages from './cachePages.ts'
 export async function draftCount(account: MailAccount) {
   const path = await folderFor(account, 'drafts')
   if (!path) return 0
-  if (cache.folder(account.id, path)?.complete) return cache.count(account.id, path)
+  if (cached.folder(account.id, path)?.complete) return cache.count(account.id, path)
   const client = await imap(account)
   return ((await client.status(path, { messages: true })) || null)?.messages ?? 0
 }
@@ -72,7 +73,7 @@ async function discardStrays(account: MailAccount, folder: string, raw: Buffer, 
  * immediately instead of after Drafts syncs, which may queue behind other folders; the sync then fetches its text like any other.
  */
 async function keepDraft(account: MailAccount, folder: string, uid: number, uidValidity: bigint | undefined) {
-  const kept = cache.folder(account.id, folder)
+  const kept = cached.folder(account.id, folder)
   if (!kept?.complete || (uidValidity && kept.uidvalidity !== String(uidValidity))) return
   const fetched = await inMailbox(account, folder, (client) => client.fetchAll(String(uid), SUMMARY, { uid: true }))
   cache.put(account.id, folder, await summaries(account, folder, fetched, { full: true }))

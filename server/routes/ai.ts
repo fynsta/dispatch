@@ -17,6 +17,7 @@ import {
 } from '../ai/ask.ts'
 import { understood } from '../ai/said.ts'
 import * as cache from '../mail/cache.ts'
+import * as cached from '../mail/cacheReading.ts'
 import * as calendars from '../calendar/calendars.ts'
 import * as log from '../log.ts'
 import { sourceOf } from '../mail/sources.ts'
@@ -82,15 +83,15 @@ export function aiRoutes(app: App, { desktop, withTaskMail }: Context) {
       // via another account (`ai.allow` throws).
       const left = new Set(ai.state().left)
       for (const id of [draft.inReplyTo, draft.forwarding]) {
-        const holders = id ? cache.accountsWith(String(id)) : []
+        const holders = id ? cached.accountsWith(String(id)) : []
         if (holders.length && holders.every((holder) => left.has(holder))) ai.allow(holders[0])
       }
       // With no quote in the draft (plain-text mail with no signature to detect it by), the model gets the mail being
       // answered (or forwarded) from the local copy, using an account AI may read.
       const id = draft.inReplyTo || draft.forwarding
       if (id && !draft.quote && !draft.original) {
-        const holder = cache.accountsWith(String(id)).find((candidate) => !left.has(candidate))
-        const found = holder && cache.withMessageId(holder, String(id))
+        const holder = cached.accountsWith(String(id)).find((candidate) => !left.has(candidate))
+        const found = holder && cached.withMessageId(holder, String(id))
         if (found)
           draft.original = await textOf(
             sourceOf(holder),
@@ -312,10 +313,9 @@ export function aiRoutes(app: App, { desktop, withTaskMail }: Context) {
     }
     const folders: string[] = []
     for (const account of accounts) {
-      const listed = cache.folderList(account.id) ?? []
+      const listed = cached.folderList(account.id) ?? []
       folders.push(...listed.filter((folder) => !folder.role).map((folder) => folder.path))
-      const skip = listed.filter((folder) => ['spam', 'trash', 'drafts'].includes(folder.role ?? '')).map((folder) => folder.path)
-      for (const message of cache.correspondence(account.id, skip))
+      for (const message of cached.correspondence(account.id))
         own.has(message.from?.address?.toLowerCase()) ? message.to.forEach(count) : count(message.from)
     }
     return contextOf({

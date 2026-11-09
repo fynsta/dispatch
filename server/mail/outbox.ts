@@ -1,6 +1,7 @@
 import { randomInt, randomUUID } from 'node:crypto'
 import { getAccount, listAccounts, type Account } from '../accounts/accounts.ts'
 import * as cache from './cache.ts'
+import * as cached from './cacheReading.ts'
 import { data, database, inTransaction } from './cacheDb.ts'
 import { onForget } from '../forget.ts'
 import { holdFolders, type AccountFolder, type Tree } from './folders.ts'
@@ -213,7 +214,7 @@ export async function flag(account: Account, path: string, uids: (number | strin
  * here doesn't undo the already-sent reply.
  */
 export async function markOriginal(account: Account, messageId: string, mark: Flag = '\\Answered') {
-  const byFolder = Map.groupBy(cache.copiesOf(account.id, messageId), (c) => c.folder)
+  const byFolder = Map.groupBy(cached.copiesOf(account.id, messageId), (c) => c.folder)
   for (const [path, copies] of byFolder) {
     await flag(account, path, copies.map((c) => c.uid), mark, true).catch((error) => log.warn('outbox: not marked', { account: account.id, mark, error }))
   }
@@ -227,7 +228,7 @@ export async function move(account: Account, path: string, messages: { uid: numb
   // On Gmail, Done from a label, Starred or Important also removes the inbox copies (as mail.move does), found here in the cache.
   if (changes.isGmailDone(account, path, to) && path !== (await mailFolders.folderFor(account, 'snoozed'))) {
     const inInbox = messages.flatMap((m) => {
-      const uid = m.messageId ? cache.uidWith(account.id, 'INBOX', m.messageId) : null
+      const uid = m.messageId ? cached.uidWith(account.id, 'INBOX', m.messageId) : null
       return uid != null ? [{ uid, messageId: m.messageId }] : []
     })
     return inInbox.length ? move(account, 'INBOX', inInbox, to) : null
@@ -248,7 +249,7 @@ export async function move(account: Account, path: string, messages: { uid: numb
     return null
   }
   const moved = messages.map((m) => {
-    const there = cache.uidWith(account.id, destination, m.messageId)
+    const there = cached.uidWith(account.id, destination, m.messageId)
     return { was: m.uid, uid: there ?? standIn(), messageId: m.messageId ?? null, kept: there != null }
   })
   const id = keep(() => {
@@ -615,7 +616,7 @@ function probe() {
 function refuse(account: Account, seq: number, action: Action) {
   inTransaction(() => (waiting.drop(seq), putBackInCopy(action)))
   const gmail = (action.gmail?.states ?? []).flatMap((s) => Object.keys(s.at ?? {}))
-  const folders = [...new Set([...pathsOf(action), ...gmail, ...takenOut(action)])].filter((p) => !FOLDER_KINDS.includes(action.kind) || cache.folder(account.id, p))
+  const folders = [...new Set([...pathsOf(action), ...gmail, ...takenOut(action)])].filter((p) => !FOLDER_KINDS.includes(action.kind) || cached.folder(account.id, p))
   emit({ type: 'refused', accountId: account.id, folders, relist: FOLDER_KINDS.includes(action.kind) })
   told(action)
 }
@@ -697,7 +698,7 @@ async function replay(account: Account, action: Action) {
 }
 
 /** The cached UIDVALIDITY of a folder, which UIDs read from it now are valid for; null for a never-synced folder. */
-const validity = (accountId: string, path: string) => cache.folder(accountId, path)?.uidvalidity ?? null
+const validity = (accountId: string, path: string) => cached.folder(accountId, path)?.uidvalidity ?? null
 
 /** The folder whose UIDVALIDITY (`uidvalidity`) applies to an action's UIDs; undefined for actions that don't name UIDs. */
 const uidFolder = (action: Action) =>
@@ -787,7 +788,7 @@ function settle(accountId: string, folder: string, stand: number, uid: number | 
 
 const counted = (n: number) => tn(n, 'a conversation', '{n} conversations')
 const subjectsOf = (account: Account, path: string, uids: number[]): string[] =>
-  cache.described(account.id, path, uids).map((m: { subject: string }) => m.subject)
+  cached.described(account.id, path, uids).map((m: { subject: string }) => m.subject)
 
 /** A short description of an action for the UI list and notices, in Dispatch's language. */
 function describe(action: Action): string {

@@ -9,6 +9,7 @@ import { saveAccount } from '../accounts/accounts.ts'
 import * as identities from '../accounts/identities.ts'
 import * as calendar from '../calendar/reading.ts'
 import * as cache from '../mail/cache.ts'
+import * as cached from '../mail/cacheReading.ts'
 import { mark } from './no-answer.ts'
 import * as groups from './groups.ts'
 import { contactsOf, personOf, suggestionsOf } from './person.ts'
@@ -179,7 +180,7 @@ describe('a person, as the panel shows them', () => {
     expect(await waiting()).toEqual(['Lunch?', true])
     mark(work.id, '<p50@example.com>', true)
     expect(await waiting()).toEqual([null, false])
-    expect(cache.inInbox(work.id, '<p50@example.com>')).toBeTruthy()
+    expect(cached.inInbox(work.id, '<p50@example.com>')).toBeTruthy()
     mark(work.id, '<p50@example.com>', false)
     expect(await waiting()).toEqual(['Lunch?', true])
   })

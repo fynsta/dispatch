@@ -2,7 +2,7 @@ import { getAccount, listAccounts } from '../accounts/accounts.ts'
 import * as addressBooks from './addressbooks.ts'
 import { onForget, onSignedInAgain } from '../forget.ts'
 import { isAddress } from '../text/addresses.ts'
-import * as cache from '../mail/cache.ts'
+import * as cached from '../mail/cacheReading.ts'
 import { GROUP_MEMBERS_SCOPES, PEOPLE_SCOPE } from '../accounts/graph.ts'
 import { identities } from '../accounts/identities.ts'
 import * as log from '../log.ts'
@@ -183,23 +183,20 @@ async function findGroupAddresses(failed: () => unknown) {
   return found.filter((g, i) => g.address && found.findIndex((o) => o.address === g.address) === i)
 }
 
-// Folders ignored when learning groups from mail.
-const LEFT_OUT: (string | null)[] = ['spam', 'trash', 'drafts']
-
 /** Group addresses learnt from the cached mail of every account (see `learntGroups`). */
 async function fromMail() {
   const accounts = listAccounts()
   const own = new Set((await Promise.all(accounts.map((a) => identities(a)))).flat().map((i) => i.email.toLowerCase()))
-  const messages = accounts.flatMap((account) => cache.correspondence(account.id, (cache.folderList(account.id) ?? []).filter((f) => LEFT_OUT.includes(f.role)).map((f) => f.path)))
+  const messages = accounts.flatMap((account) => cached.correspondence(account.id))
   return learntGroups(messages, own)
 }
 
 /**
  * Group addresses inferred from mail alone: an address in To or Cc, on mail where none of the user's own addresses
  * appears, sent by at least two different people (as with a team's Google Group). A sender's own address (newsletters)
- * and Bcc mail from a single sender don't count. `messages` come from cache.correspondence, `own` is the user's addresses.
+ * and Bcc mail from a single sender don't count. `messages` come from cached.correspondence, `own` is the user's addresses.
  */
-export function learntGroups(messages: ReturnType<typeof cache.correspondence>, own: Set<string>): FoundGroup[] {
+export function learntGroups(messages: ReturnType<typeof cached.correspondence>, own: Set<string>): FoundGroup[] {
   const seen = new Map<string, { senders: Set<string>; names: Map<string, number> }>() // address → its senders and the display names used for it
   for (const m of messages) {
     const from = m.from?.address?.toLowerCase()

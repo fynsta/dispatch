@@ -11,6 +11,7 @@ import { saveAccount } from '../accounts/accounts.ts'
 import { setSecret } from '../secrets.ts'
 import { updateSettings } from '../settings.ts'
 import * as cache from './cache.ts'
+import * as cached from './cacheReading.ts'
 import * as outbox from './outbox.ts'
 import * as sync from './sync.ts'
 import * as cachePages from './cachePages.ts'
@@ -78,8 +79,8 @@ describe('flags on a host without CONDSTORE', () => {
 
   it('remembers when they were all checked, across restarts', async () => {
     await sync.soon(account, 'INBOX')
-    expect(Date.parse(cache.folder(account.id, 'INBOX').flagsChecked)).toBeGreaterThan(Date.now() - 60_000)
-    expect(cache.folder(account.id, 'INBOX').uidnext).toBe(2006)
+    expect(Date.parse(cached.folder(account.id, 'INBOX').flagsChecked)).toBeGreaterThan(Date.now() - 60_000)
+    expect(cached.folder(account.id, 'INBOX').uidnext).toBe(2006)
   })
 })
 
@@ -312,7 +313,7 @@ describe('a message the server fails on', () => {
     // Finding it among 200 takes more hang-ups than one sync allows: the next goes on from there.
     for (let i = 0; i < 4; i++) await sync.soon(account, 'INBOX')
     expect(cache.count(account.id, 'INBOX')).toBe(300)
-    expect(cache.folder(account.id, 'INBOX').complete).toBe(true)
+    expect(cached.folder(account.id, 'INBOX').complete).toBe(true)
     // Without the start of its text, it has its headers all the same.
     expect(cache.kept(account.id, 'INBOX', 251).subject).toBe('Message 251')
     expect(cache.wantingBodies(account.id, 'INBOX', sync.keptSince(), 500)).toEqual([])
@@ -365,10 +366,10 @@ describe('a message the server fails on', () => {
     const first = cache.count(account.id, 'INBOX')
     expect(first).toBeGreaterThan(0)
     expect(first).toBeLessThan(398)
-    expect(cache.folder(account.id, 'INBOX').complete).toBeFalsy()
-    for (let i = 0; i < 5 && !cache.folder(account.id, 'INBOX').complete; i++) await sync.soon(account, 'INBOX')
+    expect(cached.folder(account.id, 'INBOX').complete).toBeFalsy()
+    for (let i = 0; i < 5 && !cached.folder(account.id, 'INBOX').complete; i++) await sync.soon(account, 'INBOX')
     expect(cache.count(account.id, 'INBOX')).toBe(398)
-    expect(cache.folder(account.id, 'INBOX').complete).toBe(true)
+    expect(cached.folder(account.id, 'INBOX').complete).toBe(true)
   })
 
   it('keeps the images of the rest when the server hangs up on one message’s', async () => {
@@ -384,7 +385,7 @@ describe('a message the server fails on', () => {
     })
     await sync.soon(account, 'INBOX')
     expect(cache.wantingImages(account.id, 'INBOX', sync.keptSince(), 50)).toEqual([])
-    expect(cache.folder(account.id, 'INBOX').complete).toBe(true)
+    expect(cached.folder(account.id, 'INBOX').complete).toBe(true)
   })
 
   it('lets go of its connection once nothing waits to sync, and connects again for the next', async () => {
@@ -510,7 +511,7 @@ describe('what the user does while a folder syncs', () => {
   }
   let gates
   const uids = (path) => cache.uids(account.id, path).toSorted()
-  const message = (path, uid) => ({ uid, messageId: cache.described(account.id, path, [uid])[0].messageId })
+  const message = (path, uid) => ({ uid, messageId: cached.described(account.id, path, [uid])[0].messageId })
 
   beforeEach(async () => {
     gates = []

@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { addWoken } from './woken.ts'
 import { saveAccount } from '../accounts/accounts.ts'
 import * as cache from './cache.ts'
+import * as cached from './cacheReading.ts'
 import { database } from './cacheDb.ts'
 import { keepSavedNames } from '../contacts/saved-names.ts'
 import * as cachePages from './cachePages.ts'
@@ -33,7 +34,7 @@ describe('the copy of mail', () => {
     cache.close()
     cache.put('a', 'INBOX', [record()])
     expect(cachePages.page('a', 'INBOX', 0, 50)).toEqual([])
-    expect(cache.folder('a', 'INBOX')).toBeNull()
+    expect(cached.folder('a', 'INBOX')).toBeNull()
   })
 
   it('is the user’s file alone', () => {
@@ -123,10 +124,10 @@ describe('the copy of mail', () => {
 
   it('says whether a message is read, as another app may have marked it, or that it is not there', () => {
     cache.put('a', 'INBOX', [record({ uid: 1, seen: false })])
-    expect(cache.seen('a', 'INBOX', 1)).toBe(false)
+    expect(cached.seen('a', 'INBOX', 1)).toBe(false)
     cache.putFlags('a', 'INBOX', new Map([[1, new Set(['\\Seen'])]]))
-    expect(cache.seen('a', 'INBOX', 1)).toBe(true)
-    expect(cache.seen('a', 'INBOX', 2)).toBeNull()
+    expect(cached.seen('a', 'INBOX', 1)).toBe(true)
+    expect(cached.seen('a', 'INBOX', 2)).toBeNull()
   })
 
   it('keeps whether the user has answered or forwarded a message, from its flags', () => {
@@ -166,23 +167,23 @@ describe('the copy of mail', () => {
     expect(cache.uids('a', 'INBOX')).toEqual([2])
     cache.dropFolder('a', 'INBOX')
     expect(cache.uids('a', 'INBOX')).toEqual([])
-    expect(cache.folder('a', 'INBOX')).toBeNull()
+    expect(cached.folder('a', 'INBOX')).toBeNull()
     cache.forget('a')
     expect(cache.uids('a', 'Archive')).toEqual([])
-    expect(cache.folderList('a')).toBeNull()
+    expect(cached.folderList('a')).toBeNull()
     expect(cache.uids('b', 'INBOX')).toEqual([4])
     expect(search('hello')).toEqual([])
   })
 
   it('remembers how far each folder synced', () => {
     cache.saveFolder('a', 'INBOX', { uidvalidity: '7', modseq: '120' })
-    expect(cache.folder('a', 'INBOX')).toMatchObject({ uidvalidity: '7', modseq: '120', complete: false })
+    expect(cached.folder('a', 'INBOX')).toMatchObject({ uidvalidity: '7', modseq: '120', complete: false })
     cache.saveFolder('a', 'INBOX', { uidvalidity: '7', modseq: '130', complete: true })
-    expect(cache.folder('a', 'INBOX')).toMatchObject({ modseq: '130', complete: true })
+    expect(cached.folder('a', 'INBOX')).toMatchObject({ modseq: '130', complete: true })
     // What QRESYNC and the daily flags go by stays until a sync says otherwise.
     cache.saveFolder('a', 'INBOX', { uidvalidity: '7', modseq: '140', complete: true, uidnext: 31, flagsChecked: '2026-10-21T00:00:00.000Z' })
     cache.saveFolder('a', 'INBOX', { uidvalidity: '7', modseq: '150', complete: true })
-    expect(cache.folder('a', 'INBOX')).toMatchObject({ modseq: '150', uidnext: 31, flagsChecked: '2026-10-21T00:00:00.000Z' })
+    expect(cached.folder('a', 'INBOX')).toMatchObject({ modseq: '150', uidnext: 31, flagsChecked: '2026-10-21T00:00:00.000Z' })
   })
 
   it('counts the unread messages of a folder', () => {
@@ -291,14 +292,14 @@ describe('the copy of mail', () => {
 
   it('keeps nobody for an entry of a header with neither a name nor an address', () => {
     cache.put('a', 'INBOX', [record({ to: [{}, { name: 'Ida Roth', address: 'ida@example.org' }], cc: [{}, { name: 'Tom Berger', address: 'tom@example.org' }] })])
-    expect(cache.correspondence('a', []).flatMap((m) => m.to)).toEqual([{ name: 'Ida Roth', address: 'ida@example.org' }, { name: 'Tom Berger', address: 'tom@example.org' }])
+    expect(cached.correspondence('a', []).flatMap((m) => m.to)).toEqual([{ name: 'Ida Roth', address: 'ida@example.org' }, { name: 'Tom Berger', address: 'tom@example.org' }])
   })
 
   it('says whom the messages of folders went to, To and Cc', () => {
     cache.put('a', 'Sent', [record({ to: [{ name: 'Ben', address: 'Ben@Example.org' }], cc: [{ address: 'carla@example.net' }] })])
     cache.put('a', 'INBOX', [record({ to: [{ address: 'dora@example.com' }] })])
     cache.put('b', 'Sent', [record({ to: [{ address: 'emil@example.com' }] })])
-    expect([...cache.recipients([{ account: 'a', path: 'Sent' }, { account: 'b', path: 'Sent' }])].sort()).toEqual(['ben@example.org', 'carla@example.net', 'emil@example.com'])
+    expect([...cached.recipients([{ account: 'a', path: 'Sent' }, { account: 'b', path: 'Sent' }])].sort()).toEqual(['ben@example.org', 'carla@example.net', 'emil@example.com'])
   })
 
   it('starts again when the copy was made by another version, older or newer, and lets go of the messages it kept as they came', () => {
@@ -474,8 +475,8 @@ describe('folders renamed', () => {
     expect(cachePages.page('a', 'Clients', 0, 50)).toEqual([])
     expect(subjects(cachePages.page('a', 'Clientele', 0, 50))).toEqual(['Three'])
     expect(subjects(cachePages.page('b', 'Clients', 0, 50))).toEqual(['Other account'])
-    expect(cache.folder('a', 'Customers/Acme')).toMatchObject({ uidvalidity: '7', complete: true })
-    expect(cache.folder('a', 'Clients/Acme')).toBeNull()
+    expect(cached.folder('a', 'Customers/Acme')).toMatchObject({ uidvalidity: '7', complete: true })
+    expect(cached.folder('a', 'Clients/Acme')).toBeNull()
     expect(search('Two', [{ path: 'Customers/Acme' }])).toEqual(['Two'])
   })
 })
@@ -483,12 +484,12 @@ describe('folders renamed', () => {
 describe('a mailing list’s mail in the copy', () => {
   it('is all of it once the folder is complete and each message’s list is known', () => {
     cache.put('a', 'INBOX', [record({ subject: 'Digest', list: 'news.example.com' }), record({ subject: 'Anna' }), record({ subject: 'Other list', list: 'other.example.com' })])
-    expect(cache.inList('a', 'INBOX', 'news.example.com')).toMatchObject({ messages: [{ subject: 'Digest' }], whole: false })
+    expect(cached.inList('a', 'INBOX', 'news.example.com')).toMatchObject({ messages: [{ subject: 'Digest' }], whole: false })
     cache.saveFolder('a', 'INBOX', { uidvalidity: '7', complete: true })
-    expect(cache.inList('a', 'INBOX', 'news.example.com').whole).toBe(true)
+    expect(cached.inList('a', 'INBOX', 'news.example.com').whole).toBe(true)
     // Mail kept before its list was has none to tell.
     database().prepare("UPDATE messages SET list = NULL WHERE subject = 'Anna'").run()
-    expect(cache.inList('a', 'INBOX', 'news.example.com').whole).toBe(false)
+    expect(cached.inList('a', 'INBOX', 'news.example.com').whole).toBe(false)
   })
 })
 
@@ -854,15 +855,15 @@ describe('where a message is', () => {
   })
 
   it('is its inbox while it is there, else All Mail, else a folder of the user’s before the trash', () => {
-    expect(cache.whereIs('a', '<in@x>')).toEqual({ folder: 'INBOX', inbox: true, date: '2026-10-05T10:00:00.000Z' })
-    expect(cache.whereIs('a', '<out@x>')).toEqual({ folder: '[Gmail]/All Mail', inbox: false, date: '2026-09-01T08:00:00.000Z' })
-    expect(cache.whereIs('a', '<work@x>')?.folder).toBe('Work')
-    expect(cache.whereIs('a', '<gone@x>')?.folder).toBe('[Gmail]/Trash')
+    expect(cached.whereIs('a', '<in@x>')).toEqual({ folder: 'INBOX', inbox: true, date: '2026-10-05T10:00:00.000Z' })
+    expect(cached.whereIs('a', '<out@x>')).toEqual({ folder: '[Gmail]/All Mail', inbox: false, date: '2026-09-01T08:00:00.000Z' })
+    expect(cached.whereIs('a', '<work@x>')?.folder).toBe('Work')
+    expect(cached.whereIs('a', '<gone@x>')?.folder).toBe('[Gmail]/Trash')
   })
 
   it('is nowhere for what the copy hasn’t', () => {
-    expect(cache.whereIs('a', '<never@x>')).toBeNull()
-    expect(cache.whereIs('b', '<in@x>')).toBeNull()
+    expect(cached.whereIs('a', '<never@x>')).toBeNull()
+    expect(cached.whereIs('b', '<in@x>')).toBeNull()
   })
 })
 
@@ -935,7 +936,7 @@ describe('mail for Spotlight', () => {
     const kept = saveAccount({ kind: 'password', name: 'Me', email: 'me@example.com', username: '', imap: {}, smtp: {} })
     cache.put(kept.id, 'INBOX', [record({ uid: 1, subject: 'Mine' })])
     cache.put('removed', 'INBOX', [record({ uid: 1, subject: 'Left behind' })])
-    expect(cache.forSpotlight('2026-01-01T00:00:00.000Z', [], 50).map((m) => m.subject)).toEqual(['Mine'])
+    expect(cached.forSpotlight('2026-01-01T00:00:00.000Z', [], 50).map((m) => m.subject)).toEqual(['Mine'])
   })
 })
 
@@ -990,7 +991,7 @@ describe('correspondence', () => {
     cache.put('a', 'Sent', [
       record({ uid: 1, from: { name: 'Me', address: 'me@example.com' }, to: [{ name: 'Müller, Hans', address: 'Hans@Example.com' }, { name: 'Anna', address: 'anna@example.com' }], cc: [{ name: '', address: 'bo@example.com' }] }),
     ])
-    const [message] = cache.correspondence('a')
+    const [message] = cached.correspondence('a')
     expect(message.to).toEqual([
       { name: 'Müller, Hans', address: 'hans@example.com' },
       { name: 'Anna', address: 'anna@example.com' },

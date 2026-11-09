@@ -2,7 +2,7 @@ import { onForget, onSignedInAgain } from '../forget.ts'
 import { settings, updateSettings } from '../settings.ts'
 import { gmail } from './apis.ts'
 import { isAddress } from '../text/addresses.ts'
-import * as cache from '../mail/cache.ts'
+import * as cached from '../mail/cacheReading.ts'
 import { htmlToMarkdown } from '../text/html.ts'
 import * as log from '../log.ts'
 import { t } from '../text/words.ts'
@@ -29,7 +29,7 @@ const typedIn = (accountId: string): { name?: string; email: string }[] => setti
  * allows it. A colleague merely sharing a folder doesn't make their address the user's.
  */
 const sharedBy = (account: Pick<Account, 'id'>) =>
-  [...new Set((cache.folderList(account.id) ?? []).flatMap((folder) => (folder.shared?.inbox && folder.shared.owner && isAddress(folder.shared.owner) ? [folder.shared.owner.trim().toLowerCase()] : [])))]
+  [...new Set((cached.folderList(account.id) ?? []).flatMap((folder) => (folder.shared?.inbox && folder.shared.owner && isAddress(folder.shared.owner) ? [folder.shared.owner.trim().toLowerCase()] : [])))]
 
 /** Every identity of the account, its own first, each address once; with `retry`, a failed read of Gmail's list is retried. */
 export async function identities(account: Account, { retry = false } = {}): Promise<Identity[]> {

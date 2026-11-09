@@ -5,7 +5,7 @@ import * as identities from '../accounts/identities.ts'
 import * as calendars from '../calendar/calendars.ts'
 import * as links from '../calendar/links.ts'
 import * as reading from '../calendar/reading.ts'
-import * as cache from '../mail/cache.ts'
+import * as cached from '../mail/cacheReading.ts'
 import * as finding from '../mail/finding.ts'
 import * as sources from '../mail/sources.ts'
 import { bookingOf } from './booked.ts'
@@ -16,7 +16,7 @@ vi.mock('../accounts/identities.ts', { spy: true })
 vi.mock('../calendar/calendars.ts', { spy: true })
 vi.mock('../calendar/links.ts', { spy: true })
 vi.mock('../calendar/reading.ts', { spy: true })
-vi.mock('../mail/cache.ts', { spy: true })
+vi.mock('../mail/cacheReading.ts', { spy: true })
 vi.mock('../mail/finding.ts', { spy: true })
 vi.mock('../mail/sources.ts', { spy: true })
 vi.mock('./flightChanges.ts', { spy: true })
@@ -35,7 +35,7 @@ beforeEach(() => {
   // No inbox is whole in the copy here, so each search goes to the server.
   standIn(finding, { searchPage: async (account, path, query) => (state.searched.push([account.id, query]), { messages: state.found[account.id] ?? [], next: null, left: 0 }) })
   standIn(links, { linkOf: (uid) => state.links[uid] ?? null })
-  standIn(cache, { withMessageId: (accountId, id) => state.kept[`${accountId} ${id}`] ?? null, folder: () => null })
+  standIn(cached, { withMessageId: (accountId, id) => state.kept[`${accountId} ${id}`] ?? null, folder: () => null })
   standIn(sources, { sourceOf: () => ({ message: async (folder, uid) => state.booked[uid] ?? {} }) })
   standIn(flightChanges, { historyOf: (accountId, id) => state.histories[`${accountId} ${id}`] ?? null })
 })

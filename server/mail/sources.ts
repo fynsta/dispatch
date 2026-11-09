@@ -1,5 +1,5 @@
 import { getAccount, listAccounts } from '../accounts/accounts.ts'
-import * as cache from './cache.ts'
+import * as cached from './cacheReading.ts'
 import * as calendars from '../calendar/calendars.ts'
 import { keepLinks } from '../calendar/links.ts'
 import { identities } from '../accounts/identities.ts'
@@ -113,9 +113,9 @@ function mailSource(account: MailAccount): Source {
       if (at == null) sync.soon(account, path)
       if (split && !split.homes.length) return { messages: [], next: null }
       // The cache this cursor belonged to is gone (e.g. the folder was recreated and is syncing again): the list ends here.
-      if (String(at ?? '').startsWith('cache:') && !cache.folder(account.id, path)?.complete)
+      if (String(at ?? '').startsWith('cache:') && !cached.folder(account.id, path)?.complete)
         return { messages: [], next: null, left: 0 }
-      if (cache.folder(account.id, path)?.complete && (at == null || String(at).startsWith('cache:')))
+      if (cached.folder(account.id, path)?.complete && (at == null || String(at).startsWith('cache:')))
         return kept(account, path, at, await onServer(account, split), oldest, size)
       // Listed by the server (e.g. while the cache is first built): queued outbox actions run first, or the user's latest
       // change would appear undone. Offline, the server's list fails as it normally would.
@@ -146,14 +146,14 @@ function mailSource(account: MailAccount): Source {
       return messageOf(parsed, found)
     },
     async conversation(path: string, { threadId, ids }: ConversationOf) {
-      const folders = cache.isOpen() ? await finding.conversationFolders(account, path) : []
-      if (folders.length && folders.every((p) => cache.folder(account.id, p)?.complete))
+      const folders = cached.isOpen() ? await finding.conversationFolders(account, path) : []
+      if (folders.length && folders.every((p) => cached.folder(account.id, p)?.complete))
         return cachePages.conversation(account.id, folders, { threadId, ids })
       return finding.conversation(account, path, { threadId, ids })
     },
     // The conversation's messages that are in `path` itself, from the cache where it holds the whole folder.
     async inFolder(path: string, { threadId, ids }: ConversationOf) {
-      if (cache.isOpen() && cache.folder(account.id, path)?.complete)
+      if (cached.isOpen() && cached.folder(account.id, path)?.complete)
         return cachePages.conversation(account.id, [path], { threadId, ids })
       return finding.inConversation(account, path, { threadId, ids })
     },
@@ -212,17 +212,17 @@ async function find(account: MailAccount, path: string, q: string, deep?: boolea
     ? (await identities(account)).map((i) => i.email)
     : []
   // As for a folder's list: a cursor from a cache that is gone ends the search.
-  if (String(at ?? '').startsWith('cache:') && !cache.folder(account.id, 'INBOX')?.complete)
+  if (String(at ?? '').startsWith('cache:') && !cached.folder(account.id, 'INBOX')?.complete)
     return { messages: [], next: null, left: 0 }
   const server = () => finding.searchPage(account, path, q, at, own, most)
   if (
-    !cache.folder(account.id, 'INBOX')?.complete ||
+    !cached.folder(account.id, 'INBOX')?.complete ||
     serversOnly(q, providerOf(account)) ||
     (!deep && String(at ?? '').startsWith('imap:'))
   )
     return server()
   const places = await finding.searchFolders(account, path, q, { wide: true })
-  const known = places.filter((p) => cache.folder(account.id, p.path))
+  const known = places.filter((p) => cached.folder(account.id, p.path))
   // A folder the cache doesn't hold (e.g. a Gmail label) is searched entirely on the server.
   const everywhere = known.length < places.length
   if (deep) return finding.searchPage(account, path, everywhere ? q : `${q} before:${sync.textSince()}`, at, own, most)

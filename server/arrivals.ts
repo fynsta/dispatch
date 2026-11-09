@@ -2,7 +2,7 @@ import { listAccounts, type Account } from './accounts/accounts.ts'
 import { onForget, onSignedInAgain } from './forget.ts'
 import { settings } from './settings.ts'
 import * as identities from './accounts/identities.ts'
-import * as cache from './mail/cache.ts'
+import * as cached from './mail/cacheReading.ts'
 import { linked } from './link.ts'
 import * as log from './log.ts'
 import { intoInbox, moveMail, onMoved } from './mail/moving.ts'
@@ -71,7 +71,7 @@ export function startArrivals({
   // copy shows as read, or no longer holds after two minutes (read or moved by another app).
   function withdrawRead(items: Named[] = []) {
     if (!onRead) return
-    const done = (notification: { accountId: string; uid: number; at: number }) => cache.isOpen() && (cache.seen(notification.accountId, 'INBOX', notification.uid) ?? Date.now() - notification.at > 120_000)
+    const done = (notification: { accountId: string; uid: number; at: number }) => cached.isOpen() && (cached.seen(notification.accountId, 'INBOX', notification.uid) ?? Date.now() - notification.at > 120_000)
     for (const notification of notifiedMail.withdraw({ items, done })) onRead(notification.accountId, notification.uid)
   }
   withdraw = withdrawRead

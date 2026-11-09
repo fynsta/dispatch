@@ -1,4 +1,5 @@
 import * as cache from './cache.ts'
+import * as cached from './cacheReading.ts'
 import * as log from '../log.ts'
 import { anyOf } from '../query.ts'
 import { t } from '../text/words.ts'
@@ -326,7 +327,7 @@ export async function uidOf(client: ImapFlow, messageId: string | null | undefin
 
 export async function unread(account: MailAccount) {
   // Once the inbox is fully cached (it syncs whenever the server reports a change), the cache supplies the count, also offline.
-  if (cache.folder(account.id, 'INBOX')?.complete) return cachePages.unseen(account.id, 'INBOX')
+  if (cached.folder(account.id, 'INBOX')?.complete) return cachePages.unseen(account.id, 'INBOX')
   const client = await imap(account)
   // With the inbox open, the server answers STATUS from what this connection has seen, and the connection only hears of
   // new mail at its next command or once it idles again, 15 seconds after its last one. NOOP is that command.

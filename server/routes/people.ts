@@ -1,5 +1,5 @@
 import { getAccount, listAccounts, saveAccount } from '../accounts/accounts.ts'
-import * as cache from '../mail/cache.ts'
+import * as cached from '../mail/cacheReading.ts'
 import * as addressBooks from '../contacts/addressbooks.ts'
 import { block, unblock } from '../mail/block.ts'
 import { contactsOf, personOf, suggestionsOf } from '../contacts/person.ts'
@@ -24,7 +24,7 @@ export function peopleRoutes(app: App, { broadcast }: Context) {
   app.get('/api/contacts', async (req, res) => {
     const accounts = listAccounts()
     const own = new Set(accounts.map((account) => account.email))
-    const copied = accounts.filter((account) => cache.folder(account.id, 'INBOX')?.complete)
+    const copied = accounts.filter((account) => cached.folder(account.id, 'INBOX')?.complete)
     const people = new Map()
     const fetched = await perAccount('contacts', accounts.filter((account) => !copied.includes(account)), async (account) => ({ people: await correspondents.contacts(account) }))
     for (const result of [...(copied.length ? [{ people: await suggestionsOf(copied) }] : []), ...fetched]) {

@@ -1,7 +1,7 @@
 import { getAccount, listAccounts } from '../accounts/accounts.ts'
 import { saveReceipt } from '../mail/receipts.ts'
 import { settings } from '../settings.ts'
-import * as cache from '../mail/cache.ts'
+import * as cached from '../mail/cacheReading.ts'
 import * as identities from '../accounts/identities.ts'
 import * as log from '../log.ts'
 import * as mailbox from '../mail/mailbox.ts'
@@ -205,7 +205,7 @@ export function mailRoutes(app: App, { broadcast, withSplitMail, withTaskMail, w
   // The folder a message's link opens in: in `account` if given, else the first account that has it.
   app.get('/api/where', (req, res) => {
     const { messageId, account } = req.query
-    const found = (account ? [account] : cache.accountsWith(messageId)).map((accountId) => ({ accountId, at: cache.whereIs(accountId, messageId) })).find((w) => w.at)
+    const found = (account ? [account] : cached.accountsWith(messageId)).map((accountId) => ({ accountId, at: cached.whereIs(accountId, messageId) })).find((w) => w.at)
     res.json(found?.at ? { accountId: found.accountId, ...found.at } : null)
   })
 
@@ -245,12 +245,12 @@ export function mailRoutes(app: App, { broadcast, withSplitMail, withTaskMail, w
     const sizes: Record<string, number> = {}
     const where: Map<string, string[]> = new Map()
     for (const { key, accountId, folder, threadId, ids } of req.body.conversations ?? []) {
-      if (accountId === FEEDS || !cache.isOpen() || !listAccounts().some((candidate) => candidate.id === accountId)) continue
+      if (accountId === FEEDS || !cached.isOpen() || !listAccounts().some((candidate) => candidate.id === accountId)) continue
       const account = getAccount(accountId)
       const at = `${accountId}\n${folder}`
       if (!where.has(at)) where.set(at, await finding.conversationFolders(account, folder).catch(() => []))
       const folders = where.get(at) ?? []
-      if (!folders.length || !folders.every((p) => cache.folder(accountId, p)?.complete)) continue
+      if (!folders.length || !folders.every((p) => cached.folder(accountId, p)?.complete)) continue
       sizes[key] = cachePages.conversation(accountId, folders, { threadId, ids: ids ?? [] }).filter((m) => !m.draft).length
     }
     res.json({ sizes })
@@ -284,7 +284,7 @@ export function mailRoutes(app: App, { broadcast, withSplitMail, withTaskMail, w
     const change = { add: req.body.add ?? [], remove: req.body.remove ?? [] }
     await outbox.label(account, conversations, change, (req.body.conversations ?? []).map((conversation) => conversation.subject ?? ''))
     // The added labels' folders now contain the conversations; their copies pick that up by syncing.
-    for (const path of change.add) if (cache.folder(account.id, path)) sync.soon(account, path)
+    for (const path of change.add) if (cached.folder(account.id, path)) sync.soon(account, path)
     res.json({})
   })
 

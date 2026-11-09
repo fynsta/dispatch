@@ -1,7 +1,7 @@
 import { getAccount, listAccounts, saveAccount } from '../accounts/accounts.ts'
 import { showTasks } from '../accounts/allowed.ts'
 import { tasksOn, updateSettings } from '../settings.ts'
-import * as cache from '../mail/cache.ts'
+import * as cached from '../mail/cacheReading.ts'
 import * as log from '../log.ts'
 import * as tasks from '../tasks/tasks.ts'
 import * as appleReminders from '../tasks/reminders.ts'
@@ -22,7 +22,7 @@ export function tasksRoutes(app: App, { broadcast, openExternal }: Context) {
     const task = given as Task
     if (!task?.mail || (task.mail.subject && task.mail.address)) return task
     for (const account of listAccounts()) {
-      const found = cache.withMessageId(account.id, task.mail.messageId)
+      const found = cached.withMessageId(account.id, task.mail.messageId)
       if (found) return { ...task, mail: { ...task.mail, accountId: account.id, subject: found.subject, from: found.from?.name || found.from?.address || null, address: found.from?.address ?? null, date: found.date } }
     }
     return task

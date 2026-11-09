@@ -1,5 +1,5 @@
 import { listAccounts } from '../accounts/accounts.ts'
-import * as cache from '../mail/cache.ts'
+import * as cached from '../mail/cacheReading.ts'
 import { groupAddresses, groupMembers, membersAllowed } from './groups.ts'
 import { identities } from '../accounts/identities.ts'
 import { profileOf, savedContacts } from './pictures.ts'
@@ -27,8 +27,6 @@ const FILES = 6
 const EVENTS = 3
 // Group members listed in the panel.
 const MEMBERS = 50
-// Folders ignored: spam, trash and drafts.
-const LEFT_OUT: (string | null)[] = ['spam', 'trash', 'drafts']
 /** Mail totals with one person, for the panel and Contacts. */
 type Tally = {
   address: string
@@ -58,7 +56,7 @@ export async function personOf(address: string) {
   const seen = new Set()
   const messages = accounts
     .flatMap((account) => {
-      const skip = (cache.folderList(account.id) ?? []).filter((f) => LEFT_OUT.includes(f.role)).map((f) => f.path)
+      const skip = cached.leftOut(account.id)
       return [...theirs].flatMap((a) => cachePages.withAddress(account.id, a, skip))
     })
     .filter((m) => !m.draft && !seen.has(`${m.accountId} ${m.messageId ?? m.id}`) && seen.add(`${m.accountId} ${m.messageId ?? m.id}`))
@@ -80,7 +78,7 @@ export async function personOf(address: string) {
     newest.date > (fromYou[0]?.date ?? '') &&
     newest.to.some((p) => own.has(p.address?.toLowerCase())) &&
     !marked()(newest.accountId, newest.messageId)
-      ? cache.inInbox(newest.accountId, newest.messageId)
+      ? cached.inInbox(newest.accountId, newest.messageId)
       : null
 
   // Meeting mail isn't a conversation; the meeting is listed under their meetings.
@@ -152,7 +150,7 @@ export async function personOf(address: string) {
     files,
     group: group || null,
     // True until every account's inbox is fully cached, so the numbers may be incomplete.
-    syncing: accounts.some((a) => !cache.folder(a.id, 'INBOX')?.complete),
+    syncing: accounts.some((a) => !cached.folder(a.id, 'INBOX')?.complete),
   }
 }
 
@@ -173,8 +171,7 @@ export async function contactsOf() {
     return person
   }
   for (const account of accounts) {
-    const skip = (cache.folderList(account.id) ?? []).filter((f) => LEFT_OUT.includes(f.role)).map((f) => f.path)
-    for (const m of cache.correspondence(account.id, skip)) {
+    for (const m of cached.correspondence(account.id)) {
       const sender = m.from?.address?.toLowerCase()
       if (own.has(sender)) {
         for (const [address, name] of new Map(m.to.map((p) => [p.address, p.name]))) {
@@ -238,8 +235,7 @@ export async function suggestionsOf(accounts: Account[]) {
     return person
   }
   for (const account of accounts) {
-    const skip = (cache.folderList(account.id) ?? []).filter((f) => LEFT_OUT.includes(f.role)).map((f) => f.path)
-    for (const m of cache.correspondence(account.id, skip)) {
+    for (const m of cached.correspondence(account.id)) {
       const sender = m.from?.address?.toLowerCase()
       if (own.has(sender)) {
         for (const [address, name] of new Map(m.to.map((p) => [p.address, p.name]))) {

@@ -3,7 +3,7 @@ import * as calendars from '../calendar/calendars.ts'
 import { linkOf } from '../calendar/links.ts'
 import { historyOf } from './flightChanges.ts'
 import { appointmentOf, flightOf, stayOf, tableOf, trainOf } from './inCalendar.ts'
-import * as cache from '../mail/cache.ts'
+import * as cached from '../mail/cacheReading.ts'
 import { firstFound, sourceOf } from '../mail/sources.ts'
 import type { Booked, Flight, Summary } from '../api/mail.js'
 import type { Booking, CalendarEvent } from '../api/calendar.js'
@@ -53,11 +53,11 @@ export async function bookingOf(id: string, writtenTo: (() => Set<string>) | und
       .catch(() => null)) as Booked | null)?.[kind] as Booked[keyof Booked][number][] | undefined)?.find((b) => b.event?.id === event.id)
   const by = bookedBy(event)
   // An event synced from Gmail records the Message-ID of its mail, even if the title has since changed.
-  const linked = event.mail && listAccounts().map((a: Account) => cache.withMessageId(a.id, event.mail)).find(Boolean)
+  const linked = event.mail && listAccounts().map((a: Account) => cached.withMessageId(a.id, event.mail)).find(Boolean)
   if (linked) return bookingIn(linked.accountId, linked, by?.kind, by ? await bookedIn(linked.accountId, linked, by.kind) : undefined)
   // A link recorded earlier (by a message card or the search below), if that mail still exists.
   const known = linkOf(event.uid)
-  const kept = known && cache.withMessageId(known.account, known.messageId)
+  const kept = known && cached.withMessageId(known.account, known.messageId)
   if (kept) {
     const kind = known.kind as keyof Booked
     return bookingIn(known.account, kept, kind, await bookedIn(known.account, kept, kind))

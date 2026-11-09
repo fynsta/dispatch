@@ -3,7 +3,7 @@ import { settings } from './settings.ts'
 import * as identities from './accounts/identities.ts'
 import { perAccount } from './accounts/peraccount.ts'
 import { badgeOf } from './system/notifications.ts'
-import * as cache from './mail/cache.ts'
+import * as cached from './mail/cacheReading.ts'
 import { feedsOn } from './feeds/source.ts'
 import { inboxOf, noisyOf, splitsOf } from './mail/splits.ts'
 import type { Unread } from './api/desktop.js'
@@ -18,7 +18,7 @@ export const quietAccounts = (): Account[] => listAccounts().filter((a: Account)
 /** Unread counts per shared folder from the cache; folders with none are omitted. */
 const sharedUnseen = (account: Account) =>
   Object.fromEntries(
-    (cache.folderList(account.id) ?? [])
+    (cached.folderList(account.id) ?? [])
       .filter((f) => f.shared)
       .map((f) => [f.path, cachePages.unseen(account.id, f.path)] as const)
       .filter(([, n]) => n > 0),
@@ -35,7 +35,7 @@ export async function unreadCounts({ withSplitMail, onBadge, withdrawRead }: { w
   const counts: { accountId: string; unread?: number; loud?: number; splits?: Record<string, number> }[] = await perAccount('unread', listAccounts(), async (account: Account) => {
     const unread = await changes.unread(account)
     // Splits are counted only once the whole inbox is cached ('' is the inbox's own list); the Dock count skips quiet splits.
-    if (!cache.folder(account.id, 'INBOX')?.complete || !splitsOf(searches, account.id).length) return { accountId: account.id, unread, loud: unread }
+    if (!cached.folder(account.id, 'INBOX')?.complete || !splitsOf(searches, account.id).length) return { accountId: account.id, unread, loud: unread }
     const splits = Object.fromEntries(
       [{ id: '' }, ...splitsOf(searches, account.id)].map((s) => [s.id, cachePages.unseen(account.id, 'INBOX', inboxOf(searches, account.id, s.id, identities.addressesOf(account)))]),
     )

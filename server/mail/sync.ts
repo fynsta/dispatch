@@ -1,6 +1,7 @@
 import { listAccounts, type Account } from '../accounts/accounts.ts'
 import { settings } from '../settings.ts'
 import * as cache from './cache.ts'
+import * as cached from './cacheReading.ts'
 import { onForget, onSignedInAgain } from '../forget.ts'
 import { logOut } from './imap.ts'
 import { providerOf } from './providers.ts'
@@ -12,7 +13,7 @@ import { t } from '../text/words.ts'
 import { wokenElsewhere } from './watch.ts'
 import type { FetchMessageObject as Fetched, FetchQueryObject as Query, MailboxObject, SearchObject, StatusObject, ImapFlow } from 'imapflow'
 import { headOf } from '../text/mime.ts'
-import type { FolderState as State } from './cache.ts'
+import type { FolderState as State } from './cacheReading.ts'
 import type { Loop } from '../scheduler.ts'
 import * as cacheGmail from './cacheGmail.ts'
 import * as finding from './finding.ts'
@@ -362,7 +363,7 @@ async function unchanged(account: Account, syncer: Syncer, path: string) {
   const seen = syncer.seen.get(path)
   const listed = syncer.listed.get(path)
   syncer.listed.delete(path)
-  if (!seen || !cache.folder(account.id, path)?.complete) return false
+  if (!seen || !cached.folder(account.id, path)?.complete) return false
   if (!seen.status.modseq && seen.at < Date.now() - FLAGS_EVERY) return false
   if (cache.wantingBodies(account.id, path, keptSince(), 1).length) return false
   if (cache.wantingHtml(account.id, path, keptSince(), 1).length) return false
@@ -370,7 +371,7 @@ async function unchanged(account: Account, syncer: Syncer, path: string) {
   const originals = originalsSince()
   if (originals && cache.sourceBytes() < SOURCES_TOTAL && cache.wantingSources(account.id, path, originals, 1).length) return false
   if (cache.wantingZones(account.id, path, keptSince(), 1).length) return false
-  if (!seen.status.modseq && allFlagsDue(cache.folder(account.id, path))) return false
+  if (!seen.status.modseq && allFlagsDue(cached.folder(account.id, path))) return false
   if (listed) return same(statusOf(listed), seen.status)
   const client = await connection(account, syncer)
   // For the folder this connection has open, STATUS may reflect only what the connection has heard, not the current state.
@@ -384,7 +385,7 @@ async function sync(account: Account, syncer: Syncer, path: string) {
   // A change the server reported is examined whatever STATUS says; changes reported after this sync starts get a sync of their own.
   if (!syncer.heard.delete(path) && (await unchanged(account, syncer, path))) return 0
   const client = await connection(account, syncer)
-  let state = cache.folder(account.id, path)
+  let state = cached.folder(account.id, path)
   const { box, vanished, flagged } = await open(client, path, state)
   alive(account, syncer)
   const live = () => alive(account, syncer)
@@ -408,7 +409,7 @@ async function sync(account: Account, syncer: Syncer, path: string) {
     cache.put(account.id, path, summarised)
     if (path === 'INBOX') wokenElsewhere(account.id, summarised.map((m) => m.messageId))
     // An interrupted first sync resumes from here next time.
-    if (!state) state = (cache.saveFolder(account.id, path, { uidvalidity }), cache.folder(account.id, path))
+    if (!state) state = (cache.saveFolder(account.id, path, { uidvalidity }), cached.folder(account.id, path))
   }
   for (const list of inTurn(syncer, path, wanted)) {
     for (let i = 0; i < list.length; ) await headersOf(account, syncer, path, list.slice(i, (i += i ? BATCH : FIRST)), keep)

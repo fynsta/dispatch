@@ -1,6 +1,6 @@
 import { readData, writeData } from '../files.ts'
 import { onForget } from '../forget.ts'
-import * as cache from '../mail/cache.ts'
+import * as cached from '../mail/cacheReading.ts'
 import { told } from './writing.ts'
 
 /*
@@ -24,7 +24,7 @@ export function marked() {
 export function mark(accountId: string, messageId: string, value: boolean) {
   const marks = noAnswer()
   // Marks of messages that left the inbox are dropped; they no longer wait for an answer anyway.
-  const kept = (marks[accountId] ?? []).filter((id) => id !== messageId && cache.inInbox(accountId, id))
+  const kept = (marks[accountId] ?? []).filter((id) => id !== messageId && cached.inInbox(accountId, id))
   saveNoAnswer({ ...marks, [accountId]: value ? [...kept, messageId] : kept })
   told()
 }

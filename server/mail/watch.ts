@@ -1,4 +1,5 @@
 import * as cache from './cache.ts'
+import * as cached from './cacheReading.ts'
 import * as log from '../log.ts'
 import * as scheduler from '../scheduler.ts'
 import { about, connection, logOut, opened, pack, type MailAccount } from './imap.ts'
@@ -100,7 +101,7 @@ export function watch(account: MailAccount, onNew: (account: MailAccount, arrive
  * server. Only into a cache of the same inbox (UIDVALIDITY); what can't be fetched here is left for the sync.
  */
 async function keepArrived(account: MailAccount, client: ImapFlow, arrived: Listed[]) {
-  if (!arrived.length || cache.folder(account.id, 'INBOX')?.uidvalidity !== String(opened(client).uidValidity)) return
+  if (!arrived.length || cached.folder(account.id, 'INBOX')?.uidvalidity !== String(opened(client).uidValidity)) return
   try {
     cache.put(account.id, 'INBOX', arrived)
     wokenElsewhere(account.id, arrived.map((m) => m.messageId))
@@ -124,10 +125,10 @@ async function keepArrived(account: MailAccount, client: ImapFlow, arrived: List
  * another app woke them, as Outlook does with what was snoozed there.
  */
 export function wokenElsewhere(accountId: string, messageIds: (string | null)[]) {
-  const snoozed = cache.folderList(accountId)?.find((f) => f.role === 'snoozed')?.path
+  const snoozed = cached.folderList(accountId)?.find((f) => f.role === 'snoozed')?.path
   if (!snoozed) return
   const at = new Date().toISOString()
-  const back = messageIds.filter((id): id is string => cache.copiesOf(accountId, id).some((copy) => copy.folder === snoozed))
+  const back = messageIds.filter((id): id is string => cached.copiesOf(accountId, id).some((copy) => copy.folder === snoozed))
   if (back.length) addWoken(...back.map((messageId) => ({ accountId, folder: 'INBOX', messageId, at })))
 }
 

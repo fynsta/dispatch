@@ -6,6 +6,7 @@ import { ImapFlow } from 'imapflow'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { eventually, raw, seeder, serversReady, testAccount } from '../../test/mail-servers.ts'
 import * as cache from './cache.ts'
+import * as cached from './cacheReading.ts'
 import { startServer } from '../index.ts'
 import { headOf } from '../text/mime.ts'
 import * as outbox from './outbox.ts'
@@ -127,7 +128,7 @@ describe('the copy of mail against Dovecot', () => {
     expect(kept('INBOX')).toEqual(['Budget for Q3', 'Lunch?'])
     expect(kept('Sent')).toEqual(['Re: Budget for Q3'])
     expect(kept('Archive')).toEqual(['Budget for 2024'])
-    expect(cache.folder(account.id, 'INBOX')).toMatchObject({ complete: true, uidvalidity: expect.any(String), modseq: expect.any(String) })
+    expect(cached.folder(account.id, 'INBOX')).toMatchObject({ complete: true, uidvalidity: expect.any(String), modseq: expect.any(String) })
     expect(cachePages.search(account.id, [{ path: 'INBOX' }], 'quarterly').map((m) => m.subject)).toEqual(['Budget for Q3'])
     // Mail older than a year keeps its headers only.
     expect(cachePages.search(account.id, [{ path: 'Archive' }], 'ancient')).toEqual([])
@@ -182,7 +183,7 @@ describe('the copy of mail against Dovecot', () => {
     await put('Archive', { subject: 'Old minutes' })
     await put('Archive', { subject: 'Board pack' })
     await sync.soon(account, 'Archive')
-    const state = cache.folder(account.id, 'Archive')
+    const state = cached.folder(account.id, 'Archive')
     const [pack, minutes] = cachePages.page(account.id, 'Archive', 0, 50).filter((m) => m.subject !== 'Budget for 2024')
     const lock = await client.getMailboxLock('Archive')
     try {
@@ -207,7 +208,7 @@ describe('the copy of mail against Dovecot', () => {
       [pack.uid, 'Board pack', true],
       [expect.any(Number), 'Budget for 2024', false],
     ])
-    expect(cache.folder(account.id, 'Archive').uidnext).toBe(added + 1)
+    expect(cached.folder(account.id, 'Archive').uidnext).toBe(added + 1)
     // What went, QRESYNC says too.
     await expunge('Archive', added)
     await expunge('Archive', pack.uid)
@@ -279,14 +280,14 @@ describe('the copy of mail against Dovecot', () => {
     await client.mailboxCreate('Projects')
     await put('Projects', { subject: 'First' })
     await sync.soon(account, 'Projects')
-    const before = cache.folder(account.id, 'Projects').uidvalidity
+    const before = cached.folder(account.id, 'Projects').uidvalidity
     await client.mailboxDelete('Projects')
     // Dovecot's UIDVALIDITY is the second the folder was made in.
     await new Promise((resolve) => setTimeout(resolve, 1100))
     await client.mailboxCreate('Projects')
     await put('Projects', { subject: 'Second' })
     await sync.soon(account, 'Projects')
-    expect(cache.folder(account.id, 'Projects').uidvalidity).not.toBe(before)
+    expect(cached.folder(account.id, 'Projects').uidvalidity).not.toBe(before)
     expect(kept('Projects')).toEqual(['Second'])
   })
 
@@ -386,7 +387,7 @@ describe('the copy of mail against Dovecot', () => {
     expect((await api('folders/delete', { accountId: account.id, path: renamed.path })).deleted).toEqual([inside, renamed.path])
     expect(kept(renamed.path)).toEqual([])
     expect(kept(inside)).toEqual([])
-    expect(cache.folder(account.id, inside)).toBeNull()
+    expect(cached.folder(account.id, inside)).toBeNull()
     expect((await mailFolders.folders(account)).map((f) => f.path)).not.toContain(renamed.path)
   })
 
@@ -446,10 +447,10 @@ describe('the copy of mail against Dovecot', () => {
   it('forgets an account’s mail with the account', async () => {
     const other = testAccount('Other')
     await sync.everything(other)
-    expect(cache.folder(other.id, 'INBOX')).not.toBeNull()
+    expect(cached.folder(other.id, 'INBOX')).not.toBeNull()
     await fetch(`${base}/api/accounts/${other.id}`, { method: 'DELETE', headers: { 'x-dispatch-token': TOKEN } })
     // Once its connections have closed, behind the answer.
-    await vi.waitFor(() => expect(cache.folder(other.id, 'INBOX')).toBeNull())
-    expect(cache.folderList(other.id)).toBeNull()
+    await vi.waitFor(() => expect(cached.folder(other.id, 'INBOX')).toBeNull())
+    expect(cached.folderList(other.id)).toBeNull()
   })
 })

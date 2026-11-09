@@ -3,7 +3,7 @@ import { getAccount, type Account } from '../accounts/accounts.ts'
 import { readData, writeData } from '../files.ts'
 import { onForget } from '../forget.ts'
 import { handOver } from '../link.ts'
-import * as cache from './cache.ts'
+import * as cached from './cacheReading.ts'
 import { intoInbox, moveFrom, onMoved } from './moving.ts'
 import * as outbox from './outbox.ts'
 import type { Conversation, Item } from '../api/mail.js'
@@ -94,7 +94,7 @@ async function muteList(threads: Conversation[], { accountId, id, name }: { acco
   }
   // Also move the rest of the list's inbox mail, asking the server only while the copy can't tell it all; later arrivals are muted anyway.
   const taken = new Set(threads.flatMap((t) => t.items.map((i) => i.messageId)))
-  const kept = cache.inList(account.id, 'INBOX', id)
+  const kept = cached.inList(account.id, 'INBOX', id)
   const rest = kept.whole ? kept.messages : await finding.inList(account, 'INBOX', id).catch(() => kept.messages)
   const more = rest.filter((m) => !taken.has(m.messageId)).map((m) => ({ accountId: account.id, folder: 'INBOX', uid: m.uid, messageId: m.messageId }))
   if (more.length) {

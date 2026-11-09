@@ -2,6 +2,7 @@
 import { encodePath } from 'imapflow/lib/tools.js'
 import { graphFolders } from '../accounts/apis.ts'
 import * as cache from './cache.ts'
+import * as cached from './cacheReading.ts'
 import { cleaned, deletesForGood, EXCHANGE_NAMES, GMAIL_OWN, OUTLOOK_ROLES, refusal, ROLE_NAMES } from './foldernames.ts'
 import * as log from '../log.ts'
 import * as reach from '../net/reach.ts'
@@ -47,7 +48,7 @@ export const noFolder = (account: MailAccount, role: string) => new Error(t('{ac
 export const folderCache: Map<string, AccountFolder[]> = new Map() // account id → folders
 
 // The account's folders as last listed, in this run or the one before, with the changes waiting in the outbox.
-const lastListed = (account: MailAccount): AccountFolder[] | null => folderCache.get(account.id) ?? cache.folderList(account.id)
+const lastListed = (account: MailAccount): AccountFolder[] | null => folderCache.get(account.id) ?? cached.folderList(account.id)
 
 /**
  * Who owns a folder shared by someone else: in the server's namespace of other users' folders (RFC 2342, used by
@@ -109,7 +110,7 @@ export async function folders(account: MailAccount): Promise<AccountFolder[]> {
     listedStatus.set(account.id, { at: Date.now(), byPath: new Map(list.flatMap((f) => (f.status && f.path !== open ? [[f.path, f.status]] : []))) })
   } catch (error) {
     // Without the server: the cached folder list as last fetched.
-    const kept: AccountFolder[] | null = cache.folderList(account.id)
+    const kept: AccountFolder[] | null = cached.folderList(account.id)
     if (!kept) throw error
     folderCache.set(account.id, kept)
     return kept

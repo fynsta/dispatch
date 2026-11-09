@@ -1,5 +1,6 @@
 import { randomInt } from 'node:crypto'
 import * as cache from './cache.ts'
+import * as cached from './cacheReading.ts'
 import type { Account } from '../accounts/accounts.ts'
 import * as cacheGmail from './cacheGmail.ts'
 import * as folders from './folders.ts'
@@ -118,7 +119,7 @@ function foldersOf(state: State, roles: Roles): string[] {
 export function reconcile(account: Account, roles: Roles, state: State) {
   const copies = cacheGmail.gmailCopies(account.id, [state.emailId])
   if (!copies.length) return
-  const wanted = new Set(foldersOf(state, roles).filter((path) => cache.folder(account.id, path)))
+  const wanted = new Set(foldersOf(state, roles).filter((path) => cached.folder(account.id, path)))
   const source = copies[0]
   for (const path of wanted) {
     if (!copies.some((c) => c.folder === path)) cache.copy(account.id, source.folder, path, [{ from: source.uid, to: state.at?.[path] ?? standIn() }], { keep: true })

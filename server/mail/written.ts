@@ -1,12 +1,12 @@
 import { listAccounts } from '../accounts/accounts.ts'
-import * as cache from './cache.ts'
+import * as cached from './cacheReading.ts'
 
 let written: Set<string> | null = null
 
 /** The addresses the user has written to, taken from every account's Sent folders in the copy; worked out again after a sync changes them. */
 export function writtenTo() {
-  if (!cache.isOpen()) return new Set<string>()
-  written ??= cache.recipients(listAccounts().flatMap((account) => (cache.folderList(account.id) ?? []).filter((folder) => folder.role === 'sent').map((folder) => ({ account: account.id, path: folder.path }))))
+  if (!cached.isOpen()) return new Set<string>()
+  written ??= cached.recipients(listAccounts().flatMap((account) => (cached.folderList(account.id) ?? []).filter((folder) => folder.role === 'sent').map((folder) => ({ account: account.id, path: folder.path }))))
   return written
 }
 
