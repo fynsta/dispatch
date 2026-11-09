@@ -38,7 +38,8 @@ function bookedBy(event: CalendarEvent): { kind: keyof Booked; words: string[] }
 /**
  * The mail that booked a calendar event: the message whose bookings of the event's kind (parsed as in the message
  * cards: flights, hotels, trains, reservations) include this event. Resolution order: the mail and booking found earlier
- * (calendar/links.ts), without reading the mail again; the mail a Gmail-synced event links to; otherwise a search for `bookedBy`'s words in mail from about a
+ * (calendar/links.ts), without reading the mail again, unless a Gmail-synced event links to another; the mail a
+ * Gmail-synced event links to; otherwise a search for `bookedBy`'s words in mail from about a
  * year before the event to just after it, in the event's own account first. Returns the mail and the matching booking
  * where the mail has it; for a flight, the mail is the one that booked it first, with the last that changed it
  * (`changed`). Null if no mail has it. `writtenTo` is passed on to sources' `message`.
@@ -51,9 +52,9 @@ export async function bookingOf(id: string, writtenTo: (() => Set<string>) | und
     (((await sourceOf(accountId)
       .message(m.folder, m.uid, { writtenTo })
       .catch(() => null)) as Booked | null)?.[kind] as Booked[keyof Booked][number][] | undefined)?.find((b) => b.event?.id === event.id)
-  // A link recorded earlier (by a message card or the search below), if that mail still exists.
+  // A link recorded earlier (by a message card or the search below), if that mail still exists and is the one Gmail links the event to, if any.
   const known = linkOf(event.uid)
-  const kept = known && cached.withMessageId(known.account, known.messageId)
+  const kept = known && (!event.mail || known.messageId === event.mail) && cached.withMessageId(known.account, known.messageId)
   if (kept) return bookingIn(known.account, kept, known.kind as keyof Booked, known.booked)
   const by = bookedBy(event)
   // An event synced from Gmail records the Message-ID of its mail, even if the title has since changed.

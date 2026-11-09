@@ -120,4 +120,13 @@ describe('the mail that booked an event', () => {
     await bookingOf('qr124')
     expect(state.searched.map(([account]) => account)).toEqual(['work', 'home'])
   })
+
+  it('is the mail Gmail links the event to over another found for it before', async () => {
+    state.event = { ...flight, uid: 'qr124@google.com', mail: '<2@qatar>' }
+    state.links['qr124@google.com'] = { account: 'work', messageId: '<7@elsewhere>', kind: 'flights', booked: { airline: 'QR', number: '124', event: { id: 'qr124' } } }
+    state.kept['work <7@elsewhere>'] = message(7, 'QR 124 deals')
+    state.kept['home <2@qatar>'] = { ...message(2, 'Your trip to Doha'), accountId: 'home' }
+    state.booked[2] = { flights: [{ airline: 'QR', number: '124', event: { id: 'qr124' } }] }
+    expect(await bookingOf('qr124')).toMatchObject({ mail: { messageId: '<2@qatar>', accountId: 'home' } })
+  })
 })
