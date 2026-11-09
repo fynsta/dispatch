@@ -23,4 +23,12 @@ describe('an avatar', () => {
     vi.useRealTimers()
     forgetMissingPictures()
   })
+
+  it('shows a picture it has shown before at once, without fading it in again', () => {
+    const person = { name: 'Clara Diaz', address: 'clara@example.com' }
+    const first = render(<Avatar person={person} />)
+    fireEvent.load(first.container.querySelector('img')!)
+    first.unmount()
+    expect(render(<Avatar person={person} />).container.querySelector('img')).toHaveClass('loaded')
+  })
 })

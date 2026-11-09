@@ -1,4 +1,4 @@
-import { useState, type CSSProperties } from 'react'
+import { useReducer, type CSSProperties } from 'react'
 import { hueFor, initialsOf } from '../../../server/colors.ts'
 import { displayName, pictureUrl } from '../api'
 import { FeedIcon } from './FeedIcon'
@@ -9,6 +9,7 @@ const noPicture = new Map<string, number>()
 const NO_PICTURE_FOR = 10 * 60_000
 /** Retries every missing picture, e.g. after signing in gives the server more to look through. */
 export const forgetMissingPictures = () => noPicture.clear()
+const loadedPictures = new Set<string>()
 
 /** Initials on the person's color, covered by their picture once it has loaded. */
 export function Avatar({ person, small, large }: { person: Person; small?: boolean; large?: boolean }) {
@@ -17,11 +18,11 @@ export function Avatar({ person, small, large }: { person: Person; small?: boole
   const hue = hueFor(person.address ?? name)
   const address = person.address
   const picture = address && Date.now() - (noPicture.get(address) ?? -Infinity) > NO_PICTURE_FOR && pictureUrl(address)
-  const [loaded, setLoaded] = useState<string>()
+  const [, settled] = useReducer((n: number) => n + 1, 0)
   return (
     <span className={`avatar${small ? ' small' : ''}${large ? ' large' : ''}`} style={{ '--hue': hue } as CSSProperties}>
       {initials}
-      {picture && <img src={picture} alt="" className={loaded === picture ? 'loaded' : undefined} onLoad={() => setLoaded(picture)} onError={() => address && noPicture.set(address, Date.now())} />}
+      {picture && <img src={picture} alt="" className={loadedPictures.has(picture) ? 'loaded' : undefined} onLoad={() => (loadedPictures.add(picture), settled())} onError={() => (loadedPictures.delete(picture), noPicture.set(address, Date.now()), settled())} />}
     </span>
   )
 }

@@ -351,7 +351,7 @@ describe('the conversation', () => {
     open([mail({ from: anna, seen: true, date: day(1) })], { conversation: [mail({ from: anna, seen: true, date: day(1) }), mail({ from: { name: 'Nobody' }, seen: true, date: day(2) })] })
     const [known, unknown] = [...document.querySelectorAll('.avatar')]
     fireEvent.error(known.querySelector('img')!)
-    expect(known.querySelector('img')).not.toHaveClass('loaded')
+    expect(known.querySelector('img.loaded')).toBeNull()
     expect(unknown).toHaveTextContent('N')
     expect(unknown.querySelector('img')).toBeNull()
   })
