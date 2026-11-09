@@ -1,6 +1,6 @@
-import { listAccounts, type Account } from '../accounts/accounts.ts'
+import { getAccount, listAccounts, type Account } from '../accounts/accounts.ts'
 import * as calendars from '../calendar/calendars.ts'
-import { linkOf } from '../calendar/links.ts'
+import { linkOf, unlinkedBookings } from '../calendar/links.ts'
 import { historyOf } from './flightChanges.ts'
 import { appointmentOf, flightOf, stayOf, tableOf, trainOf } from './inCalendar.ts'
 import * as cached from '../mail/cacheReading.ts'
@@ -9,8 +9,38 @@ import type { Booked, Flight, Summary } from '../api/mail.js'
 import type { Booking, CalendarEvent } from '../api/calendar.js'
 import type { TaskMail } from '../api/tasks.js'
 import * as reading from '../calendar/reading.ts'
+import { writtenTo } from '../mail/written.ts'
+import { roleOf } from '../mail/folders.ts'
 
 const DAY_MS = 86_400_000
+
+/** Whether `folder` is the account's spam or trash, whose mail is read for bookings only when the user opens it. */
+const inJunk = async (accountId: string, folder: string) => {
+  const account = getAccount(accountId)
+  return !account || ['spam', 'trash'].includes((await roleOf(account, folder).catch(() => null)) ?? '')
+}
+
+/** Reads the messages `uids` in `folder` as the reader does, which keeps the events they book linked to them. */
+export async function readBookings(account: Account, folder: string, uids: number[]) {
+  if (await inJunk(account.id, folder)) return
+  for (const uid of uids) await sourceOf(account.id).message(folder, uid, { writtenTo }).catch(() => null)
+}
+
+// Events whose mail was looked for since Dispatch started.
+const tried = new Set<string>()
+
+/**
+ * Keeps the booking of each event still to come that looks booked, once a run: from the mail it was made from, as
+ * Gmail's are, once the copy has that mail, else from the mail `bookingOf` finds by its title.
+ */
+export async function linkBookedEvents() {
+  for (const id of unlinkedBookings(Date.now())) {
+    const event = !tried.has(id) && reading.event(id)
+    if (!event || (event.mail && !listAccounts().some((a: Account) => cached.withMessageId(a.id, event.mail)))) continue
+    tried.add(id)
+    await bookingOf(id, writtenTo).catch(() => null)
+  }
+}
 
 /** A list summary as a TaskMail link to the message. */
 const mailOf = (m: Summary, accountId: string): TaskMail => ({ messageId: m.messageId as string, accountId, subject: m.subject || null, from: m.from?.name || m.from?.address || null, address: m.from?.address ?? null, date: m.date })
@@ -49,7 +79,7 @@ export async function bookingOf(id: string, writtenTo: (() => Set<string>) | und
   if (!event) return null
   // The booking in the message that matches this event.
   const bookedIn: (accountId: string, m: { folder: string; uid: number }, kind: keyof Booked) => Promise<Booked[keyof Booked][number] | undefined> = async (accountId, m, kind): Promise<Booked[keyof Booked][number] | undefined> =>
-    (((await sourceOf(accountId)
+    (await inJunk(accountId, m.folder)) ? undefined : (((await sourceOf(accountId)
       .message(m.folder, m.uid, { writtenTo })
       .catch(() => null)) as Booked | null)?.[kind] as Booked[keyof Booked][number][] | undefined)?.find((b) => b.event?.id === event.id)
   // A link recorded earlier (by a message card or the search below), if that mail still exists and is the one Gmail links the event to, if any.

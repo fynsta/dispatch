@@ -1,5 +1,5 @@
 import { appointmentOf, flightOf, stayOf, tableOf, trainOf } from '../bookings/inCalendar.ts'
-import { data, fromId, type BookedRow } from './copy.ts'
+import { data, fromId, idOf, UNFOLDED, type BookedRow, type OccurrenceKey } from './copy.ts'
 import type { EventKind, Occurrence } from '../api/calendar.js'
 
 /*
@@ -30,15 +30,28 @@ export function linkOf(uid: string) {
   return row ? { account: row.account, messageId: row.message_id, kind: row.kind, booked: JSON.parse(row.booking) } : null
 }
 
+/** The kind of booking an event's title says it is, as Gmail titles them (a hotel stay only when all-day). */
+const titled = (o: { summary: string; allDay: boolean }): EventKind | null =>
+  flightOf(o.summary) ? 'flights' : o.allDay && stayOf(o.summary) ? 'hotels' : trainOf(o.summary) ? 'trains' : tableOf(o.summary) ? 'restaurants' : appointmentOf(o.summary) ? 'appointments' : null
+
+/**
+ * The IDs of events ending after `since` whose booking isn't kept yet, that link to the mail they were made from
+ * (`URL:mid:`), as Gmail's do, or are titled as a booking is.
+ */
+export function unlinkedBookings(since: number) {
+  const rows = data()
+    .prepare(`SELECT o.calendar, o.href, o.uid, min(o.key) AS key, o.summary, o.all_day, instr(${UNFOLDED}, 'URL:mid:') > 0 AS made FROM occurrences o JOIN resources r USING (calendar, href) WHERE o.end_ms > ? AND o.uid NOT IN (SELECT uid FROM booked) GROUP BY o.calendar, o.href, o.uid`)
+    .all(since) as (OccurrenceKey & { summary: string; all_day: number; made: number })[]
+  return rows.filter((r) => r.made || titled({ summary: r.summary, allDay: Boolean(r.all_day) })).map(idOf)
+}
+
 /**
  * Sets each occurrence's `kind` ('flights', 'hotels', …): the kind of the mail that booked it when known, else guessed
- * from Gmail's title patterns (a hotel stay only when all-day). An all-day stay also gets `stay` with the mail's check-in
- * and check-out times and the hotel named in its title.
+ * from its title (`titled`). An all-day stay also gets `stay` with the mail's check-in and check-out times and the hotel
+ * named in its title.
  */
 export function withBookings(occurrences: Occurrence[]): Occurrence[] {
   const rows = new Map((data().prepare('SELECT uid, kind, booking FROM booked').all() as Pick<BookedRow, 'uid' | 'kind' | 'booking'>[]).map((r) => [r.uid, r]))
-  const titled = (o: Occurrence): EventKind | null =>
-    flightOf(o.summary) ? 'flights' : o.allDay && stayOf(o.summary) ? 'hotels' : trainOf(o.summary) ? 'trains' : tableOf(o.summary) ? 'restaurants' : appointmentOf(o.summary) ? 'appointments' : null
   return occurrences.map((o) => {
     const row = rows.get(o.uid)
     const kind = o.kind ?? (row?.kind as EventKind | undefined) ?? titled(o)

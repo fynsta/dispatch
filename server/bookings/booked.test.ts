@@ -8,8 +8,9 @@ import * as reading from '../calendar/reading.ts'
 import * as cached from '../mail/cacheReading.ts'
 import * as finding from '../mail/finding.ts'
 import * as sources from '../mail/sources.ts'
-import { bookingOf } from './booked.ts'
+import { bookingOf, linkBookedEvents, readBookings } from './booked.ts'
 import * as flightChanges from './flightChanges.ts'
+import * as folders from '../mail/folders.ts'
 
 vi.mock('../accounts/accounts.ts', { spy: true })
 vi.mock('../mail/identities.ts', { spy: true })
@@ -20,6 +21,7 @@ vi.mock('../mail/cacheReading.ts', { spy: true })
 vi.mock('../mail/finding.ts', { spy: true })
 vi.mock('../mail/sources.ts', { spy: true })
 vi.mock('./flightChanges.ts', { spy: true })
+vi.mock('../mail/folders.ts', { spy: true })
 
 const flight = { id: 'qr124', calendar: 'mine', summary: 'Flight to Doha (QR 124)', start: '2026-12-09T13:45:00.000Z', allDay: false }
 const message = (uid, subject) => ({ uid, folder: '[Gmail]/All Mail', messageId: `<${uid}@qatar>`, subject, from: { name: 'Qatar Airways', address: 'booking@qatarairways.com' }, date: '2026-10-02T08:00:00.000Z' })
@@ -27,17 +29,18 @@ const message = (uid, subject) => ({ uid, folder: '[Gmail]/All Mail', messageId:
 // The event asked about, the accounts, what each search finds, what each message books and the copy of mail, as the tests set them.
 let state
 beforeEach(() => {
-  state = { event: flight, accounts: [{ id: 'home', email: 'me@gmail.com' }, { id: 'work', email: 'me@work.com' }], found: {}, booked: {}, searched: [], read: [], kept: {}, links: {}, histories: {} }
+  state = { event: flight, accounts: [{ id: 'home', email: 'me@gmail.com' }, { id: 'work', email: 'me@work.com' }], found: {}, booked: {}, searched: [], read: [], unlinked: [], kept: {}, links: {}, histories: {} }
   standIn(reading, { event: () => state.event })
   standIn(calendars, { accountIdOf: (id) => (id === 'mine' ? 'work' : undefined) })
-  standIn(accounts, { listAccounts: () => state.accounts })
+  standIn(accounts, { listAccounts: () => state.accounts, getAccount: (id) => state.accounts.find((a) => a.id === id) })
   standIn(identities, { addressesOf: (a) => [a.email] })
   // No inbox is whole in the copy here, so each search goes to the server.
   standIn(finding, { searchPage: async (account, path, query) => (state.searched.push([account.id, query]), { messages: state.found[account.id] ?? [], next: null, left: 0 }) })
-  standIn(links, { linkOf: (uid) => state.links[uid] ?? null })
+  standIn(links, { linkOf: (uid) => state.links[uid] ?? null, unlinkedBookings: () => state.unlinked })
   standIn(cached, { withMessageId: (accountId, id) => state.kept[`${accountId} ${id}`] ?? null, folder: () => null })
   standIn(sources, { sourceOf: () => ({ message: async (folder, uid) => (state.read.push(uid), state.booked[uid] ?? {}) }) })
   standIn(flightChanges, { historyOf: (accountId, id) => state.histories[`${accountId} ${id}`] ?? null })
+  standIn(folders, { roleOf: async (account, path) => ({ INBOX: 'inbox', Junk: 'spam', Bin: 'trash' })[path] ?? null })
 })
 
 describe('the mail that booked an event', () => {
@@ -128,5 +131,41 @@ describe('the mail that booked an event', () => {
     state.kept['home <2@qatar>'] = { ...message(2, 'Your trip to Doha'), accountId: 'home' }
     state.booked[2] = { flights: [{ airline: 'QR', number: '124', event: { id: 'qr124' } }] }
     expect(await bookingOf('qr124')).toMatchObject({ mail: { messageId: '<2@qatar>', accountId: 'home' } })
+  })
+})
+
+describe('keeping bookings before an event is opened', () => {
+  it('reads each message as the reader does, which keeps the events it books', async () => {
+    await readBookings(state.accounts[0], 'INBOX', [4, 5])
+    expect(state.read).toEqual([4, 5])
+  })
+
+  it('leaves spam and trash unread', async () => {
+    await readBookings(state.accounts[0], 'Junk', [4])
+    await readBookings(state.accounts[0], 'Bin', [5])
+    state.unlinked = ['qr5']
+    state.found.work = [{ ...message(6, 'QR 124 for less'), folder: 'Junk' }]
+    await linkBookedEvents()
+    expect(state.searched).not.toEqual([])
+    expect(state.read).toEqual([])
+  })
+
+  it('reads the mail each event still to come was made from, once, once the copy has it, without searching', async () => {
+    state.unlinked = ['qr124', 'qr818']
+    state.event = { ...flight, mail: '<2@qatar>' }
+    await linkBookedEvents()
+    expect(state.read).toEqual([])
+    state.kept['home <2@qatar>'] = { ...message(2, 'Your trip to Doha'), accountId: 'home' }
+    await linkBookedEvents()
+    await linkBookedEvents()
+    expect(state.read).toEqual([2, 2])
+    expect(state.searched).toEqual([])
+  })
+
+  it('looks once through mail for each event still to come named as a booking is, without a mail it was made from', async () => {
+    state.unlinked = ['qr7']
+    await linkBookedEvents()
+    await linkBookedEvents()
+    expect(state.searched.map(([account]) => account)).toEqual(['work', 'home'])
   })
 })

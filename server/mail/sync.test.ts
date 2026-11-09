@@ -648,6 +648,16 @@ describe('Gmail, where a message is in All Mail as well as its other folders', (
     expect(cache.keptSource(me.id, '[Gmail]/All Mail', 1)?.toString()).toContain('See you at eight')
   })
 
+  it('tells of each message as it came once it is kept, once for all its folders', async () => {
+    const told = []
+    sync.onOriginals((account, path, uids) => told.push([account.id, path, uids]))
+    const [hi] = gmail.add('INBOX', [{ subject: 'Hi', body: 'See you at eight', date: new Date(Date.now() - DAY) }])
+    gmail.put('[Gmail]/All Mail', hi)
+    await sync.soon(me, 'INBOX')
+    await sync.soon(me, '[Gmail]/All Mail')
+    expect(told).toEqual([[me.id, 'INBOX', [1]]])
+  })
+
   it('and so where only its text is kept, not the message as it came', async () => {
     updateSettings({ keepOriginals: 0 })
     const [hi] = gmail.add('INBOX', [{ subject: 'Hi', body: 'See you at eight', date: new Date(Date.now() - DAY) }])

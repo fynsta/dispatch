@@ -90,6 +90,10 @@ export const timing = { pause: 2000, idle: 60_000 } // milliseconds; tests short
 const syncers: Map<string, Syncer> = new Map() // account id → its connection, queue and per-folder state
 let onChange: ((accountId: string) => void) | null = null
 let timer: Loop | null = null
+let originalsKept: (account: Account, path: string, uids: number[]) => void = () => {}
+
+/** Has `kept(account, path, uids)` called with the messages whose source a sync has just stored. */
+export const onOriginals = (kept: typeof originalsKept) => void (originalsKept = kept)
 
 /** Starts syncing every account now and every five minutes; `changed(accountId)` is called when a sync changed the cache. */
 export function start(changed: (accountId: string) => void) {
@@ -611,6 +615,7 @@ async function recentSources(account: Account, syncer: Syncer, path: string) {
       cache.putHtml(account.id, path, of('html'))
       cache.putImages(account.id, path, of('images'))
       cache.putFiles(account.id, path, of('files'))
+      originalsKept(account, path, [...kept].flatMap(([uid, m]) => (m?.source ? [uid] : [])))
     })
     done += uids.length
   }

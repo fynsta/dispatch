@@ -2,6 +2,7 @@ import { getAccount, listAccounts } from './accounts/accounts.ts'
 import { onShown, showWhatIsAllowed } from './allowed.ts'
 import { startArrivals } from './arrivals.ts'
 import { BIRTHDAYS } from './calendar/birthdays.ts'
+import { linkBookedEvents, readBookings } from './bookings/booked.ts'
 import { startBooking } from './calendar/bookingapp.ts'
 import * as calendars from './calendar/calendars.ts'
 import * as writing from './calendar/writing.ts'
@@ -77,12 +78,15 @@ export function startRunning({ broadcast, tell, onAlert, onBadge, onNewMail, onR
   }
   const notice = (text: string, alert?: boolean) => relay({ type: 'notice', text, ...(alert && { alert }) })
 
+  const linkBookings = () => void linkBookedEvents().catch((error) => log.warn('calendars: could not link events to their mail', { error }))
+  const calendarChanged = () => (broadcast({ type: 'calendar' }), linkBookings())
+
   /** Fetches `id`'s calendars now (all of them without one), and tells the windows if that changed any. */
   const calendarNews = (id?: string, options?: { list: boolean }) =>
     calendarOn() &&
     calendars
       .refreshNow(id, options)
-      .then((changed) => changed && broadcast({ type: 'calendar' }))
+      .then((changed) => changed && calendarChanged())
       .catch((error) => log.warn('calendars: could not fetch', { account: id, error }))
 
   // Each `fetch…` starts or stops an area's fetching as Settings has it now.
@@ -90,7 +94,7 @@ export function startRunning({ broadcast, tell, onAlert, onBadge, onNewMail, onR
   // Feeds' items appear as mail without notifications.
   const fetchFeeds = () => (feedsOn() ? fetching.start(() => broadcast({ type: 'mail', accountId: FEEDS })) : fetching.stop())
   const fetchReputation = () => reputation().start(settings().linkSafety === true, () => broadcast({ type: 'link-safety' }))
-  const fetchCalendars = () => (calendarOn() ? calendars.start(() => broadcast({ type: 'calendar' })) : calendars.stop())
+  const fetchCalendars = () => (calendarOn() ? (calendars.start(calendarChanged), linkBookings()) : calendars.stop())
 
   const fetchTasks = () => {
     // `renamed`: temporary IDs of tasks created in the copy first, mapped to the IDs their servers assigned.
@@ -143,6 +147,7 @@ export function startRunning({ broadcast, tell, onAlert, onBadge, onNewMail, onR
         mailChanged(accountId)
         spotlight.soon()
       })
+      sync.onOriginals((account, path, uids) => calendarOn() && void readBookings(account, path, uids))
       spotlight.soon(5_000)
     }
     watchAll()

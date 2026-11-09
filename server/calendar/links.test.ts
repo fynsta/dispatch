@@ -2,7 +2,7 @@ import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { keepLinks, linkOf, withBookings } from './links.ts'
+import { keepLinks, linkOf, unlinkedBookings, withBookings } from './links.ts'
 import * as copy from './copy.ts'
 
 beforeEach(() => copy.open(mkdtempSync(join(tmpdir(), 'dispatch-links-'))))
@@ -54,6 +54,22 @@ describe('which message booked which event', () => {
     // Days alone say no more than its event; one made timed by the user is theirs.
     expect(krone.stay).toBeUndefined()
     expect(timed.stay).toBeUndefined()
+  })
+
+  it('lists the events still to come that were made from a mail or are named as bookings are, whose booking isn’t kept yet', () => {
+    const ics = (uid, day, url?, summary = 'Flight to Doha (QR 124)') => ['BEGIN:VCALENDAR', 'BEGIN:VEVENT', `UID:${uid}`, `DTSTART:${day}T141000Z`, `DTEND:${day}T195000Z`, `SUMMARY:${summary}`, ...(url ? [`URL:${url}`] : []), 'END:VEVENT', 'END:VCALENDAR'].join('\r\n')
+    copy.putInCopy('c1', {
+      set: [
+        { href: 'made.ics', ics: ics('made', '20261209', 'mid:made%40qatar.com', 'Doha, window seat') },
+        { href: 'named.ics', ics: ics('named', '20261209') },
+        { href: 'lunch.ics', ics: ics('lunch', '20261209', undefined, 'Lunch with Lena') },
+        { href: 'past.ics', ics: ics('past', '20261101', 'mid:past%40qatar.com') },
+        { href: 'kept.ics', ics: ics('kept', '20261209', 'mid:kept%40qatar.com') },
+      ],
+    })
+    const id = (uid) => copy.idOf({ calendar: 'c1', href: `${uid}.ics`, uid, key: '2026-12-09T14:10:00.000Z' })
+    keepLinks('a1', '<kept@qatar.com>', 'flights', [{ event: { id: id('kept') } }])
+    expect(unlinkedBookings(Date.parse('2026-11-09')).toSorted()).toEqual([id('made'), id('named')].toSorted())
   })
 
   it('keeps nothing of a message without a Message-ID', () => {

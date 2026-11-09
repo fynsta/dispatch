@@ -68,8 +68,9 @@ Server and UI have a folder per area, under `server/` and `ui/src/`:
   and sends now, and `schedule.ts` sends later; `written.ts` is whom the user has written to. The window shows the bookings mail carries (below) as flight stubs (`ui/src/mail/Flights.tsx`)
   and the one card of `Booked.tsx`. `bookings/booked.ts` goes the other way: the mail
   that booked an event, which the event shows as `MailCard` (`ui/src/components/`), as a task shows its mail; which
-  message booked which event is kept once found, in `calendar/links.ts`, with a stay's times to check in and out, which
-  the views draw as well (`withStayTimes` in `ui/src/calendar/calendar.ts`).
+  message booked which event, and what it says of it, is kept once found, in `calendar/links.ts`, found as sync keeps
+  mail as it came (`onOriginals`) and as events that look booked come in; a stay's times to check in and out from it the views draw as well
+  (`withStayTimes` in `ui/src/calendar/calendar.ts`).
   `quoting.ts` shares quote
   boundaries between the reader, drafts and AI, and `own.ts` gives what a message says itself, without its quote; `forwarded.ts` finds the mail a forward passes on and its header, which the reader shows as a card (`ui/src/mail/forwards.tsx`); `quotedmail.ts` reads the earlier mails out of a reply's quote, which the reader shows as messages of their own where the conversation lacks them (`ui/src/mail/quoted.ts`, whose bodies `bodies.ts` makes from the reply's). The window fetches bodies (`bodies.ts`) and whole conversations (`conversations.ts`) ahead of the reader, which opens only with all of a conversation;
   `markdown.ts` writes the composer's Markdown as mail's HTML, for both sides; `foldernames.ts` what folders are called
