@@ -264,6 +264,8 @@ describe('moving an event to another calendar', () => {
     const [lunch] = calendars.between(soon - HOUR, soon + 2 * HOUR)
     const { done } = await writing.move(lunch.id, workId)
     expect(shownIn()).toEqual([['Lunch', workId]])
+    const [moved] = calendars.between(soon - HOUR, soon + 2 * HOUR)
+    expect(told).toContainEqual({ type: 'calendar', renamed: { [lunch.id]: moved.id } })
     gate.open()
     await done
     await writing.settled()
@@ -283,6 +285,9 @@ describe('moving an event to another calendar', () => {
     const [gym] = calendars.between(soon - HOUR, soon + 2 * HOUR)
     const { done } = await writing.move(gym.id, workId).finally(() => (queued.create = create))
     expect(asked).toEqual([['create', 'Gym']])
+    expect(shownIn()).toEqual([['Gym', workId]])
+    const [standIn] = calendars.between(soon - HOUR, soon + 2 * HOUR)
+    expect(told).toContainEqual({ type: 'calendar', renamed: { [gym.id]: standIn.id } })
     expect(drafts).toEqual([expect.objectContaining({ summary: 'Gym', mail: { messageId: '<gym-booking@test>', subject: null } })])
     gate.open()
     await done
@@ -290,6 +295,19 @@ describe('moving an event to another calendar', () => {
     expect(asked).toEqual([['create', 'Gym'], ['remove', '/cal/home/gym.ics']])
     expect(Object.keys(stored)).toEqual([expect.stringMatching(/^\/cal\/work\//)])
     expect(shownIn()).toEqual([['Gym', workId]])
+  })
+
+  it('comes back in its own calendar, kept at its server, when the other calendar won’t make it', async () => {
+    stored = { '/cal/home/gym.ics': ics(['UID:gym', `DTSTART:${stamp(soon)}`, `DTEND:${stamp(soon + HOUR)}`, 'SUMMARY:Gym']) }
+    const workId = await into()
+    const [gym] = calendars.between(soon - HOUR, soon + 2 * HOUR)
+    refuse = 'No room'
+    const { done } = await writing.move(gym.id, workId)
+    gate.open()
+    await expect(done).rejects.toThrow('No room')
+    await writing.settled()
+    expect(asked).toEqual([['create', 'Gym']])
+    expect(shownIn()).toEqual([['Gym', gym.calendar]])
   })
 
   it('refuses one with guests where its server moves none, as they would be invited again', async () => {

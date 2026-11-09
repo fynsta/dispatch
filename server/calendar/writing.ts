@@ -229,6 +229,7 @@ export async function move(id: string, calendarId: string) {
   if (from.account.id === to.account.id && from.writer.move) {
     guess(from.calendar.id, () => ({ dropped: [resource.href] }))
     guess(to.calendar.id, () => ({ set: [{ href: resource.href, ics: resource.ics }] }))
+    follow(id, idOf({ ...resource, calendar: to.calendar.id }))
     const done = wait(from.calendar, { kind: 'move', resource, to: to.calendar.id, title: read.summary })
     // Fetched either way: refused, its guess in the other calendar goes again.
     return { done: done.finally(() => refresh(to.calendar.id, { queue: false }).then(() => hooks.changed({ type: 'calendar' }))) }
@@ -236,8 +237,22 @@ export async function move(id: string, calendarId: string) {
   const draft = eventDraft(read)
   if (draft.guests.length || resource.repeats) throw new Error(t('An event with guests or repeats moves only between calendars of one Google account. Move it in its own calendar app.'))
   const made = await create(calendarId, draft)
-  return { done: made.done.then(() => remove(id)).then((removed) => removed.done) }
+  // Left at its server until the other calendar has made it, but shown there alone.
+  guess(from.calendar.id, () => ({ dropped: [resource.href] }))
+  if (made.id) follow(id, made.id)
+  const deleted = made.done.then(
+    () => (keepReminders(from.calendar.id, resource.uid, []), wait(from.calendar, { kind: 'remove', resource, which: 'all', untold: [], title: read.summary })),
+    (error) => {
+      guess(from.calendar.id, () => ({ set: [{ href: resource.href, ics: resource.ics }] }))
+      hooks.changed({ type: 'calendar' })
+      throw error
+    },
+  )
+  return { done: deleted }
 }
+
+/** Has the windows follow an event now shown as `to`, so one open stays open. */
+const follow = (id: string, to: string) => hooks.changed({ type: 'calendar', renamed: { [id]: to } })
 
 /**
  * Answers an invitation (accepted, tentative or declined), notifying the organizer unless `tell` is false. For a
