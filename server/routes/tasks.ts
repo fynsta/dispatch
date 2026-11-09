@@ -14,7 +14,7 @@ import * as files from '../tasks/files.ts'
 import * as db from '../tasks/db.ts'
 
 /** Routes for tasks: lists, tasks, their files and reminders. */
-export function tasksRoutes(app: App, { broadcast, openExternal, remindersShown }: Context) {
+export function tasksRoutes(app: App, { broadcast, openExternal }: Context) {
   // Lists and tasks (tasks.ts): listing, creating, changing, deleting and fetching. A task made from mail carries `mail`,
   // { messageId, accountId, subject, from, address, date }; if only the task's server knew the mail, or the task predates
   // keeping the sender's address, the details are filled in from the local mail copy.
@@ -29,7 +29,7 @@ export function tasksRoutes(app: App, { broadcast, openExternal, remindersShown 
   }
   // `reminders`: whether Apple's Reminders can be shown here (a Mac) and whether they are.
   app.get('/api/tasks', (req, res) =>
-    res.json({ lists: reading.lists(), tasks: reading.all().map(withMail), reminders: { here: appleReminders.available(), shown: remindersShown() } }),
+    res.json({ lists: reading.lists(), tasks: reading.all().map(withMail), reminders: { here: appleReminders.available(), shown: appleReminders.shown() } }),
   )
 
   // Shows Apple's Reminders once the user allows access when macOS asks. If refused, `privacy` is set: macOS asks only

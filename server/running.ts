@@ -36,7 +36,7 @@ import * as syncing from './tasks/syncing.ts'
 import * as waiting from './tasks/waiting.ts'
 import { t } from './text/words.ts'
 import { reputation } from './trust/reputation.ts'
-import type { SavedSearch } from './api/settings.js'
+import type { SavedSearch, Settings } from './api/settings.js'
 import type { Broadcast, ServerEvent, Tell } from './events.js'
 
 type Arrivals = Parameters<typeof startArrivals>[0]
@@ -85,19 +85,27 @@ export function startRunning({ broadcast, tell, onAlert, onBadge, onNewMail, onR
       .then((changed) => changed && broadcast({ type: 'calendar' }))
       .catch((error) => log.warn('calendars: could not fetch', { account: id, error }))
 
-  // Each `fetch…` starts or stops an area's fetching as Settings has it now, so the routes call it again when that changes.
+  // Each `fetch…` starts or stops an area's fetching as Settings has it now.
 
   // Feeds' items appear as mail without notifications.
   const fetchFeeds = () => (feedsOn() ? fetching.start(() => broadcast({ type: 'mail', accountId: FEEDS })) : fetching.stop())
   const fetchReputation = () => reputation().start(settings().linkSafety === true, () => broadcast({ type: 'link-safety' }))
   const fetchCalendars = () => (calendarOn() ? calendars.start(() => broadcast({ type: 'calendar' })) : calendars.stop())
 
-  const remindersShown = () => settings().reminders === true && appleReminders.available()
   const fetchTasks = () => {
     // `renamed`: temporary IDs of tasks created in the copy first, mapped to the IDs their servers assigned.
     if (tasksOn()) syncing.start((renamed) => broadcast({ type: 'tasks', ...(renamed && { renamed }) }))
     else syncing.stop()
-    syncing.showReminders(tasksOn() && remindersShown()).catch((error) => log.warn('tasks: could not fetch Reminders', { error }))
+    syncing.showReminders(tasksOn() && appleReminders.shown()).catch((error) => log.warn('tasks: could not fetch Reminders', { error }))
+  }
+
+  const restart = (changes: Partial<Settings>) => {
+    if ('feeds' in changes) fetchFeeds()
+    if ('linkSafety' in changes) fetchReputation()
+    if ('calendar' in changes) fetchCalendars()
+    if ('tasks' in changes || 'reminders' in changes) fetchTasks()
+    // Inbox splits are saved searches and are counted separately; the Dock count leaves out the quiet ones.
+    if ('badge' in changes || 'searches' in changes) arrivals.recount()
   }
 
   // Expands has:task into the Message-IDs of mail that open tasks came from (finds nothing with Tasks off), and a contact
@@ -186,5 +194,5 @@ export function startRunning({ broadcast, tell, onAlert, onBadge, onNewMail, onR
   const { snoozeReminder } = startReminding({ onReminder, onTaskReminder, onTasksDue, calendarOn, tasksOn })
   startMail()
 
-  return { ...arrivals, snoozeReminder, fetchCalendars, fetchFeeds, fetchReputation, fetchTasks, remindersShown, withSplitMail, withTaskMail }
+  return { ...arrivals, snoozeReminder, restart, withSplitMail, withTaskMail }
 }

@@ -24,7 +24,7 @@ import { accountsRoutes } from './routes/accounts.ts'
 import { trustRoutes } from './routes/trust.ts'
 import { composeRoutes } from './routes/compose.ts'
 import { mailRoutes } from './routes/mail.ts'
-import { filesRoutes } from './routes/files.ts'
+import { filesRoutes, isHanded } from './routes/files.ts'
 import { calendarRoutes } from './routes/calendar.ts'
 import { desktopRoutes } from './routes/desktop.ts'
 import { laterRoutes } from './routes/later.ts'
@@ -165,10 +165,7 @@ export async function startServer({
     return (given: unknown) => typeof given === 'string' && timingSafeEqual(digest(given), expected)
   }
   const isToken = matching(token)
-  // Mail dragged out of the window to the Finder is fetched by the browser without a token: messages the window handed
-  // over (POST /api/mbox) are served by their random ID alone, once, because macOS records where a download came from.
-  const handed: Context['handed'] = new Map()
-  const asFile = (req: Req) => req.method === 'GET' && ['/eml', '/mbox'].includes(req.path) && handed.has(String(req.query.selection))
+  const asFile = (req: Req) => req.method === 'GET' && ['/eml', '/mbox'].includes(req.path) && isHanded(String(req.query.selection))
   // The Shortcuts actions use their own read-only key for GETs under /api/shortcuts/ (shortcuts.ts).
   const shortcutsKey = randomBytes(24).toString('base64url')
   const isShortcutsKey = matching(shortcutsKey)
@@ -231,7 +228,7 @@ export async function startServer({
   })
 
   // What the route files (routes/) share from this closure.
-  const ctx: Context = { ...running, broadcast, desktop, handed, host, listening: () => listeningPort, openExternal, speak, tell }
+  const ctx: Context = { ...running, broadcast, desktop, host, listening: () => listeningPort, openExternal, speak, tell }
   accountsRoutes(app, ctx)
   trustRoutes(app)
   composeRoutes(app, ctx)

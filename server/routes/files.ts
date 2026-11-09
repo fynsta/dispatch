@@ -3,6 +3,7 @@ import { once } from 'node:events'
 import { basename } from 'node:path'
 import { getAccount, listAccounts } from '../accounts/accounts.ts'
 import * as log from '../log.ts'
+import * as scheduler from '../scheduler.ts'
 import { backup } from '../mail/backup.ts'
 import { lookOf } from '../mail/filekinds.ts'
 import { fileName, mboxEntry, messagesIn } from '../mail/mailfiles.ts'
@@ -18,8 +19,17 @@ import * as mailFolders from '../mail/folders.ts'
 /** The page to print or save as PDF, as the window's print.ts made it, with the addresses it may load from the web. */
 const page = (body: { html?: unknown; allowed?: unknown }): [html: string, allowed: string[]] => [String(body.html ?? ''), (Array.isArray(body.allowed) ? body.allowed : []).map(String)]
 
+const handed = new Map<string, { accountId: string; folder: string; uid: number }[]>()
+
+/**
+ * Whether messages wait under `id` to be fetched as a file. Mail dragged out of the window to the Finder is fetched by
+ * the browser without a token, so what the window handed over (POST /api/mbox) is served by its random ID alone, once,
+ * because macOS records where a download came from.
+ */
+export const isHanded = (id: string) => handed.has(id)
+
 /** Routes for mail as files: a message's source, .eml, mbox, importing, attachments, printing and PDFs. */
-export function filesRoutes(app: App, { broadcast, desktop, handed }: Context) {
+export function filesRoutes(app: App, { broadcast, desktop }: Context) {
   // The files a message lists, with their content, for a forward to carry.
   app.get('/api/attachments', async (req, res) => {
     const { account, folder, uid } = req.query
@@ -51,7 +61,7 @@ export function filesRoutes(app: App, { broadcast, desktop, handed }: Context) {
   app.post('/api/mbox', (req, res) => {
     const id = String(req.body.selection)
     handed.set(id, req.body.items)
-    setTimeout(() => handed.delete(id), 60 * 60_000).unref()
+    scheduler.after(60 * 60_000, () => handed.delete(id))
     res.json({})
   })
   const taken = (id: string) => {

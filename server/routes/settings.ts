@@ -18,7 +18,7 @@ import * as store from '../feeds/store.ts'
 import * as following from '../feeds/following.ts'
 
 /** Routes for reading and changing settings, and for exporting and importing them as a file. */
-export function settingsRoutes(app: App, { broadcast, desktop, fetchCalendars, fetchFeeds, fetchReputation, fetchTasks, recount, speak }: Context) {
+export function settingsRoutes(app: App, { broadcast, desktop, restart, speak }: Context) {
   // `ai` is Settings → AI from ai.ts, without the key.
   // `appleTranslates` is the languages Apple's translation has on this Mac.
   const shownSettings = async () => ({ ...settings(), feeds: feedsOn(), calendar: calendarOn(), tasks: tasksOn(), people: peopleOn(), ai: ai.state(), voice: voice.state(), appleTranslates: await appleTranslation.languages() })
@@ -35,12 +35,8 @@ export function settingsRoutes(app: App, { broadcast, desktop, fetchCalendars, f
     if ('keepOriginals' in changes) (sync.trimOriginals(), listAccounts().forEach(sync.everything))
     if ('spotlight' in changes) spotlight.update()
     // Feeds' folders and unread counts are listed only while feeds are on.
-    if ('feeds' in changes) (fetchFeeds(), broadcast({ type: 'folders', accountId: FEEDS }), broadcast({ type: 'mail', accountId: FEEDS }))
-    if ('linkSafety' in changes) fetchReputation()
-    if ('calendar' in changes) fetchCalendars()
-    if ('tasks' in changes || 'reminders' in changes) fetchTasks()
-    // Inbox splits are saved searches and are counted separately; the Dock count leaves out the quiet ones.
-    if ('badge' in changes || 'searches' in changes) recount()
+    restart(changes)
+    if ('feeds' in changes) (broadcast({ type: 'folders', accountId: FEEDS }), broadcast({ type: 'mail', accountId: FEEDS }))
   }
 
   // Exports settings as a file for another Mac, and imports one given as { text } (settings-file.ts). Feeds in the file

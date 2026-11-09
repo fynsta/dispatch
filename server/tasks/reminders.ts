@@ -1,5 +1,6 @@
 import type { ChildProcessWithoutNullStreams } from 'node:child_process'
 import { repeatOf } from '../calendar/ical.ts'
+import { settings } from '../settings.ts'
 import { helper } from '../system/helper.ts'
 import { t } from '../text/words.ts'
 import type { Changes, FoundList, RemindersAccount, SourceFields, SourceTask, TaskAccount } from './sources.ts'
@@ -40,6 +41,9 @@ const reminders = helper(
 
 /** Whether Reminders can be used: on macOS with the helper present, or a substitute helper is configured. */
 export const available = reminders.available
+
+/** Whether Settings shows Reminders, where they can be used. */
+export const shown = () => settings().reminders === true && available()
 
 /** Whether the account is the Reminders stand-in and Reminders is shown. */
 export const of = (account: { kind: string; tasks?: boolean } | null) => account?.kind === 'reminders' && account.tasks === true

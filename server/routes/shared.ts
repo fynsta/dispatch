@@ -7,7 +7,7 @@ import { refusal } from '../refusal.ts'
 import { t } from '../text/words.ts'
 import type { MailAccount } from '../mail/imap.ts'
 import type { Conversation } from '../api/mail.js'
-import type { SavedSearch } from '../api/settings.js'
+import type { SavedSearch, Settings } from '../api/settings.js'
 import type { Broadcast, Tell } from '../events.js'
 import type { Abilities, Unread } from '../api/desktop.js'
 import type { Named } from '../system/notified.ts'
@@ -20,14 +20,9 @@ export type Context = {
   unreadCounts: () => Promise<Unread>
   /** The previous count (the server recounts whenever something changes it); counts only if there is none yet. */
   lastUnread: () => Promise<Unread>
-  recount: () => void
+  /** Starts or stops what the settings in `changes` turn on or off, and counts unread mail again if they change it. */
+  restart: (changes: Partial<Settings>) => void
   desktop: Abilities | undefined
-  handed: Map<string, { accountId: string; folder: string; uid: number }[]>
-  remindersShown: () => boolean
-  fetchCalendars: () => unknown
-  fetchFeeds: () => unknown
-  fetchReputation: () => unknown
-  fetchTasks: () => unknown
   host: string
   listening: () => number | undefined
   openExternal?: (url: string) => unknown
