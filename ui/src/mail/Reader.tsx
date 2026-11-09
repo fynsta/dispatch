@@ -407,7 +407,7 @@ export function Reader({ thread, conversation, account, aliases = [], bodies, im
   // Once the whole conversation has loaded, the message it opens at is scrolled to the top if the messages before it push
   // it below the pane's upper half; only then, so that a later change to the conversation leaves the reader where it is.
   const placed = useRef(false)
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!conversation || placed.current) return
     placed.current = true
     const pane = scroller()
