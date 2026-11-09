@@ -1,0 +1,190 @@
+import { getAccount, listAccounts } from './accounts/accounts.ts'
+import { onShown, showWhatIsAllowed } from './accounts/allowed.ts'
+import { startArrivals } from './arrivals.ts'
+import { BIRTHDAYS } from './calendar/birthdays.ts'
+import { startBooking } from './calendar/bookingapp.ts'
+import * as calendars from './calendar/calendars.ts'
+import * as writing from './calendar/writing.ts'
+import { contactGroups, mailChanged as groupsLearntAgain } from './contacts/groups.ts'
+import * as contactLinks from './contacts/links.ts'
+import { keepContactsCurrent } from './contacts/pictures.ts'
+import { onSavedNamesChanged } from './contacts/saved-names.ts'
+import * as peopleWriting from './contacts/writing.ts'
+import * as fetching from './feeds/fetching.ts'
+import { feedsOn } from './feeds/source.ts'
+import { ID as FEEDS } from './feeds/store.ts'
+import * as link from './link.ts'
+import * as log from './log.ts'
+import * as blocking from './mail/block.ts'
+import * as mailFolders from './mail/folders.ts'
+import { handable } from './mail/handedJobs.ts'
+import * as kept from './mail/kept.ts'
+import * as mailbox from './mail/mailbox.ts'
+import * as outbox from './mail/outbox.ts'
+import { mailGuests, saveDraft, sendNow } from './mail/outgoing.ts'
+import * as schedule from './mail/schedule.ts'
+import * as sync from './mail/sync.ts'
+import { writtenChanged } from './mail/written.ts'
+import * as reach from './net/reach.ts'
+import { withGroups, withTasks } from './query.ts'
+import { calendarOn, peopleOn, settings, tasksOn } from './settings.ts'
+import { startReminding } from './system/reminding.ts'
+import * as spotlight from './system/spotlight.ts'
+import * as reading from './tasks/reading.ts'
+import * as appleReminders from './tasks/reminders.ts'
+import * as syncing from './tasks/syncing.ts'
+import * as waiting from './tasks/waiting.ts'
+import { t } from './text/words.ts'
+import { reputation } from './trust/reputation.ts'
+import type { SavedSearch } from './api/settings.js'
+import type { Broadcast, ServerEvent, Tell } from './events.js'
+
+type Arrivals = Parameters<typeof startArrivals>[0]
+type Reminders = Parameters<typeof startReminding>[0]
+
+/** startServer's callbacks (documented there), and how it sends to the windows. */
+export type Running = Pick<Arrivals, 'onBadge' | 'onNewMail' | 'onRead'> &
+  Pick<Reminders, 'onReminder' | 'onTaskReminder' | 'onTasksDue'> & {
+    broadcast: Broadcast
+    tell: Tell
+    onAlert?: (text: string) => unknown
+    /** A Dispatch server, which shows what the linked Mac shows. */
+    bookingPages: boolean
+    keepCache?: boolean
+  }
+
+/**
+ * Starts what runs while the server does, an area at a time, and says what follows what between them. Returned is what
+ * the routes and the app ask of it.
+ */
+export function startRunning({ broadcast, tell, onAlert, onBadge, onNewMail, onRead, onReminder, onTaskReminder, onTasksDue, bookingPages, keepCache }: Running) {
+  const arrivals = startArrivals({
+    broadcast,
+    onNewMail,
+    onRead,
+    onBadge,
+    withSplitMail: (searches) => withSplitMail(searches),
+    calendarNews: (accountId) => calendarNews(accountId),
+    showWhatIsAllowed: (account) => bookingPages || showWhatIsAllowed(account),
+  })
+  const { mailChanged, watchAll } = arrivals
+
+  /** Sends the windows what an area tells: changed mail is counted again, and an alert reaches the app as well. */
+  const relay = (event: ServerEvent) => {
+    if (event.type === 'mail') mailChanged(event.accountId)
+    else broadcast(event)
+    if (event.type === 'notice' && event.alert) onAlert?.(event.text)
+  }
+  const notice = (text: string, alert?: boolean) => relay({ type: 'notice', text, ...(alert && { alert }) })
+
+  /** Fetches `id`'s calendars now (all of them without one), and tells the windows if that changed any. */
+  const calendarNews = (id?: string, options?: { list: boolean }) =>
+    calendarOn() &&
+    calendars
+      .refreshNow(id, options)
+      .then((changed) => changed && broadcast({ type: 'calendar' }))
+      .catch((error) => log.warn('calendars: could not fetch', { account: id, error }))
+
+  // Each `fetch…` starts or stops an area's fetching as Settings has it now, so the routes call it again when that changes.
+
+  // Feeds' items appear as mail without notifications.
+  const fetchFeeds = () => (feedsOn() ? fetching.start(() => broadcast({ type: 'mail', accountId: FEEDS })) : fetching.stop())
+  const fetchReputation = () => reputation().start(settings().linkSafety === true, () => broadcast({ type: 'link-safety' }))
+  const fetchCalendars = () => (calendarOn() ? calendars.start(() => broadcast({ type: 'calendar' })) : calendars.stop())
+
+  const remindersShown = () => settings().reminders === true && appleReminders.available()
+  const fetchTasks = () => {
+    // `renamed`: temporary IDs of tasks created in the copy first, mapped to the IDs their servers assigned.
+    if (tasksOn()) syncing.start((renamed) => broadcast({ type: 'tasks', ...(renamed && { renamed }) }))
+    else syncing.stop()
+    syncing.showReminders(tasksOn() && remindersShown()).catch((error) => log.warn('tasks: could not fetch Reminders', { error }))
+  }
+
+  // Expands has:task into the Message-IDs of mail that open tasks came from (finds nothing with Tasks off), and a contact
+  // group's name in from:, to:, cc:, bcc: or with: into its members.
+  const withTaskMail = async (query: string) => withGroups(withTasks(query, tasksOn() ? reading.mailWithTasks() : []), await contactGroups().catch(() => []))
+  // Saved searches with their split queries expanded, which the copy's lists and counts need just like search does.
+  const withSplitMail = (searches: SavedSearch[] = []) => Promise.all(searches.map(async (search) => (search.split && search.query ? { ...search, query: await withTaskMail(search.query) } : search)))
+
+  function startCalendar() {
+    fetchCalendars()
+    // The server an event's change reaches then has the guests mailed.
+    writing.onWrite({ changed: broadcast, notice, mailGuests })
+    startBooking({ broadcast })
+  }
+
+  function startPeople() {
+    // A changed birthday shows in the calendar at once.
+    peopleWriting.onWrite({ changed: (event) => (broadcast(event), calendarNews(BIRTHDAYS, { list: true })), notice })
+    peopleWriting.resume()
+    contactLinks.start()
+    blocking.check()
+  }
+
+  function startTasks() {
+    waiting.onWrite({ notice })
+    fetchTasks()
+  }
+
+  function startMail() {
+    // A sync may have brought in sent mail, so whom the user wrote to is worked out again.
+    if (keepCache) {
+      sync.start((accountId) => {
+        writtenChanged()
+        groupsLearntAgain()
+        mailChanged(accountId)
+        spotlight.soon()
+      })
+      spotlight.soon(5_000)
+    }
+    watchAll()
+    mailFolders.onFoldersChanged((accountId) => broadcast({ type: 'folders', accountId }))
+    onSavedNamesChanged(() => listAccounts().forEach((account) => broadcast({ type: 'mail', accountId: account.id })))
+    if (peopleOn()) keepContactsCurrent()
+
+    // Locally kept drafts that Drafts rejected, or that were open when Dispatch quit, are saved to Drafts once possible.
+    kept.start(saveDraft, (saved) => {
+      broadcast({ type: 'kept' })
+      const name = saved.draft.subject ? t('“{subject}”', { subject: saved.draft.subject }) : t('A message without a subject')
+      // A draft left open at quit was still being written; mail held for undo belongs to the schedule and is sent.
+      tell({ type: 'notice', text: saved.quit ? t('{name}, still open when Dispatch quit, is in Drafts, not sent.', { name }) : t('{name} is in Drafts now.', { name }) })
+    })
+
+    // When linked to a Dispatch server, jobs it can run wait here until handed over (link.ts).
+    schedule.start((event) => (relay(event), event.type === 'scheduled' && link.soon()), { leave: (job) => link.linked() && handable(job), send: sendNow })
+    // What the linked server tells is told as if this Mac had: a booking made or cancelled there shows in the calendar at once.
+    link.start((event) => (relay(event), event.type === 'notice' && event.booking && calendarNews()))
+
+    outbox.start((event) => {
+      // A folder rename or delete has reached the server: filters follow it.
+      if (event.type === 'folders' && 'moved' in event) {
+        const { moved } = event
+        Promise.resolve()
+          .then(() => mailbox.foldersChanged(getAccount(event.accountId), moved))
+          .catch((error) => log.warn('mailbox: could not follow a folder changed offline', { account: event.accountId, error }))
+        return
+      }
+      // The server refused a queued change or it was cancelled: resync the folders named and, if asked, the folder list.
+      if (event.type === 'refused') {
+        const account = listAccounts().find((candidate) => candidate.id === event.accountId)
+        if (!account) return
+        if (event.relist) mailFolders.folders(account).catch(() => {})
+        for (const path of event.folders) sync.soon(account, path, { heard: true })
+        return
+      }
+      relay(event)
+    })
+    reach.onChange((accountId, up) => up && (schedule.resume(accountId), peopleWriting.resume()))
+  }
+
+  onShown({ changed: broadcast })
+  fetchFeeds()
+  fetchReputation()
+  startCalendar()
+  startPeople()
+  startTasks()
+  const { snoozeReminder } = startReminding({ onReminder, onTaskReminder, onTasksDue, calendarOn, tasksOn })
+  startMail()
+
+  return { ...arrivals, snoozeReminder, fetchCalendars, fetchFeeds, fetchReputation, fetchTasks, remindersShown, withSplitMail, withTaskMail }
+}

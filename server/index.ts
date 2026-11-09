@@ -1,41 +1,24 @@
 import express from 'express'
-import { startArrivals } from './arrivals.ts'
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto'
 import { once } from 'node:events'
-import { getAccount, listAccounts, type Account } from './accounts/accounts.ts'
-import { onShown, showWhatIsAllowed } from './accounts/allowed.ts'
+import { listAccounts, type Account } from './accounts/accounts.ts'
 import { windowsShown } from './onScreen.ts'
-import { calendarOn, peopleOn, settings, tasksOn } from './settings.ts'
+import { settings } from './settings.ts'
 import * as cache from './mail/cache.ts'
-import { bookingPages as servePages, startBooking } from './calendar/bookingapp.ts'
-import * as calendars from './calendar/calendars.ts'
-import { BIRTHDAYS } from './calendar/birthdays.ts'
-import * as kept from './mail/kept.ts'
+import { bookingPages as servePages } from './calendar/bookingapp.ts'
 import * as link from './link.ts'
-import { handable } from './mail/handedJobs.ts'
 import { eventStream } from './eventStream.ts'
 import * as log from './log.ts'
 import { setPlatform, type Platform } from './platform.ts'
-import * as mailbox from './mail/mailbox.ts'
-import * as outbox from './mail/outbox.ts'
-import { contactGroups, mailChanged as groupsLearntAgain } from './contacts/groups.ts'
-import * as peopleWriting from './contacts/writing.ts'
-import { keepContactsCurrent, pictureOf } from './contacts/pictures.ts'
-import { onSavedNamesChanged } from './contacts/saved-names.ts'
-import * as contactLinks from './contacts/links.ts'
-import { withGroups, withTasks } from './query.ts'
-import * as blocking from './mail/block.ts'
+import { pictureOf } from './contacts/pictures.ts'
 import * as reach from './net/reach.ts'
 import { reputation } from './trust/reputation.ts'
+import { startRunning, type Running } from './running.ts'
 import * as schedule from './mail/schedule.ts'
-import { answerTaskReminder, startReminding } from './system/reminding.ts'
+import { answerTaskReminder } from './system/reminding.ts'
 import * as scheduler from './scheduler.ts'
-import { feedsOn } from './feeds/source.ts'
-import { ID as FEEDS } from './feeds/store.ts'
-import * as spotlight from './system/spotlight.ts'
 import * as stalls from './stalls.ts'
 import * as sync from './mail/sync.ts'
-import * as appleReminders from './tasks/reminders.ts'
 import { setLanguage, t } from './text/words.ts'
 import { accountsRoutes } from './routes/accounts.ts'
 import { trustRoutes } from './routes/trust.ts'
@@ -52,29 +35,17 @@ import { peopleRoutes } from './routes/people.ts'
 import { settingsRoutes } from './routes/settings.ts'
 import { aiRoutes } from './routes/ai.ts'
 import { voiceRoutes } from './routes/voice.ts'
-import { mailGuests, saveDraft, sendNow } from './mail/outgoing.ts'
-import { writtenChanged } from './mail/written.ts'
 import { servers } from './routes/shared.ts'
 import type { Context } from './routes/shared.ts'
 import type { MailAccount } from './mail/imap.ts'
-import type { SavedSearch } from './api/settings.js'
 import type { NextFunction as Next, Request as Req, Response as Res } from 'express'
 import type { Abilities } from './api/desktop.js'
 import type { App } from './api/session.js'
 import type { AddressInfo } from 'node:net'
-import * as writing from './calendar/writing.ts'
-import * as fetching from './feeds/fetching.ts'
-import * as mailFolders from './mail/folders.ts'
 import * as connections from './mail/connections.ts'
-import * as reading from './tasks/reading.ts'
-import * as waiting from './tasks/waiting.ts'
-import * as syncing from './tasks/syncing.ts'
-
-type Arrivals = Parameters<typeof startArrivals>[0]
-type Reminders = Parameters<typeof startReminding>[0]
 
 /** The options of startServer, documented above it. */
-type Options = {
+type Options = Omit<Running, 'broadcast' | 'tell' | 'bookingPages'> & {
   platform?: Platform
   host?: string
   anyHost?: boolean
@@ -84,16 +55,8 @@ type Options = {
   token?: string
   staticDir?: string
   openExternal?: (url: string) => unknown
-  onBadge?: Arrivals['onBadge']
-  onNewMail?: Arrivals['onNewMail']
-  onRead?: Arrivals['onRead']
-  onReminder?: Reminders['onReminder']
-  onTaskReminder?: Reminders['onTaskReminder']
-  onTasksDue?: Reminders['onTasksDue']
-  onAlert?: (text: string) => unknown
   desktop?: Abilities
   keepLog?: boolean
-  keepCache?: boolean
 }
 
 /**
@@ -181,152 +144,7 @@ export async function startServer({
 
   const events = eventStream()
   const { broadcast, tell, toWindow } = events
-  const sayAll = (text: string, alert?: boolean) => {
-    broadcast({ type: 'notice', text, ...(alert && { alert }) })
-    if (alert) onAlert?.(text)
-  }
-
-  // The callbacks are arrow wrappers because these helpers are defined further down.
-  const { unreadCounts, lastUnread, recount, mailChanged, mailAction, withdrawRead, watchAll } = startArrivals({
-    broadcast,
-    onNewMail,
-    onRead,
-    onBadge,
-    withSplitMail: (searches) => withSplitMail(searches),
-    calendarNews: (accountId) => calendarNews(accountId),
-    // A Dispatch server shows what the linked Mac shows.
-    showWhatIsAllowed: (account) => bookingPages || showWhatIsAllowed(account),
-  })
-  onShown({ changed: broadcast })
-
-  // Feeds are fetched while Dispatch runs once turned on; items appear as mail without notifications.
-  const fetchFeeds = () => (feedsOn() ? fetching.start(() => broadcast({ type: 'mail', accountId: FEEDS })) : fetching.stop())
-  fetchFeeds()
-  const fetchReputation = () => reputation().start(settings().linkSafety === true, () => broadcast({ type: 'link-safety' }))
-  fetchReputation()
-
-  // Calendars are fetched while Dispatch runs, and an account's again when mail arrives (it may be an invitation).
-  // Not fetched when turned off in Settings → Calendar and People.
-  const fetchCalendars = () => (calendarOn() ? calendars.start(() => broadcast({ type: 'calendar' })) : calendars.stop())
-  fetchCalendars()
-  // Event changes update the copy at once and queue for their server (writing.ts), which then has the guests mailed.
-  writing.onWrite({ changed: broadcast, notice: sayAll, mailGuests })
-  // Blocking, Save to contacts and contact groups apply to the copy at once and queue for their accounts and address
-  // books (contacts/writing.js); changes still queued when Dispatch quit resume now. A changed birthday refreshes the
-  // calendar immediately.
-  peopleWriting.onWrite({
-    changed: (event) => {
-      broadcast(event)
-      if (calendarOn())
-        calendars
-          .refreshNow(BIRTHDAYS, { list: true })
-          .then((changed) => changed && broadcast({ type: 'calendar' }))
-          .catch((error) => log.warn('calendars: could not read the birthdays', { error }))
-    },
-    notice: sayAll,
-  })
-  peopleWriting.resume()
-  // Keeps one person's merged contacts in several accounts in sync (contacts/links.ts).
-  contactLinks.start()
-  blocking.check()
-  const calendarNews = (accountId: string) =>
-    calendarOn() &&
-    calendars
-      .refreshNow(accountId)
-      .then((changed) => changed && broadcast({ type: 'calendar' }))
-      .catch((error) => log.warn('calendars: could not fetch', { account: accountId, error }))
-
-  // Expands has:task into the Message-IDs of mail that open tasks came from (finds nothing with Tasks off), and a contact
-  // group's name in from:, to:, cc:, bcc: or with: into its members.
-  const withTaskMail = async (query: string) => withGroups(withTasks(query, tasksOn() ? reading.mailWithTasks() : []), await contactGroups().catch(() => []))
-  // Saved searches with their split queries expanded, which the copy's lists and counts need just like search does.
-  const withSplitMail = (searches: SavedSearch[] = []) => Promise.all(searches.map(async (search) => (search.split && search.query ? { ...search, query: await withTaskMail(search.query) } : search)))
-  const remindersShown = () => settings().reminders === true && appleReminders.available()
-  // Task changes made while a list's server is unreachable are queued and reported, like mail changes in the outbox.
-  waiting.onWrite({ notice: sayAll })
-  // Tasks of accounts whose host keeps them on its CalDAV server, unless turned off in Settings → Views, and Apple's
-  // Reminders on a Mac once shown.
-  const fetchTasks = () => {
-    // `renamed`: temporary IDs of tasks created in the copy first, mapped to the IDs their servers assigned.
-    if (tasksOn()) syncing.start((renamed) => broadcast({ type: 'tasks', ...(renamed && { renamed }) }))
-    else syncing.stop()
-    syncing.showReminders(tasksOn() && remindersShown()).catch((error) => log.warn('tasks: could not fetch Reminders', { error }))
-  }
-  fetchTasks()
-
-  const { snoozeReminder } = startReminding({ onReminder, onTaskReminder, onTasksDue, calendarOn, tasksOn })
-
-  // A sync that changed an account's mail copy tells the UI to reload its list and recounts unread. The sync may have
-  // brought in sent mail, so the written-to addresses are recomputed. Spotlight is updated too (spotlight.js).
-  if (keepCache) {
-    sync.start((accountId) => {
-      writtenChanged()
-      groupsLearntAgain()
-      mailChanged(accountId)
-      spotlight.soon()
-    })
-    spotlight.soon(5_000)
-  }
-
-  watchAll()
-  mailFolders.onFoldersChanged((accountId) => broadcast({ type: 'folders', accountId }))
-  onSavedNamesChanged(() => listAccounts().forEach((account) => broadcast({ type: 'mail', accountId: account.id })))
-  if (peopleOn()) keepContactsCurrent()
-
-  // Locally kept drafts that Drafts rejected, or that were open when Dispatch quit, are saved to Drafts once possible.
-  kept.start(saveDraft, (saved) => {
-    broadcast({ type: 'kept' })
-    const name = saved.draft.subject ? t('“{subject}”', { subject: saved.draft.subject }) : t('A message without a subject')
-    // A draft left open at quit was still being written; mail held for undo belongs to the schedule and is sent.
-    tell({ type: 'notice', text: saved.quit ? t('{name}, still open when Dispatch quit, is in Drafts, not sent.', { name }) : t('{name} is in Drafts now.', { name }) })
-  })
-
-  // When linked to a Dispatch server, jobs it can run wait here until handed over (link.ts).
-  schedule.start(
-    (event) => {
-      if (event.type === 'mail') mailChanged(event.accountId)
-      else broadcast(event)
-      if (event.type === 'notice' && event.alert) onAlert?.(event.text)
-      if (event.type === 'scheduled') link.soon()
-    },
-    { leave: (job) => link.linked() && handable(job), send: sendNow },
-  )
-  // Events from the linked server (mail it sent or failed to send) are treated as if this Mac produced them. A booking
-  // made or cancelled there refreshes the calendar at once.
-  link.start((event) => {
-    broadcast(event)
-    if (event.type !== 'notice') return
-    if (event.alert) onAlert?.(event.text)
-    if (event.booking && calendarOn()) calendars.refreshNow().then((changed) => changed && broadcast({ type: 'calendar' })).catch(() => {})
-  })
-
-  startBooking({ broadcast })
-
-  // The user's mail actions change the copy at once and queue in the outbox until the server has applied them
-  // (outbox.js). An account that is reachable again sends what waited for it.
-  outbox.start((event) => {
-    // A folder rename or delete has reached the server: filters follow it.
-    if (event.type === 'folders' && 'moved' in event) {
-      const { moved } = event
-      Promise.resolve()
-        .then(() => mailbox.foldersChanged(getAccount(event.accountId), moved))
-        .catch((error) => log.warn('mailbox: could not follow a folder changed offline', { account: event.accountId, error }))
-      return
-    }
-    // The server refused a queued change or it was cancelled: resync the folders named and, if asked, the folder list.
-    if (event.type === 'refused') {
-      const account = listAccounts().find((candidate: MailAccount) => candidate.id === event.accountId)
-      if (!account) return
-      if (event.relist) mailFolders.folders(account).catch(() => {})
-      for (const path of event.folders) sync.soon(account, path, { heard: true })
-      return
-    }
-    if (event.type === 'mail') mailChanged(event.accountId)
-    else broadcast(event)
-    if (event.type === 'notice' && event.alert) onAlert?.(event.text)
-  })
-  // When an account is reachable again, send its scheduled mail and pending blocks.
-  reach.onChange((accountId, up) => up && (schedule.resume(accountId), peopleWriting.resume()))
+  const running = startRunning({ broadcast, tell, onAlert, onBadge, onNewMail, onRead, onReminder, onTaskReminder, onTasksDue, bookingPages, keepCache })
 
   // Requests must name this machine as host, so a web page elsewhere can't reach the API through DNS rebinding.
   // A standalone server (standalone.ts) answers to any host, behind the token.
@@ -413,7 +231,7 @@ export async function startServer({
   })
 
   // What the route files (routes/) share from this closure.
-  const ctx: Context = { broadcast, desktop, fetchCalendars, fetchFeeds, fetchReputation, fetchTasks, handed, host, listening: () => listeningPort, openExternal, recount, remindersShown, speak, tell, unreadCounts, lastUnread, watchAll, withSplitMail, withTaskMail, withdrawRead }
+  const ctx: Context = { ...running, broadcast, desktop, handed, host, listening: () => listeningPort, openExternal, speak, tell }
   accountsRoutes(app, ctx)
   trustRoutes(app)
   composeRoutes(app, ctx)
@@ -461,5 +279,5 @@ export async function startServer({
     await schedule.leaving().catch((error) => log.error('schedule: could not send what was held, as Dispatch quit', { error }))
     await Promise.all([sync.stopAll(), connections.closeAll()])
   }
-  return { url: `http://127.0.0.1:${listeningPort}/?token=${token}`, shortcutsKey, broadcast, tell, toWindow, mailAction, snoozeReminder, taskAction, pictureOf, windowsShown, automaticUpdates: () => settings().autoUpdate !== false, close, holding: schedule.holding }
+  return { url: `http://127.0.0.1:${listeningPort}/?token=${token}`, shortcutsKey, broadcast, tell, toWindow, mailAction: running.mailAction, snoozeReminder: running.snoozeReminder, taskAction, pictureOf, windowsShown, automaticUpdates: () => settings().autoUpdate !== false, close, holding: schedule.holding }
 }

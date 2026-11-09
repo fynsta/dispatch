@@ -16,7 +16,8 @@ or component by name. A new area or a folder that moves updates this map in the 
   What each does is in `ui/src/app/actions.ts`, by the same IDs, which keys (`app/shortcuts.ts`), the palette and the
   menu bar all look up.
 - `server/`: the local HTTP server (`index.ts`, `startServer`), which holds the accounts, talks to the mail, calendar
-  and contact servers and keeps the copy of mail. The UI listens to its `/api/events` stream. What the API carries is
+  and contact servers and keeps the copy of mail. `running.ts` starts what runs while it does, an area at a time, and says what follows
+  what between them (`relay` sends the windows what an area tells). The UI listens to its `/api/events` stream. What the API carries is
   typed once, for both: the events in `events.d.ts`, and each area's routes, what they are given and answer, in
   `api/<area>.d.ts` (`api/routes.d.ts` says how). The server and the Electron app are TypeScript that
   Node runs as it is, stripping the types (`tsconfig.json` allows only what strips away); `npm run typecheck` checks them
