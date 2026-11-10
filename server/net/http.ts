@@ -25,7 +25,8 @@ export type Unchanged = { unchanged: true; body?: undefined; url: string; moved:
 
 /**
  * `accept` and `agent` are the request's headers, `largest` the most bytes taken. `own` is the address the user entered,
- * whose machine alone may be inside the user's network, on any port; every other host the address leads to must be public.
+ * whose machine alone may be inside the user's network, on any port; every other host, and every host without `own`,
+ * must be public.
  */
 export type Options = { etag?: string | null; lastModified?: string | null; accept?: string; agent?: string; largest?: number; own?: string }
 
@@ -34,7 +35,7 @@ export type Failure = Error & { status?: number; wait?: number; unreachable?: bo
 /** Without etag or lastModified the result is never `unchanged`. */
 export function get(url: string, options?: Omit<Options, 'etag' | 'lastModified'>): Promise<Fetched>
 export function get(url: string, options?: Options): Promise<Fetched | Unchanged>
-export async function get(url: string, { etag, lastModified, accept = '*/*', agent = AGENT, largest = LARGEST, own = url }: Options = {}): Promise<Fetched | Unchanged> {
+export async function get(url: string, { etag, lastModified, accept = '*/*', agent = AGENT, largest = LARGEST, own }: Options = {}): Promise<Fetched | Unchanged> {
   let address = url
   let res
   let lasting = true
@@ -109,7 +110,7 @@ const IMAGES: { type: string; is: (b: Buffer) => boolean }[] = [
 
 const machineOf = (address: string) => new URL(address).hostname
 
-const fetchFor = (own: string): (address: string, init: { headers: Record<string, string>; redirect: 'manual'; signal: AbortSignal }) => Promise<Answer> => (address, init) => (machineOf(address) === machineOf(own) ? fetch(address, init) : fetchPublic(address, init))
+const fetchFor = (own: string | undefined): (address: string, init: { headers: Record<string, string>; redirect: 'manual'; signal: AbortSignal }) => Promise<Answer> => (address, init) => (own && machineOf(address) === machineOf(own) ? fetch(address, init) : fetchPublic(address, init))
 
 /** Fetches an icon as { type, data }; null when it is not a known image type or is too large. */
 export async function getImage(url: string, { own, agent = AGENT }: { own: string; agent?: string }) {

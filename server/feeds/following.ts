@@ -139,7 +139,7 @@ function addressesOf(address: string) {
 
 /** The feed at `url`, else the feeds the page there links to, then those at common paths, each once. */
 async function feedsAt(url: string) {
-  const page = await getFeed(url)
+  const page = await getFeed(url, { own: url })
   const feed = readFeed(page.body, page.url)
   if (feed) return [{ feed, fetched: page, address: page.moved ?? url }]
   const named = feedLinks(page.body, page.url).map((f) => f.url)

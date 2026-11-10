@@ -123,7 +123,7 @@ async function fetchFeed(id: string): Promise<Fetched> {
   const took: { read?: Read | null } = {}
   await fetchInto(data, FEEDS, id, {
     async changes() {
-      const got = await getFeed(feed.url, { etag: feed.etag, lastModified: feed.last_modified })
+      const got = await getFeed(feed.url, { etag: feed.etag, lastModified: feed.last_modified, own: feed.url })
       const read = got.unchanged ? null : readFeed(got.body, got.url)
       if (!got.unchanged && !read) throw new Error(t('{host} no longer sends a feed.', { host: shownHost(feed.url) }))
       return { got, read }

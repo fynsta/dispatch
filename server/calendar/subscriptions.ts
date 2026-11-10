@@ -49,7 +49,7 @@ export function addressOf(address: unknown) {
   return url.href
 }
 
-/** Fetches a calendar as text. With the previous `etag`, returns `unchanged` on a 304. */
+/** Fetches a calendar the user subscribed to as text. With the previous `etag`, returns `unchanged` on a 304. */
 export function get(url: string, { etag }: { etag?: string | null } = {}) {
-  return getPage(url, { etag, accept: 'text/calendar, */*;q=0.1', agent: AGENT, largest: LARGEST })
+  return getPage(url, { etag, accept: 'text/calendar, */*;q=0.1', agent: AGENT, largest: LARGEST, own: url })
 }
