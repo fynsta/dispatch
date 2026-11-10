@@ -142,10 +142,8 @@ app.whenReady().then(async () => {
   // An offscreen window paints at 1x: a larger one zoomed in lays out the same at DEMO_SCALE times the pixels.
   const scale = Number(DEMO_SCALE || 1)
   const area = DEMO_SHOTS ? { width: 1280, height: 800 } : screen.getPrimaryDisplay().workAreaSize
-  // The video's encoder wants even sides.
-  const even = (n) => Math.floor(n / 2) * 2
-  const width = even(Number(DEMO_WIDTH || area.width))
-  const height = even(Number(DEMO_HEIGHT || area.height))
+  const width = Number(DEMO_WIDTH || area.width)
+  const height = Number(DEMO_HEIGHT || area.height)
   console.log(`Filming at ${width}×${height}${scale > 1 ? ` (×${scale})` : ''}.`)
   const options = { width: width * scale, height: height * scale, show: false, webPreferences: { offscreen: true, zoomFactor: scale } }
   const win = new BrowserWindow(options)
