@@ -1,10 +1,9 @@
-import { Plus, RotateCcw, X } from 'lucide-react'
+import { ChevronRight, Plus, RotateCcw, X } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { has } from '../../../server/text/fold.ts'
 import { t, tx } from '../i18n'
 import { byId, clash, clashes, commanded, SHORTCUTS, type Keymap } from '../../../server/keys.ts'
 import { DEFAULT_KEYMAP, keymapOf, keyOf, refused, shown as asShown, spokenKey } from '../keys'
-import { mac } from '../platform'
 import { Hint } from '../components/Controls'
 
 // How long a key waits for a second key to form a sequence such as G I.
@@ -19,14 +18,16 @@ const groups = [...new Set(SHORTCUTS.map((s) => s.group))]
 type Recording = { id: string; replacing?: string; first?: string }
 
 /**
- * Settings → Shortcuts: every shortcut and its keys, with rebinding. Clicking a key or + records the next keypress;
- * a key already bound elsewhere moves here, with a notice. Saved on each change.
+ * Settings → Shortcuts: every shortcut and its keys, with rebinding, in groups that open when clicked or when the
+ * filter finds something in them. Clicking a key or + records the next keypress; a key already bound elsewhere moves
+ * here, with a notice. Saved on each change.
  */
 export function ShortcutSettings({ keys, onSave }: { keys?: Keymap; onSave: (keys: Keymap) => void }) {
   const keymap = useMemo(() => keymapOf(keys), [keys])
   const [recording, setRecording] = useState<Recording | null>(null)
   const [notice, setNotice] = useState('')
   const [filter, setFilter] = useState('')
+  const [open, setOpen] = useState<string[]>([])
   const wait = useRef<ReturnType<typeof setTimeout>>(undefined)
   // Keys that shortcuts took from others while Settings is open: the previous owner and the new one, so they can be given back.
   const lent = useRef<{ key: string; from: string; to: string }[]>([])
@@ -133,11 +134,7 @@ export function ShortcutSettings({ keys, onSave }: { keys?: Keymap; onSave: (key
         {tx('Click a key to replace it, or + to add one. Two keys in a row, like {first} {second}, make a sequence.', {
           first: <kbd key="first">G</kbd>,
           second: <kbd key="second">I</kbd>,
-        })}{' '}
-        {tx('{esc} stops.', { esc: <kbd key="esc">Esc</kbd> })}{' '}
-        {mac
-          ? tx('↑ ↓, ↵, {esc} and {tab} always do what they do, and the composer’s keys are the Mac’s.', { esc: <kbd key="esc">Esc</kbd>, tab: <kbd key="tab">Tab</kbd> })
-          : tx('↑ ↓, ↵, {esc} and {tab} always do what they do, and the composer’s keys are the system’s.', { esc: <kbd key="esc">Esc</kbd>, tab: <kbd key="tab">Tab</kbd> })}
+        })}
       </Hint>
       <div className="key-tools">
         <input type="search" placeholder={t('Find a shortcut or a key')} aria-label={t('Find a shortcut')} value={filter} onChange={(e) => setFilter(e.target.value)} />
@@ -152,10 +149,17 @@ export function ShortcutSettings({ keys, onSave }: { keys?: Keymap; onSave: (key
         {groups.map((group) => {
           const rows = SHORTCUTS.filter((s) => s.group === group && shown(s.id))
           if (!rows.length) return null
+          const expanded = Boolean(words) || open.includes(group)
           return (
             <section key={group}>
-              <h3>{t(group)}</h3>
-              {rows.map(({ id }) => {
+              <h3>
+                <button type="button" className="key-group" aria-expanded={expanded} onClick={() => setOpen((all) => (expanded ? all.filter((g) => g !== group) : [...all, group]))}>
+                  <ChevronRight size={14} />
+                  {t(group)}
+                  <span className="muted">{rows.length}</span>
+                </button>
+              </h3>
+              {expanded && rows.map(({ id }) => {
                 const name = label(id)
                 const here = recording?.id === id ? recording : null
                 const waiting = (replacing?: string) => (here && here.replacing === replacing ? { 'data-recording': true, onKeyDown: onRecordKey, onBlur: () => (clearTimeout(wait.current), setRecording(null)) } : {})

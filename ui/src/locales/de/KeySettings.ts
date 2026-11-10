@@ -10,9 +10,6 @@ export default {
   Shortcuts: 'Kurzbefehle',
   'Click a key to replace it, or + to add one. Two keys in a row, like {first} {second}, make a sequence.':
     'Klicke auf eine Taste, um sie zu ersetzen, oder auf +, um eine hinzuzufügen. Zwei Tasten nacheinander, etwa {first} {second}, ergeben eine Folge.',
-  '{esc} stops.': '{esc} bricht ab.',
-  '↑ ↓, ↵, {esc} and {tab} always do what they do, and the composer’s keys are the Mac’s.':
-    '↑ ↓, ↵, {esc} und {tab} haben immer ihre feste Funktion, und im Editor gelten die Tasten von macOS.',
   'Find a shortcut or a key': 'Kurzbefehl oder Taste suchen',
   'Find a shortcut': 'Kurzbefehl suchen',
   'Every shortcut has its own keys again': 'Alle Kurzbefehle haben wieder ihre eigenen Tasten',
@@ -24,6 +21,4 @@ export default {
   'Reset {name}': '„{name}“ zurücksetzen',
   'Back to {keys}': 'Zurück zu {keys}',
   'Back to no key': 'Zurück zu keiner Taste',
-  '↑ ↓, ↵, {esc} and {tab} always do what they do, and the composer’s keys are the system’s.':
-    '↑ ↓, ↵, {esc} und {tab} haben immer ihre feste Funktion, und im Editor gelten die Tasten des Systems.',
 } satisfies Record<string, string>

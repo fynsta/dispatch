@@ -6,20 +6,14 @@ export default {
   'It isn’t for {email}, so only mail from {addresses} can be signed with it.':
     'Es gilt nicht für {email}, daher kann damit nur E-Mail von {addresses} signiert werden.',
   'Sign new mail with it': 'Neue E-Mails damit signieren',
-  'Sign each message or not with ⇧⌘S in the composer. Encrypted mail opens in Dispatch.':
-    'Mit ⇧⌘S beim Schreiben signierst du jede Nachricht oder nicht. Verschlüsselte E-Mails öffnen sich in Dispatch.',
   'Remove certificate': 'Zertifikat entfernen',
   'Password for {file}': 'Passwort für {file}',
   'Add certificate': 'Zertifikat hinzufügen',
   Cancel: 'Abbrechen',
-  'A certificate signs your mail and opens mail encrypted to you. Your school or company may give you one; Keychain Access exports it as a .p12 file.':
-    'Ein Zertifikat signiert deine E-Mails und öffnet an dich verschlüsselte. Deine Hochschule oder Firma stellt vielleicht eines aus; die Schlüsselbundverwaltung exportiert es als .p12-Datei.',
   'Add certificate…': 'Zertifikat hinzufügen …',
   'Certificate file': 'Zertifikatsdatei',
-  'A certificate signs your mail and opens mail encrypted to you. Your school or company may give you one, as a .p12 file.':
-    'Ein Zertifikat signiert deine E-Mails und öffnet an dich verschlüsselte. Deine Hochschule oder Firma stellt vielleicht eines aus, als .p12-Datei.',
-  'Its key stays in your Keychain; macOS asks once whether Dispatch may use it.':
-    'Der Schlüssel bleibt in deinem Schlüsselbund; macOS fragt einmal, ob Dispatch ihn nutzen darf.',
-  'Or use one from your Keychain, where Mail finds them too:': 'Oder nimm eines aus deinem Schlüsselbund, wo auch Mail sie findet:',
   Use: 'Verwenden',
+  '⇧⌘S in the composer switches it for a message.': '⇧⌘S beim Schreiben schaltet es für eine Nachricht um.',
+  'Usually a .p12 file from your school or company.': 'Meist eine .p12-Datei von deiner Schule oder Firma.',
+  'Or one from your Keychain:': 'Oder eines aus deinem Schlüsselbund:',
 } satisfies Record<string, string>

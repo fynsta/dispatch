@@ -6,8 +6,6 @@ export default {
   'It isn’t for {email}, so only mail from {addresses} can be signed with it.':
     'Es gilt nicht für {email}, daher kann damit nur E-Mail von {addresses} signiert werden.',
   'Sign new mail with it': 'Neue E-Mails damit signieren',
-  'Mail from this account carries the public key, so others can encrypt their answers. Mail encrypted to it opens in Dispatch.':
-    'E-Mails von diesem Account tragen den öffentlichen Schlüssel mit, damit andere ihre Antworten verschlüsseln können. An ihn verschlüsselte E-Mails öffnen sich in Dispatch.',
   'Mail encrypted to this key won’t open any more, unless another app has it too.':
     'An diesen Schlüssel verschlüsselte E-Mails lassen sich dann nicht mehr öffnen, außer eine andere App hat ihn auch.',
   'Remove key': 'Schlüssel entfernen',
@@ -18,8 +16,6 @@ export default {
   'Passphrase for {file}, if it has one': 'Passphrase für {file}, falls er eine hat',
   'Add key': 'Schlüssel hinzufügen',
   Cancel: 'Abbrechen',
-  'A PGP key signs your mail and opens mail encrypted to you. Make one here, or bring your secret key from another app.':
-    'Ein PGP-Schlüssel signiert deine E-Mails und öffnet an dich verschlüsselte. Erstelle hier einen, oder bring deinen geheimen Schlüssel aus einer anderen App mit.',
   'Make a key': 'Schlüssel erstellen',
   'Add key…': 'Schlüssel hinzufügen …',
   'Key file': 'Schlüsseldatei',

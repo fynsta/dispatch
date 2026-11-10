@@ -61,8 +61,8 @@ const GROUPS: { heading?: string; sections: { id: Section; label: string; icon: 
 const SECTIONS = GROUPS.flatMap((g) => g.sections)
 
 /** The senders whose images show without asking, as Settings → Privacy lists them: none while all images show. */
-export const imagesAllowedFrom = (settings: Settings) => ((settings.images ?? 'ask') === 'ask' ? [...(settings.imagesFrom ?? [])].sort() : [])
-const blockedOf = (settings: Settings) => Object.keys(settings.blocked ?? {}).sort()
+export const imagesAllowedFrom = (settings: Settings) => ((settings.images ?? 'ask') === 'ask' ? (settings.imagesFrom ?? []) : [])
+const blockedOf = (settings: Settings) => Object.keys(settings.blocked ?? {})
 const feedsOn = (settings: Settings) => sectionOn(settings, 'feeds')
 
 /**
@@ -667,6 +667,9 @@ export function Blocked({ settings, onUnblock }: { settings: Settings; onUnblock
   return <SetAside label={t('Blocked')} items={blocked.map((address) => [address, address])} undo={t('Unblock')} onUndo={onUnblock} />
 }
 
+/** Orders names as people count: shop2 before shop10. */
+const byName = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' })
+
 /** Where a sub-page of the section shown goes, in place of the section. */
 const SubpageSlot = createContext<{ slot: HTMLElement | null; setCovered: (covered: boolean) => void }>({ slot: null, setCovered: () => {} })
 
@@ -697,7 +700,7 @@ export function SetAside({ label, items, undo, onUndo }: { label: string; items:
   const [open, setOpen] = useState(false)
   const [filter, setFilter] = useState('')
   if (!items.length) return null
-  const shown = items.filter(([, name]) => name.toLowerCase().includes(filter.trim().toLowerCase()))
+  const shown = items.filter(([, name]) => name.toLowerCase().includes(filter.trim().toLowerCase())).sort(([, a], [, b]) => byName.compare(a, b))
   return (
     <>
       <button type="button" className="setting-link" onClick={() => setOpen(true)}>

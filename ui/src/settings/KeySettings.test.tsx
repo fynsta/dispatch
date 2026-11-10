@@ -4,14 +4,15 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ShortcutSettings } from './KeySettings'
 import type { Keymap } from '../../../server/keys.ts'
 
-/** The section, saving as App does: what it saves is what it shows next. */
-function setup(keys?: Keymap) {
+/** The section, saving as App does: what it saves is what it shows next; its groups open unless `closed`. */
+function setup(keys?: Keymap, closed = false) {
   const onSave = vi.fn()
   function Host() {
     const [saved, setSaved] = useState(keys)
     return <ShortcutSettings keys={saved} onSave={(k) => (onSave(k), setSaved(k))} />
   }
   render(<Host />)
+  if (!closed) screen.getAllByRole('button', { expanded: false }).forEach((group) => fireEvent.click(group))
   return onSave
 }
 
@@ -24,10 +25,15 @@ const keysOf = (label: string) =>
 afterEach(() => vi.useRealTimers())
 
 describe('Settings → Shortcuts', () => {
-  it('lists every shortcut with its keys, by what it is for', () => {
-    setup()
-    expect(screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual(['Move around', 'Act', 'Go to', 'Calendar', 'Tasks', 'People', 'More'])
+  it('lists every shortcut with its keys, in groups by what it is for that open when clicked', () => {
+    setup(undefined, true)
+    expect(screen.getAllByRole('button', { expanded: false }).map((b) => b.textContent!.replace(/\d+$/, ''))).toEqual(['Move around', 'Act', 'Go to', 'Calendar', 'Tasks', 'People', 'More'])
+    expect(document.querySelectorAll('.key-row')).toHaveLength(0)
+    fireEvent.click(screen.getByRole('button', { name: /^Act/ }))
+    expect(screen.getByRole('button', { name: /^Act/ })).toHaveAttribute('aria-expanded', 'true')
     expect(keysOf('Delete')).toEqual(['#', '⌘⌫'])
+    fireEvent.click(screen.getByRole('button', { name: /^Go to/ }))
+    fireEvent.click(screen.getByRole('button', { name: /^More/ }))
     expect(keysOf('Inbox')).toEqual(['G I'])
     expect(keysOf('Save as PDF')).toEqual([])
   })
@@ -185,7 +191,8 @@ describe('Settings → Shortcuts', () => {
   })
 
   it('finds a shortcut by what it does or by its key', () => {
-    setup()
+    setup(undefined, true)
+    expect(document.querySelectorAll('.key-row')).toHaveLength(0)
     fireEvent.change(screen.getByRole('searchbox', { name: 'Find a shortcut' }), { target: { value: 'reply' } })
     expect([...document.querySelectorAll('.key-row > span')].map((s) => s.textContent)).toEqual(['Reply', 'Reply all', 'Reply to list', 'Reply by voice', 'Auto-reply'])
     fireEvent.change(screen.getByRole('searchbox', { name: 'Find a shortcut' }), { target: { value: '⌘u' } })

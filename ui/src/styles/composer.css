@@ -740,6 +740,39 @@
   color: var(--faint);
 }
 
+/* A group of shortcuts, opened and closed by its heading. */
+.settings-body .key-settings h3 {
+  margin: 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.key-group {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  width: 100%;
+  padding: var(--s3) 0;
+  font-size: var(--text);
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--fg);
+}
+
+.key-group svg {
+  color: var(--muted);
+  transition: transform var(--fast) ease;
+}
+
+.key-group[aria-expanded='true'] svg {
+  transform: rotate(90deg);
+}
+
+.key-group .muted {
+  margin-left: auto;
+  font-weight: 400;
+}
+
 /* An account's name or address, as it is written. */
 .writing h3.account {
   text-transform: none;

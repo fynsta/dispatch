@@ -82,9 +82,6 @@ export function PgpSettings({ account, onChanged }: { account: Account; onChange
             </p>
           )}
           <Switch label={t('Sign new mail with it')} checked={key.sign} disabled={busy} onChange={setSigning} />
-          <p className="muted small hint">
-            {t('Mail from this account carries the public key, so others can encrypt their answers. Mail encrypted to it opens in Dispatch.')}
-          </p>
           {removing ? (
             <div className="ask">
               <span>{t('Mail encrypted to this key won’t open any more, unless another app has it too.')}</span>
@@ -123,7 +120,6 @@ export function PgpSettings({ account, onChanged }: { account: Account; onChange
         </form>
       ) : (
         <>
-          <p className="muted small hint">{t('A PGP key signs your mail and opens mail encrypted to you. Make one here, or bring your secret key from another app.')}</p>
           <div className="mailbox-buttons">
             <button type="button" className="ghost" disabled={busy} onClick={make}>
               {t('Make a key')}

@@ -100,10 +100,7 @@ export function CertificateSettings({ account, onChanged }: { account: Account; 
             </p>
           )}
           <Switch label={t('Sign new mail with it')} checked={certificate.sign} disabled={busy} onChange={setSigning} />
-          <p className="muted small hint">
-            {shown(t('Sign each message or not with ⇧⌘S in the composer. Encrypted mail opens in Dispatch.'))}
-            {certificate.keychain && ` ${t('Its key stays in your Keychain; macOS asks once whether Dispatch may use it.')}`}
-          </p>
+          <p className="muted small hint">{shown(t('⇧⌘S in the composer switches it for a message.'))}</p>
           <button type="button" className="ghost" disabled={busy} onClick={remove}>
             {t('Remove certificate')}
           </button>
@@ -125,16 +122,10 @@ export function CertificateSettings({ account, onChanged }: { account: Account; 
         </form>
       ) : (
         <>
-          <p className="muted small hint">
-            {t(
-              mac
-                ? phrase('A certificate signs your mail and opens mail encrypted to you. Your school or company may give you one; Keychain Access exports it as a .p12 file.')
-                : phrase('A certificate signs your mail and opens mail encrypted to you. Your school or company may give you one, as a .p12 file.'),
-            )}
-          </p>
+          <p className="muted small hint">{t('Usually a .p12 file from your school or company.')}</p>
           {identities.length > 0 && (
             <>
-              <p className="muted small hint">{t('Or use one from your Keychain, where Mail finds them too:')}</p>
+              <p className="muted small hint">{t('Or one from your Keychain:')}</p>
               <ul className="keychain-identities">
                 {identities.map((identity) => (
                   <li key={identity.id}>
