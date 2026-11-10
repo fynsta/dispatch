@@ -173,7 +173,8 @@ async function replay(list: ListRow, account: TaskAccount, action: Action): Prom
       for (const w of waitingIn(list).filter((w) => w.action.kind === 'detach' && w.action.file === action.file)) setWaiting(w.seq, { ...w.action, remote: added })
     }
     const kept = await keeper.files(account, list, { remote })
-    inTransaction(() => setFiles(action.task, kept))
+    const queued = waitingIn(list).flatMap((w) => (w.action.kind === 'attach' && w.action.task === action.task ? [w.action.file] : []))
+    inTransaction(() => setFiles(action.task, kept, queued))
   }
 }
 

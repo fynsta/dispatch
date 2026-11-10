@@ -400,6 +400,15 @@ describe('Microsoft To Do', () => {
     ])
   })
 
+  it('keeps both of two files added one after the other, the second while the first is still on its way', async () => {
+    const receipts = named('Send the receipts')
+    await tasksFiles.attach(receipts.id, { filename: 'lunch.txt', content: 'YQ==' })
+    await tasksFiles.attach(receipts.id, { filename: 'taxi.txt', content: 'Yg==' })
+    await settled()
+    expect(todo().find((t) => t.title === 'Send the receipts').attachments.map((f) => f.name)).toEqual(['lunch.txt', 'taxi.txt'])
+    expect(named('Send the receipts').attachments.map((f) => f.name)).toEqual(['lunch.txt', 'taxi.txt'])
+  })
+
   it('keeps a task’s files in To Do, lists them without their bytes, fetches one when it is opened, and takes it away', async () => {
     const receipts = named('Send the receipts')
     const content = Buffer.from('lunch, 14,50').toString('base64')

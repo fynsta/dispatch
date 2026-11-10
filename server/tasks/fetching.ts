@@ -41,10 +41,13 @@ export async function discover(source?: string) {
   return (await listEach(LISTS, accounts, listsOf, ensureRows)) || changed
 }
 
-/** Replaces a task's files with the ones the source reports; `content` is base64 when present, else what was fetched of the same file before. */
-export function setFiles(task: string, found: FoundFile[]) {
+/**
+ * Replaces a task's files with the ones the source reports, but for `queued`, files still waiting to be sent to it;
+ * `content` is base64 when present, else what was fetched of the same file before.
+ */
+export function setFiles(task: string, found: FoundFile[], queued: string[] = []) {
   const kept = new Map((data().prepare('SELECT id, content FROM files WHERE task = ? AND content IS NOT NULL').all(task) as Pick<FileRow, 'id' | 'content'>[]).map((f) => [f.id, f.content]))
-  data().prepare('DELETE FROM files WHERE task = ?').run(task)
+  data().prepare('DELETE FROM files WHERE task = ? AND id NOT IN (SELECT value FROM json_each(?))').run(task, JSON.stringify(queued))
   for (const file of found) {
     const id = `f${hash(`${task}\n${file.remote ?? randomUUID()}`)}`
     data().prepare('INSERT OR REPLACE INTO files (id, task, remote, name, type, size, content) VALUES (?, ?, ?, ?, ?, ?, ?)').run(
