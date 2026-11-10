@@ -416,6 +416,28 @@ describe('writing to Google calendars', () => {
     expect(written[2].body).toEqual({ summary: 'Once' })
   })
 
+  it('keeps each guest’s answer and the account’s own line when the guests change, which Google would otherwise reset and drop', async () => {
+    events['me@gmail.com'] = [{ ...lunch, organizer: { email: 'me@gmail.com', self: true }, attendees: [{ email: 'me@gmail.com', organizer: true, self: true, responseStatus: 'accepted' }, { email: 'anna@example.com', displayName: 'Anna', responseStatus: 'accepted' }] }]
+    const guests = [{ name: 'Anna', address: 'anna@example.com' }, { name: 'Ben', address: 'ben@example.com' }, { name: 'Me', address: 'me@gmail.com' }]
+    await gcal.update(account, calendar, { href: 'lunch' }, { guests })
+    expect(written.at(-1).body.attendees).toEqual([
+      { email: 'me@gmail.com', responseStatus: 'accepted' },
+      { email: 'anna@example.com', displayName: 'Anna', responseStatus: 'accepted' },
+      { email: 'ben@example.com', displayName: 'Ben' },
+    ])
+    await gcal.update(account, calendar, { href: 'lunch' }, { guests: [] })
+    expect(written.at(-1).body.attendees).toEqual([])
+  })
+
+  it('keeps the guests’ answers in the event that takes over from an occurrence on', async () => {
+    const stamp = (ms) => iso(ms).replace(/[-:]/g, '').replace('.000', '')
+    const ics = crlf(['BEGIN:VCALENDAR', 'BEGIN:VEVENT', 'UID:standup@google.com', `DTSTART:${stamp(soon)}`, `DTEND:${stamp(soon + HOUR / 4)}`, 'RRULE:FREQ=WEEKLY;COUNT=4', 'END:VEVENT', 'END:VCALENDAR'])
+    const key = iso(soon + 14 * 24 * HOUR)
+    const resource = { href: 'standup', key, was: { start: key, end: iso(soon + 14 * 24 * HOUR + HOUR / 4) }, repeats: true, ics }
+    await gcal.update(account, calendar, resource, { guests: [{ name: 'Anna', address: 'anna@example.com' }, { name: 'Ben', address: 'ben@example.com' }] }, { which: 'following' })
+    expect(written[0]).toMatchObject({ method: 'POST', body: { attendees: [{ email: 'me@gmail.com', responseStatus: 'tentative' }, { email: 'anna@example.com', responseStatus: 'accepted' }, { email: 'ben@example.com' }] } })
+  })
+
   it('changes an occurrence and those after it as Google does: the rule ends before it, and a new event repeats from it on', async () => {
     const stamp = (ms) => iso(ms).replace(/[-:]/g, '').replace('.000', '')
     const ics = crlf(['BEGIN:VCALENDAR', 'BEGIN:VEVENT', 'UID:standup@google.com', `DTSTART:${stamp(soon)}`, `DTEND:${stamp(soon + HOUR / 4)}`, 'RRULE:FREQ=WEEKLY;COUNT=4', 'END:VEVENT', 'END:VCALENDAR'])

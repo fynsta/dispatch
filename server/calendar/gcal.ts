@@ -359,8 +359,10 @@ export async function update(account: CalendarAccount, calendar: Calendar, resou
       body.recurrence = !('repeat' in draft) ? moved : draft.repeat ? [`RRULE:${draft.repeat}`, ...moved.filter((l) => !/^RRULE:/i.test(l))] : []
     }
   }
-  if (one) return void (await google(account, `${eventsOf(calendar)}/${encodeURIComponent(instanceId(href, key))}`, TELL, { method: 'PATCH', body }))
-  const patched = await google(account, `${eventsOf(calendar)}/${encodeURIComponent(href)}`, TELL, ifMatch(etag, { method: 'PATCH', body }))
+  const path = `${eventsOf(calendar)}/${encodeURIComponent(one ? instanceId(href, key) : href)}`
+  if (body.attendees?.length) body.attendees = keepingAnswers(body.attendees, (await google(account, path)).attendees ?? [], account)
+  if (one) return void (await google(account, path, TELL, { method: 'PATCH', body }))
+  const patched = await google(account, path, TELL, ifMatch(etag, { method: 'PATCH', body }))
   return { etag: patched.etag ?? null }
 }
 
@@ -368,8 +370,21 @@ export async function update(account: CalendarAccount, calendar: Calendar, resou
 function carried(event: Json): Json {
   const kept = ['summary', 'description', 'location', 'source', 'transparency', 'visibility', 'colorId', 'reminders', 'conferenceData', 'attachments', 'guestsCanModify', 'guestsCanInviteOthers', 'guestsCanSeeOtherGuests']
   const body = Object.fromEntries(kept.filter((k) => event[k] !== undefined).map((k) => [k, event[k]]))
-  if (event.attendees) body.attendees = event.attendees.map(({ email, displayName, optional, responseStatus, resource }: Json) => ({ email, displayName, optional, responseStatus, resource }))
+  if (event.attendees) body.attendees = event.attendees.map(attendeeOf)
   return body
+}
+
+const attendeeOf = ({ email, displayName, optional, responseStatus, resource }: Json): Json => ({ email, displayName, optional, responseStatus, resource })
+
+/**
+ * The guests a body lists, each with the answer it had in `before`, and the account's own line: a list sent without
+ * them makes Google drop the account and ask everyone again.
+ */
+function keepingAnswers(attendees: Json[], before: Json[], account: CalendarAccount): Json[] {
+  if (!attendees.length) return attendees
+  const had = new Map(before.map((a) => [a.email?.toLowerCase(), attendeeOf(a)]))
+  const own = had.get(account.email.toLowerCase())
+  return [...(own ? [own] : []), ...attendees.map((a) => ({ ...had.get(a.email.toLowerCase()), ...a }))]
 }
 
 /**
@@ -388,6 +403,7 @@ async function following(account: CalendarAccount, calendar: Calendar, { href, k
   const allDay = draft.allDay ?? was.start.length === 10
   const zone = draft.timeZone ?? series.start?.timeZone ?? hereZone()
   const body = { ...carried(series), ...bodyOf(draft, account) }
+  if (draft.guests) body.attendees = keepingAnswers(body.attendees, series.attendees ?? [], account)
   body.start = timeOf(draft.start ?? was.start, allDay, zone)
   body.end = timeOf(draft.end ?? was.end, allDay, zone)
   body.recurrence = draft.repeat === null ? [] : [`RRULE:${draft.repeat ?? split.after}`, ...others]
