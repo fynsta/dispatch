@@ -117,6 +117,18 @@ export function htmlToMarkdown(html: string | null | undefined): string {
   )
 }
 
+/**
+ * Notes that may be HTML, such as an event's from Google or Outlook, as composer Markdown. Their pictures are left out:
+ * loading one would tell whoever wrote the notes that they were read. Google's iCalendar adds Meet's block as text after
+ * notes written as HTML, so that is kept as it is.
+ */
+export function notesMarkdown(notes: string) {
+  const at = notes.search(/^-::~/m)
+  const [html, text] = at < 0 ? [notes, ''] : [notes.slice(0, at), notes.slice(at)]
+  if (!/<\/?(?:br|p|div|span|b|i|u|strong|em|a|ul|ol|li|html|body)\b[^<>]*>/i.test(html)) return notes
+  return [htmlToMarkdown(html).replace(/!\[[^\]]*\]\([^)]*\)/g, '').trim(), text].filter(Boolean).join('\n\n')
+}
+
 // Private-use placeholder characters handed to html-to-text; real mail doesn't contain them.
 const OPEN = '\uE000'
 const CLOSE = '\uE001'

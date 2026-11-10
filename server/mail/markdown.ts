@@ -115,6 +115,9 @@ export function isFormatted(markdown: string | null | undefined, quote?: string 
   return /<(?!\/?(?:p|br|blockquote)\b)/.test(html)
 }
 
+/** Markdown as HTML where it formats something; null where it reads the same as plain text. */
+export const formattedHtml = (markdown: string) => (isFormatted(markdown) ? markdownToHtml(markdown.trim()) : null)
+
 /** Markdown that formats nothing, as plain text: removes backslash escapes except inside URLs, which are sent as written. */
 export const plainOf = (markdown: string | null | undefined) =>
   (markdown ?? '').replace(

@@ -379,6 +379,23 @@
   color: var(--muted);
 }
 
+/* A task's or an event's notes, without the toolbar, as tall as what they hold. */
+.notes .rich-scroll {
+  overflow: visible;
+  scrollbar-gutter: auto;
+}
+
+.notes .rich-text {
+  min-height: 1.6em;
+  padding: 0;
+  font-size: var(--text);
+  line-height: 1.6;
+}
+
+.notes .rich-text a {
+  cursor: pointer;
+}
+
 .rich-text .find-mark {
   border-radius: 3px;
   background: color-mix(in srgb, var(--accent) 22%, transparent);

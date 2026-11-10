@@ -3,6 +3,7 @@ import { peopleIn } from '../compose/drafts'
 import { addDays, endOf, instantIn, linkOf, msOf, wallOf, withoutEnd } from './calendar'
 import type { CalendarEvent, CalendarInfo, EventDraft, EventFile } from '../../../server/api/calendar.js'
 import { dayKey, hereZone } from '../../../server/text/dates.ts'
+import { joinedNotes, splitNotes } from '../../../server/calendar/notes.ts'
 
 /** The editor's form state: dates and times as typed, on the wall clock in `zone`. */
 export type Fields = {
@@ -22,6 +23,8 @@ export type Fields = {
   meeting: boolean
   /** Meeting link, stored as a "Join:" line at the top of the notes, which the event view's Join button reads. */
   link: string
+  /** The block a meeting service added to the notes for joining, put back after them unchanged. */
+  block: string | null
   /** RRULE without its end: '' for none, KEPT for a rule the editor can't show (left unchanged). */
   repeat: string
   ends: 'never' | 'on' | 'after'
@@ -41,9 +44,7 @@ export function fieldsOf(event: CalendarEvent | null, draft: (Partial<EventDraft
   const endZone = event?.endTimeZone ?? draft?.endTimeZone ?? zone
   const nextHour = new Date(Math.ceil(Date.now() / 3600_000) * 3600_000)
   const source = event ?? draft
-  // A "Join:" link in the notes moves to the link field.
-  const given = Boolean(event?.meeting && joinLine(event.meeting).test(source?.description ?? ''))
-  const notes = given ? (source!.description ?? '').replace(joinLine(event!.meeting!), '').trim() : (source?.description ?? '')
+  const { notes, link, block } = splitNotes(source?.description ?? '')
   const allDay = Boolean(source?.allDay)
   const start = source?.start ? new Date(msOf(source.start)) : nextHour
   const rule = event ? event.repeat : (draft?.repeat ?? null)
@@ -74,7 +75,8 @@ export function fieldsOf(event: CalendarEvent | null, draft: (Partial<EventDraft
       .join(', '),
     reminders: (event ? event.reminders : draft?.reminders) ?? defaultReminders(allDay),
     meeting: false,
-    link: given ? event!.meeting! : '',
+    link: link ?? '',
+    block,
     repeat: rule ? withoutEnd(rule) : event?.repeats ? KEPT : '',
     ends: ending ? ('count' in ending ? 'after' : 'on') : 'never',
     until: ending && 'until' in ending ? ending.until : dayKey(addDays(start, 28)),
@@ -99,7 +101,7 @@ export function draftFrom(fields: Fields): EventDraft {
   return {
     summary: fields.summary.trim(),
     location: fields.location.trim(),
-    description: [linkOf(fields.link) && `Join: ${linkOf(fields.link)}`, fields.description.trim()].filter(Boolean).join('\n\n'),
+    description: joinedNotes({ notes: fields.description, link: linkOf(fields.link), block: fields.block }),
     allDay: fields.allDay,
     start,
     end,
@@ -112,9 +114,6 @@ export function draftFrom(fields: Fields): EventDraft {
     files: fields.files,
   }
 }
-
-/** Matches the "Join:" line for a meeting link in event notes, with trailing whitespace and newlines. */
-const joinLine = (link: string) => new RegExp(`^Join: ${link.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}[ \t]*(\r?\n)*`, 'm')
 
 /** The fields that differ between two drafts, so an update sends only those. */
 export function changes(before: EventDraft, after: EventDraft): Partial<EventDraft> {

@@ -184,7 +184,7 @@ describe('Microsoft calendars', () => {
     ])
     expect(oauth.accessToken).toHaveBeenCalledWith(account, CALENDAR_SCOPE)
     expect(asked[0]).toMatchObject({ auth: 'Bearer token', prefer: expect.stringContaining('outlook.timezone="UTC"') })
-    expect(asked[0].prefer).toContain('outlook.body-content-type="text"')
+    expect(asked[0].prefer).toContain('outlook.body-content-type="html"')
   })
 
   it('shows every page of occurrences over the span, with how the account answered and the link to join', async () => {
@@ -262,7 +262,7 @@ describe('Microsoft calendars', () => {
     expect(result.removed).toEqual(['standup-series'])
   })
 
-  it('reads all of an event’s notes, not the preview of them, as text from HTML too', async () => {
+  it('reads all of an event’s notes, not the preview of them, keeping HTML’s formatting', async () => {
     const long = `${'Agenda. '.repeat(40)}\r\nJoin: https://teams.microsoft.com/l/meetup-join/1`
     occurrences['AAMk-cal'] = [
       { ...lunch, bodyPreview: long.slice(0, 255), body: { contentType: 'text', content: long } },
@@ -271,7 +271,7 @@ describe('Microsoft calendars', () => {
     await calendars.refreshNow()
     const [lunchFound, tripFound] = found()
     expect(reading.event(lunchFound.id).description).toBe(long.replace('\r\n', '\n'))
-    expect(reading.event(tripFound.id).description).toBe('Pack boots\n\nThe hut <https://maps.example/hut>')
+    expect(reading.event(tripFound.id).description).toBe('Pack **boots**\n\n[The hut](https://maps.example/hut)')
   })
 
   it('takes in what the delta link says changed: a moved occurrence, one removed, and one called off, which stays', async () => {
@@ -405,10 +405,10 @@ describe('writing to Microsoft calendars', () => {
     const resource = { href: 'lunch', repeats: false, ics }
     await mscal.update(account, calendar, resource, { description: `Bring the plans & the budget.\n\n${shown}` })
     expect(asked.at(-1)).toMatchObject({ path: '/me/events/lunch', prefer: expect.stringContaining('outlook.body-content-type="html"') })
-    expect(written[0].body).toEqual({ body: { contentType: 'html', content: `<html><body><div>Bring the plans &amp; the budget.</div>${block}</body></html>` } })
+    expect(written[0].body).toEqual({ body: { contentType: 'html', content: `<html><body><p>Bring the plans &amp; the budget.</p>${block}</body></html>` } })
     // Taken out of the notes, the block stays all the same, or the meeting would stop working.
     await mscal.update(account, calendar, resource, { description: 'Bring the plans.\nAnd the budget.' })
-    expect(written[1].body.body.content).toBe(`<html><body><div>Bring the plans.<br>And the budget.</div>${block}</body></html>`)
+    expect(written[1].body.body.content).toBe(`<html><body><p>Bring the plans.<br>\nAnd the budget.</p>${block}</body></html>`)
   })
 
   it('changes an occurrence, or its series moved by as much, and deletes and answers the series', async () => {

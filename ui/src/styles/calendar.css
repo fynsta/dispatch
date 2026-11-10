@@ -813,10 +813,37 @@
   color: var(--danger);
 }
 
-.event-detail .description {
-  color: var(--muted);
+.event-detail .notes .rich-text {
   font-size: var(--text-sm);
-  white-space: pre-wrap;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+
+.event-dial-in {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: var(--text-sm);
+}
+
+.event-dial-in > span {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px var(--s3);
+}
+
+.event-dial-in > span:empty {
+  display: none;
+}
+
+.event-dial-code {
+  font-variant-numeric: tabular-nums;
+  border-radius: var(--radius);
+}
+
+.event-dial-code:hover {
+  color: var(--accent);
 }
 
 /* The day beside the mail, with 0: where the person panel otherwise is. */

@@ -402,23 +402,6 @@
   border-radius: var(--radius);
 }
 
-/* Notes in the composer's editor, without its toolbar, as tall as what they hold. */
-.task-notes .rich-scroll {
-  overflow: visible;
-  scrollbar-gutter: auto;
-}
-
-.task-notes .rich-text {
-  min-height: 1.6em;
-  padding: 0;
-  font-size: var(--text);
-  line-height: 1.6;
-}
-
-.task-notes .rich-text a {
-  cursor: pointer;
-}
-
 .step {
   position: relative;
   display: flex;

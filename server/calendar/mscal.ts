@@ -5,7 +5,8 @@ import { NO_ALARM, timeLine as zonedLine } from './events.ts'
 import { addressesOf } from '../mail/identities.ts'
 import * as log from '../log.ts'
 import { hereZone } from '../text/dates.ts'
-import { htmlToText } from '../text/html.ts'
+import { htmlToText, notesMarkdown } from '../text/html.ts'
+import { formattedHtml, markdownToHtml } from '../mail/markdown.ts'
 import { attachLine, calendarOf, cn, DAY, ianaZone, instantOf, knownZone, stamp, text, wallIn, wallMs } from './ical.ts'
 import { escapeText, fold } from '../text/contentlines.ts'
 import { isPersonalMicrosoft } from '../accounts/discover.ts'
@@ -16,7 +17,7 @@ import type { CalendarAccount, Changes, RemoteCalendar, Synced, Target } from '.
 import type { CalendarRow, Resource } from './copy.ts'
 import type { Answering, EventDraft, EventFile, Rsvp, Span, Which } from '../api/calendar.js'
 import type { Written } from './sources.ts'
-import { escapeHtml } from '../text/escape.ts'
+import { joinedNotes, splitNotes } from './notes.ts'
 import { phrase } from '../text/i18n.ts'
 
 /*
@@ -76,14 +77,14 @@ export async function checkAccess(account: CalendarAccount) {
 
 /**
  * A Graph request to `url` (a path or a link Graph returned). Asks for UTC so times come as instants, and for event
- * notes as plain text, or as HTML (as Outlook stores them) with `html`.
+ * notes as HTML, as Outlook stores them.
  */
-const graph = (account: CalendarAccount, url: string, { html = false, ...call }: Call & { html?: boolean } = {}): Promise<Json> =>
+const graph = (account: CalendarAccount, url: string, call: Call = {}): Promise<Json> =>
   askGraph(account, url.startsWith('http') ? url : asMailbox(account, url), {
     ...call,
     scope: scopeOf(account),
     refused: () => refused(account),
-    headers: { prefer: `outlook.timezone="UTC", outlook.body-content-type="${html ? 'html' : 'text'}", odata.maxpagesize=200` },
+    headers: { prefer: 'outlook.timezone="UTC", outlook.body-content-type="html", odata.maxpagesize=200' },
   })
 
 const fetchAll = (account: CalendarAccount, url: string) => graphPages((next) => graph(account, next), url)
@@ -303,7 +304,7 @@ function icsOf(account: CalendarAccount, event: Json, files: EventFile[] = []) {
 function notesOf(event: Json): string {
   const { content, contentType } = event.body ?? {}
   if (!content) return event.bodyPreview ?? ''
-  return (contentType?.toLowerCase() === 'html' ? htmlToText(content) : content).replace(/\r\n?/g, '\n').trim()
+  return (contentType?.toLowerCase() === 'html' ? notesMarkdown(content) : content).replace(/\r\n?/g, '\n').trim()
 }
 
 // --- Repeating
@@ -412,7 +413,10 @@ function bodyOf(draft: Draft, account: CalendarAccount) {
   const body: Json = {}
   if (typeof draft.summary === 'string') body.subject = draft.summary.trim()
   if (typeof draft.location === 'string') body.location = { displayName: draft.location.trim() }
-  if (typeof draft.description === 'string') body.body = { contentType: 'text', content: draft.description.trim() }
+  if (typeof draft.description === 'string') {
+    const html = formattedHtml(draft.description)
+    body.body = html ? { contentType: 'html', content: html } : { contentType: 'text', content: draft.description.trim() }
+  }
   if (draft.start) {
     body.isAllDay = Boolean(draft.allDay)
     body.start = timeOf(draft.start, draft.allDay, draft.timeZone)
@@ -520,17 +524,15 @@ function meetingBlock(html: string) {
 }
 
 /**
- * New notes for online meeting `id` as HTML that keeps its join block (see meetingBlock). When `notes` end with the
- * block's text as it was shown (`was`), that text is removed first. Null when the event has no block.
+ * New notes for online meeting `id` as HTML that keeps its join block (see meetingBlock), in place of the block's text
+ * in `notes`. Null when the event has no block.
  */
-async function meetingNotes(account: CalendarAccount, id: string, notes: string, was: string) {
-  const event = await graph(account, `me/events/${encodeURIComponent(id)}?$select=body,isOnlineMeeting`, { html: true })
+async function meetingNotes(account: CalendarAccount, id: string, notes: string) {
+  const event = await graph(account, `me/events/${encodeURIComponent(id)}?$select=body,isOnlineMeeting`)
   const block = event.isOnlineMeeting && event.body?.contentType?.toLowerCase() === 'html' && meetingBlock(event.body.content ?? '')
   if (!block) return null
-  const shown = was?.match(/^_{10,}[\s\S]*/m)?.[0].trim()
-  const userNotes = shown && notes.endsWith(shown) ? notes.slice(0, -shown.length).trim() : notes
-  const userHtml = userNotes ? `<div>${escapeHtml(userNotes).replace(/\n/g, '<br>')}</div>` : ''
-  return { contentType: 'html', content: `<html><body>${userHtml}${block}</body></html>` }
+  const written = joinedNotes({ ...splitNotes(notes), block: null })
+  return { contentType: 'html', content: `<html><body>${written ? markdownToHtml(written) : ''}${block}</body></html>` }
 }
 
 /**
@@ -546,10 +548,10 @@ export async function update(account: CalendarAccount, calendar: Calendar, resou
   const body = bodyOf(draft, account)
   // Unchanged notes are left as Outlook has them (HTML with a meeting's join block) instead of being overwritten with their text.
   const event = resource.ics && calendarOf(resource.ics)?.events[0]
-  if (body.body && event && body.body.content === text(event, 'DESCRIPTION')) delete body.body
+  if (body.body && event && draft.description === text(event, 'DESCRIPTION')) delete body.body
   // Changed notes of an online meeting keep the join block.
   const target = !repeats || which === 'one' ? href : seriesOf(resource)
-  if (body.body) body.body = (await meetingNotes(account, target, body.body.content, event ? text(event, 'DESCRIPTION') : '')) ?? body.body
+  if (body.body) body.body = (await meetingNotes(account, target, draft.description as string)) ?? body.body
   // The recurrence belongs to the series, not to one occurrence; an event made to repeat starts repeating on its own day.
   if (repeats && which === 'one') delete body.recurrence
   if (!repeats && draft.repeat && !body.start && was) body.recurrence = recurrenceOf(draft.repeat, dayIn(was.start, draft.timeZone), draft.timeZone ?? hereZone())

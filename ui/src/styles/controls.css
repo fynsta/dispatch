@@ -508,7 +508,7 @@
 
 .event-editor .event-row-field > input,
 .event-editor .event-row-field > select,
-.event-editor .event-row-field > textarea,
+.event-editor .event-row-field > .notes,
 .event-editor .event-row-field .address input,
 .event-editor .place-field input,
 .event-editor .event-when-line input {
@@ -523,14 +523,15 @@
   font: inherit;
 }
 
-.event-editor .event-row-field > :is(input, select, textarea):hover,
+.event-editor .event-row-field > :is(input, select, .notes):hover,
 .event-editor .event-row-field .address input:hover,
 .event-editor .place-field input:hover,
 .event-editor .event-when-line input:hover {
   background: var(--chip);
 }
 
-.event-editor .event-row-field > :is(input, select, textarea):focus,
+.event-editor .event-row-field > :is(input, select):focus,
+.event-editor .event-row-field > .notes:focus-within,
 .event-editor .event-row-field .address input:focus,
 .event-editor .place-field input:focus,
 .event-editor .event-when-line input:focus {
@@ -558,9 +559,8 @@
   margin-left: 0;
 }
 
-.event-editor textarea {
-  resize: vertical;
-  min-height: 64px;
+.event-editor .notes .rich-text {
+  min-height: 4.8em;
 }
 
 .event-repeat-line {

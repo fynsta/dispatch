@@ -21,6 +21,24 @@ function open(accounts: Account[], event: CalendarEvent | null = null) {
 
 const pdf = () => new File(['%PDF'], 'Agenda.pdf', { type: 'application/pdf' })
 
+describe('the notes', () => {
+  it('leave out a Teams meeting’s block to join it, and keep it after them once changed', async () => {
+    const block = `${'_'.repeat(40)}\nMicrosoft Teams meeting\n[Join the meeting now](https://teams.microsoft.com/l/meetup-join/1)\nMeeting ID: 312 456 789 012\n${'_'.repeat(40)}`
+    const event = {
+      id: 'review', calendar: 'a1-cal', calendarName: 'Work', uid: 'review', sequence: 0, summary: 'Review', location: '', description: `Bring the plans.\n\n${block}`,
+      start: '2026-11-03T10:00:00.000Z', end: '2026-11-03T11:00:00.000Z', allDay: false, repeats: false, cancelled: false, organizer: null, attendees: [], files: [],
+      url: null, meeting: 'https://teams.microsoft.com/l/meetup-join/1', writable: true, kind: 'microsoft', answer: null, mine: true, reminders: [10], timeZone: 'UTC', endTimeZone: null, repeat: null, fromGmail: false, guestsCanModify: false, birthday: null, mail: null,
+    } satisfies CalendarEvent
+    const { onSave, editor } = open([google], event)
+    const notes = within(editor).getByRole('textbox', { name: 'Notes' })
+    expect(notes).toHaveValue('Bring the plans.')
+    fireEvent.change(notes, { target: { value: 'Bring the **budget**.' } })
+    fireEvent.click(within(editor).getByRole('button', { name: /Save/ }))
+    await waitFor(() => expect(onSave).toHaveBeenCalled())
+    expect((onSave.mock.calls[0] as unknown[])[2]).toEqual({ description: `Bring the **budget**.\n\n${block}` })
+  })
+})
+
 describe('the calendar picker', () => {
   it('names each calendar with its account, as accounts’ calendars share names', () => {
     const work: Account = { ...account('a2', 'anna@launch.example', 'Anna'), label: 'LAUNCH' }

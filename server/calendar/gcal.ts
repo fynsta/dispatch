@@ -15,6 +15,7 @@ import type { CalendarRow, Resource } from './copy.ts'
 import type { Answering, EventDraft, Rsvp, Span, Which } from '../api/calendar.js'
 import type { Written } from './sources.ts'
 import { phrase } from '../text/i18n.ts'
+import { formattedHtml } from '../mail/markdown.ts'
 
 /*
  * Calendars of Google accounts via the Google Calendar API, using the token the account signed in with: the calendars
@@ -219,7 +220,7 @@ function bodyOf(draft: Draft, account: CalendarAccount) {
   const body: Json = {}
   if (typeof draft.summary === 'string') body.summary = draft.summary.trim()
   if (typeof draft.location === 'string') body.location = draft.location.trim()
-  if (typeof draft.description === 'string') body.description = draft.description.trim()
+  if (typeof draft.description === 'string') body.description = formattedHtml(draft.description) ?? draft.description.trim()
   if (draft.start) {
     const end = draft.end && draft.end > draft.start ? draft.end : draft.start
     body.start = timeOf(draft.start, draft.allDay, draft.timeZone)

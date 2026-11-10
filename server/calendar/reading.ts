@@ -4,6 +4,7 @@ import { BIRTHDAY, BIRTHDAY_OF, FROM_GMAIL, GUESTS_MODIFY, seriesZone } from './
 import { calendarOf, DAY, first, knownZone, messageOfMid, readEvent, text } from './ical.ts'
 import type { Component, Line } from '../text/contentlines.ts'
 import { matchesEvent } from '../query.ts'
+import { notesMarkdown } from '../text/html.ts'
 import { expand } from './recur.ts'
 import { alarmsOf, calendarRow, current, data, fromId, isMine, kept, list, MONTH, msOf, occurrencesIn, ownReminders, ownersOf, shape, type CalendarRow, type OccurrenceRow, type ResourceRow } from './copy.ts'
 import { kindOf, SUBSCRIPTION, writerOf } from './sources.ts'
@@ -183,6 +184,7 @@ export function event(id: string): CalendarEvent | null {
   const shown = readEvent(occurrence.event, read.zones) as NonNullable<ReturnType<typeof readEvent>>
   return {
     ...shown,
+    description: notesMarkdown(shown.description),
     attendees: shown.attendees.map((a) => (a.address && ownAddresses.has(a.address) ? { ...a, me: true } : a)),
     // writable: Dispatch can change it. mine: the account's own event rather than an invitation. answer: the owner's RSVP.
     writable: Boolean(calendar?.writable && source !== SUBSCRIPTION && writerOf(kindOf(source))),

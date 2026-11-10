@@ -46,4 +46,11 @@ export default {
   '{n} more': '{n} weitere',
   Birthday: 'Geburtstag',
   'turns {n}': 'wird {n}',
+  'Dial in': 'Einwahl',
+  'More numbers': 'Weitere Nummern',
+  'Meeting ID': 'Besprechungs-ID',
+  Passcode: 'Kenncode',
+  PIN: 'PIN',
+  Copy: 'Kopieren',
+  Copied: 'Kopiert',
 }

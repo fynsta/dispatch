@@ -1,4 +1,7 @@
-import { AlignLeft, Cake, Copy, Mail, MapPin, Paperclip, Pencil, Repeat, Trash2, UserRound, Users, Video, X } from 'lucide-react'
+import { AlignLeft, Cake, Copy, Mail, MapPin, Paperclip, Pencil, Phone, Repeat, Trash2, UserRound, Users, Video, X } from 'lucide-react'
+import { splitNotes, type DialIn } from '../../../server/calendar/notes.ts'
+import { NotesEditor } from '../compose/NotesEditor'
+import { copyCode } from '../mail/Code'
 import { turns } from '../../../server/contacts/details.ts'
 import { useState } from 'react'
 import { call } from '../api'
@@ -36,6 +39,43 @@ function placeOf(place: string, meeting: string | null) {
   )
 }
 
+/** How to join the meeting by phone: the number and the codes it asks for, each copied with a click. */
+function DialInFacts({ dialIn }: { dialIn: DialIn }) {
+  return (
+    <div>
+      <dt aria-label={t('Dial in')}>
+        <Phone size={15} />
+      </dt>
+      <dd className="event-dial-in">
+        {(dialIn.phone || dialIn.numbers) && (
+          <span>
+            {dialIn.phone && <CopiedOnClick shown={dialIn.phone.number} copies={dialIn.phone.dial} />}
+            {dialIn.numbers && (
+              <a href={dialIn.numbers} target="_blank" rel="noreferrer">
+                {t('More numbers')}
+              </a>
+            )}
+          </span>
+        )}
+        <span>
+          {dialIn.id && <CopiedOnClick label={t('Meeting ID')} shown={dialIn.id} />}
+          {dialIn.passcode && <CopiedOnClick label={t('Passcode')} shown={dialIn.passcode} />}
+          {dialIn.pin && <CopiedOnClick label={t('PIN')} shown={dialIn.pin} />}
+        </span>
+      </dd>
+    </div>
+  )
+}
+
+function CopiedOnClick({ label, shown, copies = shown }: { label?: string; shown: string; copies?: string }) {
+  const [copied, setCopied] = useState(false)
+  return (
+    <button className="event-dial-code" title={t('Copy')} onClick={() => void copyCode(copies).then(setCopied)}>
+      {label && <span className="muted">{label}</span>} {copied ? t('Copied') : shown}
+    </button>
+  )
+}
+
 const ANSWERS: Record<string, string> = { accepted: phrase('Going'), tentative: phrase('Maybe'), declined: phrase('Not going'), 'needs-action': phrase('Not answered yet') }
 
 /** One occurrence in full, beside the calendar or in the day panel, with its actions at the top. Clicking a guest shows them in People. */
@@ -61,12 +101,7 @@ export function EventDetail({ id, occurrence, renamed, color, calendar, version,
   const guests = event?.attendees.toSorted((a, b) => Number(organizes(b)) - Number(organizes(a)) || Number(!!b.me) - Number(!!a.me)) ?? []
   const listed = guests.some(organizes)
   const going = guests.filter((a) => a.status === 'accepted').length
-  // A "Join:" line is dropped from the notes; the Join button shows that link.
-  const notes = (event?.description || (booking ? bookingText(booking) : ''))
-    .split(/\r?\n/)
-    .filter((line) => !(event?.meeting && line.trim() === `Join: ${event.meeting}`))
-    .join('\n')
-    .trim()
+  const { notes, dialIn } = splitNotes(event?.description || (booking ? bookingText(booking) : ''))
   return (
     <aside className="event-detail" aria-label={t('Event')} style={eventStyle(color)}>
       <div className="event-detail-tools" role="toolbar" aria-label={t('Event')}>
@@ -131,6 +166,7 @@ export function EventDetail({ id, occurrence, renamed, color, calendar, version,
             </div>
           )}
           <dl className="event-facts">
+            {dialIn && !event.cancelled && <DialInFacts dialIn={dialIn} />}
             {event.birthday && (
               <div>
                 <dt aria-label={t('Birthday')}>
@@ -226,7 +262,9 @@ export function EventDetail({ id, occurrence, renamed, color, calendar, version,
                 <dt aria-label={t('Notes')}>
                   <AlignLeft size={15} />
                 </dt>
-                <dd className="description">{linkify(notes)}</dd>
+                <dd>
+                  <NotesEditor value={notes} readOnly />
+                </dd>
               </div>
             )}
           </dl>

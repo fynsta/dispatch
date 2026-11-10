@@ -1,7 +1,7 @@
 import { Bell, CalendarDays, Check, Clock, FolderInput, GripVertical, Mail, Plus, Repeat, Star, Trash2, UserRound, X } from 'lucide-react'
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type RefObject } from 'react'
 import { taskFileUrl } from '../api'
-import { Editor } from '../compose/Editor'
+import { NotesEditor } from '../compose/NotesEditor'
 import { MailCard } from '../components/MailCard'
 import { AddedFileCard } from '../components/FileCard'
 import { isPicture } from '../../../server/mail/filekinds.ts'
@@ -179,23 +179,7 @@ function Notes({ task, actions }: { task: Task; actions: TaskActions }) {
   return (
     <section className="task-section">
       <h3>{t('Notes')}</h3>
-      <div className="task-notes">
-        <Editor
-          value={notes}
-          onChange={setNotes}
-          tools={false}
-          label={t('Notes')}
-          placeholder={t('Add notes')}
-          onBlur={save}
-          onKeyDown={(e, area) => e.key === 'Escape' && (e.preventDefault(), area.blur())}
-          onMouseDown={(e) => {
-            const link = (e.target as HTMLElement).closest('a[href]')
-            if (!link) return
-            e.preventDefault()
-            window.open(link.getAttribute('href')!, '_blank', 'noreferrer')
-          }}
-        />
-      </div>
+      <NotesEditor value={notes} onChange={setNotes} onBlur={save} />
     </section>
   )
 }

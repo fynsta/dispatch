@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
 import { FakeServer } from '../../../test/fake-backend'
 import { EventDetail } from './EventDetail'
@@ -62,4 +62,25 @@ it('links to the files an event links to, each opening where it is kept', async 
   const link = await screen.findByRole('link', { name: /^Q3 numbers/ })
   expect(link).toHaveAttribute('href', url)
   expect(link).toHaveAttribute('target', '_blank')
+})
+
+it('shows a meeting’s notes formatted, with how to dial in apart from them, each number copied with a click', async () => {
+  const server = new FakeServer({ accounts: [] }).install()
+  const writeText = vi.fn(async () => {})
+  vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } })
+  const meet = '-::~:~::~:~::-\nJoin with Google Meet: https://meet.google.com/abc-defg-hij\nOr dial: (US) +1 224-555-0137 PIN: 123456789#\nMore phone numbers: https://tel.meet/abc-defg-hij\n-::~:~::~:~::-'
+  server.on('GET event', () => ({
+    id: 'sync', summary: 'Weekly sync', location: '', meeting: 'https://meet.google.com/abc-defg-hij', description: `**Agenda**\n- Budget\n\n${meet}`,
+    start: '2026-09-12T11:00:00Z', end: '2026-09-12T12:00:00Z', attendees: [], files: [], calendarName: 'Work',
+  }))
+  render(<EventDetail id="sync" color="#123456" onClose={() => {}} />)
+  const notes = await screen.findByRole('textbox', { name: 'Notes' })
+  expect(notes.querySelector('strong')).toHaveTextContent('Agenda')
+  expect(notes).not.toHaveTextContent('Please do not edit')
+  expect(notes).not.toHaveTextContent('meet.google.com')
+  expect(screen.getByRole('link', { name: 'More numbers' })).toHaveAttribute('href', 'https://tel.meet/abc-defg-hij')
+  fireEvent.click(screen.getByRole('button', { name: '+1 224-555-0137' }))
+  await waitFor(() => expect(writeText).toHaveBeenCalledWith('+12245550137,,123456789#'))
+  fireEvent.click(screen.getByRole('button', { name: /PIN/ }))
+  await waitFor(() => expect(writeText).toHaveBeenLastCalledWith('123456789#'))
 })

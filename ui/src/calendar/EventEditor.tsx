@@ -1,6 +1,7 @@
 import { AlignLeft, Bell, ChevronDown, CircleAlert, Clock, MapPin, Paperclip, Repeat, Sun, Users, Video, X } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent, type KeyboardEvent, type ReactNode } from 'react'
 import { AddressInput } from '../compose/AddressInput'
+import { NotesEditor } from '../compose/NotesEditor'
 import { DatePicker } from '../components/DatePicker'
 import { Dialog } from '../components/Dialog'
 import { TimePicker } from '../components/TimePicker'
@@ -317,7 +318,7 @@ export function EventEditor({
           )}
         </div>,
       )}
-      {content && row(<AlignLeft size={16} />, <textarea aria-label={t('Notes')} placeholder={t('Add notes')} rows={3} value={fields.description} onChange={(e) => set('description', e.target.value)} />, 'event-row-notes')}
+      {content && row(<AlignLeft size={16} />, <NotesEditor value={fields.description} onChange={(notes) => set('description', notes)} />, 'event-row-notes')}
       {content && files.shown && row(<Paperclip size={16} />, files.field, 'event-row-files')}
       {error && (
         <p className="error" role="alert">

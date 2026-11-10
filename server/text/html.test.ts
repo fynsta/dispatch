@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { htmlToMarkdown, htmlToText } from './html.ts'
+import { htmlToMarkdown, htmlToText, notesMarkdown } from './html.ts'
 import { quoteOf } from '../mail/drafts.ts'
 import { inline, isFormatted, markdownToHtml, messageHtml, plainOf } from '../mail/markdown.ts'
 
@@ -112,6 +112,14 @@ describe('quoteOf', () => {
   it('finds none without one, or without HTML', () => {
     expect(quoteOf(messageHtml('Thanks'))).toBeUndefined()
     expect(quoteOf(false)).toBeUndefined()
+  })
+})
+
+describe('notesMarkdown', () => {
+  it('reads notes written as HTML as Markdown, without their pictures, and leaves text and Meet’s block as they are', () => {
+    expect(notesMarkdown('Bring the plans.\n<3 Sam')).toBe('Bring the plans.\n<3 Sam')
+    const meet = '-::~:~::~:~::-\nJoin with Google Meet: https://meet.google.com/abc-defg-hij\nPlease do not edit this section.\n-::~:~::~:~::-'
+    expect(notesMarkdown(`<b>Agenda</b><br><ul><li>Budget</li></ul><img src="https://track.example/p.gif">\n\n${meet}`)).toBe(`**Agenda**\n\n- Budget\n\n${meet}`)
   })
 })
 
