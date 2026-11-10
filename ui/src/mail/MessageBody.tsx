@@ -570,6 +570,15 @@ export const frameStyle = (dark: boolean, size: number) => {
   ::-webkit-scrollbar-thumb { min-width: 32px; border: 3px solid transparent; border-radius: 999px; background: color-mix(in srgb, ${ink} 24%, transparent); background-clip: padding-box; }
   ::-webkit-scrollbar-thumb:hover, ::-webkit-scrollbar-thumb:active { border-width: 2px; background-color: color-mix(in srgb, ${ink} 45%, transparent); }
   ${videoPlayerStyle}
+  /* Embeds a feed sent, as links (withEmbedsLinked): a video's thumbnail cropped to the video's shape, under a play
+     button, and anything else as a card. */
+  a.dispatch-video { position: relative; display: inline-block; max-width: 100%; vertical-align: top; line-height: 0; border-radius: 8px; overflow: hidden; }
+  a.dispatch-video img { width: 560px; max-width: 100%; aspect-ratio: 16 / 9; object-fit: cover; }
+  a.dispatch-video::after { content: ""; position: absolute; top: 50%; left: 50%; width: 64px; height: 44px; margin: -22px 0 0 -32px; border-radius: 12px; background: rgb(0 0 0 / .65) url("data:image/svg+xml,${PLAY}") 54% 50% / 20px no-repeat; transition: background-color .15s; }
+  a.dispatch-video:hover::after { background-color: rgb(0 0 0 / .85); }
+  a.dispatch-embed { display: inline-flex; gap: .5em; align-items: center; max-width: 100%; padding: .55em .9em; box-sizing: border-box; border: 1px solid ${line}; border-radius: 8px; color: ${ink}; font-weight: 600; text-decoration: none; }
+  a.dispatch-embed::after { content: "↗"; color: ${muted}; font-weight: 400; }
+  a.dispatch-embed:hover { border-color: ${link}; }
 </style>`
 }
 
@@ -578,6 +587,8 @@ const IMAGE_OFF = (colour: string) =>
   encodeURIComponent(
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="${colour}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="2" x2="22" y1="2" y2="22"/><path d="M10.41 10.41a2 2 0 1 1-2.83-2.83"/><line x1="13.5" x2="6" y1="13.5" y2="21"/><line x1="18" x2="21" y1="12" y2="15"/><path d="M3.59 3.59A1.99 1.99 0 0 0 3 5v14a2 2 0 0 0 2 2h14c.55 0 1.052-.22 1.41-.59"/><path d="M21 15V5a2 2 0 0 0-2-2H9"/></svg>`,
   )
+
+const PLAY = encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="white"><path d="M6 3.5v17a1 1 0 0 0 1.5.86l14-8.5a1 1 0 0 0 0-1.72l-14-8.5A1 1 0 0 0 6 3.5Z"/></svg>')
 
 // Mail text size in px for each app text size.
 const FRAME_TEXT = { small: 13, medium: 14, large: 16 }

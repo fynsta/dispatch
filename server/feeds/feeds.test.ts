@@ -653,6 +653,27 @@ describe('feed items as messages', () => {
     expect((await reading.message(three.uid)).html).toBe('<img src="https://imgs.example/comics/3.png" alt="">')
   })
 
+  it('shows embeds as links, as the reader loads none: a YouTube video as its thumbnail, anything else by its title or host', async () => {
+    const db = new DatabaseSync(join(dir, 'feeds.db'))
+    const [three] = reading.page('INBOX').messages
+    const embeds = [
+      '<iframe width="560" src="https://www.youtube-nocookie.com/embed/aNmKghTvj0E?rel=0&amp;autoplay=0" allowfullscreen></iframe>',
+      '<iframe src="//datawrapper.example/rfiFi/31/"></iframe>',
+      '<iframe title="Rents &amp; wages" src="https://charts.example/1"></iframe>',
+      '<iframe src="javascript:alert(1)"></iframe>',
+    ]
+    db.prepare('UPDATE items SET html = ? WHERE uid = ?').run(`<p>Watch this.</p>${embeds.join('')}<img alt="<iframe src=//youtube.com/embed/AAAAAAAAAAA></iframe>">`, three.uid)
+    db.close()
+    expect((await reading.message(three.uid)).html).toBe(
+      '<p>Watch this.</p>' +
+        '<p><a class="dispatch-video" href="https://www.youtube.com/watch?v=aNmKghTvj0E"><img src="https://i.ytimg.com/vi/aNmKghTvj0E/hqdefault.jpg" alt=""></a></p>' +
+        '<p><a class="dispatch-embed" href="https://datawrapper.example/rfiFi/31/">datawrapper.example</a></p>' +
+        '<p><a class="dispatch-embed" href="https://charts.example/1">Rents &amp; wages</a></p>' +
+        '<iframe src="javascript:alert(1)"></iframe>' +
+        '<img alt="<iframe src=//youtube.com/embed/AAAAAAAAAAA></iframe>">',
+    )
+  })
+
   it('keeps an episode’s player rather than a page whose player is only its buttons, as Substack’s is', async () => {
     const db = new DatabaseSync(join(dir, 'feeds.db'))
     const [three] = reading.page('INBOX').messages

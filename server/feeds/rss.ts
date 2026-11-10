@@ -528,6 +528,36 @@ function media(item: Parsed, link: string | null) {
   return (image && `<p>${link ? `<a href="${escape(link)}">${image}</a>` : image}</p>`) + description
 }
 
+/**
+ * The HTML with each embed as a link, as the reader loads no embeds: a YouTube video as its thumbnail (the frame's
+ * `dispatch-video` puts a play button on it), anything else as a card named by its title or host (`dispatch-embed`).
+ */
+export function withEmbedsLinked(html: string) {
+  if (!/<iframe\b/i.test(html)) return html
+  const document = documentOf(html)
+  for (const frame of document.querySelectorAll('iframe')) {
+    const src = webAddress(frame.getAttribute('src') ?? '')
+    if (src) frame.outerHTML = `<p>${embedLink(src, frame.getAttribute('title')?.trim())}</p>`
+  }
+  return document.body.innerHTML
+}
+
+function embedLink(src: URL, title?: string) {
+  const video = /^(?:www\.)?youtube(?:-nocookie)?\.com$/.test(src.hostname) && /^\/embed\/([\w-]{11})$/.exec(src.pathname)?.[1]
+  if (video) return `<a class="dispatch-video" href="https://www.youtube.com/watch?v=${video}"><img src="https://i.ytimg.com/vi/${video}/hqdefault.jpg" alt="${escape(title ?? '')}"></a>`
+  return `<a class="dispatch-embed" href="${escape(src.href)}">${escape(title || shownHost(src))}</a>`
+}
+
+/** `src` as an http(s) URL, a protocol-relative one taken as https; null for anything else. */
+function webAddress(src: string) {
+  try {
+    const url = new URL(src.startsWith('//') ? `https:${src}` : src)
+    return /^https?:$/.test(url.protocol) ? url : null
+  } catch {
+    return null
+  }
+}
+
 /** An audio, video or image tag for an enclosure, or '' when the item's HTML already contains its URL. */
 function player({ url, type = '' }: { url: string | null; type?: string }, html: string) {
   if (!url || html.includes(url)) return ''

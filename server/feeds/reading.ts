@@ -4,7 +4,7 @@ import * as scheduler from '../scheduler.ts'
 import type { Failure } from '../net/http.ts'
 import { ago, clauses, day, type Token } from '../query.ts'
 import { writtenIn } from '../text/languages.ts'
-import { iconLinks, isAbout, readArticle, showsMedia, textFromHtml } from './rss.ts'
+import { iconLinks, isAbout, readArticle, showsMedia, textFromHtml, withEmbedsLinked } from './rss.ts'
 import { t } from '../text/words.ts'
 import { firstImage, getFeed } from './fetching.ts'
 import { ALL, FOLDER, folderNames } from './folders.ts'
@@ -196,7 +196,8 @@ export async function message(uid: number | string, { whole = false } = {}) {
     fetching = !(await (whole ? fetched : Promise.race([fetched, new Promise<boolean>((resolve) => scheduler.after(ARTICLE_WAIT, () => resolve(false)))])))
     row = find() ?? row
   }
-  const html = (articles && row.article) || row.html
+  const shown = (articles && row.article) || row.html
+  const html = shown && withEmbedsLinked(shown)
   const language = writtenIn(html ? textFromHtml(html) : (row.text ?? ''))
   return {
     subject: row.title,
