@@ -485,7 +485,7 @@ function listPage(scope: AppLayoutScope) {
               thumbnails={desktop.thumbnails}
               onSaveAll={saveAttachments}
               onFocused={people.focus}
-              onPerson={people.clicked}
+              onPerson={isFeed(openThread) ? undefined : people.clicked}
               onPersonMenu={isFeed(openThread) ? undefined : (p, at) => !isOwn(p) && people.openPersonMenu(p, at)}
               onShowInvite={calendarOn ? calendar.showInvite : undefined}
               onInvite={(invite) => calendar.inviteRead(openThread.id, invite)}

@@ -383,8 +383,10 @@ describe('feeds', () => {
     expect(header().getByRole('button', { name: 'Mark unread' })).toBeInTheDocument()
     expect(screen.queryByText(/^Reply to/)).toBeNull()
     expect(screen.queryByText(/undisclosed recipients/)).toBeNull()
-    // A feed is nobody to show beside it.
+    // A feed is nobody to show beside it, so its name and icon aren't buttons.
     expect(document.querySelector('aside.person')).toBeNull()
+    expect(reading()!.querySelector('.reader-who strong')).toHaveTextContent('A Blog')
+    expect(reading()!.querySelector('.person-name, .avatar-button')).toBeNull()
     press('r')
     await toasted('Feed items can’t be answered.')
     press('h')
