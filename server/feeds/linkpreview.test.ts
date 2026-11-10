@@ -61,6 +61,11 @@ describe('a link’s preview', () => {
     expect(vi.mocked(http.get).mock.calls[0][0]).toBe('https://en.wikipedia.org/api/rest_v1/page/summary/Rhine')
   })
 
+  it('names no picture or icon inside the user’s network, which the window would load', async () => {
+    standIn(http, { get: async () => page('<title>Router</title><meta property="og:image" content="http://192.168.1.1/reboot"><link rel="icon" href="http://localhost:8080/delete">') })
+    expect(await preview('https://example.org/router')).toMatchObject({ title: 'Router', image: null, icon: null })
+  })
+
   it('is none for a page without a title, or one that couldn’t be loaded', async () => {
     standIn(http, { get: async () => page('') })
     expect(await preview('https://example.org/untitled')).toBeNull()

@@ -3,6 +3,7 @@
 // mail's do, and its links are never loaded.
 import { parseHTML } from 'linkedom'
 import { get } from '../net/http.ts'
+import { pointsInside } from '../net/public-only.ts'
 import { throughTracker } from '../trust/phishing.ts'
 import type { LinkPreview } from '../api/feeds.js'
 
@@ -18,7 +19,12 @@ export function mayLoad(link: string) {
   return /^https?:$/.test(url.protocol) && !url.username && !url.password && !throughTracker(link)
 }
 
-const absolute = (href: string | null | undefined, base: string) => (href && URL.canParse(href, base) && /^https?:/i.test(new URL(href, base).protocol) ? new URL(href, base).href : null)
+/** A picture's address on the public web; none inside the user's network, as the window loads it as it is. */
+function absolute(href: string | null | undefined, base: string) {
+  if (!href || !URL.canParse(href, base)) return null
+  const url = new URL(href, base)
+  return /^https?:$/.test(url.protocol) && !pointsInside(url) ? url.href : null
+}
 
 /** What a page's head says of it, or null when it has no title. */
 function headOf(html: string, url: string): LinkPreview | null {
