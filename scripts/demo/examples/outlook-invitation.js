@@ -4,27 +4,11 @@
 async ({ sleep, $, say, press, keydown, click, row }) => {
   const seen = []
   const key = (k, modifiers) => keydown(document.body, k, modifiers)
-  const inSheet = (re) => [...document.querySelectorAll('.sheet button')].find((b) => re.test(b.textContent))
   const answerButton = (re) => [...document.querySelectorAll('.invite-answers button')].find((b) => re.test(b.textContent.trim()))
   const card = () => $('.invite')?.textContent.replace(/\s+/g, ' ').trim() ?? 'none'
   async function until(what, ready, ms = 20000) {
     for (const end = Date.now() + ms; !ready(); await sleep(100)) if (Date.now() > end) throw new Error(`Waited in vain for ${what}`)
   }
-
-  // The calendars shown, as they are where the account allows them.
-  await press('⌘K', () => key('k', { metaKey: true }))
-  await until('the palette', () => $('.palette-input input'))
-  const input = $('.palette-input input')
-  input.focus()
-  Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, 'Manage calendars')
-  input.dispatchEvent(new Event('input', { bubbles: true }))
-  await sleep(400)
-  keydown(input, 'Enter')
-  await until('the calendars sheet', () => $('.sheet .calendar-row') || inSheet(/Access its calendars/))
-  if (inSheet(/Access its calendars/)) await click(inSheet(/Access its calendars/))
-  await until('the calendars', () => $('.sheet .calendar-row'))
-  key('Escape')
-  await sleep(400)
 
   await until('the inbox', () => row(/Team Weekly/))
   await say('Outlook forwards an invitation to its own accounts as a link, without the invitation itself', 3200)

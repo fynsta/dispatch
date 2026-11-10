@@ -1,12 +1,8 @@
 // A Microsoft shared mailbox's calendar: Calendars offers to show it as any account's, the account it opens through allows
 // it once, and its events come into the calendar. Run with PROVIDERS=1.
-async ({ sleep, $, say, press, keydown, typeIn, click, consent }) => {
+async ({ sleep, $, say, press, keydown, setValue, palette, click, consent }) => {
   const seen = []
   const inSheet = (re) => [...document.querySelectorAll('.sheet button, .settings button')].find((b) => re.test(b.textContent))
-  const setValue = (input, value) => {
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, value)
-    input.dispatchEvent(new Event('input', { bubbles: true }))
-  }
   async function until(what, ready, ms = 15000) {
     for (const end = Date.now() + ms; !ready(); await sleep(100)) if (Date.now() > end) throw new Error(`Waited in vain for ${what}`)
   }
@@ -27,11 +23,7 @@ async ({ sleep, $, say, press, keydown, typeIn, click, consent }) => {
   await sleep(500)
 
   await say('A shared mailbox’s calendar shows as any account’s', 2000)
-  await press('⌘K', () => keydown(document.body, 'k', { metaKey: true }))
-  await until('the palette', () => $('.palette input'))
-  await typeIn($('.palette input'), 'manage calendars')
-  await sleep(400)
-  await press('↵', () => keydown($('.palette input'), 'Enter'))
+  await palette('Manage calendars')
   const section = () => [...document.querySelectorAll('.calendar-group')].find((s) => s.textContent.includes('sales@northwind.test'))
   await until('Calendars', () => section())
   await sleep(1000)

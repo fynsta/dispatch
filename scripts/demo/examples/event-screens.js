@@ -1,7 +1,7 @@
 // Stills of the event view and the event editor, to see how they look:
 //
 //   SHOTS=<folder> scripts/demo/run.sh scripts/demo/examples/event-screens.js   (with calendar-writing.seed.json's mail)
-async ({ sleep, $, keydown, shot }) => {
+async ({ sleep, $, keydown, setValue, shot }) => {
   const seen = []
   const key = (k, modifiers) => keydown(document.body, k, modifiers)
   const waitFor = async (test, timeout = 10000) => {
@@ -30,15 +30,13 @@ async ({ sleep, $, keydown, shot }) => {
   key('c')
   await waitFor(() => $('input[aria-label="New event"]'))
   const line = $('input[aria-label="New event"]')
-  Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(line, 'Climbing fri 7pm for 2h at Boulderhalle')
-  line.dispatchEvent(new Event('input', { bubbles: true }))
+  setValue(line, 'Climbing fri 7pm for 2h at Boulderhalle')
   await sleep(500)
   await shot('event-line')
   keydown(line, 'Tab')
   await waitFor(() => $('form[aria-label="New event"]'))
   const link = $('input[aria-label="Meeting link"]')
-  Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(link, 'https://zoom.us/j/98123456')
-  link.dispatchEvent(new Event('input', { bubbles: true }))
+  setValue(link, 'https://zoom.us/j/98123456')
   await sleep(600)
   await shot('event-editor')
   seen.push(`editor fields: ${[...document.querySelectorAll('.event-editor [aria-label]')].map((s) => s.getAttribute('aria-label')).join(', ')}`)

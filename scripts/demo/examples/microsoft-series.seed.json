@@ -1,7 +1,6 @@
 {
   "account": { "kind": "microsoft", "name": "Mila Krause", "email": "mila@fieldwork.test" },
   "signature": "Mila",
-  "allowed": { "mila@fieldwork.test": ["calendars"] },
   "calendars": {
     "mila@fieldwork.test": [
       {

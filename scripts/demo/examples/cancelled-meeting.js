@@ -5,29 +5,11 @@
 async ({ sleep, $, say, press, keydown, click, pointAt, row }) => {
   const seen = []
   const key = (k, modifiers) => keydown(document.body, k, modifiers)
-  const inSheet = (re) => [...document.querySelectorAll('.sheet button')].find((b) => re.test(b.textContent))
   const button = (re) => [...document.querySelectorAll('button')].find((b) => re.test(b.textContent.trim()))
   const events = (selector) => [...document.querySelectorAll(selector)].map((n) => `${n.querySelector('.event-title')?.textContent.trim()}${n.classList.contains('cancelled') ? ' (cancelled)' : ''}`)
   async function until(what, ready, ms = 20000) {
     for (const end = Date.now() + ms; !ready(); await sleep(100)) if (Date.now() > end) throw new Error(`Waited in vain for ${what}`)
   }
-
-  await say('An Outlook account at work, its calendars shown', 2000)
-  await press('⌘K', () => key('k', { metaKey: true }))
-  await until('the palette', () => $('.palette-input input'))
-  const input = $('.palette-input input')
-  input.focus()
-  Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, 'Manage calendars')
-  input.dispatchEvent(new Event('input', { bubbles: true }))
-  await sleep(500)
-  await press('↵', () => keydown(input, 'Enter'))
-  // They show by themselves where the account allows them.
-  await until('the calendars sheet', () => $('.sheet .calendar-row') || inSheet(/Access its calendars/))
-  if (inSheet(/Access its calendars/)) await click(inSheet(/Access its calendars/))
-  await until('the calendars', () => $('.sheet .calendar-row'))
-  await sleep(800)
-  await press('Esc', () => key('Escape'))
-  await sleep(400)
 
   await press('G C', () => (key('g'), key('c')))
   await until('the week', () => [...document.querySelectorAll('.week .event')].some((e) => /Tomas/.test(e.textContent)))

@@ -2,7 +2,7 @@
 // opens and as it closes, and an event moved, before the calendar has loaded it there.
 //
 //   SHOTS=<folder> scripts/demo/run.sh scripts/demo/examples/calendar-release-stills.js
-async ({ sleep, $, keydown, shot }) => {
+async ({ sleep, $, keydown, setValue, shot }) => {
   const seen = []
   const key = (k, modifiers) => keydown(document.body, k, modifiers)
   const waitFor = async (test, timeout = 10000) => {
@@ -31,8 +31,7 @@ async ({ sleep, $, keydown, shot }) => {
   await waitFor(() => $('.event-title-input'))
   seen.push(`editor open, outline ${$('.making-event') ? 'drawn' : 'gone'}`)
   const title = $('.event-title-input')
-  Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(title, 'Budget review')
-  title.dispatchEvent(new Event('input', { bubbles: true }))
+  setValue(title, 'Budget review')
   await sleep(200)
   ;[...document.querySelectorAll('.event-editor button')].find((b) => /Make event/.test(b.textContent)).click()
   // Every frame until the event shows: the outline, or the event, never neither.

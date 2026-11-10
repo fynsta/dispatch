@@ -93,6 +93,16 @@ window.demo = (() => {
     }
   }
 
+  /** Runs a command from ⌘K: opens the palette, types `command` and presses ↵ on what it finds first. */
+  async function palette(command) {
+    await press('⌘K', () => keydown(document.body, 'k', { metaKey: true }))
+    for (const end = Date.now() + 5000; !$('.palette-input input'); await sleep(50)) if (Date.now() > end) throw new Error('The palette didn’t open')
+    const input = $('.palette-input input')
+    await typeIn(input, command, 30)
+    await sleep(300)
+    await press('↵', () => keydown(input, 'Enter'))
+  }
+
   /** Pastes into `el` what the clipboard would hold, by type: { 'text/plain': …, 'text/html': … }, as ⌘V would. */
   function paste(el, data) {
     const view = realm(el)
@@ -588,6 +598,6 @@ window.demo = (() => {
 
   return {
     ...{ sleep, $, shot, savedContacts, contactChanged, answered, guest, guestSaw, fileOf, fileRead, reminders, remindersRead, spotlight, spotlightRead, shortcut, shortcutRead, keydown, keyHere, setValue, paste, button, row, field, recipients, body, top, pickFiles, saved, nextPdf, network, networked, deliver, delivered, act, nextWindow, showing, inWindow },
-    ...Object.fromEntries(Object.entries({ say, press, typeIn, reveal, pointAt, wheel, click, rightClick, drag, dragFile, showPage, showWindow, consent, speak }).map(([name, fn]) => [name, act(fn)])),
+    ...Object.fromEntries(Object.entries({ say, press, typeIn, palette, reveal, pointAt, wheel, click, rightClick, drag, dragFile, showPage, showWindow, consent, speak }).map(([name, fn]) => [name, act(fn)])),
   }
 })()

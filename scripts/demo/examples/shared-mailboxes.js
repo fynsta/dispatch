@@ -1,7 +1,7 @@
 // Shared mailboxes: a Microsoft account's settings add a team's shared mailbox by its address. Microsoft hasn't allowed
 // shared mailboxes yet, so signing in again asks for them, and the mailbox opens as an account of its own; one the
 // organisation never gave access to says so. A reply goes out from the shared address. Run with PROVIDERS=1.
-async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, top, consent }) => {
+async ({ sleep, $, say, press, keydown, keyHere, typeIn, setValue, click, top, consent }) => {
   const seen = []
   const inSheet = (re) => [...document.querySelectorAll('.sheet button')].find((b) => re.test(b.textContent))
   const subjects = () => [...document.querySelectorAll('.list-row .subject')].map((s) => s.textContent)
@@ -13,10 +13,6 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, top, consent }) 
   }
   const field = () => $('.shared-add input')
   // An email field has no caret for typeIn to type at.
-  const setValue = (input, value) => {
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, value)
-    input.dispatchEvent(new Event('input', { bubbles: true }))
-  }
   const typeAddress = async (address) => {
     for (let i = 1; i <= address.length; i++) (setValue(field(), address.slice(0, i)), await sleep(45))
   }

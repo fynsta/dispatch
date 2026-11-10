@@ -2,7 +2,7 @@
 // key, and then the new keys at work, in the hints and on the sheet ? shows.
 // A driver is one async function given window.demo (scripts/demo/helpers.js); what it returns is printed, so it
 // returns what it saw at each step, to check the video showed what it says.
-async ({ sleep, $, say, press, keydown, keyHere, click }) => {
+async ({ sleep, $, say, press, keydown, keyHere, setValue, click }) => {
   const seen = []
   const keysOf = (label) => {
     const row = [...document.querySelectorAll('.key-row')].find((r) => r.firstElementChild.textContent === label)
@@ -45,8 +45,7 @@ async ({ sleep, $, say, press, keydown, keyHere, click }) => {
   await say('Two keys one after the other make a sequence, also for a command without a key')
   const find = $('input[type=search]')
   find.focus()
-  Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(find, 'filter')
-  find.dispatchEvent(new Event('input', { bubbles: true }))
+  setValue(find, 'filter')
   await sleep(900)
   await click(button('Add a key to Filters'))
   await sleep(400)

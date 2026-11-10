@@ -170,7 +170,7 @@ every frame is kept, and `act(fn)` does the same for a driver's own step. `CUTS=
 To show your change:
 
 1. Write a driver in `scripts/demo/examples/<feature>.js`, after `forgotten-attachment.js`: one async function given
-   the helpers in `scripts/demo/helpers.js` (`say` for captions, `press` to show a key while it is pressed, `typeIn`,
+   the helpers in `scripts/demo/helpers.js` (`say` for captions, `press` to show a key while it is pressed, `typeIn`, `setValue(el, text)` to fill a field at once, `palette('Manage calendars')` to run a command from ⌘K,
    `click` with a visible pointer, `pointAt` to rest the pointer and the mouse on something without clicking, so what shows on hover shows (`pointAt(null)` takes it away), `drag` to drag something by it, `dragFile(path, stops, 'drop' | 'leave' | 'cancel')` for a file of the checkout dragged in from outside as a real drag, which a message's frame takes as it would (`drop-hint-stuck.js`), `wheel(el, dy, dx)` for a real wheel gesture over something, which scrolls what Chromium picks under the pointer (`wide-mail-scroll.js`), `field`, `top`, `row`, `body` for the composer's text (which takes and gives its Markdown as `value`), `paste(el, { 'text/plain': … })` for what ⌘V pastes, `pickFiles` in place of the file picker, `fileOf(path)` for a file of the checkout to drop or pick, `network(false)` and `network(true)` to take the mail and CalDAV servers away and back, `deliver({ to, from, subject, text or html })` for mail to arrive in a test inbox as another server would deliver it (`arrival-content.js`), `consent()` to allow what Dispatch asks Google or Microsoft for, `reminders()` for what Apple's Reminders hold and `reminders({ list, title, day })` to add one as the iPhone would, `spotlight(query)` for what Spotlight holds of a search (the stand-in in `test/fake-spotlight.ts`), `shortcut('unread' | 'find' | 'accounts', query)` for what a Shortcuts action reads, asked as the actions ask it, `speak(seconds)` for dictation to hear, a tone in place of a microphone). Return what you
    saw at each step (`seen.push(…)`), so the printed result proves the state the video shows.
 2. If it needs particular mail, put `<feature>.seed.json` beside it (same shape as
@@ -195,7 +195,7 @@ To show your change:
    address and token the driver finds in `servers.dispatch` to link to; what it holds is printed (`dispatch-server.js`).
    For Google or Microsoft accounts, run with `PROVIDERS=1`: in place of Docker, IMAP hosts in memory and Google's and
    Microsoft's sign-in and APIs answered on this Mac (`scripts/demo/providers/`). The seed gives each account a `kind`,
-   `contacts`, `allowed` (permissions granted beyond signing in's) and `denied` (signing in's left unticked) by address; signing in again shows a consent screen
+   `contacts`, `allowed` (permissions granted beyond signing in's and calendars, which every account has) and `denied` (those left unticked, as `calendars` to film an account without them, `calendars-on-their-own.seed.json`) by address; signing in again shows a consent screen
    that `consent()` clicks through, and the contacts saved are printed (`save-to-contacts.js`, `labels.js`).
 3. Run it, then check the result before sending anything: read the printed driver result and the Mailpit list, and
    look at the contact sheet (one image, readable with your image viewer) for wrong states, leftover popups or

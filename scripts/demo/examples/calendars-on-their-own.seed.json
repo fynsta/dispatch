@@ -2,7 +2,7 @@
   "account": { "kind": "microsoft", "name": "Mila Krause", "email": "mila@fieldwork.test" },
   "signature": "Mila",
   "others": [{ "kind": "microsoft", "name": "Mila Krause", "email": "mila@uni.test" }],
-  "allowed": { "mila@fieldwork.test": ["calendars"] },
+  "denied": { "mila@uni.test": ["calendars"] },
   "calendars": {
     "mila@fieldwork.test": [
       {

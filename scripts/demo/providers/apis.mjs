@@ -32,8 +32,8 @@ const idToken = (email) => ['e30', Buffer.from(JSON.stringify({ email, name: '' 
 /**
  * The providers for `accounts` ({ kind, name, email } each), with `contacts` (by account address: { saved, other }, each a
  * list of { name, email, organization }, a saved one with the names of the Google `groups` (labels) it is in), `allowed`
- * (by account address: PERMISSIONS ids granted besides sign-in's) and `denied` (by account address: those of sign-in's it
- * didn't allow).
+ * (by account address: PERMISSIONS ids granted besides sign-in's and calendars, which every account has) and `denied` (by
+ * account address: those of these it didn't allow).
  * `taskLists` (by account address: lists as test/fake-tasks.ts takes them, Google's or Microsoft's by the account's kind)
  * and `threads` (Gmail thread ID → the Message-ID of its last message) give Google Tasks and To Do theirs. `files` (by
  * account address: [{ link, name, shared }]) are the documents its Drive or OneDrive has, which their links are named by;
@@ -57,7 +57,8 @@ export function providers({ groups = {}, shared = [], outlookMail, accounts, con
   const granted = new Map(
     accounts.map((a) => {
       // With `welcome`, nothing is granted until the consent screen allows it, mail too.
-      const ids = new Set(welcome ? [] : [...PERMISSIONS[a.kind].filter((p) => p.atSignIn && !denied[a.email]?.includes(p.id)).map((p) => p.id), ...(allowed[a.email] ?? [])])
+      const given = PERMISSIONS[a.kind].filter((p) => (p.atSignIn || p.id === 'calendars') && !denied[a.email]?.includes(p.id)).map((p) => p.id)
+      const ids = new Set(welcome ? [] : [...given, ...(allowed[a.email] ?? [])])
       return [a.email, new Set([...(a.kind === 'google' && !welcome ? [GMAIL_SCOPE] : []), ...PERMISSIONS[a.kind].filter((p) => ids.has(p.id)).flatMap((p) => p.scopes)])]
     }),
   )

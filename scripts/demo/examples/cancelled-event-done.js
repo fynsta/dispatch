@@ -3,28 +3,12 @@
 async ({ sleep, $, say, press, keydown, click, pointAt, row }) => {
   const seen = []
   const key = (k, modifiers) => keydown(document.body, k, modifiers)
-  const inSheet = (re) => [...document.querySelectorAll('.sheet button')].find((b) => re.test(b.textContent))
   const button = (re) => [...document.querySelectorAll('button')].find((b) => re.test(b.textContent.trim()))
   const tomas = () => [...document.querySelectorAll('.week .event')].find((e) => /Tomas/.test(e.textContent))
   const rows = () => [...document.querySelectorAll('.list .row, [role="row"]')].map((r) => r.textContent.replace(/\s+/g, ' ').trim().slice(0, 60))
   async function until(what, ready, ms = 20000) {
     for (const end = Date.now() + ms; !ready(); await sleep(100)) if (Date.now() > end) throw new Error(`Waited in vain for ${what}`)
   }
-
-  await press('⌘K', () => key('k', { metaKey: true }))
-  await until('the palette', () => $('.palette-input input'))
-  const input = $('.palette-input input')
-  input.focus()
-  Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, 'Manage calendars')
-  input.dispatchEvent(new Event('input', { bubbles: true }))
-  await sleep(500)
-  await press('↵', () => keydown(input, 'Enter'))
-  await until('the calendars sheet', () => $('.sheet .calendar-row') || inSheet(/Access its calendars/))
-  if (inSheet(/Access its calendars/)) await click(inSheet(/Access its calendars/))
-  await until('the calendars', () => $('.sheet .calendar-row'))
-  await sleep(600)
-  await press('Esc', () => key('Escape'))
-  await sleep(400)
 
   await until('the inbox', () => row(/Mila x Tomas/))
   seen.push(`inbox before: ${Boolean(row(/Mila x Tomas/))}`)
