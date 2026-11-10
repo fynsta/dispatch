@@ -2,7 +2,7 @@ import { ArrowLeft, Bell, BellOff, Check, CircleCheck, ChevronDown, ChevronUp, C
 import type { CSSProperties } from 'react'
 import { t, tn } from '../i18n'
 import { CalendarView } from '../calendar/CalendarView'
-import { focusedWindow } from '../api'
+import { FEEDS, focusedWindow } from '../api'
 import { DayPanel } from '../calendar/DayPanel'
 import { SearchField } from '../mail/SearchField'
 import { splittable } from '../mail/searches'
@@ -486,6 +486,7 @@ function listPage(scope: AppLayoutScope) {
               onSaveAll={saveAttachments}
               onFocused={people.focus}
               onPerson={isFeed(openThread) ? undefined : people.clicked}
+              onFeed={(feed) => scope.show({ account: FEEDS, folder: feed })}
               onPersonMenu={isFeed(openThread) ? undefined : (p, at) => !isOwn(p) && people.openPersonMenu(p, at)}
               onShowInvite={calendarOn ? calendar.showInvite : undefined}
               onInvite={(invite) => calendar.inviteRead(openThread.id, invite)}

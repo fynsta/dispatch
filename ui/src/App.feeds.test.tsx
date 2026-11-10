@@ -383,10 +383,8 @@ describe('feeds', () => {
     expect(header().getByRole('button', { name: 'Mark unread' })).toBeInTheDocument()
     expect(screen.queryByText(/^Reply to/)).toBeNull()
     expect(screen.queryByText(/undisclosed recipients/)).toBeNull()
-    // A feed is nobody to show beside it, so its name and icon aren't buttons.
+    // A feed is nobody to show beside it.
     expect(document.querySelector('aside.person')).toBeNull()
-    expect(reading()!.querySelector('.reader-who strong')).toHaveTextContent('A Blog')
-    expect(reading()!.querySelector('.person-name, .avatar-button')).toBeNull()
     press('r')
     await toasted('Feed items can’t be answered.')
     press('h')
@@ -588,6 +586,23 @@ describe('feeds', () => {
     expect(faces[0]!.querySelector('img')?.getAttribute('src')).toMatch(/^\/api\/feeds\/f1\/icon\?v=2026-10-21T10%3A00%3A00.000Z/)
     expect(faces[1]!.querySelector('img[src*="/api/feeds/"]')).toBeNull()
     expect(faces[1]!.textContent).toBe('P')
+  })
+
+  it('shows an item’s feed from its name or icon in the reader', async () => {
+    const server = withFeed()
+    server.feeds.push({ id: 'f2', url: 'https://plain.example/rss', title: 'Plain' })
+    server.mail.push(mail({ accountId: 'feeds', folder: 'f2', subject: 'Plain post', from: { name: 'Plain', address: 'https://plain.example/rss' }, to: [], feed: 'f2', date: day(12) }))
+    await start(server)
+    openFeed('All feeds')
+    await waitFor(() => expect(subjects()).toEqual(['New post', 'Plain post', 'Old post']))
+    press('Enter')
+    const name = await within(reading()!).findByRole('button', { name: 'A Blog' })
+    expect(name).toHaveAttribute('title', 'Show A Blog')
+    expect(reading()!.querySelector('.avatar-button')).toHaveAttribute('title', 'Show A Blog')
+    fireEvent.click(name)
+    await waitFor(() => expect(title()).toBe('A Blog'))
+    await waitFor(() => expect(subjects()).toEqual(['New post', 'Old post']))
+    expect(reading()).toBeNull()
   })
 
   it('makes a folder of feeds from the menu among them, moves a feed into it from the feed’s, and folds it away', async () => {

@@ -4,6 +4,7 @@ export default {
   '(no subject)': '(kein Betreff)',
   Muted: 'Stummgeschaltet',
   'About {name}': 'Über {name}',
+  'Show {feed}': '{feed} anzeigen',
   Me: 'Ich',
   'via {list}': 'über {list}',
   Unsubscribe: 'Abbestellen',

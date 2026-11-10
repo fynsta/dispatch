@@ -107,6 +107,8 @@ export type Props = {
   onUnsubscribe?: () => void
   /** Each feed's icon version (null without an icon), so its items show the site's icon as their sender. */
   feedIcons?: ReadonlyMap<string, string | null | undefined>
+  /** A feed item's sender was clicked; shows its feed. */
+  onFeed?: (feed: string) => void
   /** Opens a feed item's page (like ⇧O); without it the link opens like any other. */
   onOpenLink?: (url: string) => void
   /**
@@ -141,7 +143,7 @@ export type Props = {
   onSuggested?: { make: (s: TaskSuggestion) => Promise<void>; edit: (s: TaskSuggestion) => void }
 }
 
-export function Reader({ thread, conversation, account, aliases = [], bodies, images, dismissed = [], trustedSenders = [], onDismiss, muted, labels = [], onLabel, ai = false, translator = UNTRANSLATABLE, untranslated = [], onUntranslated, voice, control, onLoaded, onReply, onDraft, onDiscard, sending, quickLook, thumbnails, onSaveAll, onFocused, onPerson, onPersonMenu, onUnsubscribe, feedIcons, onOpenLink, onOpenAs, opensBehind, onFindMail, onShowEvent, onAddEvents, onShowInvite, onInvite, onRemoveInvite, onAnsweredInvite, calendarVersion, safetyVersion, strip, onSuggested, startAt }: Props) {
+export function Reader({ thread, conversation, account, aliases = [], bodies, images, dismissed = [], trustedSenders = [], onDismiss, muted, labels = [], onLabel, ai = false, translator = UNTRANSLATABLE, untranslated = [], onUntranslated, voice, control, onLoaded, onReply, onDraft, onDiscard, sending, quickLook, thumbnails, onSaveAll, onFocused, onPerson, onPersonMenu, onUnsubscribe, feedIcons, onFeed, onOpenLink, onOpenAs, opensBehind, onFindMail, onShowEvent, onAddEvents, onShowInvite, onInvite, onRemoveInvite, onAnsweredInvite, calendarVersion, safetyVersion, strip, onSuggested, startAt }: Props) {
   // The right-click menu of a feed item's title link.
   const [menu, setMenu] = useState<{ x: number; y: number; items: Command[] } | null>(null)
   const key = useKey()
@@ -431,6 +433,8 @@ export function Reader({ thread, conversation, account, aliases = [], bodies, im
   // AI reads the messages from the server, which holds no quoted ones; their replies' quotes carry them.
   const onServer = list.filter((m) => !m.draft && !isQuoted(m))
   const sender = (m: Summary, small?: boolean) => <SenderAvatar person={m.from} feed={m.feed} icon={m.feed && feedIcons?.get(m.feed)} small={small} />
+  const showSender = (m: Summary) => (m.feed ? onFeed && (() => onFeed(m.feed!)) : onPerson && !own(m.from) ? () => onPerson(m.from) : undefined)
+  const feedTitle = (m: Summary) => t('Show {feed}', { feed: displayName(m.from) })
   // Screen-reader label for a message: sender and date.
   const heard = (m: Summary) => t('From {name}, {date}', { name: own(m.from) ? t('Me') : displayName(m.from), date: stamp(new Date(m.date)) })
 
@@ -558,8 +562,12 @@ export function Reader({ thread, conversation, account, aliases = [], bodies, im
                         })
                       }
                     >
-                      {onPerson && !own(m.from) ? (
-                        <button className="avatar-button" title={titled(t('About {name}', { name: displayName(m.from) }), key('person-panel'))} onClick={(e) => (e.stopPropagation(), onPerson(m.from))}>
+                      {showSender(m) ? (
+                        <button
+                          className="avatar-button"
+                          title={m.feed ? feedTitle(m) : titled(t('About {name}', { name: displayName(m.from) }), key('person-panel'))}
+                          onClick={(e) => (e.stopPropagation(), showSender(m)!())}
+                        >
                           {sender(m)}
                         </button>
                       ) : (
@@ -567,7 +575,7 @@ export function Reader({ thread, conversation, account, aliases = [], bodies, im
                       )}
                       <div className="reader-who">
                         <div>
-                          <Named person={m.from} onPerson={own(m.from) ? undefined : onPerson} onMenu={onPersonMenu}>
+                          <Named person={m.from} onPerson={showSender(m)} title={m.feed && feedTitle(m)} onMenu={onPersonMenu}>
                             <strong>{own(m.from) ? t('Me') : displayName(m.from)}</strong>
                           </Named>{' '}
                           <span className="muted">{m.accountId === FEEDS && m.from.address ? shownHost(m.from.address) : m.from.address}</span>
