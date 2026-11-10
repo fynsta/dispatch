@@ -237,6 +237,36 @@ describe('the calendar', () => {
     expect(screen.getByRole('textbox', { name: 'Search people' })).toHaveValue('anna@example.com')
   })
 
+  it('lists an event’s organizer first among its guests, with their answer, as Google does', async () => {
+    const server = withCalendar()
+    server.eventDetails['Planning@' + at(0, 14)] = {
+      organizer: { name: 'Ben', address: 'ben@example.com' },
+      attendees: [{ name: 'Anna', address: 'anna@example.com', status: 'declined' }, { name: '', address: 'me@example.com', status: 'accepted', me: true }, { name: 'Ben', address: 'ben@example.com', status: 'accepted' }],
+    }
+    await start(server)
+    go('c')
+    press('4', { metaKey: true, shiftKey: true, code: 'Digit4' })
+    await waitFor(() => expect(agendaRows()).toContain('Planning'))
+    fireEvent.click(screen.getByText('Planning'))
+    const detail = await screen.findByRole('complementary', { name: 'Event' })
+    await waitFor(() => expect([...detail.querySelectorAll('.attendees li')].map((li) => li.textContent)).toEqual(['BBen · OrganizerGoing', 'MMeGoing', 'AAnnaNot going']))
+    expect(detail).toHaveTextContent('3 guests · 2 going')
+    expect(within(detail).queryByLabelText('Organizer')).toBeNull()
+  })
+
+  it('shows an organizer who isn’t among the guests on a line of their own', async () => {
+    const server = withCalendar()
+    server.eventDetails['Planning@' + at(0, 14)] = { organizer: { name: 'Ben', address: 'ben@example.com' }, attendees: [{ name: 'Anna', address: 'anna@example.com', status: 'accepted' }] }
+    await start(server)
+    go('c')
+    press('4', { metaKey: true, shiftKey: true, code: 'Digit4' })
+    await waitFor(() => expect(agendaRows()).toContain('Planning'))
+    fireEvent.click(screen.getByText('Planning'))
+    const detail = await screen.findByRole('complementary', { name: 'Event' })
+    await waitFor(() => expect(within(detail).getByLabelText('Organizer').closest('div')).toHaveTextContent('Ben · Organizer'))
+    expect([...detail.querySelectorAll('.attendees li')].map((li) => li.textContent)).toEqual(['AAnnaGoing'])
+  })
+
   it('shows the place of an event on a map when it is clicked', async () => {
     const server = await start()
     server.on('POST maps', () => ({}))

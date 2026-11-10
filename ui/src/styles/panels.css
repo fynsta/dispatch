@@ -501,13 +501,15 @@
 /* Buttons that read as the text they are, underlined when pointed at: a message waiting, an event's place and guests. */
 .person-waits-open,
 .event-place,
-button.attendee-name {
+button.attendee-name,
+.attendee-name button {
   text-align: left;
 }
 
 .person-waits-open:hover,
 .event-place:hover,
-button.attendee-name:hover {
+button.attendee-name:hover,
+.attendee-name button:hover {
   text-decoration: underline;
 }
 

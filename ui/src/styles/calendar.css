@@ -806,6 +806,10 @@
   font-weight: 600;
 }
 
+.event-detail .attendee-name .muted {
+  font-weight: 400;
+}
+
 .event-detail .attendee-name {
   flex: 1;
   min-width: 0;

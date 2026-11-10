@@ -57,8 +57,9 @@ export function EventDetail({ id, occurrence, renamed, color, calendar, version,
   const invited = event && !event.mine && event.answer && event.writable && !event.cancelled
   const head = event ?? occurrence
   const at = head ? new Date(msOf(head.start)) : new Date()
-  // The user's own entry first.
-  const guests = event?.attendees.filter((a) => a.address !== event.organizer?.address).sort((a, b) => Number(!!b.me) - Number(!!a.me)) ?? []
+  const organizes = (a: { address?: string }) => !!a.address && a.address === event?.organizer?.address
+  const guests = event?.attendees.toSorted((a, b) => Number(organizes(b)) - Number(organizes(a)) || Number(!!b.me) - Number(!!a.me)) ?? []
+  const listed = guests.some(organizes)
   const going = guests.filter((a) => a.status === 'accepted').length
   // A "Join:" line is dropped from the notes; the Join button shows that link.
   const notes = (event?.description || (booking ? bookingText(booking) : ''))
@@ -155,7 +156,7 @@ export function EventDetail({ id, occurrence, renamed, color, calendar, version,
                 <dd>{placeOf(event.location, event.cancelled ? null : event.meeting)}</dd>
               </div>
             )}
-            {event.organizer && (
+            {event.organizer && !listed && (
               <div>
                 <dt aria-label={t('Organizer')}>
                   <UserRound size={15} />
@@ -180,17 +181,18 @@ export function EventDetail({ id, occurrence, renamed, color, calendar, version,
                     {guests.map((a) => (
                       <li key={a.address} className={`answer-${a.status}${a.me ? ' attendee-me' : ''}`}>
                         <Avatar small person={{ name: a.name || undefined, address: a.address || undefined }} />
-                        {a.me ? (
-                          <span className="attendee-name" title={a.address}>
-                            {t('Me')}
-                          </span>
-                        ) : onPerson && a.address ? (
-                          <button className="attendee-name" title={t('Show in People')} onClick={() => onPerson(a.address!)}>
-                            {a.name || a.address}
-                          </button>
-                        ) : (
-                          <span className="attendee-name">{a.name || a.address}</span>
-                        )}
+                        <span className="attendee-name">
+                          {a.me ? (
+                            <span title={a.address}>{t('Me')}</span>
+                          ) : onPerson && a.address ? (
+                            <button title={t('Show in People')} onClick={() => onPerson(a.address!)}>
+                              {a.name || a.address}
+                            </button>
+                          ) : (
+                            a.name || a.address
+                          )}
+                          {organizes(a) && <span className="muted"> · {t('Organizer')}</span>}
+                        </span>
                         <span className="attendee-answer">{ANSWERS[a.status] ? t(ANSWERS[a.status]) : a.status}</span>
                       </li>
                     ))}
