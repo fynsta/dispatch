@@ -1,0 +1,17 @@
+{
+  "account": { "name": "Mila Krause", "email": "mila@test.local" },
+  "messages": [{ "from": "Lena Vogel <lena@test.local>", "subject": "Team offsite in May", "text": "Hi Mila,\n\nwhich week works for you?\n\nLena", "minutesAgo": 90 }],
+  "feeds": [
+    {
+      "title": "River Notes",
+      "items": [
+        {
+          "title": "Down the Rhine in a week",
+          "author": "Jonas Weber",
+          "minutesAgo": 30,
+          "html": "<p>We started where <a href=\"https://en.wikipedia.org/wiki/Rhine\">the Rhine</a> leaves Lake Constance and took a week to reach the <a href=\"https://en.wikipedia.org/wiki/Lorelei\">Lorelei</a>.</p><p>The route and the packing list are in <a href=\"https://github.com/nodejs/node\">our repository</a>.</p><p>Want the next one in your inbox? <a href=\"https://rivernotes.us9.list-manage.com/subscribe?u=1\">Sign up for the newsletter</a>.</p>"
+        }
+      ]
+    }
+  ]
+}

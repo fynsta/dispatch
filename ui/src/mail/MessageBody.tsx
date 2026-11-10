@@ -22,6 +22,7 @@ import { ForwardedText, markForwards, personOf } from './forwards'
 import { linkify, linkText } from './links'
 import { imagesOff, siteOfPage, useFramePictures } from './images'
 import { Trackers } from './Trackers'
+import { LinkAddress, LinkTip } from './LinkTip'
 import type { Props } from './Reader'
 import { senderDomain, linkCommands, type Images } from './reading'
 import { shownHost } from '../../../server/net/hosts.ts'
@@ -404,7 +405,7 @@ export function MessageBody({
         </button>
       )}
       {menu && <ContextMenu {...menu} withKeys onClose={() => setMenu(null)} />}
-      {hovered && <LinkTip {...hovered} />}
+      {hovered && <LinkTip {...hovered} previews={Boolean(summary.feed)} />}
       {asking && <LinkAsk {...asking} onClose={() => setAsking(null)} />}
     </>
   )
@@ -440,45 +441,6 @@ function DismissAsk({ sender, listed, onMessage, onSender, onClose }: { sender: 
       ]}
       onClose={onClose}
     />
-  )
-}
-
-/** Tooltip near the pointer showing where the hovered link goes, kept inside the window. */
-function LinkTip({ url, x, y, note }: { url: string; x: number; y: number; note?: boolean }) {
-  const tip = useRef<HTMLDivElement>(null)
-  const [at, setAt] = useState({ left: x + 14, top: y + 20 })
-  useLayoutEffect(() => {
-    const box = tip.current?.getBoundingClientRect()
-    const width = box?.width ?? 0
-    const height = box?.height ?? 0
-    setAt({
-      left: Math.max(8, Math.min(x + 14, window.innerWidth - width - 8)),
-      top: y + 20 + height > window.innerHeight - 8 ? y - height - 10 : y + 20,
-    })
-  }, [url, x, y])
-  return (
-    <div ref={tip} className="link-tip" style={at}>
-      {note ? <p className="link-status footnote-tip">{url}</p> : <LinkAddress url={url} className="link-status" />}
-    </div>
-  )
-}
-
-/** A URL with its host in bold and the rest (path, query, hash) muted. */
-function LinkAddress({ url, className }: { url: string; className: string }) {
-  let site = url
-  let rest = ''
-  try {
-    const parsed = new URL(url)
-    site = parsed.hostname
-    rest = `${parsed.pathname === '/' ? '' : parsed.pathname}${parsed.search}${parsed.hash}`
-  } catch {
-    // Not a parseable URL: shown as is.
-  }
-  return (
-    <p className={className} title={url}>
-      <span className="site">{site}</span>
-      <span className="rest">{rest}</span>
-    </p>
   )
 }
 

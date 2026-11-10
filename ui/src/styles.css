@@ -33,6 +33,7 @@
 @import './styles/connections.css';
 @import './styles/ai.css';
 @import './styles/controls.css';
+@import './styles/link-card.css';
 @import './styles/confirm.css';
 @import './styles/date-picker.css';
 @import './styles/time-picker.css';

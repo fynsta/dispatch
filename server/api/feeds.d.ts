@@ -7,9 +7,13 @@ export type Feed = { id: string; url: string; title: string; siteUrl: string | n
 /** A feed an address offers: its own address, its title, and whether it is followed already. */
 export type Offered = { url: string; title: string; following: boolean }
 export type Imported ={ added: number; known: number; failed: { url: string; title: string; error: string }[] }
+/** What a link leads to, as its page says of itself: `image` a picture for it and `icon` its site's, both addresses on the web. */
+export type LinkPreview = { title: string; description: string | null; image: string | null; site: string; icon: string | null }
 
 export type Routes = {
   'GET /api/feeds': { answer: Feed[] }
+  // What a link in an item leads to; none for a link through a click tracker, or one inside the user's network.
+  'GET /api/feeds/preview': { query: { url: string }; answer: { preview: LinkPreview | null } }
   // The URL of the feed, or of a page that links to it.
   'POST /api/feeds': { body: { url: string }; answer: Feed }
   // The feeds at the URL of a feed, of a page that links to feeds, or of a site with feeds at usual paths.

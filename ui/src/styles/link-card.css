@@ -1,0 +1,70 @@
+/* A link's preview beside the pointer (mail/LinkTip.tsx): its page's picture, site, title and description above where it goes. */
+.link-card {
+  width: 340px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--bg);
+  box-shadow: 0 8px 28px rgb(0 0 0 / 18%);
+}
+
+.link-card .link-status {
+  border: 0;
+  border-top: 1px solid var(--line);
+  border-radius: 0;
+  box-shadow: none;
+  background: var(--hover);
+}
+
+.link-card-image {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1.91 / 1;
+  object-fit: cover;
+  background: var(--hover);
+}
+
+.link-card-text {
+  display: grid;
+  gap: 4px;
+  padding: 10px 12px 12px;
+}
+
+.link-card-text p {
+  margin: 0;
+}
+
+.link-card-site {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+  font-size: var(--text-xs);
+}
+
+.link-card-site img {
+  width: 14px;
+  height: 14px;
+  border-radius: 3px;
+}
+
+.link-card-title,
+.link-card-description {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+}
+
+.link-card-title {
+  font-size: var(--text-md);
+  font-weight: 600;
+  line-height: 1.35;
+  -webkit-line-clamp: 2;
+}
+
+.link-card-description {
+  color: var(--muted);
+  font-size: var(--text-sm);
+  line-height: 1.45;
+  -webkit-line-clamp: 3;
+}

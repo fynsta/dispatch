@@ -1304,9 +1304,9 @@ describe('HTML mail', () => {
 describe('links in mail', () => {
   const ELSTER = 'https://www.dojoshubukan.com/de/ELSTER-Zahlungsportal/info.php'
   /** HTML mail with `body`, in its frame as Chromium would show it; and a click on a link, true where it would open. */
-  async function inFrame(body: string, message: Partial<Message> = {}, props: Partial<ComponentProps<typeof Reader>> = {}) {
+  async function inFrame(body: string, message: Partial<Message> = {}, props: Partial<ComponentProps<typeof Reader>> = {}, { item = {}, prepare }: { item?: Partial<Summary>; prepare?: (server: FakeServer) => void } = {}) {
     vi.stubGlobal('open', vi.fn())
-    open([mail({ messageId: '<links@test>' })], props, { '<links@test>': { html: body, ...message } })
+    const { server } = open([mail({ messageId: '<links@test>', ...item })], props, { '<links@test>': { html: body, ...message } }, prepare)
     await waitFor(() => expect(frame()).toBeInTheDocument())
     const doc = frame().contentDocument!
     const click = (link: Element) => {
@@ -1314,8 +1314,35 @@ describe('links in mail', () => {
       act(() => void (opens = link.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }))))
       return opens
     }
-    return { doc, click }
+    const point = (link: Element) => act(() => void link.dispatchEvent(new MouseEvent('mousemove', { bubbles: true, clientX: 100, clientY: 50 })))
+    return { doc, click, point, server }
   }
+
+  const RHINE = 'https://en.wikipedia.org/wiki/Rhine'
+  const rhine = { title: 'Rhine', description: 'A river that begins in the Swiss Alps and flows into the North Sea.', image: null, site: 'Wikipedia', icon: null }
+
+  const answering = (s: FakeServer) => s.on('GET feeds/preview', () => ({ preview: rhine }))
+
+  it('shows what the page of a link in a feed’s item says of itself once the pointer rests on it', async () => {
+    const { doc, point, server } = await inFrame(`<a href="${RHINE}">the Rhine</a>`, {}, {}, { item: { feed: 'rivers', link: 'https://rivers.example.org/1' }, prepare: answering })
+    point(doc.querySelector('a')!)
+    expect(document.querySelector('.link-card')).toBeNull()
+    await waitFor(() => expect(document.querySelector('.link-card')).toBeInTheDocument())
+    const card = document.querySelector<HTMLElement>('.link-card')!
+    expect(card.querySelector('.link-card-title')).toHaveTextContent('Rhine')
+    expect(card.querySelector('.link-card-site')).toHaveTextContent('Wikipedia')
+    expect(card.querySelector('.link-card-description')).toHaveTextContent('Swiss Alps')
+    expect(card.querySelector('.site')).toHaveTextContent('en.wikipedia.org')
+    expect(server.requests('GET feeds/preview').map((r) => r.params.get('url'))).toEqual([RHINE])
+  })
+
+  it('asks for no page of a link in mail, whose links may sign in or unsubscribe whoever loads them', async () => {
+    const { doc, point, server } = await inFrame(`<a href="${RHINE}">the Rhine</a>`, {}, {}, { prepare: answering })
+    point(doc.querySelector('a')!)
+    await new Promise((r) => setTimeout(r, 600))
+    expect(server.requests('GET feeds/preview')).toEqual([])
+    expect(document.querySelector('.link-tip .site')).toHaveTextContent('en.wikipedia.org')
+  })
 
   it('asks before a link in a message with reasons to doubt it opens, showing where it goes and why', async () => {
     const hints = ["This says it's from Elster, but it was sent from usac.edu.gt."]

@@ -8,6 +8,7 @@ import * as following from '../feeds/following.ts'
 import * as folders from '../feeds/folders.ts'
 import * as reading from '../feeds/reading.ts'
 import * as fetching from '../feeds/fetching.ts'
+import { preview } from '../feeds/linkpreview.ts'
 
 /** Routes for feeds: following, folders, OPML, icons and fetching. */
 export function feedsRoutes(app: App, { broadcast }: Context) {
@@ -87,6 +88,11 @@ export function feedsRoutes(app: App, { broadcast }: Context) {
 
   app.get('/api/feeds/items/:uid/icon', async (req, res) => {
     sendIcon(res, await reading.pageIcon(req.params.uid))
+  })
+
+  // What a link in an item leads to, shown while the pointer rests on it.
+  app.get('/api/feeds/preview', async (req, res) => {
+    res.json({ preview: await preview(String(req.query.url ?? '')) })
   })
 
   // Fetches every feed now, or just one (Refresh).

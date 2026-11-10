@@ -101,6 +101,9 @@ const TRACKERS = new Set(
   'list-manage.com mailchimp.com mcusercontent.com sendgrid.net mandrillapp.com mailgun.org mailgun.net sparkpostmail.com hubspotlinks.com hs-analytics.net exacttarget.com mailjet.com mjt.lu sendibt2.com sendibt3.com brevo.com klclick.com klclick1.com klclick2.com klclick3.com rs6.net awstrack.me campaign-archive.com cmail19.com cmail20.com createsend.com convertkit-mail.com ck.page substack.com beehiiv.com mailerlite.com mlsend.com urldefense.com mimecast.com mimecastprotect.com'.split(' '),
 )
 
+/** Whether a link goes through a known click tracker, which counts the visit. */
+export const throughTracker = (href: string) => TRACKERS.has(home(new URL(destinationOf(href)).hostname))
+
 /** Unwraps provider link wrappers (Microsoft Safe Links, Google's /url redirect) to the real destination. */
 export function destinationOf(href: string) {
   let current = href
@@ -155,7 +158,7 @@ export function deceptiveLinks(parsed: ParsedMail, { own = [], account }: { own?
     if (namesFile(text, href, parts.publicSuffix)) continue
     const says = home(domainToASCII(textHost) || textHost)
     const goes = home(new URL(destinationOf(href)).hostname)
-    if (says === goes || says === sender || TRACKERS.has(goes)) continue
+    if (says === goes || says === sender || throughTracker(href)) continue
     if (!found.some((f) => f.href === new URL(href).href)) found.push({ href: new URL(href).href, says, goes })
   }
   return found
