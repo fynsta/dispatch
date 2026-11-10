@@ -17,6 +17,14 @@ describe('a file’s kind', () => {
     expect(kindOf('photo', 'image/jpeg')).toEqual({ label: 'JPEG', tone: 'image' })
   })
 
+  it('takes a Google document for the Office one it is like, and makes up no label from another vendor’s type', () => {
+    expect(kindOf('Q3 Budget', 'application/vnd.google-apps.spreadsheet')).toEqual({ label: 'XLSX', tone: 'sheet' })
+    expect(kindOf('Kickoff agenda', 'application/vnd.google-apps.document')).toEqual({ label: 'DOCX', tone: 'doc' })
+    expect(kindOf('Pitch', 'application/vnd.google-apps.presentation')).toEqual({ label: 'PPTX', tone: 'slides' })
+    expect(kindOf('Sketch', 'application/vnd.google-apps.drawing')).toEqual({ label: '', tone: 'other' })
+    expect(kindOf('setup', 'application/x-apple-diskimage')).toEqual({ label: '', tone: 'other' })
+  })
+
   it('takes no dot in a name for an extension that is no extension', () => {
     expect(nameParts('Mr. Smith’s long-awaited report')).toEqual({ stem: 'Mr. Smith’s long-awaited report', ext: '' })
   })

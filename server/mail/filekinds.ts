@@ -16,7 +16,21 @@ const TONES: [Tone, RegExp][] = [
 const SHORT: Record<string, string> = { pkpass: 'pass', numbers: 'num', pages: 'page' }
 
 /** Labels for files whose name has no extension, by their type. */
-const BY_TYPE: Record<string, string> = { 'text/plain': 'txt', 'text/calendar': 'ics', 'application/pdf': 'pdf', 'message/rfc822': 'eml' }
+const BY_TYPE: Record<string, string> = {
+  'text/plain': 'txt',
+  'text/calendar': 'ics',
+  'application/pdf': 'pdf',
+  'message/rfc822': 'eml',
+  'application/vnd.google-apps.document': 'docx',
+  'application/vnd.google-apps.spreadsheet': 'xlsx',
+  'application/vnd.google-apps.presentation': 'pptx',
+}
+
+/** A type's own name as a label (jpeg, zip), but none for a vendor's or an unregistered one (vnd.…, x-…). */
+const labelOfType = (contentType: string) => {
+  const subtype = contentType.split('/')[1] ?? ''
+  return /^(vnd|x)[.-]/i.test(subtype) ? '' : subtype.split(/[.+-]/)[0]
+}
 
 /** A file's name split before its extension, so a long name can be shortened in the middle and keep it. */
 export function nameParts(filename: string) {
@@ -26,7 +40,7 @@ export function nameParts(filename: string) {
 
 /** The short label a file's card shows for its kind (PDF, XLSX) and the tone it takes. */
 export function kindOf(filename: string, contentType: string) {
-  const ext = nameParts(filename).ext.slice(1).toLowerCase() || BY_TYPE[contentType.toLowerCase()] || contentType.split('/')[1]?.split(/[.+-]/)[0] || ''
+  const ext = nameParts(filename).ext.slice(1).toLowerCase() || BY_TYPE[contentType.toLowerCase()] || labelOfType(contentType)
   const tone = TONES.find(([, names]) => names.test(ext))?.[0] ?? (contentType.startsWith('image/') ? 'image' : 'other')
   return { label: (SHORT[ext] ?? ext).slice(0, 4).toUpperCase(), tone }
 }
