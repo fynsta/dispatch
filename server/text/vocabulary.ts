@@ -18,10 +18,13 @@ export const VOCABULARY: Record<string, Record<string, RegExp>> = {
     address: /^(?:address|location)\b\s*:?\s*/iu,
     phone: /^(?:phone|telephone|call)\b\s*:?\s*/iu,
     reference:
-      /^(?:(?:confirmation(?: number| no\.?| code)?|booking (?:number|reference|code|no\.?)|reservation number|reference number|order (?:number|no\.?))\b\s*#?|order\s*#)\s*:?\s*/iu,
+      /^(?:(?:confirmation(?: number| no\.?| code)?|booking (?:number|reference|code|no\.?)|reservation number|reference number|order (?:number|no\.?))(?!\p{L})\s*#?|order\s*#)\s*:?\s*/iu,
+    // The hotel's own number for a booking made through an agency, beside the agency's `reference`.
+    hotelReference: /^(?:updated )?hotel confirmation number\s*:?\s*/iu,
     // Labels for a flight's booking code (PNR), in addition to the `reference` words.
     airlineReference: /^(?:airline (?:reference|confirmation|booking reference)|record locator|reservation code|booking ref\.?)(?!\p{L})\s*:?\s*/iu,
-    bookedAt: /\b(?:confirmed|booking|reservation|stay) at (.+?)(?: (?:is|has been) confirmed)?[.!]?$/iu,
+    bookedAt: /\b(?:confirmed|booking|reservation|stay) at ((?:(?! (?:is|has been) ).)+?)(?: (?:is|has been) confirmed)?[.!]?$/iu,
+    hotelNumberFor: /\bconfirmation number for your booking at (.+?) has been provided\b/iu,
     cancelledFor: /\b(?:booking|reservation|stay) cancell?ed (?:for|at) (.+?)[.!]?$/iu,
     confirmed: /\bconfirmed: (.+?)[.!]?$/iu,
     hostel: /\bconfirmed booking from \S+ [-–] (.+?)(?:, [^,]+)?$/iu,
@@ -65,6 +68,7 @@ export const VOCABULARY: Record<string, Record<string, RegExp>> = {
     bookedAppointment:
       /\bappointment (?:with|at) (.+?)(?: (?:is|has been) (?:confirmed|booked|scheduled)| on .+| is .+| for .+)?[.!]?$/iu,
     cancelled: /\b(?:cancel(?:l?ed|lation)|cancel confirmation|called off)\b/iu,
+    waitlisted: /\bwait ?list(?:ed)?\b/iu,
     // A flight number without the airline's code, as an airline writes its own: "Flight Nr. 238", "Departing Flight 238";
     // not "Flight 1 of 2".
     flightNumber: /(?<!\p{L})flight(?: (?:nr|no|number)\.?)?\s*:?\s*(\d{2,4})(?![\p{L}\p{N}])/iu,
@@ -84,7 +88,9 @@ export const VOCABULARY: Record<string, Record<string, RegExp>> = {
     reference:
       /^(?:buchungsnummer|buchungsnr\.?|buchungscode|bestätigungsnummer|reservierungsnummer|auftragsnummer|bestellnummer)(?!\p{L})\s*:?\s*/iu,
     airlineReference: /^(?:bestätigung der fluglinie|bestätigungscode(?: von [^:]{1,40})?|airline-referenz)(?!\p{L})\s*:?\s*/iu,
+    hotelReference: /^(?:aktualisierte )?bestätigungsnummer des hotels\s*:?\s*/iu,
     bookedAt: /\b(?:Buchung|Aufenthalt) (?:im|in der|in|bei) (.+?) (?:wurde|ist) bestätigt/iu,
+    hotelNumberFor: /\bBestätigungsnummer für deine Buchung (?:im|in der|in|bei) (.+?) wurde bereitgestellt/iu,
     confirmed: /\bbestätigt: (.+?)[.!]?$/iu,
     expects: /^(?:die unterkunft )?(.+?) erwartet (?:Sie|dich)\b/iu,
     issued: /gültig|ausgestellt|gekauft|gebucht am/iu,
@@ -122,6 +128,7 @@ export const VOCABULARY: Record<string, Record<string, RegExp>> = {
     bookedAppointment:
       /\bTermin (?:bei|mit|im|in der) (.+?)(?: (?:ist|wurde) (?:bestätigt|gebucht|vereinbart)| am .+| für .+)?[.!]?$/iu,
     cancelled: /storniert|stornierung|abgesagt|annulliert/iu,
+    waitlisted: /warteliste/iu,
     flightNumber: /(?<!\p{L})(?:flug ?nr\.?|flugnummer)\s*:?\s*(\d{1,4})(?![\p{L}\p{N}])/iu,
   },
   fr: {

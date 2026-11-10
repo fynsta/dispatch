@@ -88,7 +88,7 @@ Server and UI have a folder per area, under `server/` and `ui/src/`:
   in the calendars, by what their titles name. `text/markup.ts`
   reads the schema.org items all of them find, and `mail/actions.ts` the page a message points to. `flightChanges.ts` says what became of a message's flights as later mail
   says (moved, renumbered, cancelled), and fills in from that mail the flights only Gmail's events give; the event shows
-  the mail that booked a flight first and the last that changed it (`historyOf`), `stayChanges.ts` of its stays (cancelled), from what each message says of them,
+  the mail that booked a flight first and the last that changed it (`historyOf`), `stayChanges.ts` of its stays (cancelled, the hotel's new number, and their `stayHistoryOf`), from what each message says of them,
   kept with the copy of mail by `mail/cacheBookings.ts`.
 - `compose/` (UI): the composer, its editor, drafts, addresses. `Composer.tsx` holds the draft and sending, and draws
   through `composerLayout.tsx`; its parts are hooks beside it: `useDraftSaving` (Drafts and the local copy, closing,

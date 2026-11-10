@@ -18,7 +18,7 @@ import type { Hotel } from '../api/mail.js'
 const NIGHTS = 90
 
 /** A stay as read from markup or text, before validation. */
-export type Found = { name?: any; checkIn?: any; checkOut?: any; address?: any; phone?: any; reference?: any }
+export type Found = { name?: any; checkIn?: any; checkOut?: any; address?: any; phone?: any; reference?: any; hotelReference?: any }
 /** A date found in the text with the times on it. */
 export type DayOn = { day: string; times: string[] }
 
@@ -97,6 +97,7 @@ function clean(stay: Found): Hotel | null {
   const address = short(stay.address)
   const phone = short(stay.phone)
   const reference = short(stay.reference)
+  const hotelReference = short(stay.hotelReference)
   return {
     name,
     checkIn,
@@ -104,6 +105,7 @@ function clean(stay: Found): Hotel | null {
     ...(address && { address }),
     ...(phone && A_PHONE.test(phone) && { phone }),
     ...(reference && A_REFERENCE.test(reference) && { reference }),
+    ...(hotelReference && A_REFERENCE.test(hotelReference) && { hotelReference }),
   }
 }
 
@@ -156,6 +158,7 @@ function fromText(lines: readonly string[], languages: string[], date: Date, { h
     address: valueAfter(lines, wordsFor('address', languages)),
     phone: valueAfter(lines, wordsFor('phone', languages), A_PHONE),
     reference: valueAfter(lines, wordsFor('reference', languages), A_REFERENCE),
+    hotelReference: valueAfter(lines, wordsFor('hotelReference', languages), A_REFERENCE),
   }
 }
 
@@ -223,6 +226,7 @@ function named(lines: readonly string[], subject: string, languages: string[]) {
     ...patternsFor('bookedAt', languages),
     ...patternsFor('cancelledFor', languages),
     ...patternsFor('confirmed', languages),
+    ...patternsFor('hotelNumberFor', languages),
     ...patternsFor('hostel', languages),
   ]) {
     const name = cleanSubject.match(pattern)?.[1]

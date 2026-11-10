@@ -47,7 +47,8 @@ export type Reader<F, B> = {
 
 /**
  * What a mail books of one kind (`booked`) and cancels (`cancelled`): its markup's reservations, each cancelled as it
- * says, or when there is none what its text gives, cancelled as its subject says (see callsOff).
+ * says, or when there is none what its text gives, cancelled as its subject says (see callsOff), and nothing where its
+ * subject says it is only on a waitlist.
  */
 export function bookingsIn<F, B>(mail: Mail, reader: Reader<F, B>): { booked: B[]; cancelled: B[] } {
   const { html, text, subject } = mail
@@ -57,6 +58,7 @@ export function bookingsIn<F, B>(mail: Mail, reader: Reader<F, B>): { booked: B[
   const read = () => [reader.fromText(lines, languages, sentOf(mail.date), mail) ?? []].flat() as F[]
   const checked = (found: F[], fromText: boolean) => found.map((f) => reader.clean(f, fromText)).filter((b) => b !== null)
   if (!items.length) {
+    if (wordsFor('waitlisted', languages).test(String(subject ?? ''))) return { booked: [], cancelled: [] }
     const told = checked(read(), true)
     return callsOff([], subject, languages) ? { booked: [], cancelled: told } : { booked: told, cancelled: [] }
   }

@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { resetData } from '../../test/platform.ts'
 import * as cache from '../mail/cache.ts'
-import { stayChangesFor, withStayChanges } from './stayChanges.ts'
+import { stayChangesFor, stayHistoryOf, withStayChanges } from './stayChanges.ts'
 
 const stay = (over = {}) => ({ name: '霧ヶ峰荘', checkIn: '2026-12-11T16:00', checkOut: '2026-12-13T10:00', reference: '6049271835', ...over })
 // A mail of stays as staysBesides gives it, from Booking.com unless it says otherwise.
@@ -26,6 +26,18 @@ describe('what became of a stay, as the mail after it says', () => {
     expect(of(booking, [cancel, said('rebooked', '2026-10-29', { booked: [stay()] })]).change).toBeUndefined()
     // Nor does mail before it cancel it.
     expect(of(booking, [{ ...cancel, sent: '2026-10-26' }]).change).toBeUndefined()
+  })
+
+  it('gives the hotel’s new number, naming the mail that gave it, and the number it had before', () => {
+    const confirmed = said('confirmed', '2026-10-27', { booked: [stay({ hotelReference: '1688901' })] })
+    const numbered = said('numbered', '2026-10-28', { booked: [stay({ hotelReference: 'J7CT45' })] })
+    const reminder = said('reminder', '2026-10-29', { booked: [stay({ hotelReference: 'J7CT45' })] })
+    expect(of(confirmed, [numbered, reminder]).change).toEqual({ mail: numbered.mail, hotelReference: 'J7CT45' })
+    expect(of(numbered, [confirmed, reminder])).toMatchObject({ was: { mail: confirmed.mail, hotelReference: '1688901' } })
+    expect(of(numbered, [confirmed, reminder]).change).toBeUndefined()
+    expect(of(reminder, [confirmed, numbered]).was).toBeUndefined()
+    const cancel = said('cancelled', '2026-10-30', { cancelled: [stay()] })
+    expect(of(confirmed, [numbered, cancel]).change).toEqual({ mail: cancel.mail, cancelled: true })
   })
 
   it('leaves it be where the mail cancels another booking', () => {
@@ -62,6 +74,21 @@ describe('what became of a message’s stays, from the copy of mail', () => {
     expect(cancelled.change).toEqual({ mail: { messageId: '<cancelled@booking.test>', accountId: 'a1', subject: 'Booking cancelled for 霧ヶ峰荘', from: 'Booking.com', date: '2026-10-28T08:14:22.000Z' }, cancelled: true })
     cache.remove('a1', 'INBOX', [2])
     expect(withStayChanges('a1', opened, [stay()])[0].change).toBeUndefined()
+  })
+
+  it('finds the mail giving the hotel’s new number by the hotel’s name where the booking has no number, never opened', () => {
+    const krone = { name: 'Hotel Linde', checkIn: '2026-11-20T15:00', checkOut: '2026-11-22T11:00', hotelReference: '1688901' }
+    const confirmed = { ...opened, subject: 'Your booking at Hotel Linde has been confirmed' }
+    const numbering = 'Updated hotel confirmation number: J7CT45\nCheck-in: 20 November 2026, after 15:00\nCheck-out: 22 November 2026, before 11:00'
+    cache.put('a1', 'INBOX', [
+      message(1, '<booked@booking.test>', '2026-10-27T09:00:00.000Z', confirmed.subject),
+      message(2, '<numbered@booking.test>', '2026-10-28T08:14:22.000Z', 'The confirmation number for your booking at Hotel Linde has been provided', numbering),
+    ])
+    expect(withStayChanges('a1', confirmed, [krone])[0].change).toMatchObject({ mail: { messageId: '<numbered@booking.test>' }, hotelReference: 'J7CT45' })
+    // Its event's mail is the one that booked it, with the one that changed it, whichever the event links to.
+    const history = { booked: { messageId: '<booked@booking.test>' }, changed: { messageId: '<numbered@booking.test>' } }
+    expect(stayHistoryOf('a1', '<numbered@booking.test>', { ...krone, hotelReference: 'J7CT45' })).toMatchObject(history)
+    expect(stayHistoryOf('a1', '<booked@booking.test>', krone)).toMatchObject(history)
   })
 
   it('says nothing of the stays a cancellation itself shows', () => {

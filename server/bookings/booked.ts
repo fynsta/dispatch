@@ -2,10 +2,11 @@ import { getAccount, listAccounts, type Account } from '../accounts/accounts.ts'
 import * as calendars from '../calendar/calendars.ts'
 import { linkOf, unlinkedBookings } from '../calendar/links.ts'
 import { historyOf } from './flightChanges.ts'
+import { stayHistoryOf } from './stayChanges.ts'
 import { appointmentOf, flightOf, stayOf, tableOf, trainOf } from './inCalendar.ts'
 import * as cached from '../mail/cacheReading.ts'
 import { firstFound, sourceOf } from '../mail/sources.ts'
-import type { Booked, Flight, Summary } from '../api/mail.js'
+import type { Booked, Flight, Hotel, Summary } from '../api/mail.js'
 import type { Booking, CalendarEvent } from '../api/calendar.js'
 import type { TaskMail } from '../api/tasks.js'
 import * as reading from '../calendar/reading.ts'
@@ -103,10 +104,14 @@ export async function bookingOf(id: string, writtenTo: (() => Set<string>) | und
 
 /**
  * The booking of `booked` (of the kind `kind`) in the message `m`, or of the message alone where it has none; for a
- * flight, with the mail that booked it first in place of `m` and the last that changed it.
+ * flight or a stay, with the mail that booked it first in place of `m` and the last that changed it.
  */
 function bookingIn(accountId: string, m: Summary, kind: keyof Booked | undefined, booked: Booked[keyof Booked][number] | undefined): Booking {
-  const history = kind === 'flights' && booked && m.messageId ? historyOf(accountId, m.messageId, booked as Flight) : null
+  const history =
+    !booked || !m.messageId ? null
+    : kind === 'flights' ? historyOf(accountId, m.messageId, booked as Flight)
+    : kind === 'hotels' ? stayHistoryOf(accountId, m.messageId, booked as Hotel)
+    : null
   const first = history && history.booked.messageId !== m.messageId ? history.booked : mailOf(m, accountId)
   return { mail: first, ...(history?.changed && { changed: history.changed }), ...(booked && { kind, booked }) } as Booking
 }

@@ -91,8 +91,11 @@ export function unreadAbout(accountId: string, numbers: string[], most = 30) {
   return unread('flights', accountId, phrases, most)
 }
 
-/** Like unreadAbout, for messages mentioning one of the booking numbers `references` that have no stored stay data yet. */
-export const unreadStays = (accountId: string, references: string[], most = 30) => unread('stays', accountId, references, most)
+/** Like unreadAbout, for messages mentioning one of `phrases` (booking numbers, or hotels' names) that have no stored stay data yet. */
+export const unreadStays = (accountId: string, phrases: string[], most = 30) => unread('stays', accountId, phrases, most)
+
+/** Stay data of all stored messages, in the shape of staysBesides. */
+export const keptStays = (accountId: string) => besides('stays', accountId, null) as Besides<SaidOfStays>[]
 
 function unread(table: Table, accountId: string, phrases: string[], most: number) {
   const db = database()

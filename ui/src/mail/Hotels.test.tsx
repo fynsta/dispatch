@@ -88,6 +88,27 @@ describe('the hotel stays a message books', () => {
     expect(screen.queryByRole('button', { name: 'Add to calendar' })).toBeNull()
   })
 
+  it('shows the hotel’s number, the one later mail gave in its place, and opens that mail', () => {
+    const open = vi.fn()
+    const numbered = { messageId: '<numbered@stays.test>', accountId: 'a1', subject: 'The confirmation number for your booking at Pinecrest Inn has been provided', from: 'Stays', date: '2026-10-20T09:00:00.000Z' }
+    render(<HotelsCard message={message([{ ...losAngeles, hotelReference: '1688901', change: { mail: numbered, hotelReference: 'J7CT45' } }])} summary={mail({ accountId: 'a1', folder: 'INBOX' })} version={0} onOpenMail={open} />)
+    const stay = screen.getByLabelText('Stay at Pinecrest Inn')
+    expect(stay).toHaveTextContent('Booking 3846190527 · Hotel confirmation 1688901 J7CT45 · +1 310-555-0142')
+    expect(stay.querySelector('s')).toHaveTextContent('1688901')
+    expect(stay).toHaveTextContent('Changed since')
+    expect(stay).not.toHaveTextContent('Booking cancelled')
+    fireEvent.click(screen.getByRole('button', { name: /has been provided/ }))
+    expect(open).toHaveBeenCalledWith('<numbered@stays.test>')
+  })
+
+  it('shows, on the mail giving the hotel’s new number, the mail that gave the one before', () => {
+    const confirmed = { messageId: '<confirmed@stays.test>', accountId: 'a1', subject: 'Your booking at Pinecrest Inn has been confirmed', from: 'Stays', date: '2026-10-14T09:00:00.000Z' }
+    render(<HotelsCard message={message([{ ...losAngeles, hotelReference: 'J7CT45', was: { mail: confirmed, hotelReference: '1688901' } }])} summary={mail({ accountId: 'a1', folder: 'INBOX' })} version={0} onOpenMail={() => {}} />)
+    const stay = screen.getByLabelText('Stay at Pinecrest Inn')
+    expect(stay).toHaveTextContent('Hotel confirmation 1688901 J7CT45')
+    expect(stay).toHaveTextContent('Changed from')
+  })
+
   it('says it in German, naming the stay’s event as Gmail does there', () => {
     setLanguage('de')
     const add = vi.fn()

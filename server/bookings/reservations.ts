@@ -163,15 +163,23 @@ function appointment(item: Item) {
 
 // --- Text
 
-/** The booked thing's name from the subject or a line near the top matching a `feature` pattern, with that line's index (the subject counts as line 0). */
+/**
+ * The booked thing's name from the subject or a line near the top matching a `feature` pattern, with that line's index
+ * (the subject counts as line 0). The pattern must open its sentence ("Your tickets for …"), not be part of a longer one
+ * ("You can show your ticket to the inspector").
+ */
 function named(lines: readonly string[], subject: string, feature: string, languages: string[]) {
   for (const [i, line] of ([[-1, subject.replace(/^(?:re|fwd?|wg|aw)\s*:\s*/i, '')], ...lines.slice(0, TOP).entries()] as [number, string][]))
     for (const pattern of patternsFor(feature, languages)) {
-      const name = line.match(pattern)?.[1]?.replace(/\s*\([^)]*\)\s*$/, '').trim()
-      if (name && name.length <= 100) return { name, i: Math.max(0, i) }
+      const match = line.match(pattern)
+      const name = match?.[1]?.replace(/\s*\([^)]*\)\s*$/, '').trim()
+      if (name && name.length <= 100 && opensSentence(line, match?.index ?? 0)) return { name, i: Math.max(0, i) }
     }
   return null
 }
+
+// At most a word or two before it in its sentence: "Your", "You Got", "Ihr".
+const opensSentence = (line: string, at: number) => (line.slice(0, at).split(/[.!?:]\s/).at(-1)?.match(/\S+/g)?.length ?? 0) <= 2
 
 /** The seat from a ticket's line: "Section 112, Row 10, Seats 5–6", "Block 37, Reihe 12, Platz 8". */
 function seatedIn(lines: readonly string[], languages: string[]) {

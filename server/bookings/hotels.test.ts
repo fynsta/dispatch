@@ -114,6 +114,33 @@ describe('hotelsOf, from text', () => {
     ).toMatchObject([{ name: 'Hotel Linde (Old Town)' }])
   })
 
+  it('reads the stay of Trip.com’s mail giving the hotel’s confirmation number, the hotel named in its subject, and both numbers', () => {
+    expect(
+      hotelsOf({
+        subject: 'The confirmation number for your booking at Hotel Linde (Old Town) has been provided-NoReply',
+        text: 'Updated hotel confirmation number: Y2BS0001\nBooking no.\n1688000000000702\nCheck-in: 20 November 2026\nCheck-out: 22 November 2026',
+        date: sent,
+      }),
+    ).toEqual([{ name: 'Hotel Linde (Old Town)', checkIn: '2026-11-20', checkOut: '2026-11-22', reference: '1688000000000702', hotelReference: 'Y2BS0001' }])
+    expect(
+      hotelsOf({
+        subject: 'Die Bestätigungsnummer für deine Buchung im Hotel Linde wurde bereitgestellt-NoReply',
+        text: 'Bestätigungsnummer des Hotels: 0612000000000919C\nBuchungsnr. 0612000000000160\nCheck-in: 20. Nov. 2026\nCheck-out: 22. Nov. 2026',
+        date: sent,
+      }),
+    ).toMatchObject([{ name: 'Hotel Linde', reference: '0612000000000160', hotelReference: '0612000000000919C' }])
+  })
+
+  it('reads a booking number after “Booking no.” on its line', () => {
+    expect(
+      hotelsOf({
+        subject: 'Your booking at Hotel Linde has been confirmed',
+        text: 'Hotel confirmation number: 1688000000001982\nBooking no. 1688000000000702\nCheck-in: 20 November 2026\nCheck-out: 22 November 2026',
+        date: sent,
+      }),
+    ).toMatchObject([{ reference: '1688000000000702', hotelReference: '1688000000001982' }])
+  })
+
   it('uses the hotel’s structured name and time attributes without a translated confirmation sentence', () => {
     const html = `<div itemscope itemtype="https://schema.org/Hotel"><meta itemprop="name" content="京都ホテル"></div>${cells('Check-in', '<time datetime="2026-11-20">到着日</time>', 'Check-out', '<time datetime="2026-11-22">出発日</time>')}`
     expect(hotelsOf({ html, date: sent })).toMatchObject([
@@ -233,6 +260,7 @@ describe('hotelsOf, from text', () => {
         checkOut: '2026-11-22T12:00',
         phone: '+41-44-2514222',
         reference: '2793016628841523',
+        hotelReference: '1688905517731840C',
       },
     ])
     expect(

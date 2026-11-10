@@ -113,12 +113,16 @@ export type Hotel = {
   address?: string
   phone?: string
   reference?: string
+  /** The hotel's own number for a booking made through an agency, when the mail gives it. */
+  hotelReference?: string
   /** Its event in the user's calendars, as Gmail adds stays. */
   event?: BookedEvent
   /** Set when this message cancels it. */
   cancelled?: true
-  /** Set when later mail of the same booking cancels it, with that mail. */
-  change?: { mail: TaskMail; cancelled: true }
+  /** What later mail of the same booking says differently: cancelled, or a new number from the hotel; with the last mail that says so. */
+  change?: { mail: TaskMail; cancelled?: true; hotelReference?: string }
+  /** The hotel's number the previous mail of the same booking gave, where it differs, with that mail. */
+  was?: { mail: TaskMail; hotelReference?: string }
 }
 /** The calendar event for something a message books, as Gmail adds bookings. */
 export type BookedEvent = { id: string; start: string; end: string; summary: string }

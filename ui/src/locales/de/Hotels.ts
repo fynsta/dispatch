@@ -10,5 +10,6 @@ export default {
   '1 night': '1 Nacht',
   '{n} nights': '{n} Nächte',
   'Booking {codes}': 'Buchung {codes}',
+  'Hotel confirmation {code}': 'Bestätigung des Hotels {code}',
   'Booking cancelled': 'Buchung storniert',
 }
