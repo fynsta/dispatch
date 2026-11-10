@@ -165,7 +165,7 @@ describe('the Tasks view', () => {
     expect(link).toHaveAttribute('href', expect.stringMatching(/^\/api\/tasks\/files\/file\d+$/))
     expect(server.requests('POST tasks/t1/files')[0].body).toMatchObject({ filename: 'estimate.pdf', contentType: 'application/pdf', content: btoa('%PDF-1.4 signed') })
     expect(document.querySelector('.tasks-list .task[data-selected] .task-about svg.lucide-paperclip')).toBeTruthy()
-    fireEvent.click(screen.getByRole('button', { name: 'Take estimate.pdf away' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Remove estimate.pdf' }))
     await waitFor(() => expect(screen.queryByRole('link', { name: /estimate\.pdf/ })).toBeNull())
     expect(server.calls.filter((c) => c.method === 'DELETE' && c.path.startsWith('tasks/t1/files/'))).toHaveLength(1)
   })

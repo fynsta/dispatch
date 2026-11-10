@@ -6,7 +6,7 @@ async ({ sleep, $, say, press, keydown, click, button }) => {
   const body = document.body
   const rows = () => [...document.querySelectorAll('.tasks-list .task .task-title')].map((n) => n.textContent)
   const task = (title) => [...document.querySelectorAll('.tasks-list .task')].find((t) => t.querySelector('.task-title')?.textContent.includes(title))
-  const files = () => [...document.querySelectorAll('.task-files .file')].map((f) => f.textContent.replace(/\s+/g, ' ').trim())
+  const files = () => [...document.querySelectorAll('.task-files .file-card-name')].map((f) => f.textContent.replace(/\s+/g, ' ').trim())
   const clips = () => [...document.querySelectorAll('.tasks-list .task')].filter((t) => t.querySelector('svg.lucide-paperclip')).map((t) => t.querySelector('.task-title').textContent)
   const wait = async (check, timeout = 45000) => {
     for (const end = Date.now() + timeout; Date.now() < end; await sleep(100)) if (check()) return true
@@ -26,7 +26,7 @@ async ({ sleep, $, say, press, keydown, click, button }) => {
   await say('Tasks keep files now', 1800)
   await press('G K', () => (keydown(body, 'g'), keydown(body, 'k')))
   await wait(() => rows().length)
-  await press('⌘4', () => keydown(body, '4', { metaKey: true }))
+  await click(button(/^All lists/))
   await sleep(1500)
 
   await say('A task’s page has Files')
@@ -53,7 +53,7 @@ async ({ sleep, $, say, press, keydown, click, button }) => {
   await say('A paperclip marks a task that has files', 2400)
 
   await say('× takes one away')
-  await click($('.task-files .attachment button'))
+  await click($('.task-files .file-card-tool'))
   await wait(() => files().length === 1)
   await sleep(1600)
   seen.push(`after ×: ${files()}`)

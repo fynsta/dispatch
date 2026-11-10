@@ -68,6 +68,5 @@ export default {
   Times: 'Male',
   time: 'Mal',
   times: 'Mal',
-  'Putting {file} in your {cloud}…': '{file} wird in dein {cloud} gelegt …',
   'Saving makes it an event of your own in place of the one Gmail made.': 'Beim Speichern wird es dein eigenes Ereignis anstelle des von Gmail angelegten.',
 } satisfies Record<string, string>

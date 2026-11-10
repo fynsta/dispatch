@@ -745,20 +745,8 @@
   gap: var(--s4);
 }
 
-/* The files it links to, each opening where it is kept. */
 .event-files {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--s2);
   margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.event-files .file {
-  max-width: 100%;
-  color: inherit;
-  font-size: var(--text-sm);
 }
 
 .event-files-field {
@@ -772,13 +760,6 @@
   display: inline-flex;
   align-items: center;
   gap: var(--s1);
-}
-
-.event-file-going {
-  display: flex;
-  align-items: center;
-  gap: var(--s2);
-  margin: 0;
 }
 
 .event-guests-count {

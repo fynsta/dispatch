@@ -1,6 +1,7 @@
-import { FileText, Plus, X } from 'lucide-react'
+import { Plus } from 'lucide-react'
 import { useRef, useState, type DragEvent } from 'react'
 import { call } from '../api'
+import { AddedFileCard } from '../components/FileCard'
 import { t } from '../i18n'
 import { AllowAccess } from '../settings/Access'
 import type { Account } from '../../../server/api/accounts.js'
@@ -8,23 +9,21 @@ import type { EventFile } from '../../../server/api/calendar.js'
 import { carriesFiles, read } from '../compose/useComposerFiles'
 import { providerOf } from '../../../server/mail/providers.ts'
 
-/** Links to an event's files; in the editor (`onRemove`) each has a × to remove it. */
-export function FileLinks({ files, onRemove }: { files: EventFile[]; onRemove?: (file: EventFile) => void }) {
+const cardOf = (name: string, type?: string | null) => ({ filename: name, contentType: type ?? '', size: 0 })
+
+const siteOf = (url: string) => URL.canParse(url) ? new URL(url).hostname.replace(/^www\./, '') : url
+
+/** An event's files as cards, each opening where it is kept; in the editor (`onRemove`) each has a × to remove it. */
+export function EventFileCards({ files, onRemove, uploading = [], cloud }: { files: EventFile[]; onRemove?: (file: EventFile) => void; uploading?: string[]; cloud?: string | null }) {
   return (
-    <ul className="event-files">
+    <div className="files event-files">
       {files.map((f) => (
-        <li key={f.url} className="attachment">
-          <a className="file" href={f.url} target="_blank" rel="noreferrer" title={f.url}>
-            <FileText size={14} /> {f.name}
-          </a>
-          {onRemove && (
-            <button type="button" className="icon small" title={t('Take the file away')} aria-label={t('Take {file} away', { file: f.name })} onClick={() => onRemove(f)}>
-              <X size={12} />
-            </button>
-          )}
-        </li>
+        <AddedFileCard key={f.url} file={cardOf(f.name, f.type)} href={f.url} meta={siteOf(f.url)} onRemove={onRemove && (() => onRemove(f))} />
       ))}
-    </ul>
+      {uploading.map((name, i) => (
+        <AddedFileCard key={`uploading ${i}`} file={cardOf(name)} busy={t('Putting it in your {cloud}…', { cloud })} />
+      ))}
+    </div>
   )
 }
 
@@ -72,12 +71,7 @@ export function useEventFiles(account: Account | undefined, files: EventFile[], 
 
   const field = (
     <div className="event-files-field">
-      {files.length > 0 && <FileLinks files={files} onRemove={(gone) => onChange(files.filter((f) => f !== gone))} />}
-      {uploading.map((name) => (
-        <p key={name} className="muted small event-file-going">
-          <span className="spinner inline" /> {t('Putting {file} in your {cloud}…', { file: name, cloud })}
-        </p>
-      ))}
+      {files.length + uploading.length > 0 && <EventFileCards files={files} uploading={uploading} cloud={cloud} onRemove={(gone) => onChange(files.filter((f) => f !== gone))} />}
       {failed && (
         <div className="note">
           {t('Couldn’t put it in your {cloud}: {error}', { cloud, error: failed.error })}{' '}

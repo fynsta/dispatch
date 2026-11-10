@@ -74,8 +74,6 @@ export default {
   'Files': 'Dateien',
   'Add a file': 'Datei hinzufügen',
   '{size}, being added': '{size}, wird hinzugefügt',
-  'Take the file away': 'Datei entfernen',
-  'Take {file} away': '{file} entfernen',
   '{list} keeps no files.': '{list} speichert keine Dateien.',
   'Added {n} file to {title}': '{n} Datei zu {title} hinzugefügt',
   'Added {n} files to {title}': '{n} Dateien zu {title} hinzugefügt',

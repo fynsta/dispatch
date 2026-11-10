@@ -1,8 +1,10 @@
-import { Bell, CalendarDays, Check, Clock, FolderInput, GripVertical, Mail, Paperclip, Plus, Repeat, Star, Trash2, UserRound, X } from 'lucide-react'
+import { Bell, CalendarDays, Check, Clock, FolderInput, GripVertical, Mail, Plus, Repeat, Star, Trash2, UserRound, X } from 'lucide-react'
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type RefObject } from 'react'
 import { taskFileUrl } from '../api'
 import { Editor } from '../compose/Editor'
 import { MailCard } from '../components/MailCard'
+import { AddedFileCard } from '../components/FileCard'
+import { isPicture } from '../../../server/mail/filekinds.ts'
 import { Action } from '../mail/Toolbar'
 import { size } from '../compose/largest'
 import { t, tn } from '../i18n'
@@ -350,14 +352,14 @@ function Files({ task, keeps, listName, actions }: { task: Task; keeps: boolean;
       <h3>{t('Files')}</h3>
       <div className="files">
         {task.attachments.map((f: TaskFile) => (
-          <span key={f.id} className="attachment">
-            <a className="file" href={taskFileUrl(f.id)} download={f.name}>
-              <Paperclip size={14} /> {f.name} <span className="muted">{f.adding ? t('{size}, being added', { size: size(f.size) }) : size(f.size)}</span>
-            </a>
-            <button className="icon small" title={t('Take the file away')} aria-label={t('Take {file} away', { file: f.name })} onClick={() => actions.detach(task, f)}>
-              <X size={12} />
-            </button>
-          </span>
+          <AddedFileCard
+            key={f.id}
+            file={{ filename: f.name, contentType: f.type, size: f.size }}
+            href={taskFileUrl(f.id)}
+            picture={isPicture(f.type) && !f.adding ? taskFileUrl(f.id) : undefined}
+            busy={f.adding ? t('{size}, being added', { size: size(f.size) }) : undefined}
+            onRemove={() => actions.detach(task, f)}
+          />
         ))}
         <button className="task-field" onClick={() => input.current?.click()}>
           <Plus size={13} /> {t('Add a file')}

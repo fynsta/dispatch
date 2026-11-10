@@ -33,7 +33,7 @@ describe('an event’s files', () => {
   it('are put in the account’s Drive, picked or dropped, and linked to from the event made', async () => {
     const { server, onSave, editor } = open([google])
     fireEvent.change(within(editor).getByLabelText('Files'), { target: { files: [pdf()] } })
-    expect(await within(editor).findByRole('link', { name: 'Agenda.pdf' })).toHaveAttribute('href', link('Agenda.pdf'))
+    expect(await within(editor).findByRole('link', { name: /^Agenda\.pdf/ })).toHaveAttribute('href', link('Agenda.pdf'))
     expect(server.requests('POST cloud/upload').map((r) => r.body)).toEqual([{ account: 'a1', filename: 'Agenda.pdf', contentType: 'application/pdf', content: btoa('%PDF') }])
     fireEvent.drop(editor, { dataTransfer: { types: ['Files'], files: [new File(['x'], 'Notes.txt', { type: 'text/plain' })] } })
     await waitFor(() => expect(server.requests('POST cloud/upload')).toHaveLength(2))
@@ -55,7 +55,7 @@ describe('an event’s files', () => {
       url: null, meeting: null, writable: true, kind: 'google', answer: null, mine: true, reminders: [10], timeZone: 'UTC', endTimeZone: null, repeat: null, fromGmail: false, guestsCanModify: false, birthday: null, mail: null,
     } satisfies CalendarEvent
     const { onSave, editor } = open([google], event)
-    fireEvent.click(within(editor).getByRole('button', { name: 'Take Old.pdf away' }))
+    fireEvent.click(within(editor).getByRole('button', { name: 'Remove Old.pdf' }))
     fireEvent.click(within(editor).getByRole('button', { name: /Save/ }))
     await waitFor(() => expect(onSave).toHaveBeenCalled())
     expect((onSave.mock.calls[0] as unknown[])[2]).toEqual({ files: [] })

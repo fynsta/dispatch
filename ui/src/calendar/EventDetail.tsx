@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { call } from '../api'
 import { useCalled } from '../useCalled'
 import { eventStyle, meetingName, msOf, repeatText, whenOf } from './calendar'
-import { FileLinks } from './EventFiles'
+import { EventFileCards } from './EventFiles'
 import { bookingText, type EventActions } from './Events'
 import { locale, t, tn } from '../i18n'
 import { Avatar } from '../components/Avatar'
@@ -206,7 +206,7 @@ export function EventDetail({ id, occurrence, renamed, color, calendar, version,
                   <Paperclip size={15} />
                 </dt>
                 <dd>
-                  <FileLinks files={event.files} />
+                  <EventFileCards files={event.files} />
                 </dd>
               </div>
             )}

@@ -5,7 +5,7 @@ import { AddressInput } from './AddressInput'
 import { Availability } from '../calendar/Availability'
 import { Confirm } from '../components/Confirm'
 import { ContextMenu } from '../components/ContextMenu'
-import { DraftFileCard } from '../components/FileCard'
+import { AddedFileCard } from '../components/FileCard'
 import { isPicture } from '../../../server/mail/filekinds.ts'
 import { More, spilled, spilling } from '../components/More'
 import { WriteBar } from '../ai/WriteBar'
@@ -334,10 +334,10 @@ export function composerLayout(scope: ComposerLayoutScope) {
         {(draft.attachments.some((a) => !a.cid) || arriving.length > 0) && (
           <div className="files">
             {arriving.map((name, i) => (
-              <DraftFileCard key={`arriving ${i}`} file={{ filename: name, contentType: '', size: 0 }} busy={t('Attaching…')} />
+              <AddedFileCard key={`arriving ${i}`} file={{ filename: name, contentType: '', size: 0 }} busy={t('Attaching…')} />
             ))}
             {draft.attachments.map((a, i) => !a.cid && (
-              <DraftFileCard
+              <AddedFileCard
                 key={i}
                 file={a}
                 picture={isPicture(a.contentType) ? `data:${a.contentType};base64,${a.content}` : undefined}

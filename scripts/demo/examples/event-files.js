@@ -1,6 +1,6 @@
 // The Drive files a Google event links to show with it, and a file from this Mac added in the editor goes to Drive for
 // the event to link to. Run with PROVIDERS=1, for the Google account whose calendar and Drive the stand-ins answer.
-async ({ sleep, $, say, press, keydown, keyHere, typeIn, click }) => {
+async ({ sleep, $, say, press, keydown, click }) => {
   const seen = []
   const key = (k, modifiers) => keydown(document.body, k, modifiers)
   const texts = (selector) => [...document.querySelectorAll(selector)].map((n) => n.textContent.trim())
@@ -8,18 +8,7 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, click }) => {
     for (const end = Date.now() + ms; !ready(); await sleep(100)) if (Date.now() > end) throw new Error(`Waited in vain for ${what}`)
   }
   const eventNamed = (re) => [...document.querySelectorAll('.week .event')].find((e) => re.test(e.querySelector('.event-title')?.textContent ?? ''))
-  const files = (scope) => texts(`${scope} .event-files .file`)
-
-  // The account's calendars, shown as Settings would.
-  await press('⌘K', () => key('k', { metaKey: true }))
-  await typeIn($('.palette-input input'), 'Manage calendars', 40)
-  keyHere('Enter')
-  const access = () => [...document.querySelectorAll('.sheet button')].find((b) => /Access its calendars/.test(b.textContent))
-  await until('the calendars sheet', () => $('.sheet .calendar-row') || access())
-  if (access()) await click(access())
-  await until('the calendars', () => $('.sheet .calendar-row'))
-  key('Escape')
-  await sleep(400)
+  const files = (scope) => texts(`${scope} .event-files .file-card-name`)
 
   await press('G C', () => (key('g'), key('c')))
   await until('the kickoff', () => eventNamed(/Northwind kickoff/))

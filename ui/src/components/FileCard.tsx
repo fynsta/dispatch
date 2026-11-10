@@ -1,4 +1,4 @@
-import { Download, FileLock, Paperclip, X } from 'lucide-react'
+import { Download, FileIcon, FileLock, Paperclip, X } from 'lucide-react'
 import { useState, type DragEvent, type KeyboardEvent, type MouseEvent } from 'react'
 import { t, tn } from '../i18n'
 import { size } from '../compose/largest'
@@ -43,7 +43,7 @@ export function FileKind({ filename, contentType, locked }: { filename: string; 
   const { label, tone } = kindOf(filename, contentType)
   return (
     <span className="file-kind" data-tone={tone} aria-hidden>
-      {locked ? <FileLock size={15} /> : label}
+      {locked ? <FileLock size={15} /> : label || <FileIcon size={15} />}
     </span>
   )
 }
@@ -101,17 +101,33 @@ export function FileCard({ file, href, preview, meta, onLook, onKeyDown, onConte
 }
 
 /**
- * A file of a draft as a card, with a button to take it out. While `busy` says what is being done with it (attaching
- * it, putting it in the cloud) the card says so, with a bar running along its foot.
+ * A file added to a draft, a task or an event as a card, with a button to take it out. With `href` it saves the file,
+ * or opens it in the browser where it is on the web. While `busy` says what is being done with it (attaching it,
+ * putting it in the cloud) the card says so, with a bar running along its foot; `meta` replaces its size.
  */
-export function DraftFileCard({ file, picture, busy, onRemove, onContextMenu }: { file: CardFile; picture?: string; busy?: string; onRemove?: () => void; onContextMenu?: (e: MouseEvent) => void }) {
+export function AddedFileCard({ file, href, picture, meta, busy, onRemove, onContextMenu }: { file: CardFile; href?: string; picture?: string; meta?: string; busy?: string; onRemove?: () => void; onContextMenu?: (e: MouseEvent) => void }) {
+  const className = busy ? 'file-card arriving' : 'file-card'
+  const face = <FileFace file={file} picture={picture} meta={busy ?? meta ?? size(file.size)} />
+  const onWeb = href && /^https?:/i.test(href)
   return (
     <span className="file-card-wrap" onContextMenu={onContextMenu}>
-      <span className={busy ? 'file-card arriving' : 'file-card'} aria-busy={Boolean(busy)}>
-        <FileFace file={file} picture={picture} meta={busy ?? size(file.size)} />
-      </span>
+      {href && !busy ? (
+        onWeb ? (
+          <a className={className} href={href} target="_blank" rel="noreferrer">
+            {face}
+          </a>
+        ) : (
+          <a className={className} href={href} download={file.filename} onDragStart={dragOut(file, href)}>
+            {face}
+          </a>
+        )
+      ) : (
+        <span className={className} aria-busy={Boolean(busy)}>
+          {face}
+        </span>
+      )}
       {onRemove && (
-        <button className="icon file-card-tool" aria-label={t('Remove {file}', { file: file.filename })} title={t('Remove')} onClick={onRemove}>
+        <button type="button" className="icon file-card-tool" aria-label={t('Remove {file}', { file: file.filename })} title={t('Remove')} onClick={onRemove}>
           <X size={14} />
         </button>
       )}

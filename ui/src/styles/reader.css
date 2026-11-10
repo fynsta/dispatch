@@ -506,29 +506,6 @@
   margin-top: var(--s5);
 }
 
-.file {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--s2);
-  padding: var(--s2) var(--s3);
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  text-decoration: none;
-}
-
-.file.arriving {
-  color: var(--muted);
-}
-
-.file .spinner.inline {
-  margin-right: 0;
-}
-
-a.file:hover {
-  border-color: var(--accent);
-  background: var(--hover);
-}
-
 .reply-hint {
   display: flex;
   justify-content: space-between;

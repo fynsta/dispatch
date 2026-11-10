@@ -59,7 +59,7 @@ it('links to the files an event links to, each opening where it is kept', async 
     files: [{ name: 'Q3 numbers', url, type: 'application/vnd.google-apps.spreadsheet' }],
   }))
   render(<EventDetail id="review" color="#123456" onClose={() => {}} />)
-  const link = await screen.findByRole('link', { name: 'Q3 numbers' })
+  const link = await screen.findByRole('link', { name: /^Q3 numbers/ })
   expect(link).toHaveAttribute('href', url)
   expect(link).toHaveAttribute('target', '_blank')
 })
