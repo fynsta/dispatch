@@ -72,7 +72,7 @@ export function EventDetail({ id, occurrence, renamed, color, calendar, version,
       <div className="event-detail-tools" role="toolbar" aria-label={t('Event')}>
         {actions && event?.writable && (
           <>
-            {event.mine && <Action icon={<Pencil size={16} />} label={t('Edit')} keys={key('calendar-edit')} onClick={() => actions.edit(event.id)} />}
+            <Action icon={<Pencil size={16} />} label={t('Edit')} keys={key('calendar-edit')} onClick={() => actions.edit(event.id)} />
             <Action icon={<Copy size={16} />} label={t('Duplicate')} keys={key('calendar-duplicate')} onClick={() => actions.duplicate(event.id)} />
             {(event.mine || event.cancelled) && <Action icon={<Trash2 size={16} />} label={t('Delete')} keys={key('calendar-delete')} onClick={() => actions.remove(event)} />}
           </>

@@ -625,6 +625,7 @@ export class FakeServer {
         repeat: null,
         files: [],
         fromGmail: false,
+        guestsCanModify: false,
         birthday: null,
         mail: null,
         ...this.eventDetails[o.id],

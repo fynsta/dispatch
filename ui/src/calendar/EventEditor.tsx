@@ -4,9 +4,9 @@ import { AddressInput } from '../compose/AddressInput'
 import { DatePicker } from '../components/DatePicker'
 import { Dialog } from '../components/Dialog'
 import { TimePicker } from '../components/TimePicker'
-import { t, tn } from '../i18n'
+import { locale, t, tn } from '../i18n'
 import { composingKey, shown } from '../keys'
-import { addDays, instantIn, linkOf, meetingName, msOf, repeatChoices, repeatText, sameRule, wallOf } from './calendar'
+import { addDays, instantIn, linkOf, meetingName, msOf, repeatChoices, repeatText, sameRule, wallOf, whenOf } from './calendar'
 import { calendarName, colorOf } from './Calendars'
 import { changes, defaultReminders, draftFrom, fieldsOf, KEPT, rezoned, type Fields } from './editorFields'
 import { peopleIn } from '../compose/drafts'
@@ -21,7 +21,7 @@ import type { Account } from '../../../server/api/accounts.js'
 import type { CalendarEvent, CalendarInfo, EventDraft } from '../../../server/api/calendar.js'
 import { phrase } from '../../../server/text/i18n.ts'
 import { dayKey } from '../../../server/text/dates.ts'
-import { movable } from '../../../server/calendar/drafted.ts'
+import { mayChange, movable } from '../../../server/calendar/drafted.ts'
 import { providerOf } from '../../../server/mail/providers.ts'
 
 const REMINDERS: [number, string][] = [
@@ -65,6 +65,8 @@ export function EventEditor({
 }) {
   const writable = writableOf(calendars)
   const moves = !event || (movable(event) && writable.some((c) => c.id === event.calendar))
+  const content = !event || mayChange(event, 'summary')
+  const invites = !event || mayChange(event, 'guests')
   const initial = useMemo(() => fieldsOf(event, draft, defaultCalendar(calendars)), [event?.id])
   const [fields, setFields] = useState<Fields>(initial)
   const [busy, setBusy] = useState(false)
@@ -185,9 +187,14 @@ export function EventEditor({
           <CircleAlert size={14} /> {t('Saving makes it an event of your own in place of the one Gmail made.')}
         </p>
       )}
-      <input ref={title} className="event-title-input" aria-label={t('Title')} placeholder={t('Add a title')} value={fields.summary} onChange={(e) => set('summary', e.target.value)} />
+      {content ? (
+        <input ref={title} className="event-title-input" aria-label={t('Title')} placeholder={t('Add a title')} value={fields.summary} onChange={(e) => set('summary', e.target.value)} />
+      ) : (
+        <h2 className="event-title-input">{fields.summary || t('Untitled event')}</h2>
+      )}
 
-      {row(
+      {!content && event && row(<Clock size={16} />, <p>{new Intl.DateTimeFormat(locale(), { weekday: 'long', day: 'numeric', month: 'long' }).format(new Date(msOf(event.start)))} · {whenOf({ ...event, end: event.end ?? event.start })}</p>)}
+      {content && row(
         <Clock size={16} />,
         <>
           <div className="event-when-line">
@@ -216,7 +223,7 @@ export function EventEditor({
         </>,
         'event-row-when',
       )}
-      {row(
+      {content && row(
         <Sun size={16} />,
         <div className="event-allday">
           <label className="switch">
@@ -230,9 +237,9 @@ export function EventEditor({
           )}
         </div>,
       )}
-      {row(<Repeat size={16} />, <RepeatField fields={fields} onChange={(changed) => (setFields((f) => ({ ...f, ...changed })), setError(null))} />, 'event-row-repeat')}
-      {row(<MapPin size={16} />, <PlaceInput label={t('Where')} placeholder={t('Add a place or link')} value={fields.location} onChange={(v) => set('location', v)} />)}
-      {(!event || event.mine) &&
+      {content && row(<Repeat size={16} />, <RepeatField fields={fields} onChange={(changed) => (setFields((f) => ({ ...f, ...changed })), setError(null))} />, 'event-row-repeat')}
+      {content && row(<MapPin size={16} />, <PlaceInput label={t('Where')} placeholder={t('Add a place or link')} value={fields.location} onChange={(v) => set('location', v)} />)}
+      {invites &&
         row(
           <Users size={16} />,
           <>
@@ -253,7 +260,7 @@ export function EventEditor({
             )}
           </>,
         )}
-      {row(
+      {content && row(
         <Video size={16} />,
         made ? (
           <p className="event-made-link">
@@ -310,8 +317,8 @@ export function EventEditor({
           )}
         </div>,
       )}
-      {row(<AlignLeft size={16} />, <textarea aria-label={t('Notes')} placeholder={t('Add notes')} rows={3} value={fields.description} onChange={(e) => set('description', e.target.value)} />, 'event-row-notes')}
-      {files.shown && row(<Paperclip size={16} />, files.field, 'event-row-files')}
+      {content && row(<AlignLeft size={16} />, <textarea aria-label={t('Notes')} placeholder={t('Add notes')} rows={3} value={fields.description} onChange={(e) => set('description', e.target.value)} />, 'event-row-notes')}
+      {content && files.shown && row(<Paperclip size={16} />, files.field, 'event-row-files')}
       {error && (
         <p className="error" role="alert">
           {error}

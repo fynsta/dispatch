@@ -64,6 +64,8 @@ export type CalendarEvent = Omit<Invite, 'method' | 'answer'> & {
   mine: boolean
   /** Whether Gmail created it from a mail; Google lets other apps change only its reminders. */
   fromGmail: boolean
+  /** Whether its Google organizer lets guests change it (all but who comes). */
+  guestsCanModify: boolean
   /** For Birthdays calendar events: the birthday (see details.ts) and, where known, the address it belongs to. */
   birthday: { born: string; of: string | null } | null
   /** The Message-ID of the mail it was created from, as a copy of Gmail's records it. */

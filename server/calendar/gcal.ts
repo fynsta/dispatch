@@ -4,7 +4,7 @@ import { EVENT_CHANGED } from '../net/dav.ts'
 import { refusal } from '../refusal.ts'
 import { attachLine, block, calendarOf, cn, DAY, first, instantOf, knownZone, midOf, stamp, wallIn, wallMs } from './ical.ts'
 import { components, escapeText, fold } from '../text/contentlines.ts'
-import { FROM_GMAIL, NO_ALARM, splitRule, timeLine as zonedLine } from './events.ts'
+import { FROM_GMAIL, GUESTS_MODIFY, NO_ALARM, splitRule, timeLine as zonedLine } from './events.ts'
 import { addressesOf } from '../mail/identities.ts'
 import { GOOGLE_CALENDAR_SCOPES, GOOGLE_FREE_BUSY_SCOPE, hasScope } from '../accounts/oauth.ts'
 import { movedRule } from './recur.ts'
@@ -192,6 +192,7 @@ function veventOf(event: Json): string[] {
   // For events created by Gmail, Google gives other apps only a placeholder note pointing to Google Calendar.
   if (event.description && event.eventType !== 'fromGmail') lines.push(`DESCRIPTION:${escapeText(event.description)}`)
   if (event.eventType === 'fromGmail') lines.push(`${FROM_GMAIL}:TRUE`)
+  if (event.guestsCanModify) lines.push(`${GUESTS_MODIFY}:TRUE`)
   const source = event.source?.url?.startsWith(GMAIL_SOURCE) && decodeURIComponent(event.source.url.slice(GMAIL_SOURCE.length))
   if (source) lines.push(`URL:${midOf(source)}`)
   if (event.transparency === 'transparent') lines.push('TRANSP:TRANSPARENT')

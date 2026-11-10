@@ -244,6 +244,26 @@ describe('Google calendars', () => {
     await expect(writing.change(found.id, { reminders: [60] })).resolves.toBeTruthy()
   })
 
+  it('changes only an invitation’s reminders, unless its organizer lets guests change it', async () => {
+    events['me@gmail.com'] = [{ ...lunch, organizer: standup.organizer, attendees: standup.attendees }]
+    await calendars.refreshNow()
+    const [found] = calendars.between(soon - HOUR, soon + 30 * 24 * HOUR)
+    expect(reading.event(found.id)).toMatchObject({ mine: false, guestsCanModify: false })
+    await expect(writing.change(found.id, { summary: 'Lunch, later' })).rejects.toThrow('Only its organizer can change more than its reminders.')
+    await (await writing.change(found.id, { reminders: [30] })).done
+    expect(written.at(-1)).toMatchObject({ method: 'PATCH', path: '/calendars/me@gmail.com/events/lunch', body: { reminders: { useDefault: false, overrides: [{ method: 'popup', minutes: 30 }] } } })
+  })
+
+  it('changes an invitation whose organizer lets guests change it, but not who comes', async () => {
+    events['me@gmail.com'] = [{ ...lunch, organizer: standup.organizer, attendees: standup.attendees, guestsCanModify: true }]
+    await calendars.refreshNow()
+    const [found] = calendars.between(soon - HOUR, soon + 30 * 24 * HOUR)
+    expect(reading.event(found.id)).toMatchObject({ mine: false, guestsCanModify: true })
+    await (await writing.change(found.id, { summary: 'Lunch, later' })).done
+    expect(written.at(-1)).toMatchObject({ method: 'PATCH', body: { summary: 'Lunch, later' } })
+    await expect(writing.change(found.id, { guests: [{ name: 'Ben', address: 'ben@example.com' }] })).rejects.toThrow('Only its organizer can change more than its reminders.')
+  })
+
   it('starts again from nothing when Google has forgotten its token', async () => {
     await calendars.refreshNow()
     gone.add('sync-1@me@gmail.com')

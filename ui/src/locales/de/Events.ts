@@ -38,7 +38,6 @@ export default {
   'The event was not moved': 'Das Ereignis wurde nicht verschoben',
   'Saved {event}': '{event} gespeichert',
   'The event was not saved': 'Das Ereignis wurde nicht gespeichert',
-  'Only {organizer} can change {event}. You can answer it, or ⌘D copies it into an event of your own.': 'Nur {organizer} kann {event} ändern. Du kannst darauf antworten, oder ⌘D kopiert es in ein eigenes Ereignis.',
   'You already said no to {event}. Only {organizer} can delete it.': 'Du hast {event} schon abgesagt. Nur {organizer} kann es löschen.',
   'Decline {event}?': '{event} absagen?',
   'Only {organizer} can delete it. Declining tells them; it stays struck through in your calendar.':

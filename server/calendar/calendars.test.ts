@@ -1301,15 +1301,16 @@ describe('writing to an account’s calendar', () => {
     ])
   })
 
-  it('leaves changing an invitation to its organizer, as Google and Outlook do, and has it declined rather than deleted', async () => {
+  it('leaves changing an invitation, but for its reminders, to its organizer, as Google and Outlook do, and has it declined rather than deleted', async () => {
     const [, lunchShown] = calendars.between(soon, soon + 24 * HOUR)
     expect(lunchShown).toMatchObject({ summary: 'Lunch', mine: false })
     expect(calendars.between(soon, soon + HOUR)[0]).toMatchObject({ summary: 'Standup', mine: true })
-    await expect(writing.change(lunchShown.id, { summary: 'Mine now' })).rejects.toThrow(
-      'Only its organizer can change this event',
-    )
+    await expect(writing.change(lunchShown.id, { summary: 'Mine now' })).rejects.toThrow('Only its organizer can change more than its reminders.')
     await expect(writing.remove(lunchShown.id)).rejects.toThrow('Answer No to decline it')
     expect(done).toEqual([])
+    await (await writing.change(lunchShown.id, { reminders: [30] })).done
+    expect(done).toEqual([['update', '/cal/home/lunch.ics', expect.anything(), expect.anything(), { reminders: [30] }, 'all']])
+    done.length = 0
     // Called off, it can go.
     stored['/cal/home/lunch.ics'] = stored['/cal/home/lunch.ics'].replace(
       'SUMMARY:Lunch',

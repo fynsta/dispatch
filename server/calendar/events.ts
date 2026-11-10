@@ -33,6 +33,8 @@ const SERIES = ['RRULE', 'RDATE', 'EXDATE', 'EXRULE', 'RECURRENCE-ID']
 export const NO_ALARM = 'X-DISPATCH-NO-ALARM'
 // Marks an event Gmail created from a mail; other apps can't give it other reminders.
 export const FROM_GMAIL = 'X-DISPATCH-FROM-GMAIL'
+// Marks a Google event whose organizer lets its guests change it.
+export const GUESTS_MODIFY = 'X-DISPATCH-GUESTS-MODIFY'
 // Marks an event of the Birthdays calendar as a birthday (the value, see contacts/details.ts) and, in BIRTHDAY_OF, whose by address.
 export const BIRTHDAY = 'X-DISPATCH-BIRTHDAY'
 export const BIRTHDAY_OF = 'X-DISPATCH-BIRTHDAY-OF'

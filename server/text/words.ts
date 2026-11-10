@@ -407,8 +407,7 @@ export const GERMAN = {
   'Only its organizer can move this event.': 'Nur sein Organisator kann dieses Ereignis verschieben.',
   'An event with guests or repeats moves only between calendars of one Google account. Move it in its own calendar app.':
     'Ein Ereignis mit Gästen oder Wiederholungen lässt sich nur zwischen Kalendern eines Google-Kontos verschieben. Verschiebe es in seiner eigenen Kalender-App.',
-  'Only its organizer can change this event. You can answer it, or copy it into your own calendar.':
-    'Nur sein Organisator kann dieses Ereignis ändern. Du kannst darauf antworten oder es in deinen eigenen Kalender kopieren.',
+  'Only its organizer can change more than its reminders.': 'Nur sein Organisator kann mehr als seine Erinnerungen ändern.',
   'The mail it was made from': 'Die E-Mail, aus der es stammt',
   'Gmail made this event, so only its reminders can change. Edit makes it an event of your own.':
     'Gmail hat dieses Ereignis angelegt, darum lassen sich nur seine Erinnerungen ändern. Bearbeiten macht es zu deinem eigenen.',

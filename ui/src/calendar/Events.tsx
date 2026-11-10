@@ -219,12 +219,10 @@ export function useEventActions({ calendars, accounts, notify, choose }: { calen
         .then((event) =>
           !event.writable
             ? notify(t('{event} is in a calendar Dispatch cannot change.', { event: named(event) }))
-            : !event.mine
-              ? notify(shown(t('Only {organizer} can change {event}. You can answer it, or ⌘D copies it into an event of your own.', { organizer: organizerOf(event), event: named(event) })))
-              : // Google doesn't let other apps change Gmail-made events: edit a new event of the user's own in its place.
-                event.fromGmail
-                ? setDialog({ name: 'editor', event: null, draft: copyOf(event), replaces: event })
-                : setDialog({ name: 'editor', event, draft: null }),
+            : // Google doesn't let other apps change Gmail-made events: edit a new event of the user's own in its place.
+              event.fromGmail
+              ? setDialog({ name: 'editor', event: null, draft: copyOf(event), replaces: event })
+              : setDialog({ name: 'editor', event, draft: null }),
         )
         .catch(failed(t('The event could not be opened'))),
     remove: (o, how) =>

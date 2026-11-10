@@ -13,7 +13,7 @@ import { hereZone } from '../text/dates.ts'
 import { t } from '../text/words.ts'
 import { calendarRow, current, data, fetchWhole, fromId, idOf, inTransaction, keepReminders, list, ownReminders, putInCopy, rename, UNFOLDED } from './copy.ts'
 import { keptBy } from './reminders.ts'
-import { eventDraft, movable } from './drafted.ts'
+import { eventDraft, mayChange, movable } from './drafted.ts'
 import { meOf, type Mail } from './davWriting.ts'
 import { answerIn, changeEvent, endingBefore, newEvent, splitEvent, untilFor, withoutOccurrence } from './events.ts'
 import { calendarOf, day, text } from './ical.ts'
@@ -164,9 +164,8 @@ export async function create(calendarId: string, draft: Draft) {
 export async function change(id: string, patch: Draft, { which = 'all' }: { which?: Which } = {}) {
   const resource = resourceFor(id)
   const read = (event(id) as CalendarEvent)
-  // Like Google and Outlook, only the organizer may change an event; a guest can only answer it.
-  if (!read.mine) throw new Error(t('Only its organizer can change this event. You can answer it, or copy it into your own calendar.'))
-  if (read.fromGmail && Object.keys(patch).some((k) => k !== 'reminders')) throw new Error(t('Gmail made this event, so only its reminders can change. Edit makes it an event of your own.'))
+  if (!Object.keys(patch).every((field) => mayChange(read, field as keyof Draft)))
+    throw new Error(read.fromGmail ? t('Gmail made this event, so only its reminders can change. Edit makes it an event of your own.') : t('Only its organizer can change more than its reminders.'))
   const { calendar, account, writer } = writerFor(resource.calendar)
   if (!resource.repeats) which = 'all'
   const kept = Array.isArray(patch.reminders) ? keptBy(writer?.REMINDERS, patch.reminders) : null

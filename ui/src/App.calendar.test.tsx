@@ -875,7 +875,7 @@ describe('making and changing events', () => {
     pick('Party')
     const detail = await screen.findByRole('complementary', { name: 'Event' })
     await waitFor(() => expect(within(detail).getByRole('group', { name: 'Going?' })).toBeTruthy())
-    expect(within(detail).queryByRole('button', { name: /Edit/ })).toBeNull()
+    expect(within(detail).queryByRole('button', { name: /Delete/ })).toBeNull()
     press('y')
     await waitFor(() => expect(server.changed).toEqual([{ answered: 'Party@' + at(1, 20), answer: 'accepted' }]))
     fireEvent.click(within(detail).getByRole('button', { name: 'No' }))
@@ -935,14 +935,36 @@ describe('making and changing events', () => {
     expect(screen.queryByRole('alertdialog')).toBeNull()
   })
 
-  it('declines an invitation for #, as Google and Outlook do, and leaves changing it to its organizer', async () => {
+  it('changes an invitation’s reminders alone, its organizer the rest, unless they let guests change it, but for who comes', async () => {
+    const server = withHome()
+    server.eventDetails['Party@' + at(1, 20)] = { organizer: { name: 'Lena Vogel', address: 'lena@example.com' }, reminders: [10] }
+    await start(server)
+    await openAgenda()
+    pick('Party')
+    press('e')
+    let editor = await screen.findByRole('dialog', { name: 'Edit event' })
+    expect(within(editor).getByRole('heading', { name: 'Party' })).toBeTruthy()
+    for (const field of ['Title', 'Where', 'Notes', 'Guests', 'Meeting link']) expect(within(editor).queryByRole('textbox', { name: field })).toBeNull()
+    expect(within(editor).queryByRole('combobox', { name: 'Repeat' })).toBeNull()
+    fireEvent.change(within(editor).getByRole('combobox', { name: 'Reminder 1' }), { target: { value: '30' } })
+    fireEvent.click(within(editor).getByRole('button', { name: /Save/ }))
+    await waitFor(() => expect(server.changed).toEqual([{ changed: { id: 'Party@' + at(1, 20), which: 'all', reminders: [30] } }]))
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Edit event' })).toBeNull())
+
+    server.eventDetails['Party@' + at(1, 20)] = { organizer: { name: 'Lena Vogel', address: 'lena@example.com' }, guestsCanModify: true }
+    press('e')
+    editor = await screen.findByRole('dialog', { name: 'Edit event' })
+    expect(within(editor).getByRole('textbox', { name: 'Title' })).toHaveValue('Party')
+    expect(within(editor).getByRole('textbox', { name: 'Where' })).toBeTruthy()
+    expect(within(editor).queryByRole('textbox', { name: 'Guests' })).toBeNull()
+  })
+
+  it('declines an invitation for #, as Google and Outlook do, which only its organizer can delete', async () => {
     const server = withHome()
     server.eventDetails['Party@' + at(1, 20)] = { organizer: { name: 'Lena Vogel', address: 'lena@example.com' } }
     await start(server)
     await openAgenda()
     pick('Party')
-    press('e')
-    expect(await screen.findByText(/Only Lena Vogel can change “Party”/)).toBeTruthy()
     press('#')
     const asked = await screen.findByRole('alertdialog', { name: 'Decline “Party”?' })
     expect(asked).toHaveTextContent('Only Lena Vogel can delete it')

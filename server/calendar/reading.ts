@@ -1,6 +1,6 @@
 import { calendarChoices } from './choices.ts'
 import * as mscal from './mscal.ts'
-import { BIRTHDAY, BIRTHDAY_OF, FROM_GMAIL, seriesZone } from './events.ts'
+import { BIRTHDAY, BIRTHDAY_OF, FROM_GMAIL, GUESTS_MODIFY, seriesZone } from './events.ts'
 import { calendarOf, DAY, first, knownZone, messageOfMid, readEvent, text } from './ical.ts'
 import type { Component, Line } from '../text/contentlines.ts'
 import { matchesEvent } from '../query.ts'
@@ -206,6 +206,7 @@ export function event(id: string): CalendarEvent | null {
     url: text(occurrence.event, 'URL') || null,
     meeting: meetingLink(occurrence.event),
     fromGmail: Boolean(first(occurrence.event, FROM_GMAIL)),
+    guestsCanModify: Boolean(first(occurrence.event, GUESTS_MODIFY)),
     birthday: text(occurrence.event, BIRTHDAY) ? { born: text(occurrence.event, BIRTHDAY), of: text(occurrence.event, BIRTHDAY_OF) || null } : null,
     mail: messageOfMid(text(occurrence.event, 'URL')),
   }
