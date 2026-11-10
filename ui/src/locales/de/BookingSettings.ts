@@ -2,13 +2,9 @@ export default {
   'Copy booking link': 'Buchungslink kopieren',
   'How long': 'Wie lange',
   'Booking needs a Dispatch server with a public address, in Settings → Dispatch server.': 'Buchungen brauchen einen Dispatch-Server mit öffentlicher Adresse, unter Einstellungen → Dispatch-Server.',
-  'People pick a free time on a page your Dispatch server shows; the event lands in your calendar with them as a guest.':
-    'Andere wählen eine freie Zeit auf einer Seite deines Dispatch-Servers; der Termin landet mit ihnen als Gast in deinem Kalender.',
   'Make a new one': 'Einen neuen machen',
   'Make a new one; the old one stops working': 'Einen neuen machen; der alte funktioniert dann nicht mehr',
   'Open for booking': 'Für Buchungen offen',
-  'The link shows when you are free, never what fills the rest. {booking_link} in a signature, snippet or template puts it in.':
-    'Der Link zeigt, wann du frei bist, nie, was den Rest füllt. {booking_link} in einer Signatur, einem Baustein oder einer Vorlage setzt ihn ein.',
   When: 'Wann',
   'Add hours': 'Zeiten hinzufügen',
   'Add hours on {day}': 'Zeiten am {day} hinzufügen',
@@ -21,7 +17,6 @@ export default {
   'Busy days in your calendar count anyway; these are for the days it doesn’t show, such as holidays.': 'Belegte Tage in deinem Kalender zählen ohnehin; diese sind für Tage, die er nicht zeigt, etwa Feiertage.',
   'Kept free before and after': 'Davor und danach frei halten',
   'Busy in': 'Belegt in',
-  'Events marked busy count, all-day ones too; those marked free, cancelled or declined don’t.': 'Termine, die als belegt markiert sind, zählen, ganztägige auch; als frei markierte, abgesagte oder abgelehnte nicht.',
   'Booked in': 'Gebucht in',
   '{name} is the name of whoever books.': '{name} ist der Name dessen, der bucht.',
   'Nowhere in particular': 'Kein bestimmter Ort',
@@ -51,4 +46,5 @@ export default {
   'Add days off': 'Freie Tage hinzufügen',
   'Lengths offered': 'Angebotene Längen',
   'No calendars shown yet.': 'Noch keine Kalender angezeigt.',
+  '{booking_link} in a signature, snippet or template puts it in.': '{booking_link} in einer Signatur, einem Textbaustein oder einer Vorlage fügt ihn ein.',
 } satisfies Record<string, string>

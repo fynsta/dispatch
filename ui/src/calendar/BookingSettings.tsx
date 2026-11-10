@@ -68,7 +68,6 @@ export function BookingSettings({ calendars, accounts, onCopy }: { calendars: Ca
   return (
     <div className="booking-settings">
       <h2>{t('Booking')}</h2>
-      <Hint>{t('People pick a free time on a page your Dispatch server shows; the event lands in your calendar with them as a guest.')}</Hint>
 
       <h3>{t('Your booking link')}</h3>
       <div className="booking-link">
@@ -87,7 +86,7 @@ export function BookingSettings({ calendars, accounts, onCopy }: { calendars: Ca
         )}
       </div>
       <Switch label={t('Open for booking')} checked={state.personal.open} onChange={(open) => save({ personal: { open } })} />
-      <Hint>{t('The link shows when you are free, never what fills the rest. {booking_link} in a signature, snippet or template puts it in.')}</Hint>
+      <Hint>{t('{booking_link} in a signature, snippet or template puts it in.')}</Hint>
 
       <h3>{t('When')}</h3>
       <div className="settings-card booking-week">
@@ -196,7 +195,6 @@ export function BookingSettings({ calendars, accounts, onCopy }: { calendars: Ca
       />
 
       <h3>{t('Busy in')}</h3>
-      <Hint>{t('Events marked busy count, all-day ones too; those marked free, cancelled or declined don’t.')}</Hint>
       <div className="settings-card">
         {calendars.map((c) => (
           <Switch key={c.id} label={calendarName(c, accounts)} checked={counts(c)} onChange={(on) => setCounts(c, on)} />

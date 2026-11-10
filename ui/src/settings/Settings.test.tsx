@@ -1,23 +1,43 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import type { ReactNode } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { setLanguage } from '../i18n'
 import type { Keymap } from '../../../server/keys.ts'
 import { Keys, keymapOf } from '../keys'
-import { AdvancedSettings, findSettings, GeneralSettings, SettingsWindow } from './Settings'
-import { PrivacySettings } from './Privacy'
+import { AdvancedSettings, Blocked, findSettings, SettingsWindow } from './Settings'
+import { ReadingSettings } from './Reading'
 import type { Settings } from '../../../server/api/settings.js'
 
-describe('Privacy', () => {
-  it('shows images from everyone when asked, and takes a sender off the list of those always shown', () => {
+/** A section as the Settings window shows it, so its sub-pages have somewhere to go. */
+const inWindow = (section: ReactNode) => (
+  <SettingsWindow section="reading" settings={{}} onSection={() => {}} onClose={() => {}}>
+    {section}
+  </SettingsWindow>
+)
+
+describe('Reading', () => {
+  it('shows images from everyone when asked, and takes a sender off the list of those always shown, on a page of its own', () => {
     const onSave = vi.fn()
-    const { rerender } = render(<PrivacySettings settings={{ imagesFrom: ['ann@example.com', '@shop.example'] }} onSave={onSave} />)
+    const { rerender } = render(inWindow(<ReadingSettings settings={{ imagesFrom: ['ann@example.com', '@shop.example'] }} onSave={onSave} />))
+    expect(screen.queryByText('shop.example')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: /Images always shown from\s*2/ }))
+    expect(screen.queryByRole('radio', { name: 'Always show' })).toBeNull()
     const shop = screen.getByText('shop.example').closest('li')!
     fireEvent.click(within(shop as HTMLElement).getByRole('button', { name: 'Remove' }))
     expect(onSave).toHaveBeenLastCalledWith({ imagesFrom: ['ann@example.com'] })
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }))
     fireEvent.click(screen.getByRole('radio', { name: 'Always show' }))
     expect(onSave).toHaveBeenLastCalledWith({ images: 'always' })
-    rerender(<PrivacySettings settings={{ images: 'always', imagesFrom: ['ann@example.com'] }} onSave={onSave} />)
-    expect(screen.queryByText('ann@example.com')).toBeNull()
+    rerender(inWindow(<ReadingSettings settings={{ images: 'always', imagesFrom: ['ann@example.com'] }} onSave={onSave} />))
+    expect(screen.queryByRole('button', { name: /Images always shown from/ })).toBeNull()
+  })
+
+  it('filters a long list on its page', () => {
+    const blocked = Object.fromEntries(Array.from({ length: 12 }, (_, i) => [`spam${i}@junk.example`, []]))
+    render(inWindow(<Blocked settings={{ blocked }} onUnblock={() => {}} />))
+    fireEvent.click(screen.getByRole('button', { name: /Blocked\s*12/ }))
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Filter' }), { target: { value: 'spam1' } })
+    expect(screen.getAllByRole('button', { name: 'Unblock' })).toHaveLength(3)
   })
 })
 
@@ -27,15 +47,16 @@ describe('Settings search', () => {
       ? { current: true, error: false, checked: Date.now(), expires: Date.now() + 3600_000 }
       : { error: 'Not found' }), { status: String(url) === '/api/link-safety' ? 200 : 404 })))
     try {
-      render(<PrivacySettings settings={{ linkSafety: true }} onSave={vi.fn()} />)
+      render(<ReadingSettings settings={{ linkSafety: true }} onSave={vi.fn()} />)
       expect(screen.queryByText(/AGPL/)).toBeNull()
       await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Phishing list updated'))
     } finally { vi.unstubAllGlobals() }
   })
   it('finds a setting by the words it shows, or the ones people look for it by', () => {
-    expect(findSettings('undo')[0]).toMatchObject({ label: 'Undo send', section: 'general' })
+    expect(findSettings('undo')[0]).toMatchObject({ label: 'Undo send', section: 'writing' })
     expect(findSettings('dark').map((e) => e.section)).toContain('appearance')
-    expect(findSettings('pgp')[0].section).toBe('advanced')
+    expect(findSettings('pgp')[0].section).toBe('accounts')
+    expect(findSettings('privacy').map((e) => e.section)).toContain('reading')
     expect(findSettings('  ')).toEqual([])
     expect(findSettings('zzzz')).toEqual([])
   })
@@ -46,8 +67,8 @@ describe('Settings search', () => {
     expect(findSettings('benachrichtigungen').map((e) => e.section)).toContain('notifications')
     expect(findSettings('groesse')[0].label).toBe('Text size')
     expect(findSettings('schrift')[0].label).toBe('Text size')
-    expect(findSettings('verschlüsselung')[0].section).toBe('advanced')
-    expect(findSettings('verschluesselung')[0].section).toBe('advanced')
+    expect(findSettings('verschlüsselung')[0].section).toBe('accounts')
+    expect(findSettings('verschluesselung')[0].section).toBe('accounts')
   })
 
   it('needs every word, and ranks what a setting is called above what it is also known by', () => {
@@ -175,8 +196,8 @@ describe('the settings file', () => {
 })
 
 describe('Settings search of the sections', () => {
-  it('finds feeds turned on in Sections, with the others, and who is blocked under Address books', () => {
-    expect(findSettings('rss')[0]).toMatchObject({ label: 'Feeds', section: 'views' })
+  it('finds feeds, turned on in their own section, and who is blocked under People', () => {
+    expect(findSettings('rss')[0]).toMatchObject({ label: 'Feeds', section: 'feeds' })
     expect(findSettings('unblock', { blocked: { 'spam@example.com': [] } })[0]).toMatchObject({ label: 'Blocked', section: 'address-books' })
   })
 
@@ -194,7 +215,7 @@ describe('Mark mail read', () => {
   const general = (keymap: Keymap) =>
     render(
       <Keys.Provider value={keymap}>
-        <GeneralSettings settings={{} as Settings} mailApp={null} login={null} updates={null} onMakeDefault={() => {}} onLogin={() => {}} onUpdates={() => {}} onSave={() => {}} />
+        <ReadingSettings settings={{} as Settings} onSave={() => {}} />
       </Keys.Provider>,
     )
 

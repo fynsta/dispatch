@@ -42,7 +42,7 @@ import Invite from './de/Invite'
 import NewTime from './de/NewTime'
 import meetingTimes from './de/meetingTimes'
 import KeySettings from './de/KeySettings'
-import Privacy from './de/Privacy'
+import Reading from './de/Reading'
 import ExportMail from './de/ExportMail'
 import Mailbox from './de/Mailbox'
 import MenuBar from './de/MenuBar'
@@ -136,7 +136,7 @@ export const TABLES: Record<string, Record<string, string>> = {
   NewTime: NewTime,
   meetingTimes: meetingTimes,
   KeySettings: KeySettings,
-  Privacy: Privacy,
+  Reading: Reading,
   ExportMail: ExportMail,
   Mailbox: Mailbox,
   MenuBar: MenuBar,

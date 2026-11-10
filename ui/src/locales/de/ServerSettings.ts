@@ -23,7 +23,6 @@ export default {
   'Booking links': 'Buchungslinks',
   'People book at {address}.': 'Gebucht wird unter {address}.',
   'Turn off': 'Ausschalten',
-  'Turning it off closes every booking link at once.': 'Ausschalten schließt alle Buchungslinks auf einmal.',
   'Only if people outside reach the server at another address than this Mac does.': 'Nur wenn andere den Server unter einer anderen Adresse erreichen als dieser Mac.',
   'Booking links need the https:// address people outside reach this server at.': 'Buchungslinks brauchen die https://-Adresse, unter der andere diesen Server erreichen.',
 }

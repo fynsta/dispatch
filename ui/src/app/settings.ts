@@ -53,8 +53,6 @@ export function settingsActions(scope: SettingsActionsScope) {
     }
   }
 
-  const saveWriting = (changes: Pick<Settings, 'signatures' | 'snippets'>) => saveSettings(changes)
-
   function saveIdentities(changes: Pick<Settings, 'identities' | 'signatures'>) {
     setSettings((s) => ({ ...s, ...changes }))
     call('POST /api/settings', changes)
@@ -64,7 +62,7 @@ export function settingsActions(scope: SettingsActionsScope) {
 
   /** Saves an account's changes (applied to the UI at once) and its signature. */
   async function saveAccount(id: string, { account, signature }: AccountChanges) {
-    if (signature !== undefined) saveWriting({ signatures: { ...settings.signatures, [id]: signature } })
+    if (signature !== undefined) saveSettings({ signatures: { ...settings.signatures, [id]: signature } })
     if (!Object.keys(account).length) return
     setAccounts((list) => list && list.map((a) => (a.id === id ? { ...a, ...account } : a)))
     try {
@@ -85,7 +83,7 @@ export function settingsActions(scope: SettingsActionsScope) {
   function moveSection(from: SectionId, to: SectionId, after: boolean) {
     saveSettings({ sectionOrder: moved(sectionOrder(settings), from, to, after) })
   }
-  return { openAtLogin, updateDispatch, makeDefaultMailApp, saveWriting, saveIdentities, saveAccount, turnSection, moveSection }
+  return { openAtLogin, updateDispatch, makeDefaultMailApp, saveIdentities, saveAccount, turnSection, moveSection }
 }
 
 export type SettingsActionsScope = {

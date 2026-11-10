@@ -29,7 +29,6 @@ export default {
   Allow: 'Erlauben',
   'Read {name} of {address} again': '{name} von {address} erneut lesen',
   'Address books': 'Adressbücher',
-  'Google and Outlook contacts come with their accounts.': 'Google- und Outlook-Kontakte kommen mit ihren Konten.',
   'None yet.': 'Noch keine.',
   'Not read yet': 'Noch nicht gelesen',
   'Access its contacts': 'Auf seine Kontakte zugreifen',

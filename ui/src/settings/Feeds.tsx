@@ -9,13 +9,11 @@ import type { Imported } from '../../../server/api/feeds.js'
 import type { ListOrder } from '../../../server/api/mail.js'
 
 /**
- * Settings → Feeds (once Sections turns feeds on): item order, what a click on an item does, where item pages open,
- * and subscribing, including OPML import and export. Individual feeds are renamed, moved, fetched or unsubscribed
- * with a right-click in the sidebar.
+ * Settings → Feeds, while they are on: item order, what a click on an item does, where item pages open, and
+ * subscribing, including OPML import and export. Individual feeds are renamed, moved, fetched or unsubscribed with a
+ * right-click in the sidebar.
  */
 export function FeedSettings({
-  on,
-  onSections,
   behind,
   onBehind,
   browser,
@@ -26,9 +24,6 @@ export function FeedSettings({
   onSubscribe,
   onChanged,
 }: {
-  /** Whether feeds are on (Settings → Sections). */
-  on: boolean
-  onSections: () => void
   /** Whether item pages open behind Dispatch; without `onBehind` (outside the Mac app) the choice isn't offered. */
   behind: boolean
   onBehind?: (behind: boolean) => void
@@ -44,49 +39,32 @@ export function FeedSettings({
 }) {
   return (
     <div className="feeds">
-      <h2>{t('Feeds')}</h2>
-      {on ? (
-        <Hint>{t('Read items go after a month unless starred.')}</Hint>
-      ) : (
-        <Hint>
-          {t('Feeds are off.')}{' '}
-          <button className="link" onClick={onSections}>
-            {t('Turn them on')}
-          </button>
-        </Hint>
-      )}
-      {on && (
-        <>
-          <Choice
-            label={t('List items')}
-            value={order}
-            options={[
-              ['newest', t('Newest first')],
-              ['oldest', t('Oldest first')],
-            ]}
-            onChange={onOrder}
-          />
-          <Hint>{t('Oldest first, you read a feed in the order it was written, and new items come at the end.')}</Hint>
-          <Choice
-            label={t('Clicking an item')}
-            value={click}
-            options={[
-              ['read', t('Reads it here')],
-              ['page', t('Opens its page')],
-            ]}
-            onChange={onClick}
-          />
-          <Hint>{shown(t('Opening its page marks it read. Either way, ↵ reads it here and ⇧O opens its page.'))}</Hint>
-        </>
-      )}
-      {on && onBehind && (
+      <Choice
+        label={t('List items')}
+        value={order}
+        options={[
+          ['newest', t('Newest first')],
+          ['oldest', t('Oldest first')],
+        ]}
+        onChange={onOrder}
+      />
+      <Choice
+        label={t('Clicking an item')}
+        value={click}
+        options={[
+          ['read', t('Reads it here')],
+          ['page', t('Opens its page')],
+        ]}
+        onChange={onClick}
+      />
+      <Hint>{shown(t('Either way, ↵ reads it here and ⇧O opens its page.'))}</Hint>
+      {onBehind && (
         <>
           <Switch label={t('Open pages behind Dispatch')} checked={behind} onChange={onBehind} />
-          <Hint>{shown(t('An item’s page, opened with ⇧O, a click or its link, waits in the browser while you go on through the list.'))}</Hint>
           {/^Google Chrome/.test(browser ?? '') && <Hint>{t('Chrome doesn’t allow this: it comes forward with each page it opens.')}</Hint>}
         </>
       )}
-      {on && <Following onSubscribe={onSubscribe} onChanged={onChanged} />}
+      <Following onSubscribe={onSubscribe} onChanged={onChanged} />
     </div>
   )
 }
@@ -117,7 +95,6 @@ function Following({ onSubscribe, onChanged }: { onSubscribe: () => void; onChan
 
   return (
     <>
-      <Hint>{t('Right-click a feed in the sidebar to rename it, move it to a folder, fetch it now or unsubscribe from it.')}</Hint>
       {error && <div className="error">{error}</div>}
       {busy && (
         <p className="muted small">

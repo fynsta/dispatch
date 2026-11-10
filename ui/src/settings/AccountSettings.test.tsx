@@ -2,9 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AccountSettings } from './AccountSettings'
-import { AdvancedSettings } from './Settings'
 import type { Account } from '../../../server/api/accounts.js'
-import type { Settings } from '../../../server/api/settings.js'
 
 const work: Account = { id: 'a2', kind: 'microsoft', name: 'Me Myself', email: 'me@work.org' }
 const home: Account = { id: 'a1', kind: 'password', name: '', email: 'me@example.com' }
@@ -34,9 +32,8 @@ function setup(account = work, signature = '') {
   return { ...view, onSave, onRemove }
 }
 
-// An account's certificate and PGP key are in Settings → Advanced.
 function setupKeys(onCertificate = vi.fn()) {
-  return render(<AdvancedSettings settings={{} as Settings} accounts={[work]} onSave={vi.fn()} onCertificate={onCertificate} />)
+  return render(<AccountSettings account={work} accounts={[home, work]} signature="" onSave={vi.fn()} onRemove={vi.fn()} onCertificate={onCertificate} />)
 }
 
 describe('AccountSettings', () => {

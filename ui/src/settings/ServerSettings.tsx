@@ -150,7 +150,6 @@ export function ServerSettings() {
                 </button>
               </div>
               {answers === false && <p className="setting-warning">{t('No Dispatch server answered there. People can’t book until it does.')}</p>}
-              <Hint>{t('Turning it off closes every booking link at once.')}</Hint>
             </>
           ) : (
             <>

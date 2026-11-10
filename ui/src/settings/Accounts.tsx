@@ -50,13 +50,15 @@ type Props = {
   /** Opens the account's auto-reply or filters. */
   onMailbox?: (accountId: string, sheet: 'autoreply' | 'filters') => void
   onChanged: () => void
+  /** Runs when an account's certificate or key is added or removed, or signing is switched on or off. */
+  onCertificate?: () => void
 }
 
 /**
  * Settings → Accounts, also used to add the first account. Adding starts from the address alone: Google and Microsoft
  * sign in through the browser, other hosts take a password. The new account's settings then open so it can be named.
  */
-export function Accounts({ accounts, start, signatures = {}, onSave = () => {}, onMailbox, onChanged }: Props) {
+export function Accounts({ accounts, start, signatures = {}, onSave = () => {}, onMailbox, onChanged, onCertificate }: Props) {
   const [step, setStep] = useState<Step>(start ?? (accounts.length ? { name: 'list' } : { name: 'email' }))
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -200,6 +202,7 @@ export function Accounts({ accounts, start, signatures = {}, onSave = () => {}, 
               onRemove={() => run(async () => (await call('DELETE /api/accounts/:id', { id: editing.id }), onChanged(), leave()))}
               onChanged={onChanged}
               onOpen={(id) => setStep({ name: 'settings', id })}
+              onCertificate={onCertificate}
             />
           </>
         ) : (

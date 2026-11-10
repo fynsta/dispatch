@@ -476,8 +476,8 @@ export const GERMAN = {
   'It was signed with a PGP key Dispatch doesn’t have.': 'Sie wurde mit einem PGP-Schlüssel signiert, den Dispatch nicht hat.',
   'Its key had expired when it was signed.': 'Ihr Schlüssel war beim Signieren schon abgelaufen.',
   'Its key has been revoked.': 'Ihr Schlüssel wurde widerrufen.',
-  'It was encrypted with PGP, for a key Dispatch doesn’t have: add yours in Settings → Advanced.':
-    'Sie wurde mit PGP verschlüsselt, für einen Schlüssel, den Dispatch nicht hat: Füg deinen unter Einstellungen → Erweitert hinzu.',
+  'It was encrypted with PGP, for a key Dispatch doesn’t have: add yours in Settings → Accounts.':
+    'Sie wurde mit PGP verschlüsselt, für einen Schlüssel, den Dispatch nicht hat: Füg deinen unter Einstellungen → Konten hinzu.',
   'It was encrypted for a PGP key that isn’t in Dispatch.': 'Sie wurde für einen PGP-Schlüssel verschlüsselt, der nicht in Dispatch ist.',
   'It was signed with a certificate that isn’t in the message.': 'Sie wurde mit einem Zertifikat signiert, das nicht in der E-Mail ist.',
   'Its certificate had expired, on {day}.': 'Ihr Zertifikat war abgelaufen, am {day}.',
@@ -487,21 +487,21 @@ export const GERMAN = {
   'Its certificate isn’t from an authority this Mac trusts.': 'Ihr Zertifikat stammt von keiner Stelle, der dieser Mac vertraut.',
   'It is encrypted in a way Dispatch can’t open yet.': 'Sie ist auf eine Art verschlüsselt, die Dispatch noch nicht öffnen kann.',
   'It was encrypted for a certificate that isn’t in Dispatch.': 'Sie wurde für ein Zertifikat verschlüsselt, das nicht in Dispatch ist.',
-  'It was encrypted for a certificate, which Dispatch doesn’t have: add yours in Settings → Advanced.':
-    'Sie wurde für ein Zertifikat verschlüsselt, das Dispatch nicht hat: Füg deines unter Einstellungen → Erweitert hinzu.',
+  'It was encrypted for a certificate, which Dispatch doesn’t have: add yours in Settings → Accounts.':
+    'Sie wurde für ein Zertifikat verschlüsselt, das Dispatch nicht hat: Füg deines unter Einstellungen → Konten hinzu.',
   'That password doesn’t open this file.': 'Dieses Passwort öffnet diese Datei nicht.',
   'This isn’t a certificate file Dispatch can read.': 'Das ist keine Zertifikatsdatei, die Dispatch lesen kann.',
   'This file has a certificate but not its private key.': 'Diese Datei hat ein Zertifikat, aber nicht seinen privaten Schlüssel.',
   'This file’s private key doesn’t belong to any certificate in it.': 'Der private Schlüssel dieser Datei gehört zu keinem Zertifikat darin.',
-  '{account} has no certificate or PGP key, which encrypted mail needs so you can read it later. Add one in Settings → Advanced, or send it unencrypted.':
-    '{account} hat kein Zertifikat und keinen PGP-Schlüssel, die verschlüsselte E-Mails brauchen, damit du sie später lesen kannst. Füg eines unter Einstellungen → Erweitert hinzu oder sende sie unverschlüsselt.',
+  '{account} has no certificate or PGP key, which encrypted mail needs so you can read it later. Add one in Settings → Accounts, or send it unencrypted.':
+    '{account} hat kein Zertifikat und keinen PGP-Schlüssel, die verschlüsselte E-Mails brauchen, damit du sie später lesen kannst. Füg eines unter Einstellungen → Konten hinzu oder sende sie unverschlüsselt.',
   'It can’t be encrypted. {problem} Send it unencrypted, or without them.': 'Sie kann nicht verschlüsselt werden. {problem} Sende sie unverschlüsselt oder ohne sie.',
-  '{account} has no PGP key to sign with. Add one in Settings → Advanced, or send it unsigned.':
-    '{account} hat keinen PGP-Schlüssel zum Signieren. Füg einen unter Einstellungen → Erweitert hinzu oder sende sie unsigniert.',
-  '{account} has no certificate to sign with. Add one in Settings → Advanced, or send it unsigned.':
-    '{account} hat kein Zertifikat zum Signieren. Füg eines unter Einstellungen → Erweitert hinzu oder sende sie unsigniert.',
-  '{account} has no certificate or PGP key to sign with. Add one in Settings → Advanced, or send it unsigned.':
-    '{account} hat kein Zertifikat und keinen PGP-Schlüssel zum Signieren. Füg eines unter Einstellungen → Erweitert hinzu oder sende sie unsigniert.',
+  '{account} has no PGP key to sign with. Add one in Settings → Accounts, or send it unsigned.':
+    '{account} hat keinen PGP-Schlüssel zum Signieren. Füg einen unter Einstellungen → Konten hinzu oder sende sie unsigniert.',
+  '{account} has no certificate to sign with. Add one in Settings → Accounts, or send it unsigned.':
+    '{account} hat kein Zertifikat zum Signieren. Füg eines unter Einstellungen → Konten hinzu oder sende sie unsigniert.',
+  '{account} has no certificate or PGP key to sign with. Add one in Settings → Accounts, or send it unsigned.':
+    '{account} hat kein Zertifikat und keinen PGP-Schlüssel zum Signieren. Füg eines unter Einstellungen → Konten hinzu oder sende sie unsigniert.',
   'The PGP key is for {addresses}, so it can’t sign mail from {address}. Send it unsigned.':
     'Der PGP-Schlüssel ist für {addresses}, darum kann er keine E-Mails von {address} signieren. Sende sie unsigniert.',
   'The certificate is for {addresses}, so it can’t sign mail from {address}. Send it unsigned.':

@@ -394,7 +394,7 @@ describe('the calendar', () => {
     await waitFor(() => expect(agendaRows()).toEqual(['Standup', 'Planning', 'Holiday', 'Review']))
     expect(document.querySelector('.agenda-row.declined')?.textContent).toContain('Review')
     press(',', { metaKey: true })
-    fireEvent.click(screen.getByRole('tab', { name: 'Calendars' }))
+    fireEvent.click(screen.getByRole('tab', { name: 'Calendar' }))
     const hide = screen.getByRole('switch', { name: 'Hide declined events' })
     expect(hide).not.toBeChecked()
     fireEvent.click(hide)
@@ -494,7 +494,7 @@ describe('the calendar', () => {
     await start(server)
     go('c')
     fireEvent.click(await screen.findByRole('button', { name: 'Set up calendars' }))
-    expect(await screen.findByRole('heading', { name: 'Calendars' })).toBeTruthy()
+    expect(await screen.findByRole('heading', { name: 'Calendar' })).toBeTruthy()
   })
 })
 
@@ -583,7 +583,7 @@ describe('managing calendars', () => {
     fireEvent.click(await screen.findByText('Manage calendars'))
     fireEvent.click(await screen.findByRole('button', { name: 'Subscribe to a calendar' }))
     fireEvent.keyDown(await screen.findByRole('textbox', { name: 'Calendar address' }), { key: 'Escape' })
-    expect(await screen.findByRole('heading', { name: 'Calendars' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Calendar' })).toBeInTheDocument()
   })
 
   it('shows a Google account’s calendars, signing in again first when Google has not allowed them', async () => {
@@ -601,7 +601,7 @@ describe('managing calendars', () => {
     await start(server)
     press('k', { metaKey: true })
     fireEvent.click(await screen.findByText('Manage calendars'))
-    const sheet = (await screen.findByRole('heading', { name: 'Calendars' })).parentElement!
+    const sheet = (await screen.findByRole('heading', { name: 'Calendar' })).closest<HTMLElement>('.settings-page')!
     const group = within(sheet).getByRole('heading', { name: 'me@gmail.com' }).parentElement!
     fireEvent.click(within(group).getByRole('button', { name: /Access its calendars/ }))
     expect(await within(group).findByText(/Signing in to Google again asks for it/)).toBeTruthy()
@@ -624,7 +624,7 @@ describe('Microsoft calendars', () => {
     await start(server)
     press('k', { metaKey: true })
     fireEvent.click(await screen.findByText('Manage calendars'))
-    const sheet = (await screen.findByRole('heading', { name: 'Calendars' })).parentElement!
+    const sheet = (await screen.findByRole('heading', { name: 'Calendar' })).closest<HTMLElement>('.settings-page')!
     const group = within(sheet).getByRole('heading', { name: 'me@northwind.test' }).parentElement!
     fireEvent.click(within(group).getByRole('button', { name: /Access its calendars/ }))
     expect(await within(group).findByText(/an admin may need to approve it/, { selector: '.allow-access p' })).toBeTruthy()

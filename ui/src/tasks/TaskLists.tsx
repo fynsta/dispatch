@@ -100,7 +100,6 @@ export function TaskListSettings({ accounts, onChanged, onManageCalendars }: { a
   const fromReminders = lists?.filter((l) => l.kind === 'reminders') ?? []
   return (
     <div className="calendars connections">
-      <h2>{t('Tasks')}</h2>
       {lists === null && !error && <span className="spinner" />}
 
       {shown.map((account) => {

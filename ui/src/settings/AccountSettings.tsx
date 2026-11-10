@@ -1,6 +1,8 @@
 import { Check, ChevronRight } from 'lucide-react'
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { AllowAccess, Permissions } from './Access'
+import { CertificateSettings } from './Certificate'
+import { PgpSettings } from './PgpKey'
 import { COLORS, hueOf } from '../../../server/colors.ts'
 import { call, shortName } from '../api'
 import { Confirm } from '../components/Confirm'
@@ -88,7 +90,7 @@ function SharedMailboxes({ account, accounts, onChanged, onOpen }: { account: Ac
 
 /**
  * Settings page for one account: display name and color, sender name, signature, the permissions Google or Microsoft
- * granted it, and for a Microsoft account its shared mailboxes. Saved when the page unmounts; `onSave` receives only
+ * granted it, its certificate and PGP key, and for a Microsoft account its shared mailboxes. Saved when the page unmounts; `onSave` receives only
  * what changed.
  */
 export function AccountSettings({
@@ -100,6 +102,7 @@ export function AccountSettings({
   onRemove,
   onChanged,
   onOpen,
+  onCertificate,
 }: {
   account: Account
   accounts: Account[]
@@ -112,6 +115,8 @@ export function AccountSettings({
   onChanged?: () => void
   /** Opens another account's settings, such as a shared mailbox from its parent account. */
   onOpen?: (id: string) => void
+  /** Runs when a certificate or key is added or removed, or signing is switched on or off. */
+  onCertificate?: () => void
 }) {
   const through = account.via ? accounts.find((a) => a.id === account.via) : undefined
   const shared = accounts.filter((a) => a.via === account.id)
@@ -161,7 +166,6 @@ export function AccountSettings({
         <span>{t('Name in Dispatch')}</span>
         <input autoFocus value={fields.label} onChange={(e) => set({ label: e.target.value })} placeholder={shortName({ ...account, label: '' }, accounts)} />
       </label>
-      <p className="muted small hint">{t('In the sidebar, and beside its mail in All accounts.')}</p>
 
       <div className="stacked">
         <span id="account-color">{t('Color')}</span>
@@ -193,7 +197,6 @@ export function AccountSettings({
         <span>{t('Signature')}</span>
         <textarea rows={4} value={fields.signature} onChange={(e) => set({ signature: e.target.value })} placeholder={t('No signature')} />
       </label>
-      <p className="muted small hint">{t('Added below new messages, replies and forwards from this account.')}</p>
 
       {onMailbox && (
         <>
@@ -226,6 +229,16 @@ export function AccountSettings({
           <Permissions account={account} />
         </>
       )}
+
+      <h3>{t('Signing and encryption')}</h3>
+      <div className="stacked">
+        <span>{t('Certificate (S/MIME)')}</span>
+        <CertificateSettings account={account} onChanged={onCertificate} />
+      </div>
+      <div className="stacked">
+        <span>{t('PGP key')}</span>
+        <PgpSettings account={account} onChanged={onCertificate} />
+      </div>
 
       {account.kind === 'microsoft' && !account.via && onChanged && <SharedMailboxes account={account} accounts={accounts} onChanged={onChanged} onOpen={onOpen} />}
 

@@ -184,7 +184,6 @@ export function CalendarSettings({
 
   return (
     <div className="calendars connections">
-      <h2>{t('Calendars')}</h2>
       {calendars === null && !error && <span className="spinner" />}
 
       {shown.map((account) => {

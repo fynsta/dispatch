@@ -265,7 +265,7 @@ async function decrypt(der: Buffer, keys: Identity[]): Promise<{ content?: Buffe
     const decipher = createDecipheriv(cipher, secret, iv)
     return { content: Buffer.concat([decipher.update(Buffer.from(content.getEncryptedContent())), decipher.final()]) }
   }
-  return { problem: keys.length ? t('It was encrypted for a certificate that isn’t in Dispatch.') : t('It was encrypted for a certificate, which Dispatch doesn’t have: add yours in Settings → Advanced.') }
+  return { problem: keys.length ? t('It was encrypted for a certificate that isn’t in Dispatch.') : t('It was encrypted for a certificate, which Dispatch doesn’t have: add yours in Settings → Accounts.') }
 }
 
 /**

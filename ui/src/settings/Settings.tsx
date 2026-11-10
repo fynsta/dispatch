@@ -1,13 +1,12 @@
-import { AtSign, Bell, BookUser, CalendarClock, CalendarDays, CircleCheck, Download, Keyboard, LayoutGrid, Palette, PenLine, Rss, Search, Send, Shield, Server, SlidersHorizontal, Sparkles, Upload, Wrench, X, type LucideIcon } from 'lucide-react'
-import { useEffect, useRef, useState, type ChangeEvent, type KeyboardEvent, type ReactNode } from 'react'
+import { AtSign, Bell, BookOpen, BookUser, CalendarClock, CalendarDays, ChevronRight, CircleCheck, Download, Keyboard, Palette, PenLine, Rss, Search, Send, Server, SlidersHorizontal, Sparkles, Upload, Wrench, X, type LucideIcon } from 'lucide-react'
+import { createContext, useContext, useEffect, useRef, useState, type ChangeEvent, type KeyboardEvent, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import { call, settingsFileUrl } from '../api'
-import { CertificateSettings } from './Certificate'
 import { ExportMail } from './ExportMail'
-import { PgpSettings } from './PgpKey'
-import { Choice, Hint, PictureChoice, Switch } from '../components/Controls'
+import { Back, Choice, Hint, PictureChoice, Switch } from '../components/Controls'
 import { Dialog } from '../components/Dialog'
-import { LANGUAGES, languageName, t, tn, tx } from '../i18n'
-import { composingKey, shown, titled, useKey } from '../keys'
+import { LANGUAGES, t, tn } from '../i18n'
+import { composingKey, titled } from '../keys'
 import { stepOf, stepped } from '../listKeys'
 import { rank } from '../meaning'
 import { ConversationLayout, Listing, OpenMail } from './Schematics'
@@ -18,39 +17,38 @@ import type { Settings, SettingsImported, Appearance } from '../../../server/api
 import type { Updates } from '../../../server/events.js'
 import { phrase } from '../../../server/text/i18n.ts'
 
-export type Section = 'general' | 'privacy' | 'notifications' | 'appearance' | 'shortcuts' | 'accounts' | 'calendars' | 'booking' | 'tasks' | 'address-books' | 'writing' | 'identities' | 'views' | 'feeds' | 'searches' | 'ai' | 'server' | 'advanced'
+export type Section = 'general' | 'reading' | 'notifications' | 'appearance' | 'shortcuts' | 'accounts' | 'calendars' | 'booking' | 'tasks' | 'address-books' | 'writing' | 'identities' | 'feeds' | 'searches' | 'ai' | 'server' | 'advanced'
 
-/** The sections grouped under headings (the first group has none), one group per rail section. */
+/** The sections grouped under headings (the first group has none). */
 const GROUPS: { heading?: string; sections: { id: Section; label: string; icon: LucideIcon }[] }[] = [
   {
     sections: [
       { id: 'general', label: phrase('General'), icon: SlidersHorizontal },
       { id: 'accounts', label: phrase('Accounts'), icon: AtSign },
-      { id: 'views', label: phrase('Sections'), icon: LayoutGrid },
-      { id: 'notifications', label: phrase('Notifications'), icon: Bell },
-      { id: 'privacy', label: phrase('Privacy'), icon: Shield },
       { id: 'appearance', label: phrase('Appearance'), icon: Palette },
+      { id: 'notifications', label: phrase('Notifications'), icon: Bell },
       { id: 'shortcuts', label: phrase('Shortcuts'), icon: Keyboard },
     ],
   },
   {
     heading: phrase('Mail'),
     sections: [
+      { id: 'reading', label: phrase('Reading'), icon: BookOpen },
       { id: 'writing', label: phrase('Writing'), icon: PenLine },
       { id: 'identities', label: phrase('Send-as addresses'), icon: Send },
       { id: 'searches', label: phrase('Searches'), icon: Search },
     ],
   },
   {
-    heading: phrase('Calendar'),
+    heading: phrase('Sections'),
     sections: [
-      { id: 'calendars', label: phrase('Calendars'), icon: CalendarDays },
+      { id: 'calendars', label: phrase('Calendar'), icon: CalendarDays },
       { id: 'booking', label: phrase('Booking'), icon: CalendarClock },
+      { id: 'tasks', label: phrase('Tasks'), icon: CircleCheck },
+      { id: 'address-books', label: phrase('People'), icon: BookUser },
+      { id: 'feeds', label: phrase('Feeds'), icon: Rss },
     ],
   },
-  { heading: phrase('Tasks'), sections: [{ id: 'tasks', label: phrase('Task lists'), icon: CircleCheck }] },
-  { heading: phrase('People'), sections: [{ id: 'address-books', label: phrase('Address books'), icon: BookUser }] },
-  { heading: phrase('Feeds'), sections: [{ id: 'feeds', label: phrase('Reading feeds'), icon: Rss }] },
   {
     heading: phrase('More'),
     sections: [
@@ -73,20 +71,21 @@ const feedsOn = (settings: Settings) => sectionOn(settings, 'feeds')
  */
 const INDEX: { label: string; section: Section; also?: string; when?: (settings: Settings) => boolean }[] = [
   { label: phrase('Language'), section: 'general', also: 'english german deutsch' },
-  { label: phrase('Translate with'), section: 'general', also: 'translate translation apple ai on device' },
-  { label: phrase('Not offered to translate'), section: 'general', also: 'translate translation languages read' },
   { label: phrase('Mail links'), section: 'general', also: 'default mail app mailto' },
   { label: phrase('Open Dispatch when you log in'), section: 'general', also: 'login startup autostart' },
   { label: phrase('Update Dispatch automatically'), section: 'general', also: 'version check for updates' },
   { label: phrase('Show mail in Spotlight'), section: 'general', also: 'search find mac' },
   { label: phrase('Number unread'), section: 'general', also: 'badge dock taskbar launcher icon dot' },
   { label: phrase('Show unread mail in the menu bar'), section: 'general', also: 'tray popover status icon' },
-  { label: phrase('Mark mail read'), section: 'general', also: 'unread' },
-  { label: phrase('List mail'), section: 'general', also: 'order sort oldest newest first reverse' },
-  { label: phrase('Images in mail'), section: 'privacy', also: 'remote pictures load show block tracking pixels trackers' },
-  { label: phrase('Images always shown from'), section: 'privacy', also: 'allowed senders domains remote pictures', when: (s) => imagesAllowedFrom(s).length > 0 },
-  { label: phrase('Read receipts'), section: 'privacy', also: 'receipt disposition notification mdn return opened' },
-  { label: phrase('Undo send'), section: 'general', also: 'seconds delay' },
+  { label: phrase('Mark mail read'), section: 'reading', also: 'unread' },
+  { label: phrase('List mail'), section: 'reading', also: 'order sort oldest newest first reverse' },
+  { label: phrase('Done in the person panel'), section: 'reading', also: 'archive answered' },
+  { label: phrase('Translate with'), section: 'reading', also: 'translate translation apple ai on device' },
+  { label: phrase('Not offered to translate'), section: 'reading', also: 'translate translation languages read', when: (s) => Boolean(s.untranslated?.length) },
+  { label: phrase('Images in mail'), section: 'reading', also: 'privacy remote pictures load show block tracking pixels trackers' },
+  { label: phrase('Images always shown from'), section: 'reading', also: 'privacy allowed senders domains remote pictures', when: (s) => imagesAllowedFrom(s).length > 0 },
+  { label: phrase('Read receipts'), section: 'reading', also: 'privacy receipt disposition notification mdn return opened' },
+  { label: phrase('Undo send'), section: 'writing', also: 'seconds delay' },
   { label: phrase('Notify of new mail'), section: 'notifications', also: 'notification alerts banners' },
   { label: phrase('Mail from'), section: 'notifications', also: 'people everyone vip' },
   ...(mac
@@ -109,8 +108,8 @@ const INDEX: { label: string; section: Section; also?: string; when?: (settings:
   { label: phrase('All accounts in the sidebar'), section: 'appearance', also: 'unified' },
   { label: phrase('Shortcuts'), section: 'shortcuts', also: 'keys keyboard bindings rebind' },
   { label: phrase('Accounts'), section: 'accounts', also: 'add account email server password color name' },
-  { label: phrase('Signing and encryption'), section: 'advanced', also: 'pgp s/mime certificate key' },
-  { label: phrase('Calendars'), section: 'calendars', also: 'subscriptions ics' },
+  { label: phrase('Signing and encryption'), section: 'accounts', also: 'pgp s/mime certificate key' },
+  { label: phrase('Calendar'), section: 'calendars', also: 'calendars subscriptions ics turn off' },
   { label: phrase('Hide declined events'), section: 'calendars', also: 'rejected no invitations' },
   { label: phrase('Hide done tasks'), section: 'calendars', also: 'completed finished ticked' },
   { label: phrase('Second time zone'), section: 'calendars', also: 'world clock timezone hours' },
@@ -118,27 +117,26 @@ const INDEX: { label: string; section: Section; also?: string; when?: (settings:
   { label: phrase('Your booking link'), section: 'booking', also: 'availability appointment schedule calendly book time free' },
   { label: phrase('Days off'), section: 'booking', also: 'holidays vacation availability' },
   { label: phrase('Public address'), section: 'server', also: 'booking domain reverse proxy https' },
-  { label: phrase('Tasks'), section: 'tasks', also: 'reminders lists' },
+  { label: phrase('Tasks'), section: 'tasks', also: 'reminders lists turn off' },
   { label: phrase('Check spelling as you type'), section: 'writing', also: 'spellcheck' },
   { label: phrase('Check recipients before sending'), section: 'writing', also: 'nudges reply all mailing list typo mistyped outsider external warn' },
-  { label: phrase('Signatures'), section: 'writing' },
+  { label: phrase('Signature'), section: 'accounts' },
   { label: phrase('Snippets'), section: 'writing' },
   { label: phrase('Templates'), section: 'writing' },
   { label: phrase('Dictation'), section: 'writing', also: 'voice speech microphone whisper' },
   { label: phrase('Send-as addresses'), section: 'identities', also: 'aliases identities from' },
   { label: phrase('Saved searches'), section: 'searches', also: 'filters' },
   { label: phrase('Splits of the inbox'), section: 'searches', also: 'split inbox tabs' },
-  { label: phrase('Calendar'), section: 'views', also: 'turn off views rail' },
-  { label: phrase('People'), section: 'views', also: 'contacts turn off' },
-  { label: phrase('Feeds'), section: 'views', also: 'rss atom turn on' },
+  { label: phrase('People'), section: 'address-books', also: 'contacts turn off' },
   { label: phrase('Blocked'), section: 'address-books', also: 'unblock', when: (s) => blockedOf(s).length > 0 },
   { label: phrase('Address books'), section: 'address-books', also: 'carddav ldap contacts google outlook icloud' },
+  { label: phrase('Feeds'), section: 'feeds', also: 'rss atom turn on' },
   { label: phrase('List items'), section: 'feeds', also: 'feeds order sort oldest newest first reverse', when: feedsOn },
   { label: phrase('Clicking an item'), section: 'feeds', also: 'feeds click open page browser read', when: feedsOn },
   { label: phrase('Open pages behind Dispatch'), section: 'feeds', also: 'feeds browser background focus', when: feedsOn },
   { label: phrase('Import OPML'), section: 'feeds', also: 'feeds export opml subscribe', when: feedsOn },
   { label: phrase('Keep the text and HTML of mail for'), section: 'advanced', also: 'offline copy disk space cache storage' },
-  { label: phrase('Check links against PhishTank'), section: 'privacy', also: 'phishing malicious unsafe links reputation safety' },
+  { label: phrase('Check links against PhishTank'), section: 'reading', also: 'privacy phishing malicious unsafe links reputation safety' },
   { label: phrase('Settings file'), section: 'advanced', also: 'export import backup new mac move computer' },
   { label: phrase('Enable AI features'), section: 'ai', also: 'write with ai anthropic openai google ollama key model' },
   { label: phrase('This month'), section: 'ai', also: 'ai cost price tokens usage spend' },
@@ -182,6 +180,8 @@ export function SettingsWindow({
 }) {
   const tabs = useRef<HTMLDivElement>(null)
   const panel = useRef<HTMLDivElement>(null)
+  const [slot, setSlot] = useState<HTMLDivElement | null>(null)
+  const [covered, setCovered] = useState(false)
   const [query, setQuery] = useState('')
   const found = findSettings(query, settings).filter((e) => !hidden.includes(e.section))
   const sections = SECTIONS.filter((s) => !hidden.includes(s.id))
@@ -299,7 +299,10 @@ export function SettingsWindow({
         </div>
       </div>
       <div className="settings-body" id="settings-panel" ref={panel} role="tabpanel" aria-labelledby={`settings-${section}`}>
-        {children}
+        <div className="settings-subpage" ref={setSlot} />
+        <div className="settings-page" hidden={covered}>
+          <SubpageSlot.Provider value={{ slot, setCovered }}>{children}</SubpageSlot.Provider>
+        </div>
       </div>
       <button className="icon close" onClick={onClose} title={titled(t('Close'), 'Esc')} aria-label={t('Close')}>
         <X size={16} />
@@ -309,8 +312,8 @@ export function SettingsWindow({
 }
 
 /**
- * Settings that apply to every account: mail links, opening at login, mail in Spotlight, the unread badge, when mail is
- * marked read and how long Undo send waits. Saved on each change.
+ * Settings about Dispatch on this computer: its language, mail links, opening at login, mail in Spotlight, the menu bar,
+ * the unread badge and updates. Saved on each change.
  */
 export function GeneralSettings({
   settings,
@@ -343,8 +346,6 @@ export function GeneralSettings({
   onUpdates: (action: 'check' | 'install') => void
   onSave: (changes: Partial<Settings>) => void
 }) {
-  // The current key for Mark read / unread, which Settings → Shortcuts may have changed.
-  const readKey = useKey()('read')
   return (
     <div className="general">
       <h2>{t('General')}</h2>
@@ -360,25 +361,6 @@ export function GeneralSettings({
         value={settings.language ?? 'system'}
         options={[['system', t('System')] as ['system', string], ...LANGUAGES]}
         onChange={(language) => onSave({ language })}
-      />
-
-      {Boolean(settings.appleTranslates?.length) && (
-        <>
-          <Choice
-            label={t('Translate with')}
-            value={settings.translator ?? 'apple'}
-            options={[['apple', t('Apple')], ['ai', t('AI')]]}
-            onChange={(translator) => onSave({ translator })}
-          />
-          {settings.translator === 'ai' && !settings.ai?.ready && <Hint>{t('Set up AI in Settings → AI to translate with it.')}</Hint>}
-        </>
-      )}
-
-      <SetAside
-        label={t('Not offered to translate')}
-        items={(settings.untranslated ?? []).map((tag) => [tag, languageName(tag)])}
-        undo={t('Offer again')}
-        onUndo={(tag) => onSave({ untranslated: settings.untranslated?.filter((one) => one !== tag) })}
       />
 
       {mailApp && (
@@ -398,32 +380,7 @@ export function GeneralSettings({
         <Switch label={t('Open Dispatch when you log in')} checked={login} onChange={onLogin} />
       )}
 
-      {spotlight && (
-        <>
-          <Switch label={t('Show mail in Spotlight')} checked={settings.spotlight === true} onChange={(spotlight) => onSave({ spotlight })} />
-          <Hint>{t('Spotlight finds the mail kept on this Mac, as long as Advanced keeps it, and opens it here. Drafts, Spam and Trash stay out.')}</Hint>
-        </>
-      )}
-
-      {updates && (
-        <>
-          <Switch label={t('Update Dispatch automatically')} checked={settings.autoUpdate !== false} onChange={(autoUpdate) => onSave({ autoUpdate })} />
-          <Hint>{t('Installs when you quit.')}</Hint>
-          <div className="stacked">
-            <span>{t('Version {version}', { version: updates.version })}</span>
-            <p className="setting-status">{updateStatus(updates)}</p>
-            {updates.status === 'ready' ? (
-              <button className="ghost" onClick={() => onUpdates('install')}>
-                {t('Restart to update')}
-              </button>
-            ) : (
-              <button className="ghost" disabled={updates.status === 'checking' || updates.status === 'downloading'} onClick={() => onUpdates('check')}>
-                {t('Check for updates')}
-              </button>
-            )}
-          </div>
-        </>
-      )}
+      {spotlight && <Switch label={t('Show mail in Spotlight')} checked={settings.spotlight === true} onChange={(spotlight) => onSave({ spotlight })} />}
 
       {menuBar && <Switch label={t(MENU_BAR_PLACE[system])} checked={settings.menuBar === true} onChange={(menuBar) => onSave({ menuBar })} />}
 
@@ -437,48 +394,28 @@ export function GeneralSettings({
         ]}
         onChange={(badge) => onSave({ badge })}
       />
-      <Hint>{t('What Dispatch’s icon shows while there is unread mail in your inboxes. Feeds never count.')}</Hint>
 
-      <Choice
-        label={t('Mark mail read')}
-        value={settings.markRead ?? 'open'}
-        options={[
-          ['open', t('When it opens')],
-          ['later', t('After 3 seconds')],
-          ['never', readKey ? t('Only with {key}', { key: readKey }) : shown(t('Only from ⌘K'))],
-        ]}
-        onChange={(markRead) => onSave({ markRead })}
-      />
-      <Hint>{t('After 3 seconds, a message you open and leave at once stays unread.')}</Hint>
-
-      <Choice
-        label={t('Done in the person panel')}
-        value={settings.answerDone ?? 'keep'}
-        options={[
-          ['keep', t('Leaves the message in the inbox')],
-          ['archive', t('Archives it')],
-        ]}
-        onChange={(answerDone) => onSave({ answerDone })}
-      />
-
-      <Choice
-        label={t('List mail')}
-        value={settings.listOrder ?? 'newest'}
-        options={[
-          ['newest', t('Newest first')],
-          ['oldest', t('Oldest first')],
-        ]}
-        onChange={(listOrder) => onSave({ listOrder })}
-      />
-      <Hint>{t('Oldest first, a folder starts at its oldest mail, and new mail comes at the end. Feeds have an order of their own, in Feeds.')}</Hint>
-
-      <Choice
-        label={t('Undo send')}
-        value={settings.undoSend ?? 5}
-        options={[5, 10, 20, 30].map((s) => [s, tn(s, '{n} second', '{n} seconds')])}
-        onChange={(undoSend) => onSave({ undoSend })}
-      />
-      <Hint>{tx('How long {key} can take a message back after you send it, also a reply from a notification.', { key: <kbd key="z">Z</kbd> })}</Hint>
+      {updates && (
+        <>
+          <h3>{t('Updates')}</h3>
+          <Switch label={t('Update Dispatch automatically')} checked={settings.autoUpdate !== false} onChange={(autoUpdate) => onSave({ autoUpdate })} />
+          <div className="stacked inline">
+            <span>
+              {t('Version {version}', { version: updates.version })}
+              <small className="setting-status">{updateStatus(updates)}</small>
+            </span>
+            {updates.status === 'ready' ? (
+              <button className="ghost" onClick={() => onUpdates('install')}>
+                {t('Restart to update')}
+              </button>
+            ) : (
+              <button className="ghost" disabled={updates.status === 'checking' || updates.status === 'downloading'} onClick={() => onUpdates('check')}>
+                {t('Check for updates')}
+              </button>
+            )}
+          </div>
+        </>
+      )}
     </div>
   )
 }
@@ -489,8 +426,7 @@ const KEEP_ORIGINALS: [number, string][] = [[0, phrase('Off')], [30, phrase('1 m
 
 /**
  * Advanced: how much mail the local copy keeps (disk space in exchange for offline reading and search), settings file
- * import/export, link safety, mail export, and each account's S/MIME certificate and PGP key. `onCertificate` runs
- * when a certificate or key is added or removed, or signing is switched on or off.
+ * import/export and mail export.
  */
 export function AdvancedSettings({
   settings,
@@ -498,7 +434,6 @@ export function AdvancedSettings({
   onSave,
   canExport = false,
   exporting: openAtExport = false,
-  onCertificate,
   onImported,
 }: {
   settings: Settings
@@ -508,7 +443,6 @@ export function AdvancedSettings({
   canExport?: boolean
   /** Whether to open directly at Export mail (⌘K → Export mail and backup). */
   exporting?: boolean
-  onCertificate?: () => void
   onImported?: (shown: Settings) => void
 }) {
   const [exporting, setExporting] = useState(openAtExport && canExport)
@@ -528,7 +462,6 @@ export function AdvancedSettings({
         options={KEEP_MAIL.map(([days, text]) => [days, t(text)])}
         onChange={(keepMail) => onSave({ keepMail })}
       />
-      <Hint>{t('Older mail is searched on the server.')}</Hint>
       <Choice
         label={t('Keep whole messages, with attachments, for')}
         value={settings.keepOriginals ?? 90}
@@ -545,21 +478,6 @@ export function AdvancedSettings({
           </button>
         </div>
       )}
-
-      {accounts.length > 0 && <h3>{t('Signing and encryption')}</h3>}
-      {accounts.map((account) => (
-        <details key={account.id} className="account-keys" open={accounts.length === 1}>
-          <summary>{account.label || account.email}</summary>
-          <div className="stacked">
-            <span>{t('Certificate (S/MIME)')}</span>
-            <CertificateSettings account={account} onChanged={onCertificate} />
-          </div>
-          <div className="stacked">
-            <span>{t('PGP key')}</span>
-            <PgpSettings account={account} onChanged={onCertificate} />
-          </div>
-        </details>
-      ))}
     </div>
   )
 }
@@ -606,7 +524,6 @@ function SettingsFile({ onImported }: { onImported?: (shown: Settings) => void }
         </span>
         <input ref={file} type="file" accept=".json,application/json" hidden aria-label={t('Settings file')} onChange={importFile} />
       </div>
-      <Hint>{t('Without passwords: add the accounts first, then import.')}</Hint>
       {busy && (
         <p className="muted small">
           <span className="spinner inline" /> {t('Importing the settings…')}
@@ -671,7 +588,6 @@ export function AppearanceSettings({ appearance, single, onChange }: { appearanc
       />
 
       <Switch label={t('Turn HTML mail dark in the dark theme')} checked={appearance.darkMail !== false} onChange={(darkMail) => set({ darkMail })} />
-      <Hint>{t('Either way, the sun or moon at a message’s top right switches between its own colors and dark.')}</Hint>
 
       <Choice
         label={t('Text size')}
@@ -683,7 +599,6 @@ export function AppearanceSettings({ appearance, single, onChange }: { appearanc
         ]}
         onChange={(textSize) => set({ textSize })}
       />
-      <Hint>{t('In the lists, the sidebar and the mail you read.')}</Hint>
 
       <Choice
         label={t('Rows in the list')}
@@ -705,7 +620,6 @@ export function AppearanceSettings({ appearance, single, onChange }: { appearanc
         ]}
         onChange={(readingPane) => set({ readingPane })}
       />
-      <Hint>{t('Where both don’t fit, mail replaces the list.')}</Hint>
 
       <PictureChoice
         label={t('Messages in a conversation')}
@@ -727,7 +641,7 @@ export function AppearanceSettings({ appearance, single, onChange }: { appearanc
         ]}
         onChange={(listing) => set({ listing })}
       />
-      <Hint>{t('With their messages, → and ← open and fold a conversation.')}</Hint>
+      {appearance.listing === 'messages' && <Hint>{t('→ and ← open and fold a conversation.')}</Hint>}
 
       <Switch label={t('All accounts in the sidebar')} checked={!single && appearance.allAccounts !== false} disabled={single} onChange={(allAccounts) => set({ allAccounts })} />
     </div>
@@ -735,49 +649,79 @@ export function AppearanceSettings({ appearance, single, onChange }: { appearanc
 }
 
 /**
- * Switches for the sections beside Mail. Turned off, a section leaves the rail, the palette and its keys, and its
- * calendars, tasks or feeds are no longer fetched. Feeds start off; what they fetched is kept for when they are
- * turned on again.
+ * The heading of a section beside Mail, with the switch that turns it on. Turned off, a section leaves the rail, the
+ * palette and its keys, and its calendars, tasks or feeds are no longer fetched; what they fetched is kept.
  */
-export function ViewSettings({ settings, onTurn }: { settings: Settings; onTurn: (section: Switched, on: boolean) => void }) {
+export function SectionHeading({ title, section, settings, onTurn }: { title: string; section: Switched; settings: Settings; onTurn: (section: Switched, on: boolean) => void }) {
   return (
-    <div className="views">
-      <h2>{t('Sections')}</h2>
-      <Switch label={t('Calendar')} checked={sectionOn(settings, 'calendar')} onChange={(on) => onTurn('calendar', on)} />
-      <Switch label={t('Tasks')} checked={sectionOn(settings, 'tasks')} onChange={(on) => onTurn('tasks', on)} />
-      <Switch label={t('People')} checked={sectionOn(settings, 'people')} onChange={(on) => onTurn('people', on)} />
-      <Switch label={t('Feeds')} checked={sectionOn(settings, 'feeds')} onChange={(on) => onTurn('feeds', on)} />
-    </div>
+    <label className="switch section-heading">
+      <h2>{title}</h2>
+      <input type="checkbox" role="switch" checked={sectionOn(settings, section)} onChange={(e) => onTurn(section, e.target.checked)} />
+    </label>
   )
 }
 
 /** Lists blocked addresses with an Unblock button; renders nothing when none are blocked. */
 export function Blocked({ settings, onUnblock }: { settings: Settings; onUnblock: (address: string) => void }) {
   const blocked = blockedOf(settings)
-  return (
-    <SetAside label={t('Blocked')} items={blocked.map((address) => [address, address])} undo={t('Unblock')} onUndo={onUnblock}>
-      <Hint>{t('Their mail goes to Spam; on Gmail, to Trash.')}</Hint>
-    </SetAside>
+  return <SetAside label={t('Blocked')} items={blocked.map((address) => [address, address])} undo={t('Unblock')} onUndo={onUnblock} />
+}
+
+/** Where a sub-page of the section shown goes, in place of the section. */
+const SubpageSlot = createContext<{ slot: HTMLElement | null; setCovered: (covered: boolean) => void }>({ slot: null, setCovered: () => {} })
+
+/** A page in place of the section, such as a long list, with Back to the section. */
+export function Subpage({ title, onBack, children }: { title: string; onBack: () => void; children: ReactNode }) {
+  const { slot, setCovered } = useContext(SubpageSlot)
+  useEffect(() => {
+    setCovered(true)
+    slot?.closest('.settings-body')?.scrollTo?.({ top: 0 })
+    return () => setCovered(false)
+  }, [slot])
+  if (!slot) return null
+  return createPortal(
+    <>
+      <Back onClick={onBack} />
+      <h2>{title}</h2>
+      {children}
+    </>,
+    slot,
   )
 }
 
-/** What the user has set aside, such as blocked senders, as `[key, name]` rows, each with a button that takes it back; nothing when there is none. */
-export function SetAside({ label, items, undo, onUndo, children }: { label: string; items: [string, string][]; undo: string; onUndo: (key: string) => void; children?: ReactNode }) {
+/**
+ * What the user has set aside, such as blocked senders, as `[key, name]` rows: a line with how many there are, which
+ * opens them on a sub-page, each with a button that takes it back. Nothing when there is none.
+ */
+export function SetAside({ label, items, undo, onUndo }: { label: string; items: [string, string][]; undo: string; onUndo: (key: string) => void }) {
+  const [open, setOpen] = useState(false)
+  const [filter, setFilter] = useState('')
   if (!items.length) return null
+  const shown = items.filter(([, name]) => name.toLowerCase().includes(filter.trim().toLowerCase()))
   return (
-    <div className="stacked">
-      <span>{label}</span>
-      <ul className="set-aside">
-        {items.map(([key, name]) => (
-          <li key={key}>
-            <span>{name}</span>
-            <button className="ghost" onClick={() => onUndo(key)}>
-              {undo}
-            </button>
-          </li>
-        ))}
-      </ul>
-      {children}
-    </div>
+    <>
+      <button type="button" className="setting-link" onClick={() => setOpen(true)}>
+        <span>{label}</span>
+        <span className="muted">{items.length}</span>
+        <ChevronRight size={16} className="muted" />
+      </button>
+      {open && (
+        <Subpage title={label} onBack={() => (setOpen(false), setFilter(''))}>
+          {items.length > 8 && (
+            <input type="search" className="set-aside-filter" autoFocus value={filter} placeholder={t('Filter')} aria-label={t('Filter')} onChange={(e) => setFilter(e.target.value)} />
+          )}
+          <ul className="set-aside">
+            {shown.map(([key, name]) => (
+              <li key={key}>
+                <span>{name}</span>
+                <button className="ghost small" onClick={() => onUndo(key)}>
+                  {undo}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </Subpage>
+      )}
+    </>
   )
 }

@@ -187,8 +187,13 @@
   padding: var(--s8) var(--s8) var(--s7);
 }
 
+.settings-subpage > h2 {
+  margin: var(--s4) 0 var(--s4);
+}
+
 /* A section's title stays at the top as it scrolls, a line under it once something has gone beneath. */
-.settings-body > * > h2:first-child {
+.settings-page > div > h2:first-child,
+.settings-page > label.section-heading {
   position: sticky;
   /* From the window's edge, above the padding a sticky box keeps clear of. */
   top: calc(-1 * var(--s8));
@@ -206,6 +211,53 @@
   to {
     border-bottom-color: var(--line);
   }
+}
+
+/* A section beside Mail: its title with the switch that turns it on. */
+.settings-page > label.section-heading {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: var(--s3);
+  cursor: pointer;
+}
+
+.settings-page > label.section-heading h2 {
+  margin: 0;
+}
+
+.section-heading + * > div.stacked:first-child {
+  margin-top: var(--s4);
+  padding-top: 0;
+  border-top: 0;
+}
+
+/* A setting kept on a page of its own, such as a long list: its name, how many, and an arrow to open it. */
+.setting-link {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  width: 100%;
+  margin-top: var(--s5);
+  padding-top: var(--s5);
+  border-top: 1px solid var(--line);
+  text-align: left;
+}
+
+.setting-link > span:first-child {
+  flex: 1;
+}
+
+.setting-link:hover > span:first-child {
+  color: var(--accent);
+}
+
+.settings-body .set-aside-filter {
+  margin-bottom: var(--s3);
+}
+
+.settings-body .set-aside li + li {
+  border-top: 1px solid var(--line);
 }
 
 /* The sections in groups, each under a small heading. */
@@ -425,6 +477,13 @@
 
 .setting-status {
   margin: 0;
+}
+
+.settings-body div.stacked.inline > span > .setting-status {
+  display: block;
+  margin-top: 2px;
+  font-size: var(--text-sm);
+  color: var(--muted);
 }
 
 /* What Settings must warn of, such as secrets kept without a keyring. */

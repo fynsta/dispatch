@@ -1,36 +1,22 @@
 import { Paperclip, Plus, Trash2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { call } from '../api'
-import { t, tx } from '../i18n'
-import { shown } from '../keys'
-import { system } from '../platform'
+import { t, tn, tx } from '../i18n'
 import { DictationSettings } from '../voice/Dictation'
-import { Hint, Switch } from '../components/Controls'
-import type { Account } from '../../../server/api/accounts.js'
+import { Choice, Hint, Switch } from '../components/Controls'
 import type { Settings, Snippet } from '../../../server/api/settings.js'
 import type { TemplateInfo } from '../../../server/api/compose.js'
 import type { VoiceState } from '../../../server/api/voice.js'
-import { phrase } from '../../../server/text/i18n.ts'
-
-
-type Writing = Required<Pick<Settings, 'signatures' | 'snippets'>>
 
 /** Normalises snippets: a name is one word (typed after `;`), and empty snippets are dropped. */
-const cleaned = ({ signatures, snippets }: Writing): Writing => ({
-  signatures,
-  snippets: snippets
-    .map((s) => ({ name: s.name.trim().replace(/^;+/, '').replace(/\s+/g, '-'), text: s.text }))
-    .filter((s) => s.name && s.text.trim()),
-})
+const cleaned = (snippets: Snippet[]): Snippet[] =>
+  snippets.map((s) => ({ name: s.name.trim().replace(/^;+/, '').replace(/\s+/g, '-'), text: s.text })).filter((s) => s.name && s.text.trim())
 
 type Props = {
-  accounts: Account[]
   settings: Settings
   templates: TemplateInfo[]
-  onSave: (changes: Writing) => void
-  /** Applied immediately, not when the section closes. */
-  onSpellcheck: (on: boolean) => void
-  onNudges: (on: boolean) => void
+  /** Switches and choices save as they change, snippets when the section closes. */
+  onSave: (changes: Partial<Settings>) => void
   /** Receives the updated templates after one is renamed or removed (applied immediately). */
   onTemplates: (templates: TemplateInfo[]) => void
   /** Receives the server's dictation settings after a change (saved immediately). */
@@ -38,20 +24,19 @@ type Props = {
 }
 
 /**
- * Settings → Writing: spellcheck and dictation (saved immediately), signatures and `;` snippets (saved when the section
- * closes), and the templates saved from the composer, which can be renamed or removed.
+ * Settings → Writing: spellcheck, recipient checks and Undo send, `;` snippets (saved when the section closes), the
+ * templates saved from the composer, which can be renamed or removed, and dictation.
  */
-export function WritingSettings({ accounts, settings, templates, onSave, onSpellcheck, onNudges, onTemplates, onVoice }: Props) {
-  const [signatures, setSignatures] = useState(settings.signatures ?? {})
+export function WritingSettings({ settings, templates, onSave, onTemplates, onVoice }: Props) {
   const [snippets, setSnippets] = useState<Snippet[]>(settings.snippets ?? [])
-  const latest = useRef<Writing>({ signatures, snippets })
-  latest.current = { signatures, snippets }
+  const latest = useRef(snippets)
+  latest.current = snippets
 
   useEffect(() => {
-    const before = JSON.stringify(cleaned({ signatures: settings.signatures ?? {}, snippets: settings.snippets ?? [] }))
+    const before = JSON.stringify(cleaned(settings.snippets ?? []))
     return () => {
       const after = cleaned(latest.current)
-      if (JSON.stringify(after) !== before) onSave(after)
+      if (JSON.stringify(after) !== before) onSave({ snippets: after })
     }
   }, [])
 
@@ -61,32 +46,22 @@ export function WritingSettings({ accounts, settings, templates, onSave, onSpell
     <div className="writing">
       <h2>{t('Writing')}</h2>
 
-      <Switch label={t('Check spelling as you type')} checked={settings.spellcheck !== false} onChange={onSpellcheck} />
-      <Switch label={t('Check recipients before sending')} checked={settings.nudges !== false} onChange={onNudges} />
-
-      {settings.voice && onVoice && <DictationSettings state={settings.voice} ai={settings.ai} onChange={onVoice} />}
-
-      <h3>{t('Signatures')}</h3>
-      <p className="muted small">{t('Added below new messages, replies and forwards from the account.')}</p>
-      {accounts.map((a) => (
-        <label key={a.id} className="stacked">
-          <span>{a.email}</span>
-          <textarea
-            rows={3}
-            value={signatures[a.id] ?? ''}
-            onChange={(e) => setSignatures((all) => ({ ...all, [a.id]: e.target.value }))}
-            placeholder={a.name || t('No signature')}
-          />
-        </label>
-      ))}
+      <Switch label={t('Check spelling as you type')} checked={settings.spellcheck !== false} onChange={(spellcheck) => onSave({ spellcheck })} />
+      <Switch label={t('Check recipients before sending')} checked={settings.nudges !== false} onChange={(nudges) => onSave({ nudges })} />
+      <Choice
+        label={t('Undo send')}
+        value={settings.undoSend ?? 5}
+        options={[5, 10, 20, 30].map((s) => [s, tn(s, '{n} second', '{n} seconds')])}
+        onChange={(undoSend) => onSave({ undoSend })}
+      />
 
       <h3>{t('Snippets')}</h3>
-      <p className="muted small">
+      <Hint>
         {tx('Type {key} and a snippet’s name to insert it. {placeholder} becomes the first recipient’s first name.', {
           key: <kbd key="key">;</kbd>,
           placeholder: <code key="placeholder">{'{first_name}'}</code>,
         })}
-      </p>
+      </Hint>
       <div className="settings-card">
         {snippets.map((s, i) => (
           <div key={i} className="snippet-edit">
@@ -107,18 +82,16 @@ export function WritingSettings({ accounts, settings, templates, onSave, onSpell
       </div>
 
       <h3>{t('Templates')}</h3>
-      <p className="muted small">
-        {tx('A whole message to start from, with recipients, subject and files. Save one with Template in the composer; use it with {key} and its name, or in {palette}.', {
-          key: <kbd key="key">;</kbd>,
-          palette: <kbd key="palette">{shown('⌘K')}</kbd>,
-        })}
-      </p>
       <div className="settings-card">
         {templates.map((template) => (
           <TemplateRow key={template.id} template={template} onTemplates={onTemplates} />
         ))}
-        {!templates.length && <p className="settings-card-empty">{t('No templates yet.')}</p>}
+        {!templates.length && (
+          <p className="settings-card-empty">{tx('None yet. Save a message as one with Template in the composer, then start from it with {key} and its name.', { key: <kbd key="key">;</kbd> })}</p>
+        )}
       </div>
+
+      {settings.voice && onVoice && <DictationSettings state={settings.voice} ai={settings.ai} onChange={onVoice} />}
     </div>
   )
 }

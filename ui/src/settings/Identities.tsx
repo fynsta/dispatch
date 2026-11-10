@@ -70,7 +70,6 @@ export function IdentitySettings({
   return (
     <div className="writing">
       <h2>{t('Send-as addresses')}</h2>
-      <p className="muted small">{t('Pick one in a message’s From line. A reply goes from the address the message was sent to.')}</p>
 
       {accounts.map((a) => {
         const found = (identities[a.id] ?? []).filter((i) => i.source === 'google' && i.email !== a.email)

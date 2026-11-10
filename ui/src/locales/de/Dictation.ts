@@ -33,17 +33,12 @@ export default {
   'Whisper on this computer': 'Whisper auf diesem Computer',
   'Whisper, also for mixed languages': 'Whisper, auch für gemischte Sprachen',
   'Dictate with {key}': 'Mit {key} diktieren',
-  'In a message, and when reading to start a reply. Tap to start and stop, or hold while you speak.':
-    'In einer Nachricht und beim Lesen, um eine Antwort zu beginnen. Kurz drücken startet und stoppt, halten diktiert, solange du hältst.',
   Languages: 'Sprachen',
   'On this Mac': 'Auf diesem Mac',
   'Download it in System Settings → Keyboard → Dictation.': 'Lade sie in den Systemeinstellungen → Tastatur → Diktat.',
   'macOS can’t hear it': 'macOS kann sie nicht hören',
   'The conversation’s to begin with; {key} switches.': 'Zuerst die der Unterhaltung; {key} wechselt.',
   'Recognise speech with': 'Sprache erkennen mit',
-  'Your voice goes to your provider with your key, only while you dictate, with the names of the people in the conversation so they come out right. None of the mail goes with it.':
-    'Deine Stimme geht mit deinem Schlüssel an deinen Dienst, nur solange du diktierst, mit den Namen der Leute in der Unterhaltung, damit sie richtig ankommen. Von der E-Mail geht nichts mit.',
-  'On this Mac: nothing you say leaves it, also offline.': 'Auf diesem Mac: Nichts, was du sagst, verlässt ihn, auch offline.',
   'Whisper’s model': 'Whispers Modell',
   'Accurate, {size}': 'Genau, {size}',
   'Fast, {size}': 'Schnell, {size}',
@@ -62,4 +57,6 @@ export default {
   '{n} words': '{n} Wörter',
   '{n} minute heard': '{n} Minute gehört',
   '{n} minutes heard': '{n} Minuten gehört',
+  'Tap to start and stop, or hold while you speak.': 'Tippen zum Starten und Stoppen, oder halten, während du sprichst.',
+  'Your voice goes to your provider only while you dictate, with the names of the people in the conversation.': 'Deine Stimme geht nur beim Diktieren an deinen Anbieter, mit den Namen der Leute in der Unterhaltung.',
 } satisfies Record<string, string>

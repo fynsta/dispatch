@@ -15,7 +15,7 @@
 }
 
 /* The button belongs to the choices above it, not a setting of its own: no line between them. */
-.settings-body > * > div.stacked.export-mail-go {
+.settings-page > * > div.stacked.export-mail-go {
   margin-top: var(--s4);
   padding-top: 0;
   border-top: 0;

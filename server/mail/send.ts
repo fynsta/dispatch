@@ -201,7 +201,7 @@ function gossipTo(found: { address: string; key?: string | Buffer }[], sender: s
  */
 async function encryptingTo(account: MailAccount, recipients: string[]) {
   const own = { smime: smimeIdentity(account.id), pgp: pgpIdentity(account.id) }
-  if (!own.smime && !own.pgp) throw new Error(t('{account} has no certificate or PGP key, which encrypted mail needs so you can read it later. Add one in Settings → Advanced, or send it unencrypted.', { account: account.email }))
+  if (!own.smime && !own.pgp) throw new Error(t('{account} has no certificate or PGP key, which encrypted mail needs so you can read it later. Add one in Settings → Accounts, or send it unencrypted.', { account: account.email }))
   const { method, keys, found, problem } = await encryptionTo(recipients, { smime: Boolean(own.smime), pgp: Boolean(own.pgp) })
   if (problem) throw new Error(t('It can’t be encrypted. {problem} Send it unencrypted, or without them.', { problem }))
   return { method, keys: [method === 'smime' ? own.smime!.certificates[0] : own.pgp!.publicKey, ...keys], found }
@@ -224,10 +224,10 @@ function signingWith(account: MailAccount, address: string, method?: string | nu
     const vars = { account: account.email }
     throw new Error(
       method === 'pgp'
-        ? t('{account} has no PGP key to sign with. Add one in Settings → Advanced, or send it unsigned.', vars)
+        ? t('{account} has no PGP key to sign with. Add one in Settings → Accounts, or send it unsigned.', vars)
         : method === 'smime'
-          ? t('{account} has no certificate to sign with. Add one in Settings → Advanced, or send it unsigned.', vars)
-          : t('{account} has no certificate or PGP key to sign with. Add one in Settings → Advanced, or send it unsigned.', vars),
+          ? t('{account} has no certificate to sign with. Add one in Settings → Accounts, or send it unsigned.', vars)
+          : t('{account} has no certificate or PGP key to sign with. Add one in Settings → Accounts, or send it unsigned.', vars),
     )
   }
   const way = ways.find((w) => w.identity.addresses.includes(address.toLowerCase()))

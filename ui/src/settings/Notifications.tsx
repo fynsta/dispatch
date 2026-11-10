@@ -30,7 +30,6 @@ export function NotificationSettings({ settings, accounts, onSave }: { settings:
       <h2>{t('Notifications')}</h2>
       <h3>{t('Mail')}</h3>
       <Switch label={t('Notify of new mail')} checked={on} onChange={(on) => set({ on })} />
-      <Hint>{t('Muted conversations and feeds never notify.')}</Hint>
 
       {on && (
         <>
@@ -44,7 +43,6 @@ export function NotificationSettings({ settings, accounts, onSave }: { settings:
             ]}
             onChange={(from) => set({ from })}
           />
-          <Hint>{t('People you’ve written to leaves out newsletters, receipts and strangers. Their mail still comes in, silently.')}</Hint>
 
           {mac ? (
             <Sound label={t('Sound')} sound={notifications.sound} tone={notifications.tone} onChange={(sound, tone) => set({ sound, tone })} />
@@ -52,7 +50,6 @@ export function NotificationSettings({ settings, accounts, onSave }: { settings:
             <Switch label={t('Play a sound')} checked={notifications.sound !== false} onChange={(sound) => set({ sound })} />
           )}
           <Switch label={t('Show a preview')} checked={notifications.preview !== false} onChange={(preview) => set({ preview })} />
-          <Hint>{t('The subject and the start of the message. A notification goes away once its message is read, here or elsewhere.')}</Hint>
 
           <Vips vips={notifications.vips ?? []} onChange={(vips) => set({ vips })} />
 
@@ -76,15 +73,12 @@ export function NotificationSettings({ settings, accounts, onSave }: { settings:
           {calendarOn && <Switch label={t('Event reminders')} checked={notifications.events !== false} onChange={(events) => set({ events })} />}
 
           {tasksOn && (
-            <>
-              <Choice
-                label={t('Tasks due today')}
-                value={notifications.tasksAt === null ? 'off' : (notifications.tasksAt ?? '09:00')}
-                options={[['off', t('Never')], ...['07:00', '08:00', '09:00', '10:00', '12:00'].map((at) => [at, t('Each morning at {time}', { time: at })] as [string, string])]}
-                onChange={(at) => set({ tasksAt: at === 'off' ? null : at })}
-              />
-              <Hint>{t('One notification of what is due that day and overdue. Tasks with a reminder or time remind then, with Done and Tomorrow.')}</Hint>
-            </>
+            <Choice
+              label={t('Tasks due today')}
+              value={notifications.tasksAt === null ? 'off' : (notifications.tasksAt ?? '09:00')}
+              options={[['off', t('Never')], ...['07:00', '08:00', '09:00', '10:00', '12:00'].map((at) => [at, t('Each morning at {time}', { time: at })] as [string, string])]}
+              onChange={(at) => set({ tasksAt: at === 'off' ? null : at })}
+            />
           )}
 
           {mac ? (
@@ -168,7 +162,7 @@ function Vips({ vips, onChange }: { vips: string[]; onChange: (vips: string[]) =
           </button>
         )}
       </Connection>
-      <Hint>{t('Their mail always notifies, from any account, even where the rest keeps quiet. A right-click on someone makes them one.')}</Hint>
+      <Hint>{t('Their mail always notifies. A right-click on someone makes them one.')}</Hint>
     </>
   )
 }

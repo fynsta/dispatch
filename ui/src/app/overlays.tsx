@@ -17,9 +17,9 @@ import { IdentitySettings } from '../settings/Identities'
 import { AutoReplySheet, FiltersSheet, NewFilterSheet } from '../settings/Mailbox'
 import { Confirm } from '../components/Confirm'
 import { Palette, type Command } from '../components/Palette'
-import { AdvancedSettings, AppearanceSettings, Blocked, GeneralSettings, SettingsWindow, ViewSettings } from '../settings/Settings'
+import { AdvancedSettings, AppearanceSettings, Blocked, GeneralSettings, SectionHeading, SettingsWindow } from '../settings/Settings'
 import { NotificationSettings } from '../settings/Notifications'
-import { PrivacySettings } from '../settings/Privacy'
+import { ReadingSettings } from '../settings/Reading'
 import { ServerSettings } from '../settings/ServerSettings'
 import { BookingSettings } from '../calendar/BookingSettings'
 import { ShortcutSettings } from '../settings/KeySettings'
@@ -246,7 +246,7 @@ function settingsOverlay(scope: AppOverlaysScope) {
   const { searches, whereOf, saveSearches, filterIn, splitsShown } = scope.saved
   const { settings, desktop, setSettings, saveSettings, identities, bodies, refreshAccounts, refreshFolders, refreshUnread } = scope.data
   const { overlay, setOverlay, openSettings } = scope.screen
-  const { openAtLogin, updateDispatch, makeDefaultMailApp, saveWriting, saveIdentities, saveAccount } = scope.settingsOps
+  const { openAtLogin, updateDispatch, makeDefaultMailApp, saveIdentities, saveAccount, turnSection } = scope.settingsOps
   const { load } = scope.list
   const { bookable } = booking
   const { accounts, inFeeds } = scope
@@ -258,7 +258,7 @@ function settingsOverlay(scope: AppOverlaysScope) {
           {overlay.section === 'general' && (
             <GeneralSettings settings={settings} mailApp={desktop.mailApp} login={desktop.login} updates={desktop.updates ?? null} keyring={desktop.keyring} spotlight={desktop.spotlight} menuBar={desktop.menuBar} onMakeDefault={makeDefaultMailApp} onLogin={openAtLogin} onUpdates={updateDispatch} onSave={saveSettings} />
           )}
-          {overlay.section === 'privacy' && <PrivacySettings settings={settings} onSave={saveSettings} />}
+          {overlay.section === 'reading' && <ReadingSettings settings={settings} onSave={saveSettings} />}
           {overlay.section === 'notifications' && <NotificationSettings settings={settings} accounts={accounts} onSave={saveSettings} />}
           {overlay.section === 'appearance' && <AppearanceSettings appearance={settings.appearance ?? {}} single={accounts.length < 2} onChange={(appearance) => saveSettings({ appearance })} />}
           {overlay.section === 'shortcuts' && <ShortcutSettings keys={settings.keys} onSave={(keys) => saveSettings({ keys })} />}
@@ -270,9 +270,12 @@ function settingsOverlay(scope: AppOverlaysScope) {
               onMailbox={(accountId, sheet) => setOverlay(sheet === 'autoreply' ? { name: 'autoreply', accountIds: [accountId] } : { name: 'filters', accountIds: [accountId] })}
               onSave={saveAccount}
               onChanged={refreshAccounts}
+              // Signed and encrypted mail is read differently with or without a certificate, so drop the cached bodies.
+              onCertificate={() => (bodies.forgetSecured(), refreshAccounts())}
             />
           )}
-          {overlay.section === 'calendars' && (
+          {overlay.section === 'calendars' && <SectionHeading title={t('Calendar')} section="calendar" settings={settings} onTurn={turnSection} />}
+          {overlay.section === 'calendars' && calendar.calendarOn && (
             <CalendarSettings
               accounts={accounts}
               calendars={calendar.calendarVersion ? calendar.calendars : null}
@@ -290,31 +293,26 @@ function settingsOverlay(scope: AppOverlaysScope) {
           )}
           {overlay.section === 'address-books' && (
             <>
+              <SectionHeading title={t('People')} section="people" settings={settings} onTurn={turnSection} />
               <AddressBookSettings accounts={accounts} onChanged={people.addressBooksChanged} />
               <Blocked settings={settings} onUnblock={(address) => people.unblockPerson(address)} />
             </>
           )}
-          {overlay.section === 'tasks' && <TaskListSettings accounts={accounts} onChanged={() => (tasks.refreshTasks(), refreshAccounts())} onManageCalendars={() => openSettings('calendars')} />}
+          {overlay.section === 'tasks' && <SectionHeading title={t('Tasks')} section="tasks" settings={settings} onTurn={turnSection} />}
+          {overlay.section === 'tasks' && tasks.tasksOn && <TaskListSettings accounts={accounts} onChanged={() => (tasks.refreshTasks(), refreshAccounts())} onManageCalendars={() => openSettings('calendars')} />}
           {overlay.section === 'writing' && (
             <WritingSettings
-              accounts={accounts}
               settings={settings}
               templates={templates}
-              onSave={saveWriting}
-              onSpellcheck={(spellcheck) => saveSettings({ spellcheck })}
-              onNudges={(nudges) => saveSettings({ nudges })}
+              onSave={saveSettings}
               onTemplates={setTemplates}
               onVoice={(voice) => setSettings((s) => ({ ...s, voice }))}
             />
           )}
           {overlay.section === 'identities' && <IdentitySettings accounts={accounts} identities={identities} settings={settings} onSave={saveIdentities} />}
-          {overlay.section === 'views' && (
-            <ViewSettings settings={settings} onTurn={scope.settingsOps.turnSection} />
-          )}
-          {overlay.section === 'feeds' && (
+          {overlay.section === 'feeds' && <SectionHeading title={t('Feeds')} section="feeds" settings={settings} onTurn={turnSection} />}
+          {overlay.section === 'feeds' && sectionOn(settings, 'feeds') && (
             <FeedSettings
-              on={sectionOn(settings, 'feeds')}
-              onSections={() => openSettings('views')}
               behind={settings.feedsBehind === true}
               browser={desktop.browser ?? null}
               order={settings.feedOrder ?? 'newest'}
@@ -344,8 +342,6 @@ function settingsOverlay(scope: AppOverlaysScope) {
               onSave={saveSettings}
               canExport={desktop.saveAll}
               exporting={overlay.start?.name === 'export'}
-              // Signed and encrypted mail is read differently with or without a certificate, so drop the cached bodies.
-              onCertificate={() => (bodies.forgetSecured(), refreshAccounts())}
               onImported={(shown) => (setSettings(shown), refreshAccounts(), refreshTemplates())}
             />
           )}

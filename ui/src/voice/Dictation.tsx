@@ -545,7 +545,7 @@ export function DictationSettings({ state, ai, onChange }: { state: VoiceState; 
     <div className="dictation-settings">
       <h3>{t('Dictation')}</h3>
       <Switch label={t('Dictate with {key}', { key: shown('⌘D') })} checked={state.on} onChange={(on) => save({ on })} />
-      <Hint>{t('In a message, and when reading to start a reply. Tap to start and stop, or hold while you speak.')}</Hint>
+      <Hint>{t('Tap to start and stop, or hold while you speak.')}</Hint>
 
       {state.on && (
         <>
@@ -580,11 +580,7 @@ export function DictationSettings({ state, ai, onChange }: { state: VoiceState; 
           </div>
 
           <Choice label={t('Recognise speech with')} value={state.engine ?? ('' as VoiceEngine)} options={engines.map((e) => [e, engineName(e)])} onChange={(engine) => save({ engine })} />
-          <Hint>
-            {state.engine === 'provider'
-              ? t('Your voice goes to your provider with your key, only while you dictate, with the names of the people in the conversation so they come out right. None of the mail goes with it.')
-              : computer(t('On this Mac: nothing you say leaves it, also offline.'))}
-          </Hint>
+          {state.engine === 'provider' && <Hint>{t('Your voice goes to your provider only while you dictate, with the names of the people in the conversation.')}</Hint>}
 
           {state.engine === 'whisper' && (
             <div className="stacked">
@@ -709,7 +705,7 @@ export function DictationSettings({ state, ai, onChange }: { state: VoiceState; 
           )}
 
           <Switch label={t('Spoken commands')} checked={state.commands} onChange={(commands) => save({ commands })} />
-          <Hint>{t('“New line”, “new paragraph”, “bullet”, “quote”, “delete that”, “stop listening”; in German “neue Zeile”, “neuer Absatz”, “Aufzählung”, “Zitat”, “lösch das”, “Diktat beenden”. Said alone, between pauses.')}</Hint>
+          {state.commands && <Hint>{t('“New line”, “new paragraph”, “bullet”, “quote”, “delete that”, “stop listening”; in German “neue Zeile”, “neuer Absatz”, “Aufzählung”, “Zitat”, “lösch das”, “Diktat beenden”. Said alone, between pauses.')}</Hint>}
         </>
       )}
       {error && <p className="error">{error}</p>}

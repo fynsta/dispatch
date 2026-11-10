@@ -3,11 +3,9 @@ export default {
   'Images in mail': 'Bilder in E-Mails',
   'Ask first': 'Erst fragen',
   'Always show': 'Immer anzeigen',
-  'Trackers never load, even when images show.': 'Tracker werden nie geladen, auch wenn Bilder angezeigt werden.',
   'Images always shown from': 'Bilder immer angezeigt von',
   Remove: 'Entfernen',
   'Check links against PhishTank': 'Links mit PhishTank abgleichen',
-  'Downloads a public phishing list for local checks. Links from your mail are not sent to PhishTank. An unlisted link may still be unsafe.': 'Lädt eine öffentliche Phishing-Liste zum lokalen Abgleich. Links aus deinen E-Mails werden nicht an PhishTank gesendet. Ein nicht aufgeführter Link kann trotzdem unsicher sein.',
   'PhishTank terms': 'PhishTank-Nutzungsbedingungen',
   'Checking phishing list…': 'Phishing-Liste prüfen …',
   'Phishing list updated {date}.': 'Phishing-Liste aktualisiert am {date}.',
@@ -18,5 +16,4 @@ export default {
   'Ask each time': 'Jedes Mal fragen',
   'Always send': 'Immer senden',
   'Never send': 'Nie senden',
-  'When mail asks to know you opened it. Always still asks for mail not written to you, or answered elsewhere than it came from.': 'Wenn eine E-Mail wissen möchte, ob du sie geöffnet hast. Auch mit „Immer senden“ wird gefragt, wenn sie nicht an dich ging oder die Bestätigung woandershin will, als sie herkam.',
 }

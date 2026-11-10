@@ -7,8 +7,6 @@ export default {
   'Signature for {email}': 'Signatur für {email}',
   'Signature: the same as {email}’s': 'Signatur: dieselbe wie für {email}',
   'Send-as addresses': 'Absenderadressen',
-  'Pick one in a message’s From line. A reply goes from the address the message was sent to.':
-    'Wähle eine in der Zeile „Von“ einer Nachricht. Eine Antwort geht von der Adresse, an die die Nachricht ging.',
   'from Gmail': 'aus Gmail',
   Name: 'Name',
   Address: 'Adresse',

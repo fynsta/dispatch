@@ -164,7 +164,7 @@ describe('starting', () => {
     go('c')
     expect(await card('Add a calendar')).toHaveTextContent('There is no calendar to make events in yet.')
     tap('Add a calendar')
-    expect(await screen.findByRole('heading', { name: 'Calendars' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Calendar' })).toBeInTheDocument()
     expect(document.querySelector('.tour')).not.toBeNull()
   })
 
@@ -615,6 +615,7 @@ describe('moving around', () => {
     expect(server.requests('POST flag')).toHaveLength(1)
 
     press(',', { metaKey: true })
+    fireEvent.click(screen.getByRole('tab', { name: 'Reading' }))
     fireEvent.click(screen.getByRole('radio', { name: 'Only with ⇧U' }))
     expect(server.requests('POST settings').at(-1)!.body).toEqual({ markRead: 'never' })
     press('Escape')
@@ -1048,10 +1049,12 @@ describe('settings', () => {
     expect(screen.getByRole('heading', { name: 'Advanced' })).toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('tab', { name: 'Writing' }))
-    fireEvent.change(screen.getByLabelText('me@work.org'), { target: { value: 'Me at work' } })
+    fireEvent.click(screen.getByRole('button', { name: /Add snippet/ }))
+    fireEvent.change(screen.getByPlaceholderText('name'), { target: { value: 'hi' } })
+    fireEvent.change(document.querySelector('.snippet-edit textarea')!, { target: { value: 'Hello' } })
     expect(server.requests('POST settings')).toHaveLength(0)
     fireEvent.click(screen.getByRole('tab', { name: 'Accounts' }))
-    expect(server.requests('POST settings').at(-1)!.body).toEqual({ signatures: { a2: 'Me at work' }, snippets: [] })
+    expect(server.requests('POST settings').at(-1)!.body).toEqual({ snippets: [{ name: 'hi', text: 'Hello' }] })
     expect(within(screen.getByRole('dialog', { name: 'Settings' })).getByRole('button', { name: /me@work\.org/ })).toBeInTheDocument()
   })
 
@@ -1140,7 +1143,7 @@ describe('settings', () => {
     await start(server)
     fireEvent.click(railItem(/^Feeds/))
     fireEvent.click(within(sidebar()!).getByRole('button', { name: 'Feed settings' }))
-    expect(screen.getByRole('tab', { name: 'Reading feeds' })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByRole('tab', { name: 'Feeds' })).toHaveAttribute('aria-selected', 'true')
     press('Escape')
     emit({ type: 'command', id: 'appearance' })
     await waitFor(() => expect(screen.getByRole('heading', { name: 'Appearance' })).toBeInTheDocument())
@@ -1218,6 +1221,7 @@ describe('settings', () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     const server = await start()
     press(',', { metaKey: true })
+    fireEvent.click(screen.getByRole('tab', { name: 'Writing' }))
     expect(screen.getByRole('radio', { name: '5 seconds' })).toHaveAttribute('aria-checked', 'true')
     fireEvent.click(screen.getByRole('radio', { name: '20 seconds' }))
     expect(server.requests('POST settings').at(-1)!.body).toEqual({ undoSend: 20 })

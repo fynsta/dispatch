@@ -52,22 +52,18 @@ describe('feeds', () => {
     const palette = screen.getByPlaceholderText('Type a command or folder…')
     await userEvent.type(palette, 'feed')
     expect(screen.queryByText('Subscribe to a feed')).toBeNull()
+    // While they are off, the palette turns them on.
     await userEvent.type(palette, '{Enter}')
-    // They are turned on with the other sections; their own settings say so until they are.
-    expect(screen.getByRole('tab', { name: 'Sections' })).toHaveAttribute('aria-selected', 'true')
-    fireEvent.click(screen.getByRole('tab', { name: 'Reading feeds' }))
-    expect(screen.queryByRole('button', { name: /Import OPML/ })).toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: 'Turn them on' }))
-    expect(screen.getByRole('tab', { name: 'Sections' })).toHaveAttribute('aria-selected', 'true')
-    fireEvent.click(screen.getByRole('switch', { name: 'Feeds' }))
     expect(server.requests('POST settings').at(-1)?.body).toEqual({ feeds: true })
     await waitFor(() => expect(railNames()).toContain('Feeds'))
-    fireEvent.click(screen.getByRole('tab', { name: 'Reading feeds' }))
+    press(',', { metaKey: true })
+    fireEvent.click(screen.getByRole('tab', { name: 'Feeds' }))
     expect(screen.getByRole('button', { name: /Import OPML/ })).toBeInTheDocument()
 
-    fireEvent.click(screen.getByRole('tab', { name: 'Sections' }))
+    // Their section's heading turns them off.
     fireEvent.click(screen.getByRole('switch', { name: 'Feeds' }))
     await waitFor(() => expect(railNames()).not.toContain('Feeds'))
+    expect(screen.queryByRole('button', { name: /Import OPML/ })).toBeNull()
   })
 
   it('keeps Mail’s search and Feeds’ open post while the other shows, each shown again at once as it was', async () => {
@@ -103,7 +99,7 @@ describe('feeds', () => {
     server.settings.feeds = false
     await start(server)
     press(',', { metaKey: true })
-    fireEvent.click(screen.getByRole('tab', { name: 'Sections' }))
+    fireEvent.click(screen.getByRole('tab', { name: 'Feeds' }))
     fireEvent.click(screen.getByRole('switch', { name: 'Feeds' }))
     await waitFor(() => expect(server.requests('POST settings').at(-1)?.body).toEqual({ feeds: true }))
     emit({ type: 'folders', accountId: 'feeds' })
@@ -117,7 +113,7 @@ describe('feeds', () => {
     openFeed('A Blog')
     await waitFor(() => expect(title()).toBe('A Blog'))
     press(',', { metaKey: true })
-    fireEvent.click(screen.getByRole('tab', { name: 'Sections' }))
+    fireEvent.click(screen.getByRole('tab', { name: 'Feeds' }))
     fireEvent.click(screen.getByRole('switch', { name: 'Feeds' }))
     await waitFor(() => expect(title()).toBe('Inbox'))
     expect(railNames()).not.toContain('Feeds')
@@ -856,7 +852,7 @@ describe('feeds', () => {
     expect(server.requests('PATCH feeds/f2')).toHaveLength(0)
   })
 
-  it('has a section of its own in Settings, which leaves each feed to its right-click, and a click there may open an item’s page', async () => {
+  it('has a section of its own in Settings, where a click on an item may open its page', async () => {
     const server = withFeed()
     server.desktop.open = true
     await start(server)
@@ -864,7 +860,6 @@ describe('feeds', () => {
     await waitFor(() => expect(subjects()).toEqual(['New post', 'Old post']))
     fireEvent.click(inFeeds().getByRole('button', { name: 'Feed settings' }))
     expect(await sheet().findByRole('heading', { name: 'Feeds' })).toBeInTheDocument()
-    expect(sheet().getByText(/Right-click a feed in the sidebar/)).toBeInTheDocument()
     expect(sheet().queryByRole('textbox')).toBeNull()
 
     // Reading it here is what a click does, until Settings says otherwise.
@@ -883,7 +878,7 @@ describe('feeds', () => {
     server.imported = { added: 2, known: 1, failed: [{ url: 'https://gone.example/rss', title: 'Gone', error: 'gone.example answered 404 Not Found.' }] }
     press('k', { metaKey: true })
     await userEvent.type(screen.getByPlaceholderText('Type a command or folder…'), 'feed settings{Enter}')
-    expect(await sheet().findByText(/Right-click a feed in the sidebar/)).toBeInTheDocument()
+    expect(await sheet().findByRole('button', { name: /Import OPML/ })).toBeInTheDocument()
     const opml = new File(['Reader'], 'subscriptions.opml', { type: 'text/x-opml' })
     await userEvent.upload(sheet().getByLabelText('OPML file'), opml)
     expect(await sheet().findByRole('status')).toHaveTextContent('Subscribed to 2 feeds. 1 you follow already. 1 could not be fetched:Gone (gone.example answered 404 Not Found.)')

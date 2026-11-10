@@ -2,8 +2,8 @@
 
 /* The section's own settings a line apart, each with what it does below it; not the first under a title, nor the fields
  * of a form such as the Dispatch server's. */
-.settings-body > * > div.stacked,
-.settings-body > * > .switch,
+.settings-page > * > div.stacked,
+.settings-page > * > .switch,
 .settings-body .dictation-settings > div.stacked,
 .settings-body .dictation-settings > .switch {
   margin-top: var(--s5);
@@ -16,7 +16,7 @@
 .settings-body h3 + .stacked,
 .settings-body h3 + .switch,
 .settings-body h3 + p + div.stacked,
-.settings-body > * > .setting-warning + .stacked {
+.settings-page > * > .setting-warning + .stacked {
   margin-top: var(--s5);
   padding-top: 0;
   border-top: 0;

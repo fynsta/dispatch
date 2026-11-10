@@ -153,7 +153,10 @@ Server and UI have a folder per area, under `server/` and `ui/src/`:
   conversation's ⌘J panel and its suggested tasks, a translation, and Write with AI's line in the composer. Settings →
   AI stays in `settings/`.
 - `voice/`: dictation.
-- `settings/` (UI): Settings and its sections, the welcome, About.
+- `settings/` (UI): Settings and its sections, the welcome, About. `Settings.tsx` has the window, its search, the
+  heading with the switch of a section beside Mail (`SectionHeading`), and `Subpage`, a page in place of a section,
+  which `SetAside` opens for a long list such as the senders whose images show; an account's page
+  (`AccountSettings.tsx`) holds its signature, certificate and PGP key.
 - `components/` (UI): what any part uses: menus, dialogs (`Dialog.tsx`, which every overlay is built on, and
   `Confirm.tsx`'s `Ask` for a question with its answers), the palette, `Choose.tsx` for a picker in the palette's place
   (`When` and the tasks' due, remind and repeat pickers), `QuickLine.tsx` for a new event or task typed in one line,

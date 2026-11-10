@@ -746,7 +746,7 @@ describe('tasks in the calendar', () => {
     press('d')
     await waitFor(() => expect([...document.querySelectorAll('.day-panel .day-task-title')].map((n) => n.textContent)).toEqual(['Check the cost estimate', 'Make the passport appointment']))
     press(',', { metaKey: true })
-    fireEvent.click(screen.getByRole('tab', { name: 'Calendars' }))
+    fireEvent.click(screen.getByRole('tab', { name: 'Calendar' }))
     const hide = screen.getByRole('switch', { name: 'Hide done tasks' })
     expect(hide).toBeChecked()
     fireEvent.click(hide)

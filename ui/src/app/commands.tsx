@@ -79,6 +79,7 @@ function planningCommands(scope: CommandsScope): Command[] {
   const { openThread } = scope.list
   const { settings } = scope.data
   const { openSettings } = scope.screen
+  const { turnSection } = scope.settingsOps
   const { mailOnly, reader, peopleOn } = scope
   return [
     ...(calendar.calendarOn
@@ -87,14 +88,14 @@ function planningCommands(scope: CommandsScope): Command[] {
           ...calendar.commands(tasks.tasksOn ? tasks.doneHidden : undefined),
           ...offer(scope, 'subscribe-calendar'),
         ]
-      : [{ id: 'calendar-on', label: t('Turn on the calendar'), group: t('Calendar'), run: () => openSettings('views') }]),
+      : [{ id: 'calendar-on', label: t('Turn on the calendar'), group: t('Calendar'), run: () => turnSection('calendar', true) }]),
     ...(tasks.tasksOn
       ? [
           ...offer(scope, 'new-task', 'task', ...TASK_VIEWS),
           ...tasks.commands(openThread && mailOnly && settings.ai?.ready ? () => void reader.current?.act('ai-tasks') : undefined),
         ]
-      : [{ id: 'tasks-on', label: t('Turn on Tasks'), group: t('Tasks'), run: () => openSettings('views') }]),
-    ...(peopleOn ? [] : [{ id: 'people-on', label: t('Turn on People'), group: t('People'), run: () => openSettings('views') }]),
+      : [{ id: 'tasks-on', label: t('Turn on Tasks'), group: t('Tasks'), run: () => turnSection('tasks', true) }]),
+    ...(peopleOn ? [] : [{ id: 'people-on', label: t('Turn on People'), group: t('People'), run: () => turnSection('people', true) }]),
     ...offer(scope, 'new-contact'),
     ...(peopleOn ? [{ id: 'new-group', label: t('New group'), group: t('People'), run: people.newGroup }] : []),
     ...(peopleOn ? [{ id: 'duplicates', label: t('Merge duplicate contacts'), group: t('People'), run: people.findDuplicates }] : []),
@@ -166,6 +167,7 @@ function feedAndAiCommands(scope: CommandsScope): Command[] {
   const { openThread } = scope.list
   const { settings } = scope.data
   const { openSettings, setOverlay } = scope.screen
+  const { turnSection } = scope.settingsOps
   const { feedOps } = scope
   const { isFeed, feedOfView, reader } = scope
   return [
@@ -177,7 +179,7 @@ function feedAndAiCommands(scope: CommandsScope): Command[] {
           { id: 'manage-feeds', label: t('Feed settings'), group: t('Feeds'), run: () => openSettings('feeds') },
           ...feedOps.commands(),
         ]
-      : [{ id: 'feeds-on', label: t('Turn on feeds'), group: t('Feeds'), run: () => openSettings('views') }]),
+      : [{ id: 'feeds-on', label: t('Turn on feeds'), group: t('Feeds'), run: () => turnSection('feeds', true) }]),
     // With AI off, only "Turn on AI" is listed (below).
     ...offer(scope, 'ai'),
     ...(openThread && translatableOf(settings).translates()

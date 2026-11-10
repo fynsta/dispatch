@@ -1,6 +1,5 @@
 export default {
   Feeds: 'Feeds',
-  'Read items go after a month unless starred.': 'Gelesene Beiträge verschwinden nach einem Monat, außer sie sind markiert.',
   'Fetch now': 'Jetzt laden',
   'Unsubscribe and forget its items': 'Abbestellen und Beiträge vergessen',
   'Unsubscribe and forget their items': 'Abbestellen und Beiträge vergessen',
@@ -23,11 +22,8 @@ export default {
   'Clicking an item': 'Klick auf einen Beitrag',
   'Reads it here': 'Liest ihn hier',
   'Opens its page': 'Öffnet seine Seite',
-  'Opening its page marks it read. Either way, ↵ reads it here and ⇧O opens its page.': 'Seine Seite zu öffnen markiert ihn als gelesen. So oder so liest ↵ ihn hier, und ⇧O öffnet seine Seite.',
-  'An item’s page, opened with ⇧O, a click or its link, waits in the browser while you go on through the list.': 'Die Seite eines Beitrags, mit ⇧O, einem Klick oder seinem Link geöffnet, wartet im Browser, während du die Liste weiter durchgehst.',
   'Chrome doesn’t allow this: it comes forward with each page it opens.': 'Chrome lässt das nicht zu: Es kommt mit jeder Seite, die es öffnet, nach vorne.',
-  'Right-click a feed in the sidebar to rename it, move it to a folder, fetch it now or unsubscribe from it.': 'Klicke mit der rechten Maustaste auf einen Feed in der Seitenleiste, um ihn umzubenennen, in einen Ordner zu legen, jetzt zu laden oder abzubestellen.',
   'Newest first': 'Neueste zuerst',
   'Oldest first': 'Älteste zuerst',
-  'Oldest first, you read a feed in the order it was written, and new items come at the end.': 'Älteste zuerst liest du einen Feed in der Reihenfolge, in der er geschrieben wurde, und neue Beiträge kommen ans Ende.',
+  'Either way, ↵ reads it here and ⇧O opens its page.': 'So oder so liest ↵ ihn hier und ⇧O öffnet seine Seite.',
 } satisfies Record<string, string>

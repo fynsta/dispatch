@@ -197,10 +197,7 @@ export function AddressBookSettings({ accounts, onChanged }: { accounts: Account
   const others = books?.filter((b) => !b.account) ?? []
   return (
     <div className="address-books connections">
-      <h2>{t('Address books')}</h2>
-      <p className="muted small">
-        {t('Google and Outlook contacts come with their accounts.')}
-      </p>
+      <h3>{t('Address books')}</h3>
       {books === null && !error && <span className="spinner" />}
 
       {books &&

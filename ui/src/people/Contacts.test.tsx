@@ -172,8 +172,8 @@ describe('contacts', () => {
     expect(rows()).toHaveLength(3)
     fireEvent.click(screen.getByRole('button', { name: 'Manage address books' }))
     await waitFor(() => expect(screen.getByRole('heading', { name: 'Address books' })).toBeTruthy())
-    // In Settings, beside Calendars and Tasks.
-    expect(screen.getByRole('tab', { selected: true })).toHaveTextContent('Address books')
+    // In Settings, beside Calendar and Tasks.
+    expect(screen.getByRole('tab', { selected: true })).toHaveTextContent('People')
   })
 
   it('makes a new contact with C, and G P comes back; the panel still writes to the one picked', async () => {
@@ -753,7 +753,7 @@ describe('blocking someone with more mail than a page holds', () => {
 })
 
 describe('turning Calendar and People off', () => {
-  it('takes them out of the rail, the palette and their keys, until Settings turns them on', async () => {
+  it('takes them out of the rail, the palette and their keys, until the palette turns them on', async () => {
     const server = await start({ calendar: false, people: false })
     const sidebar = () => [...document.querySelectorAll('.section-rail-label')].map((n) => n.textContent)
     expect(sidebar()).not.toContain('People')
@@ -766,8 +766,6 @@ describe('turning Calendar and People off', () => {
     expect(screen.getByText('Turn on the calendar')).toBeTruthy()
 
     fireEvent.click(screen.getByText('Turn on People'))
-    await waitFor(() => expect(screen.getByRole('heading', { name: 'Sections' })).toBeTruthy())
-    fireEvent.click(screen.getByRole('switch', { name: 'People' }))
     await waitFor(() => expect(server.requests('POST settings').at(-1)!.body).toEqual({ people: true }))
     await waitFor(() => expect(sidebar()).toContain('People'))
   })

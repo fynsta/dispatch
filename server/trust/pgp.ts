@@ -194,7 +194,7 @@ export async function open(source: Buffer, { keys = [], keysFor = () => [] }: { 
 
   /** Decrypts `armored` and records any signature inside it; returns the content, or `problem` on failure. */
   async function decrypt(armored: string, format: 'binary' | 'utf8'): Promise<{ content?: string | Uint8Array; problem?: string }> {
-    if (!own.length) return { problem: t('It was encrypted with PGP, for a key Dispatch doesn’t have: add yours in Settings → Advanced.') }
+    if (!own.length) return { problem: t('It was encrypted with PGP, for a key Dispatch doesn’t have: add yours in Settings → Accounts.') }
     let message
     try {
       message = await openpgp.readMessage({ armoredMessage: armored })

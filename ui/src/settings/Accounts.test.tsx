@@ -354,7 +354,7 @@ describe('the account list', () => {
     await user.click(screen.getByRole('button', { name: 'Remove account' }))
     expect(screen.getByRole('alertdialog', { name: 'Remove me@gmail.com from Dispatch?' })).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: /Keep/ }))
-    expect(requests).toEqual([{ method: 'GET', path: '/api/accounts/1/permissions', body: undefined }])
+    expect(requests.filter((r) => r.method !== 'GET')).toEqual([])
     requests.length = 0
     await user.click(screen.getByRole('button', { name: 'Remove account' }))
     await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: /Remove account/ }))
