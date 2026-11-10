@@ -5,7 +5,8 @@ import { NO_ALARM, timeLine as zonedLine } from './events.ts'
 import { addressesOf } from '../mail/identities.ts'
 import * as log from '../log.ts'
 import { hereZone } from '../text/dates.ts'
-import { htmlToText, notesMarkdown } from '../text/html.ts'
+import { DomUtils, parseDocument } from 'htmlparser2'
+import { notesMarkdown } from '../text/html.ts'
 import { formattedHtml, markdownToHtml } from '../mail/markdown.ts'
 import { attachLine, calendarOf, cn, DAY, ianaZone, instantOf, knownZone, stamp, text, wallIn, wallMs } from './ical.ts'
 import { escapeText, fold } from '../text/contentlines.ts'
@@ -501,26 +502,22 @@ export async function create(account: CalendarAccount, calendar: Calendar, draft
 /** The YYYY-MM-DD day of an instant (or of a date, unchanged) in `zone`. */
 const dayIn = (at: string, zone: string | undefined) => (at.length === 10 ? at : dateOf(wallOf(Date.parse(at), knownZone(zone) ? (zone as string) : hereZone())))
 
-const VOID = new Set(['br', 'hr', 'img', 'meta', 'link', 'input', 'col', 'wbr', 'area', 'base', 'source'])
+const SEPARATOR = /_{10,}/
 
 /**
- * The HTML block Teams adds to an online meeting's notes for joining it. Outlook must get it back unchanged or the
- * meeting stops working. It runs from the outermost element that starts at its separator line or join link, to the end.
- * Null when there is none.
+ * The HTML block Teams adds to an online meeting's notes for joining it, as written: Outlook must get it back unchanged
+ * or the meeting stops working. It runs from the outermost element that starts at its separator line or join link, with
+ * no text before them in it, to the end of the body. Null when there is none.
  */
 function meetingBlock(html: string) {
-  const body = html.match(/<body[^>]*>([\s\S]*)<\/body>/i)?.[1] ?? html
-  const joinAt = Math.min(...([/_{10,}/.exec(body)?.index, body.search(/meetup-join/i)].filter((i) => i != null && i >= 0) as number[]))
-  if (!Number.isFinite(joinAt)) return null
-  // The elements enclosing it, outermost first; those with no readable text before it are part of the block.
-  const open: number[] = []
-  for (const tag of body.matchAll(/<(\/?)([a-z][\w:-]*)[^>]*>/gi)) {
-    if (tag.index > joinAt) break
-    if (tag[1]) open.pop()
-    else if (tag.index + tag[0].length > joinAt || !(VOID.has(tag[2].toLowerCase()) || tag[0].endsWith('/>'))) open.push(tag.index)
-  }
-  const start = open.find((i) => !htmlToText(body.slice(i, joinAt).replace(/<[^>]*$/, '')).trim())
-  return start === undefined ? null : body.slice(start)
+  const document = parseDocument(html, { withStartIndices: true, withEndIndices: true })
+  const body = DomUtils.findOne((e) => e.name === 'body', document.children) ?? document
+  const [mark] = DomUtils.find((node) => (DomUtils.isText(node) && SEPARATOR.test(node.data)) || (DomUtils.isTag(node) && /meetup-join/i.test(node.attribs.href ?? '')), body.children, true, 1)
+  if (!mark) return null
+  let start = mark
+  for (let up = start.parent; up && up !== body && !DomUtils.textContent(up.children.slice(0, up.children.indexOf(start))).trim(); up = up.parent) start = up as typeof start
+  const from = start.startIndex! + (DomUtils.isText(start) ? start.data.search(SEPARATOR) : 0)
+  return html.slice(from, body.children.at(-1)!.endIndex! + 1)
 }
 
 /**

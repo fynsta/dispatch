@@ -118,6 +118,8 @@ describe('quoteOf', () => {
 describe('notesMarkdown', () => {
   it('reads notes written as HTML as Markdown, without their pictures, and leaves text and Meet’s block as they are', () => {
     expect(notesMarkdown('Bring the plans.\n<3 Sam')).toBe('Bring the plans.\n<3 Sam')
+    expect(notesMarkdown('Bring your <laptop>')).toBe('Bring your <laptop>')
+    expect(notesMarkdown('See <a href="https://example.com/a(1)">the plan</a><img alt="x > y" src="https://track.example/p.gif">\nBring ![this](too)')).toBe('See [the plan](https://example.com/a%281%29) Bring ![this](too)')
     const meet = '-::~:~::~:~::-\nJoin with Google Meet: https://meet.google.com/abc-defg-hij\nPlease do not edit this section.\n-::~:~::~:~::-'
     expect(notesMarkdown(`<b>Agenda</b><br><ul><li>Budget</li></ul><img src="https://track.example/p.gif">\n\n${meet}`)).toBe(`**Agenda**\n\n- Budget\n\n${meet}`)
   })

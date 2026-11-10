@@ -10,6 +10,8 @@ export function NotesEditor({ value, onChange, onBlur, readOnly }: { value: stri
         onChange={onChange ?? (() => {})}
         tools={false}
         readOnly={readOnly}
+        // An invitation's notes are someone else's: loading a picture of theirs would tell them they were read.
+        imageSrc={() => ''}
         label={t('Notes')}
         placeholder={readOnly ? undefined : t('Add notes')}
         onBlur={onBlur}

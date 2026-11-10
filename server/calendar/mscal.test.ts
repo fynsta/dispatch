@@ -409,6 +409,11 @@ describe('writing to Microsoft calendars', () => {
     // Taken out of the notes, the block stays all the same, or the meeting would stop working.
     await mscal.update(account, calendar, resource, { description: 'Bring the plans.\nAnd the budget.' })
     expect(written[1].body.body.content).toBe(`<html><body><p>Bring the plans.<br>\nAnd the budget.</p>${block}</body></html>`)
+    // Wrapped in an element with Outlook's conditional comments in it, the block starts at that element all the same.
+    const wrapped = `<div><!--[if mso]></div><![endif]-->${block}</div>`
+    stored.lunch.body.content = `<html><body><div>Bring the plans.</div>${wrapped}</body></html>`
+    await mscal.update(account, calendar, resource, { description: 'Bring the plans.' })
+    expect(written[2].body.body.content).toBe(`<html><body><p>Bring the plans.</p>${wrapped}</body></html>`)
   })
 
   it('changes an occurrence, or its series moved by as much, and deletes and answers the series', async () => {
