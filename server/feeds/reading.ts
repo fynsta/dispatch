@@ -4,7 +4,7 @@ import * as scheduler from '../scheduler.ts'
 import type { Failure } from '../net/http.ts'
 import { ago, clauses, day, type Token } from '../query.ts'
 import { writtenIn } from '../text/languages.ts'
-import { iconLinks, isAbout, readArticle, showsPictures, textFromHtml } from './rss.ts'
+import { iconLinks, isAbout, readArticle, showsMedia, textFromHtml } from './rss.ts'
 import { t } from '../text/words.ts'
 import { firstImage, getFeed } from './fetching.ts'
 import { ALL, FOLDER, folderNames } from './folders.ts'
@@ -233,7 +233,7 @@ function fetchArticle(row: ListedRow) {
         const page = await getFeed((row.link as string), { accept: ACCEPT_PAGE, own: row.feed_url })
         const article = readArticle(page.body, page.url)
         // An article from a page that is not the item's own is something else; keep the feed's content.
-        const more = article && article.text.length > row.text.length * LONGER && isAbout(article, row) && showsPictures(article, row)
+        const more = article && article.text.length > row.text.length * LONGER && isAbout(article, row) && showsMedia(article, row)
         const now = new Date().toISOString()
         if (more) data().prepare('UPDATE items SET article = ?, text = ?, article_checked = ? WHERE uid = ?').run(article.html, article.text, now, row.uid)
         else data().prepare('UPDATE items SET article_checked = ? WHERE uid = ?').run(now, row.uid)

@@ -417,8 +417,11 @@ export function isAbout(article: { title: string; text: string }, { title, text 
 }
 const FEW = 8
 
-/** Whether the article contains every image the feed sent for the item; a comic is its picture, so a page without it is not the comic. */
-export function showsPictures(article: { html: string }, item: { link: string | null; html: string | null }) {
+/**
+ * Whether the article contains every picture, episode and video the feed sent for the item; a comic is its picture, so
+ * a page without it is not the comic, and Substack's page keeps a player's buttons but not what it plays.
+ */
+export function showsMedia(article: { html: string }, item: { link: string | null; html: string | null }) {
   const absolute = (src: string) => {
     try {
       // With a null link, URL throws for a relative src and the src is kept as is.
@@ -427,7 +430,7 @@ export function showsPictures(article: { html: string }, item: { link: string | 
       return src
     }
   }
-  const sent = [...(item.html ?? '').matchAll(/<img\b[^>]*?\bsrc\s*=\s*(?:"([^"]*)"|'([^']*)')/gi)].map((m) => absolute(m[1] ?? m[2]))
+  const sent = [...(item.html ?? '').matchAll(/<(?:img|audio|video|source)\b[^>]*?\bsrc\s*=\s*(?:"([^"]*)"|'([^']*)')/gi)].map((m) => absolute(m[1] ?? m[2]))
   return sent.every((src) => article.html.includes(src))
 }
 

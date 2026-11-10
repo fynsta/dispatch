@@ -2,7 +2,7 @@ import { join } from 'node:path'
 import { dataDir } from '../platform.ts'
 import { lazyStore, openStore } from '../store.ts'
 import type { Kind } from '../syncing.ts'
-import { isAbout, readable, showsPictures, textFromHtml } from './rss.ts'
+import { isAbout, readable, showsMedia, textFromHtml } from './rss.ts'
 import { t } from '../text/words.ts'
 import type { DatabaseSync } from 'node:sqlite'
 import type { Feed } from '../api/feeds.js'
@@ -108,7 +108,7 @@ const MIGRATIONS: (string | ((db: Database) => void))[] = [
   (db) => {
     const forget = db.prepare('UPDATE items SET article = NULL, text = ?, article_checked = NULL WHERE uid = ?')
     for (const row of (db.prepare('SELECT uid, link, html, article FROM items WHERE article IS NOT NULL').all() as (Pick<ItemRow, 'uid' | 'link' | 'html'> & { article: string })[])) {
-      if (!showsPictures({ html: row.article }, row)) forget.run(textFromHtml(row.html ?? ''), row.uid)
+      if (!showsMedia({ html: row.article }, row)) forget.run(textFromHtml(row.html ?? ''), row.uid)
     }
   },
   // 8: `external`, the page elsewhere a post is about. Clearing etag and last_modified makes each feed be read in full

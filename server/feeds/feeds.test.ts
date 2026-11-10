@@ -653,6 +653,17 @@ describe('feed items as messages', () => {
     expect((await reading.message(three.uid)).html).toBe('<img src="https://imgs.example/comics/3.png" alt="">')
   })
 
+  it('keeps an episode’s player rather than a page whose player is only its buttons, as Substack’s is', async () => {
+    const db = new DatabaseSync(join(dir, 'feeds.db'))
+    const [three] = reading.page('INBOX').messages
+    const episode = '<p>A bonus podcast.</p><audio controls preload="none" src="https://media.example/3.mp3"></audio>'
+    db.prepare('UPDATE items SET html = ?, text = ? WHERE uid = ?').run(episode, 'A bonus podcast.', three.uid)
+    db.close()
+    const words = 'A bonus podcast about feeds and the open web. '.repeat(20)
+    pages['/posts/3'] = { type: 'text/html', body: `<html><head><title>Post 3</title></head><body><article><p>Playback speed</p><p>Share post</p><p>${words}</p><p>${words}</p></article></body></html>` }
+    expect((await reading.message(three.uid)).html).toBe(episode)
+  })
+
   it('tries the page again the next time when it could not be reached', async () => {
     const db = new DatabaseSync(join(dir, 'feeds.db'))
     const [three] = reading.page('INBOX').messages
