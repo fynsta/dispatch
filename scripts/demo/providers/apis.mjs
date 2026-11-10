@@ -41,7 +41,8 @@ const idToken = (email) => ['e30', Buffer.from(JSON.stringify({ email, name: '' 
  * OneDrive to go as links land in `uploaded`, by account address.
  * `gmailMail` is the Gmail host's mail for its API: `threadOf(messageId)` and `sent(raw, threadId)`, which files what the
  * API sends as Gmail would. `meetings` (by Message-ID: { type, subject, day, at, minutes, location }) are what Exchange
- * says of a Microsoft account's meeting messages: `type` is Graph's meetingMessageType, such as 'meetingCancelled'.
+ * says of a Microsoft account's meeting messages: `type` is Graph's meetingMessageType, such as 'meetingCancelled'; a
+ * request links to the event of the account's `calendars` at its time.
  * `busy` (by address: [{ day, at, minutes }]) is when other people are busy, as Google's freeBusy and Graph's getSchedule
  * tell it; whoever it leaves out, neither shows.
  * `groups` (by account address: [{ name, address, subclass }]) are the groups and distribution lists Graph's /me/people
@@ -314,6 +315,11 @@ export function providers({ groups = {}, shared = [], outlookMail, accounts, con
   // /me/events/<id> gives. One with an `organizer` ({ name, email }) invites the account, which said yes, or as `answer`
   // says, Graph's response ('notResponded', say), with the `guests` ({ name, email }) invited besides; `cancelled`, the
   // organizer called it off, and Graph marks it so, its title as Outlook puts it.
+  function meetingEvent(email, meeting) {
+    const found = calendarsOf(email).flatMap((c, ci) => (c.events ?? []).map((e, ei) => ({ e, id: `AAMk-cal${ci}-e${ei}` }))).find(({ e }) => e.day === meeting.day && e.at === meeting.at)
+    return found ? { id: found.id, type: found.e.weeks ? 'seriesMaster' : 'singleInstance' } : null
+  }
+
   function outlookCalendar(path, url, email, init) {
     const graphTime = (iso) => ({ dateTime: iso.replace('Z', '0000'), timeZone: 'UTC' })
     const mine = calendarsOf(email).map((c, i) => ({ ...c, id: `AAMk-cal${i}` }))
@@ -373,7 +379,8 @@ export function providers({ groups = {}, shared = [], outlookMail, accounts, con
       deleted.add(decodeURIComponent(event[1]))
       return new Response(null, { status: 204 })
     }
-    if (event && series.has(decodeURIComponent(event[1]))) return answer(series.get(decodeURIComponent(event[1])))
+    const found = event && (series.get(decodeURIComponent(event[1])) ?? [...views.values()].flat().find((e) => e.id === decodeURIComponent(event[1])))
+    if (found) return answer(found)
   }
 
   async function graph(url, init, email) {
@@ -470,6 +477,7 @@ export function providers({ groups = {}, shared = [], outlookMail, accounts, con
         startDateTime: graphTime(at(meeting.day, meeting.at)),
         endDateTime: graphTime(at(meeting.day, meeting.at, meeting.minutes)),
         location: { displayName: meeting.location ?? '' },
+        ...(url.searchParams.get('$expand') === 'microsoft.graph.eventMessage/event' && { event: meetingEvent(email, meeting) }),
       })
     }
     if (path === 'me/contacts' && init?.method === 'POST') {

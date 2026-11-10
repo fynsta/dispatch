@@ -52,6 +52,11 @@ describe('forwardInText', () => {
     expect(forwardInText(outlook, 'Rooms')).toBeNull()
   })
 
+  it('leaves Outlook’s summary of a meeting it forwards as a link, which says when it meets but not when it was sent', () => {
+    const text = 'Microsoft Outlook Web Access: https://outlook.office365.com/owa/example.org/?path=/calendar/item\n\nVon: Dorian Weißmann\nBetreff: Team Weekly\nWann: Donnerstag 11:00-12:00'
+    expect(forwardInText(text, 'WG: Team Weekly')).toBeNull()
+  })
+
   it('reads the whole header under a German "Originalnachricht" rule', () => {
     const text = '-------- Originalnachricht --------\nBetreff: Re: Zimmer\nDatum: 2026-06-16 10:03\nVon: anna@example.org\nAn: lea@example.org\n\nGuten Morgen'
     expect(forwardInText(text, 'Fwd: Re: Zimmer')).toMatchObject({ note: '', header: { subject: 'Re: Zimmer', date: '2026-06-16 10:03' }, text: 'Guten Morgen' })

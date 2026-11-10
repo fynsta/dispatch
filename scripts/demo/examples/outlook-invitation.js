@@ -19,11 +19,16 @@ async ({ sleep, $, say, press, keydown, click, row }) => {
   await say('Exchange says which meeting it is, and the card shows it from the calendar', 3400)
 
   await click(answerButton(/^Yes$/))
+  await until('the next mail', () => !$('.invite'), 30000)
+  await say('Yes answers it in the calendar, which tells Dorian, and the mail is done', 3000)
+
+  await click([...document.querySelectorAll('.sidebar-account button')].find((b) => b.textContent.trim().startsWith('Done')))
+  await until('Done', () => row(/Team Weekly/))
+  await click(row(/Team Weekly/))
   await until('the answer', () => /You said yes/.test(card()), 30000)
   await sleep(600)
   seen.push(`answered: ${card()}`)
   seen.push(`pressed: ${[...document.querySelectorAll('.invite-answers button[aria-pressed="true"]')].map((b) => b.textContent.trim())}`)
-  await say('Yes answers it in the calendar, which tells Darian', 3000)
 
   await press('D', () => key('d'))
   await until('the day', () => [...document.querySelectorAll('.day-panel .event, aside .event')].some((e) => /Team Weekly/.test(e.textContent))).catch((e) =>

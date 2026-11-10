@@ -97,6 +97,15 @@ const beginsUnmarked = (line: string) =>
   /^_{10,}$|^-{10,}$/.test(line) || (/^-{3,}/.test(line) && wordsFor('original', LANGUAGES).test(line)) || (FIELD.test(line) && wordsFor('from', LANGUAGES).test(line))
 
 /**
+ * The header of a forward that only its subject marks. Outlook's says when the mail was sent; its summary of a meeting it
+ * forwards as a link has a sender and subject too, but no such date.
+ */
+function unmarkedHeaderIn(lines: string[]) {
+  const found = headerIn(lines)
+  return found?.date ? found : null
+}
+
+/**
  * Splits plain text at the forward: `note` (what the forwarder wrote), `header`, and `text` (the forwarded mail); null if
  * there is none. Outlook writes no "Forwarded message" line, so when the subject marks a forward its header suffices.
  */
@@ -109,8 +118,7 @@ export function forwardInText(
   const forward = forwardSubject(subject)
   for (let at = 0; at < lines.length; at++) {
     const line = lines[at].trim()
-    const begins = forwardedStart(line, LANGUAGES) >= 0 || (forward && beginsUnmarked(line))
-    const found = begins && headerIn(lines.slice(at))
+    const found = forwardedStart(line, LANGUAGES) >= 0 ? headerIn(lines.slice(at)) : forward && beginsUnmarked(line) && unmarkedHeaderIn(lines.slice(at))
     if (!found) continue
     const { end, ...header } = found
     return {
@@ -175,7 +183,7 @@ function textBefore(node: Node, container: Element): boolean {
 function unmarkedRange(root: Element, range: Range): Range | null {
   const lines = linesWithNodes(root)
   const texts = lines.map((line) => line.text)
-  const at = lines.findIndex((line, i) => line.first && beginsUnmarked(line.text.trim()) && headerIn(texts.slice(i)))
+  const at = lines.findIndex((line, i) => line.first && beginsUnmarked(line.text.trim()) && unmarkedHeaderIn(texts.slice(i)))
   if (at < 0) return null
   range.setStartBefore(outermost(lines[at].first!, root))
   range.setEnd(root, root.childNodes.length)
