@@ -907,6 +907,13 @@ describe('find', () => {
     expect(frame().contentDocument!.body).toHaveTextContent('The budget is attached.')
   })
 
+  it('lays out mail in standards mode, so a short one shrinks its frame', async () => {
+    // In quirks mode the root is never shorter than the frame, so the frame kept its first height under a short mail.
+    open([mail({ messageId: '<short@test>' })], {}, { '<short@test>': { html: '<!doctype html><p>Short.</p>' } })
+    await waitFor(() => expect(frame()).toBeInTheDocument())
+    expect(frame().contentDocument!.compatMode).toBe('CSS1Compat')
+  })
+
   it('finds in HTML mail, in its frame', async () => {
     highlights()
     const message = mail({ messageId: '<html@test>' })

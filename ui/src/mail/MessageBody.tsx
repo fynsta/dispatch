@@ -484,6 +484,8 @@ export const frameStyle = (dark: boolean, size: number) => {
   /* The frame is as tall as the mail: scrolling up and down is the reader's, which a frame able to would take from it. */
   html { overflow-y: hidden !important; }
   img, video { max-width: 100%; height: auto; }
+  /* Table mail is laid out for quirks mode, where an image alone in a cell leaves no gap for a descender below it. */
+  :is(td, th) > img:only-child, :is(td, th) > a:only-child > img:only-child { vertical-align: bottom; }
   /* A long line in a pre wraps, as on the blogs that quote prompts in one, rather than shrinking the whole mail to fit it (fitWidth). */
   pre { white-space: pre-wrap; }
   /* An image left off keeps its place as a box, shown on a click. */
@@ -602,7 +604,7 @@ export function MailFrame({
   const page = useMemo(() => (dark ? darken(off?.html ?? html) : (off?.html ?? html)).replace(/<meta\b[^<>]*\bname\s*=\s*["']?referrer\b[^<>]*>/gi, ''), [html, off, dark])
   const size = FRAME_TEXT[useAppearance().textSize ?? 'medium']
   const policy = off ? nothingRemote(off.allowed) : ''
-  const source = policy + frameStyle(dark, size) + page
+  const source = '<!doctype html>' + policy + frameStyle(dark, size) + page
 
   useLayoutEffect(() => {
     const doc = frame.current!.contentDocument!
