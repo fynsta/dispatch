@@ -45,7 +45,8 @@ No re-exports: a name is imported from the module that defines it, never passed 
 
 Comments are not wanted unless they say something the code can't: a reason that isn't visible, such as what a server
 does that the code works around. Never write one that restates the code, narrates the change, or says in vaguer words
-what a well-named function or variable would; rename instead. Before committing, read every comment the diff adds and
+what a well-named function or variable would; rename instead. A reason a test already states (in its name or its own
+comment) isn't repeated beside the code. Before committing, read every comment the diff adds and
 cut each that a reader wouldn't miss.
 
 Always try to look for places to improve the app's code, design and user experience. If you see a way to make something better, do it, and say in your report what you did and why.
