@@ -82,11 +82,12 @@ export function Rail<Id extends string>({
           <Icon size={19} />
         </span>
         <span className="section-rail-label">{label}</span>
-        {badge && (badge.count || badge.dot) && (
-          <span className={['section-rail-badge', badge.alert && 'alert', !badge.count && 'dot'].filter(Boolean).join(' ')} aria-hidden>
-            {badge.count || ''}
+        {badge?.count ? (
+          <span className={badge.alert ? 'section-rail-badge alert' : 'section-rail-badge'} aria-hidden>
+            {badge.count}
           </span>
-        )}
+        ) : null}
+        {badge?.trouble && <badge.trouble className="section-rail-trouble" size={14} aria-hidden />}
       </button>
     )
   }

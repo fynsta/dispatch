@@ -8,8 +8,8 @@ import type { Settings } from '../../../server/api/settings.js'
 import { phrase } from '../../../server/text/i18n.ts'
 import { sectionOn, type SectionId } from '../../../server/sections.ts'
 
-/** Rail badge: `count` of items needing attention, or a `dot` when there is no number; `alert` draws it red; `label` is the tooltip and VoiceOver text. */
-export type Badge = { count?: number; dot?: boolean; alert?: boolean; label: string }
+/** Rail badge: `count` of items needing attention, red with `alert`; `trouble`, an icon for what is wrong (an account offline); `label` is the tooltip and VoiceOver text. */
+export type Badge = { count?: number; alert?: boolean; trouble?: LucideIcon; label: string }
 
 /** A hint in the window's key bar: a label with shortcut IDs from server/keys.ts, or a fixed key (`pressed`). */
 export type Hint = { label: string; ids?: string[]; pressed?: string }

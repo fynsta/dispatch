@@ -63,9 +63,10 @@ export function outboxActions({
       .finally(() => (refreshOutbox(), refreshScheduled()))
   }
 
-  /** Palette of what waits for offline accounts (each can be called off), plus Try again. */
+  /** Palette of what waits for offline accounts (each can be called off), plus Try again; with nothing waiting, tries again at once. */
   function showWaiting(accountId?: string) {
     const commands = waitingCommands().filter((c) => !accountId || !c.accountId || c.accountId === accountId)
+    if (commands.every((c) => !c.accountId)) return tryAgain()
     setOverlay({ name: 'palette', commands, placeholder: t('Waiting for a connection…') })
   }
 

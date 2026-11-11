@@ -1,3 +1,4 @@
+import { CircleAlert, CloudOff } from 'lucide-react'
 import { describe, expect, it } from 'vitest'
 import { sectionBadges } from './badges'
 import type { Task } from '../../../server/api/tasks.js'
@@ -18,15 +19,19 @@ const day = (days: number) => {
 describe('the sections’ badges', () => {
   it('counts what wants looking at in each section, and leaves the others without one', () => {
     expect(sectionBadges(scope({ unread: { a1: 3, a2: 4 }, feeds: 2 }))).toEqual({
-      mail: { count: 7, dot: false, alert: false, label: '7 unread' },
+      mail: { count: 7, label: '7 unread' },
       feeds: { count: 2, label: '2 unread' },
     })
   })
 
-  it('turns red where something is wrong: an account out of reach, a task overdue, a calendar not fetched', () => {
-    const badges = sectionBadges(scope({ offline: ['a1'], tasks: [{ id: 't1', title: 'Late', due: day(-1), done: null }], failing: true }))
-    expect(badges.mail).toEqual({ count: 0, dot: true, alert: true, label: 'Offline' })
+  it('turns a count red only for tasks overdue', () => {
+    const badges = sectionBadges(scope({ tasks: [{ id: 't1', title: 'Late', due: day(-1), done: null }] }))
     expect(badges.tasks).toEqual({ count: 1, alert: true, label: '1 due today or overdue' })
-    expect(badges.calendar).toEqual({ dot: true, alert: true, label: '1 calendar could not be fetched' })
+  })
+
+  it('marks what is wrong with an icon, apart from the unread count: an account out of reach, a calendar not fetched', () => {
+    const badges = sectionBadges(scope({ unread: { a1: 2 }, offline: ['a2'], failing: true }))
+    expect(badges.mail).toEqual({ count: 2, trouble: CloudOff, label: '2 unread · Offline' })
+    expect(badges.calendar).toEqual({ trouble: CircleAlert, label: '1 calendar could not be fetched' })
   })
 })

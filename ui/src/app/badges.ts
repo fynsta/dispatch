@@ -1,3 +1,4 @@
+import { CircleAlert, CloudOff } from 'lucide-react'
 import { t, tn } from '../i18n'
 import { dueCount, late, topLevel } from '../tasks/tasks'
 import type { AppScope } from './scope'
@@ -13,15 +14,14 @@ export function sectionBadges(scope: Pick<AppScope, 'data' | 'tasks' | 'calendar
   const offline = outbox.offline.length > 0
   if (mail || offline)
     badges.mail = {
-      count: mail,
-      dot: offline && !mail,
-      alert: offline,
+      ...(mail && { count: mail }),
+      ...(offline && { trouble: CloudOff }),
       label: [mail ? tn(mail, '{n} unread', '{n} unread') : '', offline ? t('Offline') : ''].filter(Boolean).join(' · '),
     }
   const due = dueCount(tasks)
   if (due) badges.tasks = { count: due, alert: topLevel(tasks).some((task) => late(task)), label: tn(due, '{n} due today or overdue', '{n} due today or overdue') }
   const failed = scope.calendar.calendars.filter((c) => !c.hidden && c.error)
-  if (failed.length) badges.calendar = { dot: true, alert: true, label: tn(failed.length, '{n} calendar could not be fetched', '{n} calendars could not be fetched') }
+  if (failed.length) badges.calendar = { trouble: CircleAlert, label: tn(failed.length, '{n} calendar could not be fetched', '{n} calendars could not be fetched') }
   if (feedUnread.INBOX) badges.feeds = { count: feedUnread.INBOX, label: tn(feedUnread.INBOX, '{n} unread', '{n} unread') }
   return badges
 }
