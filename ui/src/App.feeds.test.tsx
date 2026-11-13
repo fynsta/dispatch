@@ -177,6 +177,22 @@ describe('feeds', () => {
     expect(server.requests('GET messages').filter((r) => r.params?.get('cursor'))).toHaveLength(1)
   })
 
+  it('counts what is past the loaded page once when the list refreshes after items were read', async () => {
+    const server = await start(longFeed())
+    openFeed('Unread')
+    await waitFor(() => expect(subjects()).toHaveLength(50))
+    press('o')
+    for (let n = 2; n <= 6; n++) {
+      press('j')
+      await waitFor(() => expect(document.querySelector('.position')).toHaveTextContent(`${n} of 68`))
+    }
+    await waitFor(() => expect(server.mail.filter((m) => m.accountId === 'feeds' && m.seen)).toHaveLength(5))
+    server.mail.push(mail({ accountId: 'feeds', folder: 'f1', subject: 'Post 69', from: blog, to: [], feed: 'f1', link: 'https://blog.example/69', date: new Date(Date.UTC(2026, 0, 4)).toISOString() }))
+    emit({ type: 'mail', accountId: 'feeds' })
+    await waitFor(() => expect(document.querySelector('.position')).toHaveTextContent(/^7 of/))
+    expect(document.querySelector('.position')).toHaveTextContent('7 of 69')
+  })
+
   it('keeps in Unread what was read there as the list refreshes, until it is shown again', async () => {
     const server = inbox()
     server.settings.feeds = true

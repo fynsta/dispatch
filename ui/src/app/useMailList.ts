@@ -188,10 +188,16 @@ export function useMailList(view: View, search: string, shown: boolean) {
           if (mode === 'more') return [...list, ...page.messages.filter((m) => !shown(list, m))].sort(byOrder)
           // In the feeds' Unread view, items read while it is shown stay until the view is shown again, so they don't vanish under the user.
           const readStays = view.account === FEEDS && view.folder === 'unread'
-          const last = page.messages.at(-1)
+          // Once mail has left the list, its first page can reach past the cursor; that mail comes with the next page.
+          const pastCursor = (m: Summary) => {
+            const loaded = cursor.current?.[m.accountId] && list.findLast((l) => l.accountId === m.accountId)
+            return Boolean(loaded && byOrder(loaded, m) < 0)
+          }
+          const merged = page.messages.filter((m) => !pastCursor(m))
+          const last = merged.at(-1)
           const below = newestEnd ? newestFirst : byOrder
           const stays = (m: Summary) => (last && below(last, m) < 0) || (readStays && m.seen) || read.current?.messages.some((o) => o.id === m.id)
-          return [...page.messages, ...list.filter((m) => stays(m) && !page.messages.some((p) => p.id === m.id))].sort(byOrder)
+          return [...merged, ...list.filter((m) => stays(m) && !merged.some((p) => p.id === m.id))].sort(byOrder)
         })
         if (deep) {
           deeperCursor.current = page.cursor
