@@ -251,14 +251,15 @@ export function start(onChange: () => void) {
     refresh: (id) => refresh(id),
     changed: onChange,
   })
-  // When an account's mail server is reachable again, its calendar server likely is too: retry queued changes at once.
+  // When an account's mail server is reachable again, its calendar server likely is too.
   unheard = onReach((accountId: string, up: boolean) => {
     if (!up) return
     for (const { id } of idsOf(accountId)) if (waitsIn(id)) retry(id)
+    hurry(accountId, Date.now() + 2 * 60_000)
   })
 }
 
-/** Fetches an account's calendars every minute instead of every five until `until` (ms), while a booking awaits the event Gmail creates for it. */
+/** Fetches an account's calendars every minute until `until` (ms), failing or not: while a booking awaits the event Gmail creates for it, or once the account is reachable again. */
 export function hurry(source: string, until: number) {
   for (const [id, at] of hurried) if (at <= Date.now()) hurried.delete(id)
   hurried.set(source, Math.max(hurried.get(source) ?? 0, until))

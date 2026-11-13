@@ -16,6 +16,7 @@ import { writerOf } from './sources.ts'
 import { keptBy } from './reminders.ts'
 import { invitationOf, inviteOf, meetingAsk, meetingIn } from '../mail/invitations.ts'
 import * as copy from './copy.ts'
+import * as reach from '../net/reach.ts'
 import * as reading from './reading.ts'
 import * as sources from './sources.ts'
 import * as writing from './writing.ts'
@@ -1119,6 +1120,34 @@ describe('accounts’ calendars', () => {
     await calendars.refreshNow()
     expect(copy.list()).toEqual([])
     expect(calendars.between(soon, soon + 24 * HOUR, { hidden: true })).toEqual([])
+  })
+
+  it('fetches a failing calendar again as soon as its account is reachable, not when its failures’ wait is over', async () => {
+    vi.useFakeTimers()
+    try {
+      saveAccount(account)
+      listed = [{ remote: '/cal/work/', name: 'Work' }]
+      changes = () => {
+        throw new Error('fetch failed')
+      }
+      for (let i = 0; i < 8; i++) await calendars.refreshNow()
+      changes = () => ({ cursor: '1', all: [{ href: '/lunch.ics', ics: ics([lunch], []) }] })
+      const changed = vi.fn()
+      calendars.start(changed)
+      await vi.advanceTimersByTimeAsync(60_000)
+      expect(changed).not.toHaveBeenCalled()
+
+      reach.wentDown('acc')
+      reach.cameBack('acc')
+      await vi.advanceTimersByTimeAsync(60_000)
+      expect(changed).toHaveBeenCalled()
+      expect(copy.list().map((c) => c.error)).toEqual([null])
+    } finally {
+      listed = []
+      calendars.stop()
+      reach.reset()
+      vi.useRealTimers()
+    }
   })
 })
 
