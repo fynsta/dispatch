@@ -61,6 +61,20 @@ export function wentDown(accountId: string) {
   listeners.forEach((listener) => listener(accountId, false))
 }
 
+// Longer than any connection or fetch takes awake.
+const SLEPT = 5 * 60_000
+
+/**
+ * Whether an attempt begun at `from` (ms) ran through a sleep. A sleeping Mac wakes for seconds at a time, and what it
+ * began then times out at the next wake: no fault of the server's.
+ */
+export const sleptSince = (from: number) => Date.now() - from > SLEPT
+
+/** Marks the account offline when `error` means its server couldn't be reached by an attempt begun at `from`, awake. */
+export function missed(accountId: string, error: unknown, from: number) {
+  if (unreachable(error) && !sleptSince(from)) wentDown(accountId)
+}
+
 export function cameBack(accountId: string) {
   if (!down.delete(accountId)) return
   listeners.forEach((listener) => listener(accountId, true))

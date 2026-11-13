@@ -7,6 +7,7 @@ import * as log from './log.ts'
 import * as scheduler from './scheduler.ts'
 import { during } from './stalls.ts'
 import { mayRead, whenShownAgain } from './onScreen.ts'
+import { sleptSince } from './net/reach.ts'
 
 /**
  * What is fetched: the `area`, which the log and the rounds say, the `table` of its rows, and what `one` of them and `many`
@@ -101,9 +102,6 @@ const workingAgain = (kind: Kind, id: string) => log.recovered(`${kind.area} ${i
  */
 export type LeaveAlone = { gone: string; longest: number }
 
-// Longer than any fetch takes awake.
-const SLEPT = 5 * 60_000
-
 /**
  * Fetches what changed in a row and takes it in: `changes()` asks its source, and `apply(changes)` takes them into the copy,
  * returning whether anything changed, unless `held()` says what waits for the server has the copy meanwhile. A row its
@@ -121,8 +119,7 @@ export async function fetchInto<C>(db: () => DatabaseSync, kind: Kind, id: strin
     return changed
   } catch (caught) {
     const error = caught as Error & { status?: number; wait?: number }
-    // A sleeping Mac wakes for seconds at a time, and a request it began then times out at the next wake: no fault of the site's.
-    if (Date.now() - from > SLEPT) return false
+    if (sleptSince(from)) return false
     if ((error.status === 404 || error.status === 410) && gone && (await gone())) return true
     const left = leaveAlone && error.status === 410
     const due = error.wait && leaveAlone ? new Date(Date.now() + Math.min(error.wait, leaveAlone.longest)).toISOString() : null

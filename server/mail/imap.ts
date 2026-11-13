@@ -38,6 +38,7 @@ async function connect(account: MailAccount, auth?: ImapFlowOptions['auth'], opt
   if (blocked && Date.now() < blocked.until) throw blocked.error
   crowded.delete(account.id)
   let client
+  const from = Date.now()
   // Failing to reach the server, or to renew a token without it, marks the account offline.
   try {
     client = new ImapFlow({
@@ -54,7 +55,7 @@ async function connect(account: MailAccount, auth?: ImapFlowOptions['auth'], opt
     client.on('error', (error) => log.warn('imap: connection failed', { ...about(account), error }))
     await client.connect()
   } catch (error) {
-    if (reach.unreachable(error)) reach.wentDown(account.id)
+    reach.missed(account.id, error, from)
     if (/too many simultaneous connections/i.test(String((error as { responseText?: string }).responseText ?? ''))) crowded.set(account.id, { until: Date.now() + CROWDED_FOR, error })
     throw error
   }

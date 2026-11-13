@@ -8,12 +8,13 @@ import { unwatch, unwatchAll } from './watch.ts'
 
 /** Checks whether the account's server answers, over the shared connection (reconnecting if needed). */
 export async function reconnect(account: MailAccount) {
+  const from = Date.now()
   try {
     // NOOP succeeds regardless; STATUS returns false when the server can't be reached.
     const client = await imap(account)
     answered(client, await client.status('INBOX', { messages: true }))
   } catch (error) {
-    if (reach.unreachable(error)) reach.wentDown(account.id)
+    reach.missed(account.id, error, from)
     throw error
   }
   reach.cameBack(account.id)
