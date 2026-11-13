@@ -85,6 +85,20 @@ describe('the copy of mail', () => {
     expect(cachePages.pageAfter('a', 'INBOX', oldest.messages[1], 2, undefined, true)).toMatchObject({ messages: [{ uid: 3 }, { uid: 4 }], left: 0 })
   })
 
+  it('counts the conversations after a page that it has not begun', () => {
+    cache.put('a', 'INBOX', [
+      record({ uid: 1, date: '2026-10-01T10:00:00.000Z' }),
+      record({ uid: 2, date: '2026-10-02T10:00:00.000Z' }),
+      record({ uid: 3, date: '2026-10-03T10:00:00.000Z', parents: ['<m1@example.com>'] }),
+      record({ uid: 4, date: '2026-10-04T10:00:00.000Z', threadId: 'T' }),
+      record({ uid: 5, date: '2026-10-05T10:00:00.000Z', threadId: 'T' }),
+      record({ uid: 6, date: '2026-10-06T10:00:00.000Z', parents: ['<m1@example.com>', '<m3@example.com>'] }),
+    ])
+    const first = cachePages.pageAfter('a', 'INBOX', null, 1)
+    expect(first.left).toBe(2)
+    expect(cachePages.pageAfter('a', 'INBOX', first.messages[0], 2).left).toBe(1)
+  })
+
   it('brings a message up to date and keeps its plain text', () => {
     cache.put('a', 'INBOX', [record({ uid: 1, body: 'the quarterly numbers' })])
     cache.put('a', 'INBOX', [record({ uid: 1, subject: 'Changed', seen: false })])

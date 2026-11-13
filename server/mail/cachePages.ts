@@ -23,6 +23,8 @@ export type Condition = { sql: string; params: (string | number)[] }
 
 // Maximum search results per account.
 const FOUND = 200
+// What the window's list groups a message under (`threadsOf`), so counts of what is left match its conversations.
+const CONVERSATION = "coalesce(thread_id, json_extract(parents, '$[0]'), message_id, uid)"
 
 /**
  * Messages from, to or cc `address`, newest first, skipping the folders in `skip`; a message in several folders (Gmail)
@@ -86,7 +88,13 @@ export function pageAfter(accountId: string, path: string, after: { date: string
       .all(accountId, path, ...params, ...from.params, ...when.params, limit) as MessageRow[])
   const messages = withWoke(accountId, rows.map(summary))
   const rest = rows.length === limit ? beyond(messages.at(-1)) : null
-  const left = rest ? counted(db.prepare(`SELECT count(*) AS n FROM messages WHERE account = ? AND folder = ? AND (${sql}) AND ${rest.sql}`).get(accountId, path, ...params, ...rest.params)) : 0
+  if (!rest) return { messages, left: 0 }
+  const listed = `account = ? AND folder = ? AND (${sql})`
+  const left = counted(
+    db
+      .prepare(`SELECT count(DISTINCT ${CONVERSATION}) AS n FROM messages WHERE ${listed} AND ${rest.sql} AND ${CONVERSATION} NOT IN (SELECT ${CONVERSATION} FROM messages WHERE ${listed} AND NOT ${rest.sql})`)
+      .get(accountId, path, ...params, ...rest.params, accountId, path, ...params, ...rest.params),
+  )
   return { messages, left }
 }
 
