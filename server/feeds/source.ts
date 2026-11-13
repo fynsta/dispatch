@@ -4,7 +4,6 @@ import { addSource, type MessageOptions, type Source } from '../mail/sources.ts'
 import type { Message } from '../api/mail.js'
 import * as store from './store.ts'
 import * as reading from './reading.ts'
-import * as fetching from './fetching.ts'
 
 export const feedsOn = () => sectionOn(settings(), 'feeds')
 
@@ -13,11 +12,7 @@ const feedSource: Source = {
   email: 'Feeds',
   kind: 'feeds',
   folders: async () => reading.folders(),
-  // Loading the first page of a feed folder fetches its feeds, like a mail folder syncing; see feeds.soon.
-  page: async (path, at, split, oldest) => {
-    if (at == null) fetching.soon(path).catch(() => {})
-    return reading.page(path, at, oldest)
-  },
+  page: async (path, at, split, oldest) => reading.page(path, at, oldest),
   search: async (path, q, deep, at, most) => ({ messages: reading.search(path, q, undefined, most), deeper: undefined }),
   message: async (path, uid, { whole }: MessageOptions = {}): Promise<Message> => reading.message(uid, { whole }),
   // Each feed item is its own conversation.

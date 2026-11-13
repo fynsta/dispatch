@@ -33,7 +33,9 @@ export type Routes = {
   // `v` is the icon version from the list, so a new icon is fetched.
   'GET /api/feeds/:id/icon': { query: { v: string }; answer: Elsewhere }
   'GET /api/feeds/items/:uid/icon': { answer: Elsewhere }
-  // Every feed, or just the one `id`; `new` is how many new items appeared.
-  'POST /api/feeds/refresh': { body: { id?: string }; answer: { new: number } }
+  // Fetches every feed the feeds folder `path` shows (Refresh, Fetch now); `new` is how many new items appeared.
+  'POST /api/feeds/refresh': { body: { path: string }; answer: { new: number } }
+  // A feeds folder was opened: fetches its feeds not fetched a moment ago, in the background.
+  'POST /api/feeds/open': { body: { path: string }; answer: {} }
 }
 export type App = AppOf<Routes>

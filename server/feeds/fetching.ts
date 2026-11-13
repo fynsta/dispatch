@@ -169,13 +169,17 @@ export function stop() {
   notify = () => {}
 }
 
+/** The feeds the feeds folder `path` shows: every feed, the feed itself, or those in the folder. */
+export const feedsIn = (path: string) =>
+  (data().prepare('SELECT id, checked, folder, due, gone FROM feeds').all() as Pick<FeedRow, 'id' | 'checked' | 'folder' | 'due' | 'gone'>[]).filter((f) => ALL.includes(path) || f.id === path || (f.folder && FOLDER + f.folder === path))
+
 /**
  * Refreshes the feeds a folder shows when it is opened (one feed or several, four at a time), skipping feeds fetched
  * within RECENT or whose sites asked to be left alone. New and corrected items are reported through the `start` callback;
  * the folder shows the stored items meanwhile.
  */
 export async function soon(path: string, now = Date.now()) {
-  const toFetch = (data().prepare('SELECT id, checked, folder, due, gone FROM feeds').all() as Pick<FeedRow, 'id' | 'checked' | 'folder' | 'due' | 'gone'>[]).filter((f) => (ALL.includes(path) || f.id === path || (f.folder && FOLDER + f.folder === path)) && !(f.checked && Date.parse(f.checked) + RECENT > now) && !leftAlone(f, now))
+  const toFetch = feedsIn(path).filter((f) => !(f.checked && Date.parse(f.checked) + RECENT > now) && !leftAlone(f, now))
   const work = async () => {
     let fetched = NOTHING
     for (let next = toFetch.shift(); next; next = toFetch.shift()) fetched = both(fetched, await refresh(next.id))

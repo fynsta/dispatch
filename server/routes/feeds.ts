@@ -95,12 +95,16 @@ export function feedsRoutes(app: App, { broadcast }: Context) {
     res.json({ preview: await preview(String(req.query.url ?? '')) })
   })
 
-  // Fetches every feed now, or just one (Refresh).
   app.post('/api/feeds/refresh', async (req, res) => {
-    if (req.body.id != null && typeof req.body.id !== 'string') throw misfit()
-    const ids = req.body.id ? [req.body.id] : store.list().map((feed) => feed.id)
-    const { shown, edited } = await fetching.refreshEach(ids)
+    if (typeof req.body.path !== 'string') throw misfit()
+    const { shown, edited } = await fetching.refreshEach(fetching.feedsIn(req.body.path).map((feed) => feed.id))
     if (shown || edited) tellItems()
     res.json({ new: shown })
+  })
+
+  app.post('/api/feeds/open', (req, res) => {
+    if (typeof req.body.path !== 'string') throw misfit()
+    fetching.soon(req.body.path).catch(() => {})
+    res.json({})
   })
 }

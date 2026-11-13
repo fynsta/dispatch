@@ -452,7 +452,7 @@ function Main() {
 
   /** Refresh: in feeds, fetches the feeds first (the server otherwise does so every half hour), then reloads the list. */
   async function refresh() {
-    if (inFeeds) await call('POST /api/feeds/refresh', view.folder && !roleOf(FEEDS, view.folder) ? { id: view.folder } : {}).catch((e) => notify(e.message))
+    if (inFeeds) await call('POST /api/feeds/refresh', { path: view.folder || 'INBOX' }).catch((e) => notify(e.message))
     // While reading, merge so the open conversation stays; in Unread, read conversations remain for J and K.
     load(reading ? 'merge' : 'replace')
     refreshUnread()

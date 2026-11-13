@@ -242,7 +242,8 @@ describe('who may ask', () => {
       ['mute', {}],
       ['restore', {}],
       ['bounce/invitation', {}],
-      ['feeds/refresh', { id: { a: 1 } }],
+      ['feeds/refresh', { path: { a: 1 } }],
+      ['feeds/open', {}],
       ['calendars/refresh', { id: { a: 1 } }],
     ]
     for (const [path, sent] of wrong) {

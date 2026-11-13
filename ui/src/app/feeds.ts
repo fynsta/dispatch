@@ -260,10 +260,8 @@ export function feedActions({
 
   async function refreshFeed(feed: Folder) {
     try {
-      await call('POST /api/feeds/refresh', { id: feed.path })
+      await call('POST /api/feeds/refresh', { path: feed.path })
       await refreshFolders()
-      refreshUnread()
-      if (inFeeds) load()
     } catch (e) {
       notify((e as Error).message)
     }

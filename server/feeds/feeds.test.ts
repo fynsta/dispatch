@@ -306,6 +306,9 @@ describe('following feeds', () => {
     asked = []
     await feedsFetching.soon('folder:Tech')
     expect(asked.map((x) => x.path).sort()).toEqual(['/a.xml', '/b.xml'])
+    expect(feedsFetching.feedsIn('folder:Art').map((f) => f.id)).toEqual([c.id])
+    expect(feedsFetching.feedsIn(a.id).map((f) => f.id)).toEqual([a.id])
+    expect(feedsFetching.feedsIn('INBOX')).toHaveLength(3)
 
     feedsFolders.moveToFolder(c.id, '')
     expect(reading.folders().filter((f) => f.role === 'folder').map((f) => f.name)).toEqual(['Art', 'Tech'])

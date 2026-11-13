@@ -249,6 +249,11 @@ export function useMailList(view: View, search: string, shown: boolean) {
     if (!loading) load('more')
   }, [load, loading])
 
+  // Only opening a feeds folder fetches its feeds, not each reload of its list.
+  useEffect(() => {
+    if (view.account === FEEDS) call('POST /api/feeds/open', { path: view.folder || 'INBOX' }).catch(() => {})
+  }, [view.account, view.folder])
+
   // Which accounts exist; a changed label or color leaves this string, and the list, unchanged.
   const accountIds = accounts?.map((a) => a.id).join(' ') ?? null
   useEffect(() => {

@@ -22,6 +22,7 @@ const writes = () =>
 
 // What changes nothing that another window shows, or tells it elsewhere.
 const QUIET = {
+  'POST /api/feeds/open': 'fetches in the background, whose round tells `mail` when the feeds brought anything',
   'POST /api/links/access': 'asks who may open a linked document',
   'POST /api/cloud/upload': 'uploads a file for the draft that asks',
   'POST /api/templates': 'templates are read when a composer opens',

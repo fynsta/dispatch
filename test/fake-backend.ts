@@ -528,6 +528,7 @@ export class FakeServer {
       this.mail = this.mail.filter((m) => !(m.accountId === FEEDS && m.folder === id))
     },
     'POST feeds/refresh': () => ({ new: 0 }),
+    'POST feeds/open': () => ({}),
     'POST feeds/read': ({ body }) => {
       const marked = this.mail.filter((m) => m.accountId === FEEDS && !m.seen && this.inFeedView(body.path, m))
       this.mail = this.mail.map((m) => (marked.includes(m) ? { ...m, seen: true } : m))
