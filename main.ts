@@ -1,4 +1,4 @@
-import { app, BrowserWindow, dialog, nativeImage, nativeTheme, safeStorage, session, shell, systemPreferences, type MediaAccessPermissionRequest, type OpenDialogOptions } from 'electron'
+import { app, BrowserWindow, dialog, nativeImage, nativeTheme, safeStorage, screen, session, shell, systemPreferences, type MediaAccessPermissionRequest, type OpenDialogOptions } from 'electron'
 import { randomUUID } from 'node:crypto'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { homedir, tmpdir } from 'node:os'
@@ -159,17 +159,16 @@ const appWindow = appWindows({ mac, icon: icon('Dispatch.png'), origin: () => or
 
 /**
  * Opens a main window, known to the server by `id`. Next to another one it opens slightly lower and to the right of
- * the front window, at the same size. With `link` (a dispatch: link) it navigates there after loading and shows only
+ * the front window, at the same size; otherwise it fills the screen under the pointer. With `link` (a dispatch: link) it navigates there after loading and shows only
  * that, without the sidebar, sized to fit: narrower for a conversation, wider for the calendar, Tasks and People.
  * `told` means the server already has the link for it.
  */
 function openWindow({ id = randomUUID(), link, told = false }: { id?: string; link?: string; told?: boolean } = {}) {
   const previous = foremost && mainWindows().includes(foremost) ? foremost : mainWindows().at(-1)
-  const [width, height] = link ? (/^dispatch:\/*message/i.test(link) ? [860, 780] : [1060, 780]) : previous ? previous.getSize() : [1200, 800]
+  const [width, height] = link ? (/^dispatch:\/*message/i.test(link) ? [860, 780] : [1060, 780]) : previous ? previous.getSize() : []
   const window = appWindow(
     {
-      width,
-      height,
+      ...(width ? { width, height } : screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea),
       minWidth: link ? 480 : 720,
       minHeight: link ? 360 : 480,
       ...(mac && { titleBarStyle: 'hiddenInset' }),
