@@ -73,6 +73,16 @@ describe('fetchInto', () => {
     expect(await fetchInto(() => db, KIND, 'x', { changes: missing, held: () => false, apply: () => true, gone: async () => false })).toBe(false)
     expect(row('x')).toMatchObject({ failures: 1, error: 'Not Found' })
   })
+
+  it('leaves a row unmarked when the Mac slept while it was fetched', async () => {
+    vi.useFakeTimers()
+    const slept = async () => {
+      vi.setSystemTime(Date.now() + 15 * 60_000)
+      throw new Error('example.com took too long to answer.')
+    }
+    expect(await fetchInto(() => db, KIND, 'x', { changes: slept, apply: () => true })).toBe(false)
+    expect(row('x')).toMatchObject({ failures: 0, error: null, checked: null })
+  })
 })
 
 describe('listEach', () => {

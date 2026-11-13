@@ -101,6 +101,9 @@ const workingAgain = (kind: Kind, id: string) => log.recovered(`${kind.area} ${i
  */
 export type LeaveAlone = { gone: string; longest: number }
 
+// Longer than any fetch takes awake.
+const SLEPT = 5 * 60_000
+
 /**
  * Fetches what changed in a row and takes it in: `changes()` asks its source, and `apply(changes)` takes them into the copy,
  * returning whether anything changed, unless `held()` says what waits for the server has the copy meanwhile. A row its
@@ -109,6 +112,7 @@ export type LeaveAlone = { gone: string; longest: number }
  * anything changed.
  */
 export async function fetchInto<C>(db: () => DatabaseSync, kind: Kind, id: string, { changes, held = () => false, apply, gone, leaveAlone }: { changes: () => Promise<C>; held?: () => boolean; apply: (changes: C) => boolean; gone?: () => Promise<boolean>; leaveAlone?: LeaveAlone }) {
+  const from = Date.now()
   try {
     const found = await changes()
     if (held()) return false
@@ -117,6 +121,8 @@ export async function fetchInto<C>(db: () => DatabaseSync, kind: Kind, id: strin
     return changed
   } catch (caught) {
     const error = caught as Error & { status?: number; wait?: number }
+    // A sleeping Mac wakes for seconds at a time, and a request it began then times out at the next wake: no fault of the site's.
+    if (Date.now() - from > SLEPT) return false
     if ((error.status === 404 || error.status === 410) && gone && (await gone())) return true
     const left = leaveAlone && error.status === 410
     const due = error.wait && leaveAlone ? new Date(Date.now() + Math.min(error.wait, leaveAlone.longest)).toISOString() : null
