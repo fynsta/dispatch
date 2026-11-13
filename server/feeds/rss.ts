@@ -581,7 +581,7 @@ function linked(html: string) {
       return part
     }
     if (within || part.startsWith('<')) return part
-    return part.replace(/https?:\/\/[^\s<>"]*[^\s<>".,;:!?)\]']/g, (address) => `<a href="${address}">${address}</a>`)
+    return part.replace(/https?:\/\/(?:&(?!(?:lt|gt|quot);)|[^\s<>"“”&])*[^\s<>"“”&.,;:!?)\]'’]/g,(address) => `<a href="${address}">${address}</a>`)
   })
 }
 

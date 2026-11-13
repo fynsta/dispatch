@@ -202,6 +202,12 @@ ${ending}]]></content></entry></feed>`
     )
   })
 
+  it('ends a text address at an escaped > or a closing quote, as Borretti’s feed shows an SVG’s doctype', () => {
+    const doctype = '<p>&lt;!DOCTYPE svg PUBLIC “-//W3C//DTD SVG 1.1//EN” “http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd”&gt;</p>'
+    const [item] = readFeed(atom(`<entry><id>1</id><title>A</title><link href="https://borretti.example/a"/><content type="html"><![CDATA[${doctype}]]></content></entry>`), 'https://borretti.example/feed').items
+    expect(item.html).toBe('<p>&lt;!DOCTYPE svg PUBLIC “-//W3C//DTD SVG 1.1//EN” “<a href="http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd</a>”&gt;</p>')
+  })
+
   it('keeps picture sources when a media query contains >, as Unsung’s AVIF images do', () => {
     const picture = `<picture><source media="(resolution >= 2x) and (width >= 700px)" srcset="https://unsung.example/images/large.avif" type="image/avif"><source media='(width > 500px)' srcset="images/a.avif"><img src="images/a.avif" alt=""></picture>`
     const [item] = readFeed(atom(`<entry><id>1</id><title>A</title><link href="https://unsung.example/post"/><content type="html"><![CDATA[${picture}<p>See https://ex.org/page.</p>]]></content></entry>`), 'https://unsung.example/feed').items
