@@ -82,7 +82,8 @@ Server and UI have a folder per area, under `server/` and `ui/src/`:
 - `bookings/` (server): what mail books, which mail shows and calendar names events by. `inMail.ts` is what a message
   books, which the reader asks, and the kinds there are (`BOOKED`). `flights.ts`, `itineraries.ts`
   and `passes.ts` (Wallet boarding passes) read the flights, checked against the airports and airlines in `data/`
-  (`scripts/update-flight-data.mjs`); `hotels.ts` hotel stays, `trains.ts` trains, `reservations.ts` tables, tickets and
+  (`scripts/update-flight-data.mjs`); `hotels.ts` hotel stays, `trains.ts` trains and `buses.ts` buses, sharing a journey's
+  markup and checks in `journeys.ts`, `reservations.ts` tables, tickets and
   appointments, with what reading them shares in `bookings.ts`, as whether a mail calls off what it books, and in
   `text.ts`, a mail's lines and the days and times a line names. `inCalendar.ts` finds the events Gmail made for them
   in the calendars, by what their titles name. `text/markup.ts`
@@ -224,8 +225,8 @@ Every module has its test beside it (`x.test.ts`, `X.test.tsx`; `x.servers.test.
 The whole window's tests are `ui/src/App*.test.tsx`, the server's `server/index*.test.ts`, the Electron app's
 `main.test.ts`. `test/` holds what they share and the stand-ins (`fake-*`, `backend.ts`, `servers.sh` for Docker), and
 `flights/` and `hotels/`, real travel mail made anonymous, with the flights or stays each must read
-(`server/bookings/flights.mails.test.ts`, `hotels.mails.test.ts`), `trains/`, `restaurants/`, `tickets/` and
-`appointments/`, mail laid out as their senders lay it out, with what each must read (`trains.mails.test.ts`,
+(`server/bookings/flights.mails.test.ts`, `hotels.mails.test.ts`), `trains/`, `buses/`, `restaurants/`, `tickets/` and
+`appointments/`, mail laid out as their senders lay it out, with what each must read (`trains.mails.test.ts`, `buses.mails.test.ts`,
 `reservations.mails.test.ts`), and `codes/`, real mail with the one-time code it brings
 or none (`server/mail/codes.mails.test.ts`). `scripts/mail-fixtures.mjs` makes such fixtures from a copy of the cache.
 

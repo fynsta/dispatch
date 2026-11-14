@@ -25,9 +25,12 @@ describe('which message booked which event', () => {
 
   it('gives each event the kind of booking it is: its mail’s, else what its title says as Gmail titles them', () => {
     keepLinks('a1', '<tix@example.com>', 'tickets', [{ event: eventOf('final@google.com') }])
+    keepLinks('a1', '<flix@example.com>', 'buses', [{ event: eventOf('flix@google.com') }])
     const o = (uid, summary, allDay = false, kind?) => ({ uid, summary, allDay, ...(kind && { kind }) }) as any
     const kinds = withBookings([
       o('final@google.com', 'Cup final'),
+      o('flix@google.com', 'Ride home'),
+      o('bus', 'Bus to Hamburg ZOB'),
       o('a', 'Flight to Doha (QR 124)'),
       o('b', 'Stay at Pinecrest Inn', true),
       o('c', 'Stay at Pinecrest Inn'),
@@ -37,7 +40,7 @@ describe('which message booked which event', () => {
       o('g', 'Lunch with Lena'),
       o('h', 'Flight to Doha (QR 124)', true, 'birthday'),
     ]).map((x) => x.kind ?? null)
-    expect(kinds).toEqual(['tickets', 'flights', 'hotels', null, 'trains', 'restaurants', 'appointments', null, 'birthday'])
+    expect(kinds).toEqual(['tickets', 'buses', 'buses', 'flights', 'hotels', null, 'trains', 'restaurants', 'appointments', null, 'birthday'])
   })
 
   it('gives a stay its mail’s times to check in and out, and its hotel, where the mail gives a time', () => {

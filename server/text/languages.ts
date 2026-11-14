@@ -37,6 +37,7 @@ const EVIDENCE = [
   'stay',
   'flightTo',
   'trainTo',
+  'busTo',
   'reservationAt',
   'appointmentWith',
   'original',

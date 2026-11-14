@@ -51,11 +51,11 @@ export function stayEvents(from: number, to: number, stays: Parameters<typeof ma
 }
 
 // Vocabulary feature that holds the title patterns Gmail uses for each booking kind (see languages.ts).
-const TITLES: Record<string, string> = { trains: 'trainTo', restaurants: 'reservationAt', appointments: 'appointmentWith' }
+const TITLES: Record<string, string> = { trains: 'trainTo', buses: 'busTo', restaurants: 'reservationAt', appointments: 'appointmentWith' }
 
 /**
- * Events for bookings of `kind` ('trains', 'restaurants', 'tickets', 'appointments') from `from` to `to` (ms), each with
- * the name its title carries (see trainOf, tableOf, appointmentOf). For tickets, events titled with the name of one of
+ * Events for bookings of `kind` ('trains', 'buses', 'restaurants', 'tickets', 'appointments') from `from` to `to` (ms),
+ * each with the name its title carries (see trainOf, busOf, tableOf, appointmentOf). For tickets, events titled with the name of one of
  * `booked` (Gmail uses the game's or concert's own name).
  */
 export function bookedEvents(kind: string, from: number, to: number, booked: object[] = []) {
@@ -70,6 +70,8 @@ export function bookedEvents(kind: string, from: number, to: number, booked: obj
 export const stayOf = (summary: Title) => titledName('stay', summary)
 /** The destination in a Gmail train title: "München Hbf" from "Train to München Hbf"; null if it doesn't match. */
 export const trainOf = (summary: Title) => titledName(TITLES.trains, summary)
+/** The destination in a Gmail bus title: "Hamburg ZOB" from "Bus to Hamburg ZOB"; null if it doesn't match. */
+export const busOf = (summary: Title) => titledName(TITLES.buses, summary)
 /** The restaurant in a Gmail table title: "Bellavista" from "Reservation at Bellavista"; null if it doesn't match. */
 export const tableOf = (summary: Title) => titledName(TITLES.restaurants, summary)
 /** The other party in a Gmail appointment title: "Swapfiets" from "Appointment with Swapfiets"; null if it doesn't match. */

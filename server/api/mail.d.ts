@@ -127,14 +127,14 @@ export type Hotel = {
 /** The calendar event for something a message books, as Gmail adds bookings. */
 export type BookedEvent = { id: string; start: string; end: string; summary: string }
 /**
- * A train journey a message books, one leg per change of train. Times are the clocks at the stations, as operators give
+ * A train or bus journey a message books, one leg per change. Times are the clocks at the stops, as operators give
  * them: '2026-11-13T10:13'.
  */
-export type Train = {
-  /** The train as its operator names it ("ICE 599") and the operator, when the mail gives them. */
-  train?: string
+export type Journey = {
+  /** The line as its operator names it ("ICE 599", "N42") and the operator, when the mail gives them. */
+  line?: string
   operator?: string
-  /** The stations by name as in the mail ("Frankfurt(Main)Hbf"), each with its platform when given. */
+  /** The stations or stops by name as in the mail ("Frankfurt(Main)Hbf"), each with its platform when given. */
   from: { name: string; platform?: string }
   to: { name: string; platform?: string }
   departs: string
@@ -188,7 +188,7 @@ export type Appointment = {
   event?: BookedEvent
 }
 /** What a message books, by kind: each as `Message` has them, [] for none. */
-export type Booked = { [K in 'flights' | 'hotels' | 'trains' | 'restaurants' | 'tickets' | 'appointments']: NonNullable<Message[K]> }
+export type Booked = { [K in 'flights' | 'hotels' | 'trains' | 'buses' | 'restaurants' | 'tickets' | 'appointments']: NonNullable<Message[K]> }
 export type Message = {
   subject: string
   from: Person
@@ -252,8 +252,9 @@ export type Message = {
   flights?: Flight[]
   /** The hotel stays it books (server/bookings/hotels.ts). */
   hotels?: Hotel[]
-  /** The trains it books (server/bookings/trains.ts), and tables, tickets and appointments (reservations.ts). */
-  trains?: Train[]
+  /** The trains and buses it books (server/bookings/trains.ts, buses.ts), and tables, tickets and appointments (reservations.ts). */
+  trains?: Journey[]
+  buses?: Journey[]
   restaurants?: Restaurant[]
   tickets?: Ticket[]
   appointments?: Appointment[]

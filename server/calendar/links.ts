@@ -1,4 +1,4 @@
-import { appointmentOf, flightOf, stayOf, tableOf, trainOf } from '../bookings/inCalendar.ts'
+import { appointmentOf, busOf, flightOf, stayOf, tableOf, trainOf } from '../bookings/inCalendar.ts'
 import { data, fromId, idOf, UNFOLDED, type BookedRow, type OccurrenceKey } from './copy.ts'
 import type { EventKind, Occurrence } from '../api/calendar.js'
 
@@ -32,7 +32,7 @@ export function linkOf(uid: string) {
 
 /** The kind of booking an event's title says it is, as Gmail titles them (a hotel stay only when all-day). */
 const titled = (o: { summary: string; allDay: boolean }): EventKind | null =>
-  flightOf(o.summary) ? 'flights' : o.allDay && stayOf(o.summary) ? 'hotels' : trainOf(o.summary) ? 'trains' : tableOf(o.summary) ? 'restaurants' : appointmentOf(o.summary) ? 'appointments' : null
+  flightOf(o.summary) ? 'flights' : o.allDay && stayOf(o.summary) ? 'hotels' : busOf(o.summary) ? 'buses' : trainOf(o.summary) ? 'trains' : tableOf(o.summary) ? 'restaurants' : appointmentOf(o.summary) ? 'appointments' : null
 
 /**
  * The IDs of events ending after `since` whose booking isn't kept yet, that link to the mail they were made from

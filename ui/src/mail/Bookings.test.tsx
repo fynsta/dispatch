@@ -3,12 +3,12 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { account, FakeServer, mail } from '../../../test/fake-backend'
 import { setLanguage } from '../i18n'
 import { BookingsCard } from './Bookings'
-import type { Appointment, Message, Restaurant, Ticket, Train } from '../../../server/api/mail.js'
+import type { Appointment, Journey, Message, Restaurant, Ticket } from '../../../server/api/mail.js'
 
 afterEach(() => (setLanguage('en'), vi.unstubAllGlobals()))
 
-const out: Train = { train: 'ICE 571', from: { name: 'Frankfurt(Main)Hbf', platform: '9' }, to: { name: 'Mannheim Hbf', platform: '3' }, departs: '2026-11-20T10:58', arrives: '2026-11-20T11:36', coach: '21', seat: '72', reference: '842163957201' }
-const on: Train = { train: 'IC 2013', from: { name: 'Mannheim Hbf', platform: '4' }, to: { name: 'Stuttgart Hbf' }, departs: '2026-11-20T11:46', arrives: '2026-11-20T12:44' }
+const out: Journey = { line: 'ICE 571', from: { name: 'Frankfurt(Main)Hbf', platform: '9' }, to: { name: 'Mannheim Hbf', platform: '3' }, departs: '2026-11-20T10:58', arrives: '2026-11-20T11:36', coach: '21', seat: '72', reference: '842163957201' }
+const on: Journey = { line: 'IC 2013', from: { name: 'Mannheim Hbf', platform: '4' }, to: { name: 'Stuttgart Hbf' }, departs: '2026-11-20T11:46', arrives: '2026-11-20T12:44' }
 const chiaia: Restaurant = { name: 'Bellavista', start: '2026-11-14T19:30', party: 4, address: 'Lindenstraße 16, 60322 Frankfurt am Main', phone: '+49 69 5550142', reference: 'TF9953204' }
 const game: Ticket = { name: 'Seattle Hawks vs. Denver Peaks', start: '2026-11-15T13:25', venue: 'Meridian Stadium', section: '112', row: '10', seats: '5, 6', reference: '41-59324/LB7' }
 const bike: Appointment = { name: 'Swapfiets', start: '2026-11-12T17:30', address: 'Jan Evertsenstraat 112, 1056 EK Amsterdam' }
@@ -35,6 +35,16 @@ describe('the trains, tables, tickets and appointments a message books', () => {
     expect(shown).toHaveBeenCalledWith('2026-11-20T09:58:00.000Z', 'ev1')
     // The second, which Gmail hasn't put in the calendar, is added as it would title it.
     expect(screen.getAllByRole('button', { name: 'Add to calendar' })).toHaveLength(1)
+  })
+
+  it('shows each bus as a bus, and adds it titled as Gmail titles one', () => {
+    const add = vi.fn()
+    const ride: Journey = { line: 'N42', operator: 'Flix', from: { name: 'Berlin Südkreuz' }, to: { name: 'Hamburg ZOB' }, departs: '2026-12-04T07:30', arrives: '2026-12-04T11:05' }
+    render(card({ buses: [ride, { ...ride, from: ride.to, to: ride.from, departs: '2026-12-06T18:15', arrives: '2026-12-06T21:50' }] }, { onAddEvents: add }))
+    expect(screen.getByRole('region')).toHaveAccessibleName('2 buses')
+    expect(screen.getByLabelText('Bus to Hamburg ZOB').querySelector('.booked-icon')).toHaveAccessibleName('Bus')
+    fireEvent.click(screen.getAllByRole('button', { name: 'Add to calendar' })[0])
+    expect(add).toHaveBeenCalledWith([expect.objectContaining({ summary: 'Bus to Hamburg ZOB' })])
   })
 
   it('adds a table the calendar hasn’t, for two hours by this Mac’s clock, titled as Gmail titles one', () => {

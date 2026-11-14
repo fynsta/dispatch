@@ -23,7 +23,7 @@ describe('startsAt', () => {
 describe('mail that books nothing yet', () => {
   it('is a waitlist’s, as Trip.com’s for a train it is still trying to get tickets for', () => {
     const train = mail('trains/tripcom-cancelled')
-    expect(trainsIn({ ...train, subject: 'Trip.com: Booking Confirmation: Hangzhoudong(Hangzhou West) → Hong Kong West Kowloon' })).toMatchObject([{ train: 'G232' }])
+    expect(trainsIn({ ...train, subject: 'Trip.com: Booking Confirmation: Nanjingnan(Nanjing South) → Hangzhoudong(Hangzhou East)' })).toMatchObject([{ line: 'G478' }])
     for (const subject of ['Your ticket has been added to the waitlist', 'Trip.com: On ticket waitlist', 'Du stehst auf der Warteliste']) expect(trainsIn({ ...train, subject })).toEqual([])
   })
 })

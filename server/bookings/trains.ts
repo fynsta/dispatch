@@ -1,8 +1,9 @@
-import { A_REFERENCE, bookingsIn, linked, plain, sameName, short, startsAt, valueAfter, withCancelled, type BookingEvent, type EventsFor, type Mail } from './bookings.ts'
+import { A_REFERENCE, bookingsIn, linked, sameName, valueAfter, withCancelled, type EventsFor, type Mail } from './bookings.ts'
+import { clean, matchesJourney, reservation, type Found } from './journeys.ts'
 import { datesIn, nextDay, timesOn } from '../text/dates.ts'
-import { first, wall, type Item } from '../text/markup.ts'
+import { wall } from '../text/markup.ts'
 import { patternsFor, wordsFor } from '../text/languages.ts'
-import type { Train } from '../api/mail.js'
+import type { Journey } from '../api/mail.js'
 
 /*
  * Reads the train journeys a message books, for display in a card like Gmail's. They come from the schema.org markup
@@ -25,21 +26,18 @@ const TIME = '(?:[01]?\\d|2[0-3]):[0-5]\\d(?![\\d.:])(?:\\s?[ap]\\.?m\\.?)?'
 const BARE_PLATFORM = /^\d{1,2}[a-z]?$/i
 // How many lines above a stop its station and date may sit, since a table gives each its own cell.
 const ABOVE = 3
-// Maximum journey length in hours; a misread date could otherwise make a week-long one.
-const LONGEST_HOURS = 30
+const TRAIN_TRIP = { number: 'trainNumber', name: 'trainName', company: 'trainCompany', departure: 'departureStation', arrival: 'arrivalStation' }
 
-/** A journey as read from markup, before validation. */
-export type Found = { train?: any; operator?: any; from?: { name?: any; platform?: any }; to?: { name?: any; platform?: any }; departs?: any; arrives?: any; coach?: any; seat?: any; reference?: any }
 /** A journey as read from text. */
-export type Leg = { train: string | null; from: { name: string; platform?: string }; to: { name: string; platform?: string }; departs: string; arrives?: string; coach?: string; seat?: string; reference: string }
+export type Leg = { line: string | null; from: { name: string; platform?: string }; to: { name: string; platform?: string }; departs: string; arrives?: string; coach?: string; seat?: string; reference: string }
 /** A date found in a line: where it starts in the line and how long its text is. */
 export type DayOn = { iso: string; index: number; length: number }
 
 /** The journeys the mail books (`booked`) and cancels (`cancelled`), from its html, text and subject (see bookingsIn). */
 const journeysIn = (mail: Mail) =>
-  bookingsIn<Found, Train>(mail, {
+  bookingsIn<Found, Journey>(mail, {
     type: 'TrainReservation',
-    marked: reservation,
+    marked: (item) => reservation(item, TRAIN_TRIP),
     fromText: (lines, languages, sent) => fromText(lines, sent, languages),
     clean,
     // Fields the markup lacks may come from the text's leg with the same departure time and station.
@@ -50,82 +48,23 @@ const journeysIn = (mail: Mail) =>
   })
 
 /** The journeys the mail books; [] when none. */
-export const trainsOf = (mail: Mail): Train[] => journeysIn(mail).booked
+export const trainsOf = (mail: Mail): Journey[] => journeysIn(mail).booked
 
 /** The journeys the mail cancels; [] when none. */
-export const cancelledTrainsIn = (mail: Mail): Train[] => journeysIn(mail).cancelled
+export const cancelledTrainsIn = (mail: Mail): Journey[] => journeysIn(mail).cancelled
 
 /**
  * The journeys a message books and cancels (`cancelled`), each with its calendar event (`event`) when one exists, since
  * Gmail adds them there titled "Train to München Hbf". `eventsFor(from, to)` returns the trains' events starting between
  * `from` and `to`, each with the station named in its title (see inCalendar.bookedEvents).
  */
-export function trainsIn({ html, text, subject, date }: Mail, eventsFor: EventsFor<Train> = () => []) {
-  return linked(withCancelled(journeysIn({ html, text, subject, date })), date, eventsFor, matchesTrain)
+export function trainsIn({ html, text, subject, date }: Mail, eventsFor: EventsFor<Journey> = () => []) {
+  return linked(withCancelled(journeysIn({ html, text, subject, date })), date, eventsFor, matchesJourney)
 }
-
-/** Whether an event whose title names the station `name` belongs to this journey: it goes there and starts when the train leaves. */
-const matchesTrain = (train: Train, name: string, event: BookingEvent) => sameName(train.to.name, name) && startsAt(train.departs, event)
 
 function fill(marked: Found, read: Found): Found {
   const merged = (primary: object | undefined, fallback: object | undefined) => ({ ...fallback, ...Object.fromEntries(Object.entries(primary ?? {}).filter(([, v]) => v)) })
   return { ...merged(marked, read), from: merged(marked.from, read.from), to: merged(marked.to, read.to) }
-}
-
-/** Validates and normalizes a found journey; null when the stations or departure time are unclear. */
-function clean(leg: Found, needsTrain: boolean): Train | null {
-  const from = station(leg.from)
-  const to = station(leg.to)
-  const departs = leg.departs && wall(leg.departs)
-  const train = short(leg.train, 40)
-  if (!from || !to || plain(from.name) === plain(to.name) || !departs || departs.length < 16) return null
-  if (needsTrain && !train) return null
-  const arrives = leg.arrives && wall(leg.arrives)
-  const hours = arrives && arrives.length > 10 && (Date.parse(`${arrives}Z`) - Date.parse(`${departs}Z`)) / 3_600_000
-  const operator = short(leg.operator, 60)
-  const coach = short(leg.coach, 8)
-  const seat = short(leg.seat, 12)
-  const reference = short(leg.reference)
-  return {
-    ...(train && { train }),
-    ...(operator && { operator }),
-    from,
-    to,
-    departs,
-    ...(hours > 0 && hours <= LONGEST_HOURS && { arrives }),
-    ...(coach && { coach }),
-    ...(seat && { seat }),
-    ...(reference && A_REFERENCE.test(reference) && { reference }),
-  }
-}
-
-function station(value: Found['from'] = {}) {
-  const name = short(value.name, 60)
-  const platform = short(value.platform, 8)
-  return name && /\p{L}{2}/u.test(name) ? { name, ...(platform && { platform }) } : null
-}
-
-// --- Markup
-
-/** A TrainReservation as a journey. Google's trainNumber may already include the train kind ("ICE 599"), or trainName may hold it. */
-function reservation(item: Item): Found {
-  const trip = first(item.reservationFor) ?? {}
-  const seat = first(first(item.reservedTicket)?.ticketedSeat) ?? {}
-  const number = String(first(trip.trainNumber) ?? '').trim()
-  const name = String(first(trip.trainName) ?? '').trim()
-  const company = first(trip.provider) ?? first(trip.trainCompany)
-  const nameOf = (place: any) => (place && typeof place === 'object' ? first(place.name) : place)
-  return {
-    train: /\p{L}/u.test(number) || !name ? number : `${name} ${number}`,
-    operator: company && typeof company === 'object' ? first(company.name) : company,
-    from: { name: nameOf(first(trip.departureStation)), platform: first(trip.departurePlatform) },
-    to: { name: nameOf(first(trip.arrivalStation)), platform: first(trip.arrivalPlatform) },
-    departs: first(trip.departureTime),
-    arrives: first(trip.arrivalTime),
-    coach: String(first(seat.seatSection) ?? '').match(/\d+[A-Z]?/i)?.[0],
-    seat: first(seat.seatNumber),
-    reference: first(item.reservationNumber) || first(item.reservationId),
-  }
 }
 
 // --- Text
@@ -156,7 +95,7 @@ function fromText(lines: readonly string[], sent: Date, languages: string[]): Le
     const arrivesOn = to.day ?? (to.time && to.time < from.time ? nextDay(day) : day)
     legs.push({
       end: to.i,
-      train,
+      line: train,
       from: { name: from.station, platform: from.platform },
       to: { name: to.station, platform: to.platform },
       departs: `${day}T${from.time}`,

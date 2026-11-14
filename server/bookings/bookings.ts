@@ -34,13 +34,13 @@ export const sentOf = (date: Mail['date']) => (date ? new Date(date) : new Date(
 
 /**
  * How one kind of booking is read from mail: the schema.org `type` of its markup, how an item of it reads (`marked`), what
- * the text gives (`fromText`), and how each found is validated (`clean`, told whether it came from the text alone).
+ * the text gives (`fromText`, none for a kind read from markup alone), and how each found is validated (`clean`, told whether it came from the text alone).
  * `fill` adds to a markup booking what the text says of it; without it, the text of mail with markup is not read.
  */
 export type Reader<F, B> = {
   type: string
   marked: (item: Item) => F
-  fromText: (lines: readonly string[], languages: string[], sent: Date, mail: Mail) => F | F[] | null
+  fromText?: (lines: readonly string[], languages: string[], sent: Date, mail: Mail) => F | F[] | null
   clean: (found: F, fromText: boolean) => B | null
   fill?: (marked: F, read: F[]) => F
 }
@@ -55,7 +55,7 @@ export function bookingsIn<F, B>(mail: Mail, reader: Reader<F, B>): { booked: B[
   const items = html && new RegExp(reader.type, 'i').test(html) ? itemsOf(html, reader.type) : []
   const lines = linesOf(html, text)
   const languages = languagesOf({ html, text: lines.join('\n'), subject })
-  const read = () => [reader.fromText(lines, languages, sentOf(mail.date), mail) ?? []].flat() as F[]
+  const read = () => [reader.fromText?.(lines, languages, sentOf(mail.date), mail) ?? []].flat() as F[]
   const checked = (found: F[], fromText: boolean) => found.map((f) => reader.clean(f, fromText)).filter((b) => b !== null)
   if (!items.length) {
     if (wordsFor('waitlisted', languages).test(String(subject ?? ''))) return { booked: [], cancelled: [] }

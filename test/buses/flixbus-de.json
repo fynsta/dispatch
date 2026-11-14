@@ -1,0 +1,8 @@
+{
+  "subject": "Buchungsbestätigung #6428190573",
+  "sent": "2027-02-24T10:21:38.000Z",
+  "buses": [
+    { "line": "N19", "operator": "Flix", "from": { "name": "München ZOB", "city": "Munich", "country": "DE", "timeZone": "Europe/Berlin" }, "to": { "name": "Stuttgart ZOB", "city": "Stuttgart", "country": "DE", "timeZone": "Europe/Berlin" }, "departs": "2027-03-12T07:30", "arrives": "2027-03-12T11:05", "reference": "6428190573" },
+    { "line": "N19", "operator": "Flix", "from": { "name": "Stuttgart ZOB", "city": "Stuttgart", "country": "DE", "timeZone": "Europe/Berlin" }, "to": { "name": "München ZOB", "city": "Munich", "country": "DE", "timeZone": "Europe/Berlin" }, "departs": "2027-03-14T18:15", "arrives": "2027-03-14T21:50", "reference": "6428190573" }
+  ]
+}

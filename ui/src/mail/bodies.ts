@@ -31,7 +31,7 @@ export type Bodies = {
 }
 
 // The booking kinds a message can contain, each of which may have a calendar event.
-const BOOKED = { flights: true, hotels: true, trains: true, restaurants: true, tickets: true, appointments: true } satisfies Record<keyof Booked, true>
+const BOOKED = { flights: true, hotels: true, trains: true, buses: true, restaurants: true, tickets: true, appointments: true } satisfies Record<keyof Booked, true>
 
 // A mail body never changes under its UID, so a cached one stays valid except for S/MIME handling; a feed item's changes
 // when its feed corrects it or switches to whole articles. Beyond this many characters in total, the least recently used are dropped.

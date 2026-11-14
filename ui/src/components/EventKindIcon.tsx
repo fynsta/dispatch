@@ -1,4 +1,4 @@
-import { BedDouble, Cake, CalendarCheck, Plane, Ticket, TrainFront, UtensilsCrossed, type LucideIcon } from 'lucide-react'
+import { BedDouble, BusFront, Cake, CalendarCheck, Plane, Ticket, TrainFront, UtensilsCrossed, type LucideIcon } from 'lucide-react'
 import { t } from '../i18n'
 import type { EventKind } from '../../../server/api/calendar.js'
 import { phrase } from '../../../server/text/i18n.ts'
@@ -9,6 +9,7 @@ const KINDS: Record<EventKind, { icon: LucideIcon; name: string }> = {
   flights: { icon: Plane, name: phrase('Flight') },
   hotels: { icon: BedDouble, name: phrase('Hotel') },
   trains: { icon: TrainFront, name: phrase('Train') },
+  buses: { icon: BusFront, name: phrase('Bus') },
   restaurants: { icon: UtensilsCrossed, name: phrase('Restaurant') },
   tickets: { icon: Ticket, name: phrase('Ticket') },
   appointments: { icon: CalendarCheck, name: phrase('Appointment') },

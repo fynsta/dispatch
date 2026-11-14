@@ -2,7 +2,8 @@ import type { ReactNode } from 'react'
 import { t, tx } from '../i18n'
 import { at, BookedCard, Between, dayIn, End, said, whenIn } from './Booked'
 import { length, useBooked } from './Flights'
-import type { Appointment, Booked, Message, Restaurant, Summary, Ticket, Train } from '../../../server/api/mail.js'
+import type { Appointment, Booked, Journey, Message, Restaurant, Summary, Ticket } from '../../../server/api/mail.js'
+import { phrase } from '../../../server/text/i18n.ts'
 import type { EventDraft } from '../../../server/api/calendar.js'
 
 type Props = { message: Message; summary: Summary; version: number; onShowEvent?: (start: string, id: string) => void; onAddEvents?: (drafts: Partial<EventDraft>[]) => void }
@@ -35,16 +36,16 @@ const timed = (summary: string, start: string, end: string | undefined, hours: n
 
 const platformOf = (p?: string) => (p ? t('Platform {platform}', { platform: p }) : '')
 
-/** The calendar event description for a train: train, stations, times, platforms, coach and seat, booking reference. */
-export const trainText = (train: Train) =>
+/** The calendar event description for a train or bus: line, stops, times, platforms, coach and seat, booking reference. */
+export const journeyText = (journey: Journey) =>
   said(
-    [[train.operator, train.train].filter(Boolean).join(' '), `${train.from.name} → ${train.to.name}`],
+    [[journey.operator, journey.line].filter(Boolean).join(' '), `${journey.from.name} → ${journey.to.name}`],
     [
-      [`${t('Departs')}: ${whenIn(train.departs)}`, platformOf(train.from.platform)].filter(Boolean).join(' · '),
-      train.arrives && [`${t('Arrives')}: ${whenIn(train.arrives)}`, platformOf(train.to.platform)].filter(Boolean).join(' · '),
-      train.coach && t('Coach {coach}', { coach: train.coach }),
-      train.seat && t('Seat {seat}', { seat: train.seat }),
-      train.reference && t('Booking {codes}', { codes: train.reference }),
+      [`${t('Departs')}: ${whenIn(journey.departs)}`, platformOf(journey.from.platform)].filter(Boolean).join(' · '),
+      journey.arrives && [`${t('Arrives')}: ${whenIn(journey.arrives)}`, platformOf(journey.to.platform)].filter(Boolean).join(' · '),
+      journey.coach && t('Coach {coach}', { coach: journey.coach }),
+      journey.seat && t('Seat {seat}', { seat: journey.seat }),
+      journey.reference && t('Booking {codes}', { codes: journey.reference }),
     ],
   )
 
@@ -60,46 +61,53 @@ export const ticketText = (ticket: Ticket) =>
 export const appointmentText = (appointment: Appointment) =>
   said([appointment.name, appointment.address, appointment.phone], [whenIn(appointment.start), appointment.reference && t('Booking {codes}', { codes: appointment.reference })])
 
-/** One train card: origin and destination with times and platforms, the duration between, the train, coach and seat. */
-function Leg({ train, ...props }: { train: Train; gmailAdds?: string } & Omit<Props, 'message' | 'summary' | 'version'>) {
+type JourneyKind = 'trains' | 'buses'
+
+/** What a train's and a bus's cards say: one, several, and the title Gmail gives its event, by which the event is found again. */
+const JOURNEYS: Record<JourneyKind, { one: string; many: string; to: string }> = {
+  trains: { one: phrase('Train'), many: phrase('{n} trains'), to: phrase('Train to {station}') },
+  buses: { one: phrase('Bus'), many: phrase('{n} buses'), to: phrase('Bus to {station}') },
+}
+
+/** One train or bus card: origin and destination with times and platforms, the duration between, the line, coach and seat. */
+function Leg({ kind, journey, ...props }: { kind: JourneyKind; journey: Journey; gmailAdds?: string } & Omit<Props, 'message' | 'summary' | 'version'>) {
+  const to = t(JOURNEYS[kind].to, { station: journey.to.name })
   return (
     <BookedCard
-      kind="trains"
-      label={t('Train to {station}', { station: train.to.name })}
-      title={train.train ?? t('Train')}
-      sub={line(dayIn(train.departs), train.operator)}
-      cancelled={train.cancelled && t('Booking cancelled')}
-      details={line(train.coach && t('Coach {coach}', { coach: train.coach }), train.seat && t('Seat {seat}', { seat: train.seat }), booking(train.reference))}
-      event={train.event}
-      draft={() =>
-        timed(t('Train to {station}', { station: train.to.name }), train.departs, train.arrives, 1, { location: train.from.name, description: trainText(train) })
-      }
+      kind={kind}
+      label={to}
+      title={journey.line ?? t(JOURNEYS[kind].one)}
+      sub={line(dayIn(journey.departs), journey.operator)}
+      cancelled={journey.cancelled && t('Booking cancelled')}
+      details={line(journey.coach && t('Coach {coach}', { coach: journey.coach }), journey.seat && t('Seat {seat}', { seat: journey.seat }), booking(journey.reference))}
+      event={journey.event}
+      draft={() => timed(to, journey.departs, journey.arrives, 1, { location: journey.from.name, description: journeyText(journey) })}
       {...props}
     >
-      <End label={train.from.name} main={at(train.departs)} sub={platformOf(train.from.platform)} />
-      <Between>{between(train.departs, train.arrives)}</Between>
-      <End label={train.to.name} main={at(train.arrives) || '–'} sub={platformOf(train.to.platform)} out />
+      <End label={journey.from.name} main={at(journey.departs)} sub={platformOf(journey.from.platform)} />
+      <Between>{between(journey.departs, journey.arrives)}</Between>
+      <End label={journey.to.name} main={at(journey.arrives) || '–'} sub={platformOf(journey.to.platform)} out />
     </BookedCard>
   )
 }
 
-/** Layover between a train's arrival and the next train's departure; null if they aren't at the same station or the time is unknown. */
-function change(train: Train, next: Train) {
-  if (train.to.name !== next.from.name || !train.arrives) return null
-  return between(train.arrives, next.departs) || null
+/** Layover between one leg's arrival and the next one's departure; null if they aren't at the same stop or the time is unknown. */
+function change(journey: Journey, next: Journey) {
+  if (journey.to.name !== next.from.name || !journey.arrives) return null
+  return between(journey.arrives, next.departs) || null
 }
 
-/** A card for each train a message books, with the layover shown between connecting trains. */
-function TrainsCard({ message, summary, version, ...props }: Props) {
-  const trains = useBooked('trains', message, summary, version)
-  if (!trains.length) return null
+/** A card for each train or bus a message books, with the layover shown between connecting legs. */
+function JourneysCard({ kind, message, summary, version, ...props }: Props & { kind: JourneyKind }) {
+  const journeys = useBooked(kind, message, summary, version)
+  if (!journeys.length) return null
   return (
-    <section className="booked-cards" aria-label={trains.length === 1 ? t('Train') : t('{n} trains', { n: trains.length })}>
-      {trains.map((train, k) => {
-        const waits = trains[k + 1] && change(train, trains[k + 1])
+    <section className="booked-cards" aria-label={journeys.length === 1 ? t(JOURNEYS[kind].one) : t(JOURNEYS[kind].many, { n: journeys.length })}>
+      {journeys.map((journey, k) => {
+        const waits = journeys[k + 1] && change(journey, journeys[k + 1])
         return [
-          <Leg key={`${train.departs}${train.from.name}`} train={train} gmailAdds={message.gmailAdds} {...props} />,
-          waits && <div key={`change${k}`} className="booked-change">{t('Change in {city} · {length}', { city: train.to.name, length: waits })}</div>,
+          <Leg key={`${journey.departs}${journey.from.name}`} kind={kind} journey={journey} gmailAdds={message.gmailAdds} {...props} />,
+          waits && <div key={`change${k}`} className="booked-change">{t('Change in {city} · {length}', { city: journey.to.name, length: waits })}</div>,
         ]
       })}
     </section>
@@ -192,12 +200,13 @@ function AppointmentsCard({ message, summary, version, ...props }: Props) {
   )
 }
 
-/** Bookings other than flights and hotel stays: a card per kind for trains, tables, tickets and appointments. */
+/** Bookings other than flights and hotel stays: a card per kind for trains, buses, tables, tickets and appointments. */
 export function BookingsCard(props: Props) {
   const has = (kind: keyof Booked) => Boolean(props.message[kind]?.length)
   return (
     <>
-      {has('trains') && <TrainsCard {...props} />}
+      {has('trains') && <JourneysCard kind="trains" {...props} />}
+      {has('buses') && <JourneysCard kind="buses" {...props} />}
       {has('restaurants') && <RestaurantsCard {...props} />}
       {has('tickets') && <TicketsCard {...props} />}
       {has('appointments') && <AppointmentsCard {...props} />}

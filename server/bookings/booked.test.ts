@@ -87,8 +87,8 @@ describe('the mail that booked an event', () => {
   it('finds a train by where it goes, and a ticket by its name only where Gmail made the event', async () => {
     state.event = { id: 'ice', calendar: 'mine', summary: 'Train to München Hbf', start: '2026-12-09T09:13:00.000Z', allDay: false }
     state.found.work = [message(5, 'Ihre Buchungsbestätigung')]
-    state.booked[5] = { trains: [{ train: 'ICE 599', event: { id: 'ice' } }] }
-    expect(await bookingOf('ice')).toMatchObject({ kind: 'trains', booked: { train: 'ICE 599' } })
+    state.booked[5] = { trains: [{ line: 'ICE 599', event: { id: 'ice' } }] }
+    expect(await bookingOf('ice')).toMatchObject({ kind: 'trains', booked: { line: 'ICE 599' } })
     expect(state.searched.at(-1)[1]).toMatch(/^"München Hbf" after:/)
     state.event = { id: 'game', calendar: 'mine', summary: 'Seattle Hawks vs. Denver Peaks', start: '2026-12-09T21:00:00.000Z', allDay: false }
     state.searched = []

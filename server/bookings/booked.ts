@@ -3,7 +3,7 @@ import * as calendars from '../calendar/calendars.ts'
 import { linkOf, unlinkedBookings } from '../calendar/links.ts'
 import { historyOf } from './flightChanges.ts'
 import { stayHistoryOf } from './stayChanges.ts'
-import { appointmentOf, flightOf, stayOf, tableOf, trainOf } from './inCalendar.ts'
+import { appointmentOf, busOf, flightOf, stayOf, tableOf, trainOf } from './inCalendar.ts'
 import * as cached from '../mail/cacheReading.ts'
 import { firstFound, sourceOf } from '../mail/sources.ts'
 import type { Booked, Flight, Hotel, Summary } from '../api/mail.js'
@@ -59,6 +59,7 @@ function bookedBy(event: CalendarEvent): { kind: keyof Booked; words: string[] }
   return (
     (event.allDay && named('hotels', stayOf(event.summary))) ||
     named('trains', trainOf(event.summary)) ||
+    named('buses', busOf(event.summary)) ||
     named('restaurants', tableOf(event.summary)) ||
     named('appointments', appointmentOf(event.summary)) ||
     (event.fromGmail && named('tickets', event.summary)) ||
@@ -68,7 +69,7 @@ function bookedBy(event: CalendarEvent): { kind: keyof Booked; words: string[] }
 
 /**
  * The mail that booked a calendar event: the message whose bookings of the event's kind (parsed as in the message
- * cards: flights, hotels, trains, reservations) include this event. Resolution order: the mail and booking found earlier
+ * cards: flights, hotels, trains, buses, reservations) include this event. Resolution order: the mail and booking found earlier
  * (calendar/links.ts), without reading the mail again, unless a Gmail-synced event links to another; the mail a
  * Gmail-synced event links to; otherwise a search for `bookedBy`'s words in mail from about a
  * year before the event to just after it, in the event's own account first. Returns the mail and the matching booking

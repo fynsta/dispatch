@@ -9,6 +9,7 @@ import { GMAIL_ADDS } from './bookings.ts'
 import { inFull, withChanges } from './flightChanges.ts'
 import { flightsIn, spanned } from './flights.ts'
 import { hotelsIn } from './hotels.ts'
+import { busesIn } from './buses.ts'
 import { bookedEvents, flightEvents, stayEvents } from './inCalendar.ts'
 import { passesOf } from './passes.ts'
 import { appointmentsIn, restaurantsIn, ticketsIn } from './reservations.ts'
@@ -16,7 +17,7 @@ import { withStayChanges } from './stayChanges.ts'
 import { trainsIn } from './trains.ts'
 
 // Readers for each kind of booking besides flights and stays, keyed by the name used in the message's `booked` data.
-const READERS = { trains: trainsIn, restaurants: restaurantsIn, tickets: ticketsIn, appointments: appointmentsIn }
+const READERS = { trains: trainsIn, buses: busesIn, restaurants: restaurantsIn, tickets: ticketsIn, appointments: appointmentsIn }
 
 /** The kinds of booking a message may contain (see Booked in api/mail.d.ts). */
 export const BOOKED = ['flights', 'hotels', ...(Object.keys(READERS) as (keyof typeof READERS)[])] as const
@@ -34,7 +35,7 @@ export function gmailAddsUntil(account: MailAccount, date: string | Date | undef
   return new Date(until).toISOString()
 }
 
-/** The flights, stays and other bookings (trains, tables, tickets and appointments, kinds with none left out) a message makes. */
+/** The flights, stays and other bookings (trains, buses, tables, tickets and appointments, kinds with none left out) a message makes. */
 export async function bookedIn(parsed: Parsed, account: MailAccount, from: Person | undefined) {
   const sender = from?.address?.toLowerCase()
   const said = { html: parsed.html, text: parsed.text, subject: parsed.subject, date: parsed.date }

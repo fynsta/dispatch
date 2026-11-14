@@ -1,6 +1,8 @@
 export default {
   'Train': 'Zug',
   '{n} trains': '{n} Züge',
+  'Bus': 'Bus',
+  '{n} buses': '{n} Busse',
   'Booking cancelled': 'Buchung storniert',
   'Platform {platform}': 'Gleis {platform}',
   'Coach {coach}': 'Wagen {coach}',
@@ -20,6 +22,7 @@ export default {
   '{n} appointments': '{n} Termine',
   // Gmail's German titles, which the events are found by.
   'Train to {station}': 'Zug nach {station}',
+  'Bus to {station}': 'Bus nach {station}',
   'Reservation at {restaurant}': 'Reservierung bei {restaurant}',
   'Appointment with {name}': 'Termin bei {name}',
 }

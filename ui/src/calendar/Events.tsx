@@ -11,7 +11,7 @@ import { defaultCalendar, remember, writableOf, type Pending } from './eventDraf
 import { QuickEvent } from './QuickEvent'
 import { flightText } from '../mail/Flights'
 import { stayText } from '../mail/Hotels'
-import { appointmentText, tableText, ticketText, trainText } from '../mail/Bookings'
+import { appointmentText, journeyText, tableText, ticketText } from '../mail/Bookings'
 import type { Account } from '../../../server/api/accounts.js'
 import type { Booking, CalendarEvent, CalendarInfo, EventDraft, Rsvp, Which as Occurrences, Occurrence } from '../../../server/api/calendar.js'
 import { dayKey } from '../../../server/text/dates.ts'
@@ -32,7 +32,8 @@ export function bookingText(booking: Booking) {
     case 'hotels':
       return stayText(booking.booked)
     case 'trains':
-      return trainText(booking.booked)
+    case 'buses':
+      return journeyText(booking.booked)
     case 'restaurants':
       return tableText(booking.booked)
     case 'tickets':
