@@ -36,7 +36,7 @@ export const VOCABULARY: Record<string, Record<string, RegExp>> = {
     arrival: /^(?:arrival|arrive|arrives|arriving)\b/iu,
     forward: /forwarded (?:message|conversation)|begin forwarded message/iu,
     forwardSubject: /^\s*fwd?\s*:/iu,
-    original: /Original Message|-{3,} ?Original ?-{3,}/iu,
+    original: /Original Message|-{3} ?Original ?-{3}/iu,
     reply: /^On .{4,300}wrote:\s*$/imu,
     // The verb of a reply's attribution line, and what joins it to the time, so the writer's name is what remains.
     wrote: /(?<!\p{L})wrote(?!\p{L})/iu,
