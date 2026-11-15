@@ -93,10 +93,11 @@ export function languagesOf({ text = '', subject = '', html = '' }: MailText = {
  */
 export function writtenIn(text: string): string | undefined {
   const prose = text.replace(/https?:\/\/\S+|\S+@\S+\.\S+/g, ' ').slice(0, 3000)
-  // A character of Chinese, Japanese or Korean says as much as a word does elsewhere.
-  const dense = prose.match(/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/gu)?.length ?? 0
-  if ((prose.match(/\p{L}/gu)?.length ?? 0) < 80 && dense < 20) return undefined
-  const [[code, score], [, next] = [, 0]] = francAll(prose, { minLength: 20 })
+  const letters = prose.match(/\p{L}/gu)?.length ?? 0
+  const latin = prose.match(/\p{Script=Latin}/gu)?.length ?? 0
+  // Short Latin text could be any of many languages; a script of fewer languages tells its language in a word.
+  if (letters === 0 || (letters < 80 && latin * 2 >= letters)) return undefined
+  const [[code, score], [, next] = [, 0]] = francAll(prose, { minLength: 1 })
   // franc counts letter patterns, not words, so English such as "Important information" can rate about as French.
   if (code === 'und' || next / score > CLOSE) return undefined
   return Intl.getCanonicalLocales(code)[0]
