@@ -2,7 +2,7 @@ import { ChevronRight, Plus, RotateCcw, X } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { has } from '../../../server/text/fold.ts'
 import { t, tx } from '../i18n'
-import { byId, clash, clashes, commanded, SHORTCUTS, type Keymap } from '../../../server/keys.ts'
+import { clash, clashes, commanded, SHORTCUTS, type Keymap } from '../../../server/keys.ts'
 import { DEFAULT_KEYMAP, keymapOf, keyOf, refused, shown as asShown, spokenKey } from '../keys'
 import { Hint } from '../components/Controls'
 
@@ -12,7 +12,8 @@ const SEQUENCE_WAIT = 1000
 const sameKeys = (a: string[], b: string[]) => a.length === b.length && a.every((k, i) => k === b[i])
 /** The shortcuts whose keys differ from their defaults; this is what the settings store. */
 const changesOf = (keymap: Keymap): Keymap => Object.fromEntries(Object.entries(keymap).filter(([id, keys]) => !sameKeys(keys, DEFAULT_KEYMAP[id] ?? [])))
-const groups = [...new Set(SHORTCUTS.map((s) => s.group))]
+/** A shortcut an extension's command adds, under its extension's name. */
+type Added = { id: string; label: string; group: string }
 
 /** The key being recorded: the shortcut it is for, the key it replaces (if any), and the first key of a sequence. */
 type Recording = { id: string; replacing?: string; first?: string }
@@ -22,8 +23,12 @@ type Recording = { id: string; replacing?: string; first?: string }
  * filter finds something in them. Clicking a key or + records the next keypress; a key already bound elsewhere moves
  * here, with a notice. Saved on each change.
  */
-export function ShortcutSettings({ keys, onSave }: { keys?: Keymap; onSave: (keys: Keymap) => void }) {
+export function ShortcutSettings({ keys, extensions = [], onSave }: { keys?: Keymap; extensions?: Added[]; onSave: (keys: Keymap) => void }) {
   const keymap = useMemo(() => keymapOf(keys), [keys])
+  const keysOf = (id: string) => keymap[id] ?? []
+  const defaultsOf = (id: string) => DEFAULT_KEYMAP[id] ?? []
+  const all = [...SHORTCUTS.map(({ id, label, group }) => ({ id, label: t(label), group: t(group) })), ...extensions]
+  const groups = [...new Set(all.map((s) => s.group))]
   const [recording, setRecording] = useState<Recording | null>(null)
   const [notice, setNotice] = useState('')
   const [filter, setFilter] = useState('')
@@ -40,7 +45,7 @@ export function ShortcutSettings({ keys, onSave }: { keys?: Keymap; onSave: (key
   }, [recording])
 
   // The translated label, which is what the list shows and the filter matches.
-  const label = (id: string) => t(byId.get(id)?.label ?? id)
+  const label = (id: string) => all.find((s) => s.id === id)?.label ?? id
   /** Joins names for the sentences about taking a key: “Star’s or Snooze’s”. */
   const either = (ids: string[]) => ids.map(label).join(t('’s or '))
 
@@ -76,7 +81,7 @@ export function ShortcutSettings({ keys, onSave }: { keys?: Keymap; onSave: (key
     setRecording(null)
     const why = refused(key)
     if (why) return setNotice(why)
-    const mine = keymap[id] ?? []
+    const mine = keysOf(id)
     if (mine.includes(key) && key !== replacing) return setNotice(t('{key} is already {name}’s', { key: spokenKey(key), name: label(id) }))
     // E with E X, or E X with E: the first would run before the second key of the other came.
     const own = mine.find((k) => k !== replacing && clash(k, key))
@@ -108,23 +113,23 @@ export function ShortcutSettings({ keys, onSave }: { keys?: Keymap; onSave: (key
   }
 
   function remove(id: string, key: string) {
-    const next: Keymap = { ...keymap, [id]: keymap[id].filter((k) => k !== key) }
+    const next: Keymap = { ...keymap, [id]: keysOf(id).filter((k) => k !== key) }
     const back = giveBack(next, id, [key])
     onSave(changesOf(next))
-    setNotice([keymap[id].length > 1 ? t('{name} has one key less', { name: label(id) }) : t('{name} has no key now, only the palette runs it', { name: label(id) }), gotBack(back)].filter(Boolean).join(' '))
+    setNotice([keysOf(id).length > 1 ? t('{name} has one key less', { name: label(id) }) : t('{name} has no key now, only the palette runs it', { name: label(id) }), gotBack(back)].filter(Boolean).join(' '))
   }
 
   /** Restores a shortcut's default keys, taking them from any other shortcut that has them since. */
   function reset(id: string) {
-    const next: Keymap = { ...keymap, [id]: DEFAULT_KEYMAP[id] }
-    const taken = DEFAULT_KEYMAP[id].flatMap((key) => take(next, id, key))
-    const back = giveBack(next, id, keymap[id].filter((k) => !DEFAULT_KEYMAP[id].includes(k)))
+    const next: Keymap = { ...keymap, [id]: defaultsOf(id) }
+    const taken = defaultsOf(id).flatMap((key) => take(next, id, key))
+    const back = giveBack(next, id, keysOf(id).filter((k) => !defaultsOf(id).includes(k)))
     onSave(changesOf(next))
     setNotice([taken.length ? t('{name} has its own keys again, no longer {others}’s', { name: label(id), others: either([...new Set(taken)]) }) : '', gotBack(back)].filter(Boolean).join(' '))
   }
 
   const words = filter.trim().toLowerCase()
-  const shown = (id: string) => !words || has(label(id), words) || keymap[id].some((k) => spokenKey(k).toLowerCase() === words || k.toLowerCase() === words)
+  const shown = (id: string) => !words || has(label(id), words) || keysOf(id).some((k) => spokenKey(k).toLowerCase() === words || k.toLowerCase() === words)
   const changed = Object.keys(changesOf(keymap)).length > 0
 
   return (
@@ -147,7 +152,7 @@ export function ShortcutSettings({ keys, onSave }: { keys?: Keymap; onSave: (key
       </p>
       <div ref={list}>
         {groups.map((group) => {
-          const rows = SHORTCUTS.filter((s) => s.group === group && shown(s.id))
+          const rows = all.filter((s) => s.group === group && shown(s.id))
           if (!rows.length) return null
           const expanded = Boolean(words) || open.includes(group)
           return (
@@ -155,7 +160,7 @@ export function ShortcutSettings({ keys, onSave }: { keys?: Keymap; onSave: (key
               <h3>
                 <button type="button" className="key-group" aria-expanded={expanded} onClick={() => setOpen((all) => (expanded ? all.filter((g) => g !== group) : [...all, group]))}>
                   <ChevronRight size={14} />
-                  {t(group)}
+                  {group}
                   <span className="muted">{rows.length}</span>
                 </button>
               </h3>
@@ -167,7 +172,7 @@ export function ShortcutSettings({ keys, onSave }: { keys?: Keymap; onSave: (key
                   <div key={id} className="key-row">
                     <span>{name}</span>
                     <div className="key-chips">
-                      {keymap[id].map((key) => (
+                      {keysOf(id).map((key) => (
                         <span key={key} className="key-chip">
                           <button className="key" aria-label={t('Change {key} for {name}', { key: spokenKey(key), name })} onClick={() => setRecording({ id, replacing: key })} {...waiting(key)}>
                             <kbd>{here?.replacing === key ? (here.first ? `${asShown(here.first)} …` : t('Press keys')) : asShown(key)}</kbd>
@@ -180,11 +185,11 @@ export function ShortcutSettings({ keys, onSave }: { keys?: Keymap; onSave: (key
                       <button className={here && !here.replacing ? 'key adding' : 'icon small'} aria-label={t('Add a key to {name}', { name })} onClick={() => setRecording({ id })} {...waiting(undefined)}>
                         {here && !here.replacing ? <kbd>{here.first ? `${asShown(here.first)} …` : t('Press keys')}</kbd> : <Plus size={13} />}
                       </button>
-                      {!sameKeys(keymap[id], DEFAULT_KEYMAP[id]) && (
+                      {!sameKeys(keysOf(id), defaultsOf(id)) && (
                         <button
                           className="icon small"
                           aria-label={t('Reset {name}', { name })}
-                          title={DEFAULT_KEYMAP[id].length ? t('Back to {keys}', { keys: DEFAULT_KEYMAP[id].map((k) => asShown(k)).join(', ') }) : t('Back to no key')} onClick={() => reset(id)}>
+                          title={defaultsOf(id).length ? t('Back to {keys}', { keys: defaultsOf(id).map((k) => asShown(k)).join(', ') }) : t('Back to no key')} onClick={() => reset(id)}>
                           <RotateCcw size={12} />
                         </button>
                       )}

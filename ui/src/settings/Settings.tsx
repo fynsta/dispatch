@@ -1,4 +1,4 @@
-import { AtSign, Bell, BookOpen, BookUser, CalendarClock, CalendarDays, ChevronRight, CircleCheck, Download, Keyboard, Palette, PenLine, Rss, Search, Send, Server, SlidersHorizontal, Sparkles, Upload, Wrench, X, type LucideIcon } from 'lucide-react'
+import { AtSign, Bell, Puzzle, BookOpen, BookUser, CalendarClock, CalendarDays, ChevronRight, CircleCheck, Download, Keyboard, Palette, PenLine, Rss, Search, Send, Server, SlidersHorizontal, Sparkles, Upload, Wrench, X, type LucideIcon } from 'lucide-react'
 import { createContext, useContext, useEffect, useRef, useState, type ChangeEvent, type KeyboardEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { call, settingsFileUrl } from '../api'
@@ -17,7 +17,7 @@ import type { Settings, SettingsImported, Appearance } from '../../../server/api
 import type { Updates } from '../../../server/events.js'
 import { phrase } from '../../../server/text/i18n.ts'
 
-export type Section = 'general' | 'reading' | 'notifications' | 'appearance' | 'shortcuts' | 'accounts' | 'calendars' | 'booking' | 'tasks' | 'address-books' | 'writing' | 'identities' | 'feeds' | 'searches' | 'ai' | 'server' | 'advanced'
+export type Section = 'general' | 'reading' | 'notifications' | 'appearance' | 'shortcuts' | 'accounts' | 'calendars' | 'booking' | 'tasks' | 'address-books' | 'writing' | 'identities' | 'feeds' | 'searches' | 'ai' | 'extensions' | 'server' | 'advanced'
 
 /** The sections grouped under headings (the first group has none). */
 const GROUPS: { heading?: string; sections: { id: Section; label: string; icon: LucideIcon }[] }[] = [
@@ -53,6 +53,7 @@ const GROUPS: { heading?: string; sections: { id: Section; label: string; icon: 
     heading: phrase('More'),
     sections: [
       { id: 'ai', label: phrase('AI'), icon: Sparkles },
+      { id: 'extensions', label: phrase('Extensions'), icon: Puzzle },
       { id: 'server', label: phrase('Dispatch server'), icon: Server },
       { id: 'advanced', label: phrase('Advanced'), icon: Wrench },
     ],
@@ -138,6 +139,7 @@ const INDEX: { label: string; section: Section; also?: string; when?: (settings:
   { label: phrase('Import OPML'), section: 'feeds', also: 'feeds export opml subscribe', when: feedsOn },
   { label: phrase('Keep the text and HTML of mail for'), section: 'advanced', also: 'offline copy disk space cache storage' },
   { label: phrase('Check links against PhishTank'), section: 'reading', also: 'privacy phishing malicious unsafe links reputation safety' },
+  { label: phrase('Extensions'), section: 'extensions', also: 'plugins add-ons clean up' },
   { label: phrase('Settings file'), section: 'advanced', also: 'export import backup new mac move computer' },
   { label: phrase('Enable AI features'), section: 'ai', also: 'write with ai anthropic openai google ollama key model' },
   { label: phrase('This month'), section: 'ai', also: 'ai cost price tokens usage spend' },

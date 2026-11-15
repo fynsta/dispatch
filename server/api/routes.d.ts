@@ -10,6 +10,7 @@ import type { Routes as Ai } from './ai.js'
 import type { Routes as Calendar } from './calendar.js'
 import type { Routes as Compose } from './compose.js'
 import type { Routes as Desktop } from './desktop.js'
+import type { Routes as Extensions } from './extensions.js'
 import type { Routes as Feeds } from './feeds.js'
 import type { Routes as Files } from './files.js'
 import type { Routes as Later } from './later.js'
@@ -23,7 +24,7 @@ import type { Routes as Trust } from './trust.js'
 import type { Routes as Voice } from './voice.js'
 
 /** Every route of the API. */
-export type All = Accounts & Ai & Calendar & Compose & Desktop & Feeds & Files & Later & Link & Mail & People & Session & Settings & Tasks & Trust & Voice
+export type All = Accounts & Ai & Calendar & Compose & Desktop & Extensions & Feeds & Files & Later & Link & Mail & People & Session & Settings & Tasks & Trust & Voice
 
 /**
  * A route: `body` is the JSON posted to it; `query` is a GET's query string, each value a string (other methods take a

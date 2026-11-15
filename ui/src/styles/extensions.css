@@ -1,0 +1,179 @@
+/* What extensions show (ui/src/extensions/ExtensionDialogs.tsx) and Settings → Extensions. */
+.sheet.extension-form,
+.sheet.extension-review {
+  width: min(600px, 94vw);
+}
+
+.extension-form-field {
+  display: grid;
+  gap: var(--s2);
+  margin-top: var(--s5);
+}
+
+.extension-form-field.inline {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.extension-form-field textarea {
+  width: 100%;
+  padding: var(--s2) var(--s3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--bg);
+  resize: vertical;
+}
+
+.extension-choices {
+  display: grid;
+  gap: var(--s2);
+}
+
+/* Folders and the like to tick, as chips that show a tick once on. */
+.extension-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+  max-height: 160px;
+  overflow: auto;
+}
+
+.extension-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s1);
+  padding: 4px var(--s3);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--muted);
+}
+
+.extension-chip:hover {
+  background: var(--hover);
+}
+
+.extension-chip[aria-checked='true'] {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-fg);
+}
+
+.extension-form-buttons {
+  align-items: center;
+}
+
+.extension-form-note {
+  margin-right: auto;
+}
+
+.sheet.extension-review:has(.extension-review-body.read) {
+  width: min(1000px, 96vw);
+}
+
+.extension-review-body {
+  margin-top: var(--s4);
+}
+
+.extension-review-body.read {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  gap: var(--s4);
+}
+
+.extension-review-list {
+  display: grid;
+  align-content: start;
+  gap: var(--s3);
+  max-height: 60vh;
+  overflow: auto;
+}
+
+.extension-review-preview {
+  display: grid;
+  align-content: start;
+  gap: var(--s1);
+  max-height: 60vh;
+  overflow: auto;
+  padding: var(--s4);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+
+.extension-review-preview p {
+  margin: var(--s3) 0 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 700px) {
+  .extension-review-body.read {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* A group's heading: ticks all in it, or none. */
+.extension-group {
+  display: flex;
+  gap: var(--s2);
+  align-items: center;
+  padding: var(--s1) 0;
+  font-weight: 600;
+}
+
+.extension-group[aria-checked='false'] {
+  color: var(--muted);
+}
+
+.extension-group-box {
+  display: inline-grid;
+  place-content: center;
+  width: 16px;
+  height: 16px;
+  border: 1.5px solid color-mix(in srgb, var(--fg) 30%, transparent);
+  border-radius: 4px;
+}
+
+.extension-group:not([aria-checked='false']) .extension-group-box {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-fg);
+}
+
+.extension-review-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--s3);
+  padding: var(--s2);
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+
+.extension-review-row[data-selected] {
+  background: var(--hover);
+}
+
+.extension-review-row[aria-selected='false'] .extension-review-text {
+  opacity: 0.5;
+}
+
+.extension-review-text {
+  display: grid;
+  min-width: 0;
+}
+
+.extension-review-text > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sheet.extension-progress progress {
+  width: 100%;
+  accent-color: var(--accent);
+}
+
+.extension-settings-row p {
+  margin: 0 0 var(--s4);
+}

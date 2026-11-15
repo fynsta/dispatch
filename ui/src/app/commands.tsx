@@ -21,7 +21,7 @@ export type CommandsScope = ActionScope &
   Pick<
     AppScope,
     | 'listCommands' | 'feedOfView' | 'pane' | 'tour' | 'accounts' | 'together' | 'show'
-    | 'feedOps' | 'settingsOps' | 'outboxOps' | 'booking'
+    | 'feedOps' | 'settingsOps' | 'outboxOps' | 'booking' | 'extensions'
   > & {
     composer: Pick<AppScope['composer'], 'templates' | 'startFrom' | 'composing' | 'reportBug' | 'openKept' | 'editScheduled' | 'exposed' | 'askMoveToBcc'>
     data: Pick<AppScope['data'], 'saveSettings' | 'notify' | 'keptDrafts' | 'scheduled' | 'reminders' | 'folders'>
@@ -47,6 +47,7 @@ export function appCommands(scope: CommandsScope): Command[] {
     ...feedAndAiCommands(scope),
     ...viewCommands(scope),
     ...settingsCommands(scope),
+    ...scope.extensions.commands,
     ...helpCommands(scope),
     ...pendingCommands(scope),
     ...goToCommands(scope),
@@ -227,6 +228,7 @@ function settingsCommands(scope: CommandsScope): Command[] {
         run: () => saveSettings({ appearance: { ...settings.appearance, readingPane: where } }),
       })),
     { id: 'shortcut-settings', label: t('Change keyboard shortcuts'), group: t('Settings'), run: () => openSettings('shortcuts') },
+    { id: 'extension-settings', label: t('Extensions'), group: t('Settings'), run: () => openSettings('extensions') },
     ...(desktop.updates
       ? [
           desktop.updates.status === 'ready'

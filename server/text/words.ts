@@ -296,6 +296,7 @@ export const GERMAN = {
   'A folder needs a name.': 'Ein Ordner braucht einen Namen.',
   'That file is no longer there.': 'Diese Datei ist nicht mehr da.',
   'No such attachment.': 'Diesen Anhang gibt es nicht.',
+  'No such extension is on.': 'Diese Erweiterung ist nicht eingeschaltet.',
   'This message is gone; it may have been moved.': 'Diese E-Mail ist weg; vielleicht wurde sie bewegt.',
   'Those messages are no longer to be had. Save them again.': 'Diese E-Mails gibt es hier nicht mehr. Speichere sie erneut.',
   'That event is no longer in the calendar.': 'Dieses Ereignis ist nicht mehr im Kalender.',

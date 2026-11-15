@@ -34,6 +34,7 @@ import { tasksRoutes } from './routes/tasks.ts'
 import { peopleRoutes } from './routes/people.ts'
 import { settingsRoutes } from './routes/settings.ts'
 import { aiRoutes } from './routes/ai.ts'
+import { extensionsRoutes } from './routes/extensions.ts'
 import { voiceRoutes } from './routes/voice.ts'
 import { servers } from './routes/shared.ts'
 import type { Context } from './routes/shared.ts'
@@ -243,6 +244,7 @@ export async function startServer({
   peopleRoutes(app, ctx)
   settingsRoutes(app, ctx)
   aiRoutes(app, ctx)
+  extensionsRoutes(app)
   voiceRoutes(app, ctx)
 
   // Only the app's own scripts run; mail is shown in a frame without scripts and may load images, video and styles from

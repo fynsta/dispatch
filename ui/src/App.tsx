@@ -37,6 +37,7 @@ import { providerOf } from '../../server/mail/providers.ts'
 import { useRoom } from './app/useRoom'
 import { useSidebar } from './app/useSidebar'
 import { useBooking } from './app/useBooking'
+import { useExtensions } from './extensions/useExtensions'
 import { useCalendar } from './app/useCalendar'
 import { useCompose } from './app/useCompose'
 import { useMailFiles } from './app/useMailFiles'
@@ -157,6 +158,7 @@ function Main() {
   const calendar = useCalendar()
   const tasks = useTasks({ openMail })
   const booking = useBooking()
+  const extensions = useExtensions({ settings, saveSettings, notify, remember: screen.remember, keymap: data.keymap })
   const { calendarOn, dayShown } = calendar
   const { tasksOn } = tasks
   const accountsOf = (ids: string[]) => (accounts ?? []).filter((a) => ids.includes(a.id))
@@ -608,7 +610,7 @@ function Main() {
   // Everything the window builders need: the hooks' results and the values derived from them above.
   const scope: AppScope = {
     data, screen, looking, list, composer, triage, files, saved, nav, windows, outboxOps, settingsOps, calendar, tasks,
-    people, booking, feedOps, folderOps, tour, fileDrop, space, side,
+    people, booking, extensions, feedOps, folderOps, tour, fileDrop, space, side,
     accounts: accounts ?? [], accountsOf, answering, arrived, asking, besideList, dictating,
     dismissWarning, elsewhere, feedOfView, feedIcons, fresh, inContacts, inFeeds, isFeed, kb,
     labelling, listCommands, listed, lone, mailOnly, marksRead,

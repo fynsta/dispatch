@@ -44,6 +44,9 @@ import meetingTimes from './de/meetingTimes'
 import KeySettings from './de/KeySettings'
 import Reading from './de/Reading'
 import ExportMail from './de/ExportMail'
+import ExtensionDialogs from './de/ExtensionDialogs'
+import Extensions from './de/Extensions'
+import extensionApi from './de/extensionApi'
 import Mailbox from './de/Mailbox'
 import MenuBar from './de/MenuBar'
 import NudgeAsk from './de/NudgeAsk'
@@ -138,6 +141,9 @@ export const TABLES: Record<string, Record<string, string>> = {
   KeySettings: KeySettings,
   Reading: Reading,
   ExportMail: ExportMail,
+  ExtensionDialogs: ExtensionDialogs,
+  Extensions: Extensions,
+  extensionApi: extensionApi,
   Mailbox: Mailbox,
   MenuBar: MenuBar,
   NudgeAsk: NudgeAsk,

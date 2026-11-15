@@ -21,6 +21,8 @@ import { AdvancedSettings, AppearanceSettings, Blocked, GeneralSettings, Section
 import { NotificationSettings } from '../settings/Notifications'
 import { ReadingSettings } from '../settings/Reading'
 import { ServerSettings } from '../settings/ServerSettings'
+import { ExtensionSettings } from '../settings/Extensions'
+import { ExtensionDialog } from '../extensions/ExtensionDialogs'
 import { BookingSettings } from '../calendar/BookingSettings'
 import { ShortcutSettings } from '../settings/KeySettings'
 import { Shortcuts } from '../components/Shortcuts'
@@ -49,6 +51,7 @@ export function AppOverlays(scope: AppOverlaysScope) {
       {sheetOverlays(scope)}
       {settingsOverlay(scope)}
       {writingOverlays(scope)}
+      {scope.extensions.asked && <ExtensionDialog asked={scope.extensions.asked} onClose={scope.extensions.closeAsked} />}
       <Tooltip />
     </>
   )
@@ -261,7 +264,7 @@ function settingsOverlay(scope: AppOverlaysScope) {
           {overlay.section === 'reading' && <ReadingSettings settings={settings} onSave={saveSettings} />}
           {overlay.section === 'notifications' && <NotificationSettings settings={settings} accounts={accounts} onSave={saveSettings} />}
           {overlay.section === 'appearance' && <AppearanceSettings appearance={settings.appearance ?? {}} single={accounts.length < 2} onChange={(appearance) => saveSettings({ appearance })} />}
-          {overlay.section === 'shortcuts' && <ShortcutSettings keys={settings.keys} onSave={(keys) => saveSettings({ keys })} />}
+          {overlay.section === 'shortcuts' && <ShortcutSettings keys={settings.keys} extensions={scope.extensions.commands} onSave={(keys) => saveSettings({ keys })} />}
           {overlay.section === 'accounts' && (
             <Accounts
               accounts={accounts}
@@ -347,6 +350,7 @@ function settingsOverlay(scope: AppOverlaysScope) {
           )}
           {overlay.section === 'booking' && <BookingSettings calendars={calendar.calendars} accounts={accounts} onCopy={booking.copyBookingLink} />}
           {overlay.section === 'server' && <ServerSettings />}
+          {overlay.section === 'extensions' && <ExtensionSettings extensions={scope.extensions.extensions} onTurn={scope.extensions.turn} />}
           {overlay.section === 'ai' && <AiSettings state={settings.ai ?? OFF} accounts={accounts} onChange={(ai) => setSettings((s) => ({ ...s, ai }))} onTour={settings.toursTaken?.includes('ai') ? undefined : () => (setOverlay(null), setTouring('ai'))} />}
         </SettingsWindow>
       )}
@@ -426,6 +430,6 @@ function writingOverlays(scope: AppOverlaysScope) {
 export type AppOverlaysScope = Pick<
   AppScope,
   | 'composer' | 'data' | 'files' | 'list' | 'nav' | 'saved' | 'screen' | 'settingsOps' | 'triage' | 'folderOps' | 'feedOps'
-  | 'calendar' | 'tasks' | 'people' | 'booking' | 'tour' | 'kb' | 'peopleOn' | 'pane' | 'accounts'
+  | 'calendar' | 'tasks' | 'people' | 'booking' | 'extensions' | 'tour' | 'kb' | 'peopleOn' | 'pane' | 'accounts'
   | 'accountsOf' | 'inFeeds' | 'fileDrop' | 'isFeed' | 'sendAndDone' | 'sections'
 > & { commands: () => Command[] }

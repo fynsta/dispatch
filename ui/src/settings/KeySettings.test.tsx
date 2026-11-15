@@ -5,11 +5,11 @@ import { ShortcutSettings } from './KeySettings'
 import type { Keymap } from '../../../server/keys.ts'
 
 /** The section, saving as App does: what it saves is what it shows next; its groups open unless `closed`. */
-function setup(keys?: Keymap, closed = false) {
+function setup(keys?: Keymap, closed = false, extensions: { id: string; label: string; group: string }[] = []) {
   const onSave = vi.fn()
   function Host() {
     const [saved, setSaved] = useState(keys)
-    return <ShortcutSettings keys={saved} onSave={(k) => (onSave(k), setSaved(k))} />
+    return <ShortcutSettings keys={saved} extensions={extensions} onSave={(k) => (onSave(k), setSaved(k))} />
   }
   render(<Host />)
   if (!closed) screen.getAllByRole('button', { expanded: false }).forEach((group) => fireEvent.click(group))
@@ -36,6 +36,17 @@ describe('Settings → Shortcuts', () => {
     fireEvent.click(screen.getByRole('button', { name: /^More/ }))
     expect(keysOf('Inbox')).toEqual(['G I'])
     expect(keysOf('Save as PDF')).toEqual([])
+  })
+
+  it('lists extensions’ commands under their extension’s name, with no key until one is given, which it may take from another', () => {
+    const onSave = setup(undefined, false, [{ id: 'extension cleanup clean-up', label: 'Clean up mail…', group: 'Clean up mail' }])
+    expect(screen.getByRole('button', { name: /^Clean up mail/ })).toHaveAttribute('aria-expanded', 'true')
+    expect(keysOf('Clean up mail…')).toEqual([])
+    fireEvent.click(button('Add a key to Clean up mail…'))
+    press('s', { metaKey: true, shiftKey: true })
+    expect(onSave).toHaveBeenLastCalledWith({ 'extension cleanup clean-up': ['⇧⌘S'], 'save-attachments': [] })
+    expect(keysOf('Clean up mail…')).toEqual(['⇧⌘S'])
+    expect(said()).toMatch(/^⇧⌘S is Clean up mail…’s now, no longer /)
   })
 
   it('puts a key pressed in place of the one clicked', () => {

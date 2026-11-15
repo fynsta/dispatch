@@ -134,6 +134,8 @@
       "!server/**/*.test.ts",
       "!server/**/*.d.ts",
       "dist/ui/**",
+      "extensions/*/manifest.json",
+      "extensions/*/main.js",
       "assets/Dispatch.png",
       "assets/Tray*Template*.png",
       "package.json",

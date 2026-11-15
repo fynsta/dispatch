@@ -3,6 +3,7 @@
 import { actInSection, isSectionsOwn, runPressed, type ActionScope } from './actions'
 import type { AppScope } from './scope'
 import { offNotice, turnedOffFor } from './sections'
+import { isExtensionShortcut } from '../../../server/keys.ts'
 
 // Maps each Go to shortcut ID for a folder to the role it opens; those for sections are actions.
 const GO_TO: Record<string, string> = {
@@ -29,6 +30,7 @@ export function shortcut(id: string, scope: ShortcutScope): boolean {
   const off = turnedOffFor(id, scope.data.settings)
   if (off) return scope.data.notify(offNotice(off), false, 6000), true
   if (isSectionsOwn(id, section)) return actInSection(id, scope)
+  if (isExtensionShortcut(id)) return scope.extensions.run(id)
   if (GO_TO[id]) return goTo(GO_TO[id]), true
   // ⌘1 and up: the rail's sections in order.
   if (id.startsWith('section-')) {
@@ -124,4 +126,5 @@ export type ShortcutScope = ActionScope &
     saved: Pick<AppScope['saved'], 'splits' | 'showSplit'>
     people: Pick<AppScope['people'], 'intoPerson' | 'stepPerson' | 'openPersonMenu' | 'shownPerson'>
     data: Pick<AppScope['data'], 'notify'>
+    extensions: Pick<AppScope['extensions'], 'run'>
   }

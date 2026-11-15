@@ -233,30 +233,35 @@ const FIXED: Record<Place, Record<string, string>> = {
 /** Defaults that differ off the Mac: Ctrl+Windows is reserved by the system, so the sidebar uses Ctrl+Shift+S, which frees it from Save all (no default there). */
 const OFF_MAC: Keymap = { sidebar: ['⇧⌘S'], 'save-attachments': [] }
 
-/** Every shortcut's keys: the platform's defaults overridden by `changed`. */
+/** An extension's command as a shortcut's ID: it has no key until one is given, and works anywhere. */
+export const extensionShortcut = (extension: string, command: string) => `extension ${extension} ${command}`
+export const isExtensionShortcut = (id: string) => id.startsWith('extension ')
+
+/** Every shortcut's keys: the platform's defaults overridden by `changed`, and the keys given to extensions' commands. */
 export function keymap(changed: Keymap = {}, onMac: boolean): Keymap {
   const defaults: Keymap = onMac ? {} : OFF_MAC
-  return Object.fromEntries(SHORTCUTS.map((s) => [s.id, changed[s.id] ?? defaults[s.id] ?? s.keys]))
+  const extensions = Object.entries(changed).filter(([id]) => isExtensionShortcut(id))
+  return Object.fromEntries([...SHORTCUTS.map((s) => [s.id, changed[s.id] ?? defaults[s.id] ?? s.keys]), ...extensions])
 }
 
 export const byId: Map<string, Shortcut> = new Map(SHORTCUTS.map((s) => [s.id, s]))
+const placesOf = (id: string) => byId.get(id)?.places ?? ANYWHERE
 const overlap = (a: Place[], b: Place[]) => a.some((p) => b.includes(p))
 /** Whether keys `a` and `b` clash: identical, or one starts the other's sequence. */
 export const clash = (a: string, b: string): boolean => a === b || a.startsWith(`${b} `) || b.startsWith(`${a} `)
 
 /** The ids of other shortcuts that would clash if `id` were given `key`: same key or sequence start, in a shared place. */
 export function clashes(keymap: Keymap, id: string, key: string): string[] {
-  const places = byId.get(id)?.places ?? ANYWHERE
-  return SHORTCUTS.filter((s) => s.id !== id && overlap(s.places, places) && (keymap[s.id] ?? []).some((k) => clash(k, key))).map((s) => s.id)
+  return Object.keys(keymap).filter((other) => other !== id && overlap(placesOf(other), placesOf(id)) && keymap[other].some((k) => clash(k, key)))
 }
 
 /** The id of the shortcut `key` runs in `place`, or "sequence" when it starts one and the next key decides. */
 export function lookup(keymap: Keymap, key: string, place: Place): string | 'sequence' | undefined {
   let starts = false
-  for (const s of SHORTCUTS) {
-    if (!s.places.includes(place)) continue
-    for (const k of keymap[s.id] ?? []) {
-      if (k === key) return s.id
+  for (const [id, keys] of Object.entries(keymap)) {
+    if (!placesOf(id).includes(place)) continue
+    for (const k of keys) {
+      if (k === key) return id
       if (k.startsWith(`${key} `)) starts = true
     }
   }

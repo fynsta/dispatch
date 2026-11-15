@@ -17,6 +17,7 @@ import { useList } from './listing'
 import { useScreen } from './screen'
 import { useView } from './view'
 import { useBooking } from './useBooking'
+import { useExtensions } from '../extensions/useExtensions'
 import { useCalendar } from './useCalendar'
 import { useCompose, type Answering } from './useCompose'
 import { useMailFiles } from './useMailFiles'
@@ -56,6 +57,7 @@ export type AppScope = {
   tasks: ReturnType<typeof useTasks>
   people: ReturnType<typeof usePeople>
   booking: ReturnType<typeof useBooking>
+  extensions: ReturnType<typeof useExtensions>
   feedOps: ReturnType<typeof feedActions>
   folderOps: ReturnType<typeof folderActions>
   tour: ReturnType<typeof useTour>

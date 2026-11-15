@@ -178,3 +178,17 @@ describe('off the Mac', () => {
     }
   })
 })
+
+describe('an extension’s command', () => {
+  const id = 'extension cleanup clean-up'
+  it('has no key until one is given, then runs from anywhere', () => {
+    expect(DEFAULT_KEYMAP[id]).toBeUndefined()
+    const keymap = keymapOf({ [id]: ['⌥C'] })
+    expect(lookup(keymap, '⌥C', 'list')).toBe(id)
+    expect(lookup(keymap, '⌥C', 'calendar')).toBe(id)
+  })
+
+  it('clashes with a built-in shortcut that has its key', () => {
+    expect(clashes(keymapOf({ [id]: ['E'] }), id, 'E')).toContain('done')
+  })
+})

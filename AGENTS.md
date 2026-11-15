@@ -60,7 +60,8 @@ Particularly look for improvements in:
 If you disagree with a change, ask why it is done that way. If you still disagree, say so in your report, and leave it out of the commit.
 
 Dispatch has no users yet. Change settings, stored data and APIs as the design needs, with no fallbacks or migrations
-for what was saved before.
+for what was saved before. That holds for the extension API (`extensions/dispatch.d.ts`) too: change it and the
+extensions in `extensions/` together, with no care for others written against it.
 
 The same goes for behaviour: a change that makes the code simpler or the app more alike is not held back because
 something would then work differently. Make it, or where it isn't yours to decide, propose it, and say plainly in your

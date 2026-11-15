@@ -185,6 +185,24 @@ export function aiRoutes(app: App, { desktop, withTaskMail }: Context) {
     }
   })
 
+  app.post('/api/ai/answer', async (req, res) => {
+    const { system, prompt, quick = false, accounts } = req.body
+    try {
+      for (const id of accounts) ai.allow(id)
+      res.json({ text: await ai.answer({ system: String(system), prompt: String(prompt), quick, feature: 'extension' }) })
+    } catch (error) {
+      refuse(res, error)
+    }
+  })
+
+  app.post('/api/ai/cost', async (req, res) => {
+    try {
+      res.json({ cost: await ai.costFor({ input: Number(req.body.input), output: Number(req.body.output) }, req.body.quick) })
+    } catch (error) {
+      refuse(res, error)
+    }
+  })
+
   // Suggests tasks from a conversation (⌘J → Suggest tasks) as [{ title, due }], for the user to accept or not (summary.ts).
   app.post('/api/ai/tasks', async (req, res) => {
     const { items = [], subject = '' } = req.body ?? {}

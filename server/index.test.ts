@@ -3109,6 +3109,19 @@ describe('AI', () => {
     expect(stub.requests[0].body.messages[1].content).toContain('List what Me has to do because of this conversation')
   })
 
+  it('answers an extension with the quick model, unless its prompt holds mail of an account left out of AI', async () => {
+    const me = account('me@example.com')
+    const out = account('out@example.com')
+    await api('ai', { on: true, provider: 'other', model: 'big-2', quick: 'small-1', url: stub.url, left: [out.id] }, 'PUT')
+    stub.requests = []
+    stub.reply = () => '1 | Newsletter'
+    expect((await api('ai/answer', { system: 'Pick', prompt: '1 | news', quick: true, accounts: [me.id] })).body).toEqual({ text: '1 | Newsletter' })
+    expect(stub.requests[0].body.model).toBe('small-1')
+    expect(await api('ai/answer', { system: 'Pick', prompt: '1 | news', quick: true, accounts: [me.id, out.id] })).toEqual({ status: 409, body: { error: 'out@example.com is left out of AI in Settings → AI.' } })
+    expect(stub.requests).toHaveLength(1)
+    expect((await api('ai/cost', { input: 1000, output: 100, quick: true })).body).toEqual({ cost: 0 })
+  })
+
   it('translates each piece of a message into the language asked for, answering it by its index', async () => {
     const me = account('me@example.com', { name: 'Me' })
     await api('ai', { on: true, provider: 'other', model: 'big-2', quick: 'small-1', url: stub.url }, 'PUT')

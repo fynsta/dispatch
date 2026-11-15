@@ -72,6 +72,8 @@ export type Settings = {
   autoUpdate?: boolean
   /** What the Dock shows for unread inbox mail: the count unless 'dot' or 'none'. */
   badge?: 'count' | 'dot' | 'none'
+  /** The IDs of the extensions turned on in Settings → Extensions. */
+  extensions?: string[]
   /** Whether to show the unread count in the menu bar (the tray off the Mac), with the newest unread mail a click away. Off unless set. */
   menuBar?: boolean
   /** Settings → Notifications (server/system/notifications.ts). */

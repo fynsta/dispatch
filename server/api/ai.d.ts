@@ -84,5 +84,9 @@ export type Routes = {
   'POST /api/ai/ask': { body: AskRequest; answer: Elsewhere; lines: StreamPart }
   // Search in plain words: the resulting query, and whether the model (`ai`) or the local word reader (`words`) made it.
   'POST /api/ai/query': { body: { text: string }; answer: { query: string; by: 'ai' | 'words' } }
+  // The model's whole answer, for extensions; `accounts` are those whose mail the prompt holds, refused when one is left out of AI.
+  'POST /api/ai/answer': { body: { system: string; prompt: string; quick?: boolean; accounts: string[] }; answer: { text: string } }
+  // What so many tokens would cost at list prices with the model `answer` would use; null where unknown.
+  'POST /api/ai/cost': { body: { input: number; output: number; quick?: boolean }; answer: { cost: number | null } }
 }
 export type App = AppOf<Routes>

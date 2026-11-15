@@ -65,17 +65,3 @@
   color: var(--muted);
 }
 
-.settings-body .choice [role='checkbox'] {
-  height: 30px;
-  padding: 0 var(--s3);
-  white-space: nowrap;
-  border-radius: var(--radius-sm);
-  color: var(--muted);
-}
-
-.settings-body .choice [role='checkbox'][aria-checked='true'] {
-  background: var(--raised);
-  color: var(--fg);
-  font-weight: 600;
-  box-shadow: 0 1px 2px rgba(25, 33, 39, 0.12);
-}

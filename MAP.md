@@ -157,6 +157,12 @@ Server and UI have a folder per area, under `server/` and `ui/src/`:
   AI stays in `settings/`. `inPlace.ts` splits a mail's text into the pieces it is translated in and shows each
   translated where it stands.
 - `voice/`: dictation.
+- `extensions/` (UI, and `server/extensions/`): extensions, which the window loads from the checkout's
+  `extensions/` (those that come with Dispatch, as `cleanup/`, Clean up mail) and the data folder's, each a folder
+  with manifest.json and main.js, off until turned on in Settings → Extensions (`settings/Extensions.tsx`). What a
+  main.js is given is typed in `extensions/dispatch.d.ts` and built in `ui/src/extensions/extensionApi.ts` from the
+  routes the app calls itself; `useExtensions.ts` loads and unloads them and puts their commands in the palette, and
+  `ExtensionDialogs.tsx` is all they can show: a form, a list to review and a bar of progress.
 - `settings/` (UI): Settings and its sections, the welcome, About. `Settings.tsx` has the window, its search, the
   heading with the switch of a section beside Mail (`SectionHeading`), and `Subpage`, a page in place of a section,
   which `SetAside` opens for a long list such as the senders whose images show; an account's page

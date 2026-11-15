@@ -1,0 +1,21 @@
+{
+  "account": { "name": "Mila Krause", "email": "mila@test.local" },
+  "signature": "Mila Krause",
+  "ai": {
+    "replies": [
+      { "when": "What can go", "text": "2 | Newsletters\n3 | Finished notifications\n5 | Newsletters\n6 | Finished notifications\n8 | Newsletters\n10 | Finished notifications" }
+    ]
+  },
+  "messages": [
+    { "from": "Anna Weber <anna@weber.test.local>", "subject": "Workshop agenda for Thursday", "text": "Hi Mila,\n\nhere is the agenda for Thursday. Could you take the second slot?\n\nAnna", "minutesAgo": 60 },
+    { "from": "Shoply <news@shoply.test.local>", "subject": "Black Week: up to 50% off", "text": "Only this week: up to half off everything in the shop.", "seen": true, "minutesAgo": 300 },
+    { "from": "Pollster <noreply@pollster.test.local>", "subject": "The poll “Team lunch” is closed", "text": "Your poll has closed. Thursday won with 6 votes.", "seen": true, "minutesAgo": 2000 },
+    { "from": "Hausverwaltung Main <info@hv-main.test.local>", "subject": "Heating service on 20 November", "text": "Dear Ms Krause,\n\nthe heating in your flat will be serviced on 20 November between 8 and 12.", "minutesAgo": 3000 },
+    { "from": "Reading Digest <digest@reading.test.local>", "subject": "Your weekly reading digest", "text": "Ten articles picked for you this week.", "seen": true, "minutesAgo": 5000 },
+    { "from": "Parcelo <tracking@parcelo.test.local>", "subject": "Your parcel was delivered", "text": "Your parcel 4471 was handed over at the door.", "seen": true, "minutesAgo": 8000 },
+    { "from": "Ben Fischer <ben@fischer.test.local>", "subject": "Photos from the weekend", "text": "Hey Mila, here are the photos from the lake. Ben", "seen": true, "minutesAgo": 10000 },
+    { "from": "Shoply <news@shoply.test.local>", "subject": "New arrivals for autumn", "text": "Fresh in: coats, scarves and boots.", "seen": true, "minutesAgo": 20000 },
+    { "from": "Nordbank <service@nordbank.test.local>", "subject": "Your statement for October is ready", "text": "Your account statement for October is ready in online banking.", "seen": true, "minutesAgo": 30000 },
+    { "from": "Webinars <events@webinars.test.local>", "subject": "Reminder: “Taxes for freelancers” starts tomorrow", "text": "The webinar starts tomorrow at 18:00.", "seen": true, "minutesAgo": 40000 }
+  ]
+}

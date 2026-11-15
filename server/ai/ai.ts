@@ -156,8 +156,7 @@ export function allow(accountId?: string) {
  */
 export async function* ask({ system, prompt, feature, quick = false, maxTokens = 16000 }: { system: string; prompt: string; feature: string; quick?: boolean; maxTokens?: number }, signal?: AbortSignal) {
   allow()
-  const settled = (config() as AiConfig & { provider: AiProvider, model: string })
-  const c = { ...settled, model: await resolve(settled, (quick && settled.quick?.trim()) || settled.model) }
+  const c = await modelFor(quick)
   const started = Date.now()
   let usage = null
   try {
@@ -169,6 +168,17 @@ export async function* ask({ system, prompt, feature, quick = false, maxTokens =
     if (usage) count(c, usage)
     log.info(`ai: ${feature}`, { provider: c.provider, model: c.model, input: usage?.input, output: usage?.output, ms: Date.now() - started, ...(signal?.aborted && { stopped: true }) })
   }
+}
+
+async function modelFor(quick: boolean) {
+  const settled = config() as AiConfig & { provider: AiProvider; model: string }
+  return { ...settled, model: await resolve(settled, (quick && settled.quick?.trim()) || settled.model) }
+}
+
+/** What `tokens` would cost with the model `ask` would use, as `costOf` says. */
+export async function costFor(tokens: Tokens, quick = false) {
+  allow()
+  return costOf(await modelFor(quick), tokens)
 }
 
 /** Adds a request's tokens, and its cost where known, to this month's use of the model that answered. */
