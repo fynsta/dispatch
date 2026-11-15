@@ -44,6 +44,12 @@ describe('the mail’s languages', () => {
     expect(writtenIn('https://example.com/a-very-long-link-that-says-nothing-at-all-about-what-language-anyone-writes-in anna@example.com')).toBeUndefined()
   })
 
+  it('does not count the blank characters a newsletter pads its preheader with', () => {
+    const padding = `${' ‌'.repeat(100)}${'ㅤ'.repeat(200)}`
+    expect(writtenIn(`Let’s get into all the little details\n\n${padding}\n\n${padding}`)).toBeUndefined()
+    expect(languagesOf({ text: `${padding}\n\n${padding}` })).toEqual([])
+  })
+
   it('tells no language when another is nearly as likely', () => {
     // English whose letter patterns are about as French ("information", "requirements"): franc puts French first, just.
     expect(writtenIn('Important information\nRemember to check the latest travel requirements before you fly.\nGet ready for your trip\nOnly five days left until your trip.')).toBeUndefined()

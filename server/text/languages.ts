@@ -78,7 +78,7 @@ export function languagesOf({ text = '', subject = '', html = '' }: MailText = {
     else for (const language of Object.keys(VOCABULARY)) if (monthsFor([language]).has(month)) found.add(language)
   }
   // Checking a bounded number of paragraphs finds a second language without a footer dominating the whole message.
-  const prose = sample.replace(/https?:\/\/\S+|\S+@\S+\.\S+/g, ' ')
+  const prose = proseOf(sample)
   for (const part of new Set([prose, ...prose.split(/\n\s*\n/).slice(0, 6)])) {
     if ((part.match(/\p{L}/gu)?.length ?? 0) < 80) continue
     const tag = ISO[franc(part.slice(0, 1500), { minLength: 80 })]
@@ -92,7 +92,7 @@ export function languagesOf({ text = '', subject = '', html = '' }: MailText = {
  * when there is too little of it to tell.
  */
 export function writtenIn(text: string): string | undefined {
-  const prose = text.replace(/https?:\/\/\S+|\S+@\S+\.\S+/g, ' ').slice(0, 3000)
+  const prose = proseOf(text).slice(0, 3000)
   const letters = prose.match(/\p{L}/gu)?.length ?? 0
   const latin = prose.match(/\p{Script=Latin}/gu)?.length ?? 0
   // Short Latin text could be any of many languages; a script of fewer languages tells its language in a word.
@@ -102,6 +102,9 @@ export function writtenIn(text: string): string | undefined {
   if (code === 'und' || next / score > CLOSE) return undefined
   return Intl.getCanonicalLocales(code)[0]
 }
+
+// Newsletters pad their preheader with blanks such as the Hangul Filler, which Unicode counts as a Korean letter.
+const proseOf = (text: string) => text.replace(/https?:\/\/\S+|\S+@\S+\.\S+|\p{Default_Ignorable_Code_Point}/gu, ' ')
 
 // The share of the likeliest language's score above which the next is too close to tell them apart.
 const CLOSE = 0.95
