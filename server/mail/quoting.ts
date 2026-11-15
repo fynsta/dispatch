@@ -108,7 +108,10 @@ export function outermost(node: Node, root: Element): ChildNode {
 }
 
 /** Whether a line is Outlook's "-----Original Message-----", which a plain-text reply puts above the header it quotes. */
-const isOriginalLine = (line: string, languages: string[]) => /^-{3,}/.test(line) && wordsFor('original', languages).test(line)
+const isOriginalLine = (line: string, languages: string[]) => {
+  const words = line.match(wordsFor('original', languages))
+  return Boolean(words) && (/^-{3,}/.test(line) || words![0] === line)
+}
 
 /**
  * Whether an element begins with the header of a mail it quotes, as replies from Outlook, Outlook for iPhone and web.de

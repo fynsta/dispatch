@@ -63,6 +63,11 @@ describe('trimQuote', () => {
     expect(shown(trimQuote(html.replace(' Original ', ' 原始邮件 ')))).toBe('你好，请发下你的订单号发自我的iPhone')
   })
 
+  it('hides QQ Mail’s quote under its 原始邮件 label with a rule beside it', () => {
+    const html = `<div>我刚刚加你了</div><article><div style="display:flex"><div>原始邮件</div><hr></div><table><tbody><tr><td><div><span>发件人：</span><span>Ben Okafor</span> <span>&lt;ben@example.org&gt;</span></div><div><span>发件时间：</span><span>2026年11月15日 18:41</span></div><div><span>收件人：</span><span>trip</span></div><div><span>主题：</span><span>Re: 通知</span></div></td></tr></tbody></table><div>Hi, here it is.</div></article>`
+    expect(shown(trimQuote(html))).toBe('我刚刚加你了')
+  })
+
   describe('hides the quotes plain text has, written as HTML with no marker', () => {
     const escaped = (line: string) => line.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
     // As a paragraph per block, and as one block with a line break per line, as ticket systems write text as HTML.
