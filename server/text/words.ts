@@ -565,7 +565,7 @@ export const GERMAN = {
   'Printing is only in the app.': 'Drucken geht nur in der App.',
   'Saving as PDF is only in the app.': 'Als PDF speichern geht nur in der App.',
   'There is no conversation to summarize.': 'Es gibt keine Konversation zum Zusammenfassen.',
-  'There is no message to translate.': 'Es gibt keine E-Mail zum Übersetzen.',
+  'There is no text to translate.': 'Es gibt keinen Text zum Übersetzen.',
   // translation/apple.ts: Apple's translation on this Mac.
   'Could not ask Apple’s translation: {error}': 'Apples Übersetzung konnte nicht gefragt werden: {error}',
   'Apple’s translation took too long.': 'Apples Übersetzung hat zu lange gebraucht.',

@@ -47,6 +47,8 @@ export type Settings = {
   language?: 'system' | 'en' | 'de'
   /** Tags of the languages the user reads besides their own, whose mail the reader doesn't offer to translate. */
   untranslated?: string[]
+  /** Tags of the languages whose mail the reader shows translated as it opens. */
+  alwaysTranslated?: string[]
   /** What translates mail (Settings → General): Apple's translation on this Mac, or AI; Apple's where it is unless set. */
   translator?: Translator
   /**

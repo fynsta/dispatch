@@ -549,3 +549,9 @@
 .hints kbd {
   margin-right: 6px;
 }
+
+/* Text still being translated, shown as it was meanwhile. */
+.plain [data-dispatch-pending] {
+  opacity: 0.45;
+  transition: opacity 0.25s;
+}

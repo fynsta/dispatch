@@ -5,7 +5,8 @@ import { useAsked } from '../useCalled'
 import type { QuickLook } from './FileViewer'
 import { ConversationAsk } from '../ai/ConversationAsk'
 import { SuggestedTasks } from '../ai/SuggestedTasks'
-import type { Translatable, Translating } from '../ai/Translation'
+import { foreign, useTranslated, type Translatable, type Translating } from '../ai/Translation'
+import { sameLanguage } from '../../../server/translation/translators.ts'
 
 const UNTRANSLATABLE: Translatable = { by: 'ai', translates: () => false }
 import { SenderAvatar } from '../components/Avatar'
@@ -74,11 +75,14 @@ export type Props = {
   onLabel?: (path: string) => void
   /** Whether ⌘J asks AI about the conversation (Settings → AI is on and ready). */
   ai?: boolean
-  /** What translates mail, for ⌘K → Translate this message and the offer, also for feed items; nothing can when left out. */
+  /** What translates mail, for ⌘K → Translate this conversation and the offer, also for feed items; nothing can when left out. */
   translator?: Translatable
   /** The languages whose mail isn't offered translated; `onUntranslated` adds one. */
   untranslated?: string[]
   onUntranslated: (language: string) => void
+  /** The languages whose mail shows translated as it opens; `onAlwaysTranslated` adds one. */
+  alwaysTranslated?: string[]
+  onAlwaysTranslated?: (language: string) => void
   /** Dictation settings, for ⌘D in the bar that asks about the conversation. */
   voice?: VoiceState
   control?: RefObject<ReaderControl | null>
@@ -143,7 +147,7 @@ export type Props = {
   onSuggested?: { make: (s: TaskSuggestion) => Promise<void>; edit: (s: TaskSuggestion) => void }
 }
 
-export function Reader({ thread, conversation, account, aliases = [], bodies, images, dismissed = [], trustedSenders = [], onDismiss, muted, labels = [], onLabel, ai = false, translator = UNTRANSLATABLE, untranslated = [], onUntranslated, voice, control, onLoaded, onReply, onDraft, onDiscard, sending, quickLook, thumbnails, onSaveAll, onFocused, onPerson, onPersonMenu, onUnsubscribe, feedIcons, onFeed, onOpenLink, onOpenAs, opensBehind, onFindMail, onShowEvent, onAddEvents, onShowInvite, onInvite, onRemoveInvite, onAnsweredInvite, calendarVersion, safetyVersion, strip, onSuggested, startAt }: Props) {
+export function Reader({ thread, conversation, account, aliases = [], bodies, images, dismissed = [], trustedSenders = [], onDismiss, muted, labels = [], onLabel, ai = false, translator = UNTRANSLATABLE, untranslated = [], onUntranslated, alwaysTranslated = [], onAlwaysTranslated, voice, control, onLoaded, onReply, onDraft, onDiscard, sending, quickLook, thumbnails, onSaveAll, onFocused, onPerson, onPersonMenu, onUnsubscribe, feedIcons, onFeed, onOpenLink, onOpenAs, opensBehind, onFindMail, onShowEvent, onAddEvents, onShowInvite, onInvite, onRemoveInvite, onAnsweredInvite, calendarVersion, safetyVersion, strip, onSuggested, startAt }: Props) {
   // The right-click menu of a feed item's title link.
   const [menu, setMenu] = useState<{ x: number; y: number; items: Command[] } | null>(null)
   const key = useKey()
@@ -186,21 +190,24 @@ export function Reader({ thread, conversation, account, aliases = [], bodies, im
   // ⌘J: AI's answer about the conversation, shown at the top.
   const [asking, setAsking] = useState(false)
   const [suggesting, setSuggesting] = useState(false)
-  // Messages shown translated instead of in their own text, until Show original.
-  const [translated, setTranslated] = useState(new Set<string>())
-  const showTranslated = (m: Summary) => {
-    setTranslated((ids) => new Set(ids).add(m.id))
-    setToggled((was) => new Map(was).set(m.id, true))
-    scrollTo.current = m.id
-  }
+  // Whether the conversation shows translated, and from which language where known; `off` once Show original is chosen,
+  // so mail in a language always translated stays as written.
+  const [translatedThread, setTranslatedThread] = useState<{ id: string; from?: string; off?: boolean } | null>(null)
+  const translated = translatedThread?.id === thread.id && !translatedThread.off ? translatedThread : null
+  const translate = (from?: string) => setTranslatedThread({ id: thread.id, from })
   const translatingOf = (m: Summary): Translating => ({
-    shown: translated.has(m.id),
-    onOriginal: () => setTranslated((ids) => new Set([...ids].filter((id) => id !== m.id))),
-    onTranslate: () => showTranslated(m),
+    shown: Boolean(translated) && !own(m.from),
+    onOriginal: () => setTranslatedThread({ id: thread.id, off: true }),
+    onTranslate: translate,
+    onAlways: onAlwaysTranslated && ((language) => (onAlwaysTranslated(language), translate(language))),
     ...translator,
     untranslated,
     onUntranslated,
   })
+  const translateAsOpened = (summary: Summary, language?: string) => {
+    if (own(summary.from) || !foreign(language, translator) || !alwaysTranslated.some((one) => sameLanguage(one, language))) return
+    setTranslatedThread((was) => (was?.id === thread.id ? was : { id: thread.id, from: language }))
+  }
   // IDs of messages that came through a list; they offer Unsubscribe beside the sender once loaded.
   const [listed, setListed] = useState(new Set<string>())
   // Names of the mailing lists messages came through, by message ID, shown after the sender.
@@ -214,6 +221,7 @@ export function Reader({ thread, conversation, account, aliases = [], bodies, im
     if (message.unsubscribe) setListed((ids) => (ids.has(summary.id) ? ids : new Set(ids).add(summary.id)))
     const list = message.list
     if (list) setLists((names) => (names.get(summary.id) === list.name ? names : new Map(names).set(summary.id, list.name)))
+    translateAsOpened(summary, message.language)
     onLoaded(summary, message)
   }
   const toggle = (m: Summary) => (setToggled((was) => new Map(was).set(m.id, !isOpen(m))), setFocusId(m.id), setPicked(true))
@@ -352,7 +360,7 @@ export function Reader({ thread, conversation, account, aliases = [], bodies, im
       else if (id === 'close-find' && finding.open) closeFind()
       else if (id === 'ai' && ai) setAsking((open) => !open)
       else if (id === 'ai-tasks' && ai && onSuggested) (setAsking(false), setSuggesting(true))
-      else if (id === 'translate' && translator.translates() && list[focused]) showTranslated(list[focused])
+      else if (id === 'translate' && translator.translates()) translate()
       // Space scrolls a page down, ⇧Space a page up.
       else if (id === 'page-down' || id === 'page-up') scroller()?.scrollBy({ top: (id === 'page-up' ? -0.85 : 0.85) * scroller()!.clientHeight, behavior: 'smooth' })
       else return false
@@ -432,6 +440,11 @@ export function Reader({ thread, conversation, account, aliases = [], bodies, im
   const answered = (picked && !focusedMessage?.draft && focusedMessage) || conversation.findLast((m) => !m.draft && !own(m.from)) || newest
   // AI reads the messages from the server, which holds no quoted ones; their replies' quotes carry them.
   const onServer = list.filter((m) => !m.draft && !isQuoted(m))
+  // Translated, the subject and the one-line rows of others' messages show in the reading language too.
+  const others = list.filter((m) => !m.draft && !own(m.from))
+  const heading = useTranslated({ accountId: thread.latest.accountId, texts: translated ? [thread.subject, ...others.map((m) => m.snippet ?? '')] : null, from: translated?.from, by: translator.by })
+  const snippetOf = (m: Summary) => (others.includes(m) ? heading.translations?.[others.indexOf(m) + 1] : undefined) ?? m.snippet
+  const subject = heading.translations?.[0] || thread.subject
   const sender = (m: Summary, small?: boolean) => <SenderAvatar person={m.from} feed={m.feed} icon={m.feed && feedIcons?.get(m.feed)} small={small} />
   const showSender = (m: Summary) => (m.feed ? onFeed && (() => onFeed(m.feed!)) : onPerson && !own(m.from) ? () => onPerson(m.from) : undefined)
   const feedTitle = (m: Summary) => t('Show {feed}', { feed: displayName(m.from) })
@@ -461,10 +474,10 @@ export function Reader({ thread, conversation, account, aliases = [], bodies, im
               onClick={(e) => onOpenLink && (e.preventDefault(), onOpenLink(thread.latest.link!))}
               onContextMenu={(e) => (e.preventDefault(), setMenu({ x: e.clientX, y: e.clientY, items: linkCommands(thread.latest.link!, onOpenLink, onOpenAs, opensBehind) }))}
             >
-              {thread.subject || t('(no subject)')}
+              {subject || t('(no subject)')}
             </a>
           ) : (
-            thread.subject || t('(no subject)')
+            heading.translations?.[0] ? <span title={thread.subject}>{subject}</span> : subject || t('(no subject)')
           )}
           {muted && <span className="tag">{t('Muted')}</span>}
           {labels.map((l) => (
@@ -659,7 +672,7 @@ export function Reader({ thread, conversation, account, aliases = [], bodies, im
                   <button className={isQuoted(m) ? 'reader-message folded is-quoted' : 'reader-message folded'} aria-expanded={false} onClick={() => toggle(m)} {...marks}>
                     {sender(m, true)}
                     <strong>{own(m.from) ? t('Me') : displayName(m.from)}</strong>
-                    <span className="snippet">{m.draft ? tag : m.snippet}</span>
+                    <span className="snippet">{m.draft ? tag : snippetOf(m)}</span>
                     {!!m.files?.length && <FileCount n={m.files.length} className="folded-files" />}
                     <time className="muted small">{isQuoted(m) && m.quoted.date ? m.quoted.date : shortDate(m.date)}</time>
                   </button>

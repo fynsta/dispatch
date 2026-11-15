@@ -814,6 +814,18 @@ describe('summaries', () => {
   })
 })
 
+describe('translations', () => {
+  it('keeps a translation of texts, by account, until the account goes', () => {
+    expect(cache.translationOf('a', 'k1')).toBeNull()
+    cache.saveTranslation('a', 'k1', ['Hello', ''])
+    cache.saveTranslation('b', 'k1', ['Hi'])
+    expect(cache.translationOf('a', 'k1')).toEqual(['Hello', ''])
+    cache.forget('a')
+    expect(cache.translationOf('a', 'k1')).toBeNull()
+    expect(cache.translationOf('b', 'k1')).toEqual(['Hi'])
+  })
+})
+
 describe('Gmail labels in the copy', () => {
   beforeEach(() => {
     cache.put('a', 'INBOX', [record({ uid: 1, threadId: 't1', labels: ['Work'] })])

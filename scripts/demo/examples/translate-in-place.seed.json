@@ -1,0 +1,126 @@
+{
+  "account": {
+    "name": "Mila Krause",
+    "email": "mila@test.local"
+  },
+  "signature": "Mila",
+  "translate": {
+    "wait": 1400,
+    "replies": [
+      {
+        "when": "Ihre Buchung: Boots",
+        "text": "Your booking: boat trip on 16 November"
+      },
+      {
+        "when": "Erinnerung: Ihre Bootsfahrt",
+        "text": "Reminder: your boat trip tomorrow"
+      },
+      {
+        "when": "Krause, vielen Dank",
+        "text": "Hello Ms Krause, thank you for your booking. Please let us know when you will arrive."
+      },
+      {
+        "when": "Krause, morgen um",
+        "text": "Hello Ms Krause, tomorrow at 10:00 we set off. We look forward to seeing you! Please bring warm clothes, it is still chilly on the lake in the morning."
+      },
+      {
+        "when": "Guten Tag Frau Krause",
+        "text": "Hello Ms Krause,"
+      },
+      {
+        "when": "vielen Dank für Ihre Buchung",
+        "text": "Thank you for your booking. Please let us know when you will arrive."
+      },
+      {
+        "when": "gerne, am Steg",
+        "text": "Sure, there is free parking at the pier. Here is your booking once more:"
+      },
+      {
+        "when": "Bei Regen fahren",
+        "text": "Please be there 20 minutes before departure. We sail in the rain too; the forecast is"
+      },
+      {
+        "when": "vor der Abfahrt da.",
+        "text": "Please be there 20 minutes before departure."
+      },
+      {
+        "when": "Abfahrt",
+        "text": "Departure"
+      },
+      {
+        "when": "Montag, 16. November",
+        "text": "Monday, 16 November, 10:00"
+      },
+      {
+        "when": "Treffpunkt",
+        "text": "Meeting point"
+      },
+      {
+        "when": "Steg 3",
+        "text": "Pier 3, lakeside promenade"
+      },
+      {
+        "when": "Personen",
+        "text": "Guests"
+      },
+      {
+        "when": "2 Erwachsene",
+        "text": "2 adults"
+      },
+      {
+        "when": "sehen Sie die Vorhersage",
+        "text": "on our website."
+      },
+      {
+        "when": "hier",
+        "text": "here"
+      },
+      {
+        "when": "Viele Grüße",
+        "text": "Kind regards\nYour team at Bootshaus Seeblick"
+      },
+      {
+        "when": "morgen um 10:00",
+        "text": "Tomorrow at 10:00 we set off. We look forward to seeing you! Please bring warm clothes, it is still chilly on the lake in the morning."
+      },
+      {
+        "when": "Bootshaus Seeblick",
+        "text": "Bootshaus Seeblick"
+      }
+    ]
+  },
+  "messages": [
+    {
+      "id": "booked",
+      "from": "Bootshaus Seeblick <info@seeblick.test.local>",
+      "subject": "Ihre Buchung: Bootsfahrt am 16. November",
+      "text": "Guten Tag Frau Krause,\n\nvielen Dank für Ihre Buchung. Bitte schreiben Sie uns, wann Sie ankommen.\n\nBootshaus Seeblick",
+      "seen": true,
+      "minutesAgo": 300
+    },
+    {
+      "id": "asked",
+      "replyTo": "booked",
+      "folder": "Sent",
+      "from": "Mila Krause <mila@test.local>",
+      "to": "Bootshaus Seeblick <info@seeblick.test.local>",
+      "subject": "Re: Ihre Buchung: Bootsfahrt am 16. November",
+      "text": "Hi, we'll arrive around 9:30. Is there parking at the pier?\n\nMila",
+      "seen": true,
+      "minutesAgo": 240
+    },
+    {
+      "replyTo": "asked",
+      "from": "Bootshaus Seeblick <info@seeblick.test.local>",
+      "subject": "Re: Ihre Buchung: Bootsfahrt am 16. November",
+      "html": "<div style='font-family:Helvetica,Arial,sans-serif;max-width:560px'><p>Guten Tag Frau Krause,</p><p>gerne, am Steg gibt es kostenlose Parkplätze. Hier noch einmal Ihre Buchung:</p><table style='border-collapse:collapse;width:100%;background:#eef4fa;border-radius:8px'><tr><td style='padding:8px 14px;color:#56657a;width:120px'>Abfahrt </td><td style='padding:8px 14px'><b>Montag, 16. November, 10:00</b></td></tr><tr><td style='padding:8px 14px;color:#56657a'>Treffpunkt</td><td style='padding:8px 14px'><b>Steg 3, Seepromenade</b></td></tr><tr><td style='padding:8px 14px;color:#56657a'>Personen</td><td style='padding:8px 14px'><b>2 Erwachsene</b></td></tr></table><p>Bitte seien Sie 20 Minuten vor der Abfahrt da. Bei Regen fahren wir trotzdem, <a href='https://seeblick.test.local/wetter'>hier</a> sehen Sie die Vorhersage.</p><p>Viele Grüße<br>Ihr Team vom Bootshaus Seeblick</p></div>",
+      "minutesAgo": 30
+    },
+    {
+      "from": "Bootshaus Seeblick <info@seeblick.test.local>",
+      "subject": "Erinnerung: Ihre Bootsfahrt morgen",
+      "text": "Guten Tag Frau Krause,\n\nmorgen um 10:00 geht es los. Wir freuen uns auf Sie! Denken Sie bitte an warme Kleidung, auf dem See ist es am Morgen noch frisch.\n\nBootshaus Seeblick",
+      "minutesAgo": 10
+    }
+  ]
+}

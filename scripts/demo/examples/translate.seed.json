@@ -1,19 +1,43 @@
 {
-  "account": { "name": "Mila Krause", "email": "mila@test.local" },
+  "account": {
+    "name": "Mila Krause",
+    "email": "mila@test.local"
+  },
   "signature": "Mila Krause",
   "ai": {
     "replies": [
       {
-        "when": "You translate email",
-        "text": "Dear Mr Krause,\n\nyour lease for the flat at Ahornstraße 12 runs until 31 March 2027. If you would like to extend it, please let us know by 31 December.\n\nWe would also like to replace the windows in the stairwell in the week of 17 November. Please make sure the caretaker can get into your cellar compartment then.\n\nKind regards\nHausverwaltung Main"
+        "when": "t i=..0..>Ihr Mietvertrag: Verl",
+        "text": "<t i=\"0\">Your lease: extension</t>\n<t i=\"1\">Dear Mr Krause, your lease for the flat at Lindenweg 7 runs until 31 March 2027.</t>"
+      },
+      {
+        "when": "t i=..0..>Sehr geehrter",
+        "text": "<t i=\"0\">Dear Mr Krause,</t>\n<t i=\"1\">your lease for the flat at Lindenweg 7 runs until 31 March 2027. If you would like to extend it, please let us know by 31 December.</t>\n<t i=\"2\">We would also like to replace the windows in the stairwell in the week of 17 November. Please make sure the caretaker can get into your cellar compartment then.</t>\n<t i=\"3\">Kind regards\nHausverwaltung Main</t>"
       }
     ]
   },
   "translate": {
+    "wait": 900,
     "replies": [
       {
-        "when": "Mietvertrag",
-        "text": "Dear Mr. Krause,\n\nYour rental agreement for the apartment at Ahornstraße 12 runs until March 31, 2027. If you would like to extend it, please let us know by December 31.\n\nIn addition, we would like to renew the windows in the stairwell in the week of November 17. Please make sure that the caretaker can then get into your basement compartment.\n\nYours sincerely\nHausverwaltung Main"
+        "when": "Mietvertrag: Verl",
+        "text": "Your rental agreement: extension"
+      },
+      {
+        "when": "Sehr geehrter Herr Krause",
+        "text": "Dear Mr. Krause,"
+      },
+      {
+        "when": "Ihr Mietvertrag für",
+        "text": "Your rental agreement for the apartment at Lindenweg 7 runs until March 31, 2027. If you would like to extend it, please let us know by December 31."
+      },
+      {
+        "when": "Außerdem",
+        "text": "In addition, we would like to renew the windows in the stairwell in the week of November 17. Please make sure that the caretaker can then get into your basement compartment."
+      },
+      {
+        "when": "Mit freundlichen",
+        "text": "Yours sincerely\nHausverwaltung Main"
       }
     ]
   },

@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { getAccount, listAccounts } from '../accounts/accounts.ts'
 import { calendarOn, settings } from '../settings.ts'
 import * as ai from '../ai/ai.ts'
@@ -22,7 +23,7 @@ import * as calendars from '../calendar/calendars.ts'
 import * as log from '../log.ts'
 import { sourceOf } from '../mail/sources.ts'
 import { keyOf, suggestingTasks, summarizing, tasksIn, textOf } from '../ai/summary.ts'
-import { TRANSLATE_LIMIT, translating } from '../ai/translate.ts'
+import { piecesOf, TRANSLATE_LIMIT, translating } from '../ai/translate.ts'
 import * as appleTranslation from '../translation/apple.ts'
 import { translatorOf } from '../translation/translators.ts'
 import { writtenIn } from '../text/languages.ts'
@@ -143,24 +144,34 @@ export function aiRoutes(app: App, { desktop, withTaskMail }: Context) {
     })
   })
 
-  // Translates a message into the language the user reads (⌘K → Translate this message, or the reader's offer): its own
-  // text without the quoted part, with Apple's translation (translation/apple.ts) or AI (translate.ts), as Settings →
-  // General picks.
+  // Translates the pieces of a message, as the window shows them, into the language the user reads, answering each by
+  // its index: with Apple's translation (translation/apple.ts) or AI (translate.ts), as Settings → General picks.
   app.post('/api/translate', async (req, res) => {
-    const { item, subject = '', language = 'en', from } = req.body ?? {}
-    if (!item) return res.status(400).json({ error: t('There is no message to translate.') })
+    const { accountId, texts, language = 'en', from } = req.body ?? {}
+    if (!Array.isArray(texts) || !texts.every((text) => typeof text === 'string')) return res.status(400).json({ error: t('There is no text to translate.') })
     const apple = translatorOf(settings().translator, { apple: await appleTranslation.languages(), ai: ai.state().ready }) === 'apple'
     if (!apple)
       try {
-        ai.allow(String(item.accountId))
+        ai.allow(String(accountId))
       } catch (error) {
         return refuse(res, error)
       }
     await streamed(res, 'translate', async (signal, say) => {
-      const text = await textOf(sourceOf(item.accountId), item, TRANSLATE_LIMIT)
-      if (!text.trim()) return say({ error: t('This message has no text to translate.') })
-      if (apple) return say({ text: await appleTranslation.translate(text, language, from ?? writtenIn(text)) })
-      for await (const part of ai.ask({ ...translating({ text, subject, language }), feature: 'translate', quick: true }, signal)) say({ text: part })
+      let size = 0
+      const fits = texts.filter((text) => (size += text.length) <= TRANSLATE_LIMIT)
+      if (!fits.some((text) => text.trim())) return say({ error: t('This message has no text to translate.') })
+      const key = createHash('sha256').update([apple ? 'apple' : 'ai', from ?? '', language, ...fits].join('\u0000')).digest('hex')
+      const translated = cache.translationOf(String(accountId), key) ?? []
+      if (translated.length) return translated.forEach((text, index) => say({ index, text }))
+      if (apple) {
+        translated.push(...(await appleTranslation.translate(fits, language, from ?? writtenIn(fits.join('\n\n')))))
+        translated.forEach((text, index) => say({ index, text }))
+      } else {
+        const pieces = piecesOf()
+        for await (const part of ai.ask({ ...translating({ texts: fits, language }), feature: 'translate', quick: true }, signal))
+          for (const piece of pieces(part)) (translated[piece.index] = piece.text), say(piece)
+      }
+      if (!signal.aborted && fits.every((_, index) => translated[index] !== undefined)) cache.saveTranslation(String(accountId), key, translated)
     })
   })
 

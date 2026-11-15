@@ -5,7 +5,7 @@
 // exit status 1.
 //
 //   languages                   → [tag]: the languages it can translate between
-//   translate { text, from, to } → { text }: `from` may be left out, to be told from the text; paragraphs are kept.
+//   translate { texts, from, to } → { texts }: each text translated, in order; `from` may be left out, to be told from them.
 //                                  Refuses with "missing" when a language isn't downloaded, "unsupported" when it can't translate it.
 //   prepare { from, to, frame }  → { installed }: shows Apple's prompt to download what translating `from` into `to`
 //                                  needs, over `frame`, and answers once it is downloaded; "cancelled" when it isn't wanted.
@@ -51,9 +51,9 @@ func split(_ translation: String, like paragraph: String) -> String {
 }
 
 @available(macOS 26, *)
-func translate(_ text: String, from: String?, to: String) async -> String {
+func translate(_ texts: [String], from: String?, to: String) async -> [String] {
   let target = Locale.Language(identifier: to)
-  guard let source = from.map({ Locale.Language(identifier: $0) }) ?? NLLanguageRecognizer.dominantLanguage(for: text).map({ Locale.Language(identifier: $0.rawValue) }) else {
+  guard let source = from.map({ Locale.Language(identifier: $0) }) ?? NLLanguageRecognizer.dominantLanguage(for: texts.joined(separator: "\n\n")).map({ Locale.Language(identifier: $0.rawValue) }) else {
     refuse("Its language can’t be told.", "unsupported")
   }
   switch await LanguageAvailability().status(from: source, to: target) {
@@ -61,20 +61,19 @@ func translate(_ text: String, from: String?, to: String) async -> String {
   case .supported: refuse("The language isn’t downloaded.", "missing")
   default: break
   }
-  // Paragraphs go one a request, so the translation keeps them apart; blank ones stay as they are. Apple's translation
-  // takes each line of a paragraph alone, which loses what it means (a name signing off is translated as a word) and
-  // gives back a blank line for each break; joined with <br>, which it keeps, a paragraph is read whole and keeps its lines.
-  let paragraphs = text.components(separatedBy: "\n\n")
-  let requests = paragraphs.enumerated().compactMap { index, paragraph in
-    paragraph.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : TranslationSession.Request(sourceText: joined(paragraph), clientIdentifier: String(index))
+  // Texts go one a request, so the translation keeps them apart; blank ones stay as they are. Apple's translation
+  // takes each line of a text alone, which loses what it means (a name signing off is translated as a word) and
+  // gives back a blank line for each break; joined with <br>, which it keeps, a text is read whole and keeps its lines.
+  let requests = texts.enumerated().compactMap { index, text in
+    text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : TranslationSession.Request(sourceText: joined(text), clientIdentifier: String(index))
   }
   do {
     let session = TranslationSession(installedSource: source, target: target)
-    var translated = paragraphs
+    var translated = texts
     for response in try await session.translations(from: requests) {
-      if let index = response.clientIdentifier.flatMap(Int.init) { translated[index] = split(response.targetText, like: paragraphs[index]) }
+      if let index = response.clientIdentifier.flatMap(Int.init) { translated[index] = split(response.targetText, like: texts[index]) }
     }
-    return translated.joined(separator: "\n\n")
+    return translated
   } catch {
     refuse(error.localizedDescription)
   }
@@ -135,8 +134,8 @@ func prepare(from: String, to: String, frame: [String: Double]?) -> Never {
       Task { answer(await languages()) }
     case "translate":
       let given = input()
-      guard let text = given["text"] as? String, let to = given["to"] as? String else { refuse("Give the text and the language to translate into.") }
-      Task { answer(["text": await translate(text, from: given["from"] as? String, to: to)]) }
+      guard let texts = given["texts"] as? [String], let to = given["to"] as? String else { refuse("Give the texts and the language to translate into.") }
+      Task { answer(["texts": await translate(texts, from: given["from"] as? String, to: to)]) }
     case "prepare":
       let given = input()
       guard let from = given["from"] as? String, let to = given["to"] as? String else { refuse("Give the languages to download.") }

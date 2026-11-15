@@ -28,6 +28,7 @@ export const PORTABLE = [
   'snippets',
   'language',
   'untranslated',
+  'alwaysTranslated',
   'translator',
   'sidebar',
   'person',

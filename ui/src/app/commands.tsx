@@ -183,7 +183,7 @@ function feedAndAiCommands(scope: CommandsScope): Command[] {
     // With AI off, only "Turn on AI" is listed (below).
     ...offer(scope, 'ai'),
     ...(openThread && translatableOf(settings).translates()
-      ? [{ id: 'translate', label: isFeed(openThread) ? t('Translate this item') : t('Translate this message'), group: t('Actions'), run: () => reader.current?.act('translate') }]
+      ? [{ id: 'translate', label: isFeed(openThread) ? t('Translate this item') : t('Translate this conversation'), group: t('Actions'), run: () => reader.current?.act('translate') }]
       : []),
     settings.ai?.on
       ? { id: 'ai-settings', label: t('AI settings'), group: t('Settings'), run: () => openSettings('ai') }

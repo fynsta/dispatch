@@ -65,6 +65,12 @@ export function ReadingSettings({ settings, onSave }: { settings: Settings; onSa
         undo={t('Offer again')}
         onUndo={(tag) => onSave({ untranslated: settings.untranslated?.filter((one) => one !== tag) })}
       />
+      <SetAside
+        label={t('Always translated')}
+        items={(settings.alwaysTranslated ?? []).map((tag) => [tag, languageName(tag)])}
+        undo={t('Stop')}
+        onUndo={(tag) => onSave({ alwaysTranslated: settings.alwaysTranslated?.filter((one) => one !== tag) })}
+      />
 
       <h3>{t('Privacy')}</h3>
       <Choice

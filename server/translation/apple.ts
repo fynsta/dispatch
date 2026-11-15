@@ -30,10 +30,10 @@ export function languages(): Promise<string[]> {
   return known.get(which) as Promise<string[]>
 }
 
-/** `text` translated into `to`, from `from` or else the language it is told to be in. */
-export async function translate(text: string, to: string, from?: string): Promise<string> {
+/** Each of `texts` translated into `to`, from `from` or else the language they are told to be in. */
+export async function translate(texts: string[], to: string, from?: string): Promise<string[]> {
   try {
-    return (await translator.run('translate', { text, to, ...(from && { from }) })).text
+    return (await translator.run('translate', { texts, to, ...(from && { from }) })).texts
   } catch (error) {
     const code = (error as { code?: string }).code
     if (code === 'missing') throw Object.assign(new Error(t('This language isn’t downloaded for translating yet.')), { download: from })

@@ -437,6 +437,7 @@ function mainPane(scope: AppLayoutScope) {
 function listPage(scope: AppLayoutScope) {
   const { calendar, tasks, people, feedIcons } = scope
   const { settings, saveSettings, desktop, identities, bodies } = scope.data
+  const addLanguage = (list: 'untranslated' | 'alwaysTranslated', language: string) => saveSettings({ [list]: [...new Set([...(settings[list] ?? []), language])] })
   const { openThread, openConversation } = scope.list
   const { reply, shownConversation, outgoingOf, editDraft } = scope.composer
   const { isMuted, shownLabels, discardDrafts, unsubscribe, openPage } = scope.triage
@@ -469,7 +470,9 @@ function listPage(scope: AppLayoutScope) {
               ai={settings.ai?.ready === true && !isFeed(openThread)}
               translator={translatableOf(settings)}
               untranslated={settings.untranslated}
-              onUntranslated={(language) => saveSettings({ untranslated: [...new Set([...(settings.untranslated ?? []), language])] })}
+              onUntranslated={(language) => addLanguage('untranslated', language)}
+              alwaysTranslated={settings.alwaysTranslated}
+              onAlwaysTranslated={(language) => addLanguage('alwaysTranslated', language)}
               voice={settings.voice}
               control={reader}
               // Bodies are fetched without marking the message read; it is marked read when shown, later or never per Settings → General.

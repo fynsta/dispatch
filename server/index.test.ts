@@ -3109,30 +3109,31 @@ describe('AI', () => {
     expect(stub.requests[0].body.messages[1].content).toContain('List what Me has to do because of this conversation')
   })
 
-  it('translates a message’s own text, without what it quotes, into the language asked for', async () => {
+  it('translates each piece of a message into the language asked for, answering it by its index', async () => {
     const me = account('me@example.com', { name: 'Me' })
     await api('ai', { on: true, provider: 'other', model: 'big-2', quick: 'small-1', url: stub.url }, 'PUT')
     stub.requests = []
-    stub.reply = () => 'Does 1pm work for you?'
-    mail.message.mockResolvedValue(
-      await mailFrom('Anna <anna@example.com>', 'Passt dir 13 Uhr?\r\n\r\nOn Mon, Me wrote:\r\n> Lunch on Friday?'),
-    )
-    const item = { accountId: me.id, folder: 'INBOX', uid: 7 }
-    expect(textIn(await streamOf('translate', { item, subject: 'Mittag', language: 'en' }))).toBe(
-      'Does 1pm work for you?',
-    )
-    expect(mail.message).toHaveBeenCalledWith(expect.objectContaining({ id: me.id }), 'INBOX', 7)
+    stub.reply = () => '<t i="0">Does 1pm work for you?</t>\n<t i="1">Anna</t>'
+    expect(await streamOf('translate', { accountId: me.id, texts: ['Passt dir 13 Uhr?', 'Anna'], language: 'en' })).toEqual([
+      { index: 0, text: 'Does 1pm work for you?' },
+      { index: 1, text: 'Anna' },
+    ])
     const [request] = stub.requests
     expect(request.body.model).toBe('small-1')
     expect(request.body.messages[0].content).toContain('into English')
-    expect(request.body.messages[1].content).toContain('Passt dir 13 Uhr?')
-    expect(request.body.messages[1].content).not.toContain('Lunch on Friday?')
+    expect(request.body.messages[1].content).toContain('<t i="0">Passt dir 13 Uhr?</t>')
 
-    mail.message.mockResolvedValue(await mailFrom('Anna <anna@example.com>', ''))
-    expect(await streamOf('translate', { item, language: 'en' })).toEqual([
-      { error: 'This message has no text to translate.' },
+    // Kept in mail.db, the same texts are answered as they were, without asking again, however the model would answer now.
+    stub.reply = () => '<t i="0">Is 1pm OK?</t>\n<t i="1">Anna</t>'
+    expect(await streamOf('translate', { accountId: me.id, texts: ['Passt dir 13 Uhr?', 'Anna'], language: 'en' })).toEqual([
+      { index: 0, text: 'Does 1pm work for you?' },
+      { index: 1, text: 'Anna' },
     ])
-    expect(await streamOf('translate', { language: 'en' })).toMatchObject({ status: 400 })
+    expect(stub.requests).toHaveLength(1)
+    expect((await streamOf('translate', { accountId: me.id, texts: ['Passt dir 13 Uhr?', 'Anna'], language: 'de' }))[0]).toEqual({ index: 0, text: 'Is 1pm OK?' })
+
+    expect(await streamOf('translate', { accountId: me.id, texts: [' '], language: 'en' })).toEqual([{ error: 'This message has no text to translate.' }])
+    expect(await streamOf('translate', { accountId: me.id, language: 'en' })).toMatchObject({ status: 400 })
   })
 
   it('translates with Apple’s translation where it is, from the message’s language, unless Settings → General picks AI', async () => {
@@ -3140,22 +3141,21 @@ describe('AI', () => {
     const file = translateFile(join(mkdtempSync(join(tmpdir(), 'dispatch-translate-')), 'translate.json'), { missing: ['ja'], replies: [{ when: 'Passt dir', text: 'Does 1pm suit you?' }] })
     vi.stubEnv('DISPATCH_TRANSLATE_HELPER', join(import.meta.dirname, '..', 'test', 'fake-translate.ts'))
     vi.stubEnv('DISPATCH_FAKE_TRANSLATE', file)
-    mail.message.mockResolvedValue(await mailFrom('Anna <anna@example.com>', 'Passt dir 13 Uhr?\r\n\r\nOn Mon, Me wrote:\r\n> Lunch on Friday?'))
-    const item = { accountId: me.id, folder: 'INBOX', uid: 7 }
+    const item = { accountId: me.id, texts: ['Passt dir 13 Uhr?', ''] }
     expect((await api('settings')).body.appleTranslates).toEqual(['de', 'en', 'fr', 'ja'])
-    expect(textIn(await streamOf('translate', { item, language: 'en', from: 'de' }))).toBe('Does 1pm suit you?')
-    expect(await streamOf('translate', { item, language: 'en', from: 'ja' })).toEqual([{ error: 'This language isn’t downloaded for translating yet.', download: 'ja' }])
-    expect(await streamOf('translate', { item, language: 'en', from: 'el' })).toEqual([{ error: 'Apple’s translation can’t translate this message.' }])
+    expect(await streamOf('translate', { ...item, language: 'en', from: 'de' })).toEqual([{ index: 0, text: 'Does 1pm suit you?' }, { index: 1, text: '' }])
+    expect(await streamOf('translate', { ...item, language: 'en', from: 'ja' })).toEqual([{ error: 'This language isn’t downloaded for translating yet.', download: 'ja' }])
+    expect(await streamOf('translate', { ...item, language: 'en', from: 'el' })).toEqual([{ error: 'Apple’s translation can’t translate this message.' }])
 
     // Apple's prompt asks to download it: cancelled, it stays missing; agreed to, it translates.
     writeFileSync(file, JSON.stringify({ ...JSON.parse(readFileSync(file, 'utf8')), cancels: true }))
     expect((await api('translate/download', { from: 'ja', to: 'en' })).body).toEqual({ installed: false })
     writeFileSync(file, JSON.stringify({ ...JSON.parse(readFileSync(file, 'utf8')), cancels: false }))
     expect((await api('translate/download', { from: 'ja', to: 'en' })).body).toEqual({ installed: true })
-    expect(textIn(await streamOf('translate', { item, language: 'en', from: 'ja' }))).toBe('Does 1pm suit you?')
+    expect((await streamOf('translate', { ...item, language: 'en', from: 'ja' }))[0]).toEqual({ index: 0, text: 'Does 1pm suit you?' })
 
     await api('settings', { translator: 'ai' })
-    expect(await streamOf('translate', { item, language: 'en', from: 'de' })).toMatchObject({ status: 409 })
+    expect(await streamOf('translate', { ...item, language: 'en', from: 'de' })).toMatchObject({ status: 409 })
   })
 
   it('answers a question from the mail its searches find, naming each message it read', async () => {

@@ -99,6 +99,11 @@ export default {
   // A message in another language, offered translated.
   'Written in {language}': 'Auf {language} geschrieben',
   Translate: 'Übersetzen',
+  'Always for {language}': 'Immer für {language}',
+  // Selected text, translated.
+  Selection: 'Auswahl',
+  'Translating…': 'Wird übersetzt …',
+  'Translate {language} mail as it opens': 'E-Mails auf {language} beim Öffnen übersetzen',
   'Never for {language}': 'Nie für {language}',
   'Don’t offer to translate {language} again': '{language} nicht mehr zum Übersetzen anbieten',
   'Tidying up what you dictated': 'Räumt auf, was du diktiert hast',

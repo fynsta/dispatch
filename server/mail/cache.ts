@@ -25,7 +25,7 @@ import type { Folder, Person } from '../api/mail.js'
 
 // A cache of a different version is dropped and re-synced rather than migrated; everything comes back from the servers.
 // Bump this whenever what is stored, or how it is derived, changes.
-const VERSION = 25
+const VERSION = 26
 // Additive changes, keyed by the version each produces, applied in place so everything needn't be synced again.
 const ADDED = {
   16: "ALTER TABLE messages ADD COLUMN email_id TEXT; CREATE INDEX messages_by_email ON messages (account, email_id) WHERE email_id <> ''",
@@ -56,7 +56,10 @@ const ADDED = {
   },
   // Kept text is fetched again with its headers (see wantingBodies).
   25: 'ALTER TABLE messages ADD COLUMN headers BLOB',
+  26: (db: DatabaseSync) => db.exec(TRANSLATIONS),
 }
+// What texts were translated into (see routes/ai.ts), as JSON, by account and a hash of the texts, their languages and translator.
+const TRANSLATIONS = 'CREATE TABLE IF NOT EXISTS translations (account TEXT NOT NULL, key TEXT NOT NULL, texts TEXT NOT NULL, PRIMARY KEY (account, key))'
 // What the outbox keeps to do at the servers (outbox.ts), in the order it was done, by account; `action` is JSON. It is
 // the user's own, so it stays when the rest is dropped and fetched again.
 const WAITING = 'CREATE TABLE IF NOT EXISTS waiting (seq INTEGER PRIMARY KEY AUTOINCREMENT, account TEXT NOT NULL, action TEXT NOT NULL)'
@@ -157,6 +160,7 @@ const SCHEMA = `
   ${STAYS};
   ${INVITES};
   ${WAITING};
+  ${TRANSLATIONS};
   ${TEXT_INDEX}
 `
 
@@ -228,6 +232,7 @@ export function forget(accountId: string) {
     db.prepare('DELETE FROM folders WHERE account = ?').run(accountId)
     db.prepare('DELETE FROM lists WHERE account = ?').run(accountId)
     db.prepare('DELETE FROM summaries WHERE account = ?').run(accountId)
+    db.prepare('DELETE FROM translations WHERE account = ?').run(accountId)
     db.prepare('DELETE FROM flights WHERE account = ?').run(accountId)
     db.prepare('DELETE FROM stays WHERE account = ?').run(accountId)
     db.prepare('DELETE FROM invites WHERE account = ?').run(accountId)
@@ -239,6 +244,16 @@ export const summaryOf: (accountId: string, key: string) => string | null = (acc
 
 export function saveSummary(accountId: string, key: string, text: string) {
   db?.prepare('INSERT OR REPLACE INTO summaries (account, key, text, made) VALUES (?, ?, ?, ?)').run(accountId, key, text, new Date().toISOString())
+}
+
+/** The stored translation of texts by account and `key`, or null. */
+export function translationOf(accountId: string, key: string): string[] | null {
+  const row = db?.prepare('SELECT texts FROM translations WHERE account = ? AND key = ?').get(accountId, key) as { texts: string } | undefined
+  return row ? JSON.parse(row.texts) : null
+}
+
+export function saveTranslation(accountId: string, key: string, texts: string[]) {
+  db?.prepare('INSERT OR REPLACE INTO translations (account, key, texts) VALUES (?, ?, ?)').run(accountId, key, JSON.stringify(texts))
 }
 
 /** The hierarchy delimiter between a folder and its parent as the server last reported it, or null. */

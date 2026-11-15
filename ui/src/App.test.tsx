@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { day, dropEvents, emit, FakeServer, FOLDERS, mail, occurrence, Refusal, account } from '../../test/fake-backend'
+import { day, dropEvents, emit, FakeServer, FOLDERS, mail, occurrence, Refusal, account, type Call } from '../../test/fake-backend'
 import { App } from './App'
 import { me, anna, ben, inbox, files, twoAccounts, start, rows, subjects, selected, picked, toast, title, press, go, reading, field, body, header, searchField, command, sidebar, railItem, folderItems, runCommand, toasted, typeInPalette, paletteItems, palette, sheet, openFolder, item, dragTo, chipNames } from '../../test/app'
 import { applyAppearance } from './mail/appearance'
@@ -1427,28 +1427,32 @@ describe('AI', () => {
     expect(reading()).not.toBeNull()
   })
 
+  // Translates each text it is sent from `words`, and leaves the rest as it is.
+  const translating = (words: Record<string, string>) => (call: Call) => lines(...(call.body.texts as string[]).map((text, index) => ({ index, text: words[text] ?? text })))
+  const said = 'Text of Re: Lunch on Friday?'
+
   it('translates the message read in place of its text, until Show original', async () => {
     const server = ready(inbox())
     await start(server)
-    server.on('POST translate', () => lines({ text: 'Does 1pm ' }, { text: 'work for you?' }))
+    server.on('POST translate', translating({ [said]: 'Does 1pm work for you?' }))
     fireEvent.click(rows().find((r) => r.textContent?.includes('Lunch on Friday?'))!)
     await waitFor(() => expect(reading()).not.toBeNull())
-    expect(await screen.findByText('Text of Re: Lunch on Friday?')).toBeInTheDocument()
+    expect(await screen.findByText(said)).toBeInTheDocument()
 
-    runCommand('Translate this message')
+    runCommand('Translate this conversation')
     expect(await screen.findByText('Does 1pm work for you?')).toBeInTheDocument()
     expect(screen.getByRole('note')).toHaveTextContent('Translated into English')
-    const asked = server.requests('POST translate')[0].body as { item: { messageId: string }; language: string }
-    expect(asked).toMatchObject({ item: { messageId: '<lunch-3@test>' }, language: 'en' })
-    expect(screen.queryByText('Text of Re: Lunch on Friday?')).toBeNull()
+    const asked = () => server.requests('POST translate').filter((call) => call.body.texts.includes(said))
+    expect(asked()[0].body).toMatchObject({ language: 'en' })
+    expect(screen.queryByText(said)).toBeNull()
 
     fireEvent.click(screen.getByRole('button', { name: 'Show original' }))
     expect(screen.queryByText('Does 1pm work for you?')).toBeNull()
-    expect(screen.getByText('Text of Re: Lunch on Friday?')).toBeInTheDocument()
+    expect(screen.getByText(said)).toBeInTheDocument()
     // Shown again, it is the translation made, without asking again.
-    runCommand('Translate this message')
+    runCommand('Translate this conversation')
     expect(await screen.findByText('Does 1pm work for you?')).toBeInTheDocument()
-    expect(server.requests('POST translate')).toHaveLength(1)
+    expect(asked()).toHaveLength(1)
   })
 
   it.each([
@@ -1458,12 +1462,12 @@ describe('AI', () => {
     const server = inbox()
     Object.assign(server.settings, { appleTranslates: ['de', 'en'], translator })
     await start(server)
-    server.on('POST translate', () => lines({ text: 'Does 1pm work for you?' }))
+    server.on('POST translate', translating({ [said]: 'Does 1pm work for you?' }))
     fireEvent.click(rows().find((r) => r.textContent?.includes('Lunch on Friday?'))!)
-    expect(await screen.findByText('Text of Re: Lunch on Friday?')).toBeInTheDocument()
+    expect(await screen.findByText(said)).toBeInTheDocument()
     press('k', { metaKey: true })
     typeInPalette('Type a command or folder…', 'Translate')
-    expect(paletteItems().includes('Translate this message')).toBe(offered)
+    expect(paletteItems().includes('Translate this conversation')).toBe(offered)
     if (!offered) return
     fireEvent.keyDown(screen.getByPlaceholderText('Type a command or folder…'), { key: 'Enter' })
     expect(await screen.findByText('Does 1pm work for you?')).toBeInTheDocument()

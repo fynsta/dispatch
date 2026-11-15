@@ -82,6 +82,7 @@ const INDEX: { label: string; section: Section; also?: string; when?: (settings:
   { label: phrase('Done in the person panel'), section: 'reading', also: 'archive answered' },
   { label: phrase('Translate with'), section: 'reading', also: 'translate translation apple ai on device' },
   { label: phrase('Not offered to translate'), section: 'reading', also: 'translate translation languages read', when: (s) => Boolean(s.untranslated?.length) },
+  { label: phrase('Always translated'), section: 'reading', also: 'translate translation languages automatic', when: (s) => Boolean(s.alwaysTranslated?.length) },
   { label: phrase('Images in mail'), section: 'reading', also: 'privacy remote pictures load show block tracking pixels trackers' },
   { label: phrase('Images always shown from'), section: 'reading', also: 'privacy allowed senders domains remote pictures', when: (s) => imagesAllowedFrom(s).length > 0 },
   { label: phrase('Read receipts'), section: 'reading', also: 'privacy receipt disposition notification mdn return opened' },

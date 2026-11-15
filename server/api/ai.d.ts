@@ -35,7 +35,7 @@ export type AiCatalog = { models: string[]; names: Record<string, string>; famil
 export type Found = { summary: Summary; query: string } | { event: Occurrence; query: string }
 /** One streamed line from the AI routes: model text, or other parts such as Ask's sources. */
 /** `download`, with an error: the language to download for Apple's translation first. */
-export type StreamPart = { text?: string; error?: string; download?: string; kept?: boolean; queries?: string[]; followed?: string[]; sources?: Found[] }
+export type StreamPart = { text?: string; index?: number; error?: string; download?: string; kept?: boolean; queries?: string[]; followed?: string[]; sources?: Found[] }
 /** A task the AI suggests from a conversation: its title and due day or instant (null for none). */
 export type TaskSuggestion = { title: string; due: string | null }
 
@@ -66,8 +66,8 @@ export type WriteRequest = {
 }
 /** Summarize a conversation, or with `question` answer a question about it, given the earlier exchange in `before`. */
 export type SummaryRequest = Conversation & { question?: string; before?: { question: string; answer: string }[] }
-/** A message to translate into `language` (a tag such as 'de'), from `from` where its language is known. */
-export type TranslateRequest = { item: Summary; subject?: string; language?: string; from?: string }
+/** The pieces of a message of `accountId`'s to translate into `language` (a tag such as 'de'), from `from` where its language is known. */
+export type TranslateRequest = { accountId: string; texts: string[]; language?: string; from?: string }
 export type AskRequest = { question: string }
 
 export type Routes = {

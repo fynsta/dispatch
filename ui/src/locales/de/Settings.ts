@@ -110,6 +110,7 @@ export default {
   Blocked: 'Blockiert',
   Unblock: 'Freigeben',
   'Not offered to translate': 'Nicht zum Übersetzen angeboten',
+  'Always translated': 'Immer übersetzt',
   'Translate with': 'Übersetzen mit',
   Apple: 'Apple',
   'Set up AI in Settings → AI to translate with it.': 'Richte KI unter Einstellungen → KI ein, um damit zu übersetzen.',

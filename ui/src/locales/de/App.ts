@@ -291,7 +291,7 @@ export default {
   'Feed settings': 'Feed-Einstellungen',
   'Turn on feeds': 'Feeds einschalten',
   'Summarize this conversation': 'Diese Konversation zusammenfassen',
-  'Translate this message': 'Diese Nachricht übersetzen',
+  'Translate this conversation': 'Diese Konversation übersetzen',
   'Translate this item': 'Diesen Beitrag übersetzen',
   'Ask your mail': 'Frag deine E-Mails',
   'AI settings': 'KI-Einstellungen',

@@ -154,7 +154,8 @@ Server and UI have a folder per area, under `server/` and `ui/src/`:
   window's note and for what the server holds back from warned mail (its bookings, its page).
 - `ai/`: AI providers, Ask, summaries, translating, writing; in the UI the views that show them: Ask your mail, the
   conversation's ⌘J panel and its suggested tasks, a translation, and Write with AI's line in the composer. Settings →
-  AI stays in `settings/`.
+  AI stays in `settings/`. `inPlace.ts` splits a mail's text into the pieces it is translated in and shows each
+  translated where it stands.
 - `voice/`: dictation.
 - `settings/` (UI): Settings and its sections, the welcome, About. `Settings.tsx` has the window, its search, the
   heading with the switch of a section beside Mail (`SectionHeading`), and `Subpage`, a page in place of a section,

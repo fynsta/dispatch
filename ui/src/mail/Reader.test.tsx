@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import type { ComponentProps } from 'react'
 import { afterEach, describe, expect, it, vi, beforeEach } from 'vitest'
-import { account, day, FakeServer, mail, Refusal } from '../../../test/fake-backend'
+import { account, day, FakeServer, mail, Refusal, type Call } from '../../../test/fake-backend'
 import { framed } from '../../../test/frames'
 import { applyAppearance } from './appearance'
 import { bodyStore, type Bodies } from './bodies'
@@ -1569,25 +1569,73 @@ describe('a message in another language', () => {
   const said = 'Bonjour, merci pour ton message.'
   const bodies = (language: string) => ({ '<fr@test>': { text: said, language } })
   const translator = { by: 'apple' as const, translates: () => true }
+  // Translates each text it is sent from `words`, and leaves the rest as it is.
+  const answering = (words: Record<string, string>) => (call: Call) =>
+    new Response((call.body.texts as string[]).map((text, index) => `${JSON.stringify({ index, text: words[text] ?? text })}\n`).join(''))
 
   it('offers to translate it, and translates it from its language', async () => {
-    const { server } = open([french], { translator }, bodies('fr'), (s) => s.on('POST translate', () => new Response(`${JSON.stringify({ text: 'Hello, thanks for your message.' })}\n`)))
+    const { server } = open([french], { translator }, bodies('fr'), (s) => s.on('POST translate', answering({ [said]: 'Hello, thanks for your message.' })))
     fireEvent.click(await screen.findByRole('button', { name: 'Translate' }))
     expect(await screen.findByText('Hello, thanks for your message.')).toBeInTheDocument()
     expect(screen.getByText('Translated from French')).toBeInTheDocument()
-    expect(server.requests('POST translate')[0].body).toMatchObject({ language: 'en', from: 'fr' })
+    expect(server.requests('POST translate').map((call) => call.body)).toContainEqual(expect.objectContaining({ texts: [said], language: 'en', from: 'fr' }))
+  })
+
+  it('translates the whole conversation: its subject, others’ messages and their folded rows, but not the user’s own', async () => {
+    const first = mail({ from: anna, seen: true, threadId: 'fr', subject: 'Réunion', snippet: 'On se voit lundi ?', messageId: '<fr-1@test>', date: '2026-11-01T10:00:00Z' })
+    const mine = mail({ from: { name: 'Me', address: 'me@example.com' }, seen: true, threadId: 'fr', subject: 'Réunion', snippet: 'Yes, Monday works.', messageId: '<fr-2@test>', date: '2026-11-02T10:00:00Z' })
+    const last = mail({ from: anna, seen: true, threadId: 'fr', subject: 'Réunion', messageId: '<fr-3@test>', date: '2026-11-03T10:00:00Z' })
+    const words = { Réunion: 'Meeting', 'On se voit lundi ?': 'See you Monday?', 'À demain.': 'See you tomorrow.' }
+    open([first, mine, last], { translator }, { '<fr-2@test>': { text: 'Yes, Monday works.', language: 'en' }, '<fr-3@test>': { text: 'À demain.', language: 'fr' } }, (s) => s.on('POST translate', answering(words)))
+    fireEvent.click(await screen.findByRole('button', { name: 'Translate' }))
+    expect(await screen.findByText('See you tomorrow.')).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: /Meeting/ })).toBeInTheDocument()
+    expect(screen.getByText('See you Monday?')).toBeInTheDocument()
+    // The user's own message keeps its row as written.
+    expect(screen.getByText('Yes, Monday works.')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Show original' }))
+    expect(await screen.findByRole('heading', { name: /Réunion/ })).toBeInTheDocument()
+    expect(screen.getByText('À demain.')).toBeInTheDocument()
+  })
+
+  it('keeps the text showing, faded, until its translation arrives', async () => {
+    const another = mail({ from: anna, seen: true, messageId: '<fr-slow@test>' })
+    let answer = (_: string) => {}
+    open([another], { translator }, { '<fr-slow@test>': { text: 'Bonjour.', language: 'fr' } }, (s) =>
+      s.on('POST translate', (call) =>
+        call.body.texts.includes('Bonjour.')
+          ? new Response(new ReadableStream({ start: (stream) => void (answer = (line) => (stream.enqueue(new TextEncoder().encode(line)), stream.close())) }))
+          : answering({})(call),
+      ),
+    )
+    fireEvent.click(await screen.findByRole('button', { name: 'Translate' }))
+    expect(await screen.findByText('Bonjour.')).toHaveAttribute('data-dispatch-pending')
+    expect(screen.queryByRole('button', { name: 'Show original' })).toBeNull()
+    answer(`${JSON.stringify({ index: 0, text: 'Hello, thanks for your message.' })}\n`)
+    expect(await screen.findByText('Hello, thanks for your message.')).not.toHaveAttribute('data-dispatch-pending')
+    expect(screen.getByRole('button', { name: 'Show original' })).toBeInTheDocument()
+  })
+
+  it('cancels a translation still on its way, back to the text as written', async () => {
+    const another = mail({ from: anna, seen: true, messageId: '<fr-cancel@test>' })
+    open([another], { translator }, { '<fr-cancel@test>': { text: 'Au revoir.', language: 'fr' } }, (s) => s.on('POST translate', () => new Response(new ReadableStream())))
+    fireEvent.click(await screen.findByRole('button', { name: 'Translate' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Cancel' }))
+    expect(screen.getByText('Au revoir.')).not.toHaveAttribute('data-dispatch-pending')
+    expect(screen.getByRole('button', { name: 'Translate' })).toBeInTheDocument()
   })
 
   it.each([
     ['translates it once its language is downloaded', true],
     ['offers the download again when Apple’s prompt is cancelled', false],
   ])('%s', async (_, agrees) => {
-    // A message of its own, as the one translated above is shown from what was kept.
+    // A text of its own, as the one translated above is shown from what was kept.
     const another = mail({ from: anna, seen: true, messageId: `<fr-${agrees}@test>` })
     let downloaded = false
-    const answer = () => (downloaded ? { text: 'Hello, thanks for your message.' } : { error: 'This language isn’t downloaded for translating yet.', download: 'fr' })
-    const { server } = open([another], { translator }, { [`<fr-${agrees}@test>`]: { text: said, language: 'fr' } }, (s) => {
-      s.on('POST translate', () => new Response(`${JSON.stringify(answer())}\n`))
+    const text = `${said} ${agrees}`
+    const missing = new Response(`${JSON.stringify({ error: 'This language isn’t downloaded for translating yet.', download: 'fr' })}\n`)
+    const { server } = open([another], { translator }, { [`<fr-${agrees}@test>`]: { text, language: 'fr' } }, (s) => {
+      s.on('POST translate', (call) => (downloaded ? answering({ [text]: 'Hello, thanks for your message.' })(call) : missing.clone()))
       s.on('POST translate/download', () => ((downloaded = agrees), { installed: agrees }))
     })
     fireEvent.click(await screen.findByRole('button', { name: 'Translate' }))
@@ -1595,7 +1643,59 @@ describe('a message in another language', () => {
     await waitFor(() => expect(server.requests('POST translate/download')[0]?.body).toEqual({ from: 'fr', to: 'en' }))
     if (agrees) expect(await screen.findByText('Hello, thanks for your message.')).toBeInTheDocument()
     else expect(await screen.findByRole('button', { name: 'Download French' })).toBeInTheDocument()
-    expect(server.requests('POST translate')).toHaveLength(agrees ? 2 : 1)
+    expect(server.requests('POST translate').filter((call) => call.body.texts.includes(text))).toHaveLength(agrees ? 2 : 1)
+  })
+
+  it('translates HTML mail where its text stands, keeping its links, and puts the original back', async () => {
+    const html = mail({ from: anna, seen: true, messageId: '<fr-html@test>' })
+    const body = '<table><tr><td>Payez <a href="https://pay.example.com">ici</a>.</td></tr></table>'
+    const pieces = ['Pay', 'here', '.']
+    const { server } = open([html], { translator }, { '<fr-html@test>': { html: body, language: 'fr' } }, (s) =>
+      s.on('POST translate', () => new Response(pieces.map((text, index) => `${JSON.stringify({ index, text })}\n`).join(''))),
+    )
+    fireEvent.click(await screen.findByRole('button', { name: 'Translate' }))
+    await waitFor(() => expect(frame().contentDocument!.querySelector('td')!.innerHTML).toBe('Pay <a href="https://pay.example.com" target="_blank">here</a>.'))
+    expect(server.requests('POST translate')[0].body).toMatchObject({ texts: ['Payez ', 'ici', '.'] })
+    fireEvent.click(screen.getByRole('button', { name: 'Show original' }))
+    expect(frame().contentDocument!.querySelector('td')!.textContent).toBe('Payez ici.')
+  })
+
+  it('opens translated in a language always translated, until Show original', async () => {
+    const always = mail({ from: anna, seen: true, messageId: '<fr-always@test>' })
+    open([always], { translator, alwaysTranslated: ['fr'] }, { '<fr-always@test>': { text: 'Salut !', language: 'fr' } }, (s) => s.on('POST translate', answering({ 'Salut !': 'Hi!' })))
+    expect(await screen.findByText('Hi!')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Show original' }))
+    expect(await screen.findByText('Salut !')).toBeInTheDocument()
+    expect(screen.queryByText('Translated from French')).toBeNull()
+  })
+
+  it('translates now and from then on, for a language the reader always wants translated', async () => {
+    const onAlwaysTranslated = vi.fn()
+    open([french], { translator, onAlwaysTranslated }, bodies('fr'), (s) => s.on('POST translate', answering({})))
+    fireEvent.click(await screen.findByRole('button', { name: 'Always for French' }))
+    expect(onAlwaysTranslated).toHaveBeenCalledWith('fr')
+    expect(await screen.findByText('Translated from French')).toBeInTheDocument()
+  })
+
+  it('translates selected text in a note beside it, from a right-click', async () => {
+    const mixed = mail({ from: anna, seen: true, messageId: '<mixed@test>' })
+    open([mixed], { translator }, { '<mixed@test>': { text: 'See you there.\n\nBis morgen!', language: 'en' } }, (s) => s.on('POST translate', answering({ 'Bis morgen!': 'See you tomorrow!' })))
+    const german = (await screen.findByText(/Bis morgen!/)).firstChild!
+    const range = document.createRange()
+    range.setStart(german, german.textContent!.indexOf('Bis'))
+    range.setEnd(german, german.textContent!.length)
+    getSelection()!.removeAllRanges()
+    getSelection()!.addRange(range)
+    fireEvent.contextMenu(german.parentElement!, { clientX: 40, clientY: 40 })
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Translate' }))
+    expect(await screen.findByText('See you tomorrow!')).toBeInTheDocument()
+    // Esc closes the note alone: the app's keys, which would leave the conversation, never hear it.
+    const appKeys = vi.fn()
+    window.addEventListener('keydown', appKeys)
+    fireEvent.keyDown(document.body, { key: 'Escape' })
+    window.removeEventListener('keydown', appKeys)
+    await waitFor(() => expect(screen.queryByText('See you tomorrow!')).toBeNull())
+    expect(appKeys).not.toHaveBeenCalled()
   })
 
   it('stops offering it for a language the reader turns off', async () => {

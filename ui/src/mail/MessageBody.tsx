@@ -1,7 +1,8 @@
 import { ArrowUpRight, BadgeCheck, Ellipsis, Globe, ImageOff, Lock, Moon, ShieldAlert, Sun } from 'lucide-react'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { attachmentUrl, feedPageIconUrl } from '../api'
-import { TranslateOffer, Translation, type Translating } from '../ai/Translation'
+import { foreign, SelectionTranslation, TranslateOffer, TranslationNote, useTranslated, type Translating } from '../ai/Translation'
+import { originalAt, piecesIn, showTranslations, type Piece } from '../ai/inPlace'
 import { useAppearance, useDarkScheme } from './appearance'
 import type { Bodies } from './bodies'
 import { Ask } from '../components/Confirm'
@@ -147,12 +148,35 @@ export function MessageBody({
     const visible = (!whole && trimmed) || html
     return visible && (markForwards(visible, message?.subject ?? '', isOwn) ?? visible)
   }, [html, trimmed, whole])
+  // What the message shows, in the pieces it is translated in: the frame's (inPlace.ts), or a plain text's paragraphs.
+  const plainShown = (!whole && trimmed) || message?.text || ''
+  const paragraphs = useMemo(() => plainShown.split(/\n{2,}/), [plainShown])
+  const [framed, setFramed] = useState<string[] | null>(null)
+  // Others' messages, unless they are known to be in the reading language or one nothing here translates.
+  const translatedHere = translating.shown && (!message?.language || foreign(message.language, translating))
+  const translated = useTranslated({ accountId: summary.accountId, texts: translatedHere ? (html ? framed : paragraphs) : null, from: message?.language, by: translating.by })
   // The right-click menu of a file or link in the message, at the pointer.
   const [menu, setMenu] = useState<{ x: number; y: number; items: Command[] } | null>(null)
   // The link under the pointer (its URL shows at the reader's foot), and a clicked link that asks before opening.
   const [hovered, setHovered] = useState<{ url: string; x: number; y: number; note?: boolean } | null>(null)
   const hover = (url: string | null, x = 0, y = 0, note = false) => setHovered(url && (note || /^https?:/i.test(url)) ? { url, x, y, note } : null)
   const [asking, setAsking] = useState<{ url: string; reasons: string[]; onOpen?: () => void } | null>(null)
+  // Selected text being translated in a note beside it, until the next click or Esc.
+  const [picked, setPicked] = useState<{ text: string; x: number; y: number } | null>(null)
+  useEffect(() => {
+    if (!picked) return
+    const close = () => setPicked(null)
+    // Caught before the app's keys, so Esc closes the note and not the conversation too.
+    const escape = (e: KeyboardEvent) => e.key === 'Escape' && (e.stopPropagation(), close())
+    window.addEventListener('pointerdown', close)
+    window.addEventListener('blur', close)
+    window.addEventListener('keydown', escape, true)
+    return () => {
+      window.removeEventListener('pointerdown', close)
+      window.removeEventListener('blur', close)
+      window.removeEventListener('keydown', escape, true)
+    }
+  }, [picked])
   const [dismissing, setDismissing] = useState(false)
   // Dismissal hides a message's note. Current URL reputation evidence still guards its links.
   // Trusting the sender keeps authentication failures and warnings about forwarded messages visible.
@@ -209,6 +233,19 @@ export function MessageBody({
 
   function linkMenu(url: string, x: number, y: number) {
     setMenu({ x, y, items: linkCommands(url, onOpenLink, onOpenAs, opensBehind, (open) => askFirst(url, open)) })
+  }
+
+  /** Menu for selected text: copy it, or translate it into the reading language when something translates. */
+  function selectionMenu(text: string, x: number, y: number) {
+    const group = t('Selection')
+    setMenu({
+      x,
+      y,
+      items: [
+        { id: 'selection-copy', label: t('Copy'), group, run: () => void navigator.clipboard?.writeText(text).catch(() => {}) },
+        ...(translating.translates() ? [{ id: 'selection-translate', label: t('Translate'), group, run: () => setPicked({ text, x, y }) }] : []),
+      ],
+    })
   }
 
   /** Menu for a blocked image: show just it, copy its URL, plus the commands of the link it sits in, if any. */
@@ -368,13 +405,10 @@ export function MessageBody({
         </Strip>
       )}
       {!translating.shown && !summary.draft && !isOwn(message.from) && <TranslateOffer language={message.language} translating={translating} />}
-      {translating.shown ? (
-        <Translation summary={summary} from={message.language} by={translating.by} onOriginal={translating.onOriginal}>
-          {linkify}
-        </Translation>
-      ) : html ? (
+      {translatedHere && <TranslationNote translated={translated} from={message.language} onOriginal={translating.onOriginal} />}
+      {html ? (
         <div className="mail-frame">
-          <MailFrame html={shownHtml || html} remote={trusted} shown={shownOne} dark={dark && !original} onLink={linkMenu} onImage={imageMenu} onShowImage={showOne} onOpen={askFirst} onHover={hover} onPerson={onPerson} onPersonMenu={onPersonMenu} onReady={onShown} />
+          <MailFrame html={shownHtml || html} remote={trusted} shown={shownOne} dark={dark && !original} translations={translated.translations} onPieces={setFramed} onLink={linkMenu} onSelection={selectionMenu} onImage={imageMenu} onShowImage={showOne} onOpen={askFirst} onHover={hover} onPerson={onPerson} onPersonMenu={onPersonMenu} onReady={onShown} />
           <Trackers trackers={trackers} />
           {dark && (
             <button className="colours" title={original ? t('Dark colors') : t('Original colors')} aria-label={original ? t('Dark colors') : t('Original colors')} onClick={() => setOriginal(!original)}>
@@ -387,25 +421,43 @@ export function MessageBody({
           className="plain"
           onContextMenu={(e) => {
             const link = (e.target as HTMLElement).closest('a[href]')
+            const chosen = getSelection()?.toString().trim()
             if (link) (e.preventDefault(), linkMenu((link as HTMLAnchorElement).href, e.clientX, e.clientY))
+            else if (chosen) (e.preventDefault(), selectionMenu(chosen, e.clientX, e.clientY))
           }}
           onClick={(e) => {
             const link = (e.target as HTMLElement).closest('a[href]') as HTMLAnchorElement | null
             if (link && askFirst(link.href)) e.preventDefault()
           }}
-          onMouseMove={(e) => hover(((e.target as HTMLElement).closest('a[href]') as HTMLAnchorElement | null)?.href ?? null, e.clientX, e.clientY)}
+          onMouseMove={(e) => {
+            const target = e.target as HTMLElement
+            const link = (target.closest('a[href]') as HTMLAnchorElement | null)?.href
+            const piece = translated.translations && target.closest('[data-piece]')?.getAttribute('data-piece')
+            if (link || !piece) hover(link ?? null, e.clientX, e.clientY)
+            else hover(paragraphs[Number(piece)], e.clientX, e.clientY, true)
+          }}
           onMouseLeave={() => hover(null)}
         >
-          <ForwardedText text={(!whole && trimmed) || message.text} subject={message.subject} own={isOwn} onPerson={onPerson} onPersonMenu={onPersonMenu} />
+          {translated.translations ? (
+            paragraphs.map((text, i) => (
+              <span key={i} data-piece={i} data-dispatch-pending={translated.translations![i] === undefined || undefined}>
+                {i > 0 && '\n\n'}
+                {linkify(translated.translations![i] ?? text)}
+              </span>
+            ))
+          ) : (
+            <ForwardedText text={plainShown} subject={message.subject} own={isOwn} onPerson={onPerson} onPersonMenu={onPersonMenu} />
+          )}
         </div>
       )}
-      {trimmed && !translating.shown && (
+      {trimmed && (
         <button className="trimmed" title={whole ? t('Hide quoted text') : t('Show quoted text')} aria-label={whole ? t('Hide quoted text') : t('Show quoted text')} aria-expanded={whole} onClick={() => setWhole(!whole)}>
           <Ellipsis size={16} />
         </button>
       )}
       {menu && <ContextMenu {...menu} withKeys onClose={() => setMenu(null)} />}
       {hovered && <LinkTip {...hovered} previews={Boolean(summary.feed)} />}
+      {picked && <SelectionTranslation accountId={summary.accountId} {...picked} by={translating.by} />}
       {asking && <LinkAsk {...asking} onClose={() => setAsking(null)} />}
     </>
   )
@@ -528,6 +580,8 @@ export const frameStyle = (dark: boolean, size: number) => {
   /* Where a link in the mail went, for a moment. */
   .dispatch-arrived { animation: dispatch-arrived 1.6s ease-out; }
   @keyframes dispatch-arrived { from { background-color: ${link}40; } }
+  /* Text still being translated, shown as it was meanwhile. */
+  [data-dispatch-pending] { opacity: .45; transition: opacity .25s; }
   /* Mail wider than the frame scrolls under the app's thumb (styles.css). */
   ::-webkit-scrollbar { width: 12px; height: 12px; background: transparent; }
   ::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: transparent; }
@@ -571,7 +625,10 @@ export function MailFrame({
   remote,
   shown,
   dark,
+  translations,
+  onPieces,
   onLink,
+  onSelection,
   onImage,
   onShowImage,
   onOpen,
@@ -584,7 +641,13 @@ export function MailFrame({
   remote: boolean
   shown?: string[]
   dark: boolean
+  /** Each piece of the mail's text translated, by its index as `onPieces` gave it, where it has arrived; left out, the mail shows as written. */
+  translations?: (string | undefined)[]
+  /** The texts of the mail's pieces, each time it is laid out (inPlace.ts). */
+  onPieces?: (texts: string[]) => void
   onLink?: (url: string, x: number, y: number) => void
+  /** Text selected in the mail was right-clicked. */
+  onSelection?: (text: string, x: number, y: number) => void
   onImage?: (src: string, x: number, y: number, link?: string) => void
   onShowImage?: (src: string) => void
   /** A link was clicked, before it opens; returning true prevents opening because the reader asks first. */
@@ -606,6 +669,8 @@ export function MailFrame({
   const policy = off ? nothingRemote(off.allowed) : ''
   const source = '<!doctype html>' + policy + frameStyle(dark, size) + page
 
+  const pieces = useRef<Piece[]>([])
+  const [laidOut, setLaidOut] = useState(0)
   useLayoutEffect(() => {
     const doc = frame.current!.contentDocument!
     doc.open()
@@ -613,6 +678,9 @@ export function MailFrame({
     doc.close()
     return fit(doc)
   }, [source])
+  useLayoutEffect(() => showTranslations(pieces.current, translations), [translations, laidOut])
+  const translated = useRef(translations)
+  translated.current = translations
 
   /** Sets the frame height to the mail's. A page is never shorter than its frame, so mail shorter than the frame is
    * measured by its own box, rounded up (a fraction of a pixel short would scroll). */
@@ -631,6 +699,9 @@ export function MailFrame({
     linkText(doc)
     opensOutside(doc)
     playersIn(doc)
+    pieces.current = piecesIn(doc.body)
+    onPieces?.(pieces.current.map((piece) => piece.text))
+    setLaidOut((n) => n + 1)
     measure()
     // Re-measure whenever the mail changes size: an image or font arrives, or the frame narrows and text wraps.
     const view = doc.defaultView as (Window & typeof globalThis) | null
@@ -653,6 +724,7 @@ export function MailFrame({
       if (link?.matches('.dispatch-forwarded-from') && onPersonMenu) (e.preventDefault(), onPersonMenu(personOf(link), { x: at.left + e.clientX, y: at.top + e.clientY }))
       else if (image && onImage) (e.preventDefault(), onImage(image, at.left + e.clientX, at.top + e.clientY, link?.href))
       else if (link && onLink) (e.preventDefault(), onLink(link.href, at.left + e.clientX, at.top + e.clientY))
+      else if (onSelection && doc.getSelection()?.toString().trim()) (e.preventDefault(), onSelection(doc.getSelection()!.toString().trim(), at.left + e.clientX, at.top + e.clientY))
     }
     // Clicking a blocked image shows it, unless it is inside a link, which opens as it would with the image loaded.
     doc.onclick = (e) => {
@@ -685,7 +757,8 @@ export function MailFrame({
         const note = content?.cloneNode(true) as Element | undefined
         note?.querySelectorAll('[role="doc-backlink"], .footnote-backref, .reversefootnote, .dispatch-back').forEach((back) => back.remove())
         onHover?.(note?.textContent?.trim() || null, at.left + e.clientX, at.top + e.clientY, true)
-      } else onHover?.(href.startsWith('#') ? null : link?.href ?? null, at.left + e.clientX, at.top + e.clientY)
+      } else if (!link && translated.current) onHover?.(originalAt(pieces.current, e.target as Element), at.left + e.clientX, at.top + e.clientY, true)
+      else onHover?.(href.startsWith('#') ? null : link?.href ?? null, at.left + e.clientX, at.top + e.clientY)
     }
     doc.documentElement.onmouseleave = () => onHover?.(null)
     onReady?.()
