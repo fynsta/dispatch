@@ -625,6 +625,7 @@ export function MailFrame({
   }
 
   function fit(doc: Document) {
+    dropTrailingBlanks(doc)
     keepSizes(doc)
     backArrows(doc)
     linkText(doc)
@@ -727,6 +728,18 @@ function goTo(doc: Document, id: string) {
  * `_self` or a frame name would load the page inside the reader. */
 export function opensOutside(doc: Document) {
   for (const link of doc.querySelectorAll('a[href], area[href]')) if (!link.getAttribute('href')!.startsWith('#')) link.setAttribute('target', '_blank')
+}
+
+const SHOWS = 'img, video, iframe, svg, canvas, picture, object, embed, hr, input, textarea, select, button, [contenteditable], [style*="background"], [background]'
+const isBlank = (node: ChildNode): boolean =>
+  node.nodeType === 8 || (!node.textContent?.trim() && !(node.nodeType === 1 && ((node as Element).matches(SHOWS) || (node as Element).querySelector(SHOWS))))
+
+/** Removes the empty lines and blocks a mail ends with, which some senders leave by the hundred. */
+export function dropTrailingBlanks(doc: Document) {
+  for (let parent: ChildNode | null = doc.body; parent; parent = parent.lastChild) {
+    while (parent.lastChild && isBlank(parent.lastChild)) parent.lastChild.remove()
+    if (parent.lastChild?.nodeType !== 1) return
+  }
 }
 
 /** Substack footnotes only link back from their numbers; adds a ↩ link at the end of each note, like Markdown footnotes have. */
