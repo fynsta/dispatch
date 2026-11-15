@@ -429,6 +429,13 @@ describe('a message', () => {
     expect(onReply).toHaveBeenCalledWith('reply', { message: expect.objectContaining({ messageId: '<anna@test>', from: anna }) })
   })
 
+  it('answers a message alone in its conversation from its own buttons', async () => {
+    const { onReply } = open([mail({ messageId: '<alone@test>', from: ben })], {}, { '<alone@test>': { text: 'Just a note.' } })
+    await screen.findByText('Just a note.')
+    fireEvent.click(screen.getByRole('button', { name: 'Reply all to this message' }))
+    expect(onReply).toHaveBeenCalledWith('all', { message: expect.objectContaining({ messageId: '<alone@test>' }) })
+  })
+
   it('shows no ••• for mail without a quote at its end', async () => {
     open([mail({ messageId: '<plain@test>' })], {}, { '<plain@test>': { text: 'Just a note.' } })
     await screen.findByText('Just a note.')

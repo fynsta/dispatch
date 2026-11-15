@@ -613,9 +613,8 @@ export function Reader({ thread, conversation, account, aliases = [], bodies, im
                         )}
                       </div>
                       <time className="muted small">{isQuoted(m) && m.quoted.date ? m.quoted.date : stamp(new Date(m.date))}</time>
-                      {/* In a multi-message conversation each message can be answered or forwarded individually. The
-                          buttons preserve the text selection, which the reply quotes. */}
-                      {list.length > 1 && !m.draft && thread.accountId !== FEEDS && (
+                      {/* The buttons preserve the text selection, which the reply quotes. */}
+                      {!m.draft && thread.accountId !== FEEDS && (
                         <span className="message-actions" onClick={(e) => e.stopPropagation()} onMouseDown={(e) => e.preventDefault()}>
                           <button className="icon small" aria-label={t('Reply to this message')} title={titled(t('Reply to this message'), key('reply'))} onClick={() => replyTo('reply', m)}>
                             <Reply size={15} />
