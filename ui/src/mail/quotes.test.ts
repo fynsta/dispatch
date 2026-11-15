@@ -57,6 +57,12 @@ describe('trimQuote', () => {
     expect(shown(trimQuote(html.replace('-----Ursprüngliche Nachricht-----', '-----Original Message-----')))).toBe('Freundliche Grüsse')
   })
 
+  it('hides QQ Mail’s quote with the Original line above its header', () => {
+    const html = `<div>你好，请发下你的订单号</div><div id="QQMailSignature"><hr>发自我的iPhone</div><div id="original-content"><br><br><div class="xm_mail_oringinal_describe"><div>------------------ Original ------------------</div><div><div><b>From:</b> Ben Okafor &lt;ben@example.org&gt;</div><div><b>Date:</b> Sun,Nov 15,2026 6:03 PM</div><div><b>To:</b> trip &lt;trip@example.com&gt;</div><div><b>Subject:</b> Re: Passport</div></div></div><br>Hi,<br>here it is.</div>`
+    expect(shown(trimQuote(html))).toBe('你好，请发下你的订单号发自我的iPhone')
+    expect(shown(trimQuote(html.replace(' Original ', ' 原始邮件 ')))).toBe('你好，请发下你的订单号发自我的iPhone')
+  })
+
   describe('hides the quotes plain text has, written as HTML with no marker', () => {
     const escaped = (line: string) => line.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
     // As a paragraph per block, and as one block with a line break per line, as ticket systems write text as HTML.
@@ -119,6 +125,7 @@ describe('trimTextQuote', () => {
     expect(trimTextQuote('Approved.\n\n________________________________\nFrom: Anna\nSent: Monday\nSubject: Budget\n\nThe budget.')).toBe('Approved.')
     expect(trimTextQuote('Genehmigt.\n\n________________________________\nVon: Anna\nGesendet: Montag\n\nDas Budget.')).toBe('Genehmigt.')
     expect(trimTextQuote('Sincerely\n__________\nAnna\nFrom: the team')).toBeNull()
+    expect(trimTextQuote('好的\n\n------------------ Original ------------------\nFrom: Anna <anna@example.org>\nDate: Sun,Nov 15,2026 6:03 PM\nTo: Ben <ben@example.org>\nSubject: Hi\n\nHi')).toBe('好的')
   })
 
   it('keeps replies between the lines, all-quote mail, forwards and mail without quotes', () => {

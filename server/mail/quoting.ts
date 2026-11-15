@@ -174,7 +174,8 @@ function markedQuoteStart(document: Document, quote: Element): Element | null {
   const toEnd = runsToEnd(quote)
   let start: Element = quote
   const before = quote.previousElementSibling
-  if (before && (toEnd ? before.matches('hr, #appendonsend') : isAttribution(before))) start = before
+  if (before && (toEnd ? before.matches('hr, #appendonsend') || isOriginalLine(before.textContent?.trim() ?? '', LANGUAGES) : isAttribution(before)))
+    start = before
   if (forwardedStart(textWithBreaks(start)) >= 0) return null
   let above = false
   for (let node: Node | null = start; node && node !== document.body; node = node.parentNode) {

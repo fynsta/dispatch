@@ -36,7 +36,7 @@ export const VOCABULARY: Record<string, Record<string, RegExp>> = {
     arrival: /^(?:arrival|arrive|arrives|arriving)\b/iu,
     forward: /forwarded (?:message|conversation)|begin forwarded message/iu,
     forwardSubject: /^\s*fwd?\s*:/iu,
-    original: /Original Message/iu,
+    original: /Original Message|-{3,} ?Original ?-{3,}/iu,
     reply: /^On .{4,300}wrote:\s*$/imu,
     // The verb of a reply's attribution line, and what joins it to the time, so the writer's name is what remains.
     wrote: /(?<!\p{L})wrote(?!\p{L})/iu,
@@ -324,6 +324,7 @@ export const VOCABULARY: Record<string, Record<string, RegExp>> = {
     forwardSubject: /^\s*(?:转发|轉寄)\s*[:：]/u,
     reply: /^.{4,300}(?:写道|寫道)\s*[:：]\s*$/mu,
     wrote: /写道|寫道/u,
+    original: /原始邮件|原始郵件/u,
     from: /^(?:发件人|寄件者)\s*[:：]\s*.+$/mu,
     sent: /^(?:发送时间|寄件日期|日期)\s*[:：]\s*.+$/mu,
     subject: /^(?:主题|主旨)\s*[:：]\s*.+$/mu,
