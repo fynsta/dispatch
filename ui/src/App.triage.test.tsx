@@ -120,6 +120,15 @@ describe('while the server does what was done', () => {
     expect(subjects()).toHaveLength(2)
   })
 
+  it('drops the oldest conversation from the list once it has left the folder elsewhere, when every page is loaded', async () => {
+    const server = await start()
+    const offsite = () => subjects().some((s) => s?.includes('Offsite'))
+    expect(offsite()).toBe(true)
+    server.mail = server.mail.filter((m) => !m.subject.includes('Offsite'))
+    await announced(server)
+    await waitFor(() => expect(offsite()).toBe(false))
+  })
+
   it('counts mail read in the sidebar at once, not once the server has said so', async () => {
     const server = await start()
     const count = () => document.querySelector('.sidebar .count')?.textContent

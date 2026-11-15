@@ -196,7 +196,9 @@ export function useMailList(view: View, search: string, shown: boolean) {
           const merged = page.messages.filter((m) => !pastCursor(m))
           const last = merged.at(-1)
           const below = newestEnd ? newestFirst : byOrder
-          const stays = (m: Summary) => (last && below(last, m) < 0) || (readStays && m.seen) || read.current?.messages.some((o) => o.id === m.id)
+          // What is below the refreshed page stays only where that account has more pages; with none, the page is all there is.
+          const unpaged = (m: Summary) => Boolean(last && below(last, m) < 0 && page.cursor?.[m.accountId] != null)
+          const stays = (m: Summary) => unpaged(m) || (readStays && m.seen) || read.current?.messages.some((o) => o.id === m.id)
           return [...merged, ...list.filter((m) => stays(m) && !merged.some((p) => p.id === m.id))].sort(byOrder)
         })
         if (deep) {
