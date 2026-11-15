@@ -1,6 +1,6 @@
 // Translate: a German message offers itself translated; Translate shows it in English in place of its text, with Apple's
-// translation on this Mac, and Show original puts it back. Settings → General → Translate with picks AI instead. Never
-// for German stops the offer, and Settings → General offers it again. ⌘K → Translate this message does the same as the
+// translation on this Mac, and Show original puts it back. Settings → Reading → Translate with picks AI instead. Never
+// for German stops the offer, and Settings → Reading offers it again. ⌘K → Translate this conversation does the same as the
 // offer. Apple's translation is a stand-in (test/fake-translate.ts) and the AI provider a stand-in for Anthropic
 // (scripts/demo/ai-stub.mjs), each answering with the seed's reply.
 // A driver is one async function given window.demo (scripts/demo/helpers.js); what it returns is printed, so it
@@ -20,7 +20,9 @@ async ({ sleep, $, say, press, keydown, click, row }) => {
   const settings = async () => {
     await press('⌘,', () => keydown(document.body, ',', { metaKey: true }))
     await until(() => $('.settings'))
-    await sleep(1000)
+    await sleep(600)
+    await click([...document.querySelectorAll('.settings nav button, .settings [role=tab], .settings a')].find((item) => item.textContent.trim() === 'Reading'))
+    await sleep(800)
   }
   const close = async () => {
     await press('Esc', () => keydown(document.body, 'Escape'))
@@ -38,7 +40,7 @@ async ({ sleep, $, say, press, keydown, click, row }) => {
   await click(button('.translation-note', 'Show original'))
   await sleep(1000)
 
-  await say('Settings → General picks what translates')
+  await say('Settings → Reading picks what translates')
   await settings()
   const choice = [...document.querySelectorAll('.stacked')].find((s) => s.textContent.startsWith('Translate with'))
   seen.push(`setting: ${choice?.textContent}`)
@@ -56,9 +58,11 @@ async ({ sleep, $, say, press, keydown, click, row }) => {
   await click(button('.translate-offer', 'Never for German'))
   await sleep(1500)
   seen.push(`after never: offer ${$('.translate-offer') ? 'shown' : 'gone'}`)
-  await say('Settings → General offers it again')
+  await say('Settings → Reading offers it again')
   await settings()
-  seen.push(`settings: ${$('.set-aside')?.closest('.stacked')?.textContent}`)
+  await click([...document.querySelectorAll('.setting-link')].find((link) => link.textContent.includes('Not offered to translate')))
+  await sleep(800)
+  seen.push(`settings: ${$('.set-aside')?.textContent}`)
   await click(button('.set-aside', 'Offer again'))
   await sleep(1000)
   await close()

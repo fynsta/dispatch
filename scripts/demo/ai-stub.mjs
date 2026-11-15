@@ -8,7 +8,13 @@ import { startAiStub } from '../../test/ai-stub.ts'
 const [port, seedFile] = process.argv.slice(2)
 const seed = seedFile ? JSON.parse(readFileSync(seedFile, 'utf8')) : {}
 const replies = seed.ai?.replies ?? []
-const reply = (body) => replies.find((r) => new RegExp(r.when, 'is').test(JSON.stringify(body)))?.text ?? 'Thanks, that works for me.'
+// A reply's <t> pieces come back in the tag the translation's prompt made up for them.
+const reply = (body) => {
+  const asked = JSON.stringify(body)
+  const text = replies.find((r) => new RegExp(r.when, 'is').test(asked))?.text ?? 'Thanks, that works for me.'
+  const tag = asked.match(/<(t[0-9a-f]+) i=/)?.[1]
+  return tag ? text.replace(/<(\/?)t\b/g, `<$1${tag}`) : text
+}
 const phrases = seed.voice?.phrases ?? []
 let next = 0
 function transcribe({ seconds, partial }) {

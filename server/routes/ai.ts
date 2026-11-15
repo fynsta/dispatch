@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto'
+import { createHash, randomBytes } from 'node:crypto'
 import { getAccount, listAccounts } from '../accounts/accounts.ts'
 import { calendarOn, settings } from '../settings.ts'
 import * as ai from '../ai/ai.ts'
@@ -149,6 +149,7 @@ export function aiRoutes(app: App, { desktop, withTaskMail }: Context) {
   app.post('/api/translate', async (req, res) => {
     const { accountId, texts, language = 'en', from } = req.body ?? {}
     if (!Array.isArray(texts) || !texts.every((text) => typeof text === 'string')) return res.status(400).json({ error: t('There is no text to translate.') })
+    if (!listAccounts().some((account) => account.id === accountId)) return res.status(400).json({ error: t('That account no longer exists.') })
     const apple = translatorOf(settings().translator, { apple: await appleTranslation.languages(), ai: ai.state().ready }) === 'apple'
     if (!apple)
       try {
@@ -167,8 +168,9 @@ export function aiRoutes(app: App, { desktop, withTaskMail }: Context) {
         translated.push(...(await appleTranslation.translate(fits, language, from ?? writtenIn(fits.join('\n\n')))))
         translated.forEach((text, index) => say({ index, text }))
       } else {
-        const pieces = piecesOf()
-        for await (const part of ai.ask({ ...translating({ texts: fits, language }), feature: 'translate', quick: true }, signal))
+        const tag = `t${randomBytes(4).toString('hex')}`
+        const pieces = piecesOf(fits.length, tag)
+        for await (const part of ai.ask({ ...translating({ texts: fits, language, tag }), feature: 'translate', quick: true }, signal))
           for (const piece of pieces(part)) (translated[piece.index] = piece.text), say(piece)
       }
       if (!signal.aborted && fits.every((_, index) => translated[index] !== undefined)) cache.saveTranslation(String(accountId), key, translated)

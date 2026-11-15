@@ -7,11 +7,11 @@
   "ai": {
     "replies": [
       {
-        "when": "t i=..0..>Ihr Mietvertrag: Verl",
+        "when": " i=..0..>Ihr Mietvertrag: Verl",
         "text": "<t i=\"0\">Your lease: extension</t>\n<t i=\"1\">Dear Mr Krause, your lease for the flat at Lindenweg 7 runs until 31 March 2027.</t>"
       },
       {
-        "when": "t i=..0..>Sehr geehrter",
+        "when": " i=..0..>Sehr geehrter",
         "text": "<t i=\"0\">Dear Mr Krause,</t>\n<t i=\"1\">your lease for the flat at Lindenweg 7 runs until 31 March 2027. If you would like to extend it, please let us know by 31 December.</t>\n<t i=\"2\">We would also like to replace the windows in the stairwell in the week of 17 November. Please make sure the caretaker can get into your cellar compartment then.</t>\n<t i=\"3\">Kind regards\nHausverwaltung Main</t>"
       }
     ]

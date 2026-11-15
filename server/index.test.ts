@@ -3126,7 +3126,12 @@ describe('AI', () => {
     const me = account('me@example.com', { name: 'Me' })
     await api('ai', { on: true, provider: 'other', model: 'big-2', quick: 'small-1', url: stub.url }, 'PUT')
     stub.requests = []
-    stub.reply = () => '<t i="0">Does 1pm work for you?</t>\n<t i="1">Anna</t>'
+    // Answers each piece in the tag the prompt made up for it.
+    const tagged = (...texts: string[]) => (body: { messages: { content: string }[] }) => {
+      const tag = body.messages[1].content.match(/<(\w+) i="0">/)![1]
+      return texts.map((text, i) => `<${tag} i="${i}">${text}</${tag}>`).join('\n')
+    }
+    stub.reply = tagged('Does 1pm work for you?', 'Anna')
     expect(await streamOf('translate', { accountId: me.id, texts: ['Passt dir 13 Uhr?', 'Anna'], language: 'en' })).toEqual([
       { index: 0, text: 'Does 1pm work for you?' },
       { index: 1, text: 'Anna' },
@@ -3134,10 +3139,10 @@ describe('AI', () => {
     const [request] = stub.requests
     expect(request.body.model).toBe('small-1')
     expect(request.body.messages[0].content).toContain('into English')
-    expect(request.body.messages[1].content).toContain('<t i="0">Passt dir 13 Uhr?</t>')
+    expect(request.body.messages[1].content).toMatch(/<(t\w+) i="0">Passt dir 13 Uhr\?<\/\1>/)
 
     // Kept in mail.db, the same texts are answered as they were, without asking again, however the model would answer now.
-    stub.reply = () => '<t i="0">Is 1pm OK?</t>\n<t i="1">Anna</t>'
+    stub.reply = tagged('Is 1pm OK?', 'Anna')
     expect(await streamOf('translate', { accountId: me.id, texts: ['Passt dir 13 Uhr?', 'Anna'], language: 'en' })).toEqual([
       { index: 0, text: 'Does 1pm work for you?' },
       { index: 1, text: 'Anna' },
@@ -3147,6 +3152,9 @@ describe('AI', () => {
 
     expect(await streamOf('translate', { accountId: me.id, texts: [' '], language: 'en' })).toEqual([{ error: 'This message has no text to translate.' }])
     expect(await streamOf('translate', { accountId: me.id, language: 'en' })).toMatchObject({ status: 400 })
+    // An account Dispatch doesn't have can't stand in for one left out of AI.
+    expect(await streamOf('translate', { accountId: 'nobody', texts: ['Hallo'], language: 'en' })).toMatchObject({ status: 400 })
+    expect(await streamOf('translate', { texts: ['Hallo'], language: 'en' })).toMatchObject({ status: 400 })
   })
 
   it('translates with Apple’s translation where it is, from the message’s language, unless Settings → General picks AI', async () => {
