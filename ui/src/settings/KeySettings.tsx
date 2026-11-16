@@ -1,10 +1,19 @@
-import { ChevronRight, Plus, RotateCcw, X } from 'lucide-react'
+import { ChevronRight, Keyboard, Plus, RotateCcw, X } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { has } from '../../../server/text/fold.ts'
 import { t, tx } from '../i18n'
 import { clash, clashes, commanded, SHORTCUTS, type Keymap } from '../../../server/keys.ts'
 import { DEFAULT_KEYMAP, keymapOf, keyOf, refused, shown as asShown, spokenKey } from '../keys'
 import { Hint } from '../components/Controls'
+import type { SectionEntry } from './sections'
+import { phrase } from '../../../server/text/i18n.ts'
+
+export const shortcutsSection: SectionEntry = {
+  id: 'shortcuts',
+  label: phrase('Shortcuts'),
+  icon: Keyboard,
+  find: [{ label: phrase('Shortcuts'), also: 'keys keyboard bindings rebind' }],
+}
 
 // How long a key waits for a second key to form a sequence such as G I.
 const SEQUENCE_WAIT = 1000

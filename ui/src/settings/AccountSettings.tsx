@@ -6,6 +6,7 @@ import { PgpSettings } from './PgpKey'
 import { COLORS, hueOf } from '../../../server/colors.ts'
 import { call, shortName } from '../api'
 import { Confirm } from '../components/Confirm'
+import { Group, Hint } from '../components/Controls'
 import { t } from '../i18n'
 import { AccountBadge } from '../mail/Sidebar'
 import type { Account } from '../../../server/api/accounts.js'
@@ -46,8 +47,7 @@ function SharedMailboxes({ account, accounts, onChanged, onOpen }: { account: Ac
   }
 
   return (
-    <>
-      <h3>{t('Shared mailboxes')}</h3>
+    <Group title={t('Shared mailboxes')} hint={t('A mailbox your team shares, such as info@, opened through this account. Its notifications start off.')}>
       {shared.length > 0 && (
         <ul className="shared-mailboxes">
           {shared.map((a) => (
@@ -83,8 +83,7 @@ function SharedMailboxes({ account, accounts, onChanged, onOpen }: { account: Ac
       </form>
       {error && <p className="error small">{error}</p>}
       {needsAccess && <AllowAccess account={account} permission="shared" onAllowed={add} />}
-      <p className="muted small hint">{t('A mailbox your team shares, such as info@, opened through this account. Its notifications start off.')}</p>
-    </>
+    </Group>
   )
 }
 
@@ -161,46 +160,43 @@ export function AccountSettings({
         </div>
       </div>
 
-      <h3>{t('Profile')}</h3>
-      <label className="stacked">
-        <span>{t('Name in Dispatch')}</span>
-        <input autoFocus value={fields.label} onChange={(e) => set({ label: e.target.value })} placeholder={shortName({ ...account, label: '' }, accounts)} />
-      </label>
-
-      <div className="stacked">
-        <span id="account-color">{t('Color')}</span>
-        <div className="swatches" role="radiogroup" aria-labelledby="account-color">
-          {COLORS.map((c) => (
-            <button
-              key={c.hue}
-              type="button"
-              role="radio"
-              aria-checked={fields.color === c.hue}
-              aria-label={t(c.name)}
-              title={t(c.name)}
-              className="swatch"
-              style={{ '--hue': c.hue } as CSSProperties}
-              onClick={() => set({ color: c.hue })}
-            >
-              {fields.color === c.hue && <Check size={13} strokeWidth={3} />}
-            </button>
-          ))}
+      <Group title={t('Profile')}>
+        <label className="stacked">
+          <span>{t('Name in Dispatch')}</span>
+          <input autoFocus value={fields.label} onChange={(e) => set({ label: e.target.value })} placeholder={shortName({ ...account, label: '' }, accounts)} />
+        </label>
+        <div className="stacked">
+          <span id="account-color">{t('Color')}</span>
+          <div className="swatches" role="radiogroup" aria-labelledby="account-color">
+            {COLORS.map((c) => (
+              <button
+                key={c.hue}
+                type="button"
+                role="radio"
+                aria-checked={fields.color === c.hue}
+                aria-label={t(c.name)}
+                title={t(c.name)}
+                className="swatch"
+                style={{ '--hue': c.hue } as CSSProperties}
+                onClick={() => set({ color: c.hue })}
+              >
+                {fields.color === c.hue && <Check size={13} strokeWidth={3} />}
+              </button>
+            ))}
+          </div>
         </div>
-      </div>
-
-      <label className="stacked">
-        <span>{t('Your name, as recipients see it')}</span>
-        <input value={fields.name} onChange={(e) => set({ name: e.target.value })} placeholder={t('None, just the address')} />
-      </label>
-
-      <label className="stacked">
-        <span>{t('Signature')}</span>
-        <textarea rows={4} value={fields.signature} onChange={(e) => set({ signature: e.target.value })} placeholder={t('No signature')} />
-      </label>
+        <label className="stacked">
+          <span>{t('Your name, as recipients see it')}</span>
+          <input value={fields.name} onChange={(e) => set({ name: e.target.value })} placeholder={t('None, just the address')} />
+        </label>
+        <label className="stacked">
+          <span>{t('Signature')}</span>
+          <textarea rows={4} value={fields.signature} onChange={(e) => set({ signature: e.target.value })} placeholder={t('No signature')} />
+        </label>
+      </Group>
 
       {onMailbox && (
-        <>
-          <h3>{t('With the mail on the server')}</h3>
+        <Group title={t('With the mail on the server')}>
           <div className="mailbox-buttons">
             {!account.via && (
               <button type="button" className="ghost" onClick={() => onMailbox('autoreply')}>
@@ -213,32 +209,30 @@ export function AccountSettings({
           </div>
           {/* Microsoft allows only its own apps to change these in a shared mailbox. */}
           {account.via && (
-            <p className="muted small hint">
-              {t('Its auto-reply, Outlook rules and tasks are set in Outlook on the web.')}
-            </p>
+            <>
+              <Hint>{t('Its auto-reply, Outlook rules and tasks are set in Outlook on the web.')}</Hint>
+              {account.sendsOnBehalf && <Hint>{t('Its messages go on its behalf, and their copies to your own Sent.')}</Hint>}
+            </>
           )}
-          {account.via && account.sendsOnBehalf && (
-            <p className="muted small hint">{t('Its messages go on its behalf, and their copies to your own Sent.')}</p>
-          )}
-        </>
+        </Group>
       )}
 
       {account.kind !== 'password' && !account.via && (
-        <>
-          <h3>{t('Connected to {provider}', { provider: KIND[account.kind] })}</h3>
+        <Group title={t('Connected to {provider}', { provider: KIND[account.kind] })}>
           <Permissions account={account} />
-        </>
+        </Group>
       )}
 
-      <h3>{t('Signing and encryption')}</h3>
-      <div className="stacked">
-        <span>{t('Certificate (S/MIME)')}</span>
-        <CertificateSettings account={account} onChanged={onCertificate} />
-      </div>
-      <div className="stacked">
-        <span>{t('PGP key')}</span>
-        <PgpSettings account={account} onChanged={onCertificate} />
-      </div>
+      <Group title={t('Signing and encryption')}>
+        <div className="stacked">
+          <span>{t('Certificate (S/MIME)')}</span>
+          <CertificateSettings account={account} onChanged={onCertificate} />
+        </div>
+        <div className="stacked">
+          <span>{t('PGP key')}</span>
+          <PgpSettings account={account} onChanged={onCertificate} />
+        </div>
+      </Group>
 
       {account.kind === 'microsoft' && !account.via && onChanged && <SharedMailboxes account={account} accounts={accounts} onChanged={onChanged} onOpen={onOpen} />}
 

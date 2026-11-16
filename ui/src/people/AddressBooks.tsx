@@ -2,12 +2,41 @@ import { BookUser, Building2, CircleAlert, Plus, RotateCw, Trash2 } from 'lucide
 import { useEffect, useState, type FormEvent } from 'react'
 import { AllowAccess } from '../settings/Access'
 import { accountName, call } from '../api'
-import { Connection, Offer } from '../settings/Connections'
+import { Group } from '../components/Controls'
+import { Offer } from '../settings/Connections'
+import { SetAside } from '../settings/SetAside'
 import { t, tn } from '../i18n'
 import { shortDate } from '../mail/MessageList'
 import { AccountBadge } from '../mail/Sidebar'
+import type { SectionEntry } from '../settings/sections'
 import type { Account } from '../../../server/api/accounts.js'
 import type { AccountContacts, AddressBook, NewAddressBook } from '../../../server/api/people.js'
+import type { Settings } from '../../../server/api/settings.js'
+import { phrase } from '../../../server/text/i18n.ts'
+
+const blockedOf = (settings: Settings) => Object.keys(settings.blocked ?? {})
+
+export const addressBooksSection: SectionEntry = {
+  id: 'address-books',
+  label: phrase('People'),
+  icon: BookUser,
+  find: [
+    { label: phrase('People'), also: 'contacts turn off' },
+    { label: phrase('Blocked'), also: 'unblock', when: (s) => blockedOf(s).length > 0 },
+    { label: phrase('Other address books'), also: 'address books carddav ldap contacts google outlook icloud' },
+  ],
+}
+
+/** Blocked addresses behind a line that opens them, each with Unblock; nothing when none are blocked. */
+export function Blocked({ settings, onUnblock }: { settings: Settings; onUnblock: (address: string) => void }) {
+  const blocked = blockedOf(settings)
+  if (!blocked.length) return null
+  return (
+    <Group>
+      <SetAside label={t('Blocked')} items={blocked.map((address) => [address, address])} undo={t('Unblock')} onUndo={onUnblock} />
+    </Group>
+  )
+}
 
 type Adding = Required<Omit<NewAddressBook, 'account'>> & { account?: string }
 
@@ -197,7 +226,6 @@ export function AddressBookSettings({ accounts, onChanged }: { accounts: Account
   const others = books?.filter((b) => !b.account) ?? []
   return (
     <div className="address-books connections">
-      <h3>{t('Address books')}</h3>
       {books === null && !error && <span className="spinner" />}
 
       {books &&
@@ -205,7 +233,7 @@ export function AddressBookSettings({ accounts, onChanged }: { accounts: Account
           const contacts = own.find((c) => c.account === account.id)
           const its = books.filter((b) => b.account === account.id)
           return (
-            <Connection
+            <Group
               key={account.id}
               busy={busy === account.id}
               title={
@@ -228,12 +256,12 @@ export function AddressBookSettings({ accounts, onChanged }: { accounts: Account
                   </Offer>
                 ))}
               {account.kind !== 'password' && !contacts && <p className="settings-card-empty">{t('Its contacts couldn’t be read.')}</p>}
-            </Connection>
+            </Group>
           )
         })}
 
       {books && (
-        <Connection title={t('Other address books')}>
+        <Group title={t('Other address books')}>
           {others.map(row)}
           {!others.length && !(adding && !adding.account) && <p className="settings-card-empty">{t('None yet.')}</p>}
           {adding && !adding.account ? (
@@ -248,7 +276,7 @@ export function AddressBookSettings({ accounts, onChanged }: { accounts: Account
               </button>
             </>
           )}
-        </Connection>
+        </Group>
       )}
 
       {error && <div className="error">{error}</div>}

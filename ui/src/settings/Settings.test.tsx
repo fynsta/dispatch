@@ -4,7 +4,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { setLanguage } from '../i18n'
 import type { Keymap } from '../../../server/keys.ts'
 import { Keys, keymapOf } from '../keys'
-import { AdvancedSettings, Blocked, findSettings, SettingsWindow } from './Settings'
+import { findSettings, SettingsWindow } from './Settings'
+import { AdvancedSettings } from './Advanced'
+import { Blocked } from '../people/AddressBooks'
 import { ReadingSettings } from './Reading'
 import type { Settings } from '../../../server/api/settings.js'
 
@@ -142,10 +144,10 @@ describe('Settings search', () => {
   it('leaves out a section hidden, as Booking is without a server people reach, and what it holds from the results', () => {
     const { rerender } = render(<SettingsWindow section="general" settings={{}} hidden={['booking']} onSection={() => {}} onClose={() => {}}>{null}</SettingsWindow>)
     expect(screen.queryByRole('tab', { name: 'Booking' })).toBeNull()
-    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'booking link' } })
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'days off' } })
     expect(screen.getByText('No setting found.')).toBeTruthy()
     rerender(<SettingsWindow section="general" settings={{}} onSection={() => {}} onClose={() => {}}>{null}</SettingsWindow>)
-    expect(screen.getByRole('button', { name: /Your booking link/ })).toBeTruthy()
+    expect(screen.getByRole('button', { name: /Days off/ })).toBeTruthy()
   })
 })
 

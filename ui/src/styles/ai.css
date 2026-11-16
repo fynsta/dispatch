@@ -166,9 +166,26 @@
   font-weight: 600;
 }
 
-.settings-body .ai-provider {
-  margin-top: var(--s4);
+/* The provider's key and models under its tab, in the group's card, whose model suggestions may reach past it. */
+.settings-card:has(> .ai-provider) {
   overflow: visible;
+}
+
+.settings-card > .ai-tabs {
+  padding: 0 var(--s3);
+}
+
+.settings-card > .ai-tabs + * {
+  border-top: 0;
+}
+
+.settings-body .settings-card > .ai-provider {
+  padding: 0;
+}
+
+.ai-provider > p {
+  margin: 0;
+  padding: var(--s3) var(--s4);
 }
 
 .settings-body .ai-provider > .stacked {

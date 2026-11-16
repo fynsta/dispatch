@@ -1,14 +1,24 @@
 import { CircleAlert, CircleCheck, RotateCw } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { AllowAccess } from '../settings/Access'
-import { Connection, Offer } from '../settings/Connections'
+import { Offer } from '../settings/Connections'
 import { accountName, call } from '../api'
+import { Group } from '../components/Controls'
 import { t } from '../i18n'
 import { computer, mac } from '../platform'
 import { AccountBadge } from '../mail/Sidebar'
 import { listColor, listName } from './tasks'
+import type { SectionEntry } from '../settings/sections'
 import type { Account } from '../../../server/api/accounts.js'
 import type { TaskList } from '../../../server/api/tasks.js'
+import { phrase } from '../../../server/text/i18n.ts'
+
+export const tasksSection: SectionEntry = {
+  id: 'tasks',
+  label: phrase('Tasks'),
+  icon: CircleCheck,
+  find: [{ label: phrase('Tasks'), also: 'reminders lists turn off' }],
+}
 
 const SOURCE = { google: 'Google Tasks', microsoft: 'Microsoft To Do' } as const
 
@@ -105,7 +115,7 @@ export function TaskListSettings({ accounts, onChanged, onManageCalendars }: { a
       {shown.map((account) => {
         const own = lists?.filter((l) => l.source === account.id) ?? []
         return (
-          <Connection
+          <Group
             key={account.id}
             busy={busy === account.id}
             title={
@@ -150,11 +160,11 @@ export function TaskListSettings({ accounts, onChanged, onManageCalendars }: { a
               </Offer>
             )}
             {needsAccess === account.id && <AllowAccess account={account} permission="tasks" onAllowed={() => showFor(account)} />}
-          </Connection>
+          </Group>
         )
       })}
 
-      <Connection
+      <Group
         title={t('Apple’s Reminders')}
         busy={busy === 'reminders'}
         action={
@@ -191,11 +201,9 @@ export function TaskListSettings({ accounts, onChanged, onManageCalendars }: { a
             </button>
           </div>
         )}
-      </Connection>
+      </Group>
 
-      <Connection title={computer(t('On this Mac'))}>
-        {local.map(row)}
-      </Connection>
+      <Group title={computer(t('On this Mac'))}>{local.map(row)}</Group>
 
       {error && <div className="error">{error}</div>}
       <div className="feed-actions">

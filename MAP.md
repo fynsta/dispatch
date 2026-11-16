@@ -163,10 +163,12 @@ Server and UI have a folder per area, under `server/` and `ui/src/`:
   main.js is given is typed in `extensions/dispatch.d.ts` and built in `ui/src/extensions/extensionApi.ts` from the
   routes the app calls itself; `useExtensions.ts` loads and unloads them and puts their commands in the palette, and
   `ExtensionDialogs.tsx` is all they can show: a form, a list to review and a bar of progress.
-- `settings/` (UI): Settings and its sections, the welcome, About. `Settings.tsx` has the window, its search, the
-  heading with the switch of a section beside Mail (`SectionHeading`), and `Subpage`, a page in place of a section,
-  which `SetAside` opens for a long list such as the senders whose images show; an account's page
-  (`AccountSettings.tsx`) holds its signature, certificate and PGP key.
+- `settings/` (UI): Settings and its sections, the welcome, About. Each section's file declares it beside what it
+  shows (its id, label, icon and the settings Search settings finds there, a `SectionEntry`), and `sections.ts` lists
+  them in the window's order and groups; a section is made of `Group`s (`components/Controls.tsx`), a title over a card
+  of lines. `Settings.tsx` has the window, its search and the heading with the switch of a section beside Mail
+  (`SectionHeading`); `SetAside.tsx` a line that opens a long list, such as the senders whose images show, on a
+  `Subpage` in place of the section. An account's page (`AccountSettings.tsx`) holds its signature, certificate and PGP key.
 - `components/` (UI): what any part uses: menus, dialogs (`Dialog.tsx`, which every overlay is built on, and
   `Confirm.tsx`'s `Ask` for a question with its answers), the palette, `Choose.tsx` for a picker in the palette's place
   (`When` and the tasks' due, remind and repeat pickers), `QuickLine.tsx` for a new event or task typed in one line,

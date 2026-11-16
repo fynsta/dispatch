@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useMemo, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from 'react'
 import { t } from '../i18n'
-import type { Section } from '../settings/Settings'
+import type { Section } from '../settings/sections'
 import { useData } from './data'
 import type { Overlay, Shared, Undo } from './shared'
 import { useToasting } from './toast'

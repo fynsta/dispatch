@@ -63,6 +63,26 @@ export function Switch({ label, note, checked, disabled, onChange }: { label: st
 
 export const Hint = ({ children }: { children: ReactNode }) => <p className="muted small hint">{children}</p>
 
+/**
+ * A group of Settings: its title, with an optional action at its right (such as stop showing), above a card of
+ * `children`, a line each, and `hint` under the card about the group as a whole. A Hint inside the card belongs to the
+ * line above it. Every section is made of these.
+ */
+export function Group({ title, action, busy, hint, children }: { title?: ReactNode; action?: ReactNode; busy?: boolean; hint?: ReactNode; children: ReactNode }) {
+  return (
+    <section className="setting-group" aria-busy={busy || undefined}>
+      {(title || action) && (
+        <h3>
+          {title}
+          {action}
+        </h3>
+      )}
+      <div className="settings-card">{children}</div>
+      {hint && <Hint>{hint}</Hint>}
+    </section>
+  )
+}
+
 /** Back button on a Settings sub-page (e.g. an account's page, Export mail). */
 export const Back = ({ onClick, disabled }: { onClick: () => void; disabled?: boolean }) => (
   <button type="button" className="back" disabled={disabled} onClick={onClick}>

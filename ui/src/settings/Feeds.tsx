@@ -1,12 +1,30 @@
-import { Download, Plus, Upload } from 'lucide-react'
+import { Download, Plus, Rss, Upload } from 'lucide-react'
 import { useRef, useState, type ChangeEvent } from 'react'
 import { call, opmlUrl } from '../api'
 import { t, tn } from '../i18n'
 import { shown } from '../keys'
-import { Choice, Hint, Switch } from '../components/Controls'
-import type { FeedClick } from '../../../server/api/settings.js'
+import { Choice, Group, Hint, Switch } from '../components/Controls'
+import type { SectionEntry } from './sections'
+import { sectionOn } from '../../../server/sections.ts'
+import type { FeedClick, Settings } from '../../../server/api/settings.js'
 import type { Imported } from '../../../server/api/feeds.js'
 import type { ListOrder } from '../../../server/api/mail.js'
+import { phrase } from '../../../server/text/i18n.ts'
+
+const feedsOn = (settings: Settings) => sectionOn(settings, 'feeds')
+
+export const feedsSection: SectionEntry = {
+  id: 'feeds',
+  label: phrase('Feeds'),
+  icon: Rss,
+  find: [
+    { label: phrase('Feeds'), also: 'rss atom turn on' },
+    { label: phrase('List items'), also: 'feeds order sort oldest newest first reverse', when: feedsOn },
+    { label: phrase('Clicking an item'), also: 'feeds click open page browser read', when: feedsOn },
+    { label: phrase('Open pages behind Dispatch'), also: 'feeds browser background focus', when: feedsOn },
+    { label: phrase('Import OPML'), also: 'feeds export opml subscribe', when: feedsOn },
+  ],
+}
 
 /**
  * Settings → Feeds, while they are on: item order, what a click on an item does, where item pages open, and
@@ -39,32 +57,36 @@ export function FeedSettings({
 }) {
   return (
     <div className="feeds">
-      <Choice
-        label={t('List items')}
-        value={order}
-        options={[
-          ['newest', t('Newest first')],
-          ['oldest', t('Oldest first')],
-        ]}
-        onChange={onOrder}
-      />
-      <Choice
-        label={t('Clicking an item')}
-        value={click}
-        options={[
-          ['read', t('Reads it here')],
-          ['page', t('Opens its page')],
-        ]}
-        onChange={onClick}
-      />
-      <Hint>{shown(t('Either way, ↵ reads it here and ⇧O opens its page.'))}</Hint>
-      {onBehind && (
-        <>
-          <Switch label={t('Open pages behind Dispatch')} checked={behind} onChange={onBehind} />
-          {/^Google Chrome/.test(browser ?? '') && <Hint>{t('Chrome doesn’t allow this: it comes forward with each page it opens.')}</Hint>}
-        </>
-      )}
-      <Following onSubscribe={onSubscribe} onChanged={onChanged} />
+      <Group>
+        <Choice
+          label={t('List items')}
+          value={order}
+          options={[
+            ['newest', t('Newest first')],
+            ['oldest', t('Oldest first')],
+          ]}
+          onChange={onOrder}
+        />
+        <Choice
+          label={t('Clicking an item')}
+          value={click}
+          options={[
+            ['read', t('Reads it here')],
+            ['page', t('Opens its page')],
+          ]}
+          onChange={onClick}
+        />
+        <Hint>{shown(t('Either way, ↵ reads it here and ⇧O opens its page.'))}</Hint>
+        {onBehind && (
+          <>
+            <Switch label={t('Open pages behind Dispatch')} checked={behind} onChange={onBehind} />
+            {/^Google Chrome/.test(browser ?? '') && <Hint>{t('Chrome doesn’t allow this: it comes forward with each page it opens.')}</Hint>}
+          </>
+        )}
+      </Group>
+      <Group title={t('Subscriptions')}>
+        <Following onSubscribe={onSubscribe} onChanged={onChanged} />
+      </Group>
     </div>
   )
 }

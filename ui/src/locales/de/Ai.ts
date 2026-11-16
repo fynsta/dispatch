@@ -13,7 +13,7 @@ export default {
   'Any OpenAI-compatible server, such as Ollama or LM Studio.': 'Jeder OpenAI-kompatible Server, etwa Ollama oder LM Studio.',
   'Get one at {link}. Kept encrypted.': 'Erhältlich auf {link}. Verschlüsselt gespeichert.',
   'For summaries and searches.': 'Für Zusammenfassungen und Suchen.',
-  'Mail from an account switched off is never sent.': 'E-Mails aus ausgeschalteten Konten werden nie gesendet.',
+  'Mail of an account switched off is never sent to the provider.': 'E-Mails eines ausgeschalteten Kontos gehen nie an den Anbieter.',
   'now {model}': 'derzeit {model}',
   'Now {model}': 'Derzeit {model}',
   Earlier: 'Früher',
@@ -42,7 +42,8 @@ export default {
   'How you write': 'Wie du schreibst',
   'Short and friendly. First names, no “Dear”. German to Germans, English to everyone else.':
     'Kurz und freundlich. Vornamen, kein „Sehr geehrte“. Deutsch an Deutsche, Englisch an alle anderen.',
-  'Mail it may send': 'E-Mails, die sie senden darf',
+  'Accounts AI may read': 'Konten, die die KI lesen darf',
+  'Writing with AI': 'Schreiben mit KI',
   'This month': 'Diesen Monat',
   '{input} tokens sent, {output} written': '{input} Tokens gesendet, {output} geschrieben',
   'Nothing asked yet.': 'Noch nichts gefragt.',

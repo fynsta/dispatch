@@ -1,10 +1,23 @@
+import { Server } from 'lucide-react'
 import { useEffect, useState, type KeyboardEvent } from 'react'
 import { call } from '../api'
 import { t, tn } from '../i18n'
 import { computer } from '../platform'
-import { Hint } from '../components/Controls'
+import { Group, Hint } from '../components/Controls'
+import type { SectionEntry } from './sections'
 import { hostOf } from '../../../server/net/hosts.ts'
 import type { ServerState } from '../../../server/api/link.js'
+import { phrase } from '../../../server/text/i18n.ts'
+
+export const serverSection: SectionEntry = {
+  id: 'server',
+  label: phrase('Dispatch server'),
+  icon: Server,
+  find: [
+    { label: phrase('Dispatch server'), also: 'docker self-hosted own server sleep snooze send later link token' },
+    { label: phrase('Booking links'), also: 'booking public address domain reverse proxy https' },
+  ],
+}
 
 /**
  * Settings → Dispatch server: link this Mac to the user's own Dispatch server by address and token, then show whether
@@ -89,7 +102,7 @@ export function ServerSettings() {
       </Hint>
 
       {state && !state.linked && (
-        <>
+        <Group>
           <label className="stacked">
             <span>{t('Address')}</span>
             <input value={url} placeholder="https://dispatch.example.com" spellCheck={false} autoComplete="off" onChange={(e) => setUrl(e.target.value)} onKeyDown={onField} />
@@ -104,22 +117,30 @@ export function ServerSettings() {
               {busy ? t('Linking…') : computer(t('Link this Mac'))}
             </button>
           </div>
-        </>
+        </Group>
       )}
 
       {state?.linked && (
-        <>
-          <p className="setting-status">{t('Linked to {host}.', { host: hostOf(state.url) })}</p>
-          {state.reachable === false ? (
-            <p className="setting-warning">
-              {computer(t('It can’t be reached: {error} What you snooze or send later waits on this Mac until it answers.', { error: sentence(state.error ?? '') }))}
-            </p>
-          ) : (
-            <p className="muted small">
-              {tn(state.accounts, 'It holds {n} account', 'It holds {n} accounts')} · {tn(state.jobs, '{n} snooze, reminder or message to send', '{n} snoozes, reminders and messages to send')}
-            </p>
+        <Group
+          hint={computer(
+            stuck
+              ? t('Unlinking anyway leaves what the server runs, and your accounts, on it until you link again.')
+              : t('Unlinking brings what the server runs back to this Mac, and takes your accounts off it.'),
           )}
-          {state.waiting > 0 && <p className="muted small">{computer(tn(state.waiting, '{n} waits on this Mac to be handed over.', '{n} wait on this Mac to be handed over.'))}</p>}
+        >
+          <div>
+            <p className="setting-status">{t('Linked to {host}.', { host: hostOf(state.url) })}</p>
+            {state.reachable === false ? (
+              <p className="setting-warning">
+                {computer(t('It can’t be reached: {error} What you snooze or send later waits on this Mac until it answers.', { error: sentence(state.error ?? '') }))}
+              </p>
+            ) : (
+              <p className="muted small">
+                {tn(state.accounts, 'It holds {n} account', 'It holds {n} accounts')} · {tn(state.jobs, '{n} snooze, reminder or message to send', '{n} snoozes, reminders and messages to send')}
+              </p>
+            )}
+            {state.waiting > 0 && <p className="muted small">{computer(tn(state.waiting, '{n} waits on this Mac to be handed over.', '{n} wait on this Mac to be handed over.'))}</p>}
+          </div>
           <div className="server-actions">
             <button className="ghost" disabled={busy} onClick={() => unlink()}>
               {t('Unlink')}
@@ -130,18 +151,15 @@ export function ServerSettings() {
               </button>
             )}
           </div>
-          <Hint>
-            {computer(
-              stuck
-                ? t('Unlinking anyway leaves what the server runs, and your accounts, on it until you link again.')
-                : t('Unlinking brings what the server runs back to this Mac, and takes your accounts off it.'),
-            )}
-          </Hint>
-          <h3>{t('Booking links')}</h3>
+        </Group>
+      )}
+
+      {state?.linked && (
+        <Group title={t('Booking links')}>
           {state.public && !changing ? (
             <>
-              <p className="setting-status">{t('People book at {address}.', { address: hostOf(state.public) })}</p>
-              <div className="server-actions">
+              <div className="server-public">
+                <p className="setting-status">{t('People book at {address}.', { address: hostOf(state.public) })}</p>
                 <button className="ghost" disabled={busy} onClick={() => setChanging(true)}>
                   {t('Change')}
                 </button>
@@ -153,11 +171,6 @@ export function ServerSettings() {
             </>
           ) : (
             <>
-              <Hint>
-                {state.public
-                  ? computer(t('Only if people outside reach the server at another address than this Mac does.'))
-                  : t('Booking links need the https:// address people outside reach this server at.')}
-              </Hint>
               <div className="server-public">
                 <input
                   aria-label={t('Public address')}
@@ -177,9 +190,14 @@ export function ServerSettings() {
                   </button>
                 )}
               </div>
+              <Hint>
+                {state.public
+                  ? computer(t('Only if people outside reach the server at another address than this Mac does.'))
+                  : t('Booking links need the https:// address people outside reach this server at.')}
+              </Hint>
             </>
           )}
-        </>
+        </Group>
       )}
 
       {error && <p className="setting-warning">{error}</p>}

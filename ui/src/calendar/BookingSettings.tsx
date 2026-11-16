@@ -1,13 +1,25 @@
-import { Copy, Plus, RotateCw, Trash2 } from 'lucide-react'
+import { CalendarClock, Copy, Plus, RotateCw, Trash2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { call } from '../api'
 import { locale, t, tn } from '../i18n'
 import { useCalled } from '../useCalled'
-import { Choice, Hint, Switch } from '../components/Controls'
+import { Choice, Group, Hint, Switch } from '../components/Controls'
 import { calendarName } from './Calendars'
+import type { SectionEntry } from '../settings/sections'
+import { phrase } from '../../../server/text/i18n.ts'
 import type { Account } from '../../../server/api/accounts.js'
 import type { BookingChanges, BookingState } from '../../../server/api/link.js'
 import type { CalendarInfo } from '../../../server/api/calendar.js'
+
+export const bookingSection: SectionEntry = {
+  id: 'booking',
+  label: phrase('Booking'),
+  icon: CalendarClock,
+  find: [
+    { label: phrase('Your booking link'), also: 'availability appointment schedule calendly book time free' },
+    { label: phrase('Days off'), also: 'holidays vacation availability' },
+  ],
+}
 
 /**
  * Settings → Booking, available once Dispatch is linked to a server with a public address (see AVAILABILITY.md):
@@ -69,27 +81,26 @@ export function BookingSettings({ calendars, accounts, onCopy }: { calendars: Ca
     <div className="booking-settings">
       <h2>{t('Booking')}</h2>
 
-      <h3>{t('Your booking link')}</h3>
-      <div className="booking-link">
-        <code className={state.personal.open ? '' : 'closed'}>{state.url}</code>
-        <button className="icon" title={t('Copy')} aria-label={t('Copy booking link')} disabled={!state.personal.open} onClick={() => onCopy(state.url)}>
-          <Copy size={15} />
-        </button>
-        {renewing ? (
-          <button className="ghost danger" onClick={renew}>
-            {t('Make a new one')}
+      <Group title={t('Your booking link')} hint={t('{booking_link} in a signature, snippet or template puts it in.')}>
+        <div className="booking-link">
+          <code className={state.personal.open ? '' : 'closed'}>{state.url}</code>
+          <button className="icon" title={t('Copy')} aria-label={t('Copy booking link')} disabled={!state.personal.open} onClick={() => onCopy(state.url)}>
+            <Copy size={15} />
           </button>
-        ) : (
-          <button className="icon" title={t('Make a new one; the old one stops working')} aria-label={t('Make a new one')} onClick={() => setRenewing(true)}>
-            <RotateCw size={15} />
-          </button>
-        )}
-      </div>
-      <Switch label={t('Open for booking')} checked={state.personal.open} onChange={(open) => save({ personal: { open } })} />
-      <Hint>{t('{booking_link} in a signature, snippet or template puts it in.')}</Hint>
+          {renewing ? (
+            <button className="ghost danger" onClick={renew}>
+              {t('Make a new one')}
+            </button>
+          ) : (
+            <button className="icon" title={t('Make a new one; the old one stops working')} aria-label={t('Make a new one')} onClick={() => setRenewing(true)}>
+              <RotateCw size={15} />
+            </button>
+          )}
+        </div>
+        <Switch label={t('Open for booking')} checked={state.personal.open} onChange={(open) => save({ personal: { open } })} />
+      </Group>
 
-      <h3>{t('When')}</h3>
-      <div className="settings-card booking-week">
+      <Group title={t('When')}>
         {WEEK.map((day) => {
           const ranges = s.hours[day] ?? []
           return (
@@ -121,29 +132,27 @@ export function BookingSettings({ calendars, accounts, onCopy }: { calendars: Ca
             </div>
           )
         })}
-      </div>
-      <Choice
-        label={t('Notice')}
-        value={s.notice}
-        options={[0, 60, 120, 240, 1440, 2880].map((n) => [n, n === 0 ? t('None') : n < 1440 ? tn(n / 60, '{n} hour', '{n} hours') : tn(n / 1440, '{n} day', '{n} days')] as [number, string])}
-        onChange={(notice) => save({ notice })}
-      />
-      <Choice
-        label={t('How far ahead')}
-        value={s.ahead}
-        options={[7, 14, 21, 28, 42, 63].map((n) => [n, tn(n / 7, '{n} week', '{n} weeks')] as [number, string])}
-        onChange={(ahead) => save({ ahead })}
-      />
-      <Choice
-        label={t('At most a day')}
-        value={s.perDay ?? 0}
-        options={[[0, t('No limit')] as [number, string], ...[1, 2, 3, 4, 6].map((n) => [n, tn(n, '{n} booking', '{n} bookings')] as [number, string])]}
-        onChange={(perDay) => save({ perDay: perDay || null })}
-      />
+        <Choice
+          label={t('Notice')}
+          value={s.notice}
+          options={[0, 60, 120, 240, 1440, 2880].map((n) => [n, n === 0 ? t('None') : n < 1440 ? tn(n / 60, '{n} hour', '{n} hours') : tn(n / 1440, '{n} day', '{n} days')] as [number, string])}
+          onChange={(notice) => save({ notice })}
+        />
+        <Choice
+          label={t('How far ahead')}
+          value={s.ahead}
+          options={[7, 14, 21, 28, 42, 63].map((n) => [n, tn(n / 7, '{n} week', '{n} weeks')] as [number, string])}
+          onChange={(ahead) => save({ ahead })}
+        />
+        <Choice
+          label={t('At most a day')}
+          value={s.perDay ?? 0}
+          options={[[0, t('No limit')] as [number, string], ...[1, 2, 3, 4, 6].map((n) => [n, tn(n, '{n} booking', '{n} bookings')] as [number, string])]}
+          onChange={(perDay) => save({ perDay: perDay || null })}
+        />
+      </Group>
 
-      <h3>{t('Days off')}</h3>
-      <Hint>{t('Busy days in your calendar count anyway; these are for the days it doesn’t show, such as holidays.')}</Hint>
-      <div className="settings-card">
+      <Group title={t('Days off')} hint={t('Busy days in your calendar count anyway; these are for the days it doesn’t show, such as holidays.')}>
         {s.daysOff.map((d, i) => (
           <div key={`${d.from}${d.to}`} className="booking-day-off">
             <span>{d.from === d.to ? longDay(d.from) : `${longDay(d.from)} – ${longDay(d.to)}`}</span>
@@ -165,92 +174,94 @@ export function BookingSettings({ calendars, accounts, onCopy }: { calendars: Ca
             <Plus size={15} /> {t('Add days off')}
           </button>
         </div>
-      </div>
+      </Group>
 
-      <h3>{t('How long')}</h3>
-      <div className="stacked">
-        <span>{t('Lengths offered')}</span>
-        <div className="choice" role="group" aria-label={t('Lengths offered')}>
-          {lengths.map((n) => (
-            <button
-              key={n}
-              type="button"
-              role="checkbox"
-              aria-checked={s.lengths.includes(n)}
-              onClick={() => {
-                const next = s.lengths.includes(n) ? s.lengths.filter((l) => l !== n) : [...s.lengths, n].sort((a, b) => a - b)
-                if (next.length) save({ lengths: next })
-              }}
-            >
-              {lengthText(n)}
-            </button>
-          ))}
+      <Group title={t('How long')}>
+        <div className="stacked">
+          <span>{t('Lengths offered')}</span>
+          <div className="choice" role="group" aria-label={t('Lengths offered')}>
+            {lengths.map((n) => (
+              <button
+                key={n}
+                type="button"
+                role="checkbox"
+                aria-checked={s.lengths.includes(n)}
+                onClick={() => {
+                  const next = s.lengths.includes(n) ? s.lengths.filter((l) => l !== n) : [...s.lengths, n].sort((a, b) => a - b)
+                  if (next.length) save({ lengths: next })
+                }}
+              >
+                {lengthText(n)}
+              </button>
+            ))}
+          </div>
         </div>
-      </div>
-      <Choice
-        label={t('Kept free before and after')}
-        value={s.gap}
-        options={[0, 5, 10, 15, 30].map((n) => [n, n ? tn(n, '{n} minute', '{n} minutes') : t('None')] as [number, string])}
-        onChange={(gap) => save({ gap })}
-      />
+        <Choice
+          label={t('Kept free before and after')}
+          value={s.gap}
+          options={[0, 5, 10, 15, 30].map((n) => [n, n ? tn(n, '{n} minute', '{n} minutes') : t('None')] as [number, string])}
+          onChange={(gap) => save({ gap })}
+        />
+      </Group>
 
-      <h3>{t('Busy in')}</h3>
-      <div className="settings-card">
+      <Group title={t('Busy in')}>
         {calendars.map((c) => (
           <Switch key={c.id} label={calendarName(c, accounts)} checked={counts(c)} onChange={(on) => setCounts(c, on)} />
         ))}
         {!calendars.length && <p className="settings-card-empty">{t('No calendars shown yet.')}</p>}
-      </div>
+      </Group>
 
-      <h3>{t('Booked in')}</h3>
-      {writable.length ? (
-        <>
-          <label className="stacked">
-            <span>{t('Calendar')}</span>
-            <select value={s.bookedIn ?? ''} onChange={(e) => save({ bookedIn: e.target.value })}>
-              {writable.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {calendarName(c, accounts)}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="stacked">
-            <span>{t('Title')}</span>
-            <input defaultValue={s.title} onBlur={(e) => e.target.value.trim() && e.target.value !== s.title && save({ title: e.target.value.trim() })} />
-          </label>
-          <Hint>{t('{name} is the name of whoever books.')}</Hint>
-          <Choice
-            label={t('Where')}
-            value={s.place === 'meeting' ? 'meeting' : s.place ? 'place' : 'none'}
-            options={[
-              ['none', t('Nowhere in particular')],
-              ['meeting', t('A Meet or Teams link')],
-              ['place', t('A place')],
-            ]}
-            onChange={(where) => save({ place: where === 'meeting' ? 'meeting' : where === 'place' ? s.place && s.place !== 'meeting' ? s.place : ' ' : '' })}
-          />
-          {s.place && s.place !== 'meeting' && (
-            <input aria-label={t('Place')} defaultValue={s.place.trim()} placeholder={t('Address or room')} onBlur={(e) => save({ place: e.target.value.trim() || ' ' })} />
-          )}
-          <label className="stacked">
-            <span>{t('Notes')}</span>
-            <input defaultValue={s.notes} onBlur={(e) => e.target.value !== s.notes && save({ notes: e.target.value })} />
-          </label>
-        </>
-      ) : (
-        <p className="setting-warning">{t('None of your calendars can be written to from Dispatch, so there is nowhere to book in.')}</p>
-      )}
+      <Group title={t('Booked in')}>
+        {writable.length ? (
+          <>
+            <label className="stacked">
+              <span>{t('Calendar')}</span>
+              <select value={s.bookedIn ?? ''} onChange={(e) => save({ bookedIn: e.target.value })}>
+                {writable.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {calendarName(c, accounts)}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="stacked">
+              <span>{t('Title')}</span>
+              <input defaultValue={s.title} onBlur={(e) => e.target.value.trim() && e.target.value !== s.title && save({ title: e.target.value.trim() })} />
+            </label>
+            <Hint>{t('{name} is the name of whoever books.')}</Hint>
+            <Choice
+              label={t('Where')}
+              value={s.place === 'meeting' ? 'meeting' : s.place ? 'place' : 'none'}
+              options={[
+                ['none', t('Nowhere in particular')],
+                ['meeting', t('A Meet or Teams link')],
+                ['place', t('A place')],
+              ]}
+              onChange={(where) => save({ place: where === 'meeting' ? 'meeting' : where === 'place' ? s.place && s.place !== 'meeting' ? s.place : ' ' : '' })}
+            />
+            {s.place && s.place !== 'meeting' && (
+              <input aria-label={t('Place')} defaultValue={s.place.trim()} placeholder={t('Address or room')} onBlur={(e) => save({ place: e.target.value.trim() || ' ' })} />
+            )}
+            <label className="stacked">
+              <span>{t('Notes')}</span>
+              <input defaultValue={s.notes} onBlur={(e) => e.target.value !== s.notes && save({ notes: e.target.value })} />
+            </label>
+          </>
+        ) : (
+          <p className="setting-warning">{t('None of your calendars can be written to from Dispatch, so there is nowhere to book in.')}</p>
+        )}
+      </Group>
 
-      <h3>{t('What the page says')}</h3>
-      <label className="stacked">
-        <span>{t('Your name')}</span>
-        <input defaultValue={s.name} onBlur={(e) => e.target.value !== s.name && save({ name: e.target.value.trim() })} />
-      </label>
-      <label className="stacked">
-        <span>{t('A sentence')}</span>
-        <input defaultValue={s.line} placeholder={t('Pick a time for a call.')} onBlur={(e) => e.target.value !== s.line && save({ line: e.target.value.trim() })} />
-      </label>
+      <Group title={t('What the page says')}>
+        <label className="stacked">
+          <span>{t('Your name')}</span>
+          <input defaultValue={s.name} onBlur={(e) => e.target.value !== s.name && save({ name: e.target.value.trim() })} />
+        </label>
+        <label className="stacked">
+          <span>{t('A sentence')}</span>
+          <input defaultValue={s.line} placeholder={t('Pick a time for a call.')} onBlur={(e) => e.target.value !== s.line && save({ line: e.target.value.trim() })} />
+        </label>
+      </Group>
 
       {error && <p className="setting-warning">{error}</p>}
     </div>

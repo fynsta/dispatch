@@ -149,4 +149,9 @@ export default {
   'Updates': 'Updates',
   '→ and ← open and fold a conversation.': '→ und ← klappen eine Unterhaltung auf und zu.',
   'Filter': 'Filtern',
+  Storage: 'Speicher',
+  Backup: 'Sicherung',
+  Layout: 'Anordnung',
+  Translation: 'Übersetzung',
+  Display: 'Anzeige',
 } satisfies Record<string, string>

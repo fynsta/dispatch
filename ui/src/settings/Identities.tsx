@@ -1,11 +1,20 @@
-import { Plus, Trash2 } from 'lucide-react'
+import { Plus, Send, Trash2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { isAddress } from '../../../server/text/addresses.ts'
 import { accountName } from '../api'
+import { Group } from '../components/Controls'
 import { t } from '../i18n'
+import type { SectionEntry } from './sections'
 import type { Account, Identity } from '../../../server/api/accounts.js'
 import type { Settings } from '../../../server/api/settings.js'
 import { phrase } from '../../../server/text/i18n.ts'
+
+export const identitiesSection: SectionEntry = {
+  id: 'identities',
+  label: phrase('Send-as addresses'),
+  icon: Send,
+  find: [{ label: phrase('Send-as addresses'), also: 'aliases identities from' }],
+}
 
 type Typed = { name: string; email: string }
 type Changes = Required<Pick<Settings, 'identities' | 'signatures'>>
@@ -74,50 +83,45 @@ export function IdentitySettings({
       {accounts.map((a) => {
         const found = (identities[a.id] ?? []).filter((i) => i.source === 'google' && i.email !== a.email)
         return (
-          <section key={a.id}>
-            <h3 className="account">{accountName(a)}</h3>
-            <p className="muted small">{t(HINT[a.kind])}</p>
-            <div className="settings-card">
-              {found.map((i) => (
-                <div key={i.email} className="identity-edit">
-                  <span className="identity-found">
-                    {i.name ? `${i.name} <${i.email}>` : i.email} <span className="muted small">{t('from Gmail')}</span>
-                  </span>
-                  {signature(a, i.email)}
-                </div>
-              ))}
-              {(typed[a.id] ?? []).map((one, i) => (
-                <div key={i} className="identity-edit">
-                  <input value={one.name} onChange={(e) => edit(a.id, i, { name: e.target.value })} placeholder={a.name || t('Name')} aria-label={t('Name')} />
-                  <input
-                    value={one.email}
-                    onChange={(e) => edit(a.id, i, { email: e.target.value })}
-                    placeholder="address@example.com"
-                    aria-label={t('Address')}
-                    aria-invalid={Boolean(one.email.trim()) && !isAddress(one.email.trim())}
-                    spellCheck={false}
-                  />
-                  <button
-                    className="icon"
-                    title={t('Remove')}
-                    aria-label={one.email ? t('Remove {address}', { address: one.email }) : t('Remove address')}
-                    onClick={() => setTyped((all) => ({ ...all, [a.id]: (all[a.id] ?? []).filter((_, j) => j !== i) }))}
-                  >
-                    <Trash2 size={15} />
-                  </button>
-                  {isAddress(one.email.trim())
-                    ? signature(a, one.email.trim().toLowerCase())
-                    : one.email.trim() && <p className="identity-note small">{t('Not an address yet, such as name@example.com, so it isn’t kept.')}</p>}
-                </div>
-              ))}
-              <button className="settings-card-add" onClick={() => setTyped((all) => ({ ...all, [a.id]: [...(all[a.id] ?? []), { name: a.name, email: '' }] }))}>
-                <Plus size={15} /> {t('Add address')}
-              </button>
-            </div>
-          </section>
+          <Group key={a.id} title={accountName(a)} hint={t(HINT[a.kind])}>
+            {found.map((i) => (
+              <div key={i.email} className="identity-edit">
+                <span className="identity-found">
+                  {i.name ? `${i.name} <${i.email}>` : i.email} <span className="muted small">{t('from Gmail')}</span>
+                </span>
+                {signature(a, i.email)}
+              </div>
+            ))}
+            {(typed[a.id] ?? []).map((one, i) => (
+              <div key={i} className="identity-edit">
+                <input value={one.name} onChange={(e) => edit(a.id, i, { name: e.target.value })} placeholder={a.name || t('Name')} aria-label={t('Name')} />
+                <input
+                  value={one.email}
+                  onChange={(e) => edit(a.id, i, { email: e.target.value })}
+                  placeholder="address@example.com"
+                  aria-label={t('Address')}
+                  aria-invalid={Boolean(one.email.trim()) && !isAddress(one.email.trim())}
+                  spellCheck={false}
+                />
+                <button
+                  className="icon"
+                  title={t('Remove')}
+                  aria-label={one.email ? t('Remove {address}', { address: one.email }) : t('Remove address')}
+                  onClick={() => setTyped((all) => ({ ...all, [a.id]: (all[a.id] ?? []).filter((_, j) => j !== i) }))}
+                >
+                  <Trash2 size={15} />
+                </button>
+                {isAddress(one.email.trim())
+                  ? signature(a, one.email.trim().toLowerCase())
+                  : one.email.trim() && <p className="identity-note small">{t('Not an address yet, such as name@example.com, so it isn’t kept.')}</p>}
+              </div>
+            ))}
+            <button className="settings-card-add" onClick={() => setTyped((all) => ({ ...all, [a.id]: [...(all[a.id] ?? []), { name: a.name, email: '' }] }))}>
+              <Plus size={15} /> {t('Add address')}
+            </button>
+          </Group>
         )
       })}
-
     </div>
   )
 }

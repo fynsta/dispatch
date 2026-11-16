@@ -1,7 +1,7 @@
 import type { Dispatch, SetStateAction } from 'react'
 import { FOLDER_COLORS } from '../api'
 import type { Command } from '../components/Palette'
-import type { Section } from '../settings/Settings'
+import type { Section } from '../settings/sections'
 import type { Thread } from '../mail/threads'
 import type { Choice } from '../times'
 import { t } from '../i18n'

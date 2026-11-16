@@ -1,12 +1,28 @@
-import { Paperclip, Plus, Trash2 } from 'lucide-react'
+import { Paperclip, PenLine, Plus, Trash2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { call } from '../api'
 import { t, tn, tx } from '../i18n'
 import { DictationSettings } from '../voice/Dictation'
-import { Choice, Hint, Switch } from '../components/Controls'
+import { Choice, Group, Switch } from '../components/Controls'
+import type { SectionEntry } from './sections'
 import type { Settings, Snippet } from '../../../server/api/settings.js'
 import type { TemplateInfo } from '../../../server/api/compose.js'
 import type { VoiceState } from '../../../server/api/voice.js'
+import { phrase } from '../../../server/text/i18n.ts'
+
+export const writingSection: SectionEntry = {
+  id: 'writing',
+  label: phrase('Writing'),
+  icon: PenLine,
+  find: [
+    { label: phrase('Undo send'), also: 'seconds delay' },
+    { label: phrase('Check spelling as you type'), also: 'spellcheck' },
+    { label: phrase('Check recipients before sending'), also: 'nudges reply all mailing list typo mistyped outsider external warn' },
+    { label: phrase('Snippets') },
+    { label: phrase('Templates') },
+    { label: phrase('Dictation'), also: 'voice speech microphone whisper' },
+  ],
+}
 
 /** Normalises snippets: a name is one word (typed after `;`), and empty snippets are dropped. */
 const cleaned = (snippets: Snippet[]): Snippet[] =>
@@ -46,23 +62,24 @@ export function WritingSettings({ settings, templates, onSave, onTemplates, onVo
     <div className="writing">
       <h2>{t('Writing')}</h2>
 
-      <Switch label={t('Check spelling as you type')} checked={settings.spellcheck !== false} onChange={(spellcheck) => onSave({ spellcheck })} />
-      <Switch label={t('Check recipients before sending')} checked={settings.nudges !== false} onChange={(nudges) => onSave({ nudges })} />
-      <Choice
-        label={t('Undo send')}
-        value={settings.undoSend ?? 5}
-        options={[5, 10, 20, 30].map((s) => [s, tn(s, '{n} second', '{n} seconds')])}
-        onChange={(undoSend) => onSave({ undoSend })}
-      />
+      <Group>
+        <Switch label={t('Check spelling as you type')} checked={settings.spellcheck !== false} onChange={(spellcheck) => onSave({ spellcheck })} />
+        <Switch label={t('Check recipients before sending')} checked={settings.nudges !== false} onChange={(nudges) => onSave({ nudges })} />
+        <Choice
+          label={t('Undo send')}
+          value={settings.undoSend ?? 5}
+          options={[5, 10, 20, 30].map((s) => [s, tn(s, '{n} second', '{n} seconds')])}
+          onChange={(undoSend) => onSave({ undoSend })}
+        />
+      </Group>
 
-      <h3>{t('Snippets')}</h3>
-      <Hint>
-        {tx('Type {key} and a snippet’s name to insert it. {placeholder} becomes the first recipient’s first name.', {
+      <Group
+        title={t('Snippets')}
+        hint={tx('Type {key} and a snippet’s name to insert it. {placeholder} becomes the first recipient’s first name.', {
           key: <kbd key="key">;</kbd>,
           placeholder: <code key="placeholder">{'{first_name}'}</code>,
         })}
-      </Hint>
-      <div className="settings-card">
+      >
         {snippets.map((s, i) => (
           <div key={i} className="snippet-edit">
             <label className="name">
@@ -79,17 +96,16 @@ export function WritingSettings({ settings, templates, onSave, onTemplates, onVo
         <button className="settings-card-add" onClick={() => setSnippets((list) => [...list, { name: '', text: '' }])}>
           <Plus size={15} /> {t('Add snippet')}
         </button>
-      </div>
+      </Group>
 
-      <h3>{t('Templates')}</h3>
-      <div className="settings-card">
+      <Group title={t('Templates')}>
         {templates.map((template) => (
           <TemplateRow key={template.id} template={template} onTemplates={onTemplates} />
         ))}
         {!templates.length && (
           <p className="settings-card-empty">{tx('None yet. Save a message as one with Template in the composer, then start from it with {key} and its name.', { key: <kbd key="key">;</kbd> })}</p>
         )}
-      </div>
+      </Group>
 
       {settings.voice && onVoice && <DictationSettings state={settings.voice} ai={settings.ai} onChange={onVoice} />}
     </div>

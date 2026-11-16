@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { accountName, apiLines } from '../api'
-import { Back, Choice } from '../components/Controls'
+import { Back, Choice, Group } from '../components/Controls'
 import { t, tn } from '../i18n'
 import type { ExportLine as Line } from '../../../server/api/files.js'
 import type { Account } from '../../../server/api/accounts.js'
@@ -62,31 +62,35 @@ export function ExportMail({ accounts, onBack }: { accounts: Account[]; onBack: 
     <>
       <Back onClick={onBack} disabled={working} />
       <h2>{t('Export mail')}</h2>
-      <div className="stacked inline">
-        <span>{t('Include')}</span>
-        <span className="export-mail-include">
-          {INCLUDED.map(([key, label]) => (
-            <label key={key} className="check">
-              <input type="checkbox" checked={include[key]} disabled={working} onChange={(e) => setInclude((i) => ({ ...i, [key]: e.target.checked }))} />
-              <span>{t(label)}</span>
-            </label>
-          ))}
-        </span>
-      </div>
-      {include.mail && accounts.length > 1 && (
-        <Choice label={t('Accounts')} value={accountId} options={[['', t('All accounts')], ...accounts.map((a) => [a.id, accountName(a)] as [string, string])]} onChange={setAccountId} />
-      )}
-      {include.mail && (
-        <Choice
-          label={t('Mail as')}
-          value={format}
-          options={[
-            ['eml', t('.eml files in folders')],
-            ['mbox', t('One .mbox file per folder')],
-          ]}
-          onChange={setFormat}
-        />
-      )}
+      <Group>
+        <div className="stacked inline">
+          <span>{t('Include')}</span>
+          <span className="export-mail-include">
+            {INCLUDED.map(([key, label]) => (
+              <label key={key} className="check">
+                <input type="checkbox" checked={include[key]} disabled={working} onChange={(e) => setInclude((i) => ({ ...i, [key]: e.target.checked }))} />
+                <span>{t(label)}</span>
+              </label>
+            ))}
+          </span>
+        </div>
+        {include.mail && (
+          <>
+            {accounts.length > 1 && (
+              <Choice label={t('Accounts')} value={accountId} options={[['', t('All accounts')], ...accounts.map((a) => [a.id, accountName(a)] as [string, string])]} onChange={setAccountId} />
+            )}
+            <Choice
+              label={t('Mail as')}
+              value={format}
+              options={[
+                ['eml', t('.eml files in folders')],
+                ['mbox', t('One .mbox file per folder')],
+              ]}
+              onChange={setFormat}
+            />
+          </>
+        )}
+      </Group>
       <div className="stacked inline export-mail-go">
         <span className="muted small export-mail-status" role="status">
           {running ? (

@@ -6,7 +6,7 @@ import { commandOf, fitted, withNames, type Command } from './spoken'
 import { t, tn, tx } from '../i18n'
 import { shown, titled } from '../keys'
 import { computer, mac, system } from '../platform'
-import { Choice, Hint, Switch } from '../components/Controls'
+import { Choice, Group, Hint, Switch } from '../components/Controls'
 import { download, listen, VoiceError, type Listening } from './voice'
 import { store, stored } from '../stored'
 import type { AiState } from '../../../server/api/ai.js'
@@ -542,8 +542,7 @@ export function DictationSettings({ state, ai, onChange }: { state: VoiceState; 
     )
 
   return (
-    <div className="dictation-settings">
-      <h3>{t('Dictation')}</h3>
+    <Group title={t('Dictation')}>
       <Switch label={t('Dictate with {key}', { key: shown('⌘D') })} checked={state.on} onChange={(on) => save({ on })} />
       <Hint>{t('Tap to start and stop, or hold while you speak.')}</Hint>
 
@@ -709,6 +708,6 @@ export function DictationSettings({ state, ai, onChange }: { state: VoiceState; 
         </>
       )}
       {error && <p className="error">{error}</p>}
-    </div>
+    </Group>
   )
 }

@@ -1,12 +1,23 @@
-import { Bell, BellOff, Filter, GripVertical, Plus, Trash2 } from 'lucide-react'
+import { Bell, BellOff, Filter, GripVertical, Plus, Search, Trash2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { t, tx } from '../i18n'
 import { shown, useKey } from '../keys'
 import { system } from '../platform'
 import { savedOf, splittable, viewOf } from '../mail/searches'
-import { Choice, Switch } from '../components/Controls'
+import { Choice, Group, Switch } from '../components/Controls'
+import type { SectionEntry } from './sections'
 import type { SavedSearch, Settings } from '../../../server/api/settings.js'
 import { phrase } from '../../../server/text/i18n.ts'
+
+export const searchesSection: SectionEntry = {
+  id: 'searches',
+  label: phrase('Searches'),
+  icon: Search,
+  find: [
+    { label: phrase('Saved searches'), also: 'filters' },
+    { label: phrase('Splits of the inbox'), also: 'split inbox tabs' },
+  ],
+}
 
 // Tooltips for a split's bell, naming where each system shows Dispatch's unread count.
 const NOTIFIED = {
@@ -143,9 +154,7 @@ export function SearchSettings({ searches, whereOf, onSave, onFilter, splitsShow
         })}
       </p>
       {splits.length > 0 && (
-        <>
-          <h3>{t('Splits of the inbox')}</h3>
-          <p className="muted small">{t('Mail goes to the first split that finds it, top to bottom. What none finds stays in Inbox.')}</p>
+        <Group title={t('Splits of the inbox')} hint={t('Mail goes to the first split that finds it, top to bottom. What none finds stays in Inbox.')}>
           <Choice
             label={t('Show splits')}
             value={splitsShown}
@@ -155,17 +164,16 @@ export function SearchSettings({ searches, whereOf, onSave, onFilter, splitsShow
             ]}
             onChange={onSplitsShown}
           />
-          <div className="settings-card">{splits.map(row)}</div>
-          <h3>{t('Other saved searches')}</h3>
-        </>
+          {splits.map(row)}
+        </Group>
       )}
-      <div className="settings-card">
+      <Group title={splits.length > 0 ? t('Other saved searches') : undefined}>
         {others.map(row)}
         {!list.length && <p className="settings-card-empty">{t('No saved searches yet.')}</p>}
         <button className="settings-card-add" onClick={() => setList((all) => [...all, savedOf(all, '', '', {})])}>
           <Plus size={15} /> {t('Add search')}
         </button>
-      </div>
+      </Group>
     </div>
   )
 }

@@ -1,15 +1,37 @@
-import { AtSign, Plus, Trash2 } from 'lucide-react'
+import { AtSign, Bell, Plus, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { isAddress } from '../../../server/text/addresses.ts'
-import { Connection, LineSwitch } from './Connections'
+import { LineSwitch } from './Connections'
 import { Avatar } from '../components/Avatar'
-import { Choice, Hint, Switch } from '../components/Controls'
+import { Choice, Group, Switch } from '../components/Controls'
 import { t } from '../i18n'
 import { mac } from '../platform'
+import type { SectionEntry } from './sections'
 import { TONES, toneFile } from '../../../server/system/tones.ts'
 import { sectionOn } from '../../../server/sections.ts'
 import type { Account } from '../../../server/api/accounts.js'
 import type { Notifications, Settings } from '../../../server/api/settings.js'
+import { phrase } from '../../../server/text/i18n.ts'
+
+export const notificationsSection: SectionEntry = {
+  id: 'notifications',
+  label: phrase('Notifications'),
+  icon: Bell,
+  find: [
+    { label: phrase('Notify of new mail'), also: 'notification alerts banners' },
+    { label: phrase('Mail from'), also: 'people everyone vip' },
+    ...(mac
+      ? [
+          { label: phrase('Sound'), also: 'tone chime silent quiet mute play' },
+          { label: phrase('Reminder sound'), also: 'tone chime event task alarm' },
+        ]
+      : [{ label: phrase('Play a sound'), also: 'tone silent quiet mute' }]),
+    { label: phrase('Show a preview'), also: 'subject text privacy' },
+    { label: phrase('VIPs'), also: 'important senders always notify' },
+    { label: phrase('Event reminders'), also: 'calendar alarm alert meeting starts' },
+    { label: phrase('Tasks due today'), also: 'morning reminder' },
+  ],
+}
 
 /**
  * Notification settings, saved on each change. Mail: whether new mail notifies while Dispatch is in the background,
@@ -28,50 +50,46 @@ export function NotificationSettings({ settings, accounts, onSave }: { settings:
   return (
     <div className="notifications connections">
       <h2>{t('Notifications')}</h2>
-      <h3>{t('Mail')}</h3>
-      <Switch label={t('Notify of new mail')} checked={on} onChange={(on) => set({ on })} />
+      <Group title={t('Mail')}>
+        <Switch label={t('Notify of new mail')} checked={on} onChange={(on) => set({ on })} />
+        {on && (
+          <>
+            <Choice
+              label={t('Mail from')}
+              value={notifications.from ?? 'everyone'}
+              options={[
+                ['everyone', t('Everyone')],
+                ['people', t('People you’ve written to')],
+                ['vips', t('VIPs')],
+              ]}
+              onChange={(from) => set({ from })}
+            />
+            {mac ? (
+              <Sound label={t('Sound')} sound={notifications.sound} tone={notifications.tone} onChange={(sound, tone) => set({ sound, tone })} />
+            ) : (
+              <Switch label={t('Play a sound')} checked={notifications.sound !== false} onChange={(sound) => set({ sound })} />
+            )}
+            <Switch label={t('Show a preview')} checked={notifications.preview !== false} onChange={(preview) => set({ preview })} />
+          </>
+        )}
+      </Group>
 
-      {on && (
-        <>
-          <Choice
-            label={t('Mail from')}
-            value={notifications.from ?? 'everyone'}
-            options={[
-              ['everyone', t('Everyone')],
-              ['people', t('People you’ve written to')],
-              ['vips', t('VIPs')],
-            ]}
-            onChange={(from) => set({ from })}
-          />
+      {on && <Vips vips={notifications.vips ?? []} onChange={(vips) => set({ vips })} />}
 
-          {mac ? (
-            <Sound label={t('Sound')} sound={notifications.sound} tone={notifications.tone} onChange={(sound, tone) => set({ sound, tone })} />
-          ) : (
-            <Switch label={t('Play a sound')} checked={notifications.sound !== false} onChange={(sound) => set({ sound })} />
-          )}
-          <Switch label={t('Show a preview')} checked={notifications.preview !== false} onChange={(preview) => set({ preview })} />
-
-          <Vips vips={notifications.vips ?? []} onChange={(vips) => set({ vips })} />
-
-          {accounts.length > 1 && (
-            <Connection title={t('Accounts')}>
-              {accounts.map((a) => (
-                <div key={a.id} className="feed-row">
-                  <span className="feed-about">{a.email}</span>
-                  <LineSwitch label={a.email} checked={!leftOut.includes(a.id)} onChange={(on) => set({ left: on ? leftOut.filter((id) => id !== a.id) : [...leftOut, a.id] })} />
-                </div>
-              ))}
-            </Connection>
-          )}
-
-        </>
+      {on && accounts.length > 1 && (
+        <Group title={t('Accounts')}>
+          {accounts.map((a) => (
+            <div key={a.id} className="feed-row">
+              <span className="feed-about">{a.email}</span>
+              <LineSwitch label={a.email} checked={!leftOut.includes(a.id)} onChange={(on) => set({ left: on ? leftOut.filter((id) => id !== a.id) : [...leftOut, a.id] })} />
+            </div>
+          ))}
+        </Group>
       )}
 
       {reminders && (
-        <>
-          <h3>{t('Reminders')}</h3>
+        <Group title={t('Reminders')}>
           {calendarOn && <Switch label={t('Event reminders')} checked={notifications.events !== false} onChange={(events) => set({ events })} />}
-
           {tasksOn && (
             <Choice
               label={t('Tasks due today')}
@@ -80,13 +98,12 @@ export function NotificationSettings({ settings, accounts, onSave }: { settings:
               onChange={(at) => set({ tasksAt: at === 'off' ? null : at })}
             />
           )}
-
           {mac ? (
             <Sound label={t('Reminder sound')} sound={reminderSound} tone={notifications.reminderTone} onChange={(reminderSound, reminderTone) => set({ reminderSound, reminderTone })} />
           ) : (
             <Switch label={t('Reminder sound')} checked={reminderSound} onChange={(reminderSound) => set({ reminderSound })} />
           )}
-        </>
+        </Group>
       )}
     </div>
   )
@@ -126,43 +143,40 @@ function Vips({ vips, onChange }: { vips: string[]; onChange: (vips: string[]) =
     setTyped('')
   }
   return (
-    <>
-      <Connection title={t('VIPs')}>
-        {vips.map((vip) => (
-          <div key={vip} className="feed-row vip-row">
-            <Avatar person={{ name: vip.split('@')[0], address: vip }} small />
-            <span className="feed-about">{vip}</span>
-            <button className="icon" title={t('Remove')} aria-label={t('Remove {address}', { address: vip })} onClick={() => onChange(vips.filter((v) => v !== vip))}>
-              <Trash2 size={15} />
-            </button>
-          </div>
-        ))}
-        {!vips.length && !adding && <p className="settings-card-empty">{t('None yet.')}</p>}
-        {adding ? (
-          <div className="feed-row vip-row">
-            <AtSign size={16} className="muted" />
-            <input
-              autoFocus
-              className="vip-add"
-              value={typed}
-              onChange={(e) => setTyped(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') e.preventDefault(), add()
-                if (e.key === 'Escape') e.stopPropagation(), setTyped(''), setAdding(false)
-              }}
-              onBlur={() => (add(), setAdding(false))}
-              placeholder="name@example.com"
-              aria-label={t('Address of a VIP')}
-              spellCheck={false}
-            />
-          </div>
-        ) : (
-          <button className="settings-card-add" onClick={() => setAdding(true)}>
-            <Plus size={15} /> {t('Add a VIP')}
+    <Group title={t('VIPs')} hint={t('Their mail always notifies. A right-click on someone makes them one.')}>
+      {vips.map((vip) => (
+        <div key={vip} className="feed-row vip-row">
+          <Avatar person={{ name: vip.split('@')[0], address: vip }} small />
+          <span className="feed-about">{vip}</span>
+          <button className="icon" title={t('Remove')} aria-label={t('Remove {address}', { address: vip })} onClick={() => onChange(vips.filter((v) => v !== vip))}>
+            <Trash2 size={15} />
           </button>
-        )}
-      </Connection>
-      <Hint>{t('Their mail always notifies. A right-click on someone makes them one.')}</Hint>
-    </>
+        </div>
+      ))}
+      {!vips.length && !adding && <p className="settings-card-empty">{t('None yet.')}</p>}
+      {adding ? (
+        <div className="feed-row vip-row">
+          <AtSign size={16} className="muted" />
+          <input
+            autoFocus
+            className="vip-add"
+            value={typed}
+            onChange={(e) => setTyped(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') e.preventDefault(), add()
+              if (e.key === 'Escape') e.stopPropagation(), setTyped(''), setAdding(false)
+            }}
+            onBlur={() => (add(), setAdding(false))}
+            placeholder="name@example.com"
+            aria-label={t('Address of a VIP')}
+            spellCheck={false}
+          />
+        </div>
+      ) : (
+        <button className="settings-card-add" onClick={() => setAdding(true)}>
+          <Plus size={15} /> {t('Add a VIP')}
+        </button>
+      )}
+    </Group>
   )
 }

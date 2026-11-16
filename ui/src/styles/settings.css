@@ -226,12 +226,6 @@
   margin: 0;
 }
 
-.section-heading + * > div.stacked:first-child {
-  margin-top: var(--s4);
-  padding-top: 0;
-  border-top: 0;
-}
-
 /* A setting kept on a page of its own, such as a long list: its name, how many, and an arrow to open it. */
 .setting-link {
   display: flex;
@@ -584,14 +578,16 @@
   margin-top: var(--s4);
 }
 
-/* Its public address, for booking: the field and Save or Remove beside it. */
-.server-settings h3 {
-  margin-top: var(--s6);
-}
-
+/* Its public address, for booking: the field, or where people book, with Save or Change beside it. */
 .server-public {
   display: flex;
+  align-items: center;
   gap: var(--s2);
+}
+
+.server-public > p {
+  flex: 1;
+  margin: 0;
 }
 
 .server-public input {

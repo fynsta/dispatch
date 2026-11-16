@@ -1,7 +1,8 @@
-import { ArrowRight, ChevronRight, Plus } from 'lucide-react'
+import { ArrowRight, AtSign, ChevronRight, Plus } from 'lucide-react'
 import { useEffect, useState, type FormEvent } from 'react'
 import { AccountSettings, type AccountChanges } from './AccountSettings'
-import { Back } from '../components/Controls'
+import { Back, Group } from '../components/Controls'
+import type { SectionEntry } from './sections'
 import { t } from '../i18n'
 import { accountName, call } from '../api'
 import { ServiceIcon, SERVICE_NAMES, type Service } from './Services'
@@ -9,6 +10,17 @@ import { AccountBadge } from '../mail/Sidebar'
 import { WelcomeArt } from './Welcome'
 import { phrase } from '../../../server/text/i18n.ts'
 import type { Account, Discovery, NewAccount, Server } from '../../../server/api/accounts.js'
+
+export const accountsSection: SectionEntry = {
+  id: 'accounts',
+  label: phrase('Accounts'),
+  icon: AtSign,
+  find: [
+    { label: phrase('Accounts'), also: 'add account email server password color name' },
+    { label: phrase('Signing and encryption'), also: 'pgp s/mime certificate key' },
+    { label: phrase('Signature') },
+  ],
+}
 
 type Step =
   | { name: 'list' }
@@ -112,7 +124,7 @@ export function Accounts({ accounts, start, signatures = {}, onSave = () => {}, 
       {step.name === 'list' && (
         <>
           <h2>{t('Accounts')}</h2>
-          <div className="settings-card">
+          <Group>
             {accounts.map((a) => (
               <button key={a.id} className="account-row" onClick={() => setStep({ name: 'settings', id: a.id })}>
                 <AccountBadge account={a} large />
@@ -135,7 +147,7 @@ export function Accounts({ accounts, start, signatures = {}, onSave = () => {}, 
             <button className="settings-card-add" onClick={() => setStep({ name: 'email' })}>
               <Plus size={15} /> {t('Add account')}
             </button>
-          </div>
+          </Group>
         </>
       )}
 

@@ -14,11 +14,9 @@
   width: auto;
 }
 
-/* The button belongs to the choices above it, not a setting of its own: no line between them. */
-.settings-page > * > div.stacked.export-mail-go {
+/* How far it is beside its button, under the choices' card. */
+.settings-body div.stacked.export-mail-go {
   margin-top: var(--s4);
-  padding-top: 0;
-  border-top: 0;
   flex-wrap: nowrap;
 }
 

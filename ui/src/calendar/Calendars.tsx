@@ -3,17 +3,32 @@ import { useState } from 'react'
 import { calendarColor } from '../../../server/colors.ts'
 import { accountName, call } from '../api'
 import { AllowAccess } from '../settings/Access'
-import { Choice, Switch } from '../components/Controls'
+import { Choice, Group, Switch } from '../components/Controls'
 import { zoneChoices } from './ZonePicker'
 import { dayName } from './calendar'
-import { Connection, Offer } from '../settings/Connections'
+import { Offer } from '../settings/Connections'
 import { t } from '../i18n'
 import { SubscribeForm } from '../components/SubscribeForm'
 import { composingKey } from '../keys'
 import { shortDate } from '../mail/MessageList'
 import { AccountBadge } from '../mail/Sidebar'
+import type { SectionEntry } from '../settings/sections'
 import type { Account } from '../../../server/api/accounts.js'
 import type { CalendarInfo } from '../../../server/api/calendar.js'
+import { phrase } from '../../../server/text/i18n.ts'
+
+export const calendarsSection: SectionEntry = {
+  id: 'calendars',
+  label: phrase('Calendar'),
+  icon: CalendarDays,
+  find: [
+    { label: phrase('Calendar'), also: 'calendars subscriptions ics turn off' },
+    { label: phrase('Hide declined events'), also: 'rejected no invitations' },
+    { label: phrase('Hide done tasks'), also: 'completed finished ticked' },
+    { label: phrase('Second time zone'), also: 'world clock timezone hours' },
+    { label: phrase('Week starts on'), also: 'first day monday sunday saturday' },
+  ],
+}
 
 /** Dialog to subscribe to a calendar by the URL of an .ics file or webcal:// link. */
 export function SubscribeCalendar({ onDone, onClose }: { onDone: (calendar: CalendarInfo) => void; onClose: () => void }) {
@@ -189,7 +204,7 @@ export function CalendarSettings({
       {shown.map((account) => {
         const own = calendars?.filter((c) => c.source === account.id) ?? []
         return (
-          <Connection
+          <Group
             key={account.id}
             busy={busy === account.id}
             title={
@@ -228,36 +243,32 @@ export function CalendarSettings({
                 onAllowed={() => showFor(account)}
               />
             )}
-          </Connection>
+          </Group>
         )
       })}
 
       {calendars
         ?.filter((c) => c.source === 'birthdays')
         .map((c) => (
-          <Connection key={c.id} title={c.name}>
+          <Group key={c.id} title={c.name}>
             {row(c)}
-          </Connection>
+          </Group>
         ))}
 
-      <Connection title={t('Subscriptions')}>
+      <Group title={t('Subscriptions')}>
         {subscriptions.map(row)}
         {calendars && !subscriptions.length && <p className="settings-card-empty">{t('None yet. A subscription is a calendar’s .ics address, such as one of holidays or a team’s.')}</p>}
         <button className="settings-card-add" onClick={onSubscribe}>
           <Plus size={15} /> {t('Subscribe to a calendar')}
         </button>
-      </Connection>
+      </Group>
 
-      <Choice
-        label={t('Second time zone')}
-        value={zone}
-        options={[['', t('Off')], ...zoneChoices(zone || undefined)]}
-        onChange={onZone}
-      />
-      <Choice label={t('Week starts on')} value={weekStart} options={[1, 0, 6].map((day) => [day, dayName(day)])} onChange={onWeekStart} />
-
-      {onDeclinedHidden && <Switch label={t('Hide declined events')} checked={declinedHidden} onChange={onDeclinedHidden} />}
-      {onDoneHidden && <Switch label={t('Hide done tasks')} checked={doneHidden} onChange={onDoneHidden} />}
+      <Group title={t('Display')}>
+        <Choice label={t('Second time zone')} value={zone} options={[['', t('Off')], ...zoneChoices(zone || undefined)]} onChange={onZone} />
+        <Choice label={t('Week starts on')} value={weekStart} options={[1, 0, 6].map((day) => [day, dayName(day)])} onChange={onWeekStart} />
+        {onDeclinedHidden && <Switch label={t('Hide declined events')} checked={declinedHidden} onChange={onDeclinedHidden} />}
+        {onDoneHidden && <Switch label={t('Hide done tasks')} checked={doneHidden} onChange={onDoneHidden} />}
+      </Group>
 
       {error && <div className="error">{error}</div>}
       <div className="feed-actions">

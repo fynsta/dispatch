@@ -171,7 +171,7 @@ describe('contacts', () => {
     fireEvent.click(within(sidebar).getByRole('button', { name: /^Everyone/ }))
     expect(rows()).toHaveLength(3)
     fireEvent.click(screen.getByRole('button', { name: 'Manage address books' }))
-    await waitFor(() => expect(screen.getByRole('heading', { name: 'Address books' })).toBeTruthy())
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Other address books' })).toBeTruthy())
     // In Settings, beside Calendar and Tasks.
     expect(screen.getByRole('tab', { selected: true })).toHaveTextContent('People')
   })
@@ -609,7 +609,7 @@ describe('a new contact', () => {
     expect(sheet().textContent).toContain('Contacts are saved to a Google or Microsoft account, or to a CardDAV address book.')
     expect(within(sheet()).getByRole('button', { name: /^Save/ })).toBeDisabled()
     fireEvent.click(within(sheet()).getByRole('button', { name: 'Add an address book' }))
-    await waitFor(() => expect(screen.getByRole('heading', { name: 'Address books' })).toBeTruthy())
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Other address books' })).toBeTruthy())
   })
 
   it('is in ⌘K wherever People is on', async () => {
