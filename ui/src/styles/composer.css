@@ -656,17 +656,16 @@
   margin-top: 0;
 }
 
-/* A forward's mail, open below what is written, with its × above the card's corner; the card sits inside the frame's
-   padding (frameStyle). */
 .composer-forwarded {
   position: relative;
   margin: 0 var(--s6) var(--s5);
+  padding-top: 30px;
 }
 
 .composer-forwarded > .icon {
   position: absolute;
-  top: 2px;
-  right: 30px;
+  top: 0;
+  right: 0;
 }
 
 /* One line: the icons it has no room for go into the ⋯ (spilling in components/More.tsx). */

@@ -981,8 +981,6 @@ describe('HTML mail', () => {
     expect(doc).toContain(NO_REMOTE)
     expect(doc).toContain('<base target="_blank">')
     expect(doc).toContain('<h1>Sale</h1>')
-    // A mail's body as wide as the frame keeps the frame's padding inside it, rather than scrolling sideways by it.
-    expect(doc).toContain('body { box-sizing: border-box; }')
   })
 
   it.each([
@@ -1206,12 +1204,22 @@ describe('HTML mail', () => {
     expect(framed(frame())).toContain('<table bgcolor="#12171b">')
   })
 
+  it('shows mail of text alone in the dark scheme without a choice of colors, even when set to show mail as sent', async () => {
+    prefersDark(true)
+    applyAppearance({ darkMail: false })
+    const { message, bodies } = html('<div dir="ltr">Hi Mila,<div><br></div><div>see you tonight.</div></div>')
+    open([message], {}, bodies)
+    await waitFor(() => expect(frame()).toBeInTheDocument())
+    expect(framed(frame())).toContain('color-scheme: dark')
+    expect(screen.queryByRole('button', { name: /colors/ })).toBeNull()
+  })
+
   it("sizes mail's text with the app's", async () => {
     applyAppearance({ textSize: 'large' })
     const { message, bodies } = html('<p>Sale</p>')
     open([message], {}, bodies)
     await waitFor(() => expect(frame()).toBeInTheDocument())
-    expect(framed(frame())).toContain('font: 16px/1.6')
+    expect(framed(frame())).toContain('font: 15px/1.65')
   })
 
   it('shows the images of a trusted sender at once', async () => {

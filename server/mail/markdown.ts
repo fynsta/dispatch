@@ -127,7 +127,8 @@ export const plainOf = (markdown: string | null | undefined) =>
 
 // A reply's or forward's quoted original follows the written text, marked so a saved draft can separate them again.
 export const QUOTE_START = '<div data-dispatch-quote>'
-export const WRITTEN_START = `<div dir="auto" style="font-family:-apple-system,'Helvetica Neue',Arial,sans-serif">`
+// Classic Outlook shows mail without a font in Times. 'DM Sans Variable' is only in Dispatch's own reader.
+export const WRITTEN_START = `<div dir="auto" style="font-family:'DM Sans Variable',-apple-system,'Helvetica Neue',Arial,sans-serif">`
 
 /** The message HTML: the written text followed by the quoted original, if any. */
 export const messageHtml = (markdown: string | null | undefined, quote?: string | null) =>

@@ -432,9 +432,6 @@
   display: block;
   width: 100%;
   border: 0;
-  border-radius: var(--radius-lg);
-  background: var(--paper);
-  box-shadow: 0 0 0 1px var(--line);
 }
 
 /* Original or dark colours for HTML mail in the dark scheme, shown while the pointer is on the mail. */

@@ -7,7 +7,7 @@ import { useAppearance, useDarkScheme } from './appearance'
 import type { Bodies } from './bodies'
 import { Ask } from '../components/Confirm'
 import { ContextMenu } from '../components/ContextMenu'
-import { darken } from './dark'
+import { darken, paintsItself } from './dark'
 import type { Command } from '../components/Palette'
 import { BounceCard } from './Bounce'
 import { FlightsCard } from './Flights'
@@ -31,6 +31,7 @@ import { MessageFiles } from './MessageFiles'
 import { Strip } from '../components/Strip'
 import { playersIn } from '../components/VideoPlayer'
 import videoPlayerStyle from '../styles/video-player.css?raw'
+import appFont from '@fontsource-variable/dm-sans/opsz.css?inline'
 import { standingWarnings } from '../../../server/trust/warnings.ts'
 import type { Message, Person, Summary } from '../../../server/api/mail.js'
 import type { Security } from '../../../server/api/trust.js'
@@ -151,6 +152,8 @@ export function MessageBody({
   // What the message shows, in the pieces it is translated in: the frame's (inPlace.ts), or a plain text's paragraphs.
   const plainShown = (!whole && trimmed) || message?.text || ''
   const paragraphs = useMemo(() => plainShown.split(/\n{2,}/), [plainShown])
+  const coloured = useMemo(() => dark && !!shownHtml && paintsItself(shownHtml), [dark, shownHtml])
+  const asSent = coloured && original
   const [framed, setFramed] = useState<string[] | null>(null)
   // Others' messages, unless they are known to be in the reading language or one nothing here translates.
   const translatedHere = translating.shown && (!message?.language || foreign(message.language, translating))
@@ -408,11 +411,11 @@ export function MessageBody({
       {translatedHere && <TranslationNote translated={translated} from={message.language} onOriginal={translating.onOriginal} />}
       {html ? (
         <div className="mail-frame">
-          <MailFrame html={shownHtml || html} remote={trusted} shown={shownOne} dark={dark && !original} translations={translated.translations} onPieces={setFramed} onLink={linkMenu} onSelection={selectionMenu} onImage={imageMenu} onShowImage={showOne} onOpen={askFirst} onHover={hover} onPerson={onPerson} onPersonMenu={onPersonMenu} onReady={onShown} />
+          <MailFrame html={shownHtml || html} remote={trusted} shown={shownOne} dark={dark && !asSent} translations={translated.translations} onPieces={setFramed} onLink={linkMenu} onSelection={selectionMenu} onImage={imageMenu} onShowImage={showOne} onOpen={askFirst} onHover={hover} onPerson={onPerson} onPersonMenu={onPersonMenu} onReady={onShown} />
           <Trackers trackers={trackers} />
-          {dark && (
-            <button className="colours" title={original ? t('Dark colors') : t('Original colors')} aria-label={original ? t('Dark colors') : t('Original colors')} onClick={() => setOriginal(!original)}>
-              {original ? <Moon size={14} /> : <Sun size={14} />}
+          {coloured && (
+            <button className="colours" title={asSent ? t('Dark colors') : t('Original colors')} aria-label={asSent ? t('Dark colors') : t('Original colors')} onClick={() => setOriginal(!asSent)}>
+              {asSent ? <Moon size={14} /> : <Sun size={14} />}
             </button>
           )}
         </div>
@@ -527,9 +530,10 @@ export const frameStyle = (dark: boolean, size: number) => {
   return `<base target="_blank"><meta name="referrer" content="no-referrer"><style>
   :root { color-scheme: ${scheme}; }
   /* break-word, not anywhere: anywhere lets tables shrink a narrow column to a letter a line. */
-  body { margin: 0; padding: 28px 32px; font: ${size}px/1.6 -apple-system, "Helvetica Neue", Arial, sans-serif; color: ${ink}; background: ${page}; overflow-wrap: break-word; }
-  /* The padding inside a body as wide as the frame, as Postmark's width: 100% !important makes it, rather than beside it. */
-  body { box-sizing: border-box; }
+  ${appFont}
+  body { margin: 0; font: ${size}px/1.65 'DM Sans Variable', -apple-system, sans-serif; color: ${ink}; background: ${page}; overflow-wrap: break-word; }
+  body > :first-child, body > :first-child > :first-child { margin-top: 0; }
+  body > :last-child, body > :last-child > :last-child { margin-bottom: 0; }
   /* Mail sized to its frame would grow the frame it is measured by, without end. :root outranks the mail's own
      html, body { height: 100% !important }, which comes after. */
   :root, :root > body { height: auto !important; min-height: 0 !important; }
@@ -609,12 +613,12 @@ const IMAGE_OFF = (colour: string) =>
 const PLAY = encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="white"><path d="M6 3.5v17a1 1 0 0 0 1.5.86l14-8.5a1 1 0 0 0 0-1.72l-14-8.5A1 1 0 0 0 6 3.5Z"/></svg>')
 
 // Mail text size in px for each app text size.
-const FRAME_TEXT = { small: 13, medium: 14, large: 16 }
+const FRAME_TEXT = { small: 13, medium: 14, large: 15 }
 
 // Until images are allowed the frame loads nothing from the web; images the message carries as data: URIs still show.
 // Images shown one at a time are allowed by their URLs.
 const nothingRemote = (allowed: string[] = []) =>
-  `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: blob:${allowed.map((source) => ` ${source}`).join('')}; style-src 'unsafe-inline'; font-src data:">`
+  `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: blob:${allowed.map((source) => ` ${source}`).join('')}; style-src 'unsafe-inline'; font-src data: 'self'">`
 
 /**
  * Renders mail in its iframe. With images off, remote images stay as boxes (images.ts) and the URLs in `shown` are

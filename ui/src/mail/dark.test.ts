@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { darken } from './dark'
+import { darken, paintsItself } from './dark'
 
 /** The style a paragraph with `style` comes out with. */
 const turned = (style: string) => darken(`<p style="${style}">x</p>`).match(/style="([^"]*)"/)![1]
@@ -65,6 +65,21 @@ describe('dark colours', () => {
     expect(html).toContain('<table bgcolor="#12171b">')
     expect(html).toContain('<font color="#e6ebee">')
     expect(html).not.toContain('link="#0000ee"')
+  })
+})
+
+describe('mail with a look of its own', () => {
+  it('is mail that paints a background or shows a picture', () => {
+    expect(paintsItself('<table bgcolor="#f1ede4"><tr><td>Menu</td></tr></table>')).toBe(true)
+    expect(paintsItself('<div style="background-color: #2f5d50; color: #fff">Sale</div>')).toBe(true)
+    expect(paintsItself('<p style="background:url(cid:bg)">x</p>')).toBe(true)
+    expect(paintsItself('<p>Our logo</p><img src="cid:logo">')).toBe(true)
+  })
+
+  it('is not mail of text alone, as Gmail and Dispatch write it, even with a quote', () => {
+    expect(paintsItself('<div dir="ltr">Hi Mila,<div><br></div><div>see you tonight.</div></div>')).toBe(false)
+    expect(paintsItself('<p>Yes!</p><blockquote style="margin:0 0 0 .8ex;border-left:1px solid #ccc;padding-left:1ex">Lake trip?</blockquote>')).toBe(false)
+    expect(paintsItself('<p style="color: #555">A background check</p>')).toBe(false)
   })
 })
 

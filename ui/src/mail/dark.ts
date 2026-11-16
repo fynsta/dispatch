@@ -13,6 +13,12 @@ export function darken(html: string) {
   return doc.documentElement.outerHTML
 }
 
+export function paintsItself(html: string) {
+  const doc = new DOMParser().parseFromString(html, 'text/html')
+  const paints = (css: string | null) => /(?:^|[;{\s])background(?:-color|-image)?\s*:/i.test(css ?? '')
+  return !!doc.querySelector('img, [bgcolor], [background]') || [...doc.querySelectorAll('[style]')].some((e) => paints(e.getAttribute('style'))) || [...doc.querySelectorAll('style')].some((s) => paints(s.textContent))
+}
+
 /** What a color is used for: background, text or a line. */
 type Role = 'back' | 'text' | 'line'
 
