@@ -618,7 +618,9 @@ const FRAME_TEXT = { small: 13, medium: 14, large: 15 }
 // Until images are allowed the frame loads nothing from the web; images the message carries as data: URIs still show.
 // Images shown one at a time are allowed by their URLs.
 const nothingRemote = (allowed: string[] = []) =>
-  `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: blob:${allowed.map((source) => ` ${source}`).join('')}; style-src 'unsafe-inline'; font-src data: 'self'">`
+  `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: blob:${allowed.map((source) => ` ${source}`).join('')}; style-src 'unsafe-inline'; font-src data:${APP_FONT_FILES.map((file) => ` ${file}`).join('')}">`
+
+const APP_FONT_FILES = [...appFont.matchAll(/url\(["']?([^"')]+)/g)].map(([, url]) => url).filter((url) => !url.startsWith('data:')).map((url) => new URL(url, location.href).href)
 
 /**
  * Renders mail in its iframe. With images off, remote images stay as boxes (images.ts) and the URLs in `shown` are

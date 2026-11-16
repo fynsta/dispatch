@@ -983,6 +983,16 @@ describe('HTML mail', () => {
     expect(doc).toContain('<h1>Sale</h1>')
   })
 
+  // A mail's own @font-face may not reach the local server's API through the app's font.
+  it("lets the frame load the app's font files and nothing else of the app's", async () => {
+    const { message, bodies } = html('<p>Sale</p>')
+    open([message], {}, bodies)
+    await waitFor(() => expect(frame()).toBeInTheDocument())
+    const fonts = framed(frame()).match(/font-src ([^;"]*)/)![1].split(' ')
+    expect(fonts[0]).toBe('data:')
+    expect(fonts.slice(1).every((source) => /\.woff2$/.test(source))).toBe(true)
+  })
+
   it.each([
     ['an image', '<img src="https://images.example.com/a.png">'],
     ['an image without a scheme', "<img src='//images.example.com/a.png'>"],
