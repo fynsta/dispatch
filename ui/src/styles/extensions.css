@@ -4,16 +4,28 @@
   width: min(600px, 94vw);
 }
 
+/* The calendar of a day opens over the sheet's edge rather than scrolling it; the folders scroll instead. */
+.sheet.extension-form {
+  overflow: visible;
+}
+
+.extension-choices-list {
+  display: grid;
+  gap: var(--s2);
+  max-height: 40vh;
+  overflow: auto;
+}
+
 .extension-form-field {
   display: grid;
   gap: var(--s2);
   margin-top: var(--s5);
 }
 
-.extension-form-field.inline {
+.extension-days {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  gap: var(--s1);
 }
 
 .extension-form-field textarea {
@@ -25,9 +37,13 @@
   resize: vertical;
 }
 
+/* Each account's folders in a box of their own, under its name. */
 .extension-choices {
   display: grid;
   gap: var(--s2);
+  padding: var(--s2) var(--s3) var(--s3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
 }
 
 /* Folders and the like to tick, as chips that show a tick once on. */
@@ -35,8 +51,6 @@
   display: flex;
   flex-wrap: wrap;
   gap: var(--s2);
-  max-height: 160px;
-  overflow: auto;
 }
 
 .extension-chip {
@@ -117,8 +131,13 @@
   display: flex;
   gap: var(--s2);
   align-items: center;
-  padding: var(--s1) 0;
+  padding: var(--s1) var(--s2);
+  border-radius: var(--radius);
   font-weight: 600;
+}
+
+.extension-group[data-selected] {
+  background: var(--hover);
 }
 
 .extension-group[aria-checked='false'] {

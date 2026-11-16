@@ -6,9 +6,11 @@
 /** @typedef {import('../dispatch').Dispatch} Dispatch */
 /** @typedef {import('../dispatch').Values} Values */
 /** @typedef {import('../../server/api/mail.js').Summary} Summary */
-/** @typedef {{ command: string; title: string; folders: string; since: string; until: string; what: string; usual: string; check: string; count: (n: number, cost: string) => string; more: string; about: (dollars: string) => string; checking: string; review: (n: number) => string; trash: (n: number) => string; none: string; noAi: string; pick: string }} Words */
+/** @typedef {{ command: string; title: string; folders: string; days: string; what: string; usual: string; check: string; count: (n: number, cost: string) => string; more: string; about: (dollars: string) => string; checking: string; review: (n: number) => string; trash: (n: number) => string; none: string; noAi: string }} Words */
 
-const BATCH = 40
+const BATCH = 15
+// Batches asked at once: a long run takes a third of the time.
+const AT_ONCE = 3
 const SNIPPET = 160
 // Rough tokens for the cost shown before a run: per message read, per batch's instructions, per message picked.
 const PER_MESSAGE = 70
@@ -21,8 +23,7 @@ const WORDS = {
     command: 'Clean up mail…',
     title: 'Clean up mail',
     folders: 'Folders',
-    since: 'From',
-    until: 'To',
+    days: 'Days',
     what: 'What can go?',
     usual: 'Newsletters and offers I don’t read, notifications and reminders that are done with, and automatic mail that no longer matters.',
     check: 'Check',
@@ -34,14 +35,12 @@ const WORDS = {
     trash: (n) => `Move ${n} to Trash`,
     none: 'Nothing there fits.',
     noAi: 'Clean up mail needs AI. Settings → AI turns it on.',
-    pick: 'Pick a folder and say what can go.',
   },
   de: {
     command: 'E-Mails aufräumen…',
     title: 'E-Mails aufräumen',
     folders: 'Ordner',
-    since: 'Von',
-    until: 'Bis',
+    days: 'Tage',
     what: 'Was kann weg?',
     usual: 'Newsletter und Angebote, die ich nicht lese, erledigte Benachrichtigungen und Erinnerungen und automatische E-Mails, die keine Rolle mehr spielen.',
     check: 'Prüfen',
@@ -53,7 +52,6 @@ const WORDS = {
     trash: (n) => `${n} in den Papierkorb`,
     none: 'Nichts davon passt.',
     noAi: 'E-Mails aufräumen braucht KI. Einstellungen → KI schaltet sie ein.',
-    pick: 'Wähle einen Ordner und sag, was weg kann.',
   },
 }
 
@@ -109,9 +107,10 @@ async function cleanUp(dispatch, w) {
   const chosen = (values) => /** @type {string[]} */ (values.folders)
   /** @param {Values} values */
   const messagesOf = async (values) => {
-    const lists = await Promise.all(chosen(values).map((f) => listOf(f, String(values.since), String(values.until))))
+    const [since, until] = values.days
+    const lists = await Promise.all(chosen(values).map((f) => listOf(f, since, until)))
     // On Gmail a message is in every folder it has the label of.
-    const messages = [...new Map(lists.flatMap((l) => l.messages).map((m) => [m.messageId ?? m.id, m])).values()]
+    const messages = [...new Map(lists.flatMap((l) => l.messages).map((m) => [m.messageId ?? m.id, m])).values()].sort((a, b) => b.date.localeCompare(a.date))
     return { messages, more: lists.some((l) => l.more) }
   }
 
@@ -119,10 +118,9 @@ async function cleanUp(dispatch, w) {
     title: w.title,
     action: w.check,
     fields: [
-      { id: 'folders', kind: 'choices', label: w.folders, value: stillThere?.length ? stillThere : options.filter((o) => o.inbox).map((o) => o.value), options },
-      { id: 'since', kind: 'day', label: w.since, value: last.until ?? monthsAgo(3) },
-      { id: 'until', kind: 'day', label: w.until, value: dayOf(new Date()) },
-      { id: 'what', kind: 'text', label: w.what, value: last.what ?? w.usual },
+      { id: 'folders', kind: 'choices', label: w.folders, value: stillThere?.length ? stillThere : options.filter((o) => o.inbox).map((o) => o.value), options, required: true },
+      { id: 'days', kind: 'days', label: w.days, value: [last.until ?? monthsAgo(3), dayOf(new Date())] },
+      { id: 'what', kind: 'text', label: w.what, value: last.what ?? w.usual, required: true },
     ],
     note: async (v) => {
       if (!chosen(v).length) return ''
@@ -135,33 +133,55 @@ async function cleanUp(dispatch, w) {
   })
   if (!values) return
   const what = String(values.what).trim()
-  if (!what || !chosen(values).length) return dispatch.ui.toast(w.pick)
   const asked = { what, folders: chosen(values) }
   await dispatch.data.save({ ...last, ...asked })
 
   const { messages } = await messagesOf(values)
   const progress = dispatch.ui.progress(w.checking)
-  /** @type {{ message: Summary; reason: string }[]} */
-  const picked = []
+  const ask = (/** @type {Summary[]} */ batch) => dispatch.ai.answer({ system: SYSTEM, prompt: promptOf(what, batch), quick: true, accounts: [...new Set(batch.map((m) => m.accountId))] })
+  let picked
   try {
-    for (let at = 0; at < messages.length; at += BATCH) {
-      if (progress.signal.aborted) return
-      progress.step(at, messages.length)
-      const batch = messages.slice(at, at + BATCH)
-      const text = await dispatch.ai.answer({ system: SYSTEM, prompt: promptOf(what, batch), quick: true, accounts: [...new Set(batch.map((m) => m.accountId))] })
-      picked.push(...picksIn(text, batch))
-    }
+    picked = await picksOf(messages, ask, progress.step, progress.signal)
   } finally {
     progress.close()
   }
+  if (progress.signal.aborted) return
 
-  const rows = picked.map(({ message: m, reason }) => ({ id: m.id, title: m.subject || '—', detail: `${m.from.name || m.from.address} · ${new Date(m.date).toLocaleDateString(dispatch.language())}`, group: reason }))
+  const several = new Set(picked.map((p) => p.message.accountId)).size > 1
+  const rows = picked.map(({ message: m, reason }) => ({
+    id: m.id,
+    title: m.subject || '—',
+    detail: [m.from.name || m.from.address, new Date(m.date).toLocaleDateString(dispatch.language()), several && nameOf(m.accountId)].filter(Boolean).join(' · '),
+    group: reason,
+  }))
   const byId = new Map(picked.map((p) => [p.message.id, p.message]))
   const read = (/** @type {string} */ id) => dispatch.mail.read(/** @type {Summary} */ (byId.get(id)))
   const ids = await dispatch.ui.review({ title: w.review(rows.length), rows, action: w.trash, empty: w.none, read })
   if (ids === null && rows.length) return
-  await dispatch.data.save({ ...asked, until: values.until })
+  await dispatch.data.save({ ...asked, until: values.days[1] })
   if (ids?.length) await dispatch.mail.trash(picked.map((p) => p.message).filter((m) => ids.includes(m.id)))
+}
+
+/**
+ * What the model picks of `messages`, in their order, asking `ask` for a batch at a time, a few at once, and telling
+ * `step` how many are done after each; nothing more is asked once `signal` aborts.
+ * @param {Summary[]} messages @param {(batch: Summary[]) => Promise<string>} ask @param {(done: number, total: number) => void} step @param {AbortSignal} signal
+ */
+export async function picksOf(messages, ask, step, signal) {
+  /** @type {{ message: Summary; reason: string }[]} */
+  const picked = []
+  let next = 0
+  let done = 0
+  step(0, messages.length)
+  const asking = async () => {
+    while (next < messages.length && !signal.aborted) {
+      const batch = messages.slice(next, (next += BATCH))
+      picked.push(...picksIn(await ask(batch), batch))
+      step((done += batch.length), messages.length)
+    }
+  }
+  await Promise.all(Array.from({ length: AT_ONCE }, asking))
+  return picked.sort((a, b) => messages.indexOf(a.message) - messages.indexOf(b.message))
 }
 
 /** @param {string} what @param {Summary[]} batch */

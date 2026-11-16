@@ -23,12 +23,18 @@ describe('what extensions show', () => {
             { value: 'a/News', label: 'News', group: 'Work' },
             { value: 'b/INBOX', label: 'Inbox', group: 'Home' },
           ],
+          required: true,
         },
-        { id: 'what', kind: 'text' as const, label: 'What can go?', value: 'Old newsletters' },
+        { id: 'days', kind: 'days' as const, label: 'Days', value: ['2026-11-01', '2026-11-10'] as [string, string] },
+        { id: 'what', kind: 'text' as const, label: 'What can go?', value: 'Old newsletters', required: true },
       ],
     }
     render(<ExtensionDialog asked={{ kind: 'form', form, resolve }} onClose={onClose} />)
     expect(screen.getByRole('checkbox', { name: /^Work/ })).toHaveAttribute('aria-checked', 'mixed')
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Inbox', checked: true }))
+    expect(screen.getByRole('button', { name: /Check/ })).toBeDisabled()
+    press('Enter', { metaKey: true })
+    expect(resolve).not.toHaveBeenCalled()
     fireEvent.click(screen.getByRole('checkbox', { name: /^Work/ }))
     expect(screen.getByRole('checkbox', { name: /^Work/ })).toHaveAttribute('aria-checked', 'true')
     fireEvent.click(screen.getByRole('checkbox', { name: /^Home/ }))
@@ -37,10 +43,10 @@ describe('what extensions show', () => {
     fireEvent.change(screen.getByRole('textbox'), { target: { value: 'old newsletters and receipts' } })
     press('Enter', { metaKey: true })
     expect(onClose).toHaveBeenCalled()
-    expect(resolve).toHaveBeenCalledWith({ folders: ['a/INBOX', 'b/INBOX'], what: 'old newsletters and receipts' })
+    expect(resolve).toHaveBeenCalledWith({ folders: ['a/INBOX', 'b/INBOX'], days: ['2026-11-01', '2026-11-10'], what: 'old newsletters and receipts' })
   })
 
-  it('lists rows ticked, unticks one with Space or a whole group, and answers what is still ticked', () => {
+  it('lists rows ticked, unticks one or a whole group with Space, ↑ and ↓ going through the groups’ headings too, and answers what is still ticked', () => {
     const resolve = vi.fn()
     const rows = [
       { id: '1', title: 'Sale', group: 'Newsletters' },
@@ -51,26 +57,33 @@ describe('what extensions show', () => {
     expect(screen.getByRole('button', { name: /Move 3 to Trash/ })).toBeEnabled()
     // ↓ goes to the row below as shown, grouped, not to the next one the extension gave.
     press('ArrowDown')
+    press('ArrowDown')
     press(' ')
     expect(screen.getByRole('option', { name: /Last week/ })).toHaveAttribute('aria-selected', 'false')
-    fireEvent.click(screen.getByRole('checkbox', { name: /Old notices/ }))
+    press('ArrowDown')
+    press(' ')
+    expect(screen.getByRole('checkbox', { name: /Old notices/ })).toHaveAttribute('aria-checked', 'false')
     press('Enter', { metaKey: true })
     expect(resolve).toHaveBeenCalledWith(['1'])
   })
 
   it('shows the message at hand beside the list, as the row moves', async () => {
-    const read = vi.fn(async (id: string) => `Text of ${id}`)
+    const read = vi.fn(async (id: string) => ({ html: id === '3' ? '<p>Rendered</p>' : null, text: `Text of ${id}` }))
     const rows = [
       { id: '1', title: 'Sale' },
       { id: '2', title: 'Poll closed' },
+      { id: '3', title: 'Digest' },
     ]
-    render(<ExtensionDialog asked={{ kind: 'review', review: { title: '2 to delete', rows, action: (n) => `Move ${n}`, empty: '', read }, resolve: vi.fn() }} onClose={() => {}} />)
+    render(<ExtensionDialog asked={{ kind: 'review', review: { title: '3 to delete', rows, action: (n) => `Move ${n}`, empty: '', read }, resolve: vi.fn() }} onClose={() => {}} />)
     expect(await screen.findByText('Text of 1')).toBeInTheDocument()
     press('ArrowDown')
     expect(await screen.findByText('Text of 2')).toBeInTheDocument()
     press('ArrowUp')
     expect(await screen.findByText('Text of 1')).toBeInTheDocument()
     expect(read).toHaveBeenCalledTimes(2)
+    press('ArrowDown')
+    press('ArrowDown')
+    await vi.waitFor(() => expect(document.querySelector<HTMLIFrameElement>('.extension-review-preview iframe')?.contentDocument?.body.textContent).toContain('Rendered'))
   })
 
   it('answers null when closed', () => {

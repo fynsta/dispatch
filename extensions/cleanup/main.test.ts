@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest'
-import { picksIn, promptOf } from './main.js'
+import { describe, expect, it, vi } from 'vitest'
+import { picksIn, picksOf, promptOf } from './main.js'
 import type { Summary } from '../../server/api/mail.js'
 
 const message = (n: number, more: Partial<Summary> = {}) =>
@@ -20,5 +20,22 @@ describe('clean up mail', () => {
       { message: batch[0], reason: 'Newsletter' },
       { message: batch[2], reason: 'Old notices' },
     ])
+  })
+
+  it('asks for the messages a few batches at once, says how many are done after each, and keeps their order', async () => {
+    const messages = Array.from({ length: 40 }, (_, i) => message(i + 1))
+    const steps: number[] = []
+    // The second batch answers first, as the model may.
+    const ask = async (batch: Summary[]) => (await new Promise((r) => setTimeout(r, batch[0] === messages[15] ? 0 : 5)), '1 | Old')
+    const picks = await picksOf(messages, ask, (done) => steps.push(done), new AbortController().signal)
+    expect(steps).toEqual([0, 15, 30, 40])
+    expect(picks.map((p) => p.message)).toEqual([messages[0], messages[15], messages[30]])
+  })
+
+  it('asks for no more once stopped', async () => {
+    const stopping = new AbortController()
+    const ask = vi.fn(async () => (stopping.abort(), ''))
+    await picksOf(Array.from({ length: 100 }, (_, i) => message(i + 1)), ask, () => {}, stopping.signal)
+    expect(ask).toHaveBeenCalledTimes(1)
   })
 })

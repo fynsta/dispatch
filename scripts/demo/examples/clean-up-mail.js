@@ -1,14 +1,20 @@
 // Clean up mail, an extension: turned on in Settings → Extensions, its command takes a key in Settings → Shortcuts. It
-// asks which folders and days to go through and what can go (a usual answer filled in, the last one next time), has AI
-// pick those out (the stand-in in ai-stub.mjs answers with the seed's reply), and lists them by reason, each message
-// shown beside the list, to look over before they go to Trash.
-async ({ sleep, $, say, press, keydown, keyHere, typeIn, setValue, click, palette }) => {
+// asks which folders of which account and which days to go through and what can go (a usual answer filled in, the last
+// one next time), has AI pick those out (the stand-in in ai-stub.mjs answers with the seed's reply), and lists them by
+// reason, each message shown beside the list as the reader shows it, to look over before they go to Trash.
+async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, palette, shot }) => {
   const seen = []
   const until = async (done, ms = 20000) => {
     for (const end = Date.now() + ms; !done() && Date.now() < end; ) await sleep(100)
   }
   const rows = () => document.querySelectorAll('.list-row').length
   const subjects = () => [...document.querySelectorAll('.list-row')].map((r) => r.querySelector('.subject')?.textContent ?? r.textContent.slice(0, 40)).join(' | ')
+  const sideways = () => [document.documentElement, ...document.querySelectorAll('.sheet')].some((el) => el.scrollWidth > el.clientWidth + 1)
+  const clipped = () => {
+    const month = $('.date-picker-month')?.getBoundingClientRect()
+    return Boolean(month && (month.bottom > innerHeight || [...document.querySelectorAll('.sheet')].some((el) => getComputedStyle(el).overflowY !== 'visible' && el.scrollHeight > el.clientHeight + 1)))
+  }
+  const preview = () => $('.extension-review-preview iframe')?.contentDocument?.body.textContent.replace(/\s+/g, ' ').trim() ?? $('.extension-review-preview p')?.textContent
 
   await say('Clean up mail is an extension, off until you turn it on', 2400)
   seen.push(`inbox before: ${rows()}`)
@@ -20,7 +26,7 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, setValue, click, palett
   seen.push(`switch: ${$('.extension-settings input[role="switch"]').checked}`)
 
   await say('Its command can have a key of its own')
-  await click([...document.querySelectorAll('.settings-nav [role="tab"], [role="tab"]')].find((b) => /Shortcuts/.test(b.textContent)))
+  await click([...document.querySelectorAll('[role="tab"]')].find((b) => /Shortcuts/.test(b.textContent)))
   await until(() => $('.key-settings'))
   await sleep(500)
   const group = [...document.querySelectorAll('.key-group')].find((b) => /Clean up mail/.test(b.textContent))
@@ -35,28 +41,60 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, setValue, click, palett
   await sleep(800)
 
   await press('⇧⌘L', () => keydown(document.body, 'L', { code: 'KeyL', metaKey: true, shiftKey: true }))
-  await until(() => $('.extension-form'))
+  await until(() => $('.extension-form') && /message/.test($('.extension-form-note')?.textContent ?? ''))
   await sleep(600)
-  seen.push(`form: ${[...document.querySelectorAll('.extension-form [role="checkbox"]')].map((b) => `${b.textContent.trim()}=${b.getAttribute('aria-checked')}`).join(', ')}`)
-  seen.push(`usual: ${$('.extension-form textarea').value}`)
-  await say('Folders by account, and a usual answer to change as you like', 2800)
+  const boxes = () => [...document.querySelectorAll('.extension-choices')].map((c) => `${c.querySelector('.extension-group').textContent.trim()}: ${[...c.querySelectorAll('.extension-chip')].map((b) => `${b.textContent}${b.getAttribute('aria-checked') === 'true' ? '✓' : ''}`).join(', ')}`)
+  seen.push(`folders: ${boxes().join(' / ')}`)
+  seen.push(`note: ${$('.extension-form-note').textContent}`)
+  await say('Each account’s folders in a box of their own; feeds stay out', 2800)
+  await shot('form')
+
+  await say('With no folder ticked, there is nothing to check')
+  for (const tick of [...document.querySelectorAll('.extension-chip[aria-checked="true"]')]) await click(tick)
+  await sleep(600)
+  seen.push(`no folder: Check ${$('.extension-form .primary').disabled ? 'disabled' : 'enabled'}`)
+  for (const tick of [...document.querySelectorAll('.extension-chip')].filter((c) => c.textContent === 'Inbox')) await click(tick)
+  await sleep(600)
+  seen.push(`inboxes again: Check ${$('.extension-form .primary').disabled ? 'disabled' : 'enabled'}`)
+
+  await say('The days from the last clean-up to today')
+  await click($('.extension-days .date-picker-value'))
+  await until(() => $('.date-picker-month'))
+  await sleep(800)
+  seen.push(`calendar open: scrolls sideways ${sideways()}, clipped or scrolls the sheet ${clipped()}`)
+  await shot('days')
+  await click($('.extension-days .date-picker-value'))
+  await sleep(500)
+
   const area = $('.extension-form textarea')
   area.focus()
   area.setSelectionRange(area.value.length, area.value.length)
   await typeIn(area, ' Keep anything from the bank.', 40)
   await until(() => /message/.test($('.extension-form-note')?.textContent ?? ''))
-  seen.push(`note: ${$('.extension-form-note').textContent}`)
-  await sleep(1500)
+  await sleep(800)
   await press('⌘↵', () => keyHere('Enter', { metaKey: true }))
+  await until(() => $('.extension-progress'), 3000)
+  seen.push(`progress: ${$('.extension-progress .extension-form-note')?.textContent ?? 'not seen'}`)
 
-  await until(() => $('.extension-review-preview p'))
+  await until(() => $('.extension-review') && preview())
   await sleep(600)
   seen.push(`review: ${$('.extension-review h2').textContent}: ${[...document.querySelectorAll('.extension-review .extension-group')].map((g) => g.textContent).join(', ')}`)
-  await say('Each one picked, by reason, with the message beside it', 2600)
+  seen.push(`rows: ${[...document.querySelectorAll('.extension-review-row .extension-review-text')].map((r) => r.textContent).join(' | ')}`)
+  await say('Picked by reason; ↑ and ↓ go through the headings too', 2600)
+  await press('Space', () => keyHere(' '))
+  await sleep(900)
+  seen.push(`space on a heading: ${$('.extension-review .primary').textContent}`)
+  await press('Space', () => keyHere(' '))
+  await sleep(700)
+  await say('Each message shows beside the list, as the reader shows it')
   await press('↓', () => keyHere('ArrowDown'))
-  await until(() => /Ten articles/.test($('.extension-review-preview')?.textContent ?? ''))
-  seen.push(`preview: ${$('.extension-review-preview').textContent}`)
-  await sleep(1200)
+  await until(() => /This week in product/.test(preview() ?? ''))
+  await sleep(1600)
+  seen.push(`html preview: ${preview()}`)
+  await shot('review')
+  await press('↓', () => keyHere('ArrowDown'))
+  await press('↓', () => keyHere('ArrowDown'))
+  await until(() => /Ten articles/.test(preview() ?? ''))
   await say('Space keeps one')
   await press('Space', () => keyHere(' '))
   await sleep(1200)

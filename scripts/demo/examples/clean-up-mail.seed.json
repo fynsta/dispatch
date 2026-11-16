@@ -1,21 +1,121 @@
 {
-  "account": { "name": "Mila Krause", "email": "mila@test.local" },
+  "account": {
+    "name": "Mila Krause",
+    "email": "mila@test.local"
+  },
   "signature": "Mila Krause",
   "ai": {
     "replies": [
-      { "when": "What can go", "text": "2 | Newsletters\n3 | Finished notifications\n5 | Newsletters\n6 | Finished notifications\n8 | Newsletters\n10 | Finished notifications" }
+      {
+        "when": "What can go",
+        "text": "2 | Newsletters\n3 | Newsletters\n4 | Finished notifications\n6 | Newsletters\n7 | Finished notifications\n8 | Finished notifications\n10 | Newsletters\n12 | Finished notifications"
+      }
     ]
   },
   "messages": [
-    { "from": "Anna Weber <anna@weber.test.local>", "subject": "Workshop agenda for Thursday", "text": "Hi Mila,\n\nhere is the agenda for Thursday. Could you take the second slot?\n\nAnna", "minutesAgo": 60 },
-    { "from": "Shoply <news@shoply.test.local>", "subject": "Black Week: up to 50% off", "text": "Only this week: up to half off everything in the shop.", "seen": true, "minutesAgo": 300 },
-    { "from": "Pollster <noreply@pollster.test.local>", "subject": "The poll “Team lunch” is closed", "text": "Your poll has closed. Thursday won with 6 votes.", "seen": true, "minutesAgo": 2000 },
-    { "from": "Hausverwaltung Main <info@hv-main.test.local>", "subject": "Heating service on 20 November", "text": "Dear Ms Krause,\n\nthe heating in your flat will be serviced on 20 November between 8 and 12.", "minutesAgo": 3000 },
-    { "from": "Reading Digest <digest@reading.test.local>", "subject": "Your weekly reading digest", "text": "Ten articles picked for you this week.", "seen": true, "minutesAgo": 5000 },
-    { "from": "Parcelo <tracking@parcelo.test.local>", "subject": "Your parcel was delivered", "text": "Your parcel 4471 was handed over at the door.", "seen": true, "minutesAgo": 8000 },
-    { "from": "Ben Fischer <ben@fischer.test.local>", "subject": "Photos from the weekend", "text": "Hey Mila, here are the photos from the lake. Ben", "seen": true, "minutesAgo": 10000 },
-    { "from": "Shoply <news@shoply.test.local>", "subject": "New arrivals for autumn", "text": "Fresh in: coats, scarves and boots.", "seen": true, "minutesAgo": 20000 },
-    { "from": "Nordbank <service@nordbank.test.local>", "subject": "Your statement for October is ready", "text": "Your account statement for October is ready in online banking.", "seen": true, "minutesAgo": 30000 },
-    { "from": "Webinars <events@webinars.test.local>", "subject": "Reminder: “Taxes for freelancers” starts tomorrow", "text": "The webinar starts tomorrow at 18:00.", "seen": true, "minutesAgo": 40000 }
+    {
+      "from": "Anna Weber <anna@weber.test.local>",
+      "subject": "Workshop agenda for Thursday",
+      "text": "Hi Mila,\n\nhere is the agenda for Thursday. Could you take the second slot?\n\nAnna",
+      "minutesAgo": 60
+    },
+    {
+      "account": "mila.krause@work.test.local",
+      "from": "Productboard Weekly <weekly@productnews.test.local>",
+      "subject": "This week in product: 5 reads",
+      "html": "<div style=\"font-family:Georgia,serif;max-width:520px\"><h1 style=\"color:#7a3cff;font-size:22px\">This week in product</h1><p>Five reads we liked, from roadmaps to research.</p><ol><li><b>Saying no to features</b> — why less ships faster</li><li><b>Interviews that work</b> — ten questions to ask</li></ol><p style=\"background:#f3edff;padding:10px;border-radius:8px\">Read them all on our site.</p></div>",
+      "text": "This week in product. Five reads we liked.",
+      "seen": true,
+      "minutesAgo": 120
+    },
+    {
+      "from": "Shoply <news@shoply.test.local>",
+      "subject": "Black Week: up to 50% off",
+      "text": "Only this week: up to half off everything in the shop.",
+      "seen": true,
+      "minutesAgo": 300
+    },
+    {
+      "from": "Pollster <noreply@pollster.test.local>",
+      "subject": "The poll “Team lunch” is closed",
+      "text": "Your poll has closed. Thursday won with 6 votes.",
+      "seen": true,
+      "minutesAgo": 2000
+    },
+    {
+      "from": "Hausverwaltung Main <info@hv-main.test.local>",
+      "subject": "Heating service on 20 November",
+      "text": "Dear Ms Krause,\n\nthe heating in your flat will be serviced on 20 November between 8 and 12.",
+      "minutesAgo": 3000
+    },
+    {
+      "from": "Reading Digest <digest@reading.test.local>",
+      "subject": "Your weekly reading digest",
+      "text": "Ten articles picked for you this week.",
+      "seen": true,
+      "minutesAgo": 5000
+    },
+    {
+      "from": "Parcelo <tracking@parcelo.test.local>",
+      "subject": "Your parcel was delivered",
+      "text": "Your parcel 4471 was handed over at the door.",
+      "seen": true,
+      "minutesAgo": 8000
+    },
+    {
+      "account": "mila.krause@work.test.local",
+      "from": "Facilities <rooms@work.test.local>",
+      "subject": "Room booking confirmed: Atlas, 2 November",
+      "text": "Your booking of Atlas on 2 November from 10 to 11 is confirmed.",
+      "seen": true,
+      "minutesAgo": 9000
+    },
+    {
+      "from": "Ben Fischer <ben@fischer.test.local>",
+      "subject": "Photos from the weekend",
+      "text": "Hey Mila, here are the photos from the lake. Ben",
+      "seen": true,
+      "minutesAgo": 10000
+    },
+    {
+      "from": "Shoply <news@shoply.test.local>",
+      "subject": "New arrivals for autumn",
+      "text": "Fresh in: coats, scarves and boots.",
+      "seen": true,
+      "minutesAgo": 20000
+    },
+    {
+      "from": "Nordbank <service@nordbank.test.local>",
+      "subject": "Your statement for October is ready",
+      "text": "Your account statement for October is ready in online banking.",
+      "seen": true,
+      "minutesAgo": 30000
+    },
+    {
+      "from": "Webinars <events@webinars.test.local>",
+      "subject": "Reminder: “Taxes for freelancers” starts tomorrow",
+      "text": "The webinar starts tomorrow at 18:00.",
+      "seen": true,
+      "minutesAgo": 40000
+    }
+  ],
+  "others": [
+    {
+      "name": "Mila Krause",
+      "email": "mila.krause@work.test.local"
+    }
+  ],
+  "feeds": [
+    {
+      "title": "Design Notes",
+      "items": [
+        {
+          "title": "Spacing that breathes",
+          "author": "Ola Berg",
+          "minutesAgo": 200,
+          "text": "A note on spacing."
+        }
+      ]
+    }
   ]
 }

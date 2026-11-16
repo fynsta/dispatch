@@ -1,4 +1,4 @@
-import { call, itemOf } from '../api'
+import { call, FEEDS, itemOf } from '../api'
 import { language, t, tn } from '../i18n'
 import { folderName } from '../mail/folders'
 import type { Command, Dispatch } from '../../../extensions/dispatch'
@@ -21,13 +21,18 @@ export function extensionApi(id: string, host: Host): { dispatch: Dispatch; unlo
     language,
     commands: { add: host.addCommand },
     accounts: { list: () => call('GET /api/accounts') },
-    folders: { list: async () => (await call('GET /api/folders')).flatMap((r) => ('folders' in r ? [{ ...r, folders: r.folders.map((f) => ({ ...f, name: folderName(f) })) }] : [])) },
+    folders: {
+      list: async () => (await call('GET /api/folders')).flatMap((r) => ('folders' in r && r.accountId !== FEEDS ? [{ ...r, folders: r.folders.map((f) => ({ ...f, name: folderName(f) })) }] : [])),
+    },
     mail: {
       list: async (account, folder, q) => {
         const { messages, more } = await call('GET /api/every', { account, folder, ...(q && { q }) })
         return { messages, more: more === true }
       },
-      read: async ({ accountId, folder, uid }) => (await call('GET /api/message', { account: accountId, folder, uid: String(uid) })).text,
+      read: async ({ accountId, folder, uid }) => {
+        const { html, text } = await call('GET /api/message', { account: accountId, folder, uid: String(uid) })
+        return { html, text }
+      },
       trash: async (messages) => {
         const { undo } = await call('POST /api/move', { items: messages.map(itemOf), to: 'trash' })
         host.remember({ run: async () => void (await call('POST /api/restore', { moves: undo })) })
