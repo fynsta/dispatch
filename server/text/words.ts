@@ -26,6 +26,7 @@ export const GERMAN = {
   'Now, {time}': 'Jetzt, {time}',
   'In 1 minute, {time}': 'In 1 Minute, {time}',
   'In {n} minutes, {time}': 'In {n} Minuten, {time}',
+  '{day}, {time}': '{day}, {time}',
   'Untitled event': 'Ereignis ohne Titel',
   Join: 'Teilnehmen',
   // main.ts: the tray's menu and its tooltip, on Windows and Linux.

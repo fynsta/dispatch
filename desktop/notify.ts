@@ -1,5 +1,6 @@
 import { BrowserWindow, Notification, powerMonitor } from 'electron'
 import { language, t } from '../server/text/words.ts'
+import { DAY_MS } from '../server/text/dates.ts'
 import { iconMaker } from './icons.ts'
 import type { Summary } from '../server/api/mail.js'
 import type { Occurrence } from '../server/api/calendar.js'
@@ -38,6 +39,29 @@ type RemindedTask = Task & { color?: string | null }
  * Notifications for new mail, events, tasks and alerts. `show` brings Dispatch forward with something to open,
  * `server()` returns the running server, and `open` opens a meeting link the way a link in mail opens.
  */
+const here = () => (language() === 'de' ? 'de' : undefined)
+
+/** "Today", "Tomorrow" or the weekday within a week, else the date. */
+function dayName(day: Date, now: Date) {
+  const midnight = (date: Date) => new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime()
+  const days = Math.round((midnight(day) - midnight(now)) / DAY_MS)
+  if (days === 0) return t('Today')
+  if (days === 1) return t('Tomorrow')
+  return day.toLocaleDateString(here(), days > 1 && days < 7 ? { weekday: 'long' } : { weekday: 'short', day: 'numeric', month: 'short' })
+}
+
+/** What an event reminder says of when the event is: its day if all-day, minutes within the hour, else its day and time. */
+export function reminderWhen({ start, allDay }: Pick<Occurrence, 'start' | 'allDay'>, now = new Date()) {
+  if (allDay) return dayName(new Date(`${start}T00:00`), now)
+  const startDate = new Date(start)
+  const minutes = Math.round((startDate.getTime() - now.getTime()) / 60_000)
+  const time = startDate.toLocaleTimeString(here(), { hour: 'numeric', minute: '2-digit' })
+  if (minutes <= 0) return t('Now, {time}', { time })
+  if (minutes === 1) return t('In 1 minute, {time}', { time })
+  if (minutes <= 60) return t('In {n} minutes, {time}', { n: minutes, time })
+  return t('{day}, {time}', { day: dayName(startDate, now), time })
+}
+
 export function notifier({ show, server, open }: { show: (event?: ServerEvent | null) => void; server: () => Record<string, any>; open: (url: string) => void }) {
   // Strong references: a notification that is garbage collected loses its button handlers.
   const notifications: Set<Notification> = new Set()
@@ -141,16 +165,8 @@ export function notifier({ show, server, open }: { show: (event?: ServerEvent | 
     missed.get(occurrence.id)?.notification.close()
     missed.delete(occurrence.id)
     const icon = await drawn.event(occurrence)
-    const startDate = new Date(occurrence.start)
-    const minutes = Math.round((startDate.getTime() - Date.now()) / 60_000)
-    const time = startDate.toLocaleTimeString(language() === 'de' ? 'de' : undefined, { hour: 'numeric', minute: '2-digit' })
-    const when = occurrence.allDay
-      ? t('Today')
-      : minutes <= 0
-        ? t('Now, {time}', { time })
-        : minutes === 1
-          ? t('In 1 minute, {time}', { time })
-          : t('In {n} minutes, {time}', { n: minutes, time })
+    const minutes = Math.round((Date.parse(occurrence.start) - Date.now()) / 60_000)
+    const when = reminderWhen(occurrence)
     const buttons = [...(occurrence.meeting ? [{ text: t('Join'), run: () => open((occurrence.meeting as string)) }] : []), { text: t('Snooze'), run: () => server().snoozeReminder(occurrence) }]
     const now = !occurrence.allDay && minutes <= 0
     const notification = new Notification({
