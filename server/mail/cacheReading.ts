@@ -175,17 +175,18 @@ export function inInbox(accountId: string, messageId: string | null | undefined)
 // Preference for which folder shows a message that is in several: the inbox first, then folders without a role.
 const SHOWN_IN = ['all', 'archive', undefined, 'sent', 'drafts', 'spam', 'trash']
 
-/** The folder (and date) in which a link to the message with `messageId` should open it; null if the cache doesn't have it. */
+/** The folder in which a link to the message with `messageId` should open it, and the message there; null if the cache doesn't have it. */
 export function whereIs(accountId: string, messageId: string | null | undefined) {
   const db = database()
   if (!db || !messageId) return null
   const inbox = inInbox(accountId, messageId)
-  if (inbox) return { folder: inbox.folder, inbox: true, date: inbox.date }
+  if (inbox) return { folder: inbox.folder, inbox: true, message: inbox }
   const roles = new Map((folderList(accountId) ?? []).map((f) => [f.path, f.role]))
   const rank = (path: string) => SHOWN_IN.indexOf(roles.get(path) ?? undefined)
-  const rows = db.prepare('SELECT folder, date FROM messages WHERE account = ? AND message_id = ? AND uid > 0').all(accountId, messageId) as { folder: string; date: string }[]
+  const rows = db.prepare('SELECT * FROM messages WHERE account = ? AND message_id = ? AND uid > 0').all(accountId, messageId) as MessageRow[]
   const [best] = rows.filter((r) => rank(r.folder) >= 0).sort((a, b) => rank(a.folder) - rank(b.folder))
-  return best ? { folder: best.folder, inbox: false, date: best.date } : null
+  const message = best && withWoke(accountId, [summary(best)])[0]
+  return message ? { folder: best.folder, inbox: false, message } : null
 }
 
 /** Whether a cached message is read; null if the cache has no such message. */

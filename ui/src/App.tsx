@@ -472,7 +472,7 @@ function Main() {
     const where = located.inbox ? { ...inboxFor(located.accountId), ...(split && { split }) } : { account: located.accountId, folder: located.folder }
     // The list loads out of sight, and Mail shows once the conversation is open in it.
     const reveal = () => (showSection('mail'), setSearchText(null))
-    lists.mail.pendingOpen.current = { id: '', accountId: located.accountId, messageId, where: listKey(where, ''), date: located.date, otherwise: () => findMail(messageId, located.accountId, split), reveal }
+    lists.mail.pendingOpen.current = { id: located.message.id, where: listKey(where, ''), message: located.message, reveal }
     setListView(where)
   }
 
@@ -503,7 +503,7 @@ function Main() {
   /** Opens a message's conversation found by the search `query`, within All accounts (or the message's account's inbox when All accounts is off), so U goes back to that search. */
   function openFrom(summary: Summary, query: string) {
     const where = inboxFor(summary.accountId)
-    lists.mail.pendingOpen.current = { id: summary.id, accountId: summary.accountId, messageId: summary.messageId, where: listKey(where, query) }
+    lists.mail.pendingOpen.current = { id: summary.id, accountId: summary.accountId, messageId: summary.messageId, where: listKey(where, query), message: summary }
     setView(where)
     searchFor(query)
   }

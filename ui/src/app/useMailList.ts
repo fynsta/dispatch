@@ -80,10 +80,11 @@ export function useMailList(view: View, search: string, shown: boolean) {
   }
   const anchor = useRef<number | null>(null)
   // A message to open once the list has it, found by ID or by Message-ID in an account (a search may find it in another
-  // folder). `where` is the list it is looked for in (see `listKey`); it is forgotten when another list shows. With
-  // `date`, older pages load until the list passes it, and `otherwise` runs if it still isn't there. It opens once its
-  // conversation is fetched, and then `reveal` shows a list looked in while hidden.
-  const pendingOpen = useRef<{ id: string; accountId?: string; messageId?: string | null; where: string; date?: string; otherwise?: () => void; reveal?: () => void } | null>(null)
+  // folder). `where` is the list it is looked for in (see `listKey`); it is forgotten when another list shows. A `message`
+  // the copy of mail found joins the list at once, however far down. `reveal` shows a list it was opened in while hidden,
+  // once its conversation is fetched.
+  const pendingOpen = useRef<{ id: string; accountId?: string; messageId?: string | null; where: string; message?: Summary; reveal?: () => void } | null>(null)
+  const revealing = useRef<(() => void) | null>(null)
   const where = listKey(view, search)
   // The list (`listKey`) whose first page has arrived.
   const loadedFor = useRef<string | null>(null)
@@ -183,7 +184,8 @@ export function useMailList(view: View, search: string, shown: boolean) {
         }
         if (mode === 'replace') loadedFor.current = listKey(view, search)
         setMessages((list) => {
-          if (mode === 'replace') return page.messages
+          // The open conversation stays, also when it joined the list from further down than this page.
+          if (mode === 'replace') return [...page.messages, ...list.filter((m) => read.current?.messages.some((o) => o.id === m.id) && !shown(page.messages, m))].sort(byOrder)
           if (deep) return [...list, ...page.messages.filter((m) => !shown(list, m))].sort(newestFirst)
           // A message in two folders (e.g. one sent to oneself) is listed once although each folder pages separately.
           if (mode === 'more') return [...list, ...page.messages.filter((m) => !shown(list, m))].sort(byOrder)
@@ -307,20 +309,22 @@ export function useMailList(view: View, search: string, shown: boolean) {
     const thread = threads.find((t) => t.messages.some(matches))
     const message = thread?.messages.find(matches)
     if (!thread || !message) {
-      const { date, otherwise } = pending
-      if (!date || loading || loadedFor.current !== where) return
-      if (hasMore && !messages.some((m) => (oldestOnTop ? m.date > date : m.date < date))) return void load('more')
-      pendingOpen.current = null
-      return otherwise?.()
+      const found = pending.message
+      if (found) setMessages((list) => (list.some((m) => m.id === found.id) ? list : [...list, found].sort(byOrder)))
+      return
     }
     pendingOpen.current = null
-    conversations.get(thread).then(() => {
-      setStartAt({ thread: thread.id, message: message.id })
-      setSelectedId(message.id)
-      setReading(true)
-      pending.reveal?.()
-    })
+    revealing.current = pending.reveal ?? null
+    setStartAt({ thread: thread.id, message: message.id })
+    setSelectedId(message.id)
+    setReading(true)
   }, [threads, loading])
+
+  useEffect(() => {
+    if (!revealing.current || !opened || !(conversation?.threadId === opened.id || conversations.ready(opened))) return
+    revealing.current()
+    revealing.current = null
+  }, [opened, conversation])
 
   // Fetches the whole conversation again, including replies kept in other folders, for the reader, which shows what was
   // fetched ahead meanwhile, else waits. When refetching the same thread, keep showing the current copy until the new one arrives.

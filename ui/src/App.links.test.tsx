@@ -484,7 +484,7 @@ describe('a message’s link', () => {
     expect(searched(server)).toEqual([])
   })
 
-  it('opens one filed away in the folder it is in, loading older pages until it comes', async () => {
+  it('opens one filed away in the folder it is in at once, without loading the pages above it', async () => {
     const server = inbox()
     server.pageSize = 2
     server.mail.push(
@@ -492,11 +492,19 @@ describe('a message’s link', () => {
       mail({ folder: 'Archive', subject: 'The old contract', messageId: '<contract@test>', from: ben, seen: true, date: day(2) }),
     )
     await start(server)
+    // The folder's first page comes after the conversation has opened.
+    const messages = server['routes']['GET messages']
+    server.on('GET messages', async (call) => (call.params.get('folder') === 'Archive' && (await new Promise((r) => setTimeout(r, 300))), messages(call)))
     link('contract@test')
     await waitFor(() => expect(reading()?.textContent).toContain('The old contract'))
+    expect(server.requests('GET messages').some((r) => r.params.get('folder') === 'Archive' && r.result)).toBe(false)
     expect(title()).toBe('Done')
-    expect(server.requests('GET messages').filter((r) => r.params.get('folder') === 'Archive' && r.params.get('cursor')).length).toBeGreaterThan(1)
+    expect(server.requests('GET messages').filter((r) => r.params.get('cursor'))).toEqual([])
     expect(searched(server)).toEqual([])
+    // It stays open once the folder's first page has come.
+    await waitFor(() => expect(server.requests('GET messages').some((r) => r.params.get('folder') === 'Archive' && r.result)).toBe(true))
+    await act(() => new Promise((r) => setTimeout(r, 50)))
+    expect(reading()?.textContent).toContain('The old contract')
   })
 
   it('searches all mail for one the copy of mail hasn’t', async () => {

@@ -881,8 +881,8 @@ describe('where a message is', () => {
   })
 
   it('is its inbox while it is there, else All Mail, else a folder of the user’s before the trash', () => {
-    expect(cached.whereIs('a', '<in@x>')).toEqual({ folder: 'INBOX', inbox: true, date: '2026-10-05T10:00:00.000Z' })
-    expect(cached.whereIs('a', '<out@x>')).toEqual({ folder: '[Gmail]/All Mail', inbox: false, date: '2026-09-01T08:00:00.000Z' })
+    expect(cached.whereIs('a', '<in@x>')).toMatchObject({ folder: 'INBOX', inbox: true, message: { folder: 'INBOX', uid: 1, date: '2026-10-05T10:00:00.000Z' } })
+    expect(cached.whereIs('a', '<out@x>')).toMatchObject({ folder: '[Gmail]/All Mail', inbox: false, message: { folder: '[Gmail]/All Mail', uid: 3, date: '2026-09-01T08:00:00.000Z' } })
     expect(cached.whereIs('a', '<work@x>')?.folder).toBe('Work')
     expect(cached.whereIs('a', '<gone@x>')?.folder).toBe('[Gmail]/Trash')
   })

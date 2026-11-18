@@ -315,6 +315,18 @@ describe('the person panel', () => {
     await waitFor(() => expect(document.querySelectorAll('.list-row')).toHaveLength(3))
   })
 
+  it('opens a conversation from the panel that is further down their mail than its first page', async () => {
+    const server = await start()
+    server.on('GET messages', ({ params }) => ({ messages: plan, cursor: params.get('q') === annaMail ? { a1: 'more' } : null, errors: [] }))
+    await readPlan()
+    press('[')
+    await waitFor(() => expect(panel()!.querySelectorAll('.entry')).toHaveLength(2))
+    press('I', { shiftKey: true })
+    press('Enter')
+    await waitFor(() => expect(document.querySelector('.reader h1')?.textContent).toBe('Re: Offsite'))
+    expect(server.requests('GET messages').filter((r) => r.params.get('cursor'))).toEqual([])
+  })
+
   it('opens their message that waits for your answer from the line that says so', async () => {
     const lunch = mail({ subject: 'Lunch?', messageId: '<lunch@test>', from: anna, to: [self], date: day(12) })
     const server = await start()

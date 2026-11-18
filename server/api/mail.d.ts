@@ -379,7 +379,7 @@ export type Routes = {
   'GET /api/every': { query: View; answer: { messages: Summary[]; more?: boolean; errors: Failed[] } }
   'GET /api/message': { query: { account: string; folder: string; uid: string; whole?: string }; answer: Message }
   // Null when the local copy doesn't have it.
-  'GET /api/where': { query: { messageId: string; account?: string }; answer: { accountId: string; folder: string; inbox: boolean; date: string } | null }
+  'GET /api/where': { query: { messageId: string; account?: string }; answer: { accountId: string; folder: string; inbox: boolean; message: Summary } | null }
   // What a message books, requested again as the calendars change.
   'GET /api/bookings': { query: { account: string; folder: string; uid: string }; answer: Booked }
   // Refused when the message asks for no receipt.
