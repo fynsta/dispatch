@@ -5,6 +5,7 @@ import { length, useBooked } from './Flights'
 import type { Appointment, Booked, Journey, Message, Restaurant, Summary, Ticket } from '../../../server/api/mail.js'
 import { phrase } from '../../../server/text/i18n.ts'
 import type { EventDraft } from '../../../server/api/calendar.js'
+import { instantIn } from '../calendar/calendar'
 
 type Props = { message: Message; summary: Summary; version: number; onShowEvent?: (start: string, id: string) => void; onAddEvents?: (drafts: Partial<EventDraft>[]) => void }
 
@@ -20,17 +21,25 @@ const line = (...details: (ReactNode | false | undefined | '')[]) => details.fil
 
 const booking = (reference?: string) => reference && tx('Booking {codes}', { codes: <b key="codes">{reference}</b> })
 
-/** A calendar event for a timed booking, titled like Gmail's (which is how an existing event is found again). It runs from the start to `end`, or for `hours` if there is no end time; the start uses the local clock. */
-const timed = (summary: string, start: string, end: string | undefined, hours: number, rest: Partial<EventDraft>): Partial<EventDraft> => {
-  const from = new Date(start)
+type Clocks = { timeZone?: string; endTimeZone?: string }
+
+/**
+ * A calendar event for a timed booking, titled like Gmail's (which is how an existing event is found again). It runs from
+ * the start to `end`, or for `hours` if there is no end time, each by the clock in its zone when known, else this Mac's.
+ */
+const timed = (summary: string, start: string, end: string | undefined, hours: number, rest: Partial<EventDraft>, { timeZone, endTimeZone = timeZone }: Clocks = {}): Partial<EventDraft> => {
+  const at = (wall: string, zone?: string) => instantIn(wall.slice(0, 10), wall.slice(11, 16), zone)
+  const from = at(start, timeZone)
   return {
     summary,
     location: '',
     description: '',
     ...rest,
     start: from.toISOString(),
-    end: (end && end.length > 10 ? new Date(end) : new Date(from.getTime() + hours * 3_600_000)).toISOString(),
+    end: (end && end.length > 10 ? at(end, endTimeZone) : new Date(from.getTime() + hours * 3_600_000)).toISOString(),
     allDay: false,
+    ...(timeZone && { timeZone }),
+    ...(endTimeZone !== timeZone && { endTimeZone }),
   }
 }
 
@@ -81,7 +90,7 @@ function Leg({ kind, journey, ...props }: { kind: JourneyKind; journey: Journey;
       cancelled={journey.cancelled && t('Booking cancelled')}
       details={line(journey.coach && t('Coach {coach}', { coach: journey.coach }), journey.seat && t('Seat {seat}', { seat: journey.seat }), booking(journey.reference))}
       event={journey.event}
-      draft={() => timed(to, journey.departs, journey.arrives, 1, { location: journey.from.name, description: journeyText(journey) })}
+      draft={() => timed(to, journey.departs, journey.arrives, 1, { location: journey.from.name, description: journeyText(journey) }, { timeZone: journey.from.timeZone, endTimeZone: journey.from.timeZone && journey.to.timeZone })}
       {...props}
     >
       <End label={journey.from.name} main={at(journey.departs)} sub={platformOf(journey.from.platform)} />

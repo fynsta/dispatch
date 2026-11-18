@@ -462,6 +462,30 @@ function byWord() {
   return byWords
 }
 
+// The time zone of each large airport's town by its words ("guilin"), '' where towns so named lie in different zones; built on first use.
+let townZones: Map<string, string> | null = null
+function zonesByTown() {
+  if (townZones) return townZones
+  townZones = new Map()
+  for (const [, city, , zone, size] of Object.values(airports)) {
+    const town = allWordsOf(city.replace(/\s+city$/i, '')).join(' ')
+    if (size < 2 || !town) continue
+    const known = townZones.get(town)
+    townZones.set(town, known === undefined || known === zone ? zone : '')
+  }
+  return townZones
+}
+
+/**
+ * The time zone of the town a place's name holds, as "Shenzhenbei(Shenzhen North)" holds Shenzhen; null when it names
+ * no large airport's town, or towns on different clocks.
+ */
+export function zoneOfPlace(name: string): string | null {
+  const words = allWordsOf(name)
+  const zones = new Set(words.flatMap((_, i) => [1, 2, 3].flatMap((n) => zonesByTown().get(words.slice(i, i + n).join(' ')) ?? [])))
+  return zones.size === 1 && !zones.has('') ? [...zones][0] : null
+}
+
 /**
  * The IATA code of the airport a line names in words, such as "LISBON AIRPORT", "Frankfurt/Main" or "TOKYO TOKYO INTL
  * HANEDA" (see airportsNamed); null unless it names exactly one.

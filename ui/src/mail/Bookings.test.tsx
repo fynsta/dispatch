@@ -47,6 +47,14 @@ describe('the trains, tables, tickets and appointments a message books', () => {
     expect(add).toHaveBeenCalledWith([expect.objectContaining({ summary: 'Bus to Hamburg ZOB' })])
   })
 
+  it('adds a train by the clock at its stations, not this Mac’s', () => {
+    const add = vi.fn()
+    const china: Journey = { line: 'G2929', from: { name: 'Hangzhoudong(Hangzhou West)', timeZone: 'Asia/Shanghai' }, to: { name: 'Shenzhenbei(Shenzhen North)', timeZone: 'Asia/Shanghai' }, departs: '2026-11-17T11:02', arrives: '2026-11-17T14:04' }
+    render(card({ trains: [china] }, { onAddEvents: add }))
+    fireEvent.click(screen.getByRole('button', { name: 'Add to calendar' }))
+    expect(add).toHaveBeenCalledWith([expect.objectContaining({ start: '2026-11-17T03:02:00.000Z', end: '2026-11-17T06:04:00.000Z', timeZone: 'Asia/Shanghai' })])
+  })
+
   it('adds a table the calendar hasn’t, for two hours by this Mac’s clock, titled as Gmail titles one', () => {
     const add = vi.fn()
     render(card({ restaurants: [chiaia] }, { onAddEvents: add }))

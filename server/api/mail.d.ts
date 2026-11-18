@@ -134,9 +134,9 @@ export type Journey = {
   /** The line as its operator names it ("ICE 599", "N42") and the operator, when the mail gives them. */
   line?: string
   operator?: string
-  /** The stations or stops by name as in the mail ("Frankfurt(Main)Hbf"), each with its platform when given. */
-  from: { name: string; platform?: string }
-  to: { name: string; platform?: string }
+  /** The stations or stops by name as in the mail ("Frankfurt(Main)Hbf"), each with its platform when given and its clock's time zone when its name holds a known city. */
+  from: { name: string; platform?: string; timeZone?: string }
+  to: { name: string; platform?: string; timeZone?: string }
   departs: string
   arrives?: string
   /** The coach and seat and the booking number, when the mail gives them. */

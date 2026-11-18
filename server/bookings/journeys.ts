@@ -1,5 +1,6 @@
 import { A_REFERENCE, plain, sameName, short, startsAt, type BookingEvent } from './bookings.ts'
 import { first, wall, type Item } from '../text/markup.ts'
+import { zoneOfPlace } from './itineraries.ts'
 import type { Journey } from '../api/mail.js'
 
 /* What a train journey (trains.ts) and a bus journey (buses.ts) share, whose schema.org trips name alike parts differently. */
@@ -64,7 +65,9 @@ export function clean(leg: Found, needsLine: boolean): Journey | null {
 function stop(value: Found['from'] = {}) {
   const name = short(value.name, 60)
   const platform = short(value.platform, 8)
-  return name && /\p{L}{2}/u.test(name) ? { name, ...(platform && { platform }) } : null
+  if (!name || !/\p{L}{2}/u.test(name)) return null
+  const timeZone = zoneOfPlace(name)
+  return { name, ...(platform && { platform }), ...(timeZone && { timeZone }) }
 }
 
 /** Whether an event whose title names the stop `name` belongs to this journey: it goes there and starts when it leaves. */
