@@ -371,12 +371,11 @@ describe('the public address', () => {
 })
 
 describe('an account’s main calendar', () => {
-  it('is the one named as its address, else its own by name, else its first', () => {
-    const c = (id, name, source = account.id) => ({ id, name, source })
-    expect(mainCalendar(account.id, [c('a', 'Birthdays'), c('b', 'me@example.com'), c('x', 'Calendar', 'other')])).toBe('b')
-    expect(mainCalendar(account.id, [c('a', 'Team'), c('b', 'Kalender')])).toBe('b')
+  it('is its default, else its first', () => {
+    const c = (id, name, source = account.id, main = false) => ({ id, name, source, main })
+    expect(mainCalendar(account.id, [c('a', 'Birthdays'), c('b', 'Default', account.id, true), c('x', 'Calendar', 'other', true)])).toBe('b')
     expect(mainCalendar(account.id, [c('a', 'Team'), c('b', 'Side project')])).toBe('a')
-    expect(mainCalendar(account.id, [c('x', 'Calendar', 'other')])).toBeNull()
+    expect(mainCalendar(account.id, [c('x', 'Calendar', 'other', true)])).toBeNull()
     expect(mainCalendar('nobody', [c('a', 'Team')])).toBeNull()
   })
 })

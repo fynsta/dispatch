@@ -11,7 +11,7 @@ import type { TaskMail } from './tasks.js'
  */
 /**
  * `reminders`: how many reminders before the start its provider keeps (reminders.ts `keptBy`); every one when absent.
- * `main`: its account's main calendar (bookingSettings.ts `mainCalendar`), where events from that account's mail go.
+ * `main`: its account's default calendar, where events from that account's mail go.
  */
 export type CalendarInfo = { id: string; source: string; name: string; color: string | null; writable: boolean; reminders?: number; hidden: boolean; error: string | null; checked: string | null; url?: string; main?: boolean }
 /** One occurrence of an event, as the views list it. */

@@ -20,19 +20,10 @@ export function bookingSettings() {
   return made
 }
 
-/**
- * The account's main writable calendar, where bookings from its mail go: the one named after the account's address
- * (Google's own), else Outlook's or iCloud's default ("Calendar", "Kalender", "Home"), else the first; null if none.
- */
+/** The writable calendar bookings from the account's mail go into: its default, else its first; null if none. */
 export function mainCalendar(accountId: string, writable = writing.writable()) {
-  const account = listAccounts().find((candidate: Account) => candidate.id === accountId)
   const own = writable.filter((calendar) => calendar.source === accountId)
-  if (!account || !own.length) return null
-  return (
-    own.find((calendar) => calendar.name.toLowerCase() === account.email.toLowerCase()) ??
-    own.find((calendar) => /^(calendar|kalender|home|default|personal calendar)$/i.test(calendar.name)) ??
-    own[0]
-  ).id
+  return (own.find((calendar) => calendar.main) ?? own[0])?.id ?? null
 }
 
 /** Default Settings → Booking, on top of availability.ts's DEFAULTS: the first account's name and its main calendar. */

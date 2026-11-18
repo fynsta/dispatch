@@ -91,6 +91,7 @@ export async function calendars(account: CalendarAccount): Promise<RemoteCalenda
       name: c.summaryOverride || c.summary || c.id,
       color: c.backgroundColor?.match(/^#[0-9a-f]{6}$/i)?.[0] ?? null,
       writable: c.accessRole === 'owner' || c.accessRole === 'writer',
+      main: Boolean(c.primary),
     }))
 }
 

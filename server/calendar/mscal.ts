@@ -93,7 +93,7 @@ const fetchAll = (account: CalendarAccount, url: string) => graphPages((next) =>
 /** The account's calendars as [{ remote, name, color, writable }]. */
 export async function calendars(account: CalendarAccount): Promise<RemoteCalendar[]> {
   const { items: found } = await fetchAll(account, 'me/calendars?$top=200')
-  return found.map((c) => ({ remote: c.id, name: c.name || 'Calendar', color: c.hexColor?.match(/^#[0-9a-f]{6}$/i)?.[0] ?? null, writable: c.canEdit !== false }))
+  return found.map((c) => ({ remote: c.id, name: c.name || 'Calendar', color: c.hexColor?.match(/^#[0-9a-f]{6}$/i)?.[0] ?? null, writable: c.canEdit !== false, main: Boolean(c.isDefaultCalendar) }))
 }
 
 // Free/busy statuses that count as busy; 'free' and 'workingElsewhere' don't.

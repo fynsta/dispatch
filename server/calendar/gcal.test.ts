@@ -105,7 +105,7 @@ const trip = { id: 'trip', iCalUID: 'trip@google.com', status: 'confirmed', summ
 
 beforeEach(() => {
   list = [
-    { id: 'me@gmail.com', summary: 'me@gmail.com', summaryOverride: 'Mine', backgroundColor: '#9fe1e7', accessRole: 'owner' },
+    { id: 'me@gmail.com', summary: 'me@gmail.com', summaryOverride: 'Mine', backgroundColor: '#9fe1e7', accessRole: 'owner', primary: true },
     { id: 'en.german#holiday@group.v.calendar.google.com', summary: 'Holidays in Germany', backgroundColor: '#16a765', accessRole: 'reader' },
   ]
   events = { 'me@gmail.com': [standup, moved, cancelled, lunch, trip], 'en.german#holiday@group.v.calendar.google.com': [] }
@@ -126,10 +126,10 @@ afterEach(() => copy.close())
 const summaries = (from = soon - HOUR, to = soon + 30 * 24 * HOUR) => calendars.between(from, to).map((o) => o.summary)
 
 describe('Google calendars', () => {
-  it('lists the account’s calendars, by the names and colors Google gives them', async () => {
+  it('lists the account’s calendars, by the names and colors Google gives them, its primary one as main', async () => {
     expect(await gcal.calendars(account)).toEqual([
-      { remote: 'me@gmail.com', name: 'Mine', color: '#9fe1e7', writable: true },
-      { remote: 'en.german#holiday@group.v.calendar.google.com', name: 'Holidays in Germany', color: '#16a765', writable: false },
+      { remote: 'me@gmail.com', name: 'Mine', color: '#9fe1e7', writable: true, main: true },
+      { remote: 'en.german#holiday@group.v.calendar.google.com', name: 'Holidays in Germany', color: '#16a765', writable: false, main: false },
     ])
     expect(asked[0].auth).toBe('Bearer token')
   })

@@ -115,7 +115,7 @@ const trip = { id: 'trip', iCalUId: 'trip@outlook', type: 'singleInstance', subj
 
 beforeEach(() => {
   list = [
-    { id: 'AAMk-cal', name: 'Calendar', hexColor: '#e74856', canEdit: true },
+    { id: 'AAMk-cal', name: 'Calendar', hexColor: '#e74856', canEdit: true, isDefaultCalendar: true },
     { id: 'AAMk-team', name: 'Team', hexColor: '', canEdit: false },
   ]
   occurrences = { 'AAMk-cal': [weekly(0), weekly(1, { type: 'exception', subject: 'Standup, later', start: graphTime(soon + 7 * 24 * HOUR + 2 * HOUR), end: graphTime(soon + 7 * 24 * HOUR + 2.25 * HOUR) }), lunch, trip], 'AAMk-team': [] }
@@ -179,8 +179,8 @@ describe('Microsoft calendars', () => {
 
   it('asks Graph with a token for the calendars of their own, in UTC', async () => {
     expect(await mscal.calendars(account)).toEqual([
-      { remote: 'AAMk-cal', name: 'Calendar', color: '#e74856', writable: true },
-      { remote: 'AAMk-team', name: 'Team', color: null, writable: false },
+      { remote: 'AAMk-cal', name: 'Calendar', color: '#e74856', writable: true, main: true },
+      { remote: 'AAMk-team', name: 'Team', color: null, writable: false, main: false },
     ])
     expect(oauth.accessToken).toHaveBeenCalledWith(account, CALENDAR_SCOPE)
     expect(asked[0]).toMatchObject({ auth: 'Bearer token', prefer: expect.stringContaining('outlook.timezone="UTC"') })

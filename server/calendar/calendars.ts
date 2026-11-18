@@ -114,6 +114,7 @@ const idFor = (source: string, remote: string) => `${source}:${createHash('sha1'
 function ensureRows<C extends RemoteCalendar>(source: string, found: C[], { id = (c) => idFor(source, c.remote), prune = false }: { id?: (calendar: C) => string; prune?: boolean } = {}) {
   return inTransaction((db) => {
     const { gone, came } = keepRows(db, CALENDARS, source, found, id)
+    for (const calendar of found) db.prepare('UPDATE calendars SET main = ? WHERE id = ?').run(calendar.main ? 1 : 0, id(calendar))
     const pruned = prune ? gone : []
     for (const old of pruned)
       for (const table of ['occurrences', 'resources', 'calendars'])

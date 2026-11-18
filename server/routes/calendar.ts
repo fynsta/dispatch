@@ -22,7 +22,6 @@ import { writtenTo } from '../mail/written.ts'
 import { isTime } from '../text/dates.ts'
 import { misfit, shown, type Context } from './shared.ts'
 import { bookingOf } from '../bookings/booked.ts'
-import { mainCalendar } from '../calendar/bookingSettings.ts'
 import type { MailAccount } from '../mail/imap.ts'
 import type { ParsedMail } from 'mailparser'
 import type { Person } from '../api/mail.js'
@@ -175,9 +174,7 @@ export function calendarRoutes(app: App, { broadcast, openExternal }: Context) {
 
   // The shown calendars (calendars.ts): subscribing by address, renaming, recoloring and hiding.
   app.get('/api/calendars', (req, res) => {
-    const writable = writing.writable()
-    const main = new Set(listAccounts().map((account) => mainCalendar(account.id, writable)))
-    res.json(copy.list().map((calendar) => (main.has(calendar.id) ? { ...calendar, main: true } : calendar)))
+    res.json(copy.list())
   })
 
   app.post('/api/calendars', async (req, res) => {

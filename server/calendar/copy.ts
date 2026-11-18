@@ -31,13 +31,14 @@ import type { CalendarInfo, Occurrence } from '../api/calendar.js'
 // file may already have. 10: Gmail-made events, without the placeholder note Google gives instead of their content.
 // 11: adds `booked`. 12: drops Google's own birthday events, which the Birthdays calendar covers. 13: adds a stay's
 // times to `booked`. 15: a subscription's `gone` and `due`. 16: the whole booking in `booked`, in place of a stay's times.
-const VERSION = 16
+// 17: a calendar's `main`.
+const VERSION = 17
 const SCHEMA = `
   CREATE TABLE calendars (
     id TEXT PRIMARY KEY,
     -- 'subscription', or the ID of the account whose calendar it is.
     source TEXT NOT NULL,
-    remote TEXT NOT NULL, name TEXT NOT NULL, color TEXT, writable INTEGER NOT NULL DEFAULT 0,
+    remote TEXT NOT NULL, name TEXT NOT NULL, color TEXT, writable INTEGER NOT NULL DEFAULT 0, main INTEGER NOT NULL DEFAULT 0,
     cursor TEXT, checked TEXT, failures INTEGER NOT NULL DEFAULT 0, error TEXT,
     -- A subscription its site said is gone (410), fetched only by hand, or not to be fetched before then, as its site asks by Retry-After.
     gone INTEGER NOT NULL DEFAULT 0, due TEXT
@@ -67,7 +68,7 @@ const SCHEMA = `
 const WAITING =
   'CREATE TABLE IF NOT EXISTS waiting (seq INTEGER PRIMARY KEY AUTOINCREMENT, calendar TEXT NOT NULL, action TEXT NOT NULL)'
 
-export type CalendarRow = { id: string; source: string; remote: string; name: string; color: string | null; writable: number; cursor: string | null; checked: string | null; failures: number; error: string | null; gone: number; due: string | null }
+export type CalendarRow = { id: string; source: string; remote: string; name: string; color: string | null; writable: number; main: number; cursor: string | null; checked: string | null; failures: number; error: string | null; gone: number; due: string | null }
 
 export type ResourceRow = { calendar: string; href: string; etag: string | null; ics: string }
 
@@ -109,7 +110,7 @@ export const UNFOLDED = "replace(replace(ics, char(13, 10, 32), ''), char(13, 10
 export function list(): CalendarInfo[] {
   const { names, colors, hidden, subscriptions } = calendarChoices()
   const urls = Object.fromEntries(subscriptions.map((s) => [s.id, s.url]))
-  const rows = (data().prepare('SELECT id, source, name, color, writable, error, checked FROM calendars').all() as Pick<CalendarRow, 'id' | 'source' | 'name' | 'color' | 'writable' | 'error' | 'checked'>[])
+  const rows = (data().prepare('SELECT id, source, name, color, writable, main, error, checked FROM calendars').all() as Pick<CalendarRow, 'id' | 'source' | 'name' | 'color' | 'writable' | 'main' | 'error' | 'checked'>[])
   return rows
     .map((c) => ({
       id: c.id,
@@ -117,6 +118,7 @@ export function list(): CalendarInfo[] {
       name: names[c.id] || c.name,
       color: colors[c.id] ?? c.color ?? null,
       writable: Boolean(c.writable),
+      main: Boolean(c.main),
       reminders: writerOf(kindOf(c.source))?.REMINDERS,
       hidden: hidden.includes(c.id),
       error: c.error,

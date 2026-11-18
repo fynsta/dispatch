@@ -28,9 +28,10 @@ const KNOWN = [
 /** An account as stored in accounts.json; `calendar.url` is the CalDAV calendar home. */
 export type CalendarAccount = Omit<Account, 'calendar'> & { username?: string; imap?: Server; calendar?: { url: string } | null }
 
-export type RemoteCalendar = { remote: string; name: string; color: string | null; writable: boolean }
+/** `main`: the account's default calendar. */
+export type RemoteCalendar = { remote: string; name: string; color: string | null; writable: boolean; main?: boolean }
 
-export type Synced = Omit<CalendarRow, 'gone' | 'due'> & { etags?: Record<string, string | null>; stored?: (href: string) => string | undefined }
+export type Synced = Omit<CalendarRow, 'gone' | 'due' | 'main'> & { etags?: Record<string, string | null>; stored?: (href: string) => string | undefined }
 
 export type Changes = { cursor: string | null; all?: Resource[]; changed?: Resource[]; removed?: string[] }
 
@@ -98,8 +99,12 @@ export async function find(account: CalendarAccount, given?: string) {
   throw failure ?? new Error(t('There is no calendar server for this account.'))
 }
 
-/** The event calendars in the account's calendar home. */
-export const calendars = (account: CalendarAccount) => collections(account, 'VEVENT')
+/** The event calendars in the account's calendar home; CalDAV marks no default, so the first named as servers name theirs is `main`. */
+export async function calendars(account: CalendarAccount) {
+  const found = await collections(account, 'VEVENT')
+  const main = found.find((calendar) => /^(calendar|kalender|home|default|personal|personal calendar)$/i.test(calendar.name))
+  return found.map((calendar) => (calendar === main ? { ...calendar, main: true } : calendar))
+}
 
 /**
  * The task lists in the account's calendar home: collections that declare VTODO support, alone or beside events.
