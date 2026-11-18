@@ -32,6 +32,27 @@ beforeEach(() => {
 })
 
 describe('Tooltip', () => {
+  it('does not show any while a menu is open', async () => {
+    const menu = document.body.appendChild(document.createElement('div'))
+    menu.setAttribute('role', 'menu')
+    over(screen.getByText('Done'))
+    await wait(1000)
+    expect(tip()).toBeNull()
+    menu.remove()
+    out(screen.getByText('Done'), screen.getByText('Plain'))
+    over(screen.getByText('Done'))
+    await wait(300)
+    expect(tip()).toHaveTextContent('Done')
+  })
+
+  it('goes when a right-click opens a menu', async () => {
+    const done = screen.getByText('Done')
+    over(done)
+    await wait(300)
+    fireEvent.contextMenu(done)
+    expect(tip()).toBeNull()
+  })
+
   it('shows a control’s title with its key after a short rest', async () => {
     const done = screen.getByText('Done')
     over(done)

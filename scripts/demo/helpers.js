@@ -201,7 +201,10 @@ window.demo = (() => {
     pointer.style.transform = 'scale(.85)'
     await sleep(120)
     pointer.style.transform = ''
-    el.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 2, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 }))
+    const at = { bubbles: true, cancelable: true, button: 2, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 }
+    el.dispatchEvent(new (realm(el).PointerEvent)('pointerdown', { ...at, pointerType: 'mouse' }))
+    el.dispatchEvent(new (realm(el).MouseEvent)('mousedown', at))
+    el.dispatchEvent(new (realm(el).MouseEvent)('contextmenu', at))
     await sleep(500)
   }
 

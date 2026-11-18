@@ -36,7 +36,7 @@ export function Tooltip() {
     }
 
     function show() {
-      if (!current?.isConnected || !title.trim()) return
+      if (!current?.isConnected || !title.trim() || document.querySelector('[role="menu"]')) return
       const [text, keys] = title.split(/\s{2,}/)
       setTip({ text, keys, box: current.getBoundingClientRect() })
       shown = true
@@ -77,6 +77,7 @@ export function Tooltip() {
     document.addEventListener('pointerout', onOut)
     document.addEventListener('pointerdown', dismiss, true)
     document.addEventListener('keydown', dismiss, true)
+    document.addEventListener('contextmenu', dismiss, true)
     document.addEventListener('wheel', dismiss, { capture: true, passive: true })
     window.addEventListener('blur', leave)
     return () => {
@@ -85,6 +86,7 @@ export function Tooltip() {
       document.removeEventListener('pointerout', onOut)
       document.removeEventListener('pointerdown', dismiss, true)
       document.removeEventListener('keydown', dismiss, true)
+      document.removeEventListener('contextmenu', dismiss, true)
       document.removeEventListener('wheel', dismiss, true)
       window.removeEventListener('blur', leave)
     }
