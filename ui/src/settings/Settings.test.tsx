@@ -18,7 +18,7 @@ const inWindow = (section: ReactNode) => (
 )
 
 describe('Reading', () => {
-  it('shows images from everyone when asked, and takes a sender off the list of those always shown, on a page of its own', () => {
+  it('shows images from everyone and takes a sender off the list', () => {
     const onSave = vi.fn()
     const { rerender } = render(inWindow(<ReadingSettings settings={{ imagesFrom: ['ann@example.com', '@shop.example'] }} onSave={onSave} />))
     expect(screen.queryByText('shop.example')).toBeNull()
@@ -44,7 +44,7 @@ describe('Reading', () => {
 })
 
 describe('Settings search', () => {
-  it('shows the current local phishing feed status through the authenticated API route', async () => {
+  it('shows the phishing feed status', async () => {
     vi.stubGlobal('fetch', vi.fn(async (url) => new Response(JSON.stringify(String(url) === '/api/link-safety'
       ? { current: true, error: false, checked: Date.now(), expires: Date.now() + 3600_000 }
       : { error: 'Not found' }), { status: String(url) === '/api/link-safety' ? 200 : 404 })))
@@ -54,7 +54,7 @@ describe('Settings search', () => {
       await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Phishing list updated'))
     } finally { vi.unstubAllGlobals() }
   })
-  it('finds a setting by the words it shows, or the ones people look for it by', () => {
+  it('finds a setting by the words it shows', () => {
     expect(findSettings('undo')[0]).toMatchObject({ label: 'Undo send', section: 'writing' })
     expect(findSettings('dark').map((e) => e.section)).toContain('appearance')
     expect(findSettings('pgp')[0].section).toBe('accounts')
@@ -73,7 +73,7 @@ describe('Settings search', () => {
     expect(findSettings('verschluesselung')[0].section).toBe('accounts')
   })
 
-  it('needs every word, and ranks what a setting is called above what it is also known by', () => {
+  it('needs every word and ranks names above other words', () => {
     expect(findSettings('mail read')[0].label).toBe('Mark mail read')
     expect(findSettings('mail zzzz')).toEqual([])
     expect(findSettings('spell')[0].label).toBe('Check spelling as you type')
@@ -82,7 +82,7 @@ describe('Settings search', () => {
     expect(findSettings('apperance')[0].section).toBe('appearance')
   })
 
-  it('lists the results in place of the sections, and opens the one picked in its section', () => {
+  it('lists the results in place of the sections', () => {
     const onSection = vi.fn()
     render(<SettingsWindow section="general" settings={{}} onSection={onSection} onClose={() => {}}>{null}</SettingsWindow>)
     fireEvent.change(screen.getByRole('searchbox', { name: 'Search settings' }), { target: { value: 'sound' } })
@@ -92,7 +92,7 @@ describe('Settings search', () => {
     expect(screen.getAllByRole('tab').length).toBeGreaterThan(5)
   })
 
-  it('has a field in German whose hint fits the sidebar, which cut "Einstellungen durchsuchen" short', () => {
+  it('has a German field whose hint fits the sidebar', () => {
     setLanguage('de')
     try {
       render(<SettingsWindow section="general" settings={{}} onSection={() => {}} onClose={() => {}}>{null}</SettingsWindow>)
@@ -104,7 +104,7 @@ describe('Settings search', () => {
     }
   })
 
-  it('goes down and up the results with ↓ and ↑, from the field and back to it, leaving the section alone', () => {
+  it('goes down and up the results with ↓ and ↑', () => {
     const onSection = vi.fn()
     render(<SettingsWindow section="general" settings={{}} onSection={onSection} onClose={() => {}}>{null}</SettingsWindow>)
     const field = screen.getByRole('searchbox')
@@ -121,7 +121,7 @@ describe('Settings search', () => {
     expect(onSection).not.toHaveBeenCalled()
   })
 
-  it('makes only the sections a list of tabs, not the search field or its results', () => {
+  it('makes only the sections a list of tabs', () => {
     render(<SettingsWindow section="general" settings={{}} onSection={() => {}} onClose={() => {}}>{null}</SettingsWindow>)
     const tabs = () => screen.getByRole('tablist', { name: 'Settings' })
     expect(tabs()).not.toContainElement(screen.getByRole('searchbox'))
@@ -141,7 +141,7 @@ describe('Settings search', () => {
     expect(onSection).toHaveBeenCalledWith('appearance')
   })
 
-  it('leaves out a section hidden, as Booking is without a server people reach, and what it holds from the results', () => {
+  it('leaves out a hidden section from the results', () => {
     const { rerender } = render(<SettingsWindow section="general" settings={{}} hidden={['booking']} onSection={() => {}} onClose={() => {}}>{null}</SettingsWindow>)
     expect(screen.queryByRole('tab', { name: 'Booking' })).toBeNull()
     fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'days off' } })
@@ -170,7 +170,7 @@ describe('the settings file', () => {
     return { sent, onImported, pick }
   }
 
-  it('is exported as a file to save, and found by what people look for it by', () => {
+  it('is exported as a file to save', () => {
     setup({})
     expect(screen.getByRole('link', { name: 'Export' })).toHaveAttribute('download', 'Dispatch settings.json')
     expect(screen.getByRole('link', { name: 'Export' }).getAttribute('href')).toBe('/api/settings/file')
@@ -178,7 +178,7 @@ describe('the settings file', () => {
     expect(findSettings('new mac')[0]).toMatchObject({ label: 'Settings file', section: 'advanced' })
   })
 
-  it('says what an import took, and which accounts it left out until they are added', async () => {
+  it('says what an import took', async () => {
     const shown = { snippets: [{ name: 'thanks', text: 'Thank you!' }] }
     const { sent, onImported, pick } = setup({ settings: 12, templates: 1, feeds: 3, missing: ['me@home.example'], shown })
     pick('{"kind":"dispatch-settings"}')
@@ -198,12 +198,12 @@ describe('the settings file', () => {
 })
 
 describe('Settings search of the sections', () => {
-  it('finds feeds, turned on in their own section, and who is blocked under People', () => {
+  it('finds feeds and who is blocked', () => {
     expect(findSettings('rss')[0]).toMatchObject({ label: 'Feeds', section: 'feeds' })
     expect(findSettings('unblock', { blocked: { 'spam@example.com': [] } })[0]).toMatchObject({ label: 'Blocked', section: 'address-books' })
   })
 
-  it('finds only what the sections show as things stand, so a result always leads somewhere', () => {
+  it('finds only what the sections show', () => {
     expect(findSettings('unblock').map((e) => e.label)).not.toContain('Blocked')
     expect(findSettings('opml').map((e) => e.label)).not.toContain('Import OPML')
     expect(findSettings('opml', { feeds: true })[0]).toMatchObject({ label: 'Import OPML', section: 'feeds' })

@@ -41,7 +41,7 @@ beforeEach(() => {
 })
 
 describe('a move into Junk or out of it, reported to Microsoft', () => {
-  it('reports what went to Junk as junk, found there, without Graph moving it again', async () => {
+  it('reports what went to Junk as junk', async () => {
     graphHas([
       { id: 'sent/1', messageId: '<a@x>', folder: 'sentitems' },
       { id: 'junk/1', messageId: '<a@x>', folder: 'junkemail' },
@@ -54,7 +54,7 @@ describe('a move into Junk or out of it, reported to Microsoft', () => {
     expect(accessToken).toHaveBeenCalledWith(account, 'https://graph.microsoft.com/Mail.ReadWrite')
   })
 
-  it('reports what left Junk as not junk, but not what went to Trash, nor other moves', async () => {
+  it('reports what left Junk as not junk, but not a move to Trash', async () => {
     graphHas([{ id: 'in/1', messageId: '<b@x>', folder: 'inbox' }])
     await reportMoved(account, 'Junk', 'INBOX', ['<b@x>', null])
     expect(asked.at(-1)).toEqual({ url: 'https://graph.microsoft.com/beta/me/messages/in/1/reportMessage', method: 'POST', body: { IsMessageMoveRequested: false, ReportAction: 'notJunk' } })
@@ -78,7 +78,7 @@ describe('a move into Junk or out of it, reported to Microsoft', () => {
     expect(asked.at(-1).body).toEqual({ IsMessageMoveRequested: false, ReportAction: 'junk' })
   })
 
-  it('goes on past a message Graph can’t find or report, and never throws', async () => {
+  it('goes on past a message Graph can’t find or report', async () => {
     graphHas([{ id: 'junk/2', messageId: '<c@x>', folder: 'junkemail' }])
     const answer = fetch.getMockImplementation()
     fetch.mockImplementationOnce(async () => ({ ok: false, status: 500, json: async () => ({ error: { message: 'Boom' } }) })).mockImplementation(answer)

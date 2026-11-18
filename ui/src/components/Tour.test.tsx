@@ -28,7 +28,7 @@ describe('Tour', () => {
     expect(document.querySelector('.tour-pointer')).toBeNull()
   })
 
-  it('goes past an optional step whose target isn’t there without showing it', async () => {
+  it('goes past an optional step whose target isn’t there', async () => {
     render(
       <Tour
         steps={[

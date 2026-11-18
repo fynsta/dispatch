@@ -15,7 +15,7 @@ function open(accounts = [one, two]) {
 }
 
 describe('Export mail', () => {
-  it('asks for every account’s mail as .eml files, the contacts and the calendars, and says what it wrote', async () => {
+  it('exports mail, contacts and calendars, and says what it wrote', async () => {
     const server = open()
     server.on('POST export', () => lines({ folder: 'INBOX', account: 'Me' }, { messages: 25 }, { done }))
     fireEvent.click(screen.getByRole('button', { name: 'Export…' }))
@@ -38,7 +38,7 @@ describe('Export mail', () => {
     await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('1250 messages in 7 folders.'))
   })
 
-  it('asks nothing of mail where mail is not ticked, and exports nothing where nothing is', async () => {
+  it('exports nothing where nothing is ticked', async () => {
     const server = open()
     server.on('POST export', () => lines({ done: { ...done, messages: 0, folders: 0 } }))
     fireEvent.click(screen.getByRole('checkbox', { name: 'Mail' }))

@@ -22,7 +22,7 @@ const certificateOf = (name, address, dates) => readIdentity(ca.person(name, add
 afterEach(() => (resetData(), vi.unstubAllGlobals()))
 
 describe('keys', () => {
-  it('keeps the certificates signed mail brings, and encrypts with the one valid longest', async () => {
+  it('keeps the certificates signed mail brings', async () => {
     const soon = certificateOf('Anna', 'anna@example.test', { to: new Date(Date.now() + 30 * 24 * 3600_000) })
     const later = certificateOf('Anna', 'anna@example.test')
     learn(later)
@@ -50,13 +50,13 @@ const other = await generate({ name: 'Not Anna', address: 'anna@example.test' })
 const ben = await generate({ name: 'Ben', address: 'ben@example.test' })
 
 describe('PGP keys', () => {
-  it('keeps the first key mail from an address brings, not another while that one works', async () => {
+  it('keeps the first key an address brings', async () => {
     await learnKey('anna@example.test', anna.publicKey)
     await learnKey('anna@example.test', other.publicKey)
     expect(keysOf('anna@example.test')).toEqual([anna.publicKey])
   })
 
-  it('keeps a key said to be someone’s by mail to several only where there is none better, and replaces it by their own', async () => {
+  it('keeps a key said to be someone’s only where none is better', async () => {
     await learnGossip('anna@example.test', anna.publicKey)
     await learnGossip('anna@example.test', other.publicKey)
     expect(keysOf('anna@example.test')).toEqual([anna.publicKey])
@@ -68,13 +68,13 @@ describe('PGP keys', () => {
     expect(keysOf('anna@example.test')).toEqual([other.publicKey])
   })
 
-  it('learns the key of a gossip that is the same as the key mail brought, as its own', async () => {
+  it('learns the key of a gossip as its own', async () => {
     await learnGossip('anna@example.test', anna.publicKey)
     await learnKey('anna@example.test', anna.publicKey)
     expect(peopleKeys().pgp['anna@example.test'].from).toBe('mail')
   })
 
-  it('learns the key a file attached to mail from its address carries, armoured or not, and no other', async () => {
+  it('learns a key from an attached file only if it is the sender’s own', async () => {
     const file = (filename, content) => ({ filename, contentType: 'application/pgp-keys', content: Buffer.isBuffer(content) ? content : Buffer.from(content) })
     await learnKeyFiles('anna@example.test', [file('signature.asc', 'not a key'), file('Ben.asc', ben.publicKey)])
     expect(keysOf('anna@example.test')).toEqual([])
@@ -91,7 +91,7 @@ describe('PGP keys', () => {
     expect(keysOf('anna@example.test')).toHaveLength(1)
   })
 
-  it('encrypts with S/MIME where every recipient has a certificate, else with PGP, and says who neither reaches', async () => {
+  it('encrypts with S/MIME, else with PGP', async () => {
     learn(certificateOf('Ben', 'ben@example.test'))
     await learnKey('anna@example.test', anna.publicKey)
     expect((await encryptionTo(['ben@example.test'], { smime: true, pgp: true })).method).toBe('smime')
@@ -112,7 +112,7 @@ describe('PGP keys', () => {
     ])
   })
 
-  it('looks keys up in the Web Key Directory, then at keys.openpgp.org, and keeps what it finds', async () => {
+  it('looks keys up in the Web Key Directory, then keys.openpgp.org', async () => {
     const dora = await generate({ name: 'Dora', address: 'dora@example.test' })
     const binary = Buffer.from((await openpgp.readKey({ armoredKey: anna.publicKey })).write())
     const asked = []
@@ -128,7 +128,7 @@ describe('PGP keys', () => {
     expect(asked).toContain('https://keys.openpgp.org/vks/v1/by-email/nobody%40example.test')
   })
 
-  it('looks only on the internet, though an address in mail names a place inside the network or a directory sends it there', async () => {
+  it('looks only on the internet', async () => {
     const asked = []
     vi.stubGlobal('fetch', async (url) => {
       asked.push(String(url))

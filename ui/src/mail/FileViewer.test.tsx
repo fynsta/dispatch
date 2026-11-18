@@ -13,7 +13,7 @@ const files = [
 afterEach(() => vi.unstubAllGlobals())
 
 describe('a file shown in the window', () => {
-  it('shows a PDF in a frame, asking the server to show rather than save it', () => {
+  it('shows a PDF in a frame rather than saving it', () => {
     render(<FileViewer summary={summary} files={files} at={0} onClose={() => {}} />)
     expect(screen.getByTitle('report.pdf')).toHaveAttribute('src', '/api/attachment?account=a1&folder=INBOX&uid=7&index=0&view=1')
     expect(screen.getByText('1 of 3')).toBeInTheDocument()
@@ -31,7 +31,7 @@ describe('a file shown in the window', () => {
     expect(screen.getByTitle('report.pdf')).toBeInTheDocument()
   })
 
-  it('closes with Space, as Quick Look does, and saves with its button', () => {
+  it('closes with Space and saves with its button', () => {
     const onClose = vi.fn()
     render(<FileViewer summary={summary} files={files.slice(2)} at={0} onClose={onClose} />)
     expect(screen.queryByText(/of/)).toBeNull()

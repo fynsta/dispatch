@@ -44,7 +44,7 @@ describe('threadsOf', () => {
     expect(thread.date).toBe(later.date)
   })
 
-  it('joins messages that only share a parent missing from the list', () => {
+  it('joins messages that share a missing parent', () => {
     const a = message({ parents: ['<gone@x>'] })
     const b = message({ parents: ['<gone@x>'] })
     expect(threadsOf([a, b])).toHaveLength(1)
@@ -80,7 +80,7 @@ describe('threadsOf', () => {
     expect(before).toBe('a:INBOX:<1@x>')
   })
 
-  it('names a conversation otherwise once an older message of it loads, where only In-Reply-To ties it to the rest', () => {
+  it('keeps a conversation picked when an older message renames it', () => {
     const first = message({ messageId: '<1@x>', date: '2026-10-01T10:00:00.000Z' })
     const second = message({ messageId: '<2@x>', parents: ['<1@x>'], date: '2026-10-02T10:00:00.000Z' })
     const third = message({ messageId: '<3@x>', parents: ['<2@x>'], date: '2026-10-03T10:00:00.000Z' })

@@ -33,7 +33,7 @@ describe('Markdown read and written back', () => {
       expect(md(parseMarkdown(text))).toBe(text)
   })
 
-  it('reads one line as one paragraph and a blank line as an empty one', () => {
+  it('reads lines as paragraphs', () => {
     expect(parseMarkdown('a\nb\n\nc').eq(doc.create(null, [p.create(null, t('a')), p.create(null, t('b')), p.create(), p.create(null, t('c'))]))).toBe(true)
   })
 })
@@ -53,7 +53,7 @@ describe('formatting written as Markdown', () => {
     expect(written(t('npm *test*', code.create()))).toBe('`npm *test*`')
   })
 
-  it('writes links, and an address that links to itself as the address alone', () => {
+  it('writes links, a self-linking address as itself', () => {
     const to = (href: string) => link.create({ href })
     expect(written(t('the '), t('site', to('https://example.com')))).toBe('the [site](https://example.com)')
     expect(written(t('https://example.com', to('https://example.com')), t(' now'))).toBe('https://example.com now')
@@ -61,7 +61,7 @@ describe('formatting written as Markdown', () => {
     expect(written(t('a [1]', to('https://example.com/a b)')))).toBe('[a \\[1\\]](https://example.com/a%20b%29)')
   })
 
-  it('escapes nothing in a web address typed in plain text, which goes out as a link whole', () => {
+  it('escapes nothing in a web address typed in plain text', () => {
     expect(written(t('see https://example.com/a*b*c/_d_/e~~f~~ now, 5*3'))).toBe('see https://example.com/a*b*c/_d_/e~~f~~ now, 5\\*3')
     // Its words in a link are no address of their own: there they would format.
     expect(written(t('https://example.com/a*b*c', link.create({ href: 'https://other.example' })))).toBe('[https://example.com/a\\*b\\*c](https://other.example)')
@@ -75,11 +75,11 @@ describe('formatting written as Markdown', () => {
     expect(written(t('__init__ and a__b'))).toBe('\\_\\_init\\_\\_ and a\\_\\_b')
   })
 
-  it('writes plain text as Markdown that shows it as written, its addresses as they are', () => {
+  it('writes plain text as Markdown that shows it as written', () => {
     expect(plainAsMarkdown('2. Mai passt\n\n*wichtig*, see https://example.com/_a_.')).toBe('2\\. Mai passt\n\n\\*wichtig\\*, see https://example.com/_a_.')
   })
 
-  it('keeps an indented line from being a list, quote or heading, as one that is not indented', () => {
+  it('keeps an indented line from being a list, quote or heading', () => {
     expect(plainAsMarkdown('  - item\n  # comment\n 1) one\n  > said')).toBe('  \\- item\n  \\# comment\n 1\\) one\n  \\> said')
     for (const line of ['  - item', '  # comment', '  1) one']) expect(parseMarkdown(plainAsMarkdown(line)).firstChild!.type).toBe(p)
   })
@@ -90,7 +90,7 @@ describe('formatting written as Markdown', () => {
     expect(md(doc.create(null, p.create(null, t(address, link.create({ href: address })))))).toBe(address)
   })
 
-  it('fences code that holds backticks with more of them than it holds in a row', () => {
+  it('fences code that holds backticks with more of them', () => {
     for (const text of ['a``b', 'a`b``c', '`*é``-']) {
       const d = doc.create(null, p.create(null, t(text, code.create())))
       expect(parseMarkdown(md(d)).eq(d)).toBe(true)

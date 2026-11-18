@@ -36,7 +36,7 @@ afterEach(() => vi.unstubAllGlobals())
 const settle = () => act(async () => {})
 
 describe('Share availability', () => {
-  it('shows two weeks, offers the days with free times, and puts in a link for the days left', async () => {
+  it('shows two weeks and offers the days with free times', async () => {
     const onInsert = vi.fn()
     render(<Availability to={['anna@example.com']} accountId="work" onInsert={onInsert} onClose={() => {}} />)
     await settle()
@@ -54,7 +54,7 @@ describe('Share availability', () => {
     expect(text.split('\n')).toEqual(['Pick a time that suits you: https://book.example.com/book/o-7hq2mw', '', expect.stringMatching(/^- Thu.*22.*10:00.*–10:30/), expect.stringMatching(/^- Mon.*26.*9:00.*–9:30/), expect.stringMatching(/^- Tue.*27/)])
   })
 
-  it('from the calendar, makes a link for anyone to copy, or offers one’s own link instead', async () => {
+  it('from the calendar, makes a link for anyone to copy, and offers one’s own', async () => {
     const onInsert = vi.fn()
     const onCopyOwn = vi.fn()
     render(<Availability copying to={[]} accountId="work" ownLink="https://book.example.com/book/fynn-abc234" onInsert={onInsert} onCopyOwn={onCopyOwn} onClose={() => {}} />)
@@ -69,7 +69,7 @@ describe('Share availability', () => {
     expect(onInsert.mock.calls[0][0]).toBe('https://book.example.com/book/o-7hq2mw')
   })
 
-  it('asks the server again for another length or calendar, Settings → Booking’s to begin with for an account without one', async () => {
+  it('asks the server again for another length or calendar, beginning with the default calendar', async () => {
     render(<Availability to={[]} accountId="other" onInsert={() => {}} onClose={() => {}} />)
     await settle()
     await settle()

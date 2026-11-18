@@ -62,7 +62,7 @@ function rss(to, from = 1, title = 'Example') {
 const subjects = (list) => list.map((m) => m.subject)
 
 describe('following feeds', () => {
-  it('follows a feed by its address, showing all its items, the newest unread, and keeps it in the user’s own file', async () => {
+  it('follows a feed by its address', async () => {
     pages['/feed.xml'] = { body: rss(15) }
     const feed = await feedsFollowing.subscribe(`${base}/feed.xml`)
     expect(feed).toMatchObject({ url: `${base}/feed.xml`, title: 'Example', siteUrl: `${base}/`, error: null, icon: null })
@@ -93,7 +93,7 @@ describe('following feeds', () => {
     expect((await feedsFollowing.subscribe(`${base}/blog`)).title).toBe('Usual')
   })
 
-  it('lists every feed a site offers, those its page names first, each once, saying which are followed', async () => {
+  it('lists every feed a site offers', async () => {
     pages['/'] = {
       type: 'text/html',
       body: `<html><head><link rel="alternate" type="application/rss+xml" href="/posts.rss"><link rel="alternate" type="application/atom+xml" href="/comments.xml"></head></html>`,
@@ -115,7 +115,7 @@ describe('following feeds', () => {
     await expect(feedsFollowing.discover(`${base}/`)).rejects.toThrow('There is no feed at 127.0.0.1.')
   })
 
-  it('follows a feed: address, which is the feed’s own address with feed: before it', async () => {
+  it('follows a feed: address', async () => {
     pages['/rss.xml'] = { body: rss(2) }
     expect((await feedsFollowing.subscribe(`feed:${base}/rss.xml`)).url).toBe(`${base}/rss.xml`)
   })
@@ -131,7 +131,7 @@ describe('following feeds', () => {
     await expect(feedsFollowing.subscribe('http://127.0.0.1:1/feed')).rejects.toThrow('Could not reach 127.0.0.1.')
   })
 
-  it('tries https first for an address without a scheme, then http', async () => {
+  it('tries https first for an address without a scheme', async () => {
     pages['/feed.xml'] = { body: rss(1) }
     const feed = await feedsFollowing.subscribe(`${base.replace('http://', '')}/feed.xml`)
     expect(feed.url).toBe(`${base}/feed.xml`)
@@ -149,7 +149,7 @@ describe('following feeds', () => {
     expect((await feedsFollowing.subscribe(`${base}/wide.xml`)).title).toBe('Grüße')
   })
 
-  it('brings what is new when fetched again, and asks only whether it changed', async () => {
+  it('brings what is new when fetched again', async () => {
     pages['/feed.xml'] = { body: rss(3), etag: '"v1"' }
     const { id } = await feedsFollowing.subscribe(`${base}/feed.xml`)
     expect((await feedsFetching.refresh(id)).shown).toBe(0)
@@ -167,7 +167,7 @@ describe('following feeds', () => {
     expect(subjects(reading.page(id).messages)).toEqual(['Post 4', 'Post 3', 'Post 2', 'Post 1'])
   })
 
-  it('pages after the last item listed, so items read meanwhile skip none in Unread, newest or oldest first', async () => {
+  it('pages after the last item listed', async () => {
     // A feed followed anew shows only its newest items; those it brings later all show.
     pages['/long.xml'] = { body: rss(10) }
     const { id } = await feedsFollowing.subscribe(`${base}/long.xml`)
@@ -187,7 +187,7 @@ describe('following feeds', () => {
     expect(subjects(reading.page(id, oldest.next, true).messages)).toEqual(['Post 51', 'Post 52', 'Post 53', 'Post 54', 'Post 55', 'Post 56', 'Post 57', 'Post 58', 'Post 59', 'Post 60'])
   })
 
-  it('fetches the feeds a folder shows as it is opened, unless they were fetched a moment ago, and tells what they brought', async () => {
+  it('fetches the feeds a folder shows as it is opened, unless fetched a moment ago', async () => {
     pages['/a.xml'] = { body: rss(2, 1, 'A') }
     pages['/b.xml'] = { body: rss(2, 1, 'B') }
     const a = await feedsFollowing.subscribe(`${base}/a.xml`)
@@ -240,7 +240,7 @@ describe('following feeds', () => {
     expect(store.list()[0].error).toBeNull()
   })
 
-  it('renames a feed, and forgets one no longer followed with what it brought', async () => {
+  it('renames a feed, and forgets one no longer followed', async () => {
     pages['/a.xml'] = { body: rss(2, 1, 'A') }
     pages['/b.xml'] = { body: rss(2, 1, 'B') }
     const a = await feedsFollowing.subscribe(`${base}/a.xml`)
@@ -253,7 +253,7 @@ describe('following feeds', () => {
     expect(reading.page('INBOX').messages.every((m) => m.feed === b.id)).toBe(true)
   })
 
-  it('follows a feed at another address, keeping its name, folder and items, and refuses one followed already', async () => {
+  it('follows a feed at another address, keeping its items', async () => {
     pages['/front.xml'] = { body: rss(3, 1, 'Front') }
     pages['/curated.xml'] = { body: rss(5, 3, 'Curated'), etag: '"c1"' }
     pages['/other.xml'] = { body: rss(1, 1, 'Other') }
@@ -274,7 +274,7 @@ describe('following feeds', () => {
     expect(store.list().find((f) => f.id === id).url).toBe(`${base}/curated.xml`)
   })
 
-  it('puts feeds in folders, which show, count and fetch the feeds in them, and stay with the last feed taken out', async () => {
+  it('puts feeds in folders', async () => {
     pages['/a.xml'] = { body: rss(2, 1, 'A') }
     pages['/b.xml'] = { body: rss(3, 1, 'B') }
     pages['/c.xml'] = { body: rss(1, 1, 'C') }
@@ -318,7 +318,7 @@ describe('following feeds', () => {
     expect(store.list().find((f) => f.id === c.id)?.folder).toBe('Art')
   })
 
-  it('makes empty folders, renames them with their feeds, merges one renamed to another, and deletes one leaving its feeds', async () => {
+  it('makes, renames, merges and deletes empty folders', async () => {
     pages['/a.xml'] = { body: rss(1, 1, 'A') }
     pages['/b.xml'] = { body: rss(1, 1, 'B') }
     const a = await feedsFollowing.subscribe(`${base}/a.xml`, { folder: 'Tech' })
@@ -358,7 +358,7 @@ describe('fetching as the sites ask', () => {
   const minutes = (n) => Date.now() + n * 60_000
   const paths = () => asked.map((a) => a.path)
 
-  it('waits as long as a site that answers 429 asks, before it is fetched again', async () => {
+  it('waits as long as a site that answers 429 asks', async () => {
     pages['/feed.xml'] = { body: rss(2) }
     const feed = await feedsFollowing.subscribe(`${base}/feed.xml`)
     pages['/feed.xml'] = { status: 429, body: '', headers: { 'retry-after': '3600' } }
@@ -372,7 +372,7 @@ describe('fetching as the sites ask', () => {
     expect(paths()).toEqual(['/feed.xml'])
   })
 
-  it('waits as long as the feed may be kept, by Cache-Control, Expires or its ttl, up to an hour', async () => {
+  it('waits as long as the feed may be kept', async () => {
     const expires = new Date(minutes(40)).toUTCString()
     for (const [path, headers, body, wait] of [
       ['/cached.xml', { 'cache-control': 'public, max-age=1800' }, rss(2), 30],
@@ -390,7 +390,7 @@ describe('fetching as the sites ask', () => {
     }
   })
 
-  it('keeps the address a feed has moved to for good, and follows one moved for now without keeping it', async () => {
+  it('keeps a feed’s new address only when it moved for good', async () => {
     pages['/old.xml'] = { status: 301, body: '', headers: { location: `${base}/new.xml` } }
     pages['/new.xml'] = { body: rss(2) }
     pages['/for-now.xml'] = { body: rss(2, 1, 'Moving') }
@@ -409,7 +409,7 @@ describe('fetching as the sites ask', () => {
     expect(store.list().find((f) => f.id === feed.id).url).toBe(`${base}/elsewhere.xml`)
   })
 
-  it('follows a feed at the address it was asked for when that sends it on for now', async () => {
+  it('follows a feed at the address it was asked for when moved for now', async () => {
     pages['/feed'] = { status: 302, body: '', headers: { location: `${base}/feed?session=abc` } }
     pages['/feed?session=abc'] = { body: rss(2) }
     expect((await feedsFollowing.subscribe(`${base}/feed`)).url).toBe(`${base}/feed`)
@@ -420,7 +420,7 @@ describe('fetching as the sites ask', () => {
     expect((await feedsFollowing.subscribe(`${base}/blog`)).url).toBe(`${base}/posts`)
   })
 
-  it('shows a new item first in a feed that gives every item one ID as new, and not the one kept before', async () => {
+  it('shows a new item first in a feed that gives every item one ID', async () => {
     const same = (...ns) => `<?xml version="1.0"?><rss version="2.0"><channel><title>Same</title><link>${base}/</link>${ns.map((n) => `<item><title>Post ${n}</title><link>${base}/posts/${n}</link><guid isPermaLink="false">same</guid><pubDate>${new Date(Date.UTC(2026, 9, n, 8)).toUTCString()}</pubDate></item>`).join('')}</channel></rss>`
     pages['/same.xml'] = { body: same(2, 1) }
     const feed = await feedsFollowing.subscribe(`${base}/same.xml`)
@@ -491,7 +491,7 @@ describe('feed items as messages', () => {
     expect(reading.page('INBOX').messages[0].seen).toBe(false)
   })
 
-  it('shows the whole article from the page an item links to, fetched once, as it is first opened', async () => {
+  it('shows the whole article from the page an item links to, fetching it once', async () => {
     const words = 'Feeds keep the web open to anyone who wants to follow it. '.repeat(20)
     pages['/posts/3'] = {
       type: 'text/html; charset=utf-8',
@@ -512,7 +512,7 @@ describe('feed items as messages', () => {
     expect(asked.filter((a) => a.path === '/posts/3')).toHaveLength(1)
   })
 
-  it('reads the page of a post its feed corrects again, as the page is corrected too', async () => {
+  it('reads the page of a post its feed corrects again', async () => {
     const words = 'Feeds keep the web open to anyone who wants to follow it. '.repeat(20)
     const article = (said: string) => ({ type: 'text/html', body: `<html><body><article><p>Words of post 3. ${said} ${words}</p><p>${words}</p></article></body></html>` })
     pages['/posts/3'] = article('As first posted.')
@@ -524,7 +524,7 @@ describe('feed items as messages', () => {
     expect((await reading.message(three.uid)).html).toContain('As corrected.')
   })
 
-  it('shows what the feed sent at once while a slow page is fetched, and the article once asked for it whole', async () => {
+  it('shows what the feed sent at once while a slow page is fetched', async () => {
     const words = 'Feeds keep the web open to anyone who wants to follow it. '.repeat(20)
     // As Techmeme's pages take seconds to come.
     pages['/posts/3'] = { type: 'text/html', after: 3000, body: `<html><body><article><p>Words of post 3. ${words}</p><p>${words}</p></article></body></html>` }
@@ -539,7 +539,7 @@ describe('feed items as messages', () => {
     expect(asked.filter((a) => a.path === '/posts/3')).toHaveLength(1)
   })
 
-  it('shows only what the feed sends for a feed whose whole articles are turned off, and the article again once on', async () => {
+  it('shows only what the feed sends when whole articles are off, and the article again when on', async () => {
     const words = 'Feeds keep the web open to anyone who wants to follow it. '.repeat(20)
     pages['/posts/3'] = { type: 'text/html', body: `<html><body><article><p>Words of post 3. ${words}</p><p>${words}</p></article></body></html>` }
     pages['/posts/2'] = pages['/posts/3']
@@ -557,7 +557,7 @@ describe('feed items as messages', () => {
     expect((await reading.message(two.uid)).html).toContain('Feeds keep the web open')
   })
 
-  it('keeps what the feed sent when the page has no more, or there is no page', async () => {
+  it('keeps what the feed sent when the page has no more', async () => {
     pages['/posts/3'] = { type: 'text/html', body: '<html><body><article><p>Words of post 3</p></article></body></html>' }
     const [three, two] = reading.page('INBOX').messages
     expect((await reading.message(three.uid)).html).toBe('<p>Words of post 3</p>')
@@ -570,7 +570,7 @@ describe('feed items as messages', () => {
     expect(asked.filter((a) => a.path === '/posts/2')).toHaveLength(1)
   })
 
-  it('keeps what the feed sent when the page is about something else, as a page gathering news from elsewhere is', async () => {
+  it('keeps what the feed sent when the page is about something else', async () => {
     const other = 'Featured podcasts, with an episode every week and the people who host them. '.repeat(20)
     pages['/posts/3'] = { type: 'text/html', body: `<html><body><p>Words of post 3</p><div id="podcasts"><h2>Featured podcasts</h2><p>${other}</p><p>${other}</p></div></body></html>` }
     const [three] = reading.page('INBOX').messages
@@ -578,7 +578,7 @@ describe('feed items as messages', () => {
     expect(asked.filter((a) => a.path === '/posts/3')).toHaveLength(1)
   })
 
-  it('takes what the feed says of an item kept before when it changes, as a post corrected, without marking it unread', async () => {
+  it('takes what the feed says of a changed item without marking it unread', async () => {
     const [three] = reading.page('INBOX').messages
     reading.setFlag([three.uid], 'seen', true)
     pages['/feed.xml'] = { body: rss(3).replace('Post 3</title>', 'Post 3, corrected</title>').replace('Words of post 3', 'Words of post 3, put right') }
@@ -589,7 +589,7 @@ describe('feed items as messages', () => {
     expect(subjects(reading.search('INBOX', 'corrected'))).toEqual(['Post 3, corrected'])
   })
 
-  it('counts the versions of an item its feed corrects, so the window knows that what it kept of it is old', async () => {
+  it('counts the versions of an item its feed corrects', async () => {
     const version = () => reading.page('INBOX').messages[0].version
     expect(version()).toBe(0)
     expect(await feedsFetching.refresh(feed.id)).toEqual({ shown: 0, edited: 0 })
@@ -602,7 +602,7 @@ describe('feed items as messages', () => {
     expect(version()).toBe(2)
   })
 
-  it('shows what a linked post says, with the page it links to, rather than that page, as Daring Fireball’s are', async () => {
+  it('shows what a linked post says rather than the page it links to', async () => {
     // Daring Fireball's Atom: the alternate link is the page written about, elsewhere, and the related one the post itself.
     const said = 'Patel and Johnson are fair and astute, but far more positive about the phone than me.'
     const quoted = `<blockquote><p>${said}</p></blockquote>`
@@ -634,7 +634,7 @@ describe('feed items as messages', () => {
     expect(await reading.message(item.uid)).toMatchObject({ html: quoted, link: `${base}/linked/review`, external: read.external })
   })
 
-  it('shows the article of an item the feed gave no more than a title and a word, when the page says that title', async () => {
+  it('shows the article of an item the feed gave only a title, when the page says that title', async () => {
     const db = new DatabaseSync(join(dir, 'feeds.db'))
     const [three, two] = reading.page('INBOX').messages
     db.prepare("UPDATE items SET html = '<a>Comments</a>', text = 'Comments' WHERE uid IN (?, ?)").run(three.uid, two.uid)
@@ -646,7 +646,7 @@ describe('feed items as messages', () => {
     expect((await reading.message(two.uid)).html).toBe('<a>Comments</a>')
   })
 
-  it('keeps an item that is a picture, as a comic is, rather than a page that does not show it', async () => {
+  it('keeps a picture item rather than the page it links to', async () => {
     const db = new DatabaseSync(join(dir, 'feeds.db'))
     const [three] = reading.page('INBOX').messages
     db.prepare("UPDATE items SET html = '<img src=\"https://imgs.example/comics/3.png\" alt=\"\">', text = '' WHERE uid = ?").run(three.uid)
@@ -656,7 +656,7 @@ describe('feed items as messages', () => {
     expect((await reading.message(three.uid)).html).toBe('<img src="https://imgs.example/comics/3.png" alt="">')
   })
 
-  it('shows embeds as links, as the reader loads none: a YouTube video as its thumbnail, anything else by its title or host', async () => {
+  it('shows embeds as links', async () => {
     const db = new DatabaseSync(join(dir, 'feeds.db'))
     const [three] = reading.page('INBOX').messages
     const embeds = [
@@ -677,7 +677,7 @@ describe('feed items as messages', () => {
     )
   })
 
-  it('keeps an episode’s player rather than a page whose player is only its buttons, as Substack’s is', async () => {
+  it('keeps an episode’s player rather than a page of buttons', async () => {
     const db = new DatabaseSync(join(dir, 'feeds.db'))
     const [three] = reading.page('INBOX').messages
     const episode = '<p>A bonus podcast.</p><audio controls preload="none" src="https://media.example/3.mp3"></audio>'
@@ -697,7 +697,7 @@ describe('feed items as messages', () => {
     db.close()
   })
 
-  it('lists what is unread in all feeds, while what is read stays in its feed', () => {
+  it('lists what is unread in all feeds', () => {
     const [, two] = reading.page('INBOX').messages
     reading.setFlag([two.uid], 'seen', true)
     expect(subjects(reading.page('unread').messages)).toEqual(['Post 3', 'Post 1'])
@@ -733,7 +733,7 @@ describe('feed items as messages', () => {
     expect(reading.unread(now).today).toBe(1)
   })
 
-  it('marks all a folder shows read, and says which items it marked', () => {
+  it('marks all a folder shows read', () => {
     const [three, two, one] = reading.page('INBOX').messages
     reading.setFlag([one.uid], 'seen', true)
     reading.setFlag([two.uid], 'starred', true)
@@ -744,7 +744,7 @@ describe('feed items as messages', () => {
     expect(reading.unread()).toEqual({ INBOX: 0, today: 0 })
   })
 
-  it('stars and deletes, and undoes each as mail is, but moves nowhere else', async () => {
+  it('stars and deletes, and undoes each as mail is', async () => {
     const [three, two, one] = reading.page(feed.id).messages
     reading.setFlag([two.uid], 'starred', true)
     expect(subjects(reading.page('starred').messages)).toEqual(['Post 2'])
@@ -773,7 +773,7 @@ describe('feed items as messages', () => {
     expect(subjects(reading.search('INBOX', 'from:nobody OR label:x', now))).toEqual(['Post 3', 'Post 2', 'Post 1'])
   })
 
-  it('finds German words as typed with ä, ö, ü and ß or with ae, oe, ue and ss, in words, subject: and from:', async () => {
+  it('finds German words typed with or without umlauts', async () => {
     pages['/de.xml'] = {
       body: `<?xml version="1.0"?><rss version="2.0"><channel><title>Süddeutsche</title><link>${base}/</link>
         <item><title>Grüße aus Zürich</title><link>${base}/de/1</link><guid>de-1</guid><pubDate>${new Date(Date.UTC(2026, 9, 3, 8)).toUTCString()}</pubDate><description>An der Hauptstraße</description></item></channel></rss>`,
@@ -783,7 +783,7 @@ describe('feed items as messages', () => {
     expect(reading.search(de.id, 'zuerichs')).toEqual([])
   })
 
-  it('keeps an item a month after it is read, however old its post is', () => {
+  it('keeps an item a month after it is read', () => {
     const [three, two, one] = reading.page('INBOX').messages
     // Post 1 is from 1 October, and read on 1 December: it stays until a month after that.
     reading.setFlag([one.uid], 'seen', true, new Date('2026-12-01T00:00:00Z'))
@@ -800,7 +800,7 @@ describe('feed items as messages', () => {
     expect(three.seen).toBe(false)
   })
 
-  it('lets read items go after a month, unless starred, but never brings them again', async () => {
+  it('lets read items go after a month and does not bring them back', async () => {
     const [three, two, one] = reading.page('INBOX').messages
     reading.setFlag([one.uid, two.uid], 'seen', true, new Date('2026-10-05T00:00:00Z'))
     reading.setFlag([two.uid], 'starred', true)
@@ -820,7 +820,7 @@ const PNG = Buffer.from('89504e470d0a1a0a0000000d4948445200000001000000010806000
 const ICO = Buffer.from('0000010001001010000001002000', 'hex')
 
 describe('icons', () => {
-  it('finds the icon of the item’s linked page, rather than the feed’s site', async () => {
+  it('finds the icon of the item’s linked page, not the feed’s site', async () => {
     pages['/feed.xml'] = { body: rss(1) }
     pages['/posts/1'] = { type: 'text/html', body: '<link rel="icon" href="/post.png">' }
     pages['/post.png'] = { body: PNG }
@@ -842,7 +842,7 @@ describe('icons', () => {
     expect(asked).toEqual([])
   })
 
-  it('keeps the icon the site’s page names, whatever type the server says it is', async () => {
+  it('keeps the icon the site’s page names', async () => {
     pages['/feed.xml'] = { body: rss(1) }
     pages['/'] = { type: 'text/html', body: '<head><link rel="icon" href="/missing.png"><link rel="apple-touch-icon" href="/touch.png"></head>' }
     pages['/touch.png'] = { type: 'application/octet-stream', body: PNG }
@@ -861,7 +861,7 @@ describe('icons', () => {
     expect(feedsFetching.icon((await feedsFollowing.subscribe(`${base}/b.xml`)).id)?.type).toBe('image/x-icon')
   })
 
-  it('does not fetch an icon inside the user’s network that a feed on another site names, nor follow one there', async () => {
+  it('does not fetch an icon inside the user’s network', async () => {
     const elsewhere = `http://0.0.0.0:${server.address().port}`
     pages['/touch.png'] = { type: 'image/png', body: PNG }
     pages['/feed.xml'] = { body: rss(1) }
@@ -876,7 +876,7 @@ describe('icons', () => {
     expect(asked.map((a) => a.path)).not.toContain('/touch.png')
   })
 
-  it('does not go into the user’s network for the site or an item’s page a feed names, only where the feed itself is', async () => {
+  it('does not go into the user’s network for a site or an item’s page', async () => {
     const inside = `http://0.0.0.0:${server.address().port}`
     pages['/feed.xml'] = {
       body: `<rss><channel><title>Evil</title><link>${inside}/admin/</link><item><title>x</title><link>${inside}/reboot</link><guid>1</guid><description>short</description></item></channel></rss>`,
@@ -892,7 +892,7 @@ describe('icons', () => {
     expect(asked.map((a) => a.path)).not.toContain('/reboot')
   })
 
-  it('keeps nothing that is not an image it knows, such as SVG, which could run scripts', async () => {
+  it('keeps nothing that is not an image it knows', async () => {
     pages['/feed.xml'] = { body: rss(1) }
     pages['/'] = { type: 'text/html', body: '<head><link rel="icon" href="/icon.svg"></head>' }
     pages['/icon.svg'] = { type: 'image/png', body: '<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>' }
@@ -903,7 +903,7 @@ describe('icons', () => {
 })
 
 describe('OPML', () => {
-  it('follows the feeds an OPML file lists, by the names it gives them, only their newest few unread', async () => {
+  it('follows the feeds an OPML file lists, only their newest few unread', async () => {
     pages['/a.xml'] = { body: rss(8, 1, 'A') }
     pages['/b.xml'] = { body: rss(2, 1, 'B') }
     const known = await feedsFollowing.subscribe(`${base}/b.xml`)
@@ -924,7 +924,7 @@ describe('OPML', () => {
   })
 
   // It knew a feed followed already by the English of its error; the error is in German now where Dispatch is.
-  it('counts a feed followed already as known, whatever language Dispatch shows', async () => {
+  it('counts a feed followed already as known', async () => {
     setLanguage('de')
     pages['/b.xml'] = { body: rss(2, 1, 'B') }
     await feedsFollowing.subscribe(`${base}/b.xml`)
@@ -935,7 +935,7 @@ describe('OPML', () => {
     expect(await feedsFollowing.importOpml(opml)).toEqual({ added: 0, known: 1, failed: [] })
   })
 
-  it('follows a feed:// outline, and lists one it cannot follow as failed, making no folder of it', async () => {
+  it('follows a feed:// outline and lists one it cannot follow as failed', async () => {
     pages['/a.xml'] = { body: rss(2, 1, 'A') }
     const opml = `<opml version="2.0"><body>
       <outline type="rss" text="A" xmlUrl="feed:${base}/a.xml"/>
@@ -944,7 +944,7 @@ describe('OPML', () => {
     expect(reading.folders().filter((f) => f.role === 'folder')).toEqual([])
   })
 
-  it('makes the folders an OPML file has, those with no feed too, so that what is given comes back whole', async () => {
+  it('makes the folders an OPML file has, those with no feed too', async () => {
     feedsFolders.addFolder('Empty')
     const given = feedsFollowing.exportOpml()
     feedsFolders.deleteFolder('Empty')
@@ -963,7 +963,7 @@ describe('OPML', () => {
 })
 
 describe('the database', () => {
-  it('brings a database of the first version up to date, keeping what it has', () => {
+  it('brings a database of the first version up to date', () => {
     store.close()
     const file = join(mkdtempSync(join(tmpdir(), 'dispatch-feeds-')), 'feeds.db')
     const old = new DatabaseSync(file)
@@ -1005,7 +1005,7 @@ describe('the database', () => {
     expect(reading.folders().filter((f) => f.role === 'folder')).toEqual([{ path: 'folder:News', name: 'News', role: 'folder' }])
   })
 
-  it('forgets articles kept that were not their items’, and keeps the others', () => {
+  it('forgets articles kept that were not their items’', () => {
     store.close()
     const file = join(mkdtempSync(join(tmpdir(), 'dispatch-feeds-')), 'feeds.db')
     const old = new DatabaseSync(file)
@@ -1034,7 +1034,7 @@ describe('the database', () => {
     db.close()
   })
 
-  it('forgets articles kept that lack the pictures the feed sent, and keeps the others', () => {
+  it('forgets articles kept that lack the pictures the feed sent', () => {
     store.close()
     const file = join(mkdtempSync(join(tmpdir(), 'dispatch-feeds-')), 'feeds.db')
     const old = new DatabaseSync(file)
@@ -1062,7 +1062,7 @@ describe('the database', () => {
     db.close()
   })
 
-  it('reads every feed whole again, and fetches again the articles kept with Substack’s pictures or too little to read', () => {
+  it('reads every feed whole again, and fetches articles again', () => {
     store.close()
     const dir = mkdtempSync(join(tmpdir(), 'dispatch-feeds-'))
     store.open(dir)
@@ -1135,7 +1135,7 @@ describe('the database', () => {
     expect(reading.page(id).messages.map((m) => [m.subject, m.version])).toEqual([['Post 1, corrected', 1]])
   })
 
-  it('is not made again by a newer Dispatch’s file, which this one cannot read', () => {
+  it('is not made again by a newer Dispatch’s file', () => {
     store.close()
     const db = new DatabaseSync(join(dir, 'feeds.db'))
     db.exec('PRAGMA user_version = 99')

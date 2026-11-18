@@ -153,7 +153,7 @@ describe('what waits, kept with the copy', () => {
 describe('while the server answers', () => {
   beforeEach(() => vi.mocked(connections.reconnect).mockResolvedValue())
 
-  it('answers with the copy changed and every window told, and has the server do it behind, saying nothing', async () => {
+  it('answers at once and has the server do it behind', async () => {
     let finish
     vi.mocked(changes.setFlag).mockReturnValue(new Promise((resolve) => (finish = resolve)))
     vi.mocked(changes.move).mockResolvedValue(moved(2, 20))
@@ -175,7 +175,7 @@ describe('while the server answers', () => {
     expect(notices()).toEqual([])
   })
 
-  it('has a move into Junk, and its undoing, reported once the server did each', async () => {
+  it('reports a move into Junk and its undoing once the server did each', async () => {
     standIn(folders, { folderFor: async (a, role) => ({ spam: 'Junk', trash: 'Trash' })[role] })
     vi.mocked(changes.move).mockResolvedValue({ accountId: account.id, from: 'Junk', to: 'INBOX', messages: [{ was: 2, uid: 20, messageId: '<m2@example.com>' }] })
     vi.mocked(changes.restore).mockResolvedValue([{ was: 2, uid: 30 }])
@@ -187,7 +187,7 @@ describe('while the server answers', () => {
     expect(junkReport.reportMoved).toHaveBeenLastCalledWith(account, 'Junk', 'INBOX', ['<m2@example.com>'])
   })
 
-  it('undoes a move the server is doing once it is done, by the UIDs it gave', async () => {
+  it('undoes a move the server is doing once it is done', async () => {
     let finish
     vi.mocked(changes.move).mockReturnValue(new Promise((resolve) => (finish = resolve)))
     vi.mocked(changes.restore).mockResolvedValue([{ was: 2, uid: 30 }])
@@ -201,7 +201,7 @@ describe('while the server answers', () => {
     expect(inFolder('INBOX').map((m) => m.uid).sort()).toEqual([1, 30])
   })
 
-  it('is done with a move the server did, though finding where the message went after fails', async () => {
+  it('is done with a move even when finding where the message went fails', async () => {
     // A host without UIDPLUS says no new UIDs; the connection drops as the message is looked for.
     vi.mocked(changes.move).mockResolvedValue(moved(2, undefined))
     vi.mocked(changes.uidFor).mockRejectedValueOnce(offline())
@@ -215,7 +215,7 @@ describe('while the server answers', () => {
     expect(changes.move).toHaveBeenCalledTimes(1)
   })
 
-  it('marks a message answered in every folder the copy has it in, and is not stopped by one the server refuses', async () => {
+  it('marks a message answered in every folder it is in, though one refuses', async () => {
     cache.put(account.id, 'Archive', [record(7, 'Lunch on Friday', { messageId: '<m1@example.com>' })])
     vi.mocked(changes.setFlag).mockRejectedValueOnce(new Error('NO [READ-ONLY]'))
     await outbox.markOriginal(account, '<m1@example.com>')
@@ -232,7 +232,7 @@ describe('while the server answers', () => {
     expect(changes.setFlag).toHaveBeenLastCalledWith(account, 'INBOX', [2], '$Forwarded', true)
   })
 
-  it('puts back what the server refuses, syncs the folder again and says so, once', async () => {
+  it('puts back what the server refuses and says so once', async () => {
     vi.mocked(changes.setFlag).mockRejectedValueOnce(new Error('NO [READ-ONLY]'))
     await outbox.flag(account, 'INBOX', [1], '\\Seen', true)
     expect(inFolder('INBOX').find((m) => m.uid === 1).seen).toBe(true)
@@ -244,7 +244,7 @@ describe('while the server answers', () => {
     expect(notices()).toEqual(['me@example.com would not do this: Mark “Lunch on Friday” read (NO [READ-ONLY]).'])
   })
 
-  it('clears Trash in the copy at once, and at the server after what waits before it', async () => {
+  it('clears Trash in the copy at once and at the server in order', async () => {
     cache.put(account.id, 'Trash', [record(8, 'Old'), record(9, 'Older')])
     let answer
     vi.mocked(changes.setFlag).mockReturnValue(new Promise((resolve) => (answer = resolve)))
@@ -258,7 +258,7 @@ describe('while the server answers', () => {
     expect(vi.mocked(changes.setFlag).mock.invocationCallOrder[0]).toBeLessThan(vi.mocked(changes.emptyFolder).mock.invocationCallOrder[0])
   })
 
-  it('reads a draft the copy kept not as it came at the server just before it goes, for Undo', async () => {
+  it('reads a draft from the copy, not the server, for Undo', async () => {
     cache.put(account.id, 'Drafts', [record(4, 'Unfinished', { draft: true })])
     const heard = vi.fn()
     const stop = outbox.onDiscarded(heard)
@@ -271,7 +271,7 @@ describe('while the server answers', () => {
     stop()
   })
 
-  it('shows a Gmail label’s color while it waits, and drops it when Gmail refuses it', async () => {
+  it('shows a Gmail label’s color while it waits', async () => {
     vi.mocked(mailbox.setFolderColor).mockRejectedValueOnce(new Error('Label not found'))
     outbox.color(account, 'Work', '#fb4c2f')
     expect(outbox.colors(account.id)).toEqual({ Work: '#fb4c2f' })
@@ -281,7 +281,7 @@ describe('while the server answers', () => {
     expect(notices()).toEqual(['me@example.com would not do this: Color the label “Work” (Label not found).'])
   })
 
-  it('says the account can’t be reached once it finds it so, and does it once it is back', async () => {
+  it('says the account can’t be reached once it finds it so', async () => {
     vi.mocked(connections.reconnect).mockRejectedValueOnce(offline())
     await outbox.flag(account, 'INBOX', [1], '\\Seen', true)
     await done().catch(() => {})
@@ -294,7 +294,7 @@ describe('while the server answers', () => {
 })
 
 describe('while it cannot be reached', () => {
-  it('keeps what is done, shows it done in the copy, and says once that the account is offline', async () => {
+  it('says once that the account is offline', async () => {
     await goOffline()
     await outbox.flag(account, 'INBOX', [2], '\\Flagged', true)
     expect(inFolder('INBOX').find((m) => m.uid === 1).seen).toBe(true)
@@ -310,7 +310,7 @@ describe('while it cannot be reached', () => {
     expect(notices()).toEqual(['me@example.com can’t be reached. Dispatch does what you do once it can.'])
   })
 
-  it('moves messages in the copy under stand-in UIDs, and says how to undo it', async () => {
+  it('moves messages in the copy under stand-in UIDs', async () => {
     await goOffline()
     const undo = await outbox.move(account, 'INBOX', [{ uid: 1, messageId: '<m1@example.com>' }], { role: 'archive' })
     const [archived] = inFolder('Archive')
@@ -321,7 +321,7 @@ describe('while it cannot be reached', () => {
     expect(outbox.list().waiting.map((w) => w.what)).toEqual(['Mark “Lunch on Friday” read', 'Archive “Lunch on Friday”'])
   })
 
-  it('undoes a move that waits by calling it off, without the server', async () => {
+  it('undoes a waiting move by calling it off, without the server', async () => {
     await goOffline()
     const undo = await outbox.move(account, 'INBOX', [{ uid: 1, messageId: '<m1@example.com>' }], { role: 'archive' })
     expect(await outbox.restore(account, undo)).toEqual([{ was: 1, uid: 1 }])
@@ -331,7 +331,7 @@ describe('while it cannot be reached', () => {
     expect(changes.restore).not.toHaveBeenCalled()
   })
 
-  it('marks Gmail mail done from a label by taking the inbox’s copy out, leaving the label’s', async () => {
+  it('marks Gmail mail done from a label without taking the label’s copy out', async () => {
     const gmail = saveAccount({ kind: 'google', name: 'Me', email: 'me@gmail.com' })
     cache.put(gmail.id, 'INBOX', [record(1, 'Lunch on Friday')])
     cache.put(gmail.id, 'Work', [record(9, 'Lunch on Friday', { messageId: '<m1@example.com>' })])
@@ -348,7 +348,7 @@ describe('while it cannot be reached', () => {
     removeAccount(gmail.id)
   })
 
-  it('uses the UID a folder’s copy has for the message already, as Gmail’s All Mail has the inbox', async () => {
+  it('uses the UID a folder’s copy already has for the message', async () => {
     cache.put(account.id, 'All Mail', [record(500, 'Lunch on Friday', { messageId: '<m1@example.com>' })])
     standIn(folders, { folderFor: async (a, role) => (role === 'all' ? 'All Mail' : null) })
     await goOffline()
@@ -369,7 +369,7 @@ describe('while it cannot be reached', () => {
     expect(outbox.list().waiting.at(-1).what).toBe('Delete “Old news” for good')
   })
 
-  it('keeps undoing a move the server did, with the message back in the copy at once', async () => {
+  it('keeps undoing a move the server did', async () => {
     cache.put(account.id, 'Archive', [record(70, 'Done already')])
     await goOffline()
     const back = await outbox.restore(account, { accountId: account.id, from: 'Archive', to: 'INBOX', messages: [{ was: 3, uid: 70, messageId: '<m70@example.com>' }] })
@@ -380,7 +380,7 @@ describe('while it cannot be reached', () => {
     expect(outbox.list().waiting.at(-1).what).toBe('Move “Done already” back')
   })
 
-  it('wakes a snoozed conversation offline for good: it can’t be called off, or it would stay in Snoozed with nothing to wake it', async () => {
+  it('does not call off waking a snoozed conversation offline', async () => {
     cache.put(account.id, 'Snoozed', [record(71, 'Later')])
     await goOffline()
     await outbox.restore(account, { accountId: account.id, from: 'Snoozed', to: 'INBOX', messages: [{ was: 3, uid: 71, messageId: '<m71@example.com>' }] }, { wake: true })
@@ -399,7 +399,7 @@ describe('while it cannot be reached', () => {
     expect(outbox.list().waiting.at(-1).what).toBe('Delete a draft')
   })
 
-  it('fetches Drafts again when deleting a draft is called off, as the server never changed for a sync to notice', async () => {
+  it('fetches Drafts again when deleting a draft is called off', async () => {
     cache.put(account.id, 'Drafts', [record(4, 'Unfinished', { draft: true })])
     await goOffline()
     await outbox.discard(account, { folder: 'Drafts', uid: 4 })
@@ -407,7 +407,7 @@ describe('while it cannot be reached', () => {
     expect(events).toContainEqual({ type: 'refused', accountId: account.id, folders: ['Drafts'] })
   })
 
-  it('fetches a label’s folder again when taking it off is called off, which took the conversation out of it', async () => {
+  it('fetches a label’s folder again when taking it off is called off', async () => {
     cache.put(account.id, 'Work', [record(3, 'Flights', { threadId: 't3', labels: ['Work'] })])
     await goOffline()
     await outbox.label(account, [{ threadId: 't3', ids: [] }], { add: ['Travel'], remove: ['Work'] }, ['Flights'])
@@ -433,7 +433,7 @@ describe('while it cannot be reached', () => {
     expect(outbox.list().waiting).toEqual([])
   })
 
-  it('leaves the copy as the flag that waits after it says, when an earlier one is called off', async () => {
+  it('leaves the copy as the later flag says when an earlier one is called off', async () => {
     await goOffline()
     await outbox.flag(account, 'INBOX', [1], '\\Seen', false)
     await outbox.flag(account, 'INBOX', [1], '\\Seen', true)
@@ -443,7 +443,7 @@ describe('while it cannot be reached', () => {
     expect(inFolder('INBOX').find((m) => m.uid === 1).seen).toBe(false)
   })
 
-  it('takes a snooze with it when its move is called off, so that nothing wakes that was never snoozed', async () => {
+  it('takes a snooze with its move when that is called off', async () => {
     schedule.start(() => {})
     standIn(folders, { folderFor: async (a, role) => ({ archive: 'Archive', snoozed: 'Snoozed' })[role] })
     await goOffline()
@@ -456,7 +456,7 @@ describe('while it cannot be reached', () => {
     expect(schedule.list().snoozed).toEqual([])
   })
 
-  it('takes a mute with it when its move is called off, and keeps none that failed', async () => {
+  it('takes a mute with its move when that is called off', async () => {
     await goOffline()
     const thread = { items: [{ accountId: account.id, folder: 'INBOX', uid: 2, messageId: '<m2@example.com>' }], ids: ['<m2@example.com>'], threadId: null, subject: 'Invoice' }
     const [undo] = await mute.mute([thread])
@@ -474,7 +474,7 @@ describe('while it cannot be reached', () => {
     expect(notices().at(-1)).toMatch(/would not do this: Archive “Invoice” \(NO \[CANNOT\] Not allowed\)/)
   })
 
-  it('mutes a mailing list’s mail in the inbox from the copy, without asking the server, once the copy holds it all', async () => {
+  it('mutes a mailing list’s mail from the copy without asking the server', async () => {
     await goOffline()
     cache.put(account.id, 'INBOX', [record(3, 'Digest 1', { list: 'news.example.com' }), record(4, 'Digest 2', { list: 'news.example.com' })])
     cache.saveFolder(account.id, 'INBOX', { uidvalidity: '1', complete: true })
@@ -487,7 +487,7 @@ describe('while it cannot be reached', () => {
 })
 
 describe('once the server answers again', () => {
-  it('does what waited, in order, with the UIDs the server gives moved messages', async () => {
+  it('does what waited in order with the UIDs the server gives', async () => {
     await goOffline()
     const undo = await outbox.move(account, 'INBOX', [{ uid: 1, messageId: '<m1@example.com>' }], { role: 'archive' })
     // Starred in the Archive while still offline, under its stand-in.
@@ -539,7 +539,7 @@ describe('once the server answers again', () => {
     expect(inFolder('INBOX').map((m) => m.uid)).toContain(90)
   })
 
-  it('drops what the server refuses and tells of it, and does the rest', async () => {
+  it('drops what the server refuses and does the rest', async () => {
     await goOffline()
     await outbox.move(account, 'INBOX', [{ uid: 2, messageId: '<m2@example.com>' }], { role: 'archive' })
     vi.mocked(connections.reconnect).mockResolvedValue()
@@ -550,7 +550,7 @@ describe('once the server answers again', () => {
     expect(notices().at(-1)).toBe('me@example.com is back, but would not do all you did offline: Mark “Lunch on Friday” read (Message is gone).')
   })
 
-  it('keeps what the server only could not do just now, to try again, rather than drop it', async () => {
+  it('keeps what the server could not do just now rather than drop it', async () => {
     await goOffline()
     await outbox.flag(account, 'INBOX', [2], '\\Seen', true)
     vi.mocked(connections.reconnect).mockResolvedValue()
@@ -594,7 +594,7 @@ describe('once the server answers again', () => {
     expect(changes.setFlag).toHaveBeenCalledTimes(1)
   })
 
-  it('drops what waited for an account that is no longer among the accounts', async () => {
+  it('drops what waited for an account that is gone', async () => {
     await goOffline()
     removeAccount(account.id)
     await expect(outbox.flush(account.id)).resolves.toBe(0)
@@ -612,7 +612,7 @@ describe('once the server answers again', () => {
     expect(outbox.list().waiting).toHaveLength(1)
   })
 
-  it('refuses what names messages by UID in a folder whose UIDVALIDITY changed since, and does the rest', async () => {
+  it('refuses what names UIDs in a folder whose UIDVALIDITY changed', async () => {
     cache.saveFolder(account.id, 'INBOX', { uidvalidity: '100' })
     cache.saveFolder(account.id, 'Archive', { uidvalidity: '7' })
     cache.put(account.id, 'Archive', [record(30, 'Receipt')])
@@ -650,13 +650,13 @@ describe('folders while it cannot be reached', () => {
     cache.put(account.id, 'Clients/Acme', [record(3, 'Acme quote')])
   })
 
-  it('names a folder with a dot in its name whole, where the server separates folders by a slash', async () => {
+  it('names a folder with a dot in its name whole', async () => {
     await goOffline()
     await outbox.makeFolder(account, 'Offer v1.2', 'Clients')
     expect(outbox.list().waiting.map((w) => w.what)).toContain('Make the folder “Offer v1.2”')
   })
 
-  it('makes, renames and deletes folders in the list and the copy, and on the server once it answers, in order', async () => {
+  it('makes, renames and deletes folders in the list, the copy and on the server in order', async () => {
     await goOffline()
     expect(await outbox.makeFolder(account, 'Projects')).toBe('Projects')
     expect(await outbox.renameFolder(account, 'Clients', { name: 'Customers' })).toEqual({
@@ -693,7 +693,7 @@ describe('folders while it cannot be reached', () => {
     expect(events).toContainEqual({ type: 'folders', accountId: account.id, moved: [{ from: 'Projects', to: null }] })
   })
 
-  it('refuses what waits on a folder whose making or renaming the server refused, rather than act on another of that name', async () => {
+  it('refuses what waits on a folder whose making or renaming was refused', async () => {
     await goOffline()
     await outbox.renameFolder(account, 'Clients', { name: 'Customers' })
     await outbox.move(account, 'INBOX', [{ uid: 2, messageId: '<m2@example.com>' }], { path: 'Customers' })
@@ -717,7 +717,7 @@ describe('folders while it cannot be reached', () => {
     expect(notices().at(-1)).toContain('Make the folder “Plans” (the server did not make the folder “Projects”)')
   })
 
-  it('calls off a folder made, renamed or deleted, and the list is as it was', async () => {
+  it('calls off a folder change', async () => {
     await goOffline()
     await outbox.makeFolder(account, 'Projects', 'Clients')
     await outbox.renameFolder(account, 'Clients/Acme', { parent: null })
@@ -732,7 +732,7 @@ describe('folders while it cannot be reached', () => {
     expect(inFolder('Clients/Acme').map((m) => m.subject)).toEqual(['Acme quote'])
   })
 
-  it('makes the Snoozed folder, the first time something is snoozed offline', async () => {
+  it('makes the Snoozed folder the first time something is snoozed offline', async () => {
     await goOffline()
     expect(await outbox.snoozeFolder(account)).toBe('Snoozed')
     expect(keptFolders(account).find((f) => f.path === 'Snoozed')).toMatchObject({ role: 'snoozed', parent: null })
@@ -742,7 +742,7 @@ describe('folders while it cannot be reached', () => {
     expect(outbox.list().waiting).toHaveLength(2)
   })
 
-  it('shows a folder at once while the server answers, and makes it behind', async () => {
+  it('shows a folder at once and makes it behind', async () => {
     vi.mocked(connections.reconnect).mockResolvedValue()
     expect(await outbox.makeFolder(account, 'Projects')).toBe('Projects')
     expect(paths()).toContain('Projects')
@@ -755,7 +755,7 @@ describe('folders while it cannot be reached', () => {
     expect(outbox.list().waiting).toEqual([])
   })
 
-  it('takes a folder the server would not make out of the list again, and says so', async () => {
+  it('takes a folder the server would not make out of the list again', async () => {
     vi.mocked(connections.reconnect).mockResolvedValue()
     vi.mocked(folders.makeFolderOnServer).mockRejectedValueOnce(new Error('[LIMIT] Too many labels'))
     await outbox.makeFolder(account, 'Projects')

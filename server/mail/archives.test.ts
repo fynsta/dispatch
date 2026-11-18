@@ -90,7 +90,7 @@ describe('Outlook for Mac’s .olm', () => {
     expect(archiveKind(Buffer.from('From x'))).toBeNull()
   })
 
-  it('reads each message as MIME, in its folder, read and flagged as it was, its UTC time as UTC, its files with it', async () => {
+  it('reads each message as MIME with its folder, flags, time and files', async () => {
     const found = await all(olmMessages(path))
     expect(found.map((m) => [m.folders, m.messageId, m.seen, m.flagged])).toEqual([
       [['Inbox'], '<flat@example.com>', true, false],
@@ -105,7 +105,7 @@ describe('Outlook for Mac’s .olm', () => {
     expect(plans.attachments.map((a) => [a.filename, a.contentType, a.content.toString()])).toEqual([['plan.txt', 'text/plain', 'Step one.']])
   })
 
-  it('puts each account’s folders in one of its own when it holds more than one', async () => {
+  it('puts each account’s folders in one of its own', async () => {
     const two = join(folder, 'Two.olm')
     writeFileSync(
       two,
@@ -122,7 +122,7 @@ describe('Outlook’s .pst', () => {
   // The sample pst-extractor comes with: a mailbox from the Enron e-mail data set.
   const enron = join(dirname(createRequire(import.meta.url).resolve('pst-extractor')), '..', 'example', 'testdata', 'enron.pst')
 
-  it('reads the mail of the archive’s mailbox, not its search folders, keeping the headers it came with', async () => {
+  it('reads the archive’s mailbox, not its search folders', async () => {
     const found = await all(pstMessages(enron))
     const byFolder = Object.groupBy(found, (m) => m.folders.join(' / '))
     expect(Object.fromEntries(Object.entries(byFolder).map(([k, v]) => [k, v.length]))).toEqual({
@@ -144,7 +144,7 @@ describe('Outlook’s .pst', () => {
 })
 
 describe('headers kept', () => {
-  it('puts the headers mail came with in place of those written, but for those saying how the body is made', () => {
+  it('keeps the headers mail came with', () => {
     const composed = Buffer.from('Date: now\r\nMIME-Version: 1.0\r\nContent-Type: text/plain;\r\n charset=utf-8\r\nContent-Transfer-Encoding: 7bit\r\n\r\nHello\r\n')
     const kept = 'Microsoft Mail Internet Headers Version 2.0\r\nFrom: Anna <anna@example.com>\r\nSubject: Hi\r\n there\r\nContent-Type: multipart/mixed; boundary="old"\r\nMIME-Version: 1.0\r\n'
     expect(withHeaders(composed, kept).toString()).toBe(

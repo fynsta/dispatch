@@ -28,7 +28,7 @@ afterEach(() => {
 })
 
 describe('hideSplash', () => {
-  it('lets the intro play out, then fades the splash and takes it away', async () => {
+  it('lets the intro play out, then takes the splash away', async () => {
     const intro = animation()
     const waitingLight = animation(Infinity)
     const fade = animation()

@@ -53,7 +53,7 @@ const rss = (items) => `<?xml version="1.0"?><rss version="2.0" xmlns:itunes="ht
 const atom = (entries) => `<?xml version="1.0"?><feed xmlns="http://www.w3.org/2005/Atom"><title>A</title><link href="https://ex.org/"/>${entries}</feed>`
 
 describe('reading feeds', () => {
-  it('reads RSS, with the whole post where there is one and links made absolute', () => {
+  it('reads RSS, with the whole post where there is one', () => {
     const feed = readFeed(RSS, 'https://example.com/feed.xml')
     expect(feed.title).toBe('Example & Co')
     expect(feed.siteUrl).toBe('https://example.com/')
@@ -80,7 +80,7 @@ describe('reading feeds', () => {
     ])
   })
 
-  it('reads Atom: HTML as it is, text escaped, and the feed’s author for entries without one', () => {
+  it('reads Atom', () => {
     const feed = readFeed(ATOM, 'https://blog.example.org/atom.xml')
     expect(feed.title).toBe('Atom Blog')
     expect(feed.siteUrl).toBe('https://blog.example.org/')
@@ -89,7 +89,7 @@ describe('reading feeds', () => {
     expect(plain).toMatchObject({ title: 'Plain <angle>', date: '2026-10-17T12:00:00.000Z', html: 'Line one<br>Line two', text: 'Line one\nLine two' })
   })
 
-  it('tells a post about a page elsewhere from that page, in Atom as Daring Fireball links them and in JSON Feed', () => {
+  it('tells a post about a page elsewhere from that page', () => {
     const atom = `<feed xmlns="http://www.w3.org/2005/Atom"><title>DF</title><link rel="alternate" href="https://daringfireball.net/"/>
       <entry><title>Linked</title><link rel="alternate" href="https://www.theverge.com/review"/><link rel="shorturl" href="http://df4.us/xo4"/>
         <link rel="related" href="https://daringfireball.net/linked/review"/><id>a</id><content type="html">&lt;p&gt;Hi&lt;/p&gt;</content></entry>
@@ -105,7 +105,7 @@ describe('reading feeds', () => {
     expect(readFeed(json, 'https://jay.example/feed.json').items[0]).toMatchObject({ link: 'https://jay.example/1', external: 'https://else.example/a' })
   })
 
-  it('leaves out a link to the post itself that ends it, as Daring Fireball’s ★ does, but keeps one the text links', () => {
+  it('leaves out a link to the post itself that ends it', () => {
     const df = (ending: string, about = 'https://www.theverge.com/review') => `<feed xmlns="http://www.w3.org/2005/Atom"><title>DF</title><link rel="alternate" href="https://daringfireball.net/"/>
       <entry><title>Linked</title><link rel="alternate" href="${about}"/>
       <link rel="related" href="https://daringfireball.net/linked/review"/><id>a</id><content type="html" xml:base="https://daringfireball.net/linked/"><![CDATA[
@@ -128,7 +128,7 @@ ${ending}]]></content></entry></feed>`
     expect(mentioned.html).toContain('<a href="https://daringfireball.net/linked/review">I wrote</a>')
   })
 
-  it('keeps a post as its page when it also relates a picture on its own site, as the VS Code blog does', () => {
+  it('keeps a post as its page when it also relates a picture on its own site', () => {
     const atom = `<feed xmlns="http://www.w3.org/2005/Atom"><title>Code</title><link rel="alternate" href="https://code.visualstudio.com/"/>
       <entry><title>Eagerness</title><link href="https://code.visualstudio.com/blogs/2026/10/27/eagerness"/>
         <link rel="related" href="https://code.visualstudio.com/assets/blogs/2026/10/27/eagerness-social.png"/><id>a</id></entry></feed>`
@@ -137,7 +137,7 @@ ${ending}]]></content></entry></feed>`
     expect(post.external).toBeUndefined()
   })
 
-  it('takes the article a headline links to as the page elsewhere, as Techmeme’s items have it', () => {
+  it('takes the article a headline links to as the page elsewhere', () => {
     const story = 'https://www.apollo.com/wealth/insights/no-signs-of-ai-payoff'
     const said = `<A HREF="${story}"><IMG SRC="http://www.techmeme.com/261024/i9.jpg"></A>
       <P><A HREF="https://www.techmeme.com/261024/p9#a261024p9" TITLE="Techmeme permalink"><IMG SRC="http://www.techmeme.com/img/pml.png"></A> Torsten Slok / <A HREF="https://www.apollo.com/">Apollo Global Management</A>:<BR>
@@ -152,7 +152,7 @@ ${ending}]]></content></entry></feed>`
     expect(readFeed(techmeme('No “financial payoff” from AI outside of tech', story), 'https://www.techmeme.com/feed.xml').items[0].external).toBeUndefined()
   })
 
-  it('tells apart items a feed gives the same ID, by their links, else by their place, the first keeping its own', () => {
+  it('tells apart items a feed gives the same ID', () => {
     const feed = readFeed(
       rss(`<item><title>A</title><link>https://ex.org/a</link><guid>same</guid></item>
         <item><title>B</title><link>https://ex.org/b</link><guid>same</guid></item>
@@ -167,7 +167,7 @@ ${ending}]]></content></entry></feed>`
     expect(readFeed(rss(`<item><title>A</title><link>https://ex.org/a</link><guid>same</guid></item><item><title>B</title><link>https://ex.org/b</link><guid>same</guid></item>`), 'https://ex.org/feed').items[1].key).toBe(keys[1])
   })
 
-  it('reads Atom content given as XHTML, without the div around it', () => {
+  it('reads Atom content given as XHTML', () => {
     const [entry] = readFeed(
       atom(`<entry><id>1</id><title>X</title><link href="https://ex.org/x"/>
         <content type="xhtml"><div xmlns="http://www.w3.org/1999/xhtml"><p>Hello <b>there</b> &amp; you</p></div></content></entry>`),
@@ -177,7 +177,7 @@ ${ending}]]></content></entry></feed>`
     expect(entry.text).toBe('Hello there & you')
   })
 
-  it('makes the links and pictures in what an item says absolute, against xml:base or the item’s page', () => {
+  it('makes the links and pictures in an item absolute', () => {
     const [based] = readFeed(
       atom(`<entry><id>1</id><title>X</title><link href="https://ex.org/2026/x"/>
         <content type="html" xml:base="https://cdn.ex.org/posts/">&lt;img src="pic.png" srcset="pic.png 1x, big.png 2x"&gt; &lt;a href="#fn1"&gt;1&lt;/a&gt;</content></entry>`),
@@ -193,7 +193,7 @@ ${ending}]]></content></entry></feed>`
   const substack = (w) => `https://substackcdn.com/image/fetch/$s_!0A8p!,w_${w},c_limit,f_auto/https%3A%2F%2Fs3.amazonaws.com%2Fpic.png`
   const pictures = `<img src="${substack(1456)}" srcset="${substack(424)} 424w, ${substack(848)} 848w,${substack(1456)} 1456w" sizes="auto, 100vw">`
 
-  it('makes the web addresses an item says as text links, as Bite Code’s notes give them', () => {
+  it('makes the web addresses an item says as text links', () => {
     const note = `<p>Hacker finds AI always listening</p><p>https://www.reddit.com/r/antiai/comments/1xdv3e5/hacker/</p><p>See https://ex.org/a?b=1&amp;c=2. Or <a href="https://ex.org/x">https://ex.org/x</a>, <code>https://ex.org/code</code></p>`
     const [item] = readFeed(rss(`<item><title>A</title><link>https://new.bitecode.dev/notes/a/</link><description>${note.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</description></item>`), 'https://new.bitecode.dev/feed').items
     expect(item.html).toBe(
@@ -202,19 +202,19 @@ ${ending}]]></content></entry></feed>`
     )
   })
 
-  it('ends a text address at an escaped > or a closing quote, as Borretti’s feed shows an SVG’s doctype', () => {
+  it('ends a text address at an escaped > or a closing quote', () => {
     const doctype = '<p>&lt;!DOCTYPE svg PUBLIC “-//W3C//DTD SVG 1.1//EN” “http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd”&gt;</p>'
     const [item] = readFeed(atom(`<entry><id>1</id><title>A</title><link href="https://borretti.example/a"/><content type="html"><![CDATA[${doctype}]]></content></entry>`), 'https://borretti.example/feed').items
     expect(item.html).toBe('<p>&lt;!DOCTYPE svg PUBLIC “-//W3C//DTD SVG 1.1//EN” “<a href="http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd</a>”&gt;</p>')
   })
 
-  it('keeps picture sources when a media query contains >, as Unsung’s AVIF images do', () => {
+  it('keeps picture sources when a media query contains >', () => {
     const picture = `<picture><source media="(resolution >= 2x) and (width >= 700px)" srcset="https://unsung.example/images/large.avif" type="image/avif"><source media='(width > 500px)' srcset="images/a.avif"><img src="images/a.avif" alt=""></picture>`
     const [item] = readFeed(atom(`<entry><id>1</id><title>A</title><link href="https://unsung.example/post"/><content type="html"><![CDATA[${picture}<p>See https://ex.org/page.</p>]]></content></entry>`), 'https://unsung.example/feed').items
     expect(item.html).toBe(`<picture><source media="(resolution >= 2x) and (width >= 700px)" srcset="https://unsung.example/images/large.avif" type="image/avif"><source media='(width > 500px)' srcset="https://unsung.example/images/a.avif"><img src="https://unsung.example/images/a.avif" alt=""></picture><p>See <a href="https://ex.org/page">https://ex.org/page</a>.</p>`)
   })
 
-  it('finds no article on a page with too little to read, as Daring Fireball’s linked posts are, rather than the whole page', () => {
+  it('finds no article on a page with too little to read', () => {
     const post = '<p>It seems like this amazing Easter egg only launched yesterday, to celebrate the original iPod’s 25th anniversary. Exquisitely well done. More like this, please.</p>'
     const page = `<html><body><div id="Box"><p><a href="/"><img src="/logo.png" alt="Daring Fireball"></a></p>
       <div id="Sidebar"><p>By <strong>John Gruber</strong></p><ul>${['Archive', 'The Talk Show', 'Dithering', 'Projects', 'Contact', 'Colophon', 'Feeds / Social', 'Sponsorship'].map((s) => `<li><a href="/${s}">${s}</a></li>`).join('')}</ul>
@@ -238,7 +238,7 @@ ${ending}]]></content></entry></feed>`
     expect(article.html).toContain('href="#fnref:1"')
   })
 
-  it('takes an RSS item’s guid as its page when it has no link, unless the guid says it is no permalink', () => {
+  it('takes an RSS item’s guid as its page when it has no link, unless it says it is no permalink', () => {
     const items = readFeed(
       rss(`<item><title>A</title><guid>https://ex.org/a</guid></item>
         <item><title>B</title><guid isPermaLink="true">https://ex.org/b</guid></item>
@@ -249,7 +249,7 @@ ${ending}]]></content></entry></feed>`
     expect(items.map((i) => i.link)).toEqual(['https://ex.org/a', 'https://ex.org/b', null, null])
   })
 
-  it('shows a podcast’s episode and a YouTube video, which send no text of their own', () => {
+  it('shows a podcast’s episode and a YouTube video', () => {
     const [episode] = readFeed(
       rss(`<item><title>Ep 1</title><guid isPermaLink="false">ep1</guid><itunes:summary>We talk.</itunes:summary>
         <enclosure url="https://ex.org/ep1.mp3" type="audio/mpeg" length="1"/></item>`),
@@ -269,7 +269,7 @@ More &lt;here&gt;.</media:description></media:group></entry>`),
     expect(video.text).toBe('About the video.\nMore <here>.')
   })
 
-  it('reads dates in any time zone’s abbreviation and in other languages, those without a zone as UTC, and leaves out impossible ones', () => {
+  it('reads dates in any time zone’s abbreviation and in other languages', () => {
     const dateOf = (text) => readFeed(rss(`<item><title>A</title><guid>a</guid><pubDate>${text}</pubDate></item>`), 'https://ex.org/feed').items[0].date
     for (const [text, expected] of [
       ['Fri, 23 Oct 2026 16:52:56 CEST', '2026-10-23T14:52:56.000Z'],
@@ -307,7 +307,7 @@ More &lt;here&gt;.</media:description></media:group></entry>`),
       expect(dateOf(text), text).toBe(expected)
   })
 
-  it('takes an item’s page from its link, not from an Atom link element written before it', () => {
+  it('ignores an atom:link written before an RSS item’s link', () => {
     const feed = readFeed(
       '<rss xmlns:atom="http://www.w3.org/2005/Atom"><channel><title>T</title><atom:link rel="self" href="https://ex.org/feed"/><link>https://ex.org/</link><item><atom:link rel="replies" href="https://ex.org/c"/><title>A</title><link>https://ex.org/a</link><guid>a</guid></item></channel></rss>',
       'https://ex.org/feed',
@@ -316,7 +316,7 @@ More &lt;here&gt;.</media:description></media:group></entry>`),
     expect(feed.items[0].link).toBe('https://ex.org/a')
   })
 
-  it('takes an Atom entry’s page, not a copy of it as data, for its link', () => {
+  it('takes an Atom entry’s page, not its data copy', () => {
     const [entry] = readFeed(
       atom(`<entry><id>1</id><title>X</title><link rel="alternate" type="application/json" href="https://ex.org/x.json"/><link rel="alternate" type="text/html" href="https://ex.org/x"/></entry>`),
       'https://ex.org/feed',
@@ -324,7 +324,7 @@ More &lt;here&gt;.</media:description></media:group></entry>`),
     expect(entry.link).toBe('https://ex.org/x')
   })
 
-  it('leaves out what links carry for tracking, but keeps knowing an item by the link it came with', () => {
+  it('leaves out what links carry for tracking', () => {
     const tracked = 'https://ex.org/a?utm_source=rss&amp;utm_medium=feed&amp;id=3&amp;fbclid=x1#top'
     const [item] = readFeed(
       rss(`<item><title>A</title><link>${tracked}</link>
@@ -341,7 +341,7 @@ More &lt;here&gt;.</media:description></media:group></entry>`),
     expect(linked.external).toBe('https://else.org/r')
   })
 
-  it('reads every HTML entity a title or text names, as French and German feeds use them', () => {
+  it('reads every HTML entity a title or text names', () => {
     const [item] = readFeed(
       rss(`<item><title>Caf&amp;eacute; f&amp;uuml;r &amp;euro;5 &amp;bogus;</title><guid>a</guid>
         <description>&lt;p&gt;&amp;Eacute;t&amp;eacute; &amp;frac12; &amp;hellip;&lt;/p&gt;</description></item>`),
@@ -351,7 +351,7 @@ More &lt;here&gt;.</media:description></media:group></entry>`),
     expect(item.text).toBe('Été ½ …')
   })
 
-  it('keeps markup a feed writes into an element without escaping it, and the items after it', () => {
+  it('keeps markup a feed writes into an element without escaping it', () => {
     const items = readFeed(
       rss(`<item><title>Using <code>map</code> in JS</title><guid>a</guid><description>Hello <b>world</b> and <i>more</i> text</description></item>
         <item><title>B</title><guid>b</guid><description>a<br>b</description></item>
@@ -370,7 +370,7 @@ More &lt;here&gt;.</media:description></media:group></entry>`),
     expect(items[2].text).toBe('One & two')
   })
 
-  it('reads Atom titles given as XHTML, and as Atom 0.3’s escaped HTML', () => {
+  it('reads Atom titles given as XHTML', () => {
     const feed = readFeed(
       `<feed xmlns="http://www.w3.org/2005/Atom"><title type="xhtml"><div xmlns="http://www.w3.org/1999/xhtml">The <i>Feed</i></div></title>
         <entry><id>1</id><title type="xhtml"><div xmlns="http://www.w3.org/1999/xhtml">Example <b>Atom</b> &amp; more</div></title></entry>
@@ -385,7 +385,7 @@ More &lt;here&gt;.</media:description></media:group></entry>`),
     expect(feed.items[3].html).toBe('Example <b>Atom</b>')
   })
 
-  it('reads an episode’s author from iTunes, and titles, text and dates from Dublin Core and Atom 0.3', () => {
+  it('reads an episode’s author from iTunes', () => {
     const items = readFeed(
       `<rss version="2.0" xmlns:itunes="http://www.itunes.com/dtds/podcast-1.0.dtd" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/"><channel><title>T</title>
         <item><guid>a</guid><title>Ep</title><itunes:author>Pod Person</itunes:author></item>
@@ -405,7 +405,7 @@ More &lt;here&gt;.</media:description></media:group></entry>`),
     expect(old.date).toBe('2004-01-02T03:04:05.000Z')
   })
 
-  it('reads a feed cut off before its end, without the item it was cut off in', () => {
+  it('reads a feed cut off before its end', () => {
     const whole = rss('<item><title>A</title><guid>a</guid></item><item><title>B</title><guid>b</guid><description>&lt;p&gt;Two&lt;/p&gt;</description></item>')
     expect(readFeed(whole.slice(0, -1), 'https://ex.org/feed').items.map((i) => i.title)).toEqual(['A', 'B'])
     const midway = rss('<item><title>A</title><guid>a</guid></item><item><title>B</title><guid>b</guid></item><item><title>C</title><description>Half of wh').replace('</channel></rss>', '')
@@ -417,14 +417,14 @@ More &lt;here&gt;.</media:description></media:group></entry>`),
     expect(readFeed('<rss><channel><title>testing &#8217; entity</title></channel></rss', 'https://ex.org/feed').title).toBe('testing ’ entity')
   })
 
-  it('reads an & a feed leaves bare, in its links, words and addresses', () => {
+  it('reads an & a feed leaves bare', () => {
     const [item] = readFeed(rss('<item><title>Fish & chips &c.</title><link>http://ex.org/?a=1&b=2&c</link></item>'), 'https://ex.org/feed').items
     expect(item).toMatchObject({ title: 'Fish & chips &c.', link: 'http://ex.org/?a=1&b=2&c' })
     const atom = readFeed('<feed xmlns="http://www.w3.org/2005/Atom"><title>F</title><link rel="alternate" href="http://domain/?a=1&b=2"/></feed>', 'https://ex.org/feed')
     expect(atom.siteUrl).toBe('http://domain/?a=1&b=2')
   })
 
-  it('reads feeds whose every element has a prefix, keeping apart the modules’ elements of the same name', () => {
+  it('reads feeds whose every element has a prefix', () => {
     const rdf = readFeed(
       `<rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#" xmlns:rss="http://purl.org/rss/1.0/" xmlns:dc="http://purl.org/dc/elements/1.1/">
         <rss:channel rdf:about="https://ex.org/"><rss:title>RDF</rss:title><rss:link>https://ex.org/</rss:link></rss:channel>
@@ -458,7 +458,7 @@ More &lt;here&gt;.</media:description></media:group></entry>`),
     })
   })
 
-  it('knows an item without ID or link by what it says, the same each time', () => {
+  it('knows an item without ID or link by what it says', () => {
     const rss = '<rss><channel><title>T</title><item><description>Only words</description></item></channel></rss>'
     const [once] = readFeed(rss, 'https://t.example/').items
     const [again] = readFeed(rss, 'https://t.example/').items
@@ -487,7 +487,7 @@ describe('titles with angle brackets', () => {
   const rss = (title) => `<?xml version="1.0"?><rss version="2.0"><channel><title>T</title><item><title>${title}</title><guid>1</guid></item></channel></rss>`
   const first = (body) => readFeed(body, 'https://example.com/feed').items[0].title
 
-  it('keeps what is no tag: generics and comparisons, in CDATA or escaped', () => {
+  it('keeps what is no tag', () => {
     expect(first(rss('<![CDATA[Understanding Vec<T> in Rust]]>'))).toBe('Understanding Vec<T> in Rust')
     expect(first(rss('Why 5 &lt; 6 and 7 &gt; 3'))).toBe('Why 5 < 6 and 7 > 3')
     expect(first(rss('Vec&lt;T&gt; and List&lt;String&gt;'))).toBe('Vec<T> and List<String>')
@@ -533,7 +533,7 @@ describe('icons', () => {
     expect(readFeed(RSS, 'https://example.com/feed.xml').icon).toBeNull()
   })
 
-  it('finds a page’s icons, the home-screen one and the largest first, then /favicon.ico', () => {
+  it('finds a page’s icons', () => {
     const html = `<head>
       <link rel="icon" href="/small.png" sizes="16x16">
       <link rel="shortcut icon" href="/icon.ico">
@@ -553,7 +553,7 @@ describe('icons', () => {
 })
 
 describe('OPML', () => {
-  it('lists the feeds of an OPML file, each once, in the folders it puts them in', () => {
+  it('lists the feeds of an OPML file, each once', () => {
     const opml = `<?xml version="1.0"?>
       <opml version="1.0"><head><title>Subscriptions</title></head><body>
         <outline text="Tech" title="Tech">
@@ -577,7 +577,7 @@ describe('OPML', () => {
     expect(() => readOpml('<rss></rss>')).toThrow('That is not an OPML file.')
   })
 
-  it('lists a feed: address as the web address it stands for, and one it cannot follow as a feed, not a folder', () => {
+  it('lists a feed: address as the web address it stands for', () => {
     const opml = `<opml><body>
       <outline type="rss" text="Feed scheme" xmlUrl="feed://one.example/rss"/>
       <outline type="rss" text="Feed https" xmlUrl="feed:https://two.example/rss"/>
@@ -619,7 +619,7 @@ describe('empty elements', () => {
 })
 
 describe('text of HTML', () => {
-  it('keeps the words and the breaks between blocks, and leaves out scripts and styles', () => {
+  it('keeps the words and the breaks between blocks', () => {
     expect(textFromHtml('<style>p{}</style><p>One&nbsp;two</p><p>Three<br>four &#8212; &hellip;</p><script>x()</script>')).toBe('One two\nThree\nfour — …')
   })
 })

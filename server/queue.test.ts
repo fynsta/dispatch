@@ -51,7 +51,7 @@ describe('a line', () => {
     expect(made.heard.notices).toEqual([])
   })
 
-  it('keeps lines apart: one that can’t be reached holds up no other', async () => {
+  it('keeps lines apart', async () => {
     made = make({ server: async (action) => {
       if (action.what === 'stuck') throw unreachable()
     } })
@@ -77,7 +77,7 @@ describe('a line', () => {
 })
 
 describe('a server that can’t be reached', () => {
-  it('stops the line, says so once, and that it is back once it is done', async () => {
+  it('stops the line and says so once', async () => {
     let away = true
     made = make({ server: async () => {
       if (away) throw unreachable()
@@ -95,7 +95,7 @@ describe('a server that can’t be reached', () => {
     expect(made.q.isDown('a')).toBe(false)
   })
 
-  it('asked for while its run stops, answers with that run, and waits for the next try', async () => {
+  it('asked for while its run stops, answers with that run', async () => {
     let asked = 0
     made = make({ server: async () => {
       await new Promise((resolve) => setTimeout(resolve, 5))
@@ -146,7 +146,7 @@ describe('a server that can’t be reached', () => {
     }
   })
 
-  it('waits for one held back, with what is behind it, and goes by itself once it may', async () => {
+  it('waits for one held back and goes by itself once it may', async () => {
     vi.useFakeTimers()
     try {
       const order = []
@@ -185,7 +185,7 @@ describe('a server that can’t be reached', () => {
 })
 
 describe('a refusal', () => {
-  it('is dropped, put back, said once for the run, and the rest goes on', async () => {
+  it('is dropped, put back and said once for the run', async () => {
     made = make({ server: async (action) => {
       if (action.what !== 'fine') throw new Error(`no ${action.what}`)
     } })
@@ -199,7 +199,7 @@ describe('a refusal', () => {
     expect(made.waiting()).toEqual([])
   })
 
-  it('still waits while it is put back, so the area drops it with what it puts back', async () => {
+  it('still waits while it is put back', async () => {
     const waitingThen = []
     made = make({ server: async () => {
       throw new Error('no')
@@ -211,7 +211,7 @@ describe('a refusal', () => {
     expect(made.waiting()).toEqual([])
   })
 
-  it('is dropped though putting it back fails, so the line never tries it again', async () => {
+  it('is dropped though putting it back fails', async () => {
     const asked = []
     made = make({ server: async (action) => {
       asked.push(action.what)
@@ -240,7 +240,7 @@ describe('a refusal', () => {
     expect(made.heard.notices.at(-1)).toEqual(['a@example.com is back, but would not: Do one (gone).', true])
   })
 
-  it('of a server that can’t do it just now is asked again, a few times before it counts', async () => {
+  it('of a server that can’t do it just now is asked again', async () => {
     let asked = 0
     made = make({ server: async () => {
       asked++
@@ -255,7 +255,7 @@ describe('a refusal', () => {
     expect(made.heard.refused).toEqual([['one', 'Too many simultaneous connections']])
   })
 
-  it('of a server that can’t sign in just now, in `begin`, is tried again a little later by itself', async () => {
+  it('of a server that can’t sign in just now is tried again later', async () => {
     vi.useFakeTimers()
     try {
       let busyNow = true

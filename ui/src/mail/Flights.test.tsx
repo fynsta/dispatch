@@ -16,7 +16,7 @@ const message = (flights: Flight[]) =>
   ({ subject: 'Booked', from: { name: 'Trips', address: 'noreply@trips.test' }, replyTo: [], to: [], cc: [], date: '2026-10-14T10:00:00.000Z', references: [], html: null, text: 'Booked', attachments: [], unsubscribe: false, flights }) as Message
 
 describe('the flights a message books', () => {
-  it('shows a stub each, with where one waits for the next, the booking once, and opens the one the calendar has', () => {
+  it('shows a stub for each flight', () => {
     const shown = vi.fn()
     render(<FlightsCard message={message([{ ...doha, event }, hongKong])} summary={mail({ accountId: 'a1' })} version={0} onShowEvent={shown} />)
     expect(screen.getByRole('region')).toHaveAccessibleName('2 flights')
@@ -32,7 +32,7 @@ describe('the flights a message books', () => {
     expect(shown).toHaveBeenCalledWith(event.start, 'ev1')
   })
 
-  it('says a landing on a later day, an airport without a code by its name, and offers no calendar it hasn’t', () => {
+  it('says a landing on a later day', () => {
     render(<FlightsCard message={message([lisbon])} summary={mail({ accountId: 'a1' })} version={0} onShowEvent={() => {}} />)
     expect(screen.getByRole('region')).toHaveAccessibleName('Flight')
     expect(screen.getByLabelText('Flight TP 350, San Francisco to Lisbon')).toHaveTextContent('SFO4:35 PMLisbon11:30 AM +1')
@@ -40,7 +40,7 @@ describe('the flights a message books', () => {
     expect(screen.getByRole('region')).not.toHaveTextContent('Booking')
   })
 
-  it('asks again as the calendars change, while a flight has no event, for the one Gmail put there since', async () => {
+  it('asks again as the calendars change', async () => {
     const server = new FakeServer({ accounts: [account('a1', 'me@example.com', 'Me')] }).install()
     server.on('GET bookings', () => ({ flights: [{ ...doha, event }] }))
     const summary = mail({ accountId: 'a1', folder: 'INBOX' })
@@ -51,7 +51,7 @@ describe('the flights a message books', () => {
     expect(server.requests('GET bookings')).toHaveLength(1)
   })
 
-  it('adds the first flight the calendar hasn’t, as Gmail names it, where its times are known', () => {
+  it('adds the first flight the calendar hasn’t', () => {
     const add = vi.fn()
     const span = (start: string, end: string) => ({ start, end })
     const flights = [
@@ -87,7 +87,7 @@ describe('the flights a message books', () => {
     expect(add.mock.calls[0][0].map((d: { summary: string }) => d.summary)).toEqual(['Flight to Doha (QR 124)', 'Flight to Hong Kong (QR 306)'])
   })
 
-  it('shows what later mail changed beside what this one says, opens that mail, and adds no flight it no longer holds for', () => {
+  it('shows what later mail changed, with no Add to calendar', () => {
     const open = vi.fn()
     const add = vi.fn()
     const moved = { messageId: '<moved@gotogate.test>', accountId: 'a1', subject: 'Your Flight Schedule Has Changed', from: 'Gotogate', date: '2026-10-15T07:39:12.000Z' }
@@ -105,7 +105,7 @@ describe('the flights a message books', () => {
     expect(screen.queryByRole('button', { name: /^Add/ })).toBeNull()
   })
 
-  it('shows what a mail that changes a flight changed it from, and opens the mail before', () => {
+  it('shows what a changing mail changed a flight from', () => {
     const open = vi.fn()
     const booked = { messageId: '<booked@trips.test>', accountId: 'a1', subject: 'Your flight to Hong Kong is booked', from: 'Trips', date: '2026-10-14T08:49:48.000Z' }
     render(<FlightsCard message={message([{ ...doha, arrives: '2026-11-11T23:30', was: { mail: booked, arrives: '2026-11-11T22:50' } }])} summary={mail({ accountId: 'a1' })} version={0} onOpenMail={open} />)
@@ -122,14 +122,14 @@ describe('the flights a message books', () => {
     expect(screen.getByRole('region')).toHaveTextContent('Cancelled since')
   })
 
-  it('says a flight its own mail cancels, and offers no Add to calendar', () => {
+  it('offers no Add to calendar for a flight its own mail cancels', () => {
     const span = { start: '2026-11-11T14:10:00.000Z', end: '2026-11-11T19:50:00.000Z', timeZone: 'Europe/Zurich', endTimeZone: 'Asia/Qatar' }
     render(<FlightsCard message={message([{ ...doha, span, cancelled: true }])} summary={mail({ accountId: 'a1' })} version={0} onAddEvents={() => {}} />)
     expect(screen.getByLabelText('Flight QR 124, Zurich to Doha, Flight cancelled')).toHaveTextContent('QR 124Flight cancelled')
     expect(screen.queryByRole('button', { name: 'Add to calendar' })).toBeNull()
   })
 
-  it('says Add to calendar in German, naming its event as Gmail does there', () => {
+  it('says Add to calendar in German', () => {
     setLanguage('de')
     const add = vi.fn()
     render(<FlightsCard message={message([{ ...doha, span: { start: '2026-11-11T14:10:00.000Z', end: '2026-11-11T19:50:00.000Z', timeZone: 'Europe/Zurich', endTimeZone: 'Asia/Qatar' } }])} summary={mail({ accountId: 'a1' })} version={0} onAddEvents={add} />)

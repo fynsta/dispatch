@@ -46,7 +46,7 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals())
 
 describe('meetingOf', () => {
-  it('asks Exchange for a message by its Message-ID, and says what it does to which meeting, in UTC', async () => {
+  it('asks Exchange for a message by its Message-ID', async () => {
     expect(await meetingOf(account, '<AM0PR00MB0001@outlook.com>')).toEqual({
       type: 'meetingCancelled',
       subject: 'Abgesagt: Mentoring | Mila x Tomas',
@@ -62,7 +62,7 @@ describe('meetingOf', () => {
     expect(asked).toHaveLength(2)
   })
 
-  it('says a message that is no meeting message, or that Exchange hasn’t, is about none', async () => {
+  it('says a message that is no meeting message is about none', async () => {
     messages['<plain@outlook.com>'] = { '@odata.type': '#microsoft.graph.message', id: 'AAMk-plain', subject: 'Hello' }
     expect(await meetingOf(account, '<plain@outlook.com>')).toMatchObject({ type: 'none' })
     expect(await meetingOf(account, "<o'neill@outlook.com>")).toEqual({ type: 'none' })
@@ -80,7 +80,7 @@ describe('meetingOf', () => {
     vi.useRealTimers()
   })
 
-  it('reads the event Exchange associates with an invitation, including when it has gone', async () => {
+  it('reads the event Exchange associates with an invitation', async () => {
     messages['<invite@outlook.com>'] = { ...cancelling, id: 'invite', meetingMessageType: 'meetingRequest', event: { id: 'calendar-event', iCalUId: 'event-uid' } }
     expect(await meetingOf(account, '<invite@outlook.com>')).toMatchObject({ type: 'meetingRequest', eventId: 'calendar-event' })
     expect(asked.at(-1).expand).toBe('microsoft.graph.eventMessage/event')
@@ -89,7 +89,7 @@ describe('meetingOf', () => {
     expect(await meetingOf(account, '<invite@outlook.com>')).toMatchObject({ type: 'meetingRequest', eventId: null })
   })
 
-  it('does not mistake a failed event lookup for a missing event and retries later', async () => {
+  it('does not mistake a failed event lookup for a missing event', async () => {
     messages['<invite@outlook.com>'] = { ...cancelling, id: 'invite', meetingMessageType: 'meetingRequest', event: { id: 'calendar-event' } }
     refuseExpansion = true
     expect(await meetingOf(account, '<invite@outlook.com>')).toBeNull()

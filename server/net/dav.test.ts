@@ -10,14 +10,14 @@ describe('syncedOrByEtags', () => {
     expect(bySync).not.toHaveBeenCalled()
   })
 
-  it('reads the collection whole by sync-collection where its token is no longer valid, else by ETags', async () => {
+  it('reads the collection whole when its sync token is refused, else by ETags', async () => {
     const bySync = vi.fn(async (token: string | null) => (token ? Promise.reject(refused(409)) : 'whole'))
     expect(await syncedOrByEtags('t1', bySync, async () => 'etags')).toBe('whole')
     expect(bySync.mock.calls).toEqual([['t1'], [null]])
     expect(await syncedOrByEtags('t1', async () => Promise.reject(refused(403)), async () => 'etags')).toBe('etags')
   })
 
-  it('goes by ETags on a server without sync-collection, but not past a refused password', async () => {
+  it('goes by ETags without sync-collection, but not past a refused password', async () => {
     expect(await syncedOrByEtags(null, async () => Promise.reject(refused(501)), async () => 'etags')).toBe('etags')
     await expect(syncedOrByEtags(null, async () => Promise.reject(refused(401)), async () => 'etags')).rejects.toThrow('Answered 401.')
     await expect(syncedOrByEtags(null, async () => Promise.reject(new Error('Could not reach it.')), async () => 'etags')).rejects.toThrow('Could not reach it.')

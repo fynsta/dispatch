@@ -57,7 +57,7 @@ afterEach(() => {
 })
 
 describe('capabilities', () => {
-  it('keeps filters in Dispatch where the host takes no Sieve, and has no auto-reply there', async () => {
+  it('keeps filters in Dispatch where the host takes no Sieve', async () => {
     expect(await mailbox.capabilities(account('password', 'me@example.com'))).toEqual({
       autoReply: null,
       filters: { where: 'dispatch', when: ['from', 'to', 'subject', 'words', 'attachment'], then: ['folder', 'archive', 'read', 'star', 'trash'] },
@@ -72,7 +72,7 @@ describe('capabilities', () => {
     })
   })
 
-  it('offers personal Gmail and Outlook no organisation to reply to alone, and Outlook no stars', async () => {
+  it('offers personal Gmail and Outlook no organisation to reply to alone', async () => {
     const google = await mailbox.capabilities(account('google', 'me@gmail.com'))
     expect(google.autoReply.audiences).toEqual(['all', 'contacts'])
     expect((await mailbox.capabilities(account('google', 'me@company.com'))).autoReply.audiences).toEqual(['all', 'contacts', 'organisation'])
@@ -101,7 +101,7 @@ describe('auto-reply', () => {
     })
   })
 
-  it('gives Gmail the reply as HTML and text, from the start of one day to the end of another', async () => {
+  it('gives Gmail the reply as HTML and text', async () => {
     routes['PUT settings/vacation'] = {}
     routes['GET settings/vacation'] = { enableAutoReply: true }
     await mailbox.setAutoReply(account('google', 'me@gmail.com'), { enabled: true, subject: 'Away', text: 'Back **Monday**.', start: '2026-10-24', end: '2026-11-01', audience: 'all' })
@@ -125,13 +125,13 @@ describe('auto-reply', () => {
     expect(calls).toEqual([])
   })
 
-  it('refuses one that says nothing, or ends before it starts', async () => {
+  it('refuses an auto-reply that says nothing or ends before it starts', async () => {
     const a = account('google', 'me@gmail.com')
     await expect(mailbox.setAutoReply(a, { enabled: true, text: ' ' })).rejects.toThrow('Write what the auto-reply says.')
     await expect(mailbox.setAutoReply(a, { enabled: true, text: 'Hi', start: '2026-10-24', end: '2026-10-20' })).rejects.toThrow('The auto-reply ends before it starts.')
   })
 
-  it('schedules Outlook’s between two times, an open end a year on', async () => {
+  it('schedules Outlook’s between two times', async () => {
     routes['PATCH me/mailboxSettings'] = {}
     routes['GET me/mailboxSettings/automaticRepliesSetting'] = { status: 'disabled' }
     await mailbox.setAutoReply(account('microsoft', 'me@company.com'), { enabled: true, text: 'Away', start: '2026-10-24', audience: 'organisation' })
@@ -163,7 +163,7 @@ describe('auto-reply', () => {
     await expect(mailbox.setAutoReply(account('password', 'me@example.com'), { enabled: true, text: 'x' })).rejects.toThrow('has no auto-reply Dispatch can set')
   })
 
-  it('keeps it in the Sieve script, with the addresses it answers', async () => {
+  it('keeps it in the Sieve script', async () => {
     vi.mocked(sieve.available).mockResolvedValue({ extensions: ['fileinto', 'vacation', 'date', 'relational', 'imap4flags', 'include'] })
     const a = account('password', 'me@example.com')
     await mailbox.setAutoReply(a, { enabled: true, subject: 'Away', text: 'Back "soon".', start: '2026-10-24', end: null, audience: 'organisation' })
@@ -185,7 +185,7 @@ describe('sieveScript', () => {
     expect(JSON.parse(text.match(/^# dispatch: (.*)$/m)[1])).toEqual(state)
   })
 
-  it('turns filters into tests and actions, flags with the move', () => {
+  it('turns filters into tests and actions', () => {
     const rules = [
       { id: 'r1', when: { from: 'news@', to: 'team', attachment: true }, then: { folder: 'Work/Projects', read: true, star: true } },
       { id: 'r2', when: { subject: 'Invoice', words: 'paid' }, then: { read: true } },
@@ -200,7 +200,7 @@ describe('sieveScript', () => {
     expect(text).toContain('} elsif allof (header :contains "from" "spam") {\n  fileinto "Trash";\n}')
   })
 
-  it('files mail once, where the first filter that moves it says, after every filter has marked it', () => {
+  it('files mail once, where the first filter that moves it says', () => {
     const rules = [
       { id: 'r1', when: { sender: 'a@x.de' }, then: { folder: 'Work' } },
       { id: 'r2', when: { subject: 'invoice' }, then: { folder: 'Money', star: true } },
@@ -216,7 +216,7 @@ describe('sieveScript', () => {
     expect(at('fileinto "Money"')).toBeLessThan(at('include :personal "mine"'))
   })
 
-  it('matches a sender’s whole address, in any case, not addresses that have it in them', () => {
+  it('does not match addresses that have the sender’s in them', () => {
     const text = mailbox.sieveScript({ rules: [{ id: 'r1', when: { sender: 'anne@company.com' }, then: { trash: true } }] }, options)
     expect(text).toContain('if allof (address :all :is "from" "anne@company.com") {\n  fileinto "Trash";\n}')
   })
@@ -229,7 +229,7 @@ describe('sieveScript', () => {
 describe('filters', () => {
   const labels = { labels: [{ id: 'INBOX', name: 'INBOX', type: 'system' }, { id: 'Label_1', name: 'Receipts', type: 'user', color: { backgroundColor: '#16a766' } }] }
 
-  it('shows Gmail’s filters as Dispatch’s where they can be, else in words', async () => {
+  it('shows Gmail’s filters as Dispatch’s where they can be', async () => {
     routes['GET labels'] = labels
     routes['GET settings/filters'] = {
       filter: [
@@ -250,7 +250,7 @@ describe('filters', () => {
     ])
   })
 
-  it('changes a Gmail filter by making a new one in its place', async () => {
+  it('changes a Gmail filter by making a new one', async () => {
     routes['GET labels'] = labels
     routes['POST settings/filters'] = { id: 'f9' }
     routes['DELETE settings/filters/f1'] = null
@@ -260,7 +260,7 @@ describe('filters', () => {
     expect(calls[2].body).toEqual({ criteria: { from: 'shop.com' }, action: { addLabelIds: ['Label_1'], removeLabelIds: ['INBOX'] } })
   })
 
-  it('keeps a Gmail filter saved unchanged, which Gmail would refuse to make a second time', async () => {
+  it('keeps a Gmail filter saved unchanged', async () => {
     routes['GET labels'] = labels
     // As Gmail gives a filter back: its labels in its own order, and no Inbox to leave for mail it trashes.
     routes['GET settings/filters'] = {
@@ -276,7 +276,7 @@ describe('filters', () => {
     expect(calls.filter((c) => !c.key.startsWith('GET'))).toEqual([])
   })
 
-  it('changes a Gmail filter into one the same as another by keeping only the other', async () => {
+  it('changes a Gmail filter into one the same as another by deleting it only', async () => {
     routes['GET labels'] = labels
     routes['GET settings/filters'] = { filter: [{ id: 'f2', criteria: { from: 'shop.com' }, action: { addLabelIds: ['STARRED'] } }] }
     routes['POST settings/filters'] = 400
@@ -285,7 +285,7 @@ describe('filters', () => {
     expect(calls.filter((c) => !c.key.startsWith('GET')).map((c) => c.key)).toEqual(['DELETE settings/filters/f1'])
   })
 
-  it('refuses a filter for no mail, doing nothing, or moving to a folder of the host’s', async () => {
+  it('refuses a filter for no mail', async () => {
     const a = account('google', 'me@gmail.com')
     await expect(mailbox.saveFilter(a, { when: {}, then: { read: true } })).rejects.toThrow('Say which mail')
     await expect(mailbox.saveFilter(a, { when: { from: 'x' }, then: {} })).rejects.toThrow('Say what the filter does')
@@ -293,7 +293,7 @@ describe('filters', () => {
     await expect(mailbox.saveFilter(a, { when: { from: 'x' }, then: { folder: 'Nowhere' } })).rejects.toThrow('has no folder “Nowhere”')
   })
 
-  it('reads Outlook’s rules, its folders by the paths IMAP gives them', async () => {
+  it('reads Outlook’s rules', async () => {
     routes['GET me/mailFolders/inbox'] = { id: 'in' }
     routes['GET me/mailFolders/archive'] = { id: 'ar' }
     routes['GET me/mailFolders'] = { value: [{ id: 'in', displayName: 'Posteingang', childFolderCount: 1 }, { id: 'w', displayName: 'Work', childFolderCount: 0 }] }
@@ -313,7 +313,7 @@ describe('filters', () => {
     expect(found.foreign).toEqual([{ id: 'r3', description: 'Forward to my phone' }])
   })
 
-  it('adds an Outlook rule after the others, moving to a folder by its ID', async () => {
+  it('adds an Outlook rule after the others', async () => {
     vi.mocked(folders.folders).mockResolvedValueOnce([{ path: 'Work', role: null }])
     routes['GET me/mailFolders/inbox'] = { id: 'in' }
     routes['GET me/mailFolders/archive'] = { id: 'ar' }
@@ -335,7 +335,7 @@ describe('filters', () => {
     await expect(mailbox.filters(account('microsoft', 'me@company.com'))).rejects.toMatchObject({ access: 'microsoft' })
   })
 
-  it('blocks one sender exactly: in Gmail by the address, in Outlook by fromAddresses, which it reads back', async () => {
+  it('blocks one sender exactly', async () => {
     routes['GET labels'] = labels
     routes['POST settings/filters'] = { id: 'f9' }
     routes['GET settings/filters'] = { filter: [] }
@@ -390,7 +390,7 @@ describe('the filters blocked senders share', () => {
   }
   const writes = () => calls.filter((c) => !c.key.startsWith('GET')).map((c) => c.key)
 
-  it('are one Outlook rule, “Blocked in Dispatch”, changed in place, left alone when it holds them, and gone with the last', async () => {
+  it('are one Outlook rule, “Blocked in Dispatch”', async () => {
     const a = account('microsoft', 'me@company.com')
     const rules = outlook([{ id: 'r1', displayName: 'Mine', conditions: { senderContains: ['news'] }, actions: { markAsRead: true } }])
     const made = await mailbox.setBlocked(a, ['spam@b.example', 'spam@a.example'])
@@ -429,7 +429,7 @@ describe('the filters blocked senders share', () => {
     expect(rules[0].actions).toEqual({ markAsRead: true, delete: true })
   })
 
-  it('are Gmail filters for one sender OR another, to Trash as they can’t send to Spam, a second past fifty, each made anew to change', async () => {
+  it('are Gmail filters for one sender OR another', async () => {
     const a = account('google', 'me@gmail.com')
     const made = []
     let n = 0
@@ -452,7 +452,7 @@ describe('the filters blocked senders share', () => {
     expect(made.map((f) => f.id)).toEqual(['f3'])
   })
 
-  it('come first among Dispatch’s own filters and Sieve’s, so blocked mail goes to Spam whatever the others say', async () => {
+  it('come first among Dispatch’s own filters and Sieve’s', async () => {
     const a = account('password', 'me@example.com')
     await mailbox.saveFilter(a, { when: { from: 'spam' }, then: { folder: 'Receipts' } })
     const [{ id }] = await mailbox.setBlocked(a, ['spam@a.example', 'spam@b.example'])
@@ -479,7 +479,7 @@ describe('folder colors', () => {
     await expect(mailbox.setFolderColor(a, 'INBOX', '#fad165')).rejects.toThrow('Only labels of your own')
   })
 
-  it('are taken off a Gmail label with no color at all, as Gmail refuses one with neither of its colors', async () => {
+  it('are taken off a Gmail label with no color at all', async () => {
     routes['GET labels'] = { labels: [{ id: 'Label_1', name: 'Receipts', type: 'user', color: { backgroundColor: '#16a766', textColor: '#ffffff' } }] }
     routes['PATCH labels/Label_1'] = {}
     await mailbox.setFolderColor(account('google', 'me@gmail.com'), 'Receipts', null)
@@ -497,7 +497,7 @@ describe('folder colors', () => {
 })
 
 describe('folders renamed or deleted', () => {
-  it('keep their colors, place in the sidebar, folding and filters, and lose them once deleted', async () => {
+  it('keep their colors, place, folding and filters until deleted', async () => {
     const a = account('password', 'me@example.com')
     const other = account('password', 'you@example.com')
     await mailbox.setFolderColor(a, 'Work/Projects', '#4a86e8')
@@ -533,7 +533,7 @@ describe('folders renamed or deleted', () => {
     expect(localRules()[shared.id]).toEqual([{ id: rules[0].id, when: { from: 'boss' }, then: { folder: 'Bills' } }])
   })
 
-  it('leave Gmail’s label colors to Gmail, which keeps them with the label', async () => {
+  it('leave Gmail’s label colors to Gmail', async () => {
     const a = account('google', 'me@gmail.com')
     routes['GET labels'] = { labels: [{ id: 'Label_1', name: 'Job', type: 'user', color: { backgroundColor: '#16a766' } }] }
     await mailbox.foldersChanged(a, [{ from: 'Work', to: 'Job' }])

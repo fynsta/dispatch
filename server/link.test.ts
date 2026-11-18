@@ -90,7 +90,7 @@ const send = (fields = {}) => ({ id: 'send-1', kind: 'send', at: '2026-10-21T10:
 const snooze = (uid, fields = {}) => ({ id: `snooze-${uid}`, kind: 'snooze', at: '2026-10-21T10:00:00Z', accountId: account.id, from: 'Snoozed', to: 'INBOX', messages: [{ was: 1, uid, messageId: '<1@x>' }], ids: [], threadId: null, ...fields })
 
 describe('where passwords may go', () => {
-  it('takes HTTPS, and HTTP only on this machine or over Tailscale', () => {
+  it('takes HTTPS, and HTTP only on this machine or Tailscale', () => {
     expect(link.safe('https://dispatch.example.com')).toBe(true)
     expect(link.safe('http://localhost:4517')).toBe(true)
     expect(link.safe('http://127.0.0.1:4517')).toBe(true)
@@ -102,14 +102,14 @@ describe('where passwords may go', () => {
     expect(link.safe('ftp://example.com')).toBe(false)
   })
 
-  it('takes 127. only as an address, not as the start of a public name', () => {
+  it('does not take 127. as the start of a public name', () => {
     expect(link.safe('http://127.0.0.1.nip.io:4517')).toBe(false)
     expect(link.safe('http://127.evil.example.com')).toBe(false)
     expect(link.publicProblem('https://127.evil.example.com')).toBe(null)
     expect(link.publicProblem('https://127.0.0.2')).not.toBe(null)
   })
 
-  it('refuses to link to an address that would carry passwords in the clear, or a token the server refuses', async () => {
+  it('refuses an address that would carry passwords in the clear', async () => {
     await expect(link.link('http://dispatch.example.com', 'tok')).rejects.toThrow(/https/)
     await expect(link.link(url, 'wrong')).rejects.toThrow(/token/)
     expect(link.linked()).toBe(false)
@@ -137,7 +137,7 @@ describe('a server that sends the request on elsewhere', () => {
     }
   })
 
-  it('is not followed with the token by the stream of its news either', async () => {
+  it('is not followed with the token by the news stream', async () => {
     const seen = []
     const other = express()
     other.use((req, res) => (seen.push(req.get('x-dispatch-token')), res.set('content-type', 'text/event-stream').flushHeaders()))
@@ -157,7 +157,7 @@ describe('a server that sends the request on elsewhere', () => {
 })
 
 describe('what the server can run', () => {
-  it('leaves a message to sign or encrypt, one being sent or held for Undo, and a snooze moved offline to this Mac', () => {
+  it('keeps messages to sign, encrypt, send or undo on this Mac', () => {
     expect(handedJobs.handable(send())).toBe(true)
     expect(handedJobs.handable(send({ draft: { sign: true } }))).toBe(false)
     expect(handedJobs.handable(send({ draft: { encrypt: true } }))).toBe(false)
@@ -170,7 +170,7 @@ describe('what the server can run', () => {
 })
 
 describe('linked', () => {
-  it('hands over the accounts with their secrets, muted conversations, filters and the jobs it can run, which leave this Mac', async () => {
+  it('hands over the accounts, muted conversations, filters and jobs', async () => {
     saveMuted([{ id: 'm', accountId: account.id, threadId: null, ids: ['<a@x>'], subject: 'Lunch' }])
     saveLocalRules({ [account.id]: [{ id: 'r', when: { from: 'news' }, then: { archive: true } }] })
     saveJobs([send(), snooze(-5), snooze(12)])
@@ -185,7 +185,7 @@ describe('linked', () => {
     expect(JSON.stringify(settings())).not.toContain('tok')
   })
 
-  it('hands over again only what changed, and takes a removed account off the server', async () => {
+  it('hands over only what changed', async () => {
     await link.link(url, 'tok')
     held.accounts[account.id].secret = 'seen'
     saveJobs([send({ id: 'send-2' })])
@@ -202,7 +202,7 @@ describe('linked', () => {
     expect(held.accounts).toEqual({})
   })
 
-  it('hands over a shared mailbox without a secret of its own, after the account it opens through', async () => {
+  it('hands over a shared mailbox after its account, without a secret of its own', async () => {
     const parent = saveAccount({ kind: 'microsoft', name: 'Parent', email: 'parent@contoso.example', username: 'parent@contoso.example', imap: { host: 'outlook.example.com', port: 993 }, smtp: { host: 'smtp.example.com', port: 587 } })
     setSecret(parent.id, 'refresh')
     const shared = saveAccount({ kind: 'microsoft', via: parent.id, name: 'Team', email: 'info@contoso.example', username: 'info@contoso.example', imap: parent.imap, smtp: parent.smtp })
@@ -217,7 +217,7 @@ describe('linked', () => {
     expect(status).toMatchObject({ reachable: true, error: null })
   })
 
-  it('goes on with the rest when the server refuses one account, and says so', async () => {
+  it('goes on when the server refuses one account', async () => {
     const bad = saveAccount({ kind: 'password', name: 'Bad', email: 'bad@example.com', username: 'bad@example.com', imap: { host: 'imap.example.com', port: 993 }, smtp: { host: 'smtp.example.com', port: 465 } })
     setSecret(bad.id, 'pw')
     const good = saveAccount({ kind: 'password', name: 'Good', email: 'good@example.com', username: 'good@example.com', imap: { host: 'imap.example.com', port: 993 }, smtp: { host: 'smtp.example.com', port: 465 } })
@@ -231,7 +231,7 @@ describe('linked', () => {
     expect(status).toMatchObject({ reachable: false, error: 'Refused.' })
   })
 
-  it('keeps jobs here while the server can’t be reached, and says why', async () => {
+  it('keeps jobs here while the server can’t be reached', async () => {
     await link.link(url, 'tok')
     down = true
     saveJobs([send({ id: 'send-3' })])
@@ -244,7 +244,7 @@ describe('linked', () => {
     expect(held.jobs.map((j) => j.id)).toEqual(['send-3'])
   })
 
-  it('takes the mail the server woke from snoozing, so it shows at the top here too', async () => {
+  it('takes mail the server woke from snoozing to the top', async () => {
     held.woken = [{ accountId: account.id, folder: 'INBOX', messageId: '<1@x>', at: new Date().toISOString() }]
     await link.link(url, 'tok')
     expect(woken()).toEqual(held.woken)
@@ -255,7 +255,7 @@ describe('linked', () => {
     expect(events).not.toContainEqual({ type: 'mail', accountId: account.id })
   })
 
-  it('asks the server for its jobs only when its news says they changed, while it hears that news', async () => {
+  it('asks for the server’s jobs only when its news says they changed', async () => {
     await link.link(url, 'tok')
     await vi.waitFor(() => expect(listening).toBe(1))
     await handedOver()
@@ -267,7 +267,7 @@ describe('linked', () => {
     await vi.waitFor(() => expect(handedJobs.remoteJobs().map((job) => job.id)).toEqual(['snooze-5']))
   })
 
-  it('takes a job back from the server to write on, and tells it of snoozed mail moved here', async () => {
+  it('takes a job back from the server to write on', async () => {
     saveJobs([send(), snooze(12)])
     await link.link(url, 'tok')
     expect((await handedJobs.take('send-1')).draft.subject).toBe('Hi')
@@ -277,7 +277,7 @@ describe('linked', () => {
     expect(held.forgot).toEqual([{ accountId: account.id, folder: 'Snoozed', items: [{ uid: 12, messageId: '<1@x>' }] }])
   })
 
-  it('keeps the server’s snooze of mail moved out of Snoozed for undoing, which hands it to the server again', async () => {
+  it('keeps the server’s snooze of mail moved out of Snoozed for undoing', async () => {
     saveJobs([snooze(12)])
     await link.link(url, 'tok')
     const snoozes = handedJobs.forget(account.id, 'Snoozed', [{ uid: 12, messageId: '<1@x>' }])
@@ -288,7 +288,7 @@ describe('linked', () => {
     expect(held.jobs).toEqual([{ ...snooze(13), id: expect.any(String) }])
   })
 
-  it('brings the jobs back on unlinking, and takes the accounts, muted conversations and filters off the server', async () => {
+  it('brings the jobs back on unlinking', async () => {
     saveJobs([send(), snooze(12)])
     await link.link(url, 'tok')
     await link.unlink()
@@ -307,7 +307,7 @@ describe('linked', () => {
     expect(link.linked()).toBe(false)
   })
 
-  it('hands over the calendars followed, and booking once the server has a public address, which unlinking takes away', async () => {
+  it('hands over the calendars followed and booking until unlinked', async () => {
     saveCalendarChoices({ hidden: ['cal-1'] })
     await link.link(url, 'tok')
     expect(held.calendars).toMatchObject({ hidden: ['cal-1'] })
@@ -348,7 +348,7 @@ describe('the public address', () => {
     pages = true
   })
 
-  it('is the address linked to when people outside reach its booking pages there', async () => {
+  it('is the address linked to when people outside reach its booking pages', async () => {
     // As a demo's server on this Mac stands for one people reach (link.ts `publicProblem`).
     process.env.DISPATCH_LOCAL_BOOKING = '1'
     await link.link(url, 'tok')

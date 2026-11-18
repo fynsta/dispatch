@@ -27,7 +27,7 @@ describe('extensions', () => {
     expect(listExtensions().filter((e) => e.id === 'cleanup')).toEqual([expect.objectContaining({ name: 'My cleanup', bundled: false })])
   })
 
-  it('skips folders whose manifest names another ID, or that have no main.js', () => {
+  it('skips folders whose manifest names another ID', () => {
     addOwn('one', { id: 'other', name: 'One' })
     addOwn('two', { id: 'two', name: 'Two' }, false)
     expect(listExtensions().map((e) => e.id)).not.toContain('other')

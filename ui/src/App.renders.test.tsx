@@ -26,7 +26,7 @@ async function started() {
 }
 
 describe('rendering', () => {
-  it('renders the list once for a key, and not at all for what is typed in the composer', async () => {
+  it('renders the list once for a key, and not for typing in the composer', async () => {
     const server = await started()
     reset()
     press('j')
@@ -42,7 +42,7 @@ describe('rendering', () => {
     expect(counts()).toEqual({})
   })
 
-  it('renders neither the sidebar, the list nor the reader for a toast, as Z says there is nothing to undo', async () => {
+  it('renders neither the sidebar, the list nor the reader for a toast', async () => {
     await started()
     press('Enter')
     await waitFor(() => expect(reading()).not.toBeNull())

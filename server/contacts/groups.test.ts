@@ -45,7 +45,7 @@ afterEach(() => {
 })
 
 describe('groupAddresses', () => {
-  it('has the groups and distribution lists Graph’s /me/people has, asked for groups alone', async () => {
+  it('has the groups and distribution lists Graph’s /me/people has', async () => {
     microsoft('me@work.org')
     people['me@work.org'] = [group('Team', 'Team@work.org', 'UnifiedGroup'), group('All staff', 'all@work.org', 'PublicDistributionList')]
     const me = listAccounts()[0].id
@@ -59,7 +59,7 @@ describe('groupAddresses', () => {
     expect(oauth.accessToken).toHaveBeenCalledWith(expect.objectContaining({ email: 'me@work.org' }), 'https://graph.microsoft.com/People.Read')
   })
 
-  it('asks no account that hasn’t allowed it, and no shared mailbox', async () => {
+  it('asks no account that hasn’t allowed it', async () => {
     const me = microsoft('me@work.org')
     microsoft('info@work.org', { via: me.id })
     vi.mocked(oauth.mayUse).mockResolvedValue(false)
@@ -68,7 +68,7 @@ describe('groupAddresses', () => {
     expect(oauth.mayUse).toHaveBeenCalledTimes(1)
   })
 
-  it('keeps them half an hour, each address once, and asks again once forgotten', async () => {
+  it('keeps them half an hour', async () => {
     microsoft('me@work.org')
     microsoft('me@other.org')
     people['me@work.org'] = [group('Team', 'team@work.org', 'UnifiedGroup')]
@@ -81,7 +81,7 @@ describe('groupAddresses', () => {
     expect(fetch).toHaveBeenCalledTimes(4)
   })
 
-  it('has none from an account Graph refuses, and the others’ still', async () => {
+  it('has none from an account Graph refuses', async () => {
     microsoft('me@work.org')
     microsoft('me@other.org')
     people['me@other.org'] = [group('Team', 'team@other.org', 'UnifiedGroup')]
@@ -89,7 +89,7 @@ describe('groupAddresses', () => {
     expect((await groupAddresses()).map((g) => g.address)).toEqual(['team@other.org'])
   })
 
-  it('asks again within the minute for an account Graph could not answer, not after half an hour', async () => {
+  it('asks again within the minute for an account Graph could not answer', async () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     try {
       microsoft('me@work.org')
@@ -125,7 +125,7 @@ describe('who is in a Microsoft group', () => {
     ]
   })
 
-  it('is found by the group’s address, page by page, once an admin has allowed it, with addresses only', async () => {
+  it('is found by the group’s address once an admin has allowed it', async () => {
     expect(await groupMembers('Team@work.org')).toEqual([
       { name: 'Anna Weber', address: 'anna@work.org' },
       { name: 'Me', address: 'me@work.org' },
@@ -137,7 +137,7 @@ describe('who is in a Microsoft group', () => {
     expect(fetch.mock.calls.filter(([url]) => url.includes('/members')).length).toBe(2)
   })
 
-  it('is unknown until the account may read it, which says which account to ask', async () => {
+  it('is unknown until the account may read it', async () => {
     vi.mocked(oauth.mayUse).mockImplementation(async (account, scopes) => scopes.includes('https://graph.microsoft.com/People.Read'))
     expect(await groupMembers('team@work.org')).toBeNull()
     expect(await membersAllowed('team@work.org')).toEqual({ account: listAccounts()[0].id, allowed: false })
@@ -170,7 +170,7 @@ describe('group addresses learnt from mail', () => {
   const own = new Set(['me@work.org'])
   const mail = (from, ...to) => ({ from: { address: from }, to: to.map((t) => (typeof t === 'string' ? { name: '', address: t } : t)), date: '2026-10-01' })
 
-  it('are where mail came to you without naming you, from two people or more, named as most name them', () => {
+  it('are where mail came to you without naming you', () => {
     expect(
       learntGroups(
         [
@@ -183,7 +183,7 @@ describe('group addresses learnt from mail', () => {
     ).toEqual([{ address: 'hiking@googlegroups.com', name: 'Hiking', kind: 'learnt', size: null }])
   })
 
-  it('are not mail to you, from you, from one person alone, or a newsletter written to itself', () => {
+  it('are not mail to you or from you alone', () => {
     expect(
       learntGroups(
         [

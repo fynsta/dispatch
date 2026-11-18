@@ -61,7 +61,7 @@ describe('search against Dovecot', () => {
   })
 
   // Dovecot's index leaves out words such as "for", which alone then find nothing.
-  it('finds words that the index leaves out as they were typed together', async () => {
+  it('finds words the index leaves out as typed together', async () => {
     expect(await search('budget for Q3')).toEqual(['Budget for Q3', 'Re: Budget for Q3'])
   })
 
@@ -89,7 +89,7 @@ describe('search against Dovecot', () => {
     await expect(search('in:receipts')).rejects.toThrow('has no folder “receipts”')
   })
 
-  it('pages through the folders together, newest first, each message once', async () => {
+  it('pages through the folders together, newest first, listing each message once', async () => {
     const day = (d) => new Date(`2025-03-${String(d).padStart(2, '0')}T09:00:00Z`)
     // The inbox has the newest and the oldest, Done the ones between, each as they came; one sent to myself is in the
     // inbox and Sent.

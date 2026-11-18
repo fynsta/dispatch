@@ -24,7 +24,7 @@ afterEach(() => {
 })
 
 describe('a body', () => {
-  it('of a feed item whose article is still coming is what the feed sent until the article has come, which takes its place', async () => {
+  it('of a feed item is what the feed sent until its article comes', async () => {
     const item = mail()
     const server = new FakeServer({ accounts: [me], mail: [item] }).install()
     let arrive = () => {}
@@ -44,7 +44,7 @@ describe('a body', () => {
     expect((await bodies.get(item)).html).toBe('<p>The article</p>')
     expect(server.requests('GET message').map((c) => c.params.get('whole'))).toEqual([null, '1'])
   })
-  it('of a feed item is fetched again once its feed has corrected it, and is kept until then', async () => {
+  it('of a feed item is fetched again only once its feed corrects it', async () => {
     const item = { ...mail(), feed: 'f1' }
     const server = new FakeServer({ accounts: [me], mail: [item] }).install()
     let said = '<p>As first posted</p>'
@@ -70,7 +70,7 @@ describe('a body', () => {
     await store.get(message)
     expect(server.requests('GET message')).toHaveLength(2)
   })
-  it('of mail signed or encrypted is let go of when a certificate changes, and the rest kept', async () => {
+  it('of signed or encrypted mail is let go when a certificate changes', async () => {
     const [plain, secured] = [mail(), mail()]
     const server = new FakeServer({ accounts: [me], mail: [plain, secured] }).install()
     server.on('GET message', ({ params }: Call) => ({
@@ -87,7 +87,7 @@ describe('a body', () => {
     expect(bodies.ready(secured)).toBeUndefined()
   })
 
-  it('of an invitation is let go of once mail that moved its meeting arrives, and other mail kept', async () => {
+  it('of an invitation is let go only when mail moves its meeting', async () => {
     const [invitation, other, update] = [mail(), mail(), mail()]
     const server = new FakeServer({ accounts: [me], mail: [invitation, other, update] }).install()
     const meeting = (uid: string, moved = false) => ({ uid, ...(moved && { was: { start: '', end: null, mail: { messageId: '<m1@test>', accountId: 'a1', subject: null, from: null, date: null } } }) })
@@ -128,7 +128,7 @@ describe('a body', () => {
     expect(server.requests('GET message')).toHaveLength(2)
   })
 
-  it('makes way for newer ones past the limit, the least recently used first', async () => {
+  it('makes way for newer ones past the limit', async () => {
     const [a, b, c] = [mail(), mail(), mail()]
     new FakeServer({ accounts: [me], mail: [a, b, c] }).install()
     // Each text, "Text of Message n", is about 20 characters: two fit.
@@ -155,7 +155,7 @@ describe('fetching ahead', () => {
     await waitFor(() => expect(asked()).toEqual([a.uid, b.uid, c.uid]))
   })
 
-  it('goes on with what was asked last, not what was asked before and not begun', async () => {
+  it('goes on with what was asked last, dropping what was asked before', async () => {
     const { messages, answer, asked } = slowServer()
     const [a, b, c] = messages
     const bodies = bodyStore()

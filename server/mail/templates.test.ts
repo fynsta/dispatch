@@ -8,7 +8,7 @@ const draft = (fields = {}) => ({ accountId: 'a1', to: 'Anna <anna@x.com>', cc: 
 afterEach(resetData)
 
 describe('templates', () => {
-  it('keeps a message with its files, and lists it without what they hold', () => {
+  it('keeps a message with its files and lists it without them', () => {
     const saved = templates.save('prices', { ...draft(), quote: '<p>old</p>', saved: { uid: 3 } })
     expect(saved).toEqual({ id: saved.id, name: 'prices', accountId: 'a1', to: 'Anna <anna@x.com>', cc: '', bcc: '', subject: 'Prices', text: 'Hi {first_name},\n\nattached.', attachments: [{ filename: 'price-list.pdf', contentType: 'application/pdf', size: 5 }] })
     expect(templates.list()).toEqual([saved])
@@ -23,7 +23,7 @@ describe('templates', () => {
     expect(() => templates.save(' ; ', draft())).toThrow('needs a name')
   })
 
-  it('replaces the template of the same name, whatever its case, keeping its ID', () => {
+  it('replaces the template of the same name', () => {
     const first = templates.save('prices', draft())
     const second = templates.save('Prices', draft({ subject: 'New prices', attachments: [] }))
     expect(second.id).toBe(first.id)

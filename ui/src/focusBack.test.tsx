@@ -39,7 +39,7 @@ const open = async (user: ReturnType<typeof userEvent.setup>) => {
 describe('focusBack', () => {
   afterEach(() => document.body.focus())
 
-  it('gives focus back to what an overlay was opened from when it closes', async () => {
+  it('gives focus back to what an overlay was opened from', async () => {
     const user = userEvent.setup()
     render(<Screen />)
     await open(user)
@@ -57,7 +57,7 @@ describe('focusBack', () => {
     expect(screen.getByRole('button', { name: 'Elsewhere' })).toHaveFocus()
   })
 
-  it('gives a field focus back when the overlay is dismissed, but not when a command was run in it', async () => {
+  it('does not give focus back after a command runs', async () => {
     const user = userEvent.setup()
     render(<Screen />)
     const search = screen.getByRole('textbox', { name: 'Search' })

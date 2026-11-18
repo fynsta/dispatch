@@ -13,7 +13,7 @@ async function onWindows<T>(run: () => Promise<T>) {
   }
 }
 
-it('Settings → Searches names its keys as Windows does, as they are rebound', () =>
+it('Settings → Searches names its keys as Windows does', () =>
   onWindows(async () => {
     const { SearchSettings } = await import('./settings/SearchSettings')
     const { Keys, keymapOf } = await import('./keys')
@@ -29,7 +29,7 @@ it('Settings → Searches names its keys as Windows does, as they are rebound', 
     expect(kbds()).toEqual(['Ctrl+Shift+Y', 'Ctrl+P'])
   }))
 
-it('the order of saved searches is moved with Alt+↑ and Alt+↓ on Windows', () =>
+it('saved searches are ordered with Alt+↑ and Alt+↓ on Windows', () =>
   onWindows(async () => {
     const { SearchSettings } = await import('./settings/SearchSettings')
     render(<SearchSettings searches={[{ id: 's1', name: 'Bills', query: 'bill' }]} whereOf={() => ''} onSave={() => {}} onFilter={() => {}} splitsShown="sidebar" onSplitsShown={() => {}} />)

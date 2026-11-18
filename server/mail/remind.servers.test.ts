@@ -22,7 +22,7 @@ afterAll(async () => {
 const inbox = async () => (await finding.page(account, 'INBOX')).messages.map((m) => [m.subject, m.seen])
 
 describe('reminders against Dovecot and Mailpit', () => {
-  it('sends with the Message-ID chosen for it, brings the sent message back unread, and sees when someone answers', async () => {
+  it('sends, brings the sent message back and sees when someone answers', async () => {
     const messageId = '<contract-draft@test.local>'
     const draft = { accountId: account.id, to: 'anna@example.com', cc: '', bcc: '', subject: 'Contract draft', text: 'Thoughts?', attachments: [], messageId }
     await smtp.send(account, draft)

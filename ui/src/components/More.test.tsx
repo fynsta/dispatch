@@ -3,7 +3,7 @@ import { expect, it, vi } from 'vitest'
 import { titled } from '../keys'
 import { More, spilled } from './More'
 
-it('holds what its row left out, with their keys and a tick on what is on, and presses the one picked', () => {
+it('holds what its row left out, with their keys', () => {
   const attach = vi.fn()
   render(
     <div>

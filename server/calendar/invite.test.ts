@@ -89,7 +89,7 @@ describe('readInvite', () => {
 describe('replyTo', () => {
   const NOW = new Date('2026-10-21T12:00:00Z')
 
-  it('answers with the event, its time and zone, and the guest’s answer', () => {
+  it('answers with the event, its time and the guest’s answer', () => {
     const reply = replyTo(GOOGLE, { name: 'Me', address: 'me@example.com' }, 'accepted', NOW)
     const [calendar] = components(reply)
     expect(calendar.lines.map((l) => l.raw)).toEqual(['PRODID:-//Dispatch//Dispatch//EN', 'VERSION:2.0', 'METHOD:REPLY'])
@@ -108,7 +108,7 @@ describe('replyTo', () => {
     expect(readInvite(reply)).toMatchObject({ method: 'REPLY', start: '2026-10-22T08:00:00.000Z' })
   })
 
-  it('answers an invitation to just one occurrence of a repeating event, naming the occurrence', () => {
+  it('answers an invitation to just one occurrence of a repeating event', () => {
     // A single occurrence moved comes without the repeating event, only the one it changes.
     const moved = GOOGLE.replace('UID:abc123@google.com', 'UID:abc123@google.com\r\nRECURRENCE-ID;TZID=Europe/Berlin:20261022T090000')
     expect(readInvite(moved)).toMatchObject({ method: 'REQUEST', summary: 'Q3 budget review' })
@@ -117,7 +117,7 @@ describe('replyTo', () => {
     expect(reply).toContain('ATTENDEE;PARTSTAT=ACCEPTED;CN="Me":mailto:me@example.com')
   })
 
-  it('answers one occurrence of a repeating event that the calendar holds whole, naming the occurrence', () => {
+  it('answers one occurrence of a repeating event the calendar holds whole', () => {
     const changed = GOOGLE.replace('SUMMARY:Q3 budget review', 'SUMMARY:Q3 budget review\r\nRRULE:FREQ=WEEKLY').replace(
       'END:VCALENDAR',
       'BEGIN:VEVENT\r\nUID:abc123@google.com\r\nRECURRENCE-ID;TZID=Europe/Berlin:20261029T100000\r\nDTSTART;TZID=Europe/Berlin:20261029T120000\r\nDTEND;TZID=Europe/Berlin:20261029T130000\r\nSUMMARY:Q3 budget review\r\nEND:VEVENT\r\nEND:VCALENDAR',
@@ -136,14 +136,14 @@ describe('replyTo', () => {
     expect(reply).toContain('ATTENDEE;PARTSTAT=DECLINED:mailto:me@example.com')
   })
 
-  it('refuses what is not an answer, or a calendar without an event', () => {
+  it('refuses what is not an answer', () => {
     expect(() => replyTo(GOOGLE, { address: 'me@example.com' }, 'maybe')).toThrow()
     expect(() => replyTo('BEGIN:VCALENDAR\r\nEND:VCALENDAR', { address: 'me@example.com' }, 'accepted')).toThrow()
   })
 })
 
 describe('imip', () => {
-  it('says in its subject and text what a calendar mail is, to the people named, with what is said after', () => {
+  it('says in its subject and text what a calendar mail is', () => {
     const anna = { name: 'Schmidt, "Anna"', address: 'anna@example.com' }
     const reply = replyTo(GOOGLE, { name: 'Me', address: 'me@example.com' }, 'tentative')
     expect(imip({ method: 'REPLY', ics: reply, to: [anna], summary: 'Q3 budget review', name: 'Me' })).toEqual({
@@ -167,7 +167,7 @@ describe('counterTo and declineCounterTo', () => {
   const me = { name: 'Me', address: 'me@example.com' }
   const proposed = { start: '2026-10-23T12:00:00.000Z', end: '2026-10-23T13:00:00.000Z' }
 
-  it('proposes another time with the guest’s answer and what they say, which the organizer reads as a proposal', () => {
+  it('proposes another time with the guest’s answer', () => {
     const counter = counterTo(GOOGLE, me, 'tentative', { ...proposed, comment: 'Dentist on Thursday, sorry; Friday?' }, NOW)
     const [calendar] = components(counter)
     expect(calendar.lines.map((l) => l.raw)).toContain('METHOD:COUNTER')
@@ -188,7 +188,7 @@ describe('counterTo and declineCounterTo', () => {
     expect(readInvite(counter)).toMatchObject({ method: 'COUNTER', ...proposed, comment: 'Dentist on Thursday, sorry; Friday?', attendees: [{ address: 'me@example.com', status: 'tentative' }] })
   })
 
-  it('reads a proposal as Google Calendar mails one, which says the guest’s note on their line and comes with their answer', () => {
+  it('reads a proposal as Google Calendar mails one', () => {
     // As Google sent one on 31 October 2026, names changed: a guest declined and proposed 02:30, with a note.
     const google = crlf([
       'BEGIN:VCALENDAR',
@@ -221,7 +221,7 @@ describe('counterTo and declineCounterTo', () => {
     expect(readInvite(google.replace('METHOD:COUNTER', 'METHOD:REQUEST')).comment).toBeUndefined()
   })
 
-  it('names the occurrence of a repeating event a proposal is for', () => {
+  it('names the occurrence a proposal is for', () => {
     const one = GOOGLE.replace('UID:abc123@google.com', 'UID:abc123@google.com\r\nRECURRENCE-ID;TZID=Europe/Berlin:20261022T100000')
     const counter = counterTo(one, me, 'declined', proposed, NOW)
     expect(counter).toContain('RECURRENCE-ID;TZID=Europe/Berlin:20261022T100000\r\n')
@@ -229,7 +229,7 @@ describe('counterTo and declineCounterTo', () => {
     expect(readInvite(counter)).toMatchObject({ occurrence: '2026-10-22T08:00:00.000Z' })
   })
 
-  it('keeps the time to the guest who proposed another, saying the time kept where the calendar has it', () => {
+  it('keeps the time to the guest who proposed another', () => {
     const counter = counterTo(GOOGLE, me, 'tentative', proposed, NOW)
     const kept = declineCounterTo(counter, me, { start: '2026-10-22T08:00:00.000Z', end: '2026-10-22T09:00:00.000Z' }, NOW)
     expect(readInvite(kept)).toMatchObject({
@@ -245,7 +245,7 @@ describe('counterTo and declineCounterTo', () => {
 describe('inviteText', () => {
   const part = (contentType, filename, text) => ({ contentType, filename, content: Buffer.from(text) })
 
-  it('takes the calendar part over an attached .ics, and an attached one when that is all', () => {
+  it('takes the calendar part over an attached .ics', () => {
     expect(inviteText([part('application/ics', 'invite.ics', 'attached'), part('text/calendar', undefined, 'inline')])).toBe('inline')
     expect(inviteText([part('application/octet-stream', 'meeting.ics', 'attached')])).toBe('attached')
     expect(inviteText([part('application/pdf', 'a.pdf', '')])).toBeNull()
@@ -266,7 +266,7 @@ describe('inviteText', () => {
     expect(await summaryIn('windows-1252', quoted, 'quoted-printable')).toBe('Übung für Größe')
   })
 
-  it('reads one that says no charset, as UTF-8, or as Windows-1252 where it is not UTF-8, and one with a byte order mark', async () => {
+  it('reads one that says no charset', async () => {
     expect(await summaryIn('', Buffer.from(ics))).toBe('Übung für Größe')
     expect(await summaryIn('', Buffer.from(ics, 'latin1'))).toBe('Übung für Größe')
     expect(await summaryIn('utf-8', Buffer.concat([Buffer.from([0xef, 0xbb, 0xbf]), Buffer.from(ics)]))).toBe('Übung für Größe')

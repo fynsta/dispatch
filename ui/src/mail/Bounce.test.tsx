@@ -18,7 +18,7 @@ afterEach(() => (setLanguage('en'), vi.unstubAllGlobals()))
 const EVENT = { id: 'cal1 lunch', calendar: 'cal1', uid: 'lunch', summary: 'Test and Fynn', start: '2026-10-23T08:00:00.000Z', end: '2026-10-23T09:00:00.000Z', allDay: false }
 
 describe('mail that came back', () => {
-  it('says to whom it couldn’t go and why, the message it was, and what their server said behind a click', () => {
+  it('says to whom it couldn’t go and why', () => {
     render(<BounceCard bounce={bounce()} />)
     const card = screen.getByRole('note', { name: 'Not delivered to test@test.com' })
     expect(card).toHaveTextContent('test.com takes no mail, or doesn’t exist. Check the address for typos.')
@@ -35,7 +35,7 @@ describe('mail that came back', () => {
     expect(onFind).toHaveBeenCalledWith('<calendar-74cbde19@google.com>')
   })
 
-  it('names each address when there are several, and says when it is still being tried', () => {
+  it('names each address when there are several', () => {
     render(
       <BounceCard
         bounce={bounce({
@@ -54,7 +54,7 @@ describe('mail that came back', () => {
     expect(screen.queryByText('What their server said')).toBeNull()
   })
 
-  it('says a booking through the link sent it, not the user, and cancels it at a click', async () => {
+  it('says a booking through the link sent it, not the user', async () => {
     const server = new FakeServer({ accounts: [account('a1', 'me@example.com', 'Me')] }).install()
     server.on('POST booking/cancel', () => ({}))
     server.on('POST bounce/invitation', () => ({ ...EVENT, booking: 'abcdefghjk' }))
@@ -74,7 +74,7 @@ describe('mail that came back', () => {
     expect(screen.queryByRole('button', { name: 'Show in calendar' })).toBeNull()
   })
 
-  it('asks again for the event, which the calendar may have had only after the message was read', async () => {
+  it('asks again for the event', async () => {
     const server = new FakeServer({ accounts: [account('a1', 'me@example.com', 'Me')] }).install()
     server.on('POST bounce/invitation', () => ({ ...EVENT, booking: 'abcdefghjk' }))
     render(<BounceCard bounce={bounce()} at="2026-10-22T20:22:31.000Z" />)
@@ -82,7 +82,7 @@ describe('mail that came back', () => {
     expect(server.requests('POST bounce/invitation')[0].body).toEqual({ recipients: [{ address: 'test@test.com' }], original: { uid: null }, at: '2026-10-22T20:22:31.000Z' })
   })
 
-  it('names the event of another invitation, to show, and nothing to cancel', () => {
+  it('names the event of another invitation', () => {
     render(<BounceCard bounce={bounce({ invitation: { ...EVENT, booking: null } })} onShowEvent={() => {}} />)
     expect(screen.getByRole('note')).toHaveTextContent(/The invitation to “Test and Fynn”, Fri, /)
     expect(screen.getByRole('note')).toHaveTextContent('Check the address for typos.')

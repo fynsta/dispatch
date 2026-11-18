@@ -48,7 +48,7 @@ beforeEach(() => {
 })
 
 describe('finding the server', () => {
-  it('finds the home of the account’s calendars from the address given, and the calendars that hold events', async () => {
+  it('finds the home of the account’s calendars', async () => {
     const work = await makeCalendar('Work')
     await makeCalendar('Reminders', { tasks: true })
     home = await caldav.find(account, CALDAV)
@@ -78,7 +78,7 @@ describe('syncing', () => {
 
   const summaries = (resources) => resources.map((r) => r.ics.match(/SUMMARY:(.*)/)[1].trim()).sort()
 
-  it('fetches everything the first time, then what changed since its token', async () => {
+  it('fetches everything the first time, then what changed', async () => {
     const first = await caldav.changes(withCalendar, { remote, cursor: null })
     expect(summaries(first.all)).toEqual(['Lunch', 'Review'])
     expect(first.cursor).toBeTruthy()
@@ -91,7 +91,7 @@ describe('syncing', () => {
     expect(next.cursor).not.toBe(first.cursor)
   })
 
-  it('starts again from nothing when the server has forgotten its token', async () => {
+  it('starts again when the server has forgotten its token', async () => {
     const again = await caldav.changes(withCalendar, { remote, cursor: 'http://radicale.org/ns/sync/forgotten' })
     expect(summaries(again.all)).toEqual(['Lunch', 'Review'])
   })
@@ -105,7 +105,7 @@ describe('syncing', () => {
     expect(await caldav.changes(withCalendar, { remote, cursor: 'etags', etags })).toEqual({ cursor: 'etags', changed: [], removed: [`${path}review.ics`] })
   })
 
-  it('shows the account’s events through calendars.js, and what changes on the server', async () => {
+  it('shows the account’s events through calendars.js', async () => {
     copy.open(mkdtempSync(join(tmpdir(), 'dispatch-calendars-')))
     try {
       saveAccount(withCalendar)
@@ -139,14 +139,14 @@ describe('writing', () => {
   // A write once the server has done it (see writing.ts): what its guests were mailed.
   const done = async (write) => (await write).done
 
-  it('makes an event on the server, and leaves inviting its guests to Dispatch, as Radicale does not schedule', async () => {
+  it('makes an event on the server', async () => {
     const { mail } = await done(writing.create(calendarId, { summary: 'Dentist', location: 'Praxis', start: new Date(soon).toISOString(), end: new Date(soon + HOUR).toISOString(), timeZone: 'Europe/Berlin', guests: [{ name: 'Anna', address: 'anna@test.local' }] }))
     expect(shown().map((o) => [o.summary, o.location, o.start])).toEqual([['Dentist', 'Praxis', new Date(soon).toISOString()]])
     expect(mail).toEqual([{ method: 'REQUEST', ics: expect.stringContaining('METHOD:REQUEST'), to: [{ name: 'Anna', address: 'anna@test.local' }], summary: 'Dentist' }])
     expect(mail[0].ics.replace(/\r\n /g, '')).toContain('ATTENDEE;CUTYPE=INDIVIDUAL;ROLE=REQ-PARTICIPANT;PARTSTAT=NEEDS-ACTION;RSVP=TRUE;CN="Anna":mailto:anna@test.local')
   })
 
-  it('changes one occurrence of a repeating event, then all of them, and deletes one and then the rest', async () => {
+  it('changes and deletes occurrences of a repeating event', async () => {
     await put(path, 'standup', event('standup', 'Standup', soon, ['RRULE:FREQ=DAILY;COUNT=3']))
     await calendars.refreshNow(account.id)
     const [, second] = shown()
@@ -171,7 +171,7 @@ describe('writing', () => {
     expect((await dav(`${path}standup.ics`, 'GET')).status).toBe(404)
   })
 
-  it('makes a repeating event, then changes one occurrence and those after it, as an event of their own, and deletes those', async () => {
+  it('makes a repeating event and changes its occurrences', async () => {
     await done(writing.create(calendarId, { summary: 'Yoga', start: new Date(soon).toISOString(), end: new Date(soon + HOUR).toISOString(), repeat: 'FREQ=DAILY;COUNT=4' }))
     expect(shown().map((o) => o.summary)).toEqual(['Yoga', 'Yoga', 'Yoga', 'Yoga'])
     const [first, , third] = shown()
@@ -188,7 +188,7 @@ describe('writing', () => {
     expect(shown().map((o) => o.summary)).toEqual(['Yoga', 'Yoga, later', 'Yoga, later'])
   })
 
-  it('keeps an event, and a series, at the second 02:30 the night the clocks go back in Berlin', async () => {
+  it('keeps an event at the second 02:30 when the clocks go back', async () => {
     // 02:30 on 25 October 2026 is 00:30Z in summer time, then 01:30Z after the clocks go back.
     const second = { start: '2026-10-25T01:30:00.000Z', end: '2026-10-25T02:30:00.000Z', timeZone: 'Europe/Berlin' }
     const night = () => calendars.between(Date.parse('2026-10-24T00:00:00Z'), Date.parse('2026-11-10T00:00:00Z')).filter((o) => o.calendar === calendarId)
@@ -210,7 +210,7 @@ describe('writing', () => {
     expect(await onServer(uid)).not.toContain('RECURRENCE-ID')
   })
 
-  it('answers an invitation in the calendar, and leaves telling its organizer to Dispatch', async () => {
+  it('answers an invitation in the calendar', async () => {
     await put(path, 'party', event('party', 'Party', soon, ['ORGANIZER;CN=Anna:mailto:anna@test.local', `ATTENDEE;PARTSTAT=NEEDS-ACTION;RSVP=TRUE:mailto:${account.email}`]))
     await calendars.refreshNow(account.id)
     const id = calendars.inCalendar(account.id, 'party')
@@ -220,7 +220,7 @@ describe('writing', () => {
     expect(mail).toEqual([{ method: 'REPLY', ics: expect.stringContaining('METHOD:REPLY'), to: [{ name: 'Anna', address: 'anna@test.local' }], summary: 'Party' }])
   })
 
-  it('answers an invitation sent to another of the account’s addresses as that address', async () => {
+  it('answers an invitation sent to another of the account’s addresses', async () => {
     updateSettings({ identities: { [account.id]: [{ name: 'Me at Work', email: 'me@work.test' }] } })
     try {
       await put(path, 'offsite', event('offsite', 'Offsite', soon, ['ORGANIZER;CN=Anna:mailto:anna@test.local', 'ATTENDEE;PARTSTAT=NEEDS-ACTION;RSVP=TRUE:mailto:Me@Work.test']))
@@ -235,7 +235,7 @@ describe('writing', () => {
     }
   })
 
-  it('refuses a change to an event changed elsewhere meanwhile, which then shows as it was changed there', async () => {
+  it('refuses a change to an event changed elsewhere meanwhile', async () => {
     await put(path, 'lunch', event('lunch', 'Lunch'))
     await calendars.refreshNow(account.id)
     const [lunch] = shown()

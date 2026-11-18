@@ -46,7 +46,7 @@ describe('the Birthdays calendar', () => {
     expect(await calendars()).toEqual([])
   })
 
-  it('makes a day each year of each birthday, the 29th of February on the 28th in other years, taking up no time', async () => {
+  it('makes a day each year of each birthday', async () => {
     const { all, cursor } = await changes()
     const from = new Date(2027, 0, 1).getTime()
     const to = new Date(2028, 0, 1).getTime()

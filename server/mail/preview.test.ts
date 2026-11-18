@@ -7,12 +7,12 @@ describe('previewOf', () => {
     expect(previewOf('Plain words.', '<p>Plain words.</p>')).toBe('Plain words.')
   })
 
-  it('reads what the HTML shows when it has no hidden line, as Outlook does, not the plain text beside it', () => {
+  it('reads what the HTML shows rather than the plain text beside it', () => {
     const html = '<html><head><title>Title</title></head><body><div><span><a href="https://example.com/x">New reasons preventing your pages from being indexed</a></span></div><p>Search&nbsp;Console   has found <b>pages</b></p></body></html>'
     expect(previewOf('From: Google Search Console\r\n\r\nSubject:\r\nNew reasons', html)).toBe('New reasons preventing your pages from being indexed Search Console has found pages')
   })
 
-  it('skips the styles of mail that is HTML alone, and the invisible marks inside its numbers', () => {
+  it('skips the styles and invisible marks of HTML-only mail', () => {
     const html = `<html><body><style>${'.a { color: red; } '.repeat(500)}</style><p>Buchungsnr. 1‌688‌902</p><img src="x.gif"><p>Bitte antworten Sie nicht.</p></body></html>`
     expect(previewOf('', html)).toBe('Buchungsnr. 1688902 Bitte antworten Sie nicht.')
   })

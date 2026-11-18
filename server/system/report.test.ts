@@ -38,7 +38,7 @@ describe('bugReport', () => {
     expect(attached(report)).toBe('INFO  Dispatch started\nWARN  watcher: could not connect\n')
   })
 
-  it('carries only the newest megabyte of a long log, from a whole line', () => {
+  it('carries only the newest megabyte of a long log', () => {
     const line = 'INFO  a line of the log\n'
     logged(line.repeat(Math.ceil((2 * 1024 * 1024) / line.length)))
     const text = attached(bugReport())

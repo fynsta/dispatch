@@ -9,12 +9,12 @@ describe('criteria', () => {
     expect(criteria('in:sent')).toEqual({ all: true })
   })
 
-  it('looks for each word anywhere, all of them, or for the words as typed', () => {
+  it('looks for each word anywhere, or for the words as typed', () => {
     expect(criteria('quarterly budget')).toEqual({ or: [{ text: 'quarterly', or: [{ text: 'budget' }] }, { text: 'quarterly budget' }] })
     expect(criteria('budget')).toEqual({ text: 'budget' })
   })
 
-  it('keeps phrases, negated words and terms out of the words typed together', () => {
+  it('keeps phrases, negated words and terms out of the words typed', () => {
     expect(criteria('"exact words" plan')).toEqual({ text: 'exact words', or: [{ text: 'plan' }] })
     expect(criteria('done with -this from:anna')).toEqual({
       not: { not: { or: [{ text: 'done', or: [{ text: 'with' }] }, { text: 'done with' }] } },
@@ -31,7 +31,7 @@ describe('criteria', () => {
     expect(criteria('filename:pdf')).toEqual({ header: { 'content-type': 'multipart/mixed' }, or: [{ text: 'pdf' }] })
   })
 
-  it('counts Cc and Bcc as whom a message is to, as Gmail does', () => {
+  it('counts Cc and Bcc as whom a message is to', () => {
     const to = { or: [{ to: 'ben' }, { cc: 'ben' }, { bcc: 'ben' }] }
     expect(criteria('to:ben')).toEqual(to)
     // An OR beside another term goes in twice turned round, which leaves room for the next.
@@ -64,14 +64,14 @@ describe('criteria', () => {
     expect(criteria('OR budget OR')).toEqual({ or: [{ text: 'OR', or: [{ text: 'budget' }] }, { text: 'OR budget' }] })
   })
 
-  it('reads me as the account’s own addresses, not as the letters “me”', () => {
+  it('reads me as the account’s own addresses, not the letters “me”', () => {
     const own = ['me@example.com', 'sales@example.com']
     expect(criteria('from:me', NOW, own)).toEqual({ or: [{ from: 'me@example.com' }, { from: 'sales@example.com' }] })
     expect(criteria('cc:me', NOW, ['me@example.com'])).toEqual({ cc: 'me@example.com' })
     expect(criteria('to:me', NOW, ['me@example.com'])).toEqual({ or: [{ to: 'me@example.com' }, { cc: 'me@example.com' }, { bcc: 'me@example.com' }] })
   })
 
-  it('reads sizes, lists, deliveries and, where the host has no labels, keywords', () => {
+  it('reads sizes, lists, deliveries and keywords', () => {
     expect(criteria('larger:5M')).toEqual({ larger: 5 * 1024 * 1024 })
     expect(criteria('size:100K')).toEqual({ larger: 100 * 1024 })
     expect(criteria('smaller:2000')).toEqual({ smaller: 2000 })
@@ -86,24 +86,24 @@ describe('criteria', () => {
     expect(criteria('-has:rocket')).toEqual({ not: { text: 'has:rocket' } })
   })
 
-  it('looks for the headers of mail sent to many, for is:bulk', () => {
+  it('looks for the headers of mail sent to many', () => {
     expect(criteria('is:bulk')).toEqual({ or: [{ header: { 'list-id': true } }, { header: { 'list-unsubscribe': true } }] })
   })
 })
 
 describe('forGmail', () => {
-  it('says with: as Gmail does, with braces for one of several', () => {
+  it('says with: as Gmail does', () => {
     expect(forGmail('with:anna@acme.de has:attachment')).toBe('{from:anna@acme.de to:anna@acme.de cc:anna@acme.de} has:attachment')
     expect(forGmail('budget -with:ben')).toBe('budget -{from:ben to:ben cc:ben}')
     expect(forGmail('withdrawal from:anna')).toBe('withdrawal from:anna')
   })
 
-  it('says is:bulk as the categories Gmail sorts such mail into', () => {
+  it('says is:bulk as Gmail’s categories', () => {
     expect(forGmail('is:bulk -from:github')).toBe('{category:promotions category:updates category:forums} -from:github')
     expect(forGmail('-is:bulk')).toBe('-{category:promotions category:updates category:forums}')
   })
 
-  it('names a label as Gmail does, which finds nothing by its name in quotes', () => {
+  it('names a label as Gmail does', () => {
     expect(forGmail('label:"[Clients] Äpfel/Kind ✓" budget')).toBe('label:[clients]-äpfel-kind-✓ budget')
     expect(forGmail('-label:Work/2026')).toBe('-label:work-2026')
     expect(forGmail('mislabel:x')).toBe('mislabel:x')

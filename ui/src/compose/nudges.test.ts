@@ -28,10 +28,10 @@ describe('typoOf', () => {
   it('corrects a common domain slip', () => {
     expect(typoOf('lena@gmial.com', [])).toBe('lena@gmail.com')
   })
-  it('suggests an often written-to address one letter off, on the same domain', () => {
+  it('suggests an often written-to address one letter off', () => {
     expect(typoOf('lena.vogl@firma.de', contacts)).toBe('lena.vogel@firma.de')
   })
-  it('leaves a known address, another domain, a rarely written-to contact and a short name alone', () => {
+  it('leaves known and unlikely addresses alone', () => {
     expect(typoOf('lena.vogel@firma.de', contacts)).toBeUndefined()
     expect(typoOf('lena.vogl@other.de', contacts)).toBeUndefined()
     expect(typoOf('rarely@firma.de', contacts)).toBeUndefined()
@@ -48,7 +48,7 @@ describe('nudgeFor', () => {
   it('asks before a reply to all reaches many', () => {
     expect(ask(reply(many[0], many.slice(1).join(', ')))).toEqual({ about: 'many', count: MANY_RECIPIENTS })
   })
-  it('does not ask below the limit, without Cc, or for a message that answers nothing', () => {
+  it('does not ask below the limit', () => {
     expect(ask(reply(many[0], many.slice(1, -1).join(', ')))).toBeUndefined()
     expect(ask(reply(many.join(', '), ''))).toBeUndefined()
     expect(ask(reply(many[0], many.slice(1).join(', '), { inReplyTo: undefined, answering: undefined }))).toBeUndefined()
@@ -61,14 +61,14 @@ describe('nudgeFor', () => {
   it('suggests the address meant for one that looks mistyped', () => {
     expect(ask({ to: 'lena.vogl@firma.de', cc: '', bcc: '' })).toEqual({ about: 'typo', typed: 'lena.vogl@firma.de', suggestion: 'lena.vogel@firma.de' })
   })
-  it('does not call an address mistyped when its suggestion is in already, or it was in the message answered', () => {
+  it('does not call an address mistyped once its suggestion is in', () => {
     expect(ask({ to: 'lena.vogl@firma.de, lena.vogel@firma.de', cc: '', bcc: '' })).toBeUndefined()
     expect(ask(reply('lena.vogl@firma.de', '', { answering: answering({ people: ['lena.vogl@firma.de'] }) }))).toBeUndefined()
   })
   it('names an outsider added to a thread of the company’s own', () => {
     expect(ask(reply('anna@firma.de', 'Ben <ben@extern.com>'))).toEqual({ about: 'external', addresses: ['ben@extern.com'] })
   })
-  it('lets outsiders who were in the thread, or a thread with outsiders, or a webmail address, be', () => {
+  it('lets outsiders already in the thread be', () => {
     expect(ask(reply('anna@firma.de', 'ben@extern.com', { answering: answering({ people: [...people(['anna']), 'ben@extern.com'] }) }))).toBeUndefined()
     expect(nudgeFor(reply('ben@extern.com', 'carl@other.com', { answering: answering({ people: ['ben@extern.com', 'fynn@firma.de'] }) }), { own, contacts, waived: none })).toBeUndefined()
     expect(nudgeFor(reply('x@y.com', ''), { own: ['me@gmail.com'], contacts, waived: none })).toBeUndefined()
@@ -85,13 +85,13 @@ describe('without and corrected', () => {
     expect(corrected('Lena <lena.vogl@firma.de>, ben@x.com', 'lena.vogl@firma.de', 'lena.vogel@firma.de')).toBe('Lena <lena.vogel@firma.de>, ben@x.com')
     expect(corrected('lena.vogl@firma.de', 'lena.vogl@firma.de', 'lena.vogel@firma.de')).toBe('lena.vogel@firma.de')
   })
-  it('change the address, not a name that is the address, as Outlook writes them', () => {
+  it('changes the address, not a name that is the address', () => {
     expect(corrected('lena.vogl@firma.de <lena.vogl@firma.de>', 'lena.vogl@firma.de', 'lena.vogel@firma.de')).toBe('lena.vogl@firma.de <lena.vogel@firma.de>')
   })
 })
 
 describe('the organisation', () => {
-  it('counts a colleague at a subdomain as inside the thread’s organisation', () => {
+  it('counts a colleague at a subdomain as inside', () => {
     const draft = { to: 'anna@firma.de', cc: 'bo@eu.firma.de', bcc: '', inReplyTo: '<a@x>', answering: answering() }
     expect(nudgeFor(draft, { own, contacts, waived: none })).toBeUndefined()
   })
@@ -103,7 +103,7 @@ describe('fixed', () => {
   it('replies to the sender alone, keeping Bcc', () => {
     expect(fixed({ to: 'anna@firma.de', cc: 'a@firma.de, b@firma.de', bcc: 'me@firma.de', answering: answering() }, { about: 'many', count: 9 })).toEqual({ to: 'Anna <anna@firma.de>', cc: '', bcc: 'me@firma.de' })
   })
-  it('offers nothing for many where there is no sender to reply to', () => {
+  it('offers nothing for many with no sender to reply to', () => {
     expect(fixed({ to: 'a@firma.de', cc: 'b@firma.de', bcc: '', answering: answering({ sender: '' }) }, { about: 'many', count: 9 })).toBeUndefined()
   })
   it('takes the list out, keeping whoever else was added', () => {
@@ -112,10 +112,10 @@ describe('fixed', () => {
   it('puts the sender in where the list was all it went to', () => {
     expect(fixed({ to: 'Dev <dev@lists.firma.de>', cc: '', bcc: '', answering: answering({ list }) }, { about: 'list', name: 'Dev' })).toEqual({ to: 'Anna <anna@firma.de>', cc: '', bcc: '' })
   })
-  it('offers nothing for a list that sends as itself, which leaves no sender', () => {
+  it('offers nothing for a list that sends as itself', () => {
     expect(fixed({ to: 'dev@lists.firma.de', cc: '', bcc: '', answering: answering({ list, sender: '' }) }, { about: 'list', name: 'Dev' })).toBeUndefined()
   })
-  it('puts the address meant in, and takes outsiders out, in every field', () => {
+  it('puts the address meant in and takes outsiders out', () => {
     expect(fixed({ to: 'lena.vogl@firma.de', cc: '', bcc: 'x <lena.vogl@firma.de>' }, { about: 'typo', typed: 'lena.vogl@firma.de', suggestion: 'lena.vogel@firma.de' })).toEqual({ to: 'lena.vogel@firma.de', cc: '', bcc: 'x <lena.vogel@firma.de>' })
     expect(fixed({ to: 'anna@firma.de', cc: 'ben@extern.com', bcc: 'carl@extern.com' }, { about: 'external', addresses: ['ben@extern.com', 'carl@extern.com'] })).toEqual({ to: 'anna@firma.de', cc: '', bcc: '' })
   })

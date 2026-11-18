@@ -70,7 +70,7 @@ describe('Tooltip', () => {
     expect(tip()?.querySelector('kbd')).toBeNull()
   })
 
-  it('borrows the title while hovered, so the browser shows no tip of its own, and gives it back', async () => {
+  it('borrows the title while hovered, and gives it back', async () => {
     const done = screen.getByText('Done')
     over(done)
     expect(done).not.toHaveAttribute('title')
@@ -149,7 +149,7 @@ describe('Tooltip', () => {
     expect(frame).toHaveAttribute('title', 'Message')
   })
 
-  it('follows a title React changes while it is borrowed, and gives back the new one', async () => {
+  it('follows a title React changes while it is borrowed', async () => {
     const star = screen.getByText('Star')
     over(star)
     await wait(300)

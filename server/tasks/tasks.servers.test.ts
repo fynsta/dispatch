@@ -58,7 +58,7 @@ beforeEach(async () => {
 afterEach(() => db.close())
 
 describe('an account’s task lists on its CalDAV server', () => {
-  it('finds the lists that hold tasks, and the tasks another app put there', async () => {
+  it('finds the lists that hold tasks', async () => {
     await put(path, 'plants', todo('plants', 'Water the plants', ['DUE;VALUE=DATE:20261023', 'PRIORITY:1']))
     await put(path, 'old', todo('old', 'Back up the laptop', ['STATUS:COMPLETED', 'COMPLETED:20261021T100000Z']))
     expect(await syncing.refreshNow(account.id)).toBe(true)
@@ -75,7 +75,7 @@ describe('an account’s task lists on its CalDAV server', () => {
     )
   })
 
-  it('makes, changes and deletes tasks on the server, where other apps see them', async () => {
+  it('makes, changes and deletes tasks on the server', async () => {
     await syncing.refreshNow(account.id)
     listId = ownList()
     const mail = { messageId: '<q4@acme.de>', accountId: account.id, subject: 'Q4 roadmap review', from: 'Anna Weber', date: '2026-10-20T14:42:00.000Z' }
@@ -125,7 +125,7 @@ describe('an account’s task lists on its CalDAV server', () => {
     expect((await onServer(path)).length).toBe(1)
   })
 
-  it('keeps what is changed while the server can’t be reached, and puts it there in order once it answers', async () => {
+  it('keeps what is changed while the server can’t be reached', async () => {
     await put(path, 'plants', todo('plants', 'Water the plants'))
     await put(path, 'old', todo('old', 'Back up the laptop'))
     await syncing.refreshNow(account.id)

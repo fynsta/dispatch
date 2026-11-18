@@ -23,7 +23,7 @@ const type = (label: string, value: string) => fireEvent.change(screen.getByLabe
 afterEach(() => vi.restoreAllMocks())
 
 describe('address books', () => {
-  it('lists the contacts Google and Outlook accounts come with first, to read again, or to allow where the account hasn’t', async () => {
+  it('lists the contacts Google and Outlook accounts come with', async () => {
     const { server } = setup(
       [book({ id: 'b1', kind: 'ldap', name: 'ldap.example.com', url: 'ldaps://ldap.example.com' })],
       [
@@ -49,7 +49,7 @@ describe('address books', () => {
   })
 
 
-  it('lists each with how many people it has or what went wrong, to read again or remove', async () => {
+  it('lists each address book with its people or its error', async () => {
     const { server, onChanged } = setup([
       book({ id: 'b1', kind: 'carddav', name: 'me@fastmail.com', url: 'https://carddav.fastmail.com/dav/addressbooks/user/me@fastmail.com/', username: 'me@fastmail.com', count: 212, writable: true }),
       book({ id: 'b2', kind: 'ldap', name: 'ldap.example.com', url: 'ldaps://ldap.example.com', base: 'dc=example,dc=com' }),
@@ -70,7 +70,7 @@ describe('address books', () => {
     expect(onChanged).toHaveBeenCalledTimes(2)
   })
 
-  it('reads an IMAP account’s contacts with its sign-in, and asks for the server only when it can’t be found', async () => {
+  it('asks for an IMAP account’s contacts server only when it isn’t found', async () => {
     const { server } = setup([])
     let found = false
     server.on('POST address-books', ({ body }) => {
@@ -89,7 +89,7 @@ describe('address books', () => {
     expect(server.requests('POST address-books')[1].body).toMatchObject({ kind: 'carddav', account: 'a1', url: 'contacts.icloud.com' })
   })
 
-  it('adds a CardDAV address book with a sign-in of its own, and an LDAP directory', async () => {
+  it('adds a CardDAV address book and an LDAP directory', async () => {
     const { server } = setup([])
     server.on('POST address-books', ({ body }) => book({ id: 'b9', kind: body.kind, name: 'x', url: 'x' }))
     fireEvent.click(await screen.findByRole('button', { name: 'CardDAV address book' }))

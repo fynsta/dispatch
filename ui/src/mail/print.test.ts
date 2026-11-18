@@ -19,7 +19,7 @@ const mailOf = (html: string) => [...html.matchAll(/<template shadowrootmode="op
 const policyOf = (html: string) => parse(html).querySelector('meta[http-equiv="Content-Security-Policy"]')!.getAttribute('content')!
 
 describe('the page to print', () => {
-  it('has the subject, then each message with whom it is from and to, its date and its text', () => {
+  it('has the subject, then each message', () => {
     const { html } = printDocument('Lunch?', [
       printed({ from: anna, to: [me, ben], cc: [{ address: 'carla@example.com' }], text: 'Do you have time?\nAt noon?' }),
       printed({ from: ben, to: [anna], date: '2026-10-02T12:30:00Z', text: 'Count me in' }),
@@ -43,7 +43,7 @@ describe('the page to print', () => {
     expect(parse(printDocument('', [printed({ text: 'Hi' })]).html).querySelector('h1')!.textContent).toBe('(no subject)')
   })
 
-  it('prints every message given, folded in the reader or not, and just one when given one', () => {
+  it('prints every message given, folded or not', () => {
     const three = ['One', 'Two', 'Three'].map((text) => printed({ text }))
     const texts = (list: Printed[]) => [...parse(printDocument('Lunch?', list).html).querySelectorAll('.plain')].map((p) => p.textContent)
     expect(texts(three)).toEqual(['One', 'Two', 'Three'])
@@ -84,7 +84,7 @@ describe('the page to print', () => {
 })
 
 describe('HTML mail on the page', () => {
-  it('goes as it was sent into a shadow root of its own, where its styles stay', () => {
+  it('goes as sent into a shadow root of its own', () => {
     const sent = '<html><head><style>p { color: red }</style></head><body><p>Sale</p></body></html>'
     const { html } = printDocument('Sale', [printed({ html: sent, text: 'Sale' })])
     const [own] = mailOf(html)

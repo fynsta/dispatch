@@ -70,7 +70,7 @@ beforeEach(() => {
 })
 
 describe('CardDAV', () => {
-  it('finds the address books at the server given, and counts their people as saved contacts, with their pictures', async () => {
+  it('finds the address books at the server given', async () => {
     const path = await makeBook('Contacts')
     await put(path, 'a', card('a', 'Anna Weber', 'anna@acme.de', ['ORG:Acme GmbH;Product', 'TITLE:Lead', 'PHOTO;ENCODING=b;TYPE=JPEG:AAEC', 'EMAIL:a.weber@acme.de']))
     await put(path, 'b', card('b', 'Ben', 'ben@example.com'))
@@ -86,7 +86,7 @@ describe('CardDAV', () => {
     expect(await pictureOf('anna@acme.de')).toEqual({ type: 'image/jpeg', data: Buffer.from([0, 1, 2]) })
   })
 
-  it('finds the address books of a password account with its own sign-in, and they go with it', async () => {
+  it('finds the address books of a password account', async () => {
     const account = testAccount()
     user = account.email
     await put(await makeBook('Family'), 'c', card('c', 'Cara', 'cara@example.com'))
@@ -98,7 +98,7 @@ describe('CardDAV', () => {
     expect((await savedContacts()).has('cara@example.com')).toBe(false)
   })
 
-  it('has the groups in its books, Apple’s and vCard 4’s, their members by UID or address', async () => {
+  it('has the groups in its books', async () => {
     const path = await makeBook('Contacts')
     await put(path, 'a', card('a', 'Anna Weber', 'anna@acme.de'))
     await put(path, 'b', card('b', 'Ben', 'ben@example.com'))
@@ -117,7 +117,7 @@ describe('CardDAV', () => {
     ])
   })
 
-  it('makes a group, puts people in it, saving one who isn’t a card yet, and takes one out, as other apps read it', async () => {
+  it('makes a group, puts people in it and takes one out', async () => {
     const path = await makeBook('Contacts')
     await put(path, 'a', card('a', 'Anna Weber', 'anna@acme.de'))
     const book = await books.add({ kind: 'carddav', url: CARDDAV, username: user, password: PASSWORD })
@@ -147,12 +147,12 @@ describe('CardDAV', () => {
     expect(notices).toEqual([expect.stringMatching(/That group is no longer there\.$/)])
   })
 
-  it('says so when the server has no address books for the sign-in, and keeps nothing', async () => {
+  it('says so when the server has no address books', async () => {
     await expect(books.add({ kind: 'carddav', url: CARDDAV, username: user, password: PASSWORD })).rejects.toThrow('has no address books for this sign-in')
     expect(books.list()).toEqual([])
   })
 
-  it('saves someone to the address book as a new card, and they count as saved', async () => {
+  it('saves someone to the address book as a new card', async () => {
     const path = await makeBook('Contacts')
     const book = await books.add({ kind: 'carddav', url: CARDDAV, username: user, password: PASSWORD })
     await saveContact({ book: book.id }, { address: 'New@Example.com', name: 'Nora Neu', organization: 'Neu AG' })
@@ -164,7 +164,7 @@ describe('CardDAV', () => {
     await expect(saveContact({ book: book.id }, { address: 'new@example.com', name: 'Nora Neu' })).rejects.toThrow('among your contacts already')
   })
 
-  it('merges copies in one book into one, handing it their groups and picture, and keeps another account’s copy in sync', async () => {
+  it('merges copies in one book into one', async () => {
     const own = user
     const path = await makeBook('Contacts')
     await put(path, 'a1', card('a1', 'Anna Weber', 'anna@acme.de'))
@@ -200,7 +200,7 @@ describe('CardDAV', () => {
     expect(await duplicates()).toEqual([])
   })
 
-  it('asks the book only what changed since it was read, and has what another app added, changed and deleted', async () => {
+  it('asks the book only what changed since it was read', async () => {
     const path = await makeBook('Contacts')
     await put(path, 'a', card('a', 'Anna Weber', 'anna@acme.de'))
     await put(path, 'b', card('b', 'Ben', 'ben@example.com'))
@@ -239,7 +239,7 @@ describe('CardDAV', () => {
 describe('LDAP', () => {
   const add = (extra = {}) => books.add({ kind: 'ldap', url: LDAP.url, ...extra })
 
-  it('reads the directory anonymously, under the base it names, and searches it by every word typed', async () => {
+  it('reads the directory anonymously and searches it by every word typed', async () => {
     const tag = randomUUID().slice(0, 6)
     await employee({ name: `Lena Kraus${tag}`, mail: `lena.${tag}@example.com`, title: 'Engineer', department: 'Platform' })
     await employee({ name: `Lars Kraus${tag}`, mail: `lars.${tag}@example.com` })
@@ -251,7 +251,7 @@ describe('LDAP', () => {
     expect(await books.search('*)(mail=*')).toEqual([])
   })
 
-  it('says who someone is in the person panel, with the picture the directory keeps; they are not saved contacts', async () => {
+  it('says who someone is in the person panel without saving them', async () => {
     const tag = randomUUID().slice(0, 6)
     await employee({ name: 'Mia Roth', mail: `mia.${tag}@example.com`, title: 'Designer', department: 'Brand', photo: Buffer.from([0xff, 0xd8, 0xff]) })
     await add()
@@ -261,7 +261,7 @@ describe('LDAP', () => {
     expect(await profileOf(`nobody.${tag}@example.com`)).toBeUndefined()
   })
 
-  it('knows the directory’s groups with an address, how many are in each, and who is', async () => {
+  it('knows the directory’s groups with an address', async () => {
     const tag = randomUUID().slice(0, 6)
     const lena = await employee({ name: `Lena Group${tag}`, mail: `lena.g${tag}@example.com` })
     const lars = await employee({ name: `Lars Group${tag}`, mail: `lars.g${tag}@example.com` })
@@ -283,7 +283,7 @@ describe('LDAP', () => {
     expect(await books.directoryMembers(`nobody.${tag}@example.com`)).toBeNull()
   })
 
-  it('signs in with a bind DN, and says so when the password is wrong', async () => {
+  it('signs in with a bind DN', async () => {
     expect(await add({ username: LDAP.admin, password: LDAP.password, base: `ou=people,${LDAP.base}` })).toMatchObject({ username: LDAP.admin, base: `ou=people,${LDAP.base}` })
     await expect(add({ username: LDAP.admin, password: 'wrong' })).rejects.toThrow('did not accept that sign-in')
   })

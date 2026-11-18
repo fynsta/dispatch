@@ -24,14 +24,14 @@ function setup(settings: Settings = {}) {
 }
 
 describe('IdentitySettings', () => {
-  it('shows Gmail’s addresses, which are not typed in, and says what to add for each kind of account', () => {
+  it('shows Gmail’s addresses without a field to type one', () => {
     setup()
     expect(screen.getByText(/Gina at work <gina@work.com>/)).toBeInTheDocument()
     expect(screen.getByText(/shared mailbox/)).toBeInTheDocument()
     expect(screen.queryByLabelText('Address')).toBeNull()
   })
 
-  it('adds a shared mailbox with its signature, and saves as it closes', async () => {
+  it('adds a shared mailbox with its signature', async () => {
     const { onSave, close, user } = setup({ signatures: { m: 'Max' } })
     await user.click(screen.getAllByRole('button', { name: 'Add address' })[1])
     fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Sales' } })

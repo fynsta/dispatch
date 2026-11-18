@@ -9,7 +9,7 @@ afterEach(() => {
 })
 
 describe('reading in the background', () => {
-  it('goes ahead each round while a window shows, and for a few minutes after the last hid', () => {
+  it('goes ahead each round while a window shows', () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     expect([mayRead('a'), mayRead('a')]).toEqual([true, true])
     windowsShown(false)
@@ -17,7 +17,7 @@ describe('reading in the background', () => {
     expect(mayRead('a')).toBe(true)
   })
 
-  it('goes ahead every half hour at most once no window has shown for five minutes, each area by itself', () => {
+  it('goes ahead every half hour at most once no window has shown', () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     mayRead('a')
     windowsShown(false)
@@ -28,7 +28,7 @@ describe('reading in the background', () => {
     expect(mayRead('a')).toBe(false)
   })
 
-  it('catches up as a window shows again after that, and not after a moment hidden', () => {
+  it('catches up as a window shows again, but not after a moment hidden', () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     const round = vi.fn()
     whenShownAgain('a', round)

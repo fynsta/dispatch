@@ -6,7 +6,7 @@ import { ExtensionDialog } from './ExtensionDialogs'
 const press = (key: string, more = {}) => fireEvent.keyDown(screen.getByRole('dialog'), { key, ...more })
 
 describe('what extensions show', () => {
-  it('asks with a form whose choices tick one by one or a whole group, and answers its values on ⌘↵', () => {
+  it('asks with a form and answers its values on ⌘↵', () => {
     const resolve = vi.fn()
     const onClose = vi.fn()
     const form = {
@@ -46,7 +46,7 @@ describe('what extensions show', () => {
     expect(resolve).toHaveBeenCalledWith({ folders: ['a/INBOX', 'b/INBOX'], days: ['2026-11-01', '2026-11-10'], what: 'old newsletters and receipts' })
   })
 
-  it('lists rows ticked, unticks one or a whole group with Space, ↑ and ↓ going through the groups’ headings too, and answers what is still ticked', () => {
+  it('lists rows to tick and answers what is still ticked', () => {
     const resolve = vi.fn()
     const rows = [
       { id: '1', title: 'Sale', group: 'Newsletters' },
@@ -67,7 +67,7 @@ describe('what extensions show', () => {
     expect(resolve).toHaveBeenCalledWith(['1'])
   })
 
-  it('shows the message at hand beside the list, as the row moves', async () => {
+  it('shows the message at hand beside the list', async () => {
     const read = vi.fn(async (id: string) => ({ html: id === '3' ? '<p>Rendered</p>' : null, text: `Text of ${id}` }))
     const rows = [
       { id: '1', title: 'Sale' },

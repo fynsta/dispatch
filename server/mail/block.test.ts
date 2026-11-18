@@ -71,7 +71,7 @@ afterEach(async () => {
 const done = async (result) => (await settled(), result)
 
 describe('blocking someone', () => {
-  it('has one filter in each account hold everyone blocked, and unblocking the last takes it away', async () => {
+  it('has one filter in each account hold everyone blocked', async () => {
     hosts.rules[work.id] = [{ id: 'f0' }]
     expect(await done(block(' Spam@Pushy.example '))).toEqual({ blocked: true })
     await done(block('more@pushy.example'))
@@ -90,7 +90,7 @@ describe('blocking someone', () => {
     expect(notices).toEqual([])
   })
 
-  it('blocks at once, and tells every window, while the hosts take their time', async () => {
+  it('blocks at once and tells every window', async () => {
     let letGo
     hosts.held = new Promise((resolve) => (letGo = resolve))
     expect(block('spam@pushy.example')).toEqual({ blocked: true })
@@ -103,7 +103,7 @@ describe('blocking someone', () => {
     expect(waiting.all()).toEqual([])
   })
 
-  it('says which account would not take the filter, and stays blocked in the others', async () => {
+  it('says which account would not take the filter', async () => {
     hosts.refuse.add(home.id)
     await done(block('spam@pushy.example'))
     expect(hosts.rules[work.id]).toEqual([{ id: 'b1', senders: ['spam@pushy.example'] }])
@@ -111,7 +111,7 @@ describe('blocking someone', () => {
     expect(notices).toEqual(['! me@home.example would not change its filters for blocked senders: Google hasn’t allowed Dispatch to change filters.'])
   })
 
-  it('changes each account once for several blocked while it waits, to hold all of them', async () => {
+  it('changes each account once for several blocked', async () => {
     hosts.away.add(home.id)
     await done(block('a@pushy.example'))
     await done(block('b@pushy.example'))
@@ -138,7 +138,7 @@ describe('blocking someone', () => {
     expect(notices.at(-1)).toBe('me@home.example is back. What you changed meanwhile is done.')
   })
 
-  it('says nothing of an account the windows show offline already', async () => {
+  it('says nothing of an account shown offline', async () => {
     const reach = await import('../net/reach.ts')
     reach.wentDown(home.id)
     hosts.away.add(home.id)
@@ -154,7 +154,7 @@ describe('blocking someone', () => {
     reach.reset()
   })
 
-  it('unblocking while the block waits leaves no filter', async () => {
+  it('leaves no filter when unblocking while the block waits', async () => {
     hosts.away.add(home.id)
     await done(block('spam@pushy.example'))
     unblock('spam@pushy.example')
@@ -169,7 +169,7 @@ describe('blocking someone', () => {
     expect(waiting.all()).toEqual([])
   })
 
-  it('takes away a filter made as it was unblocked, while the block was being done', async () => {
+  it('takes away a filter made while unblocking', async () => {
     let letGo
     hosts.held = new Promise((resolve) => (letGo = resolve))
     block('spam@pushy.example')
@@ -190,7 +190,7 @@ describe('blocking someone', () => {
     expect(hosts.rules[home.id]).toHaveLength(1)
   })
 
-  it('stays blocked in the other accounts when one is removed, which takes its filters with it', async () => {
+  it('stays blocked in other accounts when one is removed', async () => {
     await done(block('spam@pushy.example'))
     removeAccount(home.id)
     expect(settings().blocked).toEqual({ 'spam@pushy.example': [] })
@@ -213,7 +213,7 @@ describe('blocks made before blocked senders shared a filter', () => {
     })
   }
 
-  it('go at the start, once the shared filter holds who they blocked', async () => {
+  it('go at the start once the shared filter holds who they blocked', async () => {
     old()
     check()
     await settled()
@@ -225,7 +225,7 @@ describe('blocks made before blocked senders shared a filter', () => {
     expect(waiting.all()).toEqual([])
   })
 
-  it('go with someone unblocked, even before the start brought the rest over', async () => {
+  it('go with someone unblocked', async () => {
     old()
     await done(unblock('a@pushy.example'))
     expect(hosts.rules[work.id]).toEqual([{ id: 'mine' }, { id: 'b1', senders: ['b@pushy.example'] }])
@@ -233,7 +233,7 @@ describe('blocks made before blocked senders shared a filter', () => {
     expect(settings().blocked).toEqual({ 'b@pushy.example': [] })
   })
 
-  it('are left where a host would not delete them, as the shared filter blocks them anyway', async () => {
+  it('are left where a host would not delete them', async () => {
     old()
     hosts.failDelete.add(home.id)
     check()
@@ -243,7 +243,7 @@ describe('blocks made before blocked senders shared a filter', () => {
     expect(notices).toEqual([])
   })
 
-  it('reach an account added since someone was blocked, at the start', async () => {
+  it('reach an account added since someone was blocked', async () => {
     await done(block('spam@pushy.example'))
     const added = account('me@new.example')
     check()

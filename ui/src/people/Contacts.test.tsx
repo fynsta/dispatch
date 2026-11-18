@@ -86,7 +86,7 @@ async function openContacts() {
 afterEach(() => vi.restoreAllMocks())
 
 describe('contacts', () => {
-  it('lists everyone you have mail with from the sidebar, the one picked in the panel beside', async () => {
+  it('lists everyone you have mail with', async () => {
     const server = await start()
     await openContacts()
     expect(document.querySelector('.section-rail [aria-current]')?.textContent).toBe('People')
@@ -100,7 +100,7 @@ describe('contacts', () => {
     expect(server.requests('GET messages').every((r) => r.params.get('account') !== 'contacts')).toBe(true)
   })
 
-  it('comes back to what it listed and the person picked, also after starting again', async () => {
+  it('comes back to what it listed and who was picked', async () => {
     const server = await start({}, [me], (server) => (server.on('GET address-books', () => []), server.on('GET account-contacts', () => [])))
     await openContacts()
     const sidebar = () => screen.getByRole('navigation', { name: 'People' })
@@ -124,7 +124,7 @@ describe('contacts', () => {
     await waitFor(() => expect(shown()).toBe('Zoë Quiet'))
   })
 
-  it('keeps the one picked picked when the list changes order around them', async () => {
+  it('keeps the one picked when the list changes order', async () => {
     let list = people
     await start({}, [me], (server) => server.on('GET people', () => list))
     await openContacts()
@@ -137,7 +137,7 @@ describe('contacts', () => {
     expect(shown()).toBe('Ben Okafor')
   })
 
-  it('finds someone by name, address or organisation, and ↵ shows all mail with them', async () => {
+  it('finds someone by name, address or organisation', async () => {
     const server = await start()
     await openContacts()
     press('/')
@@ -156,7 +156,7 @@ describe('contacts', () => {
     expect(firstShown('.contacts')).toBeNull()
   })
 
-  it('heads the list as Tasks and Calendar do, and shows the saved contacts alone from the sidebar', async () => {
+  it('heads the list as Tasks and Calendar do', async () => {
     await start({}, [me], (server) => (server.on('GET address-books', () => []), server.on('GET account-contacts', () => [])))
     await openContacts()
     expect(document.querySelector('.section-head-heading')?.textContent).toBe('People 3 people')
@@ -176,7 +176,7 @@ describe('contacts', () => {
     expect(screen.getByRole('tab', { selected: true })).toHaveTextContent('People')
   })
 
-  it('makes a new contact with C, and G P comes back; the panel still writes to the one picked', async () => {
+  it('makes a new contact with C, leaving the one picked as it was', async () => {
     await start()
     press('g')
     press('p')
@@ -195,7 +195,7 @@ describe('contacts', () => {
     await waitFor(() => expect(recipientsIn('To')).toBe('Ben Okafor <ben@gmail.com>'))
   })
 
-  it('makes a new contact with the button at the header’s end too, named New contact there', async () => {
+  it('makes a new contact with the header button too', async () => {
     await start()
     await openContacts()
     const button = document.querySelector('header button.compose') as HTMLElement
@@ -204,7 +204,7 @@ describe('contacts', () => {
     expect(screen.getByRole('dialog', { name: 'New contact' })).toBeInTheDocument()
   })
 
-  it('offers over the list to review people saved more than once, only where there are some', async () => {
+  it('offers to review people saved more than once', async () => {
     const twice = { id: 'zoe', records: [] }
     let groups = [twice]
     await start({}, [me], (server) => server.on('GET contacts/duplicates', () => groups))
@@ -218,7 +218,7 @@ describe('contacts', () => {
     await waitFor(() => expect(screen.queryByText('1 person is saved more than once')).toBeNull())
   })
 
-  it('searches all mail for the words of its search with ⌘↵, as Tasks do', async () => {
+  it('searches all mail with ⌘↵', async () => {
     const server = await start()
     await openContacts()
     fireEvent.click(within(document.querySelector('header') as HTMLElement).getByRole('button', { name: /^Search/ }))
@@ -245,7 +245,7 @@ describe('groups', () => {
   }
   const family: ContactGroup = { id: 'book-1 fam', place: { book: 'book-1' }, name: 'Family', where: 'iCloud', members: [{ name: 'Ben', address: 'ben@gmail.com' }] }
 
-  it('lists a group’s members A to Z, as People knows them, filtered by what they match', () => {
+  it('lists a group’s members A to Z', () => {
     const listed = memberRows(board, people, '')
     expect(listed.map((r) => r.name)).toEqual(['Anna Schmidt', 'Treasurer'])
     expect(listed[0]).toMatchObject({ organization: 'Acme GmbH', count: 42, inGroup: 'contactGroups/board' })
@@ -254,7 +254,7 @@ describe('groups', () => {
     expect(memberRows(board, people, 'nobody')).toEqual([])
   })
 
-  it('shows a group from under Groups in the sidebar, writes to all of it, and shows a member in the panel', async () => {
+  it('shows a group from the sidebar', async () => {
     await start({}, [me], (server) => server.on('GET groups', () => [board, family]))
     await openContacts()
     const sidebar = screen.getByRole('navigation', { name: 'People' })
@@ -279,7 +279,7 @@ describe('groups', () => {
     expect(heading).toHaveTextContent('Groups2')
   })
 
-  it('⇧⌘1 to ⇧⌘4 show Everyone, Unanswered, Saved and Birthdays, and ⇧⌘5 one group after another', async () => {
+  it('⇧⌘1 to ⇧⌘5 switch the list', async () => {
     await start({}, [me], (server) => server.on('GET groups', () => [board, family]))
     await openContacts()
     await waitFor(() => expect(within(screen.getByRole('navigation', { name: 'People' })).getByRole('button', { name: /^Family/ })).toBeInTheDocument())
@@ -299,7 +299,7 @@ describe('groups', () => {
     await waitFor(() => expect(screen.getByText('Nobody waits for your answer.')).toBeTruthy())
   })
 
-  it('orders the groups by dragging them, which ⇧⌘5 goes through then', async () => {
+  it('orders the groups by dragging them', async () => {
     let server!: FakeServer
     await start({}, [me], (s) => ((server = s), s.on('GET groups', () => [board, family])))
     await openContacts()
@@ -316,7 +316,7 @@ describe('groups', () => {
     await waitFor(() => expect(rows()).toEqual(['Ben Okafor']))
   })
 
-  it('goes back to the inbox with G I, whatever ⇧G does in People', async () => {
+  it('goes back to the inbox with G I', async () => {
     await start()
     await openContacts()
     press('g')
@@ -330,7 +330,7 @@ describe('groups', () => {
     expect(screen.getByRole('dialog', { name: 'New contact' })).toBeInTheDocument()
   })
 
-  it('puts someone in a group, takes a member out, and makes a new one, where Google keeps them', async () => {
+  it('edits a group’s members where Google keeps them', async () => {
     const work = { ...account('a1', 'me@work.example'), kind: 'google' as const }
     const server = await start({}, [work], (server) => {
       server.on('GET groups', () => [board, family])
@@ -360,7 +360,7 @@ describe('groups', () => {
     expect(server.requests('GET groups').length).toBeGreaterThan(2)
   })
 
-  it('has no Groups heading without groups, and ⇧⌘5 does nothing', async () => {
+  it('has no Groups heading without groups', async () => {
     const server = await start({}, [me], (server) => server.on('GET groups', () => []))
     await openContacts()
     await waitFor(() => expect(server.requests('GET groups').length).toBeGreaterThan(0))
@@ -371,7 +371,7 @@ describe('groups', () => {
 })
 
 describe('what can be done with someone', () => {
-  it('opens from their profile in the panel, and does what is picked', async () => {
+  it('opens from their profile in the panel', async () => {
     const writeText = vi.fn().mockResolvedValue(undefined)
     Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
     const server = await start()
@@ -393,7 +393,7 @@ describe('what can be done with someone', () => {
     await waitFor(() => expect(server.requests('GET messages').at(-1)!.params.get('q')).toBe('with:anna@acme.example has:attachment'))
   })
 
-  it('makes them a VIP, whose mail always notifies, and no longer one', async () => {
+  it('makes them a VIP', async () => {
     const server = await start()
     await openContacts()
     await waitFor(() => expect(shown()).toBe('Anna Schmidt'))
@@ -406,7 +406,7 @@ describe('what can be done with someone', () => {
     await waitFor(() => expect(server.requests('POST settings').at(-1)!.body).toEqual({ notifications: { vips: [] } }))
   })
 
-  it('opens on a right-click on a contact, and on someone’s name in a conversation', async () => {
+  it('opens on a right-click on a contact or a name', async () => {
     const writeText = vi.fn().mockResolvedValue(undefined)
     Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
     await start()
@@ -432,7 +432,7 @@ describe('saving someone to contacts', () => {
   const work = { ...account('a3', 'me@work.example'), kind: 'google' as const }
   const home = { ...account('a2', 'me@outlook.com'), kind: 'microsoft' as const }
 
-  it('is offered for someone not saved, in a Google or Microsoft account, and asks which one when there are several', async () => {
+  it('is offered for someone not saved', async () => {
     const server = await start({}, [work])
     server.on('POST contacts/save', () => ({ saved: true }))
     await openContacts()
@@ -450,7 +450,7 @@ describe('saving someone to contacts', () => {
     expect(menu()).not.toContain('Save to contacts')
   })
 
-  it('asks which account with several, and none for an account with a password', async () => {
+  it('asks which account when there are several', async () => {
     const server = await start({}, [me, work, home])
     server.on('POST contacts/save', () => ({ saved: true }))
     await openContacts()
@@ -464,7 +464,7 @@ describe('saving someone to contacts', () => {
     expect(server.requests('POST contacts/save')[0].body).toMatchObject({ accountId: 'a2', address: 'ben@gmail.com', organization: '' })
   })
 
-  it('opens the contact from the panel’s Save, to fill in at once', async () => {
+  it('opens the contact from the panel’s Save', async () => {
     const server = await start({}, [work], (s) => s.on('PATCH contacts', () => ({ changed: true })))
     server.on('POST contacts/save', () => ({ saved: true }))
     await openContacts()
@@ -501,7 +501,7 @@ describe('saving someone to contacts', () => {
     expect(server.requests('POST contacts/save')).toEqual([])
   })
 
-  it('offers a copy in the accounts their mail comes to that have no contact for them, and stops when kept apart', async () => {
+  it('offers a copy in accounts that have no contact for them', async () => {
     let copyTo = ['a3', 'a2']
     const server = await start({}, [me, work, home], (s) => {
       s.on('GET person', ({ params }) => ({ ...info(people.find((c) => c.address === params.get('address'))!), savedIn: 'me@gmail.com', mailIn: ['a1', 'a3', 'a2'], copyTo }))
@@ -549,7 +549,7 @@ describe('a new contact', () => {
   const sheet = () => screen.getByRole('dialog', { name: 'New contact' })
   const fill = (label: string, value: string) => fireEvent.change(within(sheet()).getByLabelText(label), { target: { value } })
 
-  it('starts from what People was filtered by, saves to the account picked, and lists them picked', async () => {
+  it('starts from what People was filtered by', async () => {
     const server = await start({}, [me, work, home], (s) => s.on('GET person', ({ params }) => info(people.find((c) => c.address === params.get('address')) ?? contact({ address: params.get('address')!, name: 'Lea Vogel', saved: true }))))
     server.on('POST contacts/save', () => ({ saved: true }))
     await openContacts()
@@ -571,7 +571,7 @@ describe('a new contact', () => {
     await waitFor(() => expect(document.querySelector('.list-row.contact[data-selected] strong')?.textContent).toBe('Lea Vogel'))
   })
 
-  it('takes an address typed in the find field as the address, and shows what went wrong in the sheet', async () => {
+  it('takes an address typed in the find field', async () => {
     const server = await start({}, [work])
     server.on('POST contacts/save', () => {
       throw new Error('lea@vogel.example is among your contacts already.')
@@ -588,7 +588,7 @@ describe('a new contact', () => {
     expect(await within(sheet()).findByRole('alert')).toHaveTextContent('lea@vogel.example is among your contacts already.')
   })
 
-  it('asks the account for the permission where it lacks it, as saving someone does', async () => {
+  it('asks the account for the permission it lacks', async () => {
     const server = await start({}, [work])
     server.on('POST contacts/save', () => {
       throw Object.assign(new Error('Google hasn’t allowed Dispatch to add to this account’s contacts.'), { access: 'google' })
@@ -601,7 +601,7 @@ describe('a new contact', () => {
     expect(await screen.findByRole('dialog', { name: 'Save Lea Vogel to contacts' })).toBeInTheDocument()
   })
 
-  it('says where contacts can go when there is nowhere, and saves nothing', async () => {
+  it('says where contacts can go when there is nowhere', async () => {
     await start({}, [me], (s) => s.on('GET address-books', () => []))
     await openContacts()
     fireEvent.click(document.querySelector('header button.compose')!)
@@ -625,7 +625,7 @@ describe('address books', () => {
   const directory = { id: 'b1', kind: 'ldap' as const, name: 'ldap.example.com', url: 'ldaps://ldap.example.com', username: null, account: null, base: 'dc=example,dc=com', added: day(1) }
   const icloud = { id: 'b2', kind: 'carddav' as const, name: 'me@icloud.com', url: 'https://contacts.icloud.com/1/', username: 'me@icloud.com', account: null, base: null, added: day(1), count: 3, writable: true }
 
-  it('adds whom the directories have to what People is filtered by, and saves them to a CardDAV address book', async () => {
+  it('adds whom the directories have', async () => {
     const server = await start({}, [me], (server) => {
       server.on('GET address-books', () => [directory, icloud])
       server.on('POST contacts/save', () => ({ saved: true }))
@@ -667,7 +667,7 @@ describe('address books', () => {
 })
 
 describe('blocking someone', () => {
-  it('blocks from the menu, moves their inbox mail to Spam, and Z takes both back', async () => {
+  it('blocks from the menu, and Z takes it back', async () => {
     const server = await start()
     const hello = server.mail[0]
     let blocked: Record<string, unknown> = {}
@@ -694,7 +694,7 @@ describe('blocking someone', () => {
     await waitFor(() => expect(menu().at(-1)).toBe('Block'))
   })
 
-  it('lists them where their mail puts them once Z has given it back', async () => {
+  it('lists them where their mail puts them after Z', async () => {
     let blocked: Record<string, unknown> = {}
     let back = true
     // Blocked, Anna's mail is in Spam and she comes last; given back, it makes her first again.
@@ -753,7 +753,7 @@ describe('blocking someone with more mail than a page holds', () => {
 })
 
 describe('turning Calendar and People off', () => {
-  it('takes them out of the rail, the palette and their keys, until the palette turns them on', async () => {
+  it('takes them out of the rail until the palette turns them on', async () => {
     const server = await start({ calendar: false, people: false })
     const sidebar = () => [...document.querySelectorAll('.section-rail-label')].map((n) => n.textContent)
     expect(sidebar()).not.toContain('People')
@@ -780,7 +780,7 @@ describe('who wrote last, and the order', () => {
     contact({ address: 'zoe@quiet.example', name: 'Zoë Quiet', saved: true }),
   ]
 
-  it('marks whom you owe an answer, and whose last mail was yours, with their other addresses counted', async () => {
+  it('marks whom you owe an answer', async () => {
     await start({}, [me], () => {}, list)
     fireEvent.click(screen.getByRole('button', { name: /^People/ }))
     await waitFor(() => expect(rows()).toEqual(['Anna Schmidt', 'Ben Okafor', 'Zoë Quiet']))
@@ -794,7 +794,7 @@ describe('who wrote last, and the order', () => {
     expect(screen.getByRole('navigation', { name: 'People' }).querySelector('.item:nth-child(2)')!.textContent).toBe('Unanswered1')
   })
 
-  it('lists A to Z with ⇧O, under their first letters, and keeps it', async () => {
+  it('lists A to Z with ⇧O', async () => {
     const server = await start({}, [me], () => {}, list)
     fireEvent.click(screen.getByRole('button', { name: /^People/ }))
     await waitFor(() => expect(rows()).toHaveLength(3))
@@ -805,7 +805,7 @@ describe('who wrote last, and the order', () => {
     await waitFor(() => expect(server.requests('POST settings').at(-1)!.body).toEqual({ peopleOrder: 'recent' }))
   })
 
-  it('shows those waiting for an answer alone, and Done marks their message as needing none, leaving it in the inbox', async () => {
+  it('shows those waiting for an answer alone', async () => {
     const waiting = mail({ subject: 'Lunch?', messageId: '<lunch@test>', from: anna, to: [self], date: ago(0) })
     const server = await start({}, [me], (s) => {
       s.on('GET person', ({ params }) => ({ ...info(list.find((c) => c.address === params.get('address'))!), unanswered: params.get('address') === anna.address ? waiting : null }))
@@ -821,7 +821,7 @@ describe('who wrote last, and the order', () => {
     expect(server.requests('POST move')).toHaveLength(0)
   })
 
-  it('picks several with X and ⇧J, writes to them all with C, and Esc lets go', async () => {
+  it('picks several with X and ⇧J', async () => {
     await start({}, [me], () => {}, list)
     fireEvent.click(screen.getByRole('button', { name: /^People/ }))
     await waitFor(() => expect(rows()).toHaveLength(3))
@@ -857,7 +857,7 @@ describe('a group shown alone', () => {
     ],
   }
 
-  it('adds people with ⇧G, takes one out with ⌫, renames it with R, and deletes it from its menu', async () => {
+  it('edits a group with ⇧G, ⌫, R and its menu', async () => {
     const work = { ...account('a1', 'me@work.example'), kind: 'google' as const }
     let groups = [board]
     const server = await start({}, [work], (s) => {
@@ -895,7 +895,7 @@ describe('a group shown alone', () => {
     await waitFor(() => expect(document.querySelector('.section-head-heading')?.textContent).toBe('People 3 people'))
   }, 20000)
 
-  it('renames it to no name another group has, as a new group can’t take one, but to its own in another case', async () => {
+  it('renames a group to no name another group has', async () => {
     const work = { ...account('a1', 'me@work.example'), kind: 'google' as const }
     const club: ContactGroup = { ...board, id: 'contactGroups/club', name: 'Book club', members: [] }
     const server = await start({}, [work], (s) => {
@@ -919,7 +919,7 @@ describe('a group shown alone', () => {
     expect(document.querySelector('.palette')?.textContent).not.toMatch(/New group/)
   })
 
-  it('opens its menu at the pointer from a right-click in the sidebar, without its keys where it isn’t shown', async () => {
+  it('opens its menu at the pointer from a right-click', async () => {
     const work = { ...account('a1', 'me@work.example'), kind: 'google' as const }
     await start({}, [work], (s) => s.on('GET groups', () => [board]))
     await openContacts()
@@ -935,7 +935,7 @@ describe('a group shown alone', () => {
 })
 
 describe('copies kept in sync', () => {
-  it('names every account a contact’s copies are kept in sync in, as equals, and stops syncing them from the panel', async () => {
+  it('names every account a contact is kept in sync in', async () => {
     let synced = ['me@northwind.test']
     const server = await start({}, [me], (s) => {
       s.on('GET person', ({ params }) => ({ ...info(people.find((c) => c.address === params.get('address'))!), savedIn: 'me@gmail.com', syncedWith: synced }))
@@ -956,7 +956,7 @@ describe('copies kept in sync', () => {
 })
 
 describe('editing a contact', () => {
-  it('opens with E for a saved one, and ⌘↵ writes its name, addresses with their labels and details where it is kept', async () => {
+  it('opens with E for a saved contact', async () => {
     const details = { phones: [{ kind: 'mobile' as const, value: '+49 170 1' }], places: [], birthday: null, websites: [], notes: '' }
     const server = await start({}, [me], (s) => {
       s.on('GET person', ({ params }) => ({ ...info(people.find((c) => c.address === params.get('address'))!), savedIn: 'me@gmail.com', addresses: ['zoe@home.example'], labels: { 'zoe@home.example': 'Privat' }, details }))
@@ -1013,7 +1013,7 @@ describe('finding a contact by what is written differently', () => {
 })
 
 describe('People by birthday', () => {
-  it('lists those with a birthday, the next first, today’s before all', () => {
+  it('lists those with a birthday, the next first', () => {
     const now = new Date(2026, 4, 17, 9)
     const list = [
       { ...people[0], birthday: '1990-05-18' },

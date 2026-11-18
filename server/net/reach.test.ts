@@ -19,7 +19,7 @@ describe('missed', () => {
     expect(isDown('acc')).toBe(false)
   })
 
-  it('leaves it online when the Mac slept while it connected, as a connection begun in a dark wake times out at the next', () => {
+  it('leaves it online when the Mac slept while it connected', () => {
     vi.useFakeTimers()
     const from = Date.now()
     vi.setSystemTime(from + 15 * 60_000)

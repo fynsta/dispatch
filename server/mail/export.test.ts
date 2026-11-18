@@ -17,7 +17,7 @@ afterEach(() => rm(into, { recursive: true, force: true }))
 const reading = (folders: any[], mail: Record<string, any[]>) => ({ folders: async () => folders, sources: async function* (_: unknown, path: string) { for (const m of mail[path] ?? []) yield m } })
 
 describe('folderNames', () => {
-  it('names a folder by the ones above it, with names a file system takes', () => {
+  it('names a folder by the ones above it', () => {
     const all = [folder('Archive', 'Archive'), folder('Archive/2025', '2025', { parent: 'Archive' }), folder('Archive/2025/Q1: taxes', 'Q1: taxes', { parent: 'Archive/2025' })]
     expect(folderNames(all[2], all)).toEqual(['Archive', '2025', 'Q1  taxes'])
     expect(folderNames(all[0], all)).toEqual(['Archive'])
@@ -30,7 +30,7 @@ describe('folderNames', () => {
 })
 
 describe('exportMail', () => {
-  it('writes an .eml file for each message in a folder for each folder, named after its subject, numbered where they match, dated as it came', async () => {
+  it('writes an .eml file for each message', async () => {
     const folders = [folder('INBOX', 'Inbox'), folder('Archive', 'Archive'), folder('Archive/2025', '2025', { parent: 'Archive' })]
     const done = await exportMail(account, into, { format: 'eml', reading: reading(folders, { INBOX: [message(1, 'Lunch?'), message(2, 'Lunch?'), message(3, 'Re: Q3')], 'Archive/2025': [message(4, 'Old')] }) })
     expect(done).toEqual({ folders: 3, messages: 4, failed: [] })
@@ -41,7 +41,7 @@ describe('exportMail', () => {
     expect((await stat(join(into, 'me@example.com', 'Inbox', 'Lunch.eml'))).mtime).toEqual(new Date('2026-01-05T09:04:03Z'))
   })
 
-  it('writes an .mbox file for each folder, which reads back as the messages', async () => {
+  it('writes an .mbox file for each folder', async () => {
     const folders = [folder('INBOX', 'Inbox'), folder('Archive', 'Archive'), folder('Archive/2025', '2025', { parent: 'Archive' })]
     const done = await exportMail(account, into, { format: 'mbox', reading: reading(folders, { INBOX: [message(1, 'Lunch?'), message(2, 'From the top', { source: raw('From the top', 'From here on\r\nFrom me') })], 'Archive/2025': [message(4, 'Old')] }) })
     expect(done.messages).toBe(3)
@@ -53,7 +53,7 @@ describe('exportMail', () => {
     expect(back[1].raw.toString()).toContain('From here on\r\nFrom me')
   })
 
-  it('never writes one folder’s .mbox over another’s whose name comes out the same', async () => {
+  it('never writes one folder’s .mbox over another’s', async () => {
     // A Mac's disk takes Work and work as one name; a colon and a space come out the same.
     const folders = [folder('Work', 'Work'), folder('work', 'work'), folder('a:b', 'a:b'), folder('a b', 'a b')]
     await exportMail(account, into, { format: 'mbox', reading: reading(folders, { Work: [message(1, 'One')], work: [message(2, 'Two')], 'a:b': [message(3, 'Three')], 'a b': [message(4, 'Four')] }) })
@@ -78,13 +78,13 @@ describe('exportMail', () => {
     }
   })
 
-  it('leaves out the folders other users share, as their mail is theirs', async () => {
+  it('leaves out the folders other users share', async () => {
     const done = await exportMail(account, into, { format: 'eml', reading: reading([folder('INBOX', 'Inbox'), folder('Shared/team', 'team', { shared: { owner: 'team', inbox: true } })], { INBOX: [message(1, 'Mine')], 'Shared/team': [message(2, 'Theirs')] }) })
     expect(done).toMatchObject({ folders: 1, messages: 1 })
     expect(await readdir(join(into, 'me@example.com'))).toEqual(['Inbox'])
   })
 
-  it('writes a Gmail account as Takeout does: All Mail, Spam and Trash alone, each message once with its labels', async () => {
+  it('writes a Gmail account as Takeout does, from All Mail, Spam and Trash only', async () => {
     const gmail = { ...account, kind: 'google' }
     const folders = [
       folder('INBOX', 'Inbox', { role: 'inbox' }),
@@ -117,19 +117,19 @@ describe('exportMail', () => {
     expect(back[0].raw.toString()).not.toContain('X-Gmail-Labels')
   })
 
-  it('names the account folder after its label, and leaves feeds out', async () => {
+  it('names the account folder after its label', async () => {
     const done = await exportMail({ ...account, label: 'Work' }, into, { format: 'eml', reading: reading([folder('INBOX', 'Inbox'), folder('feed/news', 'News', { url: 'https://x/rss' })], { INBOX: [message(1, 'Hi')] }) })
     expect(done.folders).toBe(1)
     expect(await readdir(join(into, 'Work'))).toEqual(['Inbox'])
   })
 
-  it('reports a folder it could not read and goes on with the rest', async () => {
+  it('reports a folder it could not read and goes on', async () => {
     const failing = { folders: async () => [folder('Broken', 'Broken'), folder('INBOX', 'Inbox')], sources: async function* (_: unknown, path: string) { if (path === 'Broken') throw new Error('No such mailbox'); yield message(1, 'Hi') } }
     const done = await exportMail(account, into, { format: 'eml', reading: failing })
     expect(done).toEqual({ folders: 1, messages: 1, failed: [{ folder: 'Broken', error: 'No such mailbox' }] })
   })
 
-  it('tells of each folder and each message, and stops at once when asked, keeping what is written', async () => {
+  it('stops at once when asked, keeping what is written', async () => {
     const stop = new AbortController()
     const folders: string[] = []
     const totals: number[] = []

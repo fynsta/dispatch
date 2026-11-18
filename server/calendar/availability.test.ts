@@ -19,7 +19,7 @@ describe('settled', () => {
 })
 
 describe('instantAt', () => {
-  it('finds a wall time in a zone, and none that the clocks skip', () => {
+  it('finds a wall time in a zone', () => {
     expect(new Date(instantAt('2026-10-21', '09:00', 'Europe/Zurich')).toISOString()).toBe('2026-10-21T07:00:00.000Z')
     expect(new Date(instantAt('2026-10-26', '09:00', 'Europe/Zurich')).toISOString()).toBe('2026-10-26T08:00:00.000Z')
     expect(instantAt('2026-03-29', '02:30', 'Europe/Zurich')).toBeNull()
@@ -30,7 +30,7 @@ describe('instantAt', () => {
 })
 
 describe('freeTimes', () => {
-  it('offers the hours of each day, from now on, as far ahead as set', () => {
+  it('offers the hours of each day from now on', () => {
     const times = freeTimes(ZURICH, { now: NOW, length: 60 })
     // Wednesday from now; Thursday and Friday whole; no weekend; Monday and Tuesday whole; then it stops.
     expect(startsOn(times, '2026-10-21')[0]).toBe('10:00')
@@ -95,7 +95,7 @@ describe('freeTimes', () => {
     expect(spring.map((t) => wall(t.start, 'Europe/Zurich'))).toEqual(['01:00', '01:30', '03:00'])
   })
 
-  it('keeps hours that open or close at a midnight the clocks skip', () => {
+  it('keeps hours that open or close at a skipped midnight', () => {
     // Havana goes forward at midnight, on Sunday 8 March: 00:00 is 01:00, so hours from 00:00 or to 24:00 still have their day.
     const midnight = { zone: 'America/Havana', notice: 0, ahead: 3, hours: { 0: [['00:00', '03:00']], 6: [['20:00', '24:00']] } }
     const times = freeTimes(midnight, { now: Date.parse('2026-03-07T12:00:00Z'), length: 60, step: 60 })

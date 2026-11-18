@@ -76,7 +76,7 @@ afterEach(async () => {
 })
 
 describe('saving someone to Google contacts', () => {
-  it('creates a contact with their name, address and organisation, and forgets the contacts read before', async () => {
+  it('creates a contact with their name, address and organisation', async () => {
     googleAllowed.add(google.id)
     await save(google, { address: ' Anna@Acme.example ', name: 'Anna Schmidt', organization: 'Acme GmbH' })
     expect(requests).toHaveLength(1)
@@ -91,7 +91,7 @@ describe('saving someone to Google contacts', () => {
     expect(requests[0].body).toEqual({ emailAddresses: [{ value: 'ben@gmail.com' }] })
   })
 
-  it('answers at once, and tells every window, while Google takes its time', async () => {
+  it('answers at once and tells every window, while Google takes its time', async () => {
     googleAllowed.add(google.id)
     let letGo
     fetch.mockImplementationOnce(async () => (await new Promise((resolve) => (letGo = resolve)), Response.json({ resourceName: 'people/c1' })))
@@ -105,20 +105,20 @@ describe('saving someone to Google contacts', () => {
     expect(told).toBe(2)
   })
 
-  it('asks for the permission while the account hasn’t allowed it, and sends nothing', async () => {
+  it('asks for the permission while the account hasn’t allowed it', async () => {
     await expect(saveContact(google, { address: 'anna@acme.example', name: 'Anna' })).rejects.toMatchObject({ access: 'google', permission: 'save-contacts' })
     expect(requests).toEqual([])
     expect(pictures.forget).not.toHaveBeenCalled()
   })
 
-  it('says so where Google says the token’s scopes aren’t enough after all', async () => {
+  it('says so where Google says the token’s scopes aren’t enough', async () => {
     googleAllowed.add(google.id)
     answers['people.googleapis.com'] = [403, { error: { message: 'Request had insufficient authentication scopes.', details: [{ reason: 'ACCESS_TOKEN_SCOPE_INSUFFICIENT' }] } }]
     await save(google, { address: 'anna@acme.example' })
     expect(notices).toEqual(['Could not save anna@acme.example to me@gmail.com: Google hasn’t allowed Dispatch to add to this account’s contacts.'])
   })
 
-  it('says what else Google refused, and they are no longer saved', async () => {
+  it('says what else Google refused and does not try again', async () => {
     googleAllowed.add(google.id)
     answers['people.googleapis.com'] = [429, { error: { message: 'Quota exceeded.' } }]
     await save(google, { address: 'anna@acme.example', name: 'Anna' })
@@ -128,7 +128,7 @@ describe('saving someone to Google contacts', () => {
     expect(pictures.forget).not.toHaveBeenCalled()
   })
 
-  it('waits while Google can’t be reached, and saves them once it can', async () => {
+  it('waits while Google can’t be reached', async () => {
     googleAllowed.add(google.id)
     fetch.mockRejectedValueOnce(Object.assign(new TypeError('fetch failed'), { cause: { code: 'ENOTFOUND' } }))
     await save(google, { address: 'anna@acme.example' })
@@ -142,7 +142,7 @@ describe('saving someone to Google contacts', () => {
 })
 
 describe('saving someone to Outlook contacts', () => {
-  it('creates a contact with their name split as Outlook shows it, their address and their company', async () => {
+  it('creates an Outlook contact with their name split as Outlook shows it', async () => {
     microsoftAllowed.add(microsoft.id)
     await save(microsoft, { address: 'paul@acme.example', name: 'Paul van der Berg', organization: 'Acme GmbH' })
     expect(requests[0]).toMatchObject({ host: 'graph.microsoft.com', path: '/v1.0/me/contacts', method: 'POST', token: 'Bearer contacts-me@northwind.test' })
@@ -156,7 +156,7 @@ describe('saving someone to Outlook contacts', () => {
     expect(pictures.forget).toHaveBeenCalledWith(microsoft.id)
   })
 
-  it('asks for Contacts.ReadWrite until it is allowed, and where Graph refuses it', async () => {
+  it('asks for Contacts.ReadWrite until it is allowed', async () => {
     await expect(saveContact(microsoft, { address: 'paul@acme.example' })).rejects.toMatchObject({ access: 'microsoft', permission: 'save-contacts' })
     expect(requests).toEqual([])
     microsoftAllowed.add(microsoft.id)
@@ -174,7 +174,7 @@ describe('what it never does', () => {
     expect(requests).toEqual([])
   })
 
-  it('has no contacts to write to in an account with a password, and takes only an address', async () => {
+  it('has no contacts to write to in an account with a password', async () => {
     await expect(saveContact(add('password', 'me@posteo.de'), { address: 'anna@acme.example' })).rejects.toThrow('Only Google and Microsoft accounts')
     googleAllowed.add(google.id)
     await expect(saveContact(google, { address: 'not an address' })).rejects.toThrow('That isn’t an address to save.')
@@ -186,7 +186,7 @@ describe('editing a contact', () => {
   const edit = async (address, fields) => (await editContact(address, fields), await settled())
   const anna = { name: 'Anna Weber', organization: 'Northwind', title: 'Lead', addresses: ['anna@weber.de', 'anna@acme.example'] }
 
-  it('changes a Google contact where it is kept, an address it had keeping its type, its department kept too', async () => {
+  it('changes a Google contact where it is kept', async () => {
     googleAllowed.add(google.id)
     vi.mocked(pictures.savedContacts).mockResolvedValue(new Map([['anna@acme.example', { name: 'A. Weber', addresses: [], saved: true, place: { account: google.id, contact: 'people/anna' } }]]))
     answers['people.googleapis.com'] = [200, { etag: 'e1', emailAddresses: [{ value: 'Anna@acme.example', type: 'work', metadata: { primary: true } }], organizations: [{ name: 'Acme', department: 'Design' }] }]
@@ -202,7 +202,7 @@ describe('editing a contact', () => {
     expect(pictures.forget).toHaveBeenCalledWith(google.id)
   })
 
-  it('labels a Google contact’s addresses as their type, and takes away a label no longer given', async () => {
+  it('labels a Google contact’s addresses as their type', async () => {
     googleAllowed.add(google.id)
     vi.mocked(pictures.savedContacts).mockResolvedValue(new Map([['anna@acme.example', { name: 'Anna Weber', saved: true, place: { account: google.id, contact: 'people/anna' } }]]))
     answers['people.googleapis.com'] = [200, { etag: 'e1', names: [{ displayName: 'Anna Weber' }], emailAddresses: [{ value: 'anna@acme.example', type: 'Studio', formattedType: 'Studio' }] }]
@@ -210,7 +210,7 @@ describe('editing a contact', () => {
     expect(requests.find((r) => r.path === '/v1/people/anna:updateContact').body.emailAddresses).toEqual([{ value: 'anna@weber.de', type: 'Privat' }, { value: 'anna@acme.example' }])
   })
 
-  it('writes a Google contact’s details, a number it had keeping what Google has of it', async () => {
+  it('writes a Google contact’s details', async () => {
     googleAllowed.add(google.id)
     vi.mocked(pictures.savedContacts).mockResolvedValue(new Map([['anna@acme.example', { name: 'Anna Weber', saved: true, place: { account: google.id, contact: 'people/anna' } }]]))
     answers['people.googleapis.com'] = [200, { etag: 'e1', names: [{ displayName: 'Anna Weber' }], phoneNumbers: [{ value: '+49 30 2', type: 'workFax', formattedType: 'Work Fax', metadata: { primary: true } }] }]
@@ -240,7 +240,7 @@ describe('editing a contact', () => {
     expect(waitingOf('edit')).toEqual([])
   })
 
-  it('writes an Outlook contact’s details in the fields Outlook has, and refuses what it can’t keep', async () => {
+  it('writes an Outlook contact’s details in the fields Outlook has', async () => {
     microsoftAllowed.add(microsoft.id)
     vi.mocked(pictures.savedContacts).mockResolvedValue(new Map([['anna@acme.example', { name: 'Anna Weber', saved: true, place: { account: microsoft.id, contact: 'AAMk1' } }]]))
     answers['graph.microsoft.com'] = [200, { displayName: 'Anna Weber' }]
@@ -273,7 +273,7 @@ describe('editing a contact', () => {
     await expect(refused({ birthday: '--02-30' })).rejects.toThrow('That birthday isn’t a day of the year.')
   })
 
-  it('tells every window at once, shows the change while it waits, and finds a contact just saved by its address', async () => {
+  it('tells every window at once and shows the change while it waits', async () => {
     googleAllowed.add(google.id)
     vi.mocked(pictures.savedContacts).mockResolvedValue(new Map([['anna@acme.example', { name: 'A. Weber', saved: true, place: { account: google.id } }]]))
     connections = [[{ resourceName: 'people/new', emailAddresses: [{ value: 'anna@acme.example' }] }]]
@@ -285,7 +285,7 @@ describe('editing a contact', () => {
     expect(requests.some((r) => r.path === '/v1/people/new:updateContact')).toBe(true)
   })
 
-  it('changes an Outlook contact, its name split as Outlook shows it, an address’s label after its name, with three addresses at most', async () => {
+  it('changes an Outlook contact', async () => {
     microsoftAllowed.add(microsoft.id)
     vi.mocked(pictures.savedContacts).mockResolvedValue(new Map([['anna@acme.example', { name: 'A. Weber', saved: true, place: { account: microsoft.id, contact: 'AAMk1' } }]]))
     await edit('anna@acme.example', { ...anna, labels: { 'anna@acme.example': 'Studio' } })
@@ -326,7 +326,7 @@ describe('editing a contact', () => {
     expect(requests.find((r) => r.path === '/v1/people/mary:updateContact').body.names).toEqual(names)
   })
 
-  it('changes nobody who isn’t saved, takes no address that is another contact’s, and needs one address at least', async () => {
+  it('changes nobody who isn’t saved', async () => {
     googleAllowed.add(google.id)
     vi.mocked(pictures.savedContacts).mockResolvedValue(
       new Map([
@@ -357,7 +357,7 @@ describe('Google labels', () => {
     expect(pictures.labelDeleted).toHaveBeenCalledWith(google.id, 'contactGroups/club')
   })
 
-  it('has deleted one Google no longer has, as when it was deleted a moment before', async () => {
+  it('has deleted one Google no longer has', async () => {
     googleAllowed.add(google.id)
     answers['people.googleapis.com'] = [404, { error: { code: 404, message: 'Requested entity was not found.', status: 'NOT_FOUND' } }]
     await changeGoogleLabel(google, 'contactGroups/club', { rename: null })
@@ -373,7 +373,7 @@ describe('Google labels', () => {
     expect(pictures.forget).toHaveBeenCalledWith(google.id)
   })
 
-  it('puts a contact in, found among every page of contacts by address, and saves someone who isn’t one first', async () => {
+  it('puts a contact in, found by address', async () => {
     googleAllowed.add(google.id)
     connections = [[{ resourceName: 'people/anna', emailAddresses: [{ value: 'other@x.de' }] }], [{ resourceName: 'people/ben', emailAddresses: [{ value: 'Ben@x.de' }] }]]
     await changeGoogleGroup(google, 'contactGroups/club', { add: { address: 'ben@x.de', name: 'Ben' } })
@@ -383,7 +383,7 @@ describe('Google labels', () => {
     expect(sent('/v1/contactGroups/club/members:modify').at(-1)).toEqual({ resourceNamesToAdd: ['people/c1'] })
   })
 
-  it('takes out every contact with an address, and asks nothing of Google for one who isn’t a contact', async () => {
+  it('takes out every contact with an address', async () => {
     googleAllowed.add(google.id)
     connections = [[{ resourceName: 'people/ben', emailAddresses: [{ value: 'ben@x.de' }] }, { resourceName: 'people/ben2', emailAddresses: [{ value: 'BEN@x.de' }] }]]
     await changeGoogleGroup(google, 'contactGroups/club', { remove: 'ben@x.de' })

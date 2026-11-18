@@ -25,7 +25,7 @@ const microdata = `<div itemscope itemtype="http://schema.org/LodgingReservation
 </div>${cells(['Check-in', 'Fri 8 Jan 2027, from 14:00'], ['Check-out', 'Fri 15 Jan 2027, until 10:00'])}`
 
 describe('hotelsOf, from markup', () => {
-  it('reads a LodgingReservation in JSON-LD, its address in a line, and drops the offset of a time', () => {
+  it('reads a LodgingReservation in JSON-LD', () => {
     expect(hotelsOf({ html: json, date: sent })).toEqual([
       {
         name: 'Hotel Linde',
@@ -38,7 +38,7 @@ describe('hotelsOf, from markup', () => {
     ])
   })
 
-  it('reads one escaped as HTML, as Airbnb’s, and a midnight as the day alone, as Booking.com gives a day out', () => {
+  it('reads one escaped as HTML', () => {
     const escaped = `<script type="application/ld+json">${json
       .match(/<script[^>]*>(.*)<\/script>/)[1]
       .replaceAll('"', '&quot;')
@@ -50,7 +50,7 @@ describe('hotelsOf, from markup', () => {
     })
   })
 
-  it('takes the text’s times over the markup’s on the same day, as Booking.com’s markup gives when check-out begins', () => {
+  it('takes the text’s times over the markup’s on the same day', () => {
     const html =
       json.replace('2026-11-22T11:00:00+01:00', '2026-11-22T06:30:00') +
       cells(['Check-in', 'Fri 20 Nov 2026 (15:00 - 22:00)'], ['Check-out', 'Sun 22 Nov 2026 (06:30 - 10:00)'])
@@ -83,7 +83,7 @@ describe('hotelsOf, from markup', () => {
 })
 
 describe('hotelsOf, from text', () => {
-  it('reads the mail’s own languages, including mixed-language booking details', () => {
+  it('reads the mail’s own languages', () => {
     expect(
       hotelsOf({
         subject: 'Votre réservation à Hotel Linde est confirmée',
@@ -114,7 +114,7 @@ describe('hotelsOf, from text', () => {
     ).toMatchObject([{ name: 'Hotel Linde (Old Town)' }])
   })
 
-  it('reads the stay of Trip.com’s mail giving the hotel’s confirmation number, the hotel named in its subject, and both numbers', () => {
+  it('reads the stay of Trip.com’s mail', () => {
     expect(
       hotelsOf({
         subject: 'The confirmation number for your booking at Hotel Linde (Old Town) has been provided-NoReply',
@@ -141,14 +141,14 @@ describe('hotelsOf, from text', () => {
     ).toMatchObject([{ reference: '1688000000000702', hotelReference: '1688000000001982' }])
   })
 
-  it('uses the hotel’s structured name and time attributes without a translated confirmation sentence', () => {
+  it('uses the hotel’s structured name and time attributes', () => {
     const html = `<div itemscope itemtype="https://schema.org/Hotel"><meta itemprop="name" content="京都ホテル"></div>${cells('Check-in', '<time datetime="2026-11-20">到着日</time>', 'Check-out', '<time datetime="2026-11-22">出発日</time>')}`
     expect(hotelsOf({ html, date: sent })).toMatchObject([
       { name: '京都ホテル', checkIn: '2026-11-20', checkOut: '2026-11-22' },
     ])
   })
 
-  it('reads translated time spans while leaving another labelled field alone', () => {
+  it('reads translated time spans', () => {
     const html = cells(
       'Hotel Linde vous attend',
       'Arrivée',
@@ -163,7 +163,7 @@ describe('hotelsOf, from text', () => {
     ])
   })
 
-  it('reads a stay laid out as Booking.com’s, each label and its value on a line, and no PIN for the booking’s number', () => {
+  it('reads a stay laid out as Booking.com’s, with no PIN for its number', () => {
     const html = cells(
       'Confirmation: 5521304',
       'PIN: 1234',
@@ -189,14 +189,14 @@ describe('hotelsOf, from text', () => {
     ])
   })
 
-  it('reads the hotel from the subject, and a label with its day on one line, as the text Booking.com sends beside its HTML', () => {
+  it('reads the hotel from the subject', () => {
     const text = 'Check-in Friday, 20 November 2026\nCheck-out Sunday, 22 November 2026\n'
     expect(hotelsOf({ text, subject: '🛄 Thanks! Your booking is confirmed at Hotel Linde.', date: sent })).toEqual([
       { name: 'Hotel Linde', checkIn: '2026-11-20', checkOut: '2026-11-22' },
     ])
   })
 
-  it('reads times on the line under each day, as Booking.com’s older mail and hotels’ own give them, but not another label’s', () => {
+  it('reads times on the line under each day, not another label’s', () => {
     const html = cells(
       'Hotel Linde is expecting you',
       'Check-in',
@@ -224,7 +224,7 @@ describe('hotelsOf, from text', () => {
     ).toEqual([{ name: 'Hotel Linde', checkIn: '2026-11-20', checkOut: '2026-11-22', reference: '428835-675710240' }])
   })
 
-  it('reads both labels one above the other with the days after them in order, as Booking.com laid them out until 2023', () => {
+  it('reads both labels one above the other', () => {
     const html = cells(
       'Hotel Linde is expecting you',
       'Check-in Date:',
@@ -239,7 +239,7 @@ describe('hotelsOf, from text', () => {
     ])
   })
 
-  it('reads the hotel from a German subject, its phone run together with its label, and the booking’s number of those that look like one', () => {
+  it('reads the hotel from a German subject', () => {
     const html = cells(
       'Buchungsnr. 2793016628841523',
       'Bestätigungsnummer des Hotels: 1688905517731840C',
@@ -277,7 +277,7 @@ describe('hotelsOf, from text', () => {
     ).toBe('Hotel Linde')
   })
 
-  it('reads nothing without a hotel’s name, a day in, or a day out after it', () => {
+  it('reads nothing without a hotel’s name or days', () => {
     const days = ['Check-in', 'Fri 20 Nov 2026', 'Check-out', 'Sun 22 Nov 2026']
     expect(hotelsOf({ html: cells(...days), subject: 'Your trip', date: sent })).toEqual([])
     expect(
@@ -291,7 +291,7 @@ describe('hotelsOf, from text', () => {
     ).toEqual([])
   })
 
-  it('reads a flight’s check-in, which no hotel expects, as no stay', () => {
+  it('reads a flight’s check-in as no stay', () => {
     const html = cells(
       'Online check-in is now open',
       'Check-in',
@@ -316,7 +316,7 @@ describe('hotelsIn', () => {
     event: { id, start, end: '2026-11-23', summary: `Stay at ${name}`, location: '' },
   })
 
-  it('gives a stay its event, on its day in, at the hotel by its name more or less in full, and asks for the mail’s days only', () => {
+  it('gives a stay its event', () => {
     const asked = []
     const eventsFor = (from, to) => (
       asked.push([from, to]),
@@ -331,20 +331,20 @@ describe('hotelsIn', () => {
     expect(asked).toEqual([[Date.parse(sent) - 3 * 86_400_000, Date.parse(sent) + 400 * 86_400_000]])
   })
 
-  it('gives none of another hotel’s, and asks the calendars nothing for mail that books no stay', () => {
+  it('gives none of another hotel’s, and asks nothing for mail with no stay', () => {
     expect(hotelsIn({ html, date: sent }, () => [stay('Hotel Adler', '2026-11-20')])[0].event).toBeUndefined()
     const eventsFor = vi.fn(() => [])
     expect(hotelsIn({ html: '<p>Hi</p>', date: sent }, eventsFor)).toEqual([])
     expect(eventsFor).not.toHaveBeenCalled()
   })
 
-  it('links only one through the day out, as Gmail and Add to calendar make them, not one ending on it', () => {
+  it('links only one through the day out', () => {
     const nights = stay('Hotel Linde', '2026-11-20')
     nights.event.end = '2026-11-22'
     expect(hotelsIn({ html, date: sent }, () => [nights])[0].event).toBeUndefined()
   })
 
-  it('does not link an event of a different length, or choose arbitrarily between matching events', () => {
+  it('does not link an event of a different length', () => {
     const wrong = stay('Hotel Linde', '2026-11-20')
     wrong.event.end = '2026-11-24'
     expect(hotelsIn({ html, date: sent }, () => [wrong])[0].event).toBeUndefined()

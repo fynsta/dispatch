@@ -20,11 +20,11 @@ describe('actionOf', () => {
     expect(actionOf(html, 'notifications@github.com')).toEqual({ name: 'View Pull Request', url: 'https://github.com/fynsta/dispatch/pull/7' })
   })
 
-  it('reads one in microdata, from its target, with its name tidied', () => {
+  it('reads an action in microdata', () => {
     expect(actionOf(microdata, 'orders@mail.example.com')).toEqual({ name: 'Track package', url: 'https://shop.example.com/orders/12' })
   })
 
-  it('reads JSON-LD escaped as HTML or broken across lines, as Airbnb and Booking.com send theirs', () => {
+  it('reads JSON-LD escaped as HTML or broken across lines', () => {
     const action = { url: 'https://www.airbnb.com/trips/7', name: 'View trip' }
     const escaped = json(action).replace(/(<script[^>]*>)(.*)(<\/script>)/s, (_, open, body, close) => open + body.replaceAll('"', '&quot;') + close)
     expect(actionOf(escaped, 'automated@airbnb.com')).toEqual({ name: 'View trip', url: 'https://www.airbnb.com/trips/7' })
@@ -41,12 +41,12 @@ describe('actionOf', () => {
     expect(actionOf(microdata, 'someone@other.example')).toBeNull()
   })
 
-  it('leaves actions that do something by themselves, and addresses other than web pages', () => {
+  it('leaves actions that do something by themselves', () => {
     expect(actionOf(json({ handler: { url: 'https://github.com/confirm' }, name: 'Approve' }, 'ConfirmAction'), 'noreply@github.com')).toBeNull()
     expect(actionOf(json({ url: 'javascript:alert(1)', name: 'View' }), 'noreply@github.com')).toBeNull()
   })
 
-  it('says nothing for mail without markup, or with markup that isn’t JSON', () => {
+  it('says nothing for mail without usable markup', () => {
     expect(actionOf('<p>schema.org is a site</p>', 'a@github.com')).toBeNull()
     expect(actionOf('<script type="application/ld+json">{ schema.org</script>', 'a@github.com')).toBeNull()
     expect(actionOf(null, 'a@github.com')).toBeNull()

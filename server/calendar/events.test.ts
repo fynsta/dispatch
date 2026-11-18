@@ -41,7 +41,7 @@ const weekly = crlf([
 const second = { uid: 'standup@example.com', key: '2026-10-29T09:00:00.000Z', was: { start: '2026-10-29T09:00:00.000Z', end: '2026-10-29T09:30:00.000Z' } }
 
 describe('a new event', () => {
-  it('is written with its time in the zone it was given in, a VTIMEZONE for that zone, its guests and its reminder', () => {
+  it('is written with its time in the zone it was given in', () => {
     const { uid, ics } = newEvent(
       { summary: 'Lunch, with Anna', location: 'Café Rosa', start: '2026-10-23T10:30:00.000Z', end: '2026-10-23T11:30:00.000Z', timeZone: 'Europe/Berlin', guests: [{ name: 'Anna', address: 'anna@example.com' }], reminders: [15] },
       { organizer: me },
@@ -62,7 +62,7 @@ describe('a new event', () => {
     expect(guestsOf(ics, uid, me.address)).toEqual([{ name: 'Anna', address: 'anna@example.com' }])
   })
 
-  it('is in UTC without a zone, has neither organizer nor guests alone, and an all-day one has days', () => {
+  it('is in UTC without a zone', () => {
     const timed = newEvent({ summary: 'Alone', start: '2026-10-23T10:30:00.000Z', end: '2026-10-23T11:00:00.000Z', guests: [] }, { organizer: me }).ics
     expect(timed).toContain('DTSTART:20261023T103000Z')
     expect(timed).not.toMatch(/ORGANIZER|ATTENDEE|VTIMEZONE/)
@@ -72,7 +72,7 @@ describe('a new event', () => {
     expect(day).toContain('X-DISPATCH-NO-ALARM:TRUE')
   })
 
-  it('ends on another zone’s clock where the draft gives one, as a flight lands, with a VTIMEZONE for each', () => {
+  it('ends on another zone’s clock where the draft gives one', () => {
     const { ics } = newEvent({ summary: 'Flight to Hong Kong (QR 306)', start: '2026-11-11T22:55:00.000Z', end: '2026-11-12T06:50:00.000Z', timeZone: 'Asia/Qatar', endTimeZone: 'Asia/Hong_Kong' })
     expect(ics).toContain('DTSTART;TZID=Asia/Qatar:20261112T015500')
     expect(ics).toContain('DTEND;TZID=Asia/Hong_Kong:20261112T145000')
@@ -82,7 +82,7 @@ describe('a new event', () => {
     expect(readEvent(read.events[0], read.zones)).toMatchObject({ start: '2026-11-11T22:55:00.000Z', end: '2026-11-12T06:50:00.000Z' })
   })
 
-  it('has a VALARM for each reminder, an all-day one’s on the day after its start', () => {
+  it('has a VALARM for each reminder', () => {
     const day = newEvent({ summary: 'Holiday', start: '2026-11-03', end: '2026-11-05', allDay: true, reminders: [-540, 900] }).ics
     expect(day.match(/TRIGGER:.*/g)).toEqual(['TRIGGER:PT540M', 'TRIGGER:-PT900M'])
     expect(day).not.toContain('X-DISPATCH-NO-ALARM')
@@ -90,7 +90,7 @@ describe('a new event', () => {
 })
 
 describe('changing an event', () => {
-  it('changes one occurrence of a repeating event apart, as a VEVENT with its RECURRENCE-ID, and leaves the others', () => {
+  it('changes one occurrence of a repeating event apart', () => {
     const { ics, moved } = changeEvent(weekly, second, { summary: 'Standup, later', start: '2026-10-29T13:00:00.000Z', end: '2026-10-29T13:30:00.000Z' }, { which: 'one', organizer: me })
     expect(moved).toBe(true)
     expect(ics).toContain('RECURRENCE-ID;TZID=Europe/Berlin:20261029T100000')
@@ -111,7 +111,7 @@ describe('changing an event', () => {
     expect(occurrences(twice)[1].summary).toBe('Twice')
   })
 
-  it('moves every occurrence a day on across the night the clocks go back without moving their time of day', () => {
+  it('moves every occurrence a day on across the clock change', () => {
     // Saturdays at 10:00 from 3 Oct; Sat 24 Oct 10:00 (08:00Z) is dragged to Sun 25 Oct 10:00 (09:00Z, after the change).
     const saturdays = crlf([
       'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//t//t//EN',
@@ -132,7 +132,7 @@ describe('changing an event', () => {
     ])
   })
 
-  it('moves every occurrence by as much as one is moved, keeping the time of day across the change to winter time', () => {
+  it('moves every occurrence by as much as one is moved', () => {
     const changed = changeEvent(weekly, second, { summary: 'Once' }, { which: 'one' }).ics
     const { ics } = changeEvent(changed, { ...second, key: '2026-11-05T09:00:00.000Z', was: { start: '2026-11-05T09:00:00.000Z', end: '2026-11-05T09:30:00.000Z' } }, { start: '2026-11-06T10:00:00.000Z', end: '2026-11-06T11:00:00.000Z' }, { which: 'all' })
     expect(ics).toContain('DTSTART;TZID=Europe/Berlin:20261023T110000')
@@ -146,7 +146,7 @@ describe('changing an event', () => {
     ])
   })
 
-  it('moves the weekdays and days of the month a rule picks when every occurrence moves to another day', () => {
+  it('moves the weekdays and days of the month a rule picks', () => {
     const event = (rule, start) => crlf(['BEGIN:VCALENDAR', 'VERSION:2.0', 'BEGIN:VEVENT', 'UID:review@example.com', `DTSTART;TZID=Europe/Berlin:${start}T100000`, `DTEND;TZID=Europe/Berlin:${start}T110000`, `RRULE:${rule}`, 'SUMMARY:Review', 'END:VEVENT', 'END:VCALENDAR'])
     const at = (start, end) => ({ uid: 'review@example.com', key: start, was: { start, end } })
     // Mondays, from the second, moved to Tuesday: every one is on a Tuesday, not only the first.
@@ -161,7 +161,7 @@ describe('changing an event', () => {
     expect(occurrences(allDay).map((o) => o.start)).toEqual(['2026-10-28', '2026-11-04', '2026-11-11'])
   })
 
-  it('keeps the occurrences left out and changed apart when every occurrence goes from a time of day to all day, and back', () => {
+  it('keeps the occurrences left out and changed apart when moving to all day', () => {
     const at = (start, end) => ({ uid: 'standup@example.com', key: start, was: { start, end } })
     const without = withoutOccurrence(weekly, second)
     const changed = changeEvent(without, at('2026-11-05T09:00:00.000Z', '2026-11-05T09:30:00.000Z'), { summary: 'Once' }, { which: 'one' }).ics
@@ -184,7 +184,7 @@ describe('changing an event', () => {
     ])
   })
 
-  it('moves every occurrence from one changed apart, that one to the time and length it was given', () => {
+  it('moves every occurrence from one changed apart', () => {
     const renamed = changeEvent(weekly, second, { summary: 'Standup, renamed' }, { which: 'one' }).ics
     const { ics } = changeEvent(renamed, second, { start: '2026-10-29T10:00:00.000Z', end: '2026-10-29T11:00:00.000Z' }, { which: 'all' })
     expect(ics.match(/RECURRENCE-ID/g)).toHaveLength(1)
@@ -196,14 +196,14 @@ describe('changing an event', () => {
     ])
   })
 
-  it('says what every occurrence says, from one changed apart, when all of them change', () => {
+  it('says what every occurrence says when all of them change', () => {
     const changed = changeEvent(weekly, second, { start: '2026-10-29T13:00:00.000Z', end: '2026-10-29T13:30:00.000Z' }, { which: 'one' }).ics
     const { ics } = changeEvent(changed, second, { location: 'Room 4' }, { which: 'all' })
     const { events, zones } = calendarOf(ics)
     expect(events.map((e) => readEvent(e, zones).location)).toEqual(['Room 4', 'Room 4'])
   })
 
-  it('links to the files it is given in place of those it linked to, keeping files it holds', () => {
+  it('links to the files it is given in place of those it linked to', () => {
     const held = 'ATTACH;ENCODING=BASE64;VALUE=BINARY;FILENAME=a.txt:aGk='
     const { ics: made } = newEvent({ summary: 'Review', start: '2026-10-22T08:00:00.000Z', end: '2026-10-22T09:00:00.000Z', files: [{ name: 'Old.pdf', url: 'https://drive.google.com/file/d/old/view', type: 'application/pdf' }] })
     const withHeld = made.replace('SUMMARY:Review', `SUMMARY:Review\r\n${held}`)
@@ -214,7 +214,7 @@ describe('changing an event', () => {
     expect(ics).toContain(held)
   })
 
-  it('keeps the answers of guests already asked, and asks the new ones', () => {
+  it('keeps the answers of guests already asked', () => {
     const { ics } = changeEvent(weekly, second, { guests: [{ name: 'Anna', address: 'anna@example.com' }, { name: '', address: 'ben@example.com' }] }, { which: 'all', organizer: me })
     const { events, zones } = calendarOf(ics)
     expect(readEvent(events[0], zones).attendees.map((a) => [a.address, a.status])).toEqual([
@@ -231,7 +231,7 @@ describe('the second 02:30 the night the clocks go back', () => {
   const second = { start: '2026-10-25T01:30:00.000Z', end: '2026-10-25T02:30:00.000Z' }
   const starts = (ics) => occurrences(ics).map((o) => o.start)
 
-  it('keeps a new event there, which a time in Berlin would put at the first', () => {
+  it('keeps a new event there', () => {
     const { ics } = newEvent({ summary: 'Night shift', ...berlin, ...second })
     expect(ics).toContain('DTSTART:20261025T013000Z')
     expect(occurrences(ics)).toMatchObject([{ start: second.start, end: second.end }])
@@ -245,14 +245,14 @@ describe('the second 02:30 the night the clocks go back', () => {
     expect(starts(ics)).toEqual(['2026-10-24T00:00:00.000Z', second.start, '2026-10-26T01:00:00.000Z'])
   })
 
-  it('starts a series there, which keeps its time of day in Berlin after it', () => {
+  it('starts a series there', () => {
     const { ics } = newEvent({ summary: 'Night shift', ...berlin, ...second, repeat: 'FREQ=WEEKLY;COUNT=3' })
     expect(ics).toContain('DTSTART;TZID=Europe/Berlin:20261025T023000')
     expect(starts(ics)).toEqual([second.start, '2026-11-01T01:30:00.000Z', '2026-11-08T01:30:00.000Z'])
     expect(occurrences(ics)[0]).toMatchObject({ end: second.end, summary: 'Night shift' })
   })
 
-  it('starts a series there when its first occurrence is moved there with all of them', () => {
+  it('starts a series there when its first occurrence is moved there', () => {
     const weekly = newEvent({ summary: 'Night shift', ...berlin, start: '2026-10-18T00:30:00.000Z', end: '2026-10-18T01:30:00.000Z', repeat: 'FREQ=WEEKLY;COUNT=3' }).ics
     const uid = calendarOf(weekly).events[0].lines.find((l) => l.name === 'UID').value
     const was = { start: '2026-10-18T00:30:00.000Z', end: '2026-10-18T01:30:00.000Z' }
@@ -260,7 +260,7 @@ describe('the second 02:30 the night the clocks go back', () => {
     expect(starts(ics)).toEqual([second.start, '2026-11-01T01:30:00.000Z', '2026-11-08T01:30:00.000Z'])
   })
 
-  it('leaves no change apart once a series that started there moves away, but one that says something else of its own', () => {
+  it('leaves no change apart once a series moves away', () => {
     const series = newEvent({ summary: 'Night shift', ...berlin, ...second, repeat: 'FREQ=WEEKLY;COUNT=3' })
     // The first occurrence is named by when the rule has it start, the first 02:30.
     const at = { uid: series.uid, key: '2026-10-25T00:30:00.000Z', was: second }
@@ -286,7 +286,7 @@ describe('the second 02:30 the night the clocks go back', () => {
 })
 
 describe('taking an occurrence away', () => {
-  it('leaves it out by an EXDATE in the event’s zone, and takes away a change made to it', () => {
+  it('leaves it out by an EXDATE in the event’s zone', () => {
     const changed = changeEvent(weekly, second, { summary: 'Once' }, { which: 'one' }).ics
     const ics = withoutOccurrence(changed, second)
     expect(ics).toContain('EXDATE;TZID=Europe/Berlin:20261029T100000')
@@ -308,13 +308,13 @@ describe('answering', () => {
     return expand(events, zones, Date.parse('2026-10-01T00:00:00Z'), Date.parse('2026-12-01T00:00:00Z')).map((o) => readEvent(o.event, zones).attendees.find((a) => a.address === 'anna@example.com').status)
   }
 
-  it('sets the attendee’s PARTSTAT, and is null for someone not invited', () => {
+  it('sets the attendee’s PARTSTAT only for someone invited', () => {
     const ics = answerIn(weekly, standup, anna, 'declined')
     expect(ics).toContain('ATTENDEE;PARTSTAT=DECLINED;CN=Anna:mailto:anna@example.com')
     expect(answerIn(weekly, standup, new Set(['carla@example.com']), 'accepted')).toBeNull()
   })
 
-  it('answers without the server telling the organizer, and lets it tell them again with the next answer', () => {
+  it('answers without the server telling the organizer', () => {
     const quiet = answerIn(weekly, standup, anna, 'declined', { tell: false })
     expect(quiet).toMatch(/^ORGANIZER;[^\r\n]*SCHEDULE-AGENT=CLIENT/m)
     expect(answerIn(quiet, standup, anna, 'accepted')).not.toContain('SCHEDULE-AGENT')
@@ -324,7 +324,7 @@ describe('answering', () => {
     expect(answers(answerIn(weekly, second, anna, 'declined', { which: 'one' }))).toEqual(['tentative', 'declined', 'tentative', 'tentative'])
   })
 
-  it('answers all of an event, with every occurrence changed apart, moved or answered alone', () => {
+  it('answers all of an event', () => {
     const fourth = { uid: 'standup@example.com', key: '2026-11-12T09:00:00.000Z', was: { start: '2026-11-12T09:00:00.000Z', end: '2026-11-12T09:30:00.000Z' } }
     const moved = changeEvent(weekly, fourth, { start: '2026-11-13T09:00:00.000Z', end: '2026-11-13T09:30:00.000Z', allDay: false }, { which: 'one' }).ics
     const apart = answerIn(moved, second, anna, 'declined', { which: 'one' })
@@ -338,7 +338,7 @@ describe('answering', () => {
 })
 
 describe('mailing guests', () => {
-  it('invites with the whole event and calls one occurrence off alone', () => {
+  it('invites with the whole event', () => {
     const request = requestFor(weekly, 'standup@example.com')
     expect(request).toContain('METHOD:REQUEST')
     expect(request).toContain('RRULE:FREQ=WEEKLY;COUNT=4')
@@ -352,7 +352,7 @@ describe('mailing guests', () => {
 })
 
 describe('drafts', () => {
-  it('takes what a draft has, and refuses times it cannot read', () => {
+  it('takes what a draft has', () => {
     expect(draftOf({ summary: 'Lunch', start: '2026-10-23T12:30:00+02:00', end: '2026-10-23T13:30:00+02:00', timeZone: 'Europe/Berlin', guests: [{ address: ' Anna@Example.com ' }, { address: 'nobody' }], reminders: [10], extra: 1 })).toEqual({
       summary: 'Lunch',
       allDay: false,
@@ -382,19 +382,19 @@ describe('repeating', () => {
   const third = { uid: 'standup@example.com', key: '2026-11-05T09:00:00.000Z', was: { start: '2026-11-05T09:00:00.000Z', end: '2026-11-05T09:30:00.000Z' } }
   const starts = (ics) => occurrences(ics).map((o) => [o.start, o.summary])
 
-  it('makes a new event repeat as its rule says, after its times', () => {
+  it('makes a new event repeat as its rule says', () => {
     const { ics } = newEvent({ summary: 'Yoga', start: '2026-10-21T16:00:00.000Z', end: '2026-10-21T17:00:00.000Z', timeZone: 'Europe/Berlin', repeat: 'FREQ=WEEKLY;COUNT=3' })
     expect(ics).toMatch(/DTEND;TZID=Europe\/Berlin:20261021T190000\r\nRRULE:FREQ=WEEKLY;COUNT=3\r\n/)
     expect(occurrences(ics).map((o) => o.start)).toEqual(['2026-10-21T16:00:00.000Z', '2026-10-28T17:00:00.000Z', '2026-11-04T17:00:00.000Z'])
   })
 
-  it('gives a new event that repeats this Mac’s zone when the draft names none, so that it keeps its time of day through the change to winter time', () => {
+  it('gives a new repeating event this Mac’s zone when the draft names none', () => {
     const { ics } = newEvent({ summary: 'Standup', start: '2026-10-22T08:00:00.000Z', end: '2026-10-22T08:30:00.000Z', repeat: 'FREQ=WEEKLY;COUNT=3' })
     expect(ics).toContain('DTSTART;TZID=Europe/Berlin:20261022T100000')
     expect(occurrences(ics).map((o) => o.start)).toEqual(['2026-10-22T08:00:00.000Z', '2026-10-29T09:00:00.000Z', '2026-11-05T09:00:00.000Z'])
   })
 
-  it('writes an event in UTC in a zone when it comes to repeat, but leaves one that has a zone of its own', () => {
+  it('writes an event in UTC in a zone when it comes to repeat', () => {
     const once = newEvent({ summary: 'Review', start: '2026-10-22T08:00:00.000Z', end: '2026-10-22T09:00:00.000Z' }, { uid: 'review@dispatch' }).ics
     expect(once).toContain('DTSTART:20261022T080000Z')
     const at = { uid: 'review@dispatch', key: '2026-10-22T08:00:00.000Z', was: { start: '2026-10-22T08:00:00.000Z', end: '2026-10-22T09:00:00.000Z' } }
@@ -407,7 +407,7 @@ describe('repeating', () => {
     expect(kept).toContain('DTSTART;TZID=America/New_York:20261022T040000')
   })
 
-  it('reads a rule from a draft in its usual order, and refuses what is not one', () => {
+  it('reads a rule from a draft, and refuses what is not one', () => {
     expect(draftOf({ repeat: 'rrule:count=10;freq=weekly;byday=MO,WE' })).toEqual({ repeat: 'FREQ=WEEKLY;BYDAY=MO,WE;COUNT=10' })
     expect(draftOf({ repeat: null })).toEqual({ repeat: null })
     expect(ruleOf('')).toBeNull()
@@ -416,13 +416,13 @@ describe('repeating', () => {
     }
   })
 
-  it('ends a rule on a day as the event gives times: a day for one all day, else the end of that day where it is, in UTC', () => {
+  it('ends a rule on a day as the event gives times', () => {
     expect(untilFor('FREQ=DAILY;UNTIL=20261231', { allDay: false, zone: 'Europe/Berlin' })).toBe('FREQ=DAILY;UNTIL=20261231T225959Z')
     expect(untilFor('FREQ=DAILY;UNTIL=20261231T225959Z', { allDay: true })).toBe('FREQ=DAILY;UNTIL=20261231')
     expect(untilFor('FREQ=DAILY;COUNT=3', { allDay: false, zone: 'Europe/Berlin' })).toBe('FREQ=DAILY;COUNT=3')
   })
 
-  it('makes an event repeat, changes its rule, and makes it happen once, without the occurrences changed apart', () => {
+  it('makes an event repeat, changes its rule and makes it happen once', () => {
     const once = newEvent({ summary: 'Review', start: '2026-10-22T08:00:00.000Z', end: '2026-10-22T09:00:00.000Z', timeZone: 'Europe/Berlin' }, { uid: 'review@dispatch' }).ics
     const at = { uid: 'review@dispatch', key: '2026-10-22T08:00:00.000Z', was: { start: '2026-10-22T08:00:00.000Z', end: '2026-10-22T09:00:00.000Z' } }
     const daily = changeEvent(once, at, { repeat: 'FREQ=DAILY;COUNT=2' }).ics
@@ -440,7 +440,7 @@ describe('repeating', () => {
     expect(changeEvent(weekly, second, { summary: 'Once', repeat: null }, { which: 'one' }).ics).toContain('RRULE:FREQ=WEEKLY;COUNT=4')
   })
 
-  it('changes an occurrence and those after it as an event of their own, which the event ends before', () => {
+  it('changes an occurrence and those after it as an event of their own', () => {
     const changed = changeEvent(weekly, { ...second, key: '2026-11-12T09:00:00.000Z', was: { start: '2026-11-12T09:00:00.000Z', end: '2026-11-12T09:30:00.000Z' } }, { summary: 'Last' }, { which: 'one' }).ics
     const split = splitEvent(changed, third, { summary: 'Standup, later', start: '2026-11-05T10:00:00.000Z', end: '2026-11-05T10:30:00.000Z' }, { organizer: me, newUid: 'later@dispatch' })
     // It ends with the day before, on the clock of its zone, so that the editor's last day is the day before too.
@@ -464,7 +464,7 @@ describe('repeating', () => {
     expect(splitEvent(weekly, { ...second, key: '2026-10-22T08:00:00.000Z' }, { summary: 'All' })).toBeNull()
   })
 
-  it('ends an event given in UTC with the day before in UTC, the day its rule counts in', () => {
+  it('ends an event given in UTC with the day before in UTC', () => {
     const late = crlf(['BEGIN:VCALENDAR', 'VERSION:2.0', 'BEGIN:VEVENT', 'UID:late@example.com', 'DTSTAMP:20261001T000000Z', 'DTSTART:20261021T233000Z', 'DTEND:20261022T000000Z', 'RRULE:FREQ=WEEKLY;COUNT=4', 'SUMMARY:Late', 'END:VEVENT', 'END:VCALENDAR'])
     // The third is on 4 November in UTC, though already the 5th on this Mac's clock.
     const split = splitEvent(late, { uid: 'late@example.com', key: '2026-11-04T23:30:00.000Z', was: { start: '2026-11-04T23:30:00.000Z', end: '2026-11-05T00:00:00.000Z' } }, { summary: 'Later' }, { newUid: 'later@dispatch' })
@@ -475,14 +475,14 @@ describe('repeating', () => {
     ])
   })
 
-  it('keeps the occurrences left out after the split with the event that takes them on', () => {
+  it('keeps the occurrences left out after the split', () => {
     const left = withoutOccurrence(weekly, { uid: 'standup@example.com', key: '2026-11-12T09:00:00.000Z' })
     const split = splitEvent(left, third, { summary: 'Later' }, { newUid: 'later@dispatch' })
     expect(split.ics).not.toContain('EXDATE')
     expect(starts(split.made.ics)).toEqual([['2026-11-05T09:00:00.000Z', 'Later']])
   })
 
-  it('ends an event before an occurrence, taking away those after it, and leaves nothing from its first', () => {
+  it('ends an event before an occurrence', () => {
     const ended = endingBefore(weekly, third)
     expect(starts(ended)).toEqual([
       ['2026-10-22T08:00:00.000Z', 'Standup'],

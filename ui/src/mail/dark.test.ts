@@ -17,12 +17,12 @@ describe('dark colours', () => {
     expect(b).toBeGreaterThan(r)
   })
 
-  it('keeps dark backgrounds and light text, as on a coloured button', () => {
+  it('keeps dark backgrounds and light text', () => {
     expect(turned('background: #245acb; color: #ffffff')).toBe('background: #245acb; color: #ffffff')
     expect(turned('background-color: #1a1a2e')).toBe('background-color: #1a1a2e')
   })
 
-  it('makes dark text light, keeping its hue, and grey text less light than black', () => {
+  it('makes dark text light, keeping its hue', () => {
     const [r, g, b] = rgb(turned('color: #0563c1'))
     expect(b).toBeGreaterThan(200)
     expect(b).toBeGreaterThan(r)
@@ -30,7 +30,7 @@ describe('dark colours', () => {
     expect(rgb(turned('color: #333333'))[0]).toBeLessThan(rgb(turned('color: black'))[0])
   })
 
-  it('turns light and black lines over, keeping dark grey and coloured ones', () => {
+  it('turns light and black lines over', () => {
     expect(turned('border: 1px solid #000')).toBe('border: 1px solid #e6ebee')
     expect(rgb(turned('border-top: solid #e1e1e1 1pt'))[0]).toBeLessThan(60)
     expect(turned('border-left: 4px solid #ffb300')).toBe('border-left: 4px solid #ffb300')

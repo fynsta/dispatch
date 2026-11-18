@@ -35,7 +35,7 @@ const subjectsIn = async (folder) => (await outbox.ready(account.id), (await fin
 const itemOf = (m) => ({ accountId: m.accountId, folder: m.folder, uid: m.uid, messageId: m.messageId })
 
 describe('mute against Dovecot', () => {
-  it('marks a conversation done, sends what comes in for it to Done read, and leaves other mail', async () => {
+  it('marks a conversation done and sends what comes in for it to Done', async () => {
     const first = await put('Reply-all storm', { id: '<storm@test.local>' })
     const undo = await mute.mute([{ items: [itemOf(first)], ids: ['<storm@test.local>'], threadId: null, subject: first.subject }])
     expect(undo).toHaveLength(1)
@@ -63,7 +63,7 @@ describe('mute against Dovecot', () => {
     expect(await subjectsIn('INBOX')).toEqual(['Something else'])
   })
 
-  it('mutes a mailing list: its mail in the inbox goes to Done, and what it sends later goes there read', async () => {
+  it('mutes a mailing list', async () => {
     const list = ['List-Id: Dev talk <dev.lists.example.org>']
     const thread = await put('Release planning', { id: '<release@test.local>', headers: list })
     await put('Build is red', { id: '<red@test.local>', headers: list })
@@ -98,7 +98,7 @@ describe('mute against Dovecot', () => {
     expect(mute.list().some((e) => e.list)).toBe(false)
   })
 
-  it('unmutes, and forgets a conversation moved back to the inbox by hand', async () => {
+  it('unmutes and forgets a conversation moved back by hand', async () => {
     const first = await put('Planning', { id: '<plan@test.local>' })
     await mute.mute([{ items: [itemOf(first)], ids: ['<plan@test.local>'], threadId: null, subject: 'Planning' }])
     mute.unmute([{ items: [itemOf(first)], ids: ['<plan@test.local>'] }])

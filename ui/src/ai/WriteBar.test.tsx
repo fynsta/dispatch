@@ -2,7 +2,7 @@ import { fireEvent, render, screen } from '@testing-library/react'
 import { expect, it, vi } from 'vitest'
 import { WriteBar } from './WriteBar'
 
-it('leaves the keys of an input method’s composition to it, as ↵ taking a candidate', () => {
+it('leaves the keys of an input method’s composition to it', () => {
   const onAsk = vi.fn()
   const onClose = vi.fn()
   render(<WriteBar mode="new" running={false} error={null} onAsk={onAsk} onClose={onClose} />)

@@ -5,7 +5,7 @@ describe('what is due', () => {
   const task = (due: string | null, fields: { done?: string; parent?: string } = {}) => ({ due, done: fields.done ?? null, parent: fields.parent ?? null })
   const today = '2026-10-22'
 
-  it('takes what is due today or before, on a day or at a time, and not done', () => {
+  it('takes what is due today or before and not done', () => {
     expect(isDueBy(task('2026-10-20'), today)).toBe(true)
     expect(isDueBy(task('2026-10-22'), today)).toBe(true)
     expect(isDueBy(task(new Date(2026, 9, 22, 23).toISOString()), today)).toBe(true)

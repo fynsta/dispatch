@@ -42,7 +42,7 @@ const subjects = (messages) => messages.map((m) => m.subject)
 const listed = (folder) => finding.page(account, folder)
 
 describe('mail against Dovecot', () => {
-  it('logs in with the password, and refuses a wrong one', async () => {
+  it('logs in with the password and refuses a wrong one', async () => {
     await expect(imap.verify(account, 'pass')).resolves.toBeUndefined()
     await expect(imap.verify(account, 'wrong')).rejects.toThrow()
   })
@@ -69,7 +69,7 @@ describe('mail against Dovecot', () => {
     expect(older.next).toBeNull()
   })
 
-  it('pages through the inbox oldest first, after the last message listed, with how many are left', async () => {
+  it('pages through the inbox oldest first', async () => {
     const first = await finding.page(account, 'INBOX', null, true)
     expect(subjects(first.messages.slice(0, 2))).toEqual(['Update 1', 'Update 2'])
     expect(first.left).toBe(5)
@@ -119,7 +119,7 @@ describe('mail against Dovecot', () => {
     expect(await finding.search(account, 'INBOX', 'zzz-nothing-like-this')).toEqual([])
   })
 
-  it('finds a conversation across the inbox, Sent and Archive, oldest first', async () => {
+  it('finds a conversation across folders', async () => {
     await put('INBOX', { subject: 'Lunch?', id: '<lunch-1@test.local>', date: new Date('2026-10-01T09:00:00Z') })
     await put('Sent', { from: `Me <${account.email}>`, to: 'anna@example.com', subject: 'Re: Lunch?', id: '<lunch-2@test.local>', parents: ['<lunch-1@test.local>'], date: new Date('2026-10-01T10:00:00Z') })
     await put('Archive', { subject: 'Re: Lunch?', id: '<lunch-3@test.local>', parents: ['<lunch-1@test.local>', '<lunch-2@test.local>'], date: new Date('2026-10-01T11:00:00Z') })
@@ -133,7 +133,7 @@ describe('mail against Dovecot', () => {
     ])
   })
 
-  it('opens a message and reads its list headers, leaving it unread', async () => {
+  it('opens a message and reads its list headers', async () => {
     const uid = await put('INBOX', { subject: 'Newsletter', headers: ['List-Unsubscribe: <https://news.example.com/u/1>, <mailto:leave@news.example.com>'] })
     const headers = await finding.listHeaders(account, 'INBOX', uid)
     expect(headers).toMatch(/^List-Unsubscribe: <https:\/\/news\.example\.com\/u\/1>/im)
@@ -159,7 +159,7 @@ describe('mail against Dovecot', () => {
     expect((await flagsOf('INBOX', uid)).has('\\Seen')).toBe(true)
   })
 
-  it('counts unread mail in the inbox, mail that just arrived while it was open too', async () => {
+  it('counts unread mail in the inbox', async () => {
     await listed('INBOX')
     const before = await changes.unread(account)
     await put('INBOX', { subject: 'Unread one' })
@@ -199,7 +199,7 @@ describe('mail against Dovecot', () => {
     expect(await flagsOf('Trash', uid)).toBeNull()
   })
 
-  it('deletes for good what is deleted in Spam', async () => {
+  it('deletes in Spam for good, not to Trash', async () => {
     const uid = await put('Junk', { subject: 'You won' })
     await listed('Junk')
     expect(await changes.move(account, 'Junk', [{ uid, messageId: null }], { role: 'trash' })).toBeNull()
@@ -223,7 +223,7 @@ describe('mail against Dovecot', () => {
     await expect(changes.move(account, 'INBOX', [{ uid: 1, messageId: null }], { role: 'all' })).rejects.toThrow(`${account.email} has no All Mail folder.`)
   })
 
-  it('makes a Snoozed folder the first time, and finds it after', async () => {
+  it('makes a Snoozed folder the first time', async () => {
     const path = await mailFolders.snoozeFolder(account)
     expect(path).toBe('Snoozed')
     expect((await mailFolders.folders(account)).find((f) => f.path === 'Snoozed')?.role).toBe('snoozed')
@@ -251,7 +251,7 @@ describe('mail against Dovecot', () => {
     expect(copy).toMatchObject({ subject: 'Filed copy', seen: true })
   })
 
-  it('suggests the people written to and heard from, leaving out robots and the account itself', async () => {
+  it('suggests the people written to and heard from', async () => {
     const other = testAccount()
     const seed = await seeder(other)
     try {
@@ -299,7 +299,7 @@ describe('mail against Dovecot', () => {
 describe('folders against Dovecot', () => {
   const own = async () => (await mailFolders.folders(account)).filter((f) => !f.role).map((f) => ({ path: f.path, name: f.name, parent: f.parent }))
 
-  it('makes, nests, renames, moves and deletes folders with Dovecot’s delimiter', async () => {
+  it('makes, nests, renames, moves and deletes folders', async () => {
     const projects = await mailFolders.makeFolder(account, 'Projects')
     const apollo = await mailFolders.makeFolder(account, 'Apollo', projects)
     const delimiter = apollo.slice(projects.length, -'Apollo'.length)
@@ -326,7 +326,7 @@ describe('folders against Dovecot', () => {
 })
 
 describe('folders others share, against Dovecot', () => {
-  it('lists them as whose they are, with what the user may do in each, and as no folder of the user’s own', async () => {
+  it('lists shared folders as whose they are', async () => {
     const owner = testAccount('Team')
     const theirs = await seeder(owner)
     try {
@@ -361,7 +361,7 @@ describe('folders others share, against Dovecot', () => {
     }
   })
 
-  it('marks their mail done into their Done folder, once they share it, and never into the user’s own', async () => {
+  it('marks shared mail done into the sharer’s Done folder, never the user’s own', async () => {
     const owner = testAccount('Support')
     const theirs = await seeder(owner)
     try {

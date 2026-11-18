@@ -67,7 +67,7 @@ beforeAll(async () => {
 })
 
 describe('booking against Radicale and Mailpit', () => {
-  it('offers the free times, books one into the calendar with its guest, invites them, and cancels it', async () => {
+  it('offers free times, books one and cancels it', async () => {
     const { times } = await (await fetch(`${base}/book/${LINK}/times?length=60`)).json()
     const starts = times.map((t) => t.start)
     expect(starts).not.toContain(tomorrow(10).toISOString())

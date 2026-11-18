@@ -75,7 +75,7 @@ describe('fitting the toolbar', () => {
     expect(document.querySelector('.top')).toHaveAttribute('data-crowded', '0')
   })
 
-  it('leaves out groups in turn as the window narrows, and brings them back as it widens', () => {
+  it('leaves out groups as the window narrows, and brings them back', () => {
     lay()
     render(<Top buttons={10} />)
     width = 590

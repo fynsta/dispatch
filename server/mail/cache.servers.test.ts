@@ -124,7 +124,7 @@ afterAll(async () => {
 })
 
 describe('the copy of mail against Dovecot', () => {
-  it('copies every folder, with the plain text of recent mail', async () => {
+  it('copies every folder', async () => {
     expect(kept('INBOX')).toEqual(['Budget for Q3', 'Lunch?'])
     expect(kept('Sent')).toEqual(['Re: Budget for Q3'])
     expect(kept('Archive')).toEqual(['Budget for 2024'])
@@ -135,7 +135,7 @@ describe('the copy of mail against Dovecot', () => {
     expect(cachePages.search(account.id, [{ path: 'Archive' }], 'budget')).toHaveLength(1)
   })
 
-  it('follows what changed on the server: new mail, flags and what went', async () => {
+  it('follows what changed on the server', async () => {
     const [lunch] = cachePages.page(account.id, 'INBOX', 0, 50)
     const added = await put('INBOX', { subject: 'Offsite plans' }, [])
     const lock = await client.getMailboxLock('INBOX')
@@ -158,7 +158,7 @@ describe('the copy of mail against Dovecot', () => {
     expect(await sync.soon(account, 'INBOX')).toBe(0)
   })
 
-  it('asks STATUS before opening a folder, and opens it only when something changed, a flag too', async () => {
+  it('opens a folder only when something changed', async () => {
     await sync.soon(account, 'INBOX')
     const opened = vi.spyOn(ImapFlow.prototype, 'mailboxOpen')
     try {
@@ -179,7 +179,7 @@ describe('the copy of mail against Dovecot', () => {
     }
   })
 
-  it('asks Dovecot with QRESYNC what changed since the last sync, rather than for all its UIDs', async () => {
+  it('asks Dovecot with QRESYNC what changed rather than for all its UIDs', async () => {
     await put('Archive', { subject: 'Old minutes' })
     await put('Archive', { subject: 'Board pack' })
     await sync.soon(account, 'Archive')
@@ -216,7 +216,7 @@ describe('the copy of mail against Dovecot', () => {
     expect(kept('Archive')).toEqual(['Budget for 2024'])
   })
 
-  it('keeps the HTML of recent mail, also from a message of several parts', async () => {
+  it('keeps the HTML of recent mail', async () => {
     const [plan] = cachePages.page(account.id, 'Shared files', 0, 50)
     expect(cache.kept(account.id, 'Shared files', plan.uid).html).toContain('<p>The plan, and our logo:')
     // Its own image is kept too, and shown from the copy as a data: URI; the PDF and the inline photo with a name are files, not that.
@@ -224,7 +224,7 @@ describe('the copy of mail against Dovecot', () => {
     expect(cache.kept(account.id, 'INBOX', cachePages.page(account.id, 'INBOX', 0, 50).find((m) => m.subject === 'Lunch?').uid).html).toBeNull()
   })
 
-  it('works out a whole message’s text, HTML, images and files as fetching each of them gives them', async () => {
+  it('works out a message’s parts as fetching gives them', async () => {
     await client.mailboxCreate('Pieces')
     await put('Pieces', { subject: 'Plain', body: 'Just words, and a [link](https://example.com).' })
     await put('Pieces', {
@@ -292,7 +292,7 @@ describe('the copy of mail against Dovecot', () => {
   })
 
   // In a folder no connection idles in, Dispatch hears of a change only when it syncs.
-  it('lists a folder from the copy, and again once the sync the list started has changed it', async () => {
+  it('lists a folder from the copy, and again once the sync it started has run', async () => {
     const list = async () => subjects((await api(`messages?${query({ account: account.id, folder: 'Projects' })}`)).messages)
     await expunge('Projects', cachePages.page(account.id, 'Projects', 0, 1)[0].uid)
     events.length = 0
@@ -321,7 +321,7 @@ describe('the copy of mail against Dovecot', () => {
     expect(second.cursor).toBeNull()
   })
 
-  it('finds a conversation in the copy, with the reply in Sent', async () => {
+  it('finds a conversation in the copy', async () => {
     await put('Sent', { subject: 'Re: Budget for Q3', from: account.email, id: '<budget-reply-2@test.local>', parents: ['<budget@test.local>'] })
     await sync.soon(account, 'Sent')
     const found = await api('conversation', { accountId: account.id, folder: 'INBOX', ids: ['<budget@test.local>'] })
@@ -331,7 +331,7 @@ describe('the copy of mail against Dovecot', () => {
     ])
   })
 
-  it('searches every folder but Spam and Trash in the copy, and older mail on the server', async () => {
+  it('searches the copy, and older mail on the server', async () => {
     const found = await api(`messages?${query({ q: 'budget' })}`)
     expect(subjects(found.messages)).toEqual(['Budget for 2024', 'Budget for Q3', 'Re: Budget for Q3'])
     expect(found.deeper).toBe(true)
@@ -344,7 +344,7 @@ describe('the copy of mail against Dovecot', () => {
     expect(subjects((await api(`messages?${query({ q: 'budget', deep: 1 })}`)).messages)).toEqual(['Budget for 2024'])
   })
 
-  it('keeps the names of attachments, as the reader lists them', async () => {
+  it('keeps the names of attachments', async () => {
     const [plan] = cachePages.page(account.id, 'Shared files', 0, 50)
     const [kept] = cachePages.withAddress(account.id, 'lea@brandt.example')
     expect(kept.files).toEqual([
@@ -355,7 +355,7 @@ describe('the copy of mail against Dovecot', () => {
     expect(message.attachments.map((a) => a.filename)).toEqual(kept.files.map((f) => f.name))
   })
 
-  it('says who someone is and what you have to do with each other, from the copy', async () => {
+  it('says who someone is from the copy', async () => {
     const lea = await api(`person?${query({ address: 'lea@brandt.example' })}`)
     expect(lea).toMatchObject({ name: 'Lea Brandt', count: 1, fromThem: { count: 1 }, fromYou: { count: 0 }, domain: 'brandt.example' })
     expect(lea.files.map((f) => f.name)).toEqual(['plan.pdf', 'site.jpg'])
@@ -365,7 +365,7 @@ describe('the copy of mail against Dovecot', () => {
     expect(subjects((await api(`messages?${query({ q: 'with:ben@example.com' })}`)).messages)).toEqual(['Lunch!', 'Lunch?'])
   })
 
-  it('moves the copy of a folder that is renamed with those in it, and drops a deleted one’s', async () => {
+  it('moves the copy of a renamed folder with its messages', async () => {
     const clients = await api('folders', { accountId: account.id, name: 'Clients' })
     const acme = await api('folders', { accountId: account.id, name: 'Acme', parent: clients.path })
     // Mail put in them as another app would, once the server has them.
@@ -413,7 +413,7 @@ describe('the copy of mail against Dovecot', () => {
     expect((await api(`source?${at}`)).source).toContain('Subject: Slides')
   })
 
-  it('lists the folders from the copy at once, and tells the windows once another app has changed them', async () => {
+  it('lists the folders from the copy at once', async () => {
     const paths = async () => (await api('folders')).find((a) => a.accountId === account.id).folders.map((f) => f.path)
     await paths()
     await client.mailboxCreate('Made elsewhere')
@@ -433,7 +433,7 @@ describe('the copy of mail against Dovecot', () => {
     expect(headers).toContain('List-Unsubscribe-Post: List-Unsubscribe=One-Click')
   })
 
-  it('asks the server only whether a receipt was sent, for mail from the copy that asks for one', async () => {
+  it('asks the server only whether a receipt was sent', async () => {
     await client.mailboxCreate('Receipts')
     const asking = { headers: ['Disposition-Notification-To: Anna Schmidt <anna@example.com>'] }
     const open = await put('Receipts', { subject: 'Read me', ...asking }, [])

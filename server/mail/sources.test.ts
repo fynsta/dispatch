@@ -47,7 +47,7 @@ const kept = (uid, fields) => {
 }
 
 describe('a message sent on behalf of another address', () => {
-  it('says who sent it, from its Sender, where that isn’t whom it is from', async () => {
+  it('says who sent it, from its Sender', async () => {
     host.add('INBOX', { from: 'Support <support@acme.de>', headers: ['Sender: Lena Vogel <lena@acme.de>'] })
     host.add('INBOX', { from: 'Lena Vogel <lena@acme.de>', headers: ['Sender: lena@ACME.de'] })
     host.add('INBOX', { from: 'Lena Vogel <lena@acme.de>' })
@@ -59,7 +59,7 @@ describe('a message sent on behalf of another address', () => {
 })
 
 describe('a message in another language', () => {
-  it('says which, from what it says itself rather than what it quotes', async () => {
+  it('says which language from what it says itself, not what it quotes', async () => {
     const quoted = 'Hi Claire, thanks for the update. Can we move the meeting to Thursday afternoon? I have a conflict on Wednesday. Best, Fynn'
     host.add('INBOX', { body: `Bonjour Fynn, merci pour ton message. Jeudi après-midi me convient très bien, on se voit au bureau. Bonne journée, Claire\n\nOn Mon, Fynn wrote:\n> ${quoted}` })
     host.add('INBOX', { body: 'Merci !' })
@@ -89,7 +89,7 @@ describe('a booking Gmail may still put in the calendar', () => {
 })
 
 describe('a message that brings a one-time code', () => {
-  it('leaves a hotel booking’s PIN in the message instead of offering a separate code card', async () => {
+  it('leaves a hotel booking’s PIN in the message', async () => {
     const body = readFileSync(new URL('../../test/hotels/booking-confirmed.html', import.meta.url), 'utf8')
     const { subject, sent, hotels } = JSON.parse(readFileSync(new URL('../../test/hotels/booking-confirmed.json', import.meta.url), 'utf8'))
     host.add('INBOX', { from: 'Booking <bookings@acme.de>', subject, date: sent, contentType: 'text/html; charset=utf-8', body })
@@ -107,7 +107,7 @@ describe('a message that brings a one-time code', () => {
     expect(message.code).toBeUndefined()
   })
 
-  it('reads no flight from mail it warns about, until the user dismisses the warning or trusts its sender', async () => {
+  it('reads no flight from mail it warns about', async () => {
     const flight = { from: '"booking.com" <trips@acme.de>', subject: 'Your flight', body: 'Booking reference: X7K2PQ\nLX 1902\nZRH\nFCO\n20 November 2026' }
     host.add('INBOX', { ...flight, messageId: '<one@acme.de>' })
     host.add('INBOX', { ...flight, messageId: '<two@acme.de>' })
@@ -132,7 +132,7 @@ describe('a message that brings a one-time code', () => {
 })
 
 describe('a message to groups of addresses', () => {
-  it('lists the members of a group as the people it went to, and none for one that names nobody', async () => {
+  it('lists the members of a group as the people it went to', async () => {
     host.add('INBOX', { from: 'Lena <lena@acme.de>', headers: ['Cc: undisclosed-recipients:;, Board: anna@acme.de, ben@acme.de;, Carl <carl@acme.de>'] })
     const message = await sourceOf(account.id).message('INBOX', 1)
     expect(message.cc.map((p) => p.address)).toEqual(['anna@acme.de', 'ben@acme.de', 'carl@acme.de'])
@@ -172,7 +172,7 @@ describe('recent mail with attachments, offline', () => {
     await connections.forget(account.id)
   }
 
-  it('opens in full from the copy, attachments and all, and shows the original as it came', async () => {
+  it('opens in full from the copy', async () => {
     const source = ticket('Ticket')
     host.add('INBOX', { source })
     await synced()
@@ -189,7 +189,7 @@ describe('recent mail with attachments, offline', () => {
     }
   })
 
-  it('opens in full from the copy while a move made offline waits, for the reader and for what answers or forwards it', async () => {
+  it('opens in full from the copy while an offline move waits', async () => {
     host.add('INBOX', { source: ticket('Ticket') })
     await synced()
     // The server is back, but the move hasn't reached it: the message is in Archive under a placeholder UID.
@@ -214,7 +214,7 @@ describe('a message the server won’t send', () => {
     expect(await sourceOf(account.id).message('INBOX', 1)).toMatchObject({ subject: 'Hello', text: 'Hi there', offline: true })
   })
 
-  it('opens from the copy when the server refuses to connect, as Gmail does past its limit, and the copy has its HTML', async () => {
+  it('opens from the copy when the server refuses to connect', async () => {
     host.add('INBOX', { subject: 'Hello' })
     host.refuseLogin = '[ALERT] Too many simultaneous connections. (Failure)'
     kept(1)
@@ -240,7 +240,7 @@ describe('a message the server won’t send', () => {
     expect(await sourceOf(account.id).message('INBOX', 1)).toMatchObject({ code: '482913', offline: true })
   })
 
-  it('warns, and brings no code, where the mail provider could not confirm the sender', async () => {
+  it('warns, and brings no code, when the provider could not confirm the sender', async () => {
     host.add('INBOX', {
       subject: 'Your sign-in code',
       from: 'PayPal <service@paypal.com>',
@@ -269,7 +269,7 @@ describe('a message the server won’t send', () => {
     expect((await sourceOf(account.id).message('INBOX', 1)).code).toBeFalsy()
   })
 
-  it('keeps whom to answer, its Reply-To, where that isn’t whom it is from', async () => {
+  it('keeps whom to answer, its Reply-To', async () => {
     host.add('INBOX', { subject: 'Hello', from: 'Anna <anna@example.com>', headers: ['Reply-To: Support <support@example.com>'], body: 'Hi there' })
     updateSettings({ keepOriginals: 0 })
     sync.start(() => {})
@@ -284,7 +284,7 @@ describe('a message the server won’t send', () => {
     expect(await sourceOf(account.id).message('INBOX', 1)).toMatchObject({ replyTo: [{ name: 'Support', address: 'support@example.com' }], offline: true })
   })
 
-  it('isn’t opened from a copy that kept no headers, which say whether the sender is who it claims', async () => {
+  it('isn’t opened from a copy that kept no headers', async () => {
     host.add('INBOX', { subject: 'Hello', unreadable: 'all' })
     cache.put(account.id, 'INBOX', [{ uid: 1, subject: 'Hello', date: new Date().toISOString(), seen: true, from: { address: 'anna@example.com' }, to: [] }])
     cache.putBodies(account.id, 'INBOX', new Map([[1, 'Your verification code is 482913']]))
@@ -303,7 +303,7 @@ describe('a message the server won’t send', () => {
 
 describe('a page asked for by the copy’s cursor once the copy is gone', () => {
   // As when the folder's UIDVALIDITY changed while the list was open, and its copy was dropped to be synced again.
-  it('is the end of the list, not an error, for a folder and for a search', async () => {
+  it('is the end of the list, not an error', async () => {
     host.add('INBOX', { subject: 'Hello' })
     const source = sourceOf(account.id)
     await expect(source.page('INBOX', 'cache:2026-10-01T10:00:00.000Z 3')).resolves.toMatchObject({ messages: [], next: null })
@@ -315,7 +315,7 @@ describe('a page asked for by the copy’s cursor once the copy is gone', () => 
 describe('searching an account', () => {
   const subjectsOf = (found) => found.messages.map((m) => m.subject).sort()
 
-  it('asks the server for an operator the copy can’t answer, rather than looking for its words', async () => {
+  it('asks the server for an operator the copy can’t answer', async () => {
     host.add('INBOX', [{ subject: 'Big', body: 'x'.repeat(4000) }, { subject: 'Small', body: 'hi' }])
     kept(1, { subject: 'Big' })
     kept(2, { subject: 'Small' })
@@ -336,7 +336,7 @@ describe('searching an account', () => {
     expect(subjectsOf(await sourceOf(account.id).search('INBOX', 'filename:pdf'))).toEqual(['Report attached'])
   })
 
-  it('pages the server’s search past its first page, saying how many more there are', async () => {
+  it('pages the server’s search past its first page', async () => {
     host.add('INBOX', Array.from({ length: 60 }, (_, i) => ({ subject: `Report ${i}`, body: 'quarterly numbers' })))
     const source = sourceOf(account.id)
     const first = await source.search('INBOX', 'quarterly')
@@ -347,7 +347,7 @@ describe('searching an account', () => {
     expect(new Set([...first.messages, ...second.messages].map((m) => m.subject)).size).toBe(60)
   })
 
-  it('pages the server’s search of older mail past its first page too', async () => {
+  it('pages the server’s search of older mail too', async () => {
     const old = Array.from({ length: 60 }, (_, i) => ({ subject: `Report ${i}`, date: '2024-01-01T10:00:00.000Z' }))
     host.add('INBOX', old.map((m) => ({ ...m, body: 'quarterly numbers' })))
     old.forEach((m, i) => kept(i + 1, m))
@@ -374,7 +374,7 @@ describe('the rest of a conversation the list has not loaded', () => {
     host.add('Sent', { subject: 'Re: Budget', messageId: '<b@example.com>', inReplyTo: '<a@example.com>', references: '<a@example.com>' })
   }
 
-  it('is found in the folder of the messages that are loaded, asking the server of a folder not all kept', async () => {
+  it('is found through the server in a folder not all kept', async () => {
     thread()
     expect(await restOf([conversation()])).toEqual([{ accountId: account.id, folder: 'INBOX', uid: 1, messageId: '<a@example.com>' }])
   })
@@ -412,7 +412,7 @@ describe('a split by what only the server can tell', () => {
   }
   const split = (homes) => ({ queries: ['larger:2K'], homes, own: [] })
 
-  it('lists the mail the server finds for it, and leaves it out of the inbox’s own list', async () => {
+  it('lists the mail the server finds, but not in the inbox’s own list', async () => {
     await inbox()
     const subjects = async (homes) => (await sourceOf(account.id).page('INBOX', null, split(homes))).messages.map((m) => m.subject)
     expect(await subjects([0])).toEqual(['Large'])
@@ -421,18 +421,18 @@ describe('a split by what only the server can tell', () => {
 })
 
 describe('the files of a message that names none', () => {
-  it('calls an attached message by its subject, as an .eml file, and the rest by their place', async () => {
+  it('calls an attached message by its subject', async () => {
     const raw = ['From: a@example.org', 'To: me@example.com', 'Subject: Files', 'MIME-Version: 1.0', 'Content-Type: multipart/mixed; boundary=b', '', '--b', 'Content-Type: text/plain', '', 'See attached.', '--b', 'Content-Type: message/rfc822', '', 'From: Inner <inner@example.org>', 'Subject: =?UTF-8?Q?Gr=C3=BC=C3=9Fe?= aus Köln', 'Content-Type: text/plain', '', 'Inner body', '--b', 'Content-Type: application/octet-stream', 'Content-Transfer-Encoding: base64', '', 'AAAA', '--b--', ''].join('\r\n')
     const parsed = await simpleParser(Buffer.from(raw))
     expect(filesOf(parsed, null, null, null).map((f) => f.filename)).toEqual(['Grüße aus Köln.eml', 'attachment-2'])
   })
 
-  it('lists no file for the AMP version of a message, as Google Drive’s share requests carry beside the HTML', async () => {
+  it('lists no file for the AMP version of a message', async () => {
     const raw = ['From: drive-shares-dm-noreply@google.com', 'To: me@example.com', 'Subject: Share request', 'MIME-Version: 1.0', 'Content-Type: multipart/alternative; boundary=b', '', '--b', 'Content-Type: text/plain; charset="UTF-8"', '', 'Someone requests access.', '--b', 'Content-Type: text/x-amp-html; charset="UTF-8"', '', '<!doctype html><html amp4email><body>Share a document?</body></html>', '--b', 'Content-Type: text/html; charset="UTF-8"', '', '<html><body>Share a document?</body></html>', '--b--', ''].join('\r\n')
     expect(filesOf(await parse(Buffer.from(raw)), null, null, null)).toEqual([])
   })
 
-  it('lists no file for a version of the body in multipart/alternative, but does such a part beside it', async () => {
+  it('lists no file for a version of the body in multipart/alternative', async () => {
     const raw = ['From: a@example.org', 'To: me@example.com', 'Subject: Notes', 'MIME-Version: 1.0', 'Content-Type: multipart/mixed; boundary=m', '', '--m', 'Content-Type: multipart/alternative; boundary=b', '', '--b', 'Content-Type: text/plain', '', 'Notes attached.', '--b', 'Content-Type: text/watch-html', '', '<b>Notes attached.</b>', '--b', 'Content-Type: text/html', '', '<p>Notes attached.</p>', '--b--', '--m', 'Content-Type: text/watch-html', '', '<b>Notes</b>', '--m--', ''].join('\r\n')
     expect(filesOf(await parse(Buffer.from(raw)), null, null, null).map((f) => f.filename)).toEqual(['attachment-2'])
   })

@@ -9,7 +9,7 @@ import * as writing from './calendar/writing.ts'
 const lunch = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'METHOD:REQUEST', 'BEGIN:VEVENT', 'UID:lunch', 'DTSTART:20991001T120000Z', 'DTEND:20991001T130000Z', 'SUMMARY:Lunch', 'ORGANIZER:mailto:anna@example.com', 'ATTENDEE;PARTSTAT=NEEDS-ACTION:mailto:one@example.com', 'END:VEVENT', 'END:VCALENDAR'].join('\r\n')
 
 describe('answering an invitation by mail', () => {
-  it('mails the organizer only when the answer changes, and not at all when asked not to tell them', async () => {
+  it('mails the organizer only when the answer changes, and not when asked not to tell them', async () => {
     const one = account('one@example.com')
     mail.message.mockResolvedValue({ subject: 'Lunch', messageId: '<1@x>', attachments: [{ contentType: 'text/calendar', content: Buffer.from(lunch) }] })
     const rsvp = (answer, tell) => api('rsvp', { accountId: one.id, folder: 'INBOX', uid: 1, answer, tell })
@@ -25,7 +25,7 @@ describe('answering an invitation by mail', () => {
     expect(smtp.send.mock.calls[0][1]).toMatchObject({ subject: 'Declined: Lunch', icalEvent: { method: 'REPLY' } })
   })
 
-  it('answers in the calendar the occurrence of a repeating event that a mail is about alone, and the event for one about all', async () => {
+  it('answers in the calendar the occurrence a mail is about', async () => {
     const one = account('one@example.com')
     const at = (days) => new Date(Date.parse(`${new Date().toISOString().slice(0, 10)}T12:00:00Z`) + days * 86_400_000)
     const stamp = (date) => date.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '')
@@ -77,7 +77,7 @@ describe('deleting a meeting called off', () => {
     return { one, id: calendars.occurrenceOf(writing.writable()[0].id, 'lunch').id }
   }
 
-  it('marks the mail that called it off done, when deleted in the calendar', async () => {
+  it('marks the mail that called it off done', async () => {
     const { one, id } = await withCancelled()
     expect(await api('event', { id, which: 'all', done: true }, 'DELETE')).toMatchObject({ status: 200, body: {} })
     await settled()

@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { Sash } from './Sash'
 
 describe('Sash', () => {
-  it('lets go when it goes away while dragged, rather than keep the pointer in its shape', () => {
+  it('lets go when it goes away while dragged', () => {
     vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(288)
     const onDone = vi.fn()
     const { rerender } = render(

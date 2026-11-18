@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { TimePicker } from './TimePicker'
 
 describe('TimePicker', () => {
-  it('lists the day every quarter hour from its time, and picks one with a click', () => {
+  it('lists the day every quarter hour from its time', () => {
     const picked = vi.fn()
     render(<TimePicker label="Start time" value="12:45" onChange={picked} />)
     const field = screen.getByRole('combobox', { name: 'Start time' })
@@ -16,7 +16,7 @@ describe('TimePicker', () => {
     expect(screen.queryByRole('listbox')).toBeNull()
   })
 
-  it('moves through the list with the arrows, picks with ↵, and closes with Esc without letting it reach the editor', () => {
+  it('moves through the list with the arrows, and Esc doesn’t reach the editor', () => {
     const picked = vi.fn()
     const outside = vi.fn()
     render(
@@ -46,7 +46,7 @@ describe('TimePicker', () => {
     expect(screen.queryByRole('listbox')).toBeNull()
   })
 
-  it('takes a time typed as people type them, and goes back to its own for what isn’t one', () => {
+  it('takes a time typed as people type them', () => {
     const picked = vi.fn()
     render(<TimePicker label="End time" value="09:00" onChange={picked} />)
     const field = screen.getByRole('combobox')

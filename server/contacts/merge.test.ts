@@ -84,7 +84,7 @@ describe('duplicate contacts in Google, Outlook and an iCloud address book', () 
     expect(group.records.map((r) => r.where).sort()).toEqual(['iCloud', 'me@gmail.com', 'me@gmail.com', 'me@northwind.test'])
   })
 
-  it('merges Google’s two into one, handing it the label and the picture, and keeps Outlook’s and iCloud’s, in sync', async () => {
+  it('merges Google’s two into one and keeps the others in sync', async () => {
     await mergeAll(0)
     await done()
     // Google: the one kept is written everything and given iCloud's picture; the other hands it its label, then goes.
@@ -119,7 +119,7 @@ describe('duplicate contacts in Google, Outlook and an iCloud address book', () 
     expect(await duplicates()).toEqual([])
   })
 
-  it('waits for Undo, showing the merge meanwhile, and Undo calls it off in every account', async () => {
+  it('waits for Undo, and Undo calls it off in every account', async () => {
     const { id } = await mergeAll()
     expect(told).toBe(1)
     expect(waitingOf('edit')).toHaveLength(3)
@@ -134,7 +134,7 @@ describe('duplicate contacts in Google, Outlook and an iCloud address book', () 
     expect(requests).toEqual([])
   })
 
-  it('keeps a change made on the phone while the merge waits for Undo, and makes the merge to the contact as it is then', async () => {
+  it('keeps a change made on the phone while the merge waits', async () => {
     await mergeAll(30)
     // Outlook's Anna gets a work number and a title on the phone, after Merge was pressed.
     const later = new Date(Date.now() + 1000).toISOString()
@@ -147,7 +147,7 @@ describe('duplicate contacts in Google, Outlook and an iCloud address book', () 
     expect([outlookPatch.mobilePhone, ...outlookPatch.homePhones, ...outlookPatch.businessPhones].filter(Boolean).sort()).toEqual(['+49 151 9998887', '+49 170 2345678'].sort())
   })
 
-  it('deletes nothing in an account where the one kept could not be written', async () => {
+  it('deletes nothing in an account where the kept one failed', async () => {
     refuse = 'c1:updateContact'
     await mergeAll(0)
     await done()
@@ -171,7 +171,7 @@ describe('duplicate contacts in Google, Outlook and an iCloud address book', () 
     expect(await duplicates()).toEqual([])
   })
 
-  it('refuses contacts that aren’t duplicates, and says which account must allow changing its contacts', async () => {
+  it('refuses contacts that aren’t duplicates', async () => {
     await expect(mergeContacts(ids.c1(), [`${google.id} people/c3`])).rejects.toThrow('These contacts have changed since')
     vi.mocked(oauth.hasScope).mockResolvedValue(false)
     await expect(mergeAll()).rejects.toMatchObject({ access: 'google', permission: 'save-contacts', accountId: google.id })

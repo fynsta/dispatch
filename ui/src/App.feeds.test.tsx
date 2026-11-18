@@ -45,7 +45,7 @@ describe('feeds', () => {
   }
   const accountHeads = () => [...sidebar()!.querySelectorAll('.sidebar-account:not(.sidebar-together) .account-head .name')].map((n) => n.textContent)
 
-  it('has no feeds until Settings turns them on, and none again once turned off', async () => {
+  it('has feeds only while Settings has them on', async () => {
     const server = await start()
     expect(railNames()).not.toContain('Feeds')
     press('k', { metaKey: true })
@@ -66,7 +66,7 @@ describe('feeds', () => {
     expect(screen.queryByRole('button', { name: /Import OPML/ })).toBeNull()
   })
 
-  it('keeps Mail’s search and Feeds’ open post while the other shows, each shown again at once as it was', async () => {
+  it('keeps Mail’s search and Feeds’ open post while the other shows, without loading them again', async () => {
     await start(withFeed())
     press('/')
     await userEvent.type(searchField()!, 'lunch{Enter}')
@@ -85,7 +85,7 @@ describe('feeds', () => {
     expect(screen.getByRole('heading', { name: 'New post' })).toBeInTheDocument()
   })
 
-  it('opens the message of a notification clicked while Feeds show, in Mail', async () => {
+  it('opens the message of a notification clicked while Feeds show', async () => {
     const server = await start(withFeed())
     openFeed('A Blog')
     await waitFor(() => expect(title()).toBe('A Blog'))
@@ -94,7 +94,7 @@ describe('feeds', () => {
     expect(title()).toBe('Inbox')
   })
 
-  it('lists the feeds followed once turned on, as the server tells their folders changed', async () => {
+  it('lists the feeds followed once turned on', async () => {
     const server = withFeed()
     server.settings.feeds = false
     await start(server)
@@ -119,7 +119,7 @@ describe('feeds', () => {
     expect(railNames()).not.toContain('Feeds')
   })
 
-  it('lists the feeds in a section of their own, each with its unread items, apart from all inboxes', async () => {
+  it('lists the feeds in a section of their own', async () => {
     await start(withFeed())
     expect(accountHeads()).toEqual(['me@example.com'])
     expect(subjects()).not.toContain('New post')
@@ -161,7 +161,7 @@ describe('feeds', () => {
     return server
   }
 
-  it('counts every item of a feed where it opens, and loads the rest as J goes down to them', async () => {
+  it('counts every item of a feed where it opens', async () => {
     const server = await start(longFeed())
     openFeed('Unread')
     await waitFor(() => expect(subjects()[0]).toBe('Post 68'))
@@ -177,7 +177,7 @@ describe('feeds', () => {
     expect(server.requests('GET messages').filter((r) => r.params?.get('cursor'))).toHaveLength(1)
   })
 
-  it('counts what is past the loaded page once when the list refreshes after items were read', async () => {
+  it('counts what is past the loaded page once', async () => {
     const server = await start(longFeed())
     openFeed('Unread')
     await waitFor(() => expect(subjects()).toHaveLength(50))
@@ -241,7 +241,7 @@ describe('feeds', () => {
     await waitFor(() => expect(screen.getByRole('heading', { name: 'Post 1' })).toBeInTheDocument())
   })
 
-  it('keeps the item read open in Unread on Refresh, with what was read before it', async () => {
+  it('keeps the item read open in Unread on Refresh', async () => {
     const server = inbox()
     server.settings.feeds = true
     server.feeds = [{ id: 'f1', url: blog.address, title: 'A Blog' }]
@@ -261,7 +261,7 @@ describe('feeds', () => {
     expect(screen.getByText('2 of 3')).toBeInTheDocument()
   })
 
-  it('lists what comes at the end of a feed oldest first, read to its end, for J to go on to', async () => {
+  it('lists what comes at the end of a feed oldest first', async () => {
     const server = longFeed()
     server.settings.feedOrder = 'oldest'
     await start(server)
@@ -280,7 +280,7 @@ describe('feeds', () => {
     await waitFor(() => expect(screen.getByRole('heading', { name: 'Post 69' })).toBeInTheDocument())
   })
 
-  it('lists feeds oldest first, as Settings or ⌘K have it, and mail as it was', async () => {
+  it('lists feeds oldest first as Settings or ⌘K have it', async () => {
     const server = longFeed()
     await start(server)
     openFeed('A Blog')
@@ -298,7 +298,7 @@ describe('feeds', () => {
     expect(paletteItems()).toContain('Show mail oldest first')
   })
 
-  it('goes back to the feed and the folder each section was left at', async () => {
+  it('goes back to the feed and folder each section was left at', async () => {
     const server = withFeed()
     await start(server)
     fireEvent.click(sidebarRow('Sent'))
@@ -328,7 +328,7 @@ describe('feeds', () => {
     expect(feedItems()).toEqual(['All feeds', 'Today', 'Unread', 'Starred', 'news.example'])
   })
 
-  it('lists the feeds a pasted site offers, and follows the one picked', async () => {
+  it('lists the feeds a pasted site offers', async () => {
     const server = feedsOn()
     server.offered['news.example'] = [
       { url: 'https://news.example/feed', title: 'News', following: false },
@@ -357,7 +357,7 @@ describe('feeds', () => {
     expect(server.requests('POST feeds').map((r) => r.body)).toEqual([{ url: 'https://news.example/' }])
   })
 
-  it('subscribes from the button at the head’s end, and with C, where Mail composes', async () => {
+  it('subscribes from the button at the head’s end', async () => {
     await start(feedsOn())
     toFeeds()
     const button = document.querySelector('header button.compose') as HTMLElement
@@ -370,7 +370,7 @@ describe('feeds', () => {
     expect(document.querySelector('.composer')).toBeNull()
   })
 
-  it('says why a feed could not be subscribed to, and lets the address be changed', async () => {
+  it('says why a feed could not be subscribed to', async () => {
     await start(feedsOn())
     press('k', { metaKey: true })
     await userEvent.type(screen.getByPlaceholderText('Type a command or folder…'), 'subscribe to a feed{Enter}')
@@ -380,7 +380,7 @@ describe('feeds', () => {
     expect(field).toHaveValue('nothing.example')
   })
 
-  it('reads an item with a link to its page, and offers only what feeds can do', async () => {
+  it('reads an item with a link to its page, without mail’s actions', async () => {
     await start(withFeed())
     openFeed('A Blog')
     await waitFor(() => expect(subjects()).toEqual(['New post', 'Old post']))
@@ -403,7 +403,7 @@ describe('feeds', () => {
     await toasted('Feed items can’t be snoozed.')
   })
 
-  it('says beside Open pages behind Dispatch that Chrome comes forward anyway, where it is the browser', async () => {
+  it('says Chrome comes forward anyway beside Open pages behind Dispatch', async () => {
     const server = withFeed()
     Object.assign(server.desktop, { open: true, browser: 'Google Chrome' })
     await start(server)
@@ -421,7 +421,7 @@ describe('feeds', () => {
     expect(screen.queryByText(/Chrome/)).toBeNull()
   })
 
-  it('opens an item’s page with ⇧O, from the list or reading it, and behind Dispatch once Settings says so', async () => {
+  it('opens an item’s page with ⇧O, behind Dispatch if Settings says so', async () => {
     const server = withFeed()
     server.desktop.open = true
     await start(server)
@@ -450,7 +450,7 @@ describe('feeds', () => {
     await waitFor(() => expect(server.requests('POST open')).toHaveLength(4))
   })
 
-  it('leads a post about a page elsewhere to that page, by a card above it and by ⇧O, and its title to the post', async () => {
+  it('leads a post about a page elsewhere to that page', async () => {
     const server = inbox()
     server.desktop.open = true
     server.settings.feeds = true
@@ -483,7 +483,7 @@ describe('feeds', () => {
     expect(server.requests('POST open').at(-1)?.body).toEqual({ url: post, behind: false })
   })
 
-  it('opens an item’s page in a new tab outside the Mac app, and says when mail points to none', async () => {
+  it('opens an item’s page in a new tab outside the Mac app', async () => {
     const opened = vi.spyOn(window, 'open').mockReturnValue(null)
     const server = withFeed()
     server.settings.feedsBehind = true
@@ -498,7 +498,7 @@ describe('feeds', () => {
     opened.mockRestore()
   })
 
-  it('opens the page a message points to with ⇧O from the list, in front of Dispatch', async () => {
+  it('opens the page a message points to with ⇧O', async () => {
     const opened = vi.spyOn(window, 'open').mockReturnValue(null)
     const server = inbox()
     server.settings.feedsBehind = true
@@ -508,7 +508,7 @@ describe('feeds', () => {
     expect(opened).toHaveBeenCalledWith('https://example.com/report', '_blank', 'noopener,noreferrer')
     opened.mockRestore()
   })
-  it('checks a cached mail action against current reputation before ⇧O opens it', async () => {
+  it('checks a cached mail action against current reputation', async () => {
     const opened = vi.spyOn(window, 'open').mockReturnValue(null)
     const server = inbox()
     server.settings.linkSafety = true
@@ -520,7 +520,7 @@ describe('feeds', () => {
     await toasted('This link is listed as phishing. Open the message to review its warning.')
   })
 
-  it('never marks an item done: E marks it read, and it stays in its feed', async () => {
+  it('never marks an item done', async () => {
     const server = await start(withFeed())
     openFeed('A Blog')
     await waitFor(() => expect(subjects()).toEqual(['New post', 'Old post']))
@@ -548,7 +548,7 @@ describe('feeds', () => {
     expect(framed(frame)).not.toContain('Content-Security-Policy')
   })
 
-  it('unsubscribes from the feed shown, from the palette, after asking', async () => {
+  it('unsubscribes from the feed shown', async () => {
     const server = await start(withFeed())
     openFeed('A Blog')
     await waitFor(() => expect(title()).toBe('A Blog'))
@@ -574,7 +574,7 @@ describe('feeds', () => {
     expect(server.requests('DELETE feeds/f1')).toHaveLength(1)
   })
 
-  it('shows a feed’s site’s icon, and the feeds’ own where it has none', async () => {
+  it('shows a feed’s site’s icon', async () => {
     const server = withFeed()
     server.feeds.push({ id: 'f2', url: 'https://plain.example/rss', title: 'Plain' })
     server.feeds[0].icon = '2026-10-21T10:00:00.000Z'
@@ -585,7 +585,7 @@ describe('feeds', () => {
     expect(plainRow.querySelector('img')).toBeNull()
   })
 
-  it('shows a feed’s site’s icon in the rows of comfortable lists, and the letters of its name where it has none', async () => {
+  it('shows a feed’s site’s icon in comfortable lists', async () => {
     const server = withFeed()
     server.feeds.push({ id: 'f2', url: 'https://plain.example/rss', title: 'Plain' })
     server.feeds[0].icon = '2026-10-21T10:00:00.000Z'
@@ -617,7 +617,7 @@ describe('feeds', () => {
     expect(reading()).toBeNull()
   })
 
-  it('makes a folder of feeds from the menu among them, moves a feed into it from the feed’s, and folds it away', async () => {
+  it('makes a folder of feeds and moves a feed into it', async () => {
     const server = withFeed()
     server.feeds.push({ id: 'f2', url: 'https://plain.example/rss', title: 'Plain' })
     await start(server)
@@ -653,7 +653,7 @@ describe('feeds', () => {
     expect(feedItems()).toEqual(['All feeds', 'Today', 'Unread1', 'Starred', 'Reading1', 'A Blog1', 'Plain'])
   })
 
-  it('renames a folder of feeds from its menu, the view going with it, and deletes it, leaving its feeds', async () => {
+  it('renames and deletes a folder of feeds', async () => {
     const server = withFeed()
     server.feeds[0].folder = 'Reading'
     await start(server)
@@ -678,7 +678,7 @@ describe('feeds', () => {
     await waitFor(() => expect(feedItems()).toEqual(['All feeds', 'Today', 'Unread1', 'Starred', 'A Blog1']))
   })
 
-  it('shows a feed’s whole articles or only what it sends, from its menu or ⌘K', async () => {
+  it('shows a feed’s whole articles or only what it sends', async () => {
     const server = withFeed()
     await start(server)
     await waitFor(() => expect(feedItems()).toContain('A Blog1'))
@@ -700,7 +700,7 @@ describe('feeds', () => {
     expect(server.requests('PATCH feeds/f1')[1].body).toEqual({ articles: true })
   })
 
-  it('shows an item read before as the feed’s setting has it now, not as it was when first read', async () => {
+  it('shows an item read before as the feed’s setting has it now', async () => {
     const server = withFeed()
     server.bodies.set(server.mail.at(-2)!.messageId!, { html: '<p>The whole article</p>', link: 'https://blog.example/new' })
     await start(server)
@@ -722,7 +722,7 @@ describe('feeds', () => {
     await waitFor(() => expect(shown()).toContain('What the feed sends'))
   }, 15_000)
 
-  it('shows the correction of an item open while its feed puts it right, on Refresh', async () => {
+  it('shows the correction of an item open while its feed puts it right', async () => {
     const server = withFeed()
     server.bodies.set(server.mail.at(-2)!.messageId!, { html: '<p>As first posted</p>', link: 'https://blog.example/new' })
     await start(server)
@@ -742,7 +742,7 @@ describe('feeds', () => {
     await waitFor(() => expect(shown()).toContain('As corrected'))
   })
 
-  it('marks all a feed, a folder or the feeds’ own views show read, from their menus or ⌘K, and Z takes it back', async () => {
+  it('marks all a feed, a folder or the feeds’ views show read', async () => {
     const server = withFeed()
     server.feeds.push({ id: 'f2', url: 'https://plain.example/rss', title: 'Plain', folder: 'Reading' })
     server.mail.push(mail({ accountId: 'feeds', folder: 'f2', subject: 'Plain post', from: { name: 'Plain', address: 'https://plain.example/rss' }, to: [], feed: 'f2', date: day(14) }))
@@ -780,7 +780,7 @@ describe('feeds', () => {
     await waitFor(() => expect(feedItems()).toEqual(['All feeds', 'Today', 'Unread1', 'Starred', 'Reading1', 'Plain1', 'A Blog']))
   })
 
-  it('lists in Today what came today, and counts what of it is unread', async () => {
+  it('lists in Today what came today', async () => {
     const server = withFeed()
     server.mail.push(mail({ accountId: 'feeds', folder: 'f1', subject: 'Today’s post', from: blog, to: [], feed: 'f1', date: new Date().toISOString() }))
     await start(server)
@@ -790,7 +790,7 @@ describe('feeds', () => {
     expect(subjects()).toEqual(['Today’s post'])
   })
 
-  it('renames a feed, changes its address and unsubscribes from it, after asking, from its menu in the sidebar', async () => {
+  it('renames, re-addresses and unsubscribes from a feed', async () => {
     const server = withFeed()
     await start(server)
     await waitFor(() => expect(feedItems()).toEqual(['All feeds', 'Today', 'Unread1', 'Starred', 'A Blog1']))
@@ -819,7 +819,7 @@ describe('feeds', () => {
     expect(server.requests('DELETE feeds/f1')).toHaveLength(1)
   })
 
-  it('moves a feed into a folder dragged onto it, and out of one dragged below the folders', async () => {
+  it('moves a feed into a folder by dragging', async () => {
     const server = withFeed()
     server.feeds.push({ id: 'f2', url: 'https://plain.example/rss', title: 'Plain', folder: 'Reading' })
     await start(server)
@@ -845,7 +845,7 @@ describe('feeds', () => {
     await waitFor(() => expect(feedItems()).toEqual(['All feeds', 'Today', 'Unread1', 'Starred', 'Reading', 'Plain', 'A Blog1']))
   })
 
-  it('orders the folders, and the feeds beside each other, by dragging them, which keeps them where they are', async () => {
+  it('orders folders and feeds by dragging', async () => {
     const server = withFeed()
     server.feedFolders = ['News', 'Reading']
     server.feeds.push({ id: 'f2', url: 'https://plain.example/rss', title: 'Plain' }, { id: 'f3', url: 'https://third.example/rss', title: 'Third', folder: 'Reading' })
@@ -868,7 +868,7 @@ describe('feeds', () => {
     expect(server.requests('PATCH feeds/f2')).toHaveLength(0)
   })
 
-  it('has a section of its own in Settings, where a click on an item may open its page', async () => {
+  it('has a section of its own in Settings', async () => {
     const server = withFeed()
     server.desktop.open = true
     await start(server)
@@ -889,7 +889,7 @@ describe('feeds', () => {
     await waitFor(() => expect(server.requests('POST flag')[0]?.body).toMatchObject({ flag: 'seen', value: true }))
   })
 
-  it('follows the feeds of an OPML file, and says what it could not', async () => {
+  it('follows the feeds of an OPML file, and says which could not be fetched', async () => {
     const server = await start(feedsOn())
     server.imported = { added: 2, known: 1, failed: [{ url: 'https://gone.example/rss', title: 'Gone', error: 'gone.example answered 404 Not Found.' }] }
     press('k', { metaKey: true })
@@ -912,7 +912,7 @@ describe('feeds', () => {
     await waitFor(() => expect(server.requests('POST feeds/refresh')[0]?.body).toEqual({ path: 'f1' }))
   })
 
-  it('fetches the feeds a folder shows as it opens, and on Fetch now that feed alone, without fetching the list it reloads', async () => {
+  it('fetches a folder’s feeds as it opens and one feed on Fetch now, not on reload', async () => {
     const server = await start(withFeed())
     openFeed('All feeds')
     await waitFor(() => expect(server.requests('POST feeds/open').map((r) => r.body)).toEqual([{ path: 'INBOX' }]))

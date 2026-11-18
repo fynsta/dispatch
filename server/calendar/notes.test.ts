@@ -43,7 +43,7 @@ const zoom = [
 ].join('\n')
 
 describe('an event’s notes', () => {
-  it('keep what was written apart from Teams’ block to join, and read how to dial in from it', () => {
+  it('keeps what was written apart from the Teams block', () => {
     expect(splitNotes(`**Agenda**\n- Budget\n\n${teams}`)).toEqual({
       notes: '**Agenda**\n- Budget',
       link: null,
@@ -58,7 +58,7 @@ describe('an event’s notes', () => {
     })
   })
 
-  it('read Google Meet’s number with its PIN, and Zoom’s one-tap number', () => {
+  it('reads the dial-in numbers of Google Meet and Zoom', () => {
     expect(splitNotes(`Bring the plans.\n\n${meet}`)).toMatchObject({
       notes: 'Bring the plans.',
       dialIn: { id: null, phone: { number: '+1 224-555-0137', dial: '+12245550137,,123456789#' }, pin: '123456789#', numbers: 'https://tel.meet/abc-defg-hij?pin=123456789' },
@@ -116,7 +116,7 @@ describe('an event’s notes', () => {
     expect(splitNotes(`Before\n${line}\nAfter`)).toEqual({ notes: `Before\n${line}\nAfter`, link: null, block: null, dialIn: null })
   })
 
-  it('go back together with the meeting’s link and block after editing', () => {
+  it('keeps the meeting’s link and block after editing', () => {
     const split = splitNotes(`Join: https://meet.example/room\n\nOld notes\n\n${teams}`)
     expect(split).toMatchObject({ notes: 'Old notes', link: 'https://meet.example/room' })
     expect(joinedNotes({ ...split, notes: 'New notes' })).toBe(`Join: https://meet.example/room\n\nNew notes\n\n${teams}`)

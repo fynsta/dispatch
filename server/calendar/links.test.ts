@@ -11,19 +11,19 @@ afterEach(() => copy.close())
 const eventOf = (uid) => ({ id: copy.idOf({ calendar: 'c1', href: `${uid}.ics`, uid, key: '' }), start: '2026-12-09T14:10:00.000Z', end: '2026-12-09T19:50:00.000Z', summary: 'Flight to Doha (QR 124)' })
 
 describe('which message booked which event', () => {
-  it('keeps the events a message’s bookings have, by their UID, and what of the message each is', () => {
+  it('keeps the events a message’s bookings have', () => {
     keepLinks('a1', '<hbrwdk@qatar.com>', 'flights', [{ airline: 'QR', number: '124', event: eventOf('qr124@google.com') }, { airline: 'QR', number: '306' }])
     expect(linkOf('qr124@google.com')).toEqual({ account: 'a1', messageId: '<hbrwdk@qatar.com>', kind: 'flights', booked: { airline: 'QR', number: '124', event: eventOf('qr124@google.com') } })
     expect(linkOf('qr306@google.com')).toBeNull()
   })
 
-  it('takes the newest message that books an event, as a changed booking does', () => {
+  it('takes the newest message that books an event', () => {
     keepLinks('a1', '<booked@qatar.com>', 'flights', [{ event: eventOf('qr124@google.com') }])
     keepLinks('a1', '<changed@qatar.com>', 'flights', [{ event: eventOf('qr124@google.com') }])
     expect(linkOf('qr124@google.com')?.messageId).toBe('<changed@qatar.com>')
   })
 
-  it('gives each event the kind of booking it is: its mail’s, else what its title says as Gmail titles them', () => {
+  it('gives each event the kind of booking it is', () => {
     keepLinks('a1', '<tix@example.com>', 'tickets', [{ event: eventOf('final@google.com') }])
     keepLinks('a1', '<flix@example.com>', 'buses', [{ event: eventOf('flix@google.com') }])
     const o = (uid, summary, allDay = false, kind?) => ({ uid, summary, allDay, ...(kind && { kind }) }) as any
@@ -43,7 +43,7 @@ describe('which message booked which event', () => {
     expect(kinds).toEqual(['tickets', 'buses', 'buses', 'flights', 'hotels', null, 'trains', 'restaurants', 'appointments', null, 'birthday'])
   })
 
-  it('gives a stay its mail’s times to check in and out, and its hotel, where the mail gives a time', () => {
+  it('gives a stay its mail’s times to check in and out', () => {
     keepLinks('a1', '<days@booking.com>', 'hotels', [
       { name: 'Pinecrest Inn', checkIn: '2026-12-10T16:00', checkOut: '2026-12-11T11:00', event: eventOf('days@google.com') },
       { name: 'Krone', checkIn: '2026-12-10', checkOut: '2026-12-12', event: eventOf('krone@google.com') },
@@ -59,7 +59,7 @@ describe('which message booked which event', () => {
     expect(timed.stay).toBeUndefined()
   })
 
-  it('lists the events still to come that were made from a mail or are named as bookings are, whose booking isn’t kept yet', () => {
+  it('lists the events still to come that were made from a mail', () => {
     const ics = (uid, day, url?, summary = 'Flight to Doha (QR 124)') => ['BEGIN:VCALENDAR', 'BEGIN:VEVENT', `UID:${uid}`, `DTSTART:${day}T141000Z`, `DTEND:${day}T195000Z`, `SUMMARY:${summary}`, ...(url ? [`URL:${url}`] : []), 'END:VEVENT', 'END:VCALENDAR'].join('\r\n')
     copy.putInCopy('c1', {
       set: [

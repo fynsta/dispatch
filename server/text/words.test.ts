@@ -6,7 +6,7 @@ import { systemLanguage } from './i18n.ts'
 afterEach(() => setLanguage('en'))
 
 describe('words', () => {
-  it('speaks the language picked, or the system’s first that Dispatch has, else English', () => {
+  it('speaks the language picked', () => {
     expect(setLanguage('de', ['en-US'])).toBe('de')
     expect(setLanguage('en', ['de-DE'])).toBe('en')
     expect(setLanguage('system', ['fr-FR', 'de-CH', 'en-GB'])).toBe('de')
@@ -16,7 +16,7 @@ describe('words', () => {
     expect(systemLanguage()).toBe('en')
   })
 
-  it('gives the German, fills its placeholders, and leaves text without one in English', () => {
+  it('gives the German and fills its placeholders', () => {
     expect(t('{n} new messages', { n: 4 })).toBe('4 new messages')
     setLanguage('de')
     expect(t('{n} new messages', { n: 4 })).toBe('4 neue E-Mails')
@@ -26,7 +26,7 @@ describe('words', () => {
     expect(tn(2, '{n} new message', '{n} new messages')).toBe('2 neue E-Mails')
   })
 
-  it('translates a text another way in a context, keyed context|text', () => {
+  it('translates a text another way in a context', () => {
     GERMAN['menu|Reply'] = 'Beantworten'
     try {
       setLanguage('de')
@@ -62,7 +62,7 @@ describe('words', () => {
     ]),
   )
 
-  it('has German for every text main.ts and the server say, with the same placeholders, and none they do not', () => {
+  it('has German for every text main.ts and the server say', () => {
     for (const text of said) expect(GERMAN, text).toHaveProperty([text])
     for (const [english, german] of Object.entries(GERMAN)) {
       expect(said, english).toContain(english)

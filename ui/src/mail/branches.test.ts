@@ -23,7 +23,7 @@ describe('branches', () => {
     expect(answeredBy(inbox).get(agreed.id)?.snippet).toBe('plans')
   })
 
-  it('tells a conversation that branches from one that goes on in a line', () => {
+  it('tells a branching conversation from one in a line', () => {
     expect(branches(all)).toBe(true)
     expect(branches([plans, venue, book, deposit])).toBe(false)
   })
@@ -48,7 +48,7 @@ describe('branches', () => {
   })
 
   // Mail that names a later message as its parent, or whose Message-ID another has, makes a loop of answers.
-  it('keeps every message in the tree and a tip when what they answer loops', () => {
+  it('keeps every message when answers loop', () => {
     const a = mail({ messageId: '<a>', parents: ['<b>'], snippet: 'a' })
     const b = mail({ messageId: '<b>', parents: ['<a>'], snippet: 'b' })
     const c = mail({ messageId: '<c>', parents: ['<b>'], snippet: 'c' })

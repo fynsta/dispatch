@@ -25,7 +25,7 @@ const keysOf = (label: string) =>
 afterEach(() => vi.useRealTimers())
 
 describe('Settings → Shortcuts', () => {
-  it('lists every shortcut with its keys, in groups by what it is for that open when clicked', () => {
+  it('lists every shortcut with its keys, in groups', () => {
     setup(undefined, true)
     expect(screen.getAllByRole('button', { expanded: false }).map((b) => b.textContent!.replace(/\d+$/, ''))).toEqual(['Move around', 'Act', 'Go to', 'Calendar', 'Tasks', 'People', 'More'])
     expect(document.querySelectorAll('.key-row')).toHaveLength(0)
@@ -38,7 +38,7 @@ describe('Settings → Shortcuts', () => {
     expect(keysOf('Save as PDF')).toEqual([])
   })
 
-  it('lists extensions’ commands under their extension’s name, with no key until one is given, which it may take from another', () => {
+  it('lists extensions’ commands under their extension', () => {
     const onSave = setup(undefined, false, [{ id: 'extension cleanup clean-up', label: 'Clean up mail…', group: 'Clean up mail' }])
     expect(screen.getByRole('button', { name: /^Clean up mail/ })).toHaveAttribute('aria-expanded', 'true')
     expect(keysOf('Clean up mail…')).toEqual([])
@@ -68,7 +68,7 @@ describe('Settings → Shortcuts', () => {
     expect(said()).toBe('S is Done (archive)’s now, no longer Star’s')
   })
 
-  it('gives a key back to the shortcut it was taken from when the one that took it lets it go', () => {
+  it('gives a key back when the shortcut that took it lets go', () => {
     const onSave = setup()
     fireEvent.click(button('Add a key to Done (archive)'))
     vi.useFakeTimers()
@@ -122,7 +122,7 @@ describe('Settings → Shortcuts', () => {
     expect(onSave).toHaveBeenLastCalledWith({ source: ['⌥⌘U', 'G O'] })
   })
 
-  it('refuses a sequence that starts with a key of the same shortcut, which would run before the second key came', () => {
+  it('refuses a sequence that starts with a key of the same shortcut', () => {
     const onSave = setup()
     fireEvent.click(button('Add a key to Done (archive)'))
     press('e')
@@ -132,7 +132,7 @@ describe('Settings → Shortcuts', () => {
     expect(said()).toBe('Done (archive) can’t have both E and E then X')
   })
 
-  it('waits for the second key after one that starts sequences already, such as G', () => {
+  it('waits for the second key after one that starts sequences', () => {
     const onSave = setup()
     fireEvent.click(button('Add a key to Filters'))
     vi.useFakeTimers()
@@ -155,7 +155,7 @@ describe('Settings → Shortcuts', () => {
     expect(onSave).not.toHaveBeenCalled()
   })
 
-  it('saves nothing when a click elsewhere comes between the first key and the wait for a second', () => {
+  it('saves nothing when a click comes between the keys', () => {
     const onSave = setup()
     fireEvent.click(button('Add a key to Show original'))
     vi.useFakeTimers()
@@ -166,7 +166,7 @@ describe('Settings → Shortcuts', () => {
     expect(keysOf('Show original')).toEqual(['⌥⌘U'])
   })
 
-  it('stops with Esc after the first key too, rather than making "Q Esc"', () => {
+  it('stops with Esc after the first key, saving nothing', () => {
     const onSave = setup()
     fireEvent.click(button('Add a key to Show original'))
     press('q')
@@ -175,7 +175,7 @@ describe('Settings → Shortcuts', () => {
     expect(onSave).not.toHaveBeenCalled()
   })
 
-  it('refuses a key that always does what it does as a sequence’s second key, as ↵, Tab and ⌘Q', () => {
+  it('refuses a key that always does something as a second key', () => {
     const onSave = setup()
     for (const [second, init, said_] of [
       ['Enter', {}, '↵ always does what it does'],

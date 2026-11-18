@@ -23,14 +23,14 @@ describe('rank', () => {
     expect(names(COMMANDS, 'folders delete')).toEqual(['Delete folder'])
   })
 
-  it('finds what is meant: a word of the same group, or one the command is looked for by', () => {
+  it('finds what is meant', () => {
     expect(names(COMMANDS, 'export')).toEqual(['Export Inbox as mbox', 'Save as .eml', 'Save as PDF'])
     expect(names(COMMANDS, 'trash')).toEqual(['Delete folder'])
     expect(names(COMMANDS, 'preferences')).toEqual(['Settings'])
     expect(names(COMMANDS, 'paper')).toEqual(['Print'])
   })
 
-  it('finds a meaning from the start of a word of three letters or more', () => {
+  it('finds a meaning from three letters', () => {
     expect(names(COMMANDS, 'expo')).toContain('Save as PDF')
     expect(names(COMMANDS, 'ex')).not.toContain('Save as PDF')
   })
@@ -49,7 +49,7 @@ describe('rank', () => {
     expect(names(COMMANDS, 'speichern')).toEqual(['Export Inbox as mbox', 'Save as .eml', 'Save as PDF'])
   })
 
-  it('forgives one letter wrong, missing, extra or swapped in a word of five letters or more', () => {
+  it('forgives one letter wrong in a longer word', () => {
     expect(names(COMMANDS, 'snoze')).toEqual(['Snooze'])
     expect(names(COMMANDS, 'unsubscibe')).toEqual(['Unsubscribe'])
     expect(names(COMMANDS, 'exprot')).toContain('Export Inbox as mbox')
@@ -64,14 +64,14 @@ describe('rank', () => {
     expect(names(COMMANDS, 'save zzzz')).toEqual([])
   })
 
-  it('ranks the name starting with what is typed, then a word of the name, then a meaning, then a near spelling', () => {
+  it('ranks name matches before meanings', () => {
     expect(names(COMMANDS, 'move folder')).toEqual(['Move folder', 'Move to folder'])
     const items = [{ name: 'Snooze until later' }, { name: 'Remind me' }, { name: 'Later today' }]
     expect(names(items, 'later')).toEqual(['Later today', 'Snooze until later', 'Remind me'])
     expect(names([{ name: 'Lator' }, { name: 'Snooze' }], 'later')).toEqual(['Snooze', 'Lator'])
   })
 
-  it('puts what the name says in other words before what the command is also looked for by', () => {
+  it('puts what the name says in other words first', () => {
     const items: Fields[] = [
       { name: 'Search', group: 'Actions', also: 'find look filter' },
       { name: 'Appearance', group: 'Settings', also: 'theme font size' },
@@ -82,12 +82,12 @@ describe('rank', () => {
     expect(names(items, 'dunkel')).toEqual(['Appearance', 'Search'])
   })
 
-  it('puts a name that is what is typed before a longer one that starts with it', () => {
+  it('puts an exact name before a longer one', () => {
     const items = [{ name: 'Einstellungen fürs Diktieren' }, { name: 'Einstellungen' }, { name: 'Einstellungen im Detail' }]
     expect(names(items, 'einstellungen')).toEqual(['Einstellungen', 'Einstellungen fürs Diktieren', 'Einstellungen im Detail'])
   })
 
-  it('does not take a word that means something for a hidden word with a letter wrong', () => {
+  it('does not take a meaningful word for a misspelling', () => {
     const items: Fields[] = [{ name: 'Folder color', group: 'Settings', also: 'paint' }, { name: 'Print', also: 'paper' }]
     expect(names(items.slice(0, 1), 'print')).toEqual([])
     expect(names(items, 'print')).toEqual(['Print'])

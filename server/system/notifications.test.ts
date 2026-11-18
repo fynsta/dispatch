@@ -21,13 +21,13 @@ describe('toNotify', () => {
     expect(toNotify({ notifications: { from: 'people', sound: false } }, account, [anna, shop], writtenTo)).toEqual({ messages: [anna], sound: false })
   })
 
-  it('makes the sound picked for mail, the system’s for none or one no longer made', () => {
+  it('makes the sound picked for mail', () => {
     expect(toNotify({ notifications: { tone: 'chime', reminderTone: 'rise' } }, account, [anna], writtenTo)).toMatchObject({ sound: true, tone: 'dispatch-chime.wav' })
     expect(toNotify({ notifications: { tone: 'gone' } }, account, [anna], writtenTo)).not.toHaveProperty('tone')
     expect(toNotify({ notifications: { tone: 'chime', sound: false } }, account, [anna], writtenTo)).toEqual({ messages: [anna], sound: false })
   })
 
-  it('keeps quiet of mail a split of the inbox takes, unless the split notifies', () => {
+  it('keeps quiet of mail a split of the inbox takes', () => {
     const shopping = { id: 's1', name: 'Shopping', query: 'from:shop.example', split: true }
     expect(toNotify({ searches: [shopping] }, account, [anna, shop], writtenTo).messages).toEqual([anna])
     // And says which split it went to, for clicking it to open it there.
@@ -37,7 +37,7 @@ describe('toNotify', () => {
     expect(toNotify({ searches: [{ ...shopping, split: false }] }, account, [anna, shop], writtenTo).messages).toEqual([anna, shop])
   })
 
-  it('keeps quiet of mail a split by a Gmail label takes, and says which', () => {
+  it('keeps quiet of mail a split by a Gmail label takes', () => {
     const weekly = { from: { address: 'hi@weekly.example' }, labels: ['Newsletters'] }
     const news = { id: 'n', name: 'News', query: 'label:Newsletters', split: true }
     expect(toNotify({ searches: [news] }, account, [anna, weekly], writtenTo).messages).toEqual([anna])
@@ -55,7 +55,7 @@ describe('toNotify', () => {
 describe('VIPs', () => {
   const vips = (notifications) => ({ notifications: { vips: ['news@shop.example'], ...notifications } })
 
-  it('tell of a VIP’s mail whatever else keeps quiet, but not with notifications off', () => {
+  it('tell of a VIP’s mail whatever else keeps quiet', () => {
     expect(toNotify(vips({ from: 'people' }), account, [anna, shop], writtenTo).messages).toEqual([anna, shop])
     expect(toNotify(vips({ left: ['a1'] }), account, [anna, shop], writtenTo).messages).toEqual([shop])
     const shopping = { id: 's1', name: 'Shopping', query: 'from:shop.example', split: true }
@@ -79,7 +79,7 @@ describe('previewOf', () => {
 })
 
 describe('snoozeUntil', () => {
-  it('is three hours on, on the hour, while the day lasts, else tomorrow at eight', () => {
+  it('is three hours on, on the hour, while the day lasts', () => {
     expect(snoozeUntil(new Date(2026, 9, 24, 13, 20))).toEqual(new Date(2026, 9, 24, 16))
     expect(snoozeUntil(new Date(2026, 9, 24, 18, 59))).toEqual(new Date(2026, 9, 24, 21))
     expect(snoozeUntil(new Date(2026, 9, 24, 19, 5))).toEqual(new Date(2026, 9, 25, 8))

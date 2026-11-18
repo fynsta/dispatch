@@ -7,7 +7,7 @@ import type { Folder } from '../../server/api/mail.js'
 const mail = { to: '', cc: '', bcc: '', subject: '', body: '' }
 
 describe('dispatch: links', () => {
-  it('reads compose as a mail link, and the address to write from', () => {
+  it('reads compose as a mail link', () => {
     expect(parseLink('dispatch://compose?to=anna@example.com&cc=ben@example.com&subject=Lunch%3F&body=Hi%0Athere&from=Me@Work.com')).toEqual({
       action: 'compose',
       mail: { to: 'anna@example.com', cc: 'ben@example.com', bcc: '', subject: 'Lunch?', body: 'Hi\nthere' },
@@ -32,27 +32,27 @@ describe('dispatch: links', () => {
     expect(parseLink('dispatch://open?account=me%40work.com&folder=Projects%2FAcme')).toEqual({ action: 'open', account: 'me@work.com', folder: 'Projects/Acme' })
   })
 
-  it('reads message by its Message-ID, with or without its angle brackets, and people', () => {
+  it('reads message by its Message-ID, with or without angle brackets', () => {
     expect(parseLink('dispatch://message?id=%3Cabc%40mail.example%3E&account=me@work.com')).toEqual({ action: 'message', id: '<abc@mail.example>', account: 'me@work.com' })
     expect(parseLink('dispatch://message?id=abc@mail.example')).toEqual({ action: 'message', id: '<abc@mail.example>', account: '' })
     expect(parseLink('dispatch://message')).toBeNull()
     expect(parseLink('dispatch://people')).toEqual({ action: 'people' })
   })
 
-  it('takes the action whatever its case, and with or without the slashes', () => {
+  it('takes the action whatever its case, with or without the slashes', () => {
     expect(parseLink('DISPATCH://Open/?folder=sent')).toMatchObject({ action: 'open', folder: 'sent' })
     expect(parseLink('dispatch:search?q=x')).toMatchObject({ action: 'search', query: 'x' })
     expect(parseLink('dispatch:///compose?to=a@b.c')).toMatchObject({ action: 'compose', mail: { to: 'a@b.c' } })
   })
 
-  it('reads calendar, at a day and in a view, or today as it was', () => {
+  it('reads calendar links', () => {
     expect(parseLink('dispatch://calendar?date=2026-11-03&view=Agenda')).toEqual({ action: 'calendar', date: new Date(2026, 10, 3), view: 'agenda' })
     expect(parseLink('dispatch://calendar')).toEqual({ action: 'calendar', date: null, view: null })
     expect(parseLink('dispatch://calendar?date=2026-11-03&view=month')).toEqual({ action: 'calendar', date: new Date(2026, 10, 3), view: 'month' })
     expect(parseLink('dispatch://calendar?date=soon&view=year')).toEqual({ action: 'calendar', date: null, view: null })
   })
 
-  it('reads event as a new event to fill in: timed, an hour without an end, or all day by days', () => {
+  it('reads event as a new event to fill in', () => {
     expect(parseLink('dispatch://event?title=Lunch+with+Anna&start=2026-11-03T12:30:00%2B01:00&location=Caf%C3%A9%20Rosa&notes=Booked')).toEqual({
       action: 'event',
       draft: { summary: 'Lunch with Anna', location: 'Café Rosa', description: 'Booked', allDay: false, start: '2026-11-03T11:30:00.000Z', end: '2026-11-03T12:30:00.000Z' },
@@ -61,7 +61,7 @@ describe('dispatch: links', () => {
     expect(parseLink('dispatch://event?title=Sometime')).toEqual({ action: 'event', draft: { summary: 'Sometime', location: '', description: '' } })
   })
 
-  it('reads tasks as Tasks in a way to show them, and task as a new task to fill in', () => {
+  it('reads tasks and task links', () => {
     expect(parseLink('dispatch://tasks?view=Upcoming')).toEqual({ action: 'tasks', view: 'upcoming' })
     expect(parseLink('dispatch://tasks?view=month')).toEqual({ action: 'tasks', view: null })
     expect(parseLink('dispatch://task?title=Send+the+receipts&due=2026-10-23&notes=Both+of+them&list=Reminders')).toEqual({ action: 'task', title: 'Send the receipts', due: '2026-10-23', notes: 'Both of them', list: 'Reminders' })
@@ -89,7 +89,7 @@ describe('where a link goes', () => {
   const identities: Record<string, Identity[]> = { a2: [{ name: 'Team', email: 'team@work.com', source: 'google' }] }
   const resolve = (url: string, current?: string) => resolveLink(parseLink(url) as AppLink, { accounts, folders, identities, current })
 
-  it('writes from the account shown, or the first, without a from', () => {
+  it('writes from the account shown', () => {
     expect(resolve('dispatch://compose?to=anna@example.com')).toEqual({ compose: { accountId: 'a1', mail: { ...mail, to: 'anna@example.com' } } })
     expect(resolve('dispatch://compose', 'a2')).toMatchObject({ compose: { accountId: 'a2' } })
   })
@@ -109,7 +109,7 @@ describe('where a link goes', () => {
     expect(resolve('dispatch://search?q=lunch&account=me@home.org')).toEqual({ view: { account: 'a1' }, search: 'lunch' })
   })
 
-  it('opens a message’s conversation, in the account named, and People', () => {
+  it('opens a message’s conversation and People', () => {
     expect(resolve('dispatch://message?id=abc@mail.example')).toEqual({ message: { messageId: '<abc@mail.example>' } })
     expect(resolve('dispatch://message?id=abc@mail.example&account=Work')).toEqual({ message: { messageId: '<abc@mail.example>', accountId: 'a2' } })
     expect(resolve('dispatch://people')).toEqual({ view: { account: 'contacts' } })
@@ -123,19 +123,19 @@ describe('where a link goes', () => {
     expect(resolve('dispatch://open?account=Work&folder=Inbox')).toEqual({ view: { account: 'a2' } })
   })
 
-  it('finds a folder by its role, the name Dispatch gives it, its path or its name', () => {
+  it('finds a folder by role, name or path', () => {
     expect(resolve('dispatch://open?account=me@work.com&folder=sent')).toEqual({ view: { account: 'a2', folder: '[Gmail]/Sent Mail' } })
     expect(resolve('dispatch://open?account=me@home.org&folder=Done')).toEqual({ view: { account: 'a1', folder: 'Archive' } })
     expect(resolve('dispatch://open?folder=projects/acme')).toEqual({ view: { account: 'a2', folder: 'Projects/Acme' } })
     expect(resolve('dispatch://open?folder=Acme')).toEqual({ view: { account: 'a2', folder: 'Projects/Acme' } })
   })
 
-  it('opens a role without an account as every account’s folders together', () => {
+  it('opens a role without an account across accounts', () => {
     expect(resolve('dispatch://open?folder=sent')).toEqual({ view: { role: 'sent' } })
     expect(resolve('dispatch://open?folder=Done')).toEqual({ view: { role: 'archive' } })
   })
 
-  it('finds a folder by the name Dispatch gives it in German too, and by its English name still', () => {
+  it('finds a folder by its German or English name', () => {
     setLanguage('de')
     try {
       expect(resolve('dispatch://open?account=me@home.org&folder=Erledigt')).toEqual({ view: { account: 'a1', folder: 'Archive' } })
@@ -146,7 +146,7 @@ describe('where a link goes', () => {
     }
   })
 
-  it('leaves the pick to the palette for a folder of no role several accounts have', () => {
+  it('leaves the pick to the palette for an ambiguous folder', () => {
     expect(resolve('dispatch://open?folder=Receipts')).toEqual({ pick: 'Receipts' })
   })
 

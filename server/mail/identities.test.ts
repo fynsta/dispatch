@@ -48,7 +48,7 @@ afterEach(() => {
 })
 
 describe('identities', () => {
-  it('adds the mailboxes that share their inbox with the account, by their addresses, and not a colleague’s one folder', async () => {
+  it('adds the mailboxes that share their inbox, not a colleague’s one folder', async () => {
     const a = account()
     folders.set(a.id, [
       { path: 'INBOX', name: 'INBOX', role: 'inbox' },
@@ -75,7 +75,7 @@ describe('identities', () => {
     expect(fetch).not.toHaveBeenCalled()
   })
 
-  it('takes the addresses typed in for an account with it as it is removed, and leaves the others’', () => {
+  it('takes the addresses typed in for a removed account', () => {
     const a = account()
     const b = account({ email: 'two@example.com' })
     updateSettings({ identities: { [a.id]: [{ name: 'Support', email: 'help@example.com' }], [b.id]: [{ name: 'Sales', email: 'sales@example.com' }] } })
@@ -83,7 +83,7 @@ describe('identities', () => {
     expect(settings().identities).toEqual({ [b.id]: [{ name: 'Sales', email: 'sales@example.com' }] })
   })
 
-  it('adds Gmail’s verified send-as addresses, read once in a while', async () => {
+  it('adds only Gmail’s verified send-as addresses, fetched once', async () => {
     const a = google()
     sendAs = [
       { sendAsEmail: 'me@gmail.com', displayName: '', isPrimary: true },
@@ -122,7 +122,7 @@ describe('sender', () => {
     expect(await sender(a, 'Help@example.com')).toEqual({ name: 'Support', address: 'help@example.com' })
   })
 
-  it('finds a send-as address once Gmail answers again, though reading the list failed just before', async () => {
+  it('finds a send-as address once Gmail answers again', async () => {
     const a = google()
     sendAs = [{ sendAsEmail: 'me@gmail.com', isPrimary: true }, { sendAsEmail: 'work@alias.com', displayName: 'Work', verificationStatus: 'accepted' }]
     fetch.mockImplementationOnce(async () => {
@@ -132,7 +132,7 @@ describe('sender', () => {
     expect(await sender(a, 'work@alias.com')).toEqual({ name: 'Work', address: 'work@alias.com' })
   })
 
-  it('keeps the send-as addresses it had when reading them again fails', async () => {
+  it('keeps the send-as addresses it had when reading fails', async () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     try {
       const a = google()
@@ -154,7 +154,7 @@ describe('sender', () => {
 })
 
 describe('signatures', () => {
-  it('takes Gmail’s where Dispatch has none, the first time, and keeps Dispatch’s where it has one', async () => {
+  it('takes Gmail’s signature where Dispatch has none', async () => {
     const a = google()
     updateSettings({ signatures: { [`${a.id} me@work.com`]: 'Mine' } })
     sendAs = [
@@ -179,7 +179,7 @@ describe('signatures', () => {
     expect(settings().signatures[a.id]).toBe('Changed in Gmail')
   })
 
-  it('gives Gmail the signatures that changed, as HTML, and takes no change back for it', async () => {
+  it('gives Gmail the signatures that changed, and takes no change back for it', async () => {
     const a = google()
     sendAs = [{ sendAsEmail: 'me@gmail.com', isPrimary: true, signature: '' }, { sendAsEmail: 'me@work.com', verificationStatus: 'accepted', signature: '' }]
     const before = { [a.id]: 'Same', [`${a.id} me@work.com`]: 'Old' }

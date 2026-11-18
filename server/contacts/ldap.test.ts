@@ -6,13 +6,13 @@ describe('filters', () => {
     expect(escapeFilter('a*(b)\\c')).toBe('a\\2a\\28b\\29\\5cc')
   })
 
-  it('finds people with an address by every word typed, in their name or at the start of their address', () => {
+  it('finds people with an address by every word typed', () => {
     expect(searchFilter(' anna  we* ')).toBe(
       '(&(mail=*)(|(cn=*anna*)(displayName=*anna*)(givenName=anna*)(sn=anna*)(mail=anna*))(|(cn=*we\\2a*)(displayName=*we\\2a*)(givenName=we\\2a*)(sn=we\\2a*)(mail=we\\2a*)))',
     )
   })
 
-  it('finds someone by any of their addresses, also Active Directory’s', () => {
+  it('finds someone by any of their addresses', () => {
     expect(addressFilter('anna@acme.de')).toBe('(|(mail=anna@acme.de)(mailAlternateAddress=anna@acme.de)(proxyAddresses=smtp:anna@acme.de))')
   })
 })
@@ -28,7 +28,7 @@ describe('entries', () => {
     })
   })
 
-  it('reads Active Directory’s, its other addresses from proxyAddresses', () => {
+  it('reads Active Directory’s other addresses from proxyAddresses', () => {
     expect(
       personOf({ displayName: 'Jonas Müller', cn: 'jmueller', mail: 'jonas@acme.de', proxyAddresses: ['SMTP:jonas@acme.de', 'smtp:jm@acme.de', 'X500:/o=x'], company: 'Acme', department: 'Sales' }),
     ).toEqual({ name: 'Jonas Müller', addresses: ['jonas@acme.de', 'jm@acme.de'], organization: 'Acme', department: 'Sales', title: null })

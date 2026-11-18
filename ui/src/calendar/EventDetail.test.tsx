@@ -51,7 +51,7 @@ it('links other meeting labels and web addresses in locations', async () => {
   expect(await screen.findByRole('link', { name: event.location })).toHaveAttribute('href', event.location)
 })
 
-it('links to the files an event links to, each opening where it is kept', async () => {
+it('links to the files an event links to', async () => {
   const server = new FakeServer({ accounts: [] }).install()
   const url = 'https://docs.google.com/spreadsheets/d/q3numbers/edit'
   server.on('GET event', () => ({
@@ -64,7 +64,7 @@ it('links to the files an event links to, each opening where it is kept', async 
   expect(link).toHaveAttribute('target', '_blank')
 })
 
-it('shows a meeting’s notes formatted, with how to dial in apart from them, each number copied with a click', async () => {
+it('shows a meeting’s notes formatted, with how to dial in apart', async () => {
   const server = new FakeServer({ accounts: [] }).install()
   const writeText = vi.fn(async () => {})
   vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } })

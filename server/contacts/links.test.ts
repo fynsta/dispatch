@@ -74,7 +74,7 @@ describe('keeping linked copies in sync', () => {
     expect(waitingOf('edit')).toEqual([])
   })
 
-  it('writes what changed in one to the others, a number taken out too, and doesn’t write back what a provider writes its own way', async () => {
+  it('writes what changed in one to the others', async () => {
     await sync([anna(gmail), anna(outlook), anna(icloud)])
     // On the phone, in Outlook: another address, and the number replaced.
     const changed = anna(outlook, { addresses: ['anna@acme.example', 'anna@home.example'], details: phones('+49 151 9998887') })
@@ -104,7 +104,7 @@ describe('keeping linked copies in sync', () => {
     ])
   })
 
-  it('merges copies that changed between two reads, so neither change is lost', async () => {
+  it('merges copies that changed between two reads', async () => {
     await sync([anna(gmail), anna(outlook), anna(icloud)])
     await sync([anna(gmail, { title: 'Designer' }), anna(outlook, { details: phones('+49 170 2345678', '+49 30 1234567') }), anna(icloud)])
     expect(waitingOf('edit').map((a) => [a.place, a.title, a.details.phones.length])).toEqual([
@@ -114,7 +114,7 @@ describe('keeping linked copies in sync', () => {
     ])
   })
 
-  it('reads the accounts again before making a change to them, so one made there meanwhile isn’t written over', async () => {
+  it('reads the accounts again before making a change to them', async () => {
     await sync([anna(gmail), anna(outlook), anna(icloud)])
     // Gmail's new title is seen while what was read of Outlook is minutes old; Outlook has a new number by now.
     const fresh = [anna(gmail, { title: 'Designer' }), anna(outlook, { details: phones('+49 151 9998887') }), anna(icloud)]
@@ -128,7 +128,7 @@ describe('keeping linked copies in sync', () => {
     ])
   })
 
-  it('gives all of them the later of two titles given at once, as their providers say when each changed', async () => {
+  it('gives all of them the later of two titles given at once', async () => {
     await sync([anna(gmail), anna(outlook), anna(icloud)])
     await sync([anna(gmail, { title: 'Designer', updated: '2026-11-02T10:00:00Z' }), anna(outlook, { title: 'Lead Designer', updated: '2026-11-02T11:00:00Z' }), anna(icloud)])
     expect(waitingOf('edit').map((a) => [a.place, a.title])).toEqual([
@@ -155,7 +155,7 @@ describe('keeping linked copies in sync', () => {
     ])
   })
 
-  it('lets a copy deleted leave its link, deleting nothing else, and drops a link of one', async () => {
+  it('lets a copy deleted leave its link', async () => {
     await sync([anna(gmail), anna(outlook), anna(icloud)])
     for (let i = 0; i < 3; i++) await sync([anna(gmail), anna(icloud)])
     expect(contactLinks()[0].members.map((m) => m.place)).toEqual([gmail, icloud])
@@ -165,7 +165,7 @@ describe('keeping linked copies in sync', () => {
     expect(waitingOf('edit')).toEqual([])
   })
 
-  it('says where a change can’t be kept, and keeps the others in sync', async () => {
+  it('says where a change can’t be kept', async () => {
     await sync([anna(gmail), anna(outlook), anna(icloud)])
     vi.mocked(providers.mayChange).mockImplementation(async (place: { account?: string }) => {
       if (place.account === 'outlook') throw new Error('Outlook keeps three addresses for a contact.')

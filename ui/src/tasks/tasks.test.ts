@@ -36,14 +36,14 @@ describe('finding a task', () => {
 })
 
 describe('groupsOf', () => {
-  it('shows today what is overdue, then what is due today, timed first, with those done today folded', () => {
+  it('shows today what is overdue and due today', () => {
     expect(titles(groupsOf('today', tasks, [local, work], now))).toEqual([
       ['Overdue', ['Estimate', 'Call at ten'], []],
       ['Today', ['Call at four', 'Passport'], ['Backup']],
     ])
   })
 
-  it('shows what is upcoming by day for a week, then by month, and leaves out steps', () => {
+  it('shows what is upcoming by day, then by month', () => {
     expect(titles(groupsOf('upcoming', tasks, [local, work], now)).map(([label, list]) => [label, list])).toEqual([
       ['Tomorrow', ['Slides']],
       ['Monday', ['Plants']],
@@ -51,7 +51,7 @@ describe('groupsOf', () => {
     ])
   })
 
-  it('shows tasks without a day, and each list with those done at its foot', () => {
+  it('shows tasks without a day, and each list with those done', () => {
     expect(titles(groupsOf('anytime', tasks, [local, work], now))).toEqual([['No day', ['Notes'], []]])
     expect(titles(groupsOf('lists', tasks, [work, local], now)).map(([label, list, done]) => [label, list.length, done])).toEqual([
       ['Reminders', 1, []],
@@ -82,13 +82,13 @@ describe('a task’s day', () => {
     expect(dueCount(tasks, now)).toBe(4)
   })
 
-  it('counts no step, even one whose task is not there, as the morning’s notification counts none', () => {
+  it('counts no step', () => {
     expect(dueCount([...tasks, task('Receipt', { parent: 'Done long ago', due: '2026-10-21' })], now)).toBe(4)
   })
 })
 
 describe('a day in the calendar', () => {
-  it('shows what is due that day, and what is overdue on today rather than the day gone', () => {
+  it('shows what is due that day, overdue only on today', () => {
     const titlesOn = (day: Date) => tasksOnDay(tasks, day, now).map((t) => t.title)
     expect(titlesOn(new Date(2026, 9, 22))).toEqual(['Estimate', 'Call at ten', 'Call at four', 'Passport'])
     expect(titlesOn(new Date(2026, 9, 20))).toEqual([])
@@ -97,7 +97,7 @@ describe('a day in the calendar', () => {
 })
 
 describe('lists and mail', () => {
-  it('puts a task from mail in its account’s list, else the one last used, else the first', () => {
+  it('puts a task from mail in its account’s list', () => {
     expect(listFor([local, work], { accountId: 'a1' })).toBe(work)
     expect(listFor([local, work], { accountId: 'a2', last: 'work' })).toBe(work)
     expect(listFor([local, work], {})).toBe(local)
@@ -112,28 +112,28 @@ describe('lists and mail', () => {
 
 describe('order', () => {
   const list = ['Milk', 'Bread', 'Eggs', 'Coffee'].map((title) => task(title))
-  it('moves a task by a place, or to another’s place, giving the tasks between in their new order', () => {
+  it('moves a task by a place', () => {
     expect(reordered(list, 'Milk', { by: 1 }, 'lists')).toEqual(['Bread', 'Milk'])
     expect(reordered(list, 'Milk', { to: 'Eggs' }, 'lists')).toEqual(['Bread', 'Eggs', 'Milk'])
     expect(reordered(list, 'Coffee', { to: 'Bread' }, 'lists')).toEqual(['Coffee', 'Bread', 'Eggs'])
     expect(reordered(list, 'Milk', { by: -1 }, 'lists')).toBeNull()
   })
 
-  it('moves one only among tasks of its own day where tasks go by their day', () => {
+  it('moves one only among tasks of its own day', () => {
     const today = [task('A', { due: '2026-10-22' }), task('B', { due: '2026-10-22' }), task('C', { due: '2026-10-23' })]
     expect(reordered(today, 'A', { by: 1 }, 'upcoming')).toEqual(['B', 'A'])
     expect(reordered(today, 'B', { by: 1 }, 'upcoming')).toBeNull()
     expect(reordered(today, 'B', { by: 1 }, 'lists')).toEqual(['C', 'B'])
   })
 
-  it('gives every task a place, those never put in order after, and the tasks moved theirs among themselves', () => {
+  it('gives every task a place', () => {
     const placed = withOrder([task('X', { position: 1 }), ...list], ['Coffee', 'Bread'])
     expect(placed.toSorted((a, b) => a.position! - b.position!).map((t) => t.title)).toEqual(['X', 'Milk', 'Coffee', 'Eggs', 'Bread'])
   })
 })
 
 describe('accounts’ lists', () => {
-  it('are named by the account’s name, else its whole address, as a domain may be anyone’s', () => {
+  it('are named by the account’s name, else its address', () => {
     const gmail = { ...local, id: 'a1:list', source: 'a1', kind: 'google', name: 'My Tasks' } as TaskList
     const me = { id: 'a1', email: 'me@gmail.com' } as Account
     expect(listName(gmail, [me])).toBe('me@gmail.com · My Tasks')
@@ -142,7 +142,7 @@ describe('accounts’ lists', () => {
 })
 
 describe('lists on this Mac', () => {
-  it('name the first “On this Mac” until it has another name, and the others by theirs', () => {
+  it('name the first “On this Mac” until it has another name', () => {
     expect(listName(local, [])).toBe('On this Mac')
     expect(listName({ ...local, name: 'Home' }, [])).toBe('Home')
     expect(listName({ ...local, id: 'local:2', name: 'Errands' }, [])).toBe('Errands')

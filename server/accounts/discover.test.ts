@@ -62,7 +62,7 @@ describe('discover', () => {
     expect(resolveMx).toHaveBeenCalledWith('company.com')
   })
 
-  it('signs in domains whose mail Microsoft 365 handles with Microsoft', async () => {
+  it('signs in Microsoft 365 domains with Microsoft', async () => {
     vi.mocked(resolveMx).mockResolvedValue([{ exchange: 'company-com.mail.protection.outlook.com', priority: 0 }])
     expect(await discover('me@company.com')).toEqual(WORK)
   })
@@ -87,7 +87,7 @@ describe('discover', () => {
     expect(fetch).toHaveBeenCalledWith('https://autoconfig.thunderbird.net/v1.1/mailhost.net')
   })
 
-  it('picks the IMAP server among several incoming ones and skips plain-text servers', async () => {
+  it('picks the IMAP server and skips plain-text servers', async () => {
     providers['example.org'] = config(
       server('incomingServer', 'pop3', 'pop.example.org', 995) +
         server('incomingServer', 'imap', 'plain.example.org', 143, 'plain') +
@@ -104,7 +104,7 @@ describe('discover', () => {
     expect(await discover('me@example.org')).toMatchObject({ found: false, imap: { host: 'imap.example.org', port: 993 } })
   })
 
-  it('guesses imap. and smtp. of the domain when nothing is known', async () => {
+  it('guesses imap. and smtp. of the domain', async () => {
     expect(await discover('me@Unknown.example')).toEqual({
       kind: 'password',
       imap: { host: 'imap.unknown.example', port: 993 },
@@ -125,7 +125,7 @@ describe('servers by provider', () => {
     expect(googleServers()).toEqual(GOOGLE)
   })
 
-  it('gives Microsoft’s personal servers for personal domains and the work ones otherwise', () => {
+  it('gives Microsoft’s personal servers for personal domains', () => {
     expect(microsoftServers('me@Hotmail.com')).toEqual(PERSONAL)
     expect(microsoftServers('me@company.com')).toEqual(WORK)
     expect(microsoftServers('nobody')).toEqual(WORK)
@@ -133,7 +133,7 @@ describe('servers by provider', () => {
 })
 
 describe('passwordNote', () => {
-  it('says which hosts take an app password, or IMAP turned on, by their IMAP server', () => {
+  it('says which hosts take an app password', () => {
     expect(passwordNote('imap.mail.me.com')).toEqual({ note: expect.stringContaining('app-specific password'), url: 'https://account.apple.com/', appPassword: true })
     expect(passwordNote('imap.mail.yahoo.com')?.appPassword).toBe(true)
     expect(passwordNote('imap.gmx.net')?.appPassword).toBeUndefined()
@@ -154,7 +154,7 @@ describe('loginError', () => {
   // The errors ImapFlow and Nodemailer give, as they gave them against Dovecot and Mailpit.
   const said = (fields) => Object.assign(new Error(fields.message ?? ''), fields)
 
-  it('says a refused password in words, with what the host wants instead', () => {
+  it('says a refused password in words', () => {
     expect(loginError(said({ message: 'Command failed', authenticationFailed: true }), account, 'imap')).toMatchObject({
       message: 'imap.example.com did not take the password for me@example.com. Check it, and the username under Server settings; some hosts take an app password for mail apps.',
       servers: false,
@@ -163,7 +163,7 @@ describe('loginError', () => {
     expect(loginError(said({ message: 'Invalid login', code: 'EAUTH' }), icloud, 'smtp').message).toMatch(/^smtp\.mail\.me\.com did not take the password for me@icloud\.com\. iCloud takes an app-specific password/)
   })
 
-  it('points at the server settings for a server that is not there, does not answer or speaks no TLS', () => {
+  it('points at the server settings for a server that is not there', () => {
     expect(loginError(said({ message: 'getaddrinfo ENOTFOUND imap.example.com', code: 'ENOTFOUND' }), account, 'imap')).toMatchObject({
       message: `There is no IMAP server imap.example.com, or ${here} is offline. Check its name under Server settings.`,
       servers: true,
@@ -181,7 +181,7 @@ describe('loginError', () => {
     expect(loginError(said({ message: 'Hostname/IP does not match', code: 'ERR_TLS_CERT_ALTNAME_INVALID' }), account, 'imap').message).toContain(`certificate ${here} doesn’t trust`)
   })
 
-  it('says it in the language Dispatch shows, as the notes are', async () => {
+  it('says it in the language Dispatch shows', async () => {
     setLanguage('de')
     const gmx = { ...account, email: 'me@gmx.de', imap: { host: 'imap.gmx.net', port: 993 }, smtp: { host: 'mail.gmx.net', port: 587 } }
     expect(loginError(said({ message: 'Command failed', authenticationFailed: true }), gmx, 'imap').message).toBe(

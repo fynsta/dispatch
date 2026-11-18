@@ -5,7 +5,7 @@ import { Empty, EmptyArt, emptyKindOf, type EmptyKind } from './EmptyArt'
 const KINDS: EmptyKind[] = ['inbox', 'drafts', 'sent', 'done', 'spam', 'trash', 'snoozed', 'starred', 'folder', 'search', 'people', 'calendar', 'tasks']
 
 describe('the drawings of empty lists', () => {
-  it('draws every kind, hidden from a screen reader, which has the line under it', () => {
+  it('draws every kind, hidden from a screen reader', () => {
     for (const kind of KINDS) {
       const { container, unmount } = render(<EmptyArt kind={kind} />)
       const svg = container.querySelector('svg')!

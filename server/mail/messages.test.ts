@@ -4,7 +4,7 @@ import { aboutMeeting, summaries } from './messages.ts'
 const part = (type: string, rest = {}) => ({ type, ...rest })
 
 describe('mail about a meeting', () => {
-  it('is mail with a calendar part, as Google’s and Outlook’s invitations and answers carry', () => {
+  it('is mail with a calendar part', () => {
     const google = part('multipart/mixed', {
       childNodes: [part('multipart/alternative', { childNodes: [part('text/plain'), part('text/html'), part('text/calendar', { parameters: { method: 'REQUEST' } })] }), part('application/ics', { parameters: { name: 'invite.ics' } })],
     })
@@ -17,7 +17,7 @@ describe('mail about a meeting', () => {
     expect(aboutMeeting({ bodyStructure: attached })).toBe(true)
   })
 
-  it('is mail Exchange marks as a meeting’s, which may carry no calendar', () => {
+  it('is mail Exchange marks as a meeting’s', () => {
     const headers = Buffer.from('Content-Type: text/html\r\nContent-Class: urn:content-classes:calendarmessage\r\n')
     expect(aboutMeeting({ headers, bodyStructure: part('text/html') })).toBe(true)
   })

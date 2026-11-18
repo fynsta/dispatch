@@ -32,7 +32,7 @@ describe('the text of a calendar', () => {
     expect(calendarOf(`﻿${crlf(lines)}`)?.events).toHaveLength(1)
   })
 
-  it('reads one whose lines end with a carriage return alone, folded ones too', () => {
+  it('reads one whose lines end with a carriage return alone', () => {
     const read = calendarOf(lines.join('\r'))
     expect(read?.events).toHaveLength(1)
     expect(readEvent(read.events[0]).summary).toBe('Longname')
@@ -40,7 +40,7 @@ describe('the text of a calendar', () => {
 })
 
 describe('the time zone written beside an event', () => {
-  it('gives the offsets of every year by its yearly rules, as the zone has them, read by what it defines alone', () => {
+  it('gives the offsets of every year by its yearly rules', () => {
     for (const zone of ['Europe/Berlin', 'America/New_York', 'Pacific/Auckland', 'Australia/Lord_Howe', 'Asia/Kolkata']) {
       // Under a name no system knows, so that only its own parts say what it is.
       const block = zoneBlock(zone, Date.UTC(2026, 5, 1)).map((l) => (l === `TZID:${zone}` ? 'TZID:Custom' : l))
@@ -57,7 +57,7 @@ describe('the time zone written beside an event', () => {
 describe('a wall time the clocks make twice or never', () => {
   const at = (wall) => time({ name: 'DTSTART', params: { TZID: 'Europe/Berlin' }, value: wall }).at
 
-  it('is the first time it happens when the clocks are put back, and the time after the gap when put forward', () => {
+  it('is the first time it happens when the clocks are put back', () => {
     // 25 October 2026, 02:30, is 00:30 UTC in summer time and 01:30 UTC in winter time.
     expect(at('20261025T023000')).toBe('2026-10-25T00:30:00.000Z')
     expect(at('20261025T033000')).toBe('2026-10-25T02:30:00.000Z')
@@ -83,7 +83,7 @@ describe('time', () => {
     expect(time(line('20261022T100000', { TZID: 'America/New_York' })).at).toBe('2026-10-22T14:00:00.000Z')
   })
 
-  it('reads a zone the calendar defines, by its own rules for summer and winter', () => {
+  it('reads a zone the calendar defines', () => {
     const tz = { TZID: 'W. Europe Standard Time' }
     expect(time(line('20261024T100000', tz), zones).at).toBe('2026-10-24T08:00:00.000Z')
     expect(time(line('20261026T100000', tz), zones).at).toBe('2026-10-26T09:00:00.000Z')
@@ -92,7 +92,7 @@ describe('time', () => {
     expect(time(line('20260115T100000', tz), zones).at).toBe('2026-01-15T09:00:00.000Z')
   })
 
-  it('reads a zone without summer time, which Outlook gives one STANDARD part from 1601 and no RRULE', () => {
+  it('reads a zone without summer time', () => {
     const fixed = (tzid, offset) => ['BEGIN:VTIMEZONE', `TZID:${tzid}`, 'BEGIN:STANDARD', 'DTSTART:16010101T000000', `TZOFFSETFROM:${offset}`, `TZOFFSETTO:${offset}`, 'END:STANDARD', 'END:VTIMEZONE']
     const outlook = components(crlf(['BEGIN:VCALENDAR', ...fixed('India Standard Time', '+0530'), ...fixed('Tokyo Standard Time', '+0900'), 'END:VCALENDAR']))[0].children
     expect(time(line('20261024T100000', { TZID: 'India Standard Time' }), outlook).at).toBe('2026-10-24T04:30:00.000Z')
@@ -100,7 +100,7 @@ describe('time', () => {
     expect(time(line('20261024T100000', { TZID: 'Tokyo Standard Time' }), outlook).at).toBe('2026-10-24T01:00:00.000Z')
   })
 
-  it('reads a zone that lists its old rules too only by the rules in force, which end at their UNTIL', () => {
+  it('reads a zone that lists its old rules by the rules in force', () => {
     // Eastern time as older calendars give it: the rules until 2006 (April to October), and those from 2007 (March to November).
     const eastern = components(crlf([
       'BEGIN:VCALENDAR', 'BEGIN:VTIMEZONE', 'TZID:Eastern Standard Time',
@@ -127,7 +127,7 @@ describe('time', () => {
 })
 
 describe('wallTime', () => {
-  it('turns wall times in its zone into instants, keeping the time of day over a change to winter time', () => {
+  it('turns wall times in its zone into instants', () => {
     const read = wallTime(line('20261024T100000', { TZID: 'Europe/Berlin' }))
     expect(new Date(read.instant(read.wall)).toISOString()).toBe('2026-10-24T08:00:00.000Z')
     expect(new Date(read.instant(read.wall + 3 * 86_400_000)).toISOString()).toBe('2026-10-27T09:00:00.000Z')

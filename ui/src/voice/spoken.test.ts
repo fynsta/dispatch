@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { commandEdit, commandOf, fitted, languageOf, namesIn, namesInQuote, textOfHtml, withNames } from './spoken'
 
 describe('spoken commands', () => {
-  it('are the words said alone, in English or German, whatever the engine made of their case and punctuation', () => {
+  it('are the words said alone', () => {
     expect(commandOf('New paragraph.')).toBe('paragraph')
     expect(commandOf('neuer Absatz')).toBe('paragraph')
     expect(commandOf(' Neue Zeile! ')).toBe('line')
@@ -18,7 +18,7 @@ describe('spoken commands', () => {
     expect(commandOf('The quote was too high.')).toBeUndefined()
   })
 
-  it('end the line where they are said, taking the space after the last phrase', () => {
+  it('end the line where they are said', () => {
     expect(commandEdit('Hallo Anna, ', 'paragraph')).toEqual({ remove: 1, insert: '\n\n' })
     expect(commandEdit('Hallo Anna,\n', 'paragraph')).toEqual({ remove: 0, insert: '\n' })
     expect(commandEdit('Hallo Anna,\n\n', 'paragraph')).toEqual({ remove: 0, insert: '' })
@@ -30,7 +30,7 @@ describe('spoken commands', () => {
 })
 
 describe('a phrase where it goes', () => {
-  it('has a space before it, unless it starts a line or starts with punctuation', () => {
+  it('has a space before it unless it starts a line', () => {
     expect(fitted('Hallo Anna,', 'Donnerstag passt.')).toBe(' Donnerstag passt.')
     expect(fitted('Hallo Anna, ', 'Donnerstag passt.')).toBe('Donnerstag passt.')
     expect(fitted('Hallo\n', 'Donnerstag passt.')).toBe('Donnerstag passt.')
@@ -38,7 +38,7 @@ describe('a phrase where it goes', () => {
     expect(fitted('', '  ')).toBe('')
   })
 
-  it('starts a sentence with a capital, and leaves the middle of one as the engine gave it', () => {
+  it('starts a sentence with a capital', () => {
     expect(fitted('', 'thursday works.')).toBe('Thursday works.')
     expect(fitted('That works. ', 'see you then.')).toBe('See you then.')
     expect(fitted('Thursday works', 'but only after four.')).toBe(' but only after four.')
@@ -63,7 +63,7 @@ describe('the names to expect', () => {
 describe('names', () => {
   const names = ['Siobhan Kelly', 'Grzegorz Nowak', 'Aoife', 'Jörg Meier', 'Fynn Klein', 'Kathrin Schmidt', 'Anna Weber']
 
-  it('are spelled as written where a word sounds like one, in English and German', () => {
+  it('are spelled as written where a word sounds like one', () => {
     expect(withNames('Hi Siobhan. Could you ask Grazeggers and Eva whether Thursday works?', names)).toBe('Hi Siobhan. Could you ask Grzegorz and Aoife whether Thursday works?')
     expect(withNames('Could you ask Greg Eggers about it?', names)).toBe('Could you ask Grzegorz about it?')
     expect(withNames('Hi Finn, Catherine Smith and Mayer will come.', names)).toBe('Hi Fynn, Kathrin Schmidt and Meier will come.')
@@ -71,7 +71,7 @@ describe('names', () => {
     expect(withNames('That is Finn’s idea.', names)).toBe('That is Fynn’s idea.')
   })
 
-  it('get their capital back as a lowercase word beside another part of the name or after a title', () => {
+  it('get their capital back as a lowercase word', () => {
     expect(withNames('Ich bin Fynn klein. Viele Grüße.', names)).toBe('Ich bin Fynn Klein. Viele Grüße.')
     expect(withNames('Ich bin Finn klein.', names)).toBe('Ich bin Fynn Klein.')
     expect(withNames('Grüße an Herrn weber und Prof. klein, danke Dr meier.', names)).toBe('Grüße an Herrn Weber und Prof. Klein, danke Dr Meier.')
@@ -79,18 +79,18 @@ describe('names', () => {
     expect(withNames('Ein klein wenig Leistung, Fynn, klein beigeben. Wir weber nichts.', names)).toBe('Ein klein wenig Leistung, Fynn, klein beigeben. Wir weber nichts.')
   })
 
-  it('leave everything else alone: the commonest words, nouns, and a sound two names share', () => {
+  it('leave everything else alone', () => {
     expect(withNames('Thursday works. Will you bring the Folien? Need is fine.', names)).toBe('Thursday works. Will you bring the Folien? Need is fine.')
     expect(withNames('Hi Finn.', ['Fynn', 'Finn'])).toBe('Hi Finn.')
     expect(withNames('Hi Fin.', ['Fynn Klein', 'Phin Doe'])).toBe('Hi Fin.')
     expect(withNames('Hi Anna.', [])).toBe('Hi Anna.')
   })
 
-  it('come from recipients by name, and from an address that reads as one', () => {
+  it('come from recipients and addresses', () => {
     expect(namesIn('jonas.mueller@example.org, info@shop.de, a1b2@x.de, no-reply@x.de', '')).toEqual(['Jonas Mueller'])
   })
 
-  it('come from the conversation quoted, in English and German, and from a forward’s headers', () => {
+  it('come from the conversation quoted', () => {
     const quote = [
       'On Oct 22, 2026, 4:31 PM, Anna Weber <anna@test.local> wrote:',
       '> Am 21.10.2026 um 09:12 schrieb Grzegorz Nowak <g@nowak.pl>:',

@@ -17,7 +17,7 @@ describe('a file’s kind', () => {
     expect(kindOf('photo', 'image/jpeg')).toEqual({ label: 'JPEG', tone: 'image' })
   })
 
-  it('takes a Google document for the Office one it is like, and makes up no label from another vendor’s type', () => {
+  it('takes a Google document for the Office one it is like, but makes up no other labels', () => {
     expect(kindOf('Q3 Budget', 'application/vnd.google-apps.spreadsheet')).toEqual({ label: 'XLSX', tone: 'sheet' })
     expect(kindOf('Kickoff agenda', 'application/vnd.google-apps.document')).toEqual({ label: 'DOCX', tone: 'doc' })
     expect(kindOf('Pitch', 'application/vnd.google-apps.presentation')).toEqual({ label: 'PPTX', tone: 'slides' })
@@ -25,7 +25,7 @@ describe('a file’s kind', () => {
     expect(kindOf('setup', 'application/x-apple-diskimage')).toEqual({ label: '', tone: 'other' })
   })
 
-  it('takes no dot in a name for an extension that is no extension', () => {
+  it('takes no dot in a name for an extension', () => {
     expect(nameParts('Mr. Smith’s long-awaited report')).toEqual({ stem: 'Mr. Smith’s long-awaited report', ext: '' })
   })
 })
@@ -47,7 +47,7 @@ describe('a file the system may draw the first page of', () => {
     expect(drawable('notes.txt', bytes('Hello'))).toBe(true)
   })
 
-  it('is never a file named as a document that is something else, or a shortcut', () => {
+  it('is never a file named as a document that is something else', () => {
     expect(drawable('deck.pdf', bytes('[InternetShortcut]\nURL=file://evil/share'))).toBe(false)
     expect(drawable('notes.txt', bytes('L\0\0\0\x01\x14\x02\0'))).toBe(false)
     expect(drawable('report.url', bytes('[InternetShortcut]'))).toBe(false)
@@ -70,7 +70,7 @@ describe('how the window shows a file itself', () => {
     expect(lookOf({ filename: 'notes.md', contentType: 'application/octet-stream' })).toBe('text')
   })
 
-  it('leaves to the system what the window can’t show, or would run', () => {
+  it('leaves to the system what the window can’t show', () => {
     expect(lookOf({ filename: 'Budget.xlsx', contentType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })).toBeUndefined()
     expect(lookOf({ filename: 'photo.heic', contentType: 'image/heic' })).toBeUndefined()
     expect(lookOf({ filename: 'page.html', contentType: 'text/html' })).toBeUndefined()

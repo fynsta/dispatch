@@ -26,7 +26,7 @@ describe('timesFor', () => {
     booking = undefined
   })
 
-  it('offers one time a day on weekdays from 9 to 5, at the meeting’s time of day where free, else the first free', () => {
+  it('offers one time a day on weekdays from 9 to 5', () => {
     busy = [
       taken('2026-11-02T09:00:00', '2026-11-02T10:30:00'),
       // Declined, or the meeting itself, takes no time.
@@ -36,7 +36,7 @@ describe('timesFor', () => {
     expect(timesFor(meeting, now).map((t) => t.start)).toEqual([iso('2026-11-02T10:30:00'), iso('2026-11-03T09:00:00'), iso('2026-11-04T09:00:00')])
   })
 
-  it('keeps to the hours Settings → Booking gives, and leaves out the meeting’s own time', () => {
+  it('keeps to the hours Settings → Booking gives', () => {
     booking = { settings: { hours: { 0: [], 1: [], 2: [], 3: [], 4: [['13:00', '18:00']], 5: [['13:00', '18:00']], 6: [] } } }
     expect(timesFor(meeting, now).map((t) => [t.start, t.end])).toEqual([
       [iso('2026-11-05T13:00:00'), iso('2026-11-05T14:00:00')],

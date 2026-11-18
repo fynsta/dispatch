@@ -16,17 +16,17 @@ const plain = Buffer.concat([Buffer.from(`${headers}\r\nMIME-Version: 1.0\r\n`),
 const textOf = async (source) => (await simpleParser(source)).text
 
 describe('readIdentity', () => {
-  it('reads the certificate and key from a .p12 file, and what the certificate says', () => {
+  it('reads the certificate and key from a .p12 file', () => {
     expect(identity).toMatchObject({ addresses: ['alice@example.test'], name: 'Alice Example', issuer: 'Test Authority' })
     expect(identity.certificates).toHaveLength(2)
     expect(new Date(identity.expires) > new Date()).toBe(true)
   })
 
-  it('reads files made the old way, as Keychain Access exports them', () => {
+  it('reads files made the old way', () => {
     expect(readIdentity(alice.p12('secret', '3des'), 'secret').addresses).toEqual(['alice@example.test'])
   })
 
-  it('says when the password is wrong, or the file is no certificate', () => {
+  it('says when the password is wrong', () => {
     expect(() => readIdentity(alice.p12('secret'), 'wrong')).toThrow('That password doesn’t open this file.')
     expect(() => readIdentity(Buffer.from('not a certificate'), '')).toThrow('This isn’t a certificate file Dispatch can read.')
   })
@@ -37,7 +37,7 @@ describe('open', () => {
     expect(await open(plain)).toEqual({ source: plain, security: null, signer: null })
   })
 
-  it('checks a signature other mail apps make, and leaves the signature out of the message', async () => {
+  it('checks a signature other mail apps make', async () => {
     const { source, security } = await open(signed(headers, content, alice, ca), { anchors })
     expect(security).toEqual({ signed: { address: 'alice@example.test', name: 'Alice Example', ok: true } })
     const parsed = await simpleParser(source)
@@ -46,7 +46,7 @@ describe('open', () => {
     expect(parsed.attachments).toEqual([])
   })
 
-  it('gives the certificate of a signature that holds, to encrypt mail to its signer with, and none of one that doesn’t', async () => {
+  it('gives the certificate of a signature that holds', async () => {
     const { signer } = await open(signed(headers, content, alice, ca), { anchors })
     expect(new X509Certificate(signer).subject).toContain('CN=Alice Example')
     const changed = Buffer.from(signed(headers, content, alice, ca).toString().replace('this is signed', 'this is forged'))
@@ -58,7 +58,7 @@ describe('open', () => {
     expect((await open(changed, { anchors })).security.signed).toMatchObject({ ok: false, problem: 'It was changed after it was signed.' })
   })
 
-  it('says when it was signed by someone else than whom it says it is from', async () => {
+  it('says when it was signed by someone else', async () => {
     const message = signed(headers.replace('<alice@example.test>', '<ceo@example.test>'), content, alice, ca)
     expect((await open(message, { anchors })).security.signed).toMatchObject({ ok: false, problem: 'It was signed by alice@example.test, not by ceo@example.test.' })
   })
@@ -68,7 +68,7 @@ describe('open', () => {
     expect((await open(signed(headers, content, old, ca), { anchors })).security.signed.problem).toBe('Its certificate had expired, on 1 January 2021.')
   })
 
-  it('asks the system whether it trusts the certificate, with the authorities of the user’s own', async () => {
+  it('asks the system whether it trusts the certificate', async () => {
     const stranger = authority('Unknown Authority')
     const bob = stranger.person('Bob', 'alice@example.test')
     expect((await open(signed(headers, content, bob, stranger), { anchors })).security.signed).toMatchObject({
@@ -83,7 +83,7 @@ describe('open', () => {
     expect(await textOf(source)).toBe('Hi Bob,\nthis is signed.\n')
   })
 
-  it('says why it can’t decrypt mail encrypted to a certificate it doesn’t have', async () => {
+  it('says why it can’t decrypt mail', async () => {
     const message = encrypted(headers, content, alice.cert)
     expect((await open(message)).security.encrypted).toEqual({ ok: false, problem: 'It was encrypted for a certificate, which Dispatch doesn’t have: add yours in Settings → Accounts.' })
     const other = readIdentity(ca.person('Carol', 'carol@example.test').p12(''), '')
@@ -101,7 +101,7 @@ describe('open', () => {
 })
 
 describe('sign', () => {
-  it('signs the message as multipart/signed, which its headers stay outside of', async () => {
+  it('signs the message as multipart/signed', async () => {
     const raw = await sign(plain, identity)
     expect(raw.toString()).toMatch(/^From: Alice Example <alice@example.test>\r\nTo: bob@example.test\r\nSubject: Hello\r\nMIME-Version: 1.0\r\nContent-Type: multipart\/signed; protocol="application\/pkcs7-signature"; micalg=sha-256;/)
     const { source, security } = await open(raw, { anchors })
@@ -115,7 +115,7 @@ describe('encrypt', () => {
   const bobs = readIdentity(bob.p12(''), '')
   const carol = readIdentity(ca.person('Carol', 'carol@example.test').p12(''), '')
 
-  it('encrypts the message to each certificate, with its headers outside and its text unreadable', async () => {
+  it('encrypts the message to each certificate', async () => {
     const raw = encrypt(plain, [identity.certificates[0], bobs.certificates[0]])
     expect(raw.toString()).toMatch(/^From: Alice Example <alice@example.test>\r\nTo: bob@example.test\r\nSubject: Hello\r\nMIME-Version: 1.0\r\nContent-Type: application\/pkcs7-mime; smime-type=enveloped-data; name="smime.p7m"\r\n/)
     expect(raw.toString()).not.toContain('Hi Bob')
@@ -136,7 +136,7 @@ describe('encrypt', () => {
 })
 
 describe('unusable', () => {
-  it('says why mail can’t be encrypted to a certificate, or nothing when it can', () => {
+  it('says why mail can’t be encrypted to a certificate', () => {
     expect(unusable(identity.certificates[0])).toBeNull()
     const old = readIdentity(ca.person('Old', 'old@example.test', { from: new Date('2020-01-01'), to: new Date('2021-01-01') }).p12(''), '')
     expect(unusable(old.certificates[0])).toBe('expired on 1 January 2021')
@@ -147,25 +147,25 @@ describe('unusable', () => {
 describe('trust off the Mac', () => {
   const now = new Date()
 
-  it('trusts a chain that leads to an authority trusted, or to one of the user’s own', async () => {
+  it('trusts a chain that leads to a trusted authority', async () => {
     expect(await trustedByRoots([der(alice.cert)], now, [], [anchor(ca)])).toBe(true)
     expect(await trustedByRoots([der(alice.cert)], now, [anchor(ca)], [])).toBe(true)
     // With the authority sent along, as mail has it.
     expect(await trustedByRoots([der(alice.cert), anchor(ca)], now, [], [anchor(ca)])).toBe(true)
   })
 
-  it('trusts no chain from another authority, or at a time it was not good', async () => {
+  it('trusts no chain from another authority', async () => {
     const stranger = authority('Unknown Authority')
     expect(await trustedByRoots([der(stranger.person('Bob', 'bob@example.test').cert), anchor(stranger)], now, [], [anchor(ca)])).toBe(false)
     expect(await trustedByRoots([der(alice.cert)], new Date(now.getTime() + 2 * 365 * 24 * 3600_000), [], [anchor(ca)])).toBe(false)
   })
 
-  it('trusts a certificate only for mail, where it says what it is for', async () => {
+  it('trusts a certificate only for mail', async () => {
     const server = ca.person('Server', 'server@example.test', { use: { serverAuth: true } })
     expect(await trustedByRoots([der(server.cert)], now, [], [anchor(ca)])).toBe(false)
   })
 
-  it('reads the system’s authorities, which trust no test authority', async () => {
+  it('reads the system’s authorities and trusts no test authority', async () => {
     expect(await trustedByRoots([der(alice.cert)], now)).toBe(false)
   })
 })

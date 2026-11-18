@@ -56,7 +56,7 @@ describe('Drive', () => {
     [`POST ${DRIVE}files/f1/permissions`, sharing],
   ]
 
-  it('puts the file in the Dispatch folder Dispatch made, for anyone with the link', async () => {
+  it('puts the file in the Dispatch folder for anyone with the link', async () => {
     allowed.add('g')
     answers = driveAnswers([{ id: 'folder' }])
     expect(await upload(google, file(1000))).toEqual({ link: 'https://drive.google.com/file/d/f1/view', scope: 'anyone' })
@@ -104,7 +104,7 @@ describe('OneDrive', () => {
     [`POST ${GRAPH}me/drive/items/i1/createLink`, link],
   ]
 
-  it('puts the file in OneDrive’s Dispatch folder in pieces, for anyone with the link', async () => {
+  it('puts the file in OneDrive’s Dispatch folder for anyone with the link', async () => {
     allowed.add('m')
     answers = oneDriveAnswers()
     const size = PIECE * 2 + 5

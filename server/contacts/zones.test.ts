@@ -43,7 +43,7 @@ describe('offsetIn', () => {
 })
 
 describe('where someone seems to be', () => {
-  it('takes the zone of the latest meeting they organize, from the calendars or an invitation they sent, with Outlook’s working hours over both', () => {
+  it('takes the zone of the latest meeting they organize', () => {
     organized('old', 'anna@example.com', 'America/New_York', '20260301T090000')
     learnZone('anna@example.com', 'meetings', 'Asia/Tokyo', Date.parse('2026-10-01T00:00:00Z'))
     // Outlook names zones its own way.
@@ -56,7 +56,7 @@ describe('where someone seems to be', () => {
     expect(whereabouts(['anna@example.com'], now)['anna@example.com']).toEqual({ zone: 'Australia/Sydney', by: 'outlook' })
   })
 
-  it('goes by their mail where it is all there is, a zone whose clock changed as their offsets did', () => {
+  it('goes by their mail where it is all there is', () => {
     // -0400 in October and -0500 since: New York's, not Bogotá's, which keeps -0500.
     cache.put(account.id, 'INBOX', [sent('ana@example.com', '2026-10-20T10:00:00.000Z', '-0400'), sent('ana@example.com', day(1), '-0500')])
     // Offsets this Mac's clock had: they are where it is.
@@ -69,7 +69,7 @@ describe('where someone seems to be', () => {
     })
   })
 
-  it('goes by their newest mail where this month’s comes from elsewhere than their meetings say, and by the meetings where it agrees', () => {
+  it('goes by their newest mail where it disagrees with their meetings', () => {
     learnZone('kai@example.com', 'meetings', 'Europe/Berlin', Date.parse('2026-06-01T00:00:00Z'))
     cache.put(account.id, 'INBOX', [sent('kai@example.com', day(3), '+0900'), sent('kai@example.com', day(1), '+0900')])
     learnZone('lou@example.com', 'meetings', 'Europe/Paris', Date.parse('2026-06-01T00:00:00Z'))
@@ -84,7 +84,7 @@ describe('where someone seems to be', () => {
     })
   })
 
-  it('keeps an invitation’s zone only where it is newer than the one kept', () => {
+  it('keeps an invitation’s zone only where it is newer', () => {
     learnZone('anna@example.com', 'meetings', 'Asia/Tokyo', Date.parse('2026-10-01T00:00:00Z'))
     learnZone('anna@example.com', 'meetings', 'America/New_York', Date.parse('2026-01-01T00:00:00Z'))
     expect(whereabouts(['anna@example.com'], now)['anna@example.com']).toEqual({ zone: 'Asia/Tokyo', by: 'meetings' })

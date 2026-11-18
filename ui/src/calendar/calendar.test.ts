@@ -25,7 +25,7 @@ const occurrence = (start: string, end: string, extra: Partial<Occurrence> = {})
 const day = new Date(2026, 9, 22)
 
 describe('days', () => {
-  it('shows a day, its week from the day weeks start on, or the fortnight from it', () => {
+  it('shows a day, a week or a fortnight', () => {
     expect(daysOf('day', day, 1).map(dayKey)).toEqual(['2026-10-22'])
     expect(daysOf('week', day, 1).map(dayKey)).toEqual(['2026-10-19', '2026-10-20', '2026-10-21', '2026-10-22', '2026-10-23', '2026-10-24', '2026-10-25'])
     expect(daysOf('week', day, 0)[0]).toEqual(new Date(2026, 9, 18))
@@ -46,7 +46,7 @@ describe('days', () => {
 })
 
 describe('months', () => {
-  it('shows the whole weeks a month is in, and moves a month at a time, keeping the day or the month’s last', () => {
+  it('shows the whole weeks a month is in, and moves a month at a time', () => {
     const october = daysOf('month', day, 1)
     expect(october).toHaveLength(35)
     expect([dayKey(october[0]), dayKey(october.at(-1)!)]).toEqual(['2026-09-28', '2026-11-01'])
@@ -65,7 +65,7 @@ describe('months', () => {
 describe('repeating', () => {
   const thursday = new Date(2026, 9, 22)
 
-  it('offers the usual ways from the start: its weekday, its day of the month, its weekday that month', () => {
+  it('offers the usual ways from the start', () => {
     expect(repeatChoices(thursday)).toEqual([
       ['FREQ=DAILY', 'Every day'],
       ['FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR', 'Every weekday'],
@@ -85,7 +85,7 @@ describe('repeating', () => {
     expect(sameRule('FREQ=MONTHLY', 'FREQ=MONTHLY;BYMONTHDAY=22', thursday)).toBe(true)
   })
 
-  it('says a rule for an event in words, with what it takes from the start, and how it ends', () => {
+  it('says a rule for an event in words', () => {
     const said = (rule: string) => repeatText(rule, { start: thursday, now: thursday })
     expect(said('FREQ=WEEKLY;COUNT=10')).toBe('Every week on Thursday, 10 times')
     expect(said('FREQ=WEEKLY;BYDAY=MO,WE')).toBe('Every week on Monday and Wednesday')
@@ -156,7 +156,7 @@ describe('onDay and isAllDay', () => {
     expect([21, 22, 23, 24].map((d) => onDay(trip, new Date(2026, 9, d)))).toEqual([false, true, true, false])
   })
 
-  it('puts a timed event on the days it touches, and one lasting a whole day at the top', () => {
+  it('puts a timed event on the days it touches', () => {
     const late = occurrence(at('2026-10-22T23:00'), at('2026-10-23T01:00'))
     expect([22, 23].map((d) => onDay(late, new Date(2026, 9, d)))).toEqual([true, true])
     expect(isAllDay(late, day)).toBe(false)
@@ -167,7 +167,7 @@ describe('onDay and isAllDay', () => {
 })
 
 describe('a stay’s check-in and check-out', () => {
-  it('draws them at their times, each the stay to open and none to move, besides its nights all day', () => {
+  it('draws them at their times, besides its nights all day', () => {
     const stay = occurrence('2026-12-10', '2026-12-12', { kind: 'hotels', summary: 'Stay at Pinecrest Inn', stay: { checkIn: '2026-12-10T16:00', checkOut: '2026-12-12T11:00', hotel: 'Pinecrest Inn' } })
     const [nights, checkIn, checkOut] = withStayTimes([stay])
     expect(nights).toBe(stay)
@@ -182,7 +182,7 @@ describe('a stay’s check-in and check-out', () => {
     expect(withStayTimes([stay]).map((o) => o.part ?? 'nights')).toEqual(['nights', 'checkIn'])
   })
 
-  it('are one event with the stay for J and K, which go on past them to the next', () => {
+  it('are one event with the stay for J and K', () => {
     const stay = occurrence('2026-12-10', '2026-12-12', { stay: { checkIn: '2026-12-10T16:00', checkOut: '2026-12-12T11:00', hotel: 'Krone' } })
     const skiing = occurrence(at('2026-12-11T09:30'), at('2026-12-11T11:30'))
     const list = withStayTimes([stay, skiing])
@@ -195,7 +195,7 @@ describe('a stay’s check-in and check-out', () => {
 describe('eventAfter', () => {
   const list = [occurrence(at('2026-10-22T09:00'), at('2026-10-22T10:00')), occurrence(at('2026-10-22T14:00'), at('2026-10-22T15:00'))]
 
-  it('starts at the first event not over yet, or the first of all when every one is', () => {
+  it('starts at the first event not over yet', () => {
     expect(eventAfter(list, null, 1, Date.parse(at('2026-10-22T12:00')))).toBe(list[1].id)
     expect(eventAfter(list, null, 1, Date.parse(at('2026-10-23T12:00')))).toBe(list[0].id)
     expect(eventAfter([], null, 1)).toBeNull()
@@ -211,7 +211,7 @@ describe('layoutDay', () => {
     ])
   })
 
-  it('draws a quarter-hour event as long as it lasts, above the one right after it', () => {
+  it('draws a quarter-hour event as long as it lasts', () => {
     const placed = layoutDay([occurrence(at('2026-10-22T09:30'), at('2026-10-22T09:45')), occurrence(at('2026-10-22T09:45'), at('2026-10-22T10:30'))], day)
     expect(placed.map((p) => [p.top, p.height, p.column, p.columns])).toEqual([
       [570, 15, 0, 1],
@@ -275,7 +275,7 @@ describe('wall times in a zone', () => {
     expect(instantIn('2026-11-03', '09:15', 'Asia/Kolkata').toISOString()).toBe('2026-11-03T03:45:00.000Z')
   })
 
-  it('takes the first time of a wall time the clocks show twice, in a zone ahead of UTC and one behind it alike', () => {
+  it('takes the first time of a wall time the clocks show twice', () => {
     expect(instantIn('2026-10-25', '02:30', 'Europe/Berlin').toISOString()).toBe('2026-10-25T00:30:00.000Z')
     expect(instantIn('2026-11-01', '01:30', 'America/New_York').toISOString()).toBe('2026-11-01T05:30:00.000Z')
     // One the clocks skip is the hour on, as before.

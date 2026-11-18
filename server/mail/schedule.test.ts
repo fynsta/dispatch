@@ -121,7 +121,7 @@ describe('list', () => {
 describe('snooze', () => {
   const item = (fields = {}) => ({ accountId: account.id, folder: 'INBOX', uid: 1, messageId: '<1@x>', ...fields })
 
-  it('moves a conversation to the Snoozed folder and keeps when it wakes, by the UIDs the server gives', async () => {
+  it('moves a conversation to Snoozed and keeps when it wakes', async () => {
     await begin()
     const record = { accountId: account.id, from: 'Snoozed', to: 'INBOX', messages: [{ was: 1, uid: 11, messageId: '<1@x>' }] }
     vi.mocked(changes.move).mockResolvedValue(record)
@@ -144,7 +144,7 @@ describe('snooze', () => {
     expect(jobs().every((j) => j.ids.length === 0 && j.threadId === null)).toBe(true)
   })
 
-  it('snoozes while the server cannot be reached, and the snooze gets the UIDs once the move is done', async () => {
+  it('snoozes while the server cannot be reached, and gets the UIDs once the move is done', async () => {
     await begin()
     vi.mocked(connections.reconnect).mockRejectedValue(Object.assign(new Error('getaddrinfo ENOTFOUND imap.example.com'), { code: 'ENOTFOUND' }))
     const [undo] = await schedule.snooze([{ items: [item()], ids: ['<1@x>'] }], iso(60 * MINUTE))
@@ -162,7 +162,7 @@ describe('snooze', () => {
     expect(jobs()[0].messages).toEqual([{ was: 1, uid: 31, messageId: '<1@x>' }])
   })
 
-  it('brings a conversation snoozed from another folder back to the inbox, as a reminder', async () => {
+  it('brings a conversation snoozed from another folder back to the inbox', async () => {
     await begin()
     const record = { accountId: account.id, from: 'Snoozed', to: 'Archive', messages: [{ was: 1, uid: 11, messageId: '<1@x>' }] }
     vi.mocked(changes.move).mockResolvedValue(record)
@@ -213,7 +213,7 @@ describe('snooze', () => {
 describe('snoozing for the user alone, where others read the mail too', () => {
   const item = (fields = {}) => ({ folder: 'INBOX', uid: 1, messageId: '<1@x>', ...fields })
 
-  it('in a shared mailbox moves nothing, leaves it out of the list, and brings it back at the top when it wakes', async () => {
+  it('leaves a shared mailbox’s conversation unmoved', async () => {
     await begin()
     const shared = saveAccount({ kind: 'microsoft', via: account.id, name: 'Info', email: 'info@example.com', username: '', imap: {}, smtp: {} })
     const items = [item({ accountId: shared.id }), item({ accountId: shared.id, uid: 2, messageId: '<2@x>' })]
@@ -250,7 +250,7 @@ describe('forget', () => {
     expect(scheduledEvents()).toHaveLength(1)
   })
 
-  it('drops the job once all its messages are gone, matched by UID or Message-ID', async () => {
+  it('drops the job once all its messages are gone', async () => {
     await begin([snoozeJob(), sendJob({ at: iso(MINUTE) })])
     schedule.forget(account.id, 'Snoozed', [{ uid: 11 }, { messageId: '<2@x>' }])
     expect(jobs().map((j) => j.kind)).toEqual(['send'])
@@ -287,7 +287,7 @@ describe('undoing a move out of Snoozed', () => {
     expect(jobs()).toEqual([{ ...snoozeJob(), id: expect.any(String), messages: [{ was: 1, uid: 51, messageId: '<1@x>' }, { was: 2, uid: 52, messageId: '<2@x>' }] }])
   })
 
-  it('snoozes again only the messages that left, by the UIDs they have once back', async () => {
+  it('snoozes again only the messages that left', async () => {
     await begin([snoozeJob()])
     vi.mocked(changes.move).mockResolvedValue({ accountId: account.id, from: 'Archive', to: 'Snoozed', messages: [{ was: 11, uid: 41, messageId: '<1@x>' }] })
     const [undo] = await moveMail([snoozed(11, '<1@x>')], { path: 'Archive' })
@@ -299,7 +299,7 @@ describe('undoing a move out of Snoozed', () => {
     expect(jobs()[1]).toMatchObject({ at: iso(60 * MINUTE), to: 'INBOX', ids: ['<root@x>'] })
   })
 
-  it('takes from the window only what a snooze is, and none whose time is not one', async () => {
+  it('takes from the window only what a snooze is', async () => {
     await begin([])
     const message = { was: 11, uid: 41, messageId: '<1@x>' }
     const snooze = { at: iso(60 * MINUTE), to: 'INBOX', messages: [message], ids: [], threadId: null }
@@ -312,7 +312,7 @@ describe('undoing a move out of Snoozed', () => {
 describe('answered', () => {
   const reply = (fields = {}) => ({ threadId: null, parents: [], ...fields })
 
-  it('wakes a snoozed conversation when a reply to one of its messages arrives', async () => {
+  it('wakes a snoozed conversation when a reply arrives', async () => {
     await begin([snoozeJob()])
     vi.mocked(changes.restore).mockResolvedValue([
       { was: 11, uid: 5 },
@@ -339,7 +339,7 @@ describe('answered', () => {
     expect(changes.restore).toHaveBeenCalled()
   })
 
-  it('leaves conversations the mail does not answer, and those of other accounts', async () => {
+  it('leaves conversations the mail does not answer', async () => {
     await begin([snoozeJob()])
     schedule.answered(account, [reply({ parents: ['<other@x>'], threadId: 'T9' })])
     schedule.answered({ ...account, id: 'other' }, [reply({ parents: ['<1@x>'] })])
@@ -374,7 +374,7 @@ describe('sending later', () => {
     expect(scheduledEvents()).toHaveLength(2)
   })
 
-  it('gives nothing back for a message that is gone, or for a snooze', async () => {
+  it('gives nothing back for a message that is gone', async () => {
     await begin([snoozeJob()])
     expect(schedule.unschedule('nope')).toBeNull()
     expect(schedule.unschedule('snooze-1')).toBeNull()
@@ -383,7 +383,7 @@ describe('sending later', () => {
 })
 
 describe('sending what is due', () => {
-  it('sends the message, marked as being sent meanwhile, and takes it off the schedule once it went', async () => {
+  it('sends the message, marked as being sent meanwhile, and takes it off the schedule', async () => {
     let scheduledWhileSending
     vi.mocked(smtp.send).mockImplementation(async () => {
       scheduledWhileSending = jobs()
@@ -396,7 +396,7 @@ describe('sending what is due', () => {
     expect(events).toContainEqual({ type: 'notice', text: 'Sent “Hi”' })
   })
 
-  it('says whom the server refused, of those it was sent to, and sends it no more', async () => {
+  it('says whom the server refused and sends it no more', async () => {
     vi.mocked(smtp.send).mockResolvedValueOnce({ messageId: '<went@example.com>', unsaved: Object.assign(new Error('550 5.1.1 No such mailbox'), { refused: ['bad@example.com'] }) })
     await begin([sendJob()])
     expect(jobs()).toEqual([])
@@ -423,7 +423,7 @@ describe('sending what is due', () => {
     expect(jobs()).toEqual([])
   })
 
-  it('tries again a minute later when it could not be put in Drafts either', async () => {
+  it('tries again a minute later when it could not be put in Drafts', async () => {
     vi.mocked(smtp.send).mockRejectedValueOnce(new Error('Connection refused'))
     vi.mocked(drafts.saveDraft).mockRejectedValueOnce(new Error('Offline'))
     await begin([sendJob()])
@@ -454,7 +454,7 @@ describe('sending what is due', () => {
     expect(events).toContainEqual({ type: 'notice', text: 'Sent “Hi”' })
   })
 
-  it('gives the first reason when a connection fails on every address at once', async () => {
+  it('gives the first reason when a connection fails on every address', async () => {
     vi.mocked(smtp.send).mockRejectedValue(new AggregateError([new Error('connect ECONNREFUSED ::1:25'), new Error('connect ECONNREFUSED 127.0.0.1:25')], ''))
     await begin([sendJob()])
     expect(events).toContainEqual({ type: 'notice', text: '“Hi” was not sent (connect ECONNREFUSED ::1:25). It is in Drafts.', alert: true })
@@ -497,7 +497,7 @@ describe('sending what is due', () => {
     expect(events.filter((e) => e.type === 'notice')).toEqual([told])
   })
 
-  it('does not send again a message found being sent when Dispatch starts, but puts it in Drafts and says it may have gone', async () => {
+  it('does not send again a message found being sent at start', async () => {
     await begin([sendJob({ sending: iso(-30_000) })])
     expect(smtp.send).not.toHaveBeenCalled()
     expect(drafts.saveDraft).toHaveBeenCalledWith(account, Buffer.from('raw'))
@@ -509,7 +509,7 @@ describe('sending what is due', () => {
     })
   })
 
-  it('keeps a message found being sent until it can be put in Drafts, and never sends it', async () => {
+  it('keeps a message found being sent and never sends it', async () => {
     vi.mocked(drafts.saveDraft).mockRejectedValueOnce(new Error('Offline'))
     await begin([sendJob({ sending: iso(-30_000) })])
     expect(jobs()).toEqual([{ ...sendJob({ sending: iso(-30_000) }), retry: iso(MINUTE), error: 'Offline' }])
@@ -527,7 +527,7 @@ describe('sending what is due', () => {
     expect(events).toContainEqual(expect.objectContaining({ text: expect.stringContaining('its account was removed from Dispatch. It is kept') }))
   })
 
-  it('puts a message sent offline in Drafts, rather than send it again, when the connection broke while it went', async () => {
+  it('puts a message sent offline in Drafts instead of sending it again when the connection broke', async () => {
     const broke = Object.assign(new Error('Connection closed unexpectedly'), { code: 'ECONNECTION', command: 'CONN' })
     vi.mocked(smtp.send).mockRejectedValueOnce(broke)
     await begin([sendJob({ soon: true })])
@@ -541,7 +541,7 @@ describe('sending what is due', () => {
     })
   })
 
-  it('puts one sent through Gmail’s or Microsoft’s API in Drafts, rather than send it again, when the connection broke before their answer', async () => {
+  it('puts one sent through an API in Drafts instead of sending it again when the connection broke', async () => {
     // fetch's own error, as a peer that took the whole request and closed before answering gives it.
     const broke = new TypeError('fetch failed', { cause: Object.assign(new Error('other side closed'), { code: 'UND_ERR_SOCKET' }) })
     vi.mocked(smtp.send).mockRejectedValueOnce(broke)
@@ -554,7 +554,7 @@ describe('sending what is due', () => {
     expect(events).toContainEqual(expect.objectContaining({ text: expect.stringContaining('“Hi” may or may not have been sent') }))
   })
 
-  it('keeps one that may have gone marked, when Drafts cannot be reached either, so that it is never sent again', async () => {
+  it('keeps one that may have gone marked when Drafts cannot be reached, so it is never sent again', async () => {
     const timedOut = Object.assign(new Error('Timeout'), { code: 'ETIMEDOUT', timeoutType: 'SOCKET_TIMEOUT', command: 'CONN' })
     vi.mocked(smtp.send).mockRejectedValueOnce(timedOut)
     vi.mocked(drafts.saveDraft).mockRejectedValueOnce(new Error('Offline'))
@@ -588,7 +588,7 @@ describe('sending what is due', () => {
 describe('waking', () => {
   const due = (fields) => snoozeJob({ at: iso(-MINUTE), ...fields })
 
-  it('moves the conversation back, its newest message unread, and puts it at the top', async () => {
+  it('moves the conversation back with its newest message unread', async () => {
     vi.mocked(changes.restore).mockResolvedValue([
       { was: 11, uid: 5 },
       { was: 12, uid: 6 },
@@ -603,7 +603,7 @@ describe('waking', () => {
     expect(events).toContainEqual({ type: 'mail', accountId: account.id })
   })
 
-  it('wakes while the server cannot be reached: the move back waits, and the conversation is in the inbox', async () => {
+  it('wakes while the server cannot be reached', async () => {
     vi.mocked(changes.restore).mockRejectedValueOnce(Object.assign(new Error('getaddrinfo ENOTFOUND imap.example.com'), { code: 'ENOTFOUND' }))
     await begin([due()])
     expect(jobs()).toEqual([])
@@ -613,7 +613,7 @@ describe('waking', () => {
     expect(outbox.list().waiting[0].wakes).toBe(true)
   })
 
-  it('marks the newest message unread where it lands when its UID in Snoozed is unknown', async () => {
+  it('marks the newest message unread when its UID in Snoozed is unknown', async () => {
     vi.mocked(changes.restore).mockResolvedValue([{ was: 11, uid: 7 }])
     await begin([due({ messages: [{ was: 11, messageId: '<1@x>' }] })])
     expect(changes.setFlag).toHaveBeenCalledTimes(1)
@@ -687,7 +687,7 @@ describe('handed over', () => {
     expect(jobs().map((j) => j.id)).toEqual(['theirs'])
   })
 
-  it('leaves out jobs that lack what running them reads, which would stop what is due after them', async () => {
+  it('leaves out jobs that lack what running them reads', async () => {
     await begin()
     const due = { at: '2026-10-21T10:00:00Z', accountId: account.id }
     expect(schedule.take([{ id: 'no-messages', kind: 'snooze', ...due }, { id: 'no-draft', kind: 'send', at: due.at }, { id: 'no-time', kind: 'remind', accountId: account.id, messageId: '<1@x>', at: 'never' }, { id: 'no-id' }])).toBe(0)
@@ -704,7 +704,7 @@ describe('handed over', () => {
     expect(scheduledEvents().length).toBeGreaterThan(0)
   })
 
-  it('does not take a job again once it has been done, as when the answer that it was taken was lost', async () => {
+  it('does not take a job again once it has been done', async () => {
     await begin()
     expect(schedule.take([sendJob({ id: 'a' })])).toBe(1)
     await settle()
@@ -747,7 +747,7 @@ describe('held for Undo', () => {
     await settle()
   }
 
-  it('sends once Undo’s seconds are up, and answers what sending answered', async () => {
+  it('sends once Undo’s seconds are up', async () => {
     await holding()
     const answer = schedule.hold('h1', draft(), iso(5000))
     // Kept with the rest, but not shown as scheduled: the app shows it as sending.
@@ -781,7 +781,7 @@ describe('held for Undo', () => {
     expect(schedule.holding()).toBe(false)
   })
 
-  it('waits for the next start once the server has closed, rather than send behind it', async () => {
+  it('waits for the next start rather than send behind a closed server', async () => {
     await holding()
     schedule.hold('h1', draft(), iso(5000))
     scheduler.stopAll()
@@ -791,7 +791,7 @@ describe('held for Undo', () => {
     schedule.release('h1')
   })
 
-  it('sends what a quit cut off as Dispatch starts again, rather than put it in Drafts', async () => {
+  it('sends what a quit cut off rather than put it in Drafts', async () => {
     await holding([{ id: 'h1', kind: 'send', at: iso(-1000), draft: draft(), held: true }])
     expect(deliver).toHaveBeenCalledWith(draft())
     expect(drafts.saveDraft).not.toHaveBeenCalled()
@@ -799,7 +799,7 @@ describe('held for Undo', () => {
     expect(jobs()).toEqual([])
   })
 
-  it('says in the language Dispatch shows that what a quit cut off was sent', async () => {
+  it('says in Dispatch’s language that what a quit cut off was sent', async () => {
     setLanguage('de')
     await holding(
       [
@@ -814,7 +814,7 @@ describe('held for Undo', () => {
     expect(events).toContainEqual({ type: 'notice', text: 'Eine E-Mail ohne Betreff gesendet' })
   })
 
-  it('tells the app that waits why it was not sent, and with nobody waiting puts it in Drafts', async () => {
+  it('tells the waiting app why it was not sent', async () => {
     await holding()
     const answer = schedule.hold('h1', draft(), iso(1000))
     answer.catch(() => {})
@@ -833,7 +833,7 @@ describe('held for Undo', () => {
     expect(jobs()).toEqual([])
   })
 
-  it('says one may have gone, with nobody waiting, when the connection broke while it went', async () => {
+  it('says one may have gone when nobody waits', async () => {
     await holding()
     schedule.hold('h1', draft(), iso(1000))
     schedule.release('h1')

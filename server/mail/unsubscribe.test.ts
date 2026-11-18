@@ -101,7 +101,7 @@ describe('unsubscribe', () => {
     expect(sender.posts).toHaveLength(1)
   })
 
-  it('takes a redirect as the sender’s confirmation, without following it', async () => {
+  it('takes a redirect as the sender’s confirmation', async () => {
     sender.status = 302
     expect(await unsubscribe(account, headers(['https://list.example/u/1']))).toEqual({ how: 'one-click' })
   })
@@ -112,7 +112,7 @@ describe('unsubscribe', () => {
     expect(send).toHaveBeenCalledTimes(1)
   })
 
-  it('hands back the page when the one-click post fails and there is no address', async () => {
+  it('hands back the page when the one-click post fails', async () => {
     sender.status = 500
     expect(await unsubscribe(account, headers(['https://list.example/u/1']))).toEqual({ how: 'page', url: 'https://list.example/u/1' })
     sender.status = 200
@@ -145,7 +145,7 @@ describe('unsubscribe', () => {
     expect(request).not.toHaveBeenCalled()
   })
 
-  it('hands back a link without one-click as a page, without posting to it', async () => {
+  it('hands back a link without one-click as a page', async () => {
     expect(await unsubscribe(account, headers(['https://list.example/u/1'], false))).toEqual({ how: 'page', url: 'https://list.example/u/1' })
     expect(request).not.toHaveBeenCalled()
   })
@@ -186,12 +186,12 @@ describe('unsubscribe', () => {
       expect(sender.posts).toHaveLength(1)
     })
 
-    it('refuses a host that resolves into the network, and does not hand it back as a page', async () => {
+    it('refuses a host that resolves into the network', async () => {
       addresses['evil.example'] = [{ address: '10.0.0.7', family: 4 }]
       await expect(unsubscribe(account, headers(['https://evil.example/u']))).rejects.toMatchObject(refusal)
     })
 
-    it('writes to the list instead when the link is refused and there is an address', async () => {
+    it('writes to the list instead when the link is refused', async () => {
       addresses['evil.example'] = [{ address: '192.168.1.1', family: 4 }]
       expect(await unsubscribe(account, headers(['https://evil.example/u', 'mailto:unsub@list.example']))).toEqual({ how: 'mail' })
     })

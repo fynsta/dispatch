@@ -19,7 +19,7 @@ function asking(asks: Message['asksReceipt']) {
 }
 
 describe('a message that asks for a read receipt', () => {
-  it('says who asks, and sends the receipt at a click, then says it went', async () => {
+  it('says who asks and sends the receipt at a click', async () => {
     const { server, summary } = asking({ address: 'anna@example.org', name: 'Anna', auto: false })
     expect(screen.getByRole('note')).toHaveTextContent('Anna asks to know you opened this.')
     fireEvent.click(screen.getByRole('button', { name: 'Send receipt' }))
@@ -36,7 +36,7 @@ describe('a message that asks for a read receipt', () => {
     expect(server.requests('POST receipt')[0].body).toMatchObject({ send: false })
   })
 
-  it('sends it as it shows, without asking, where the setting and the server say it may', async () => {
+  it('sends it without asking where allowed', async () => {
     const { server } = asking({ address: 'anna@example.org', name: 'Anna', auto: true })
     expect(screen.queryByRole('button', { name: 'Send receipt' })).toBeNull()
     await waitFor(() => expect(screen.getByRole('note')).toHaveTextContent('Read receipt sent to anna@example.org.'))

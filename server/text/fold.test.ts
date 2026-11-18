@@ -12,7 +12,7 @@ describe('fold', () => {
     expect(fold('STRAẞE')).toBe('strasse')
   })
 
-  it('writes the letters no accent comes off of as the ones they stand for', () => {
+  it('writes letters without an accent as the ones they stand for', () => {
     expect(fold('Ærø Œuvre Łódź Đorđe Þór İstanbul ılık')).toBe('aero oeuvre lodz dorde thor istanbul ilik')
   })
 
@@ -43,7 +43,7 @@ describe('foldMap', () => {
 })
 
 describe('variants', () => {
-  it('says ae, oe and ue typed for ä, ö and ü as the letter alone as well', () => {
+  it('reads ae, oe and ue as ä, ö and ü', () => {
     expect(variants('Mueller')).toEqual(['mueller', 'muller'])
     expect(variants('Schönberg')).toEqual(['schonberg'])
   })

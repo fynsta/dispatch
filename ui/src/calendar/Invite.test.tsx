@@ -58,7 +58,7 @@ describe('InviteCard', () => {
     screen.getByText(/You said yes/)
   })
 
-  it('shows the answer at once rather than a spinner in its button, and the one before when the server refuses', async () => {
+  it('shows the answer at once rather than a spinner in its button', async () => {
     const server = show()
     let refuse: (e: Error) => void = () => {}
     server.on('POST rsvp', () => new Promise((_, reject) => (refuse = reject)))
@@ -80,7 +80,7 @@ describe('InviteCard', () => {
     expect(server.requests('POST rsvp')[0].body).toMatchObject({ answer: 'declined', tell: false })
   })
 
-  it('finds the meeting an Outlook mail says was called off once the calendar has it, removes it, and says so', async () => {
+  it('finds the meeting an Outlook mail says was called off, and removes it', async () => {
     const server = new FakeServer({ accounts: [me] }).install()
     let held: Invite | null = null
     server.on('GET meeting', () => ({ invite: held }))
@@ -108,7 +108,7 @@ describe('InviteCard', () => {
     expect(screen.queryByRole('button', { name: 'Remove from calendar' })).toBeNull()
   })
 
-  it('shows a cancelling Exchange tells of though the meeting is not in the calendar, and one removed as removed', async () => {
+  it('shows a cancelling Exchange tells of though the meeting is not in the calendar', async () => {
     const server = new FakeServer({ accounts: [me] }).install()
     const called = invite({ method: 'CANCEL', uid: '', summary: 'Mentoring', cancelled: true, attendees: [] })
     let answer: { invite: Invite | null; calendars: boolean } = { invite: called, calendars: true }
@@ -130,7 +130,7 @@ describe('InviteCard', () => {
     await screen.findByText('Removed from your calendar')
   })
 
-  it('shows the meeting an Outlook mail invites to, which Exchange tells of, to answer, and tells of it once', async () => {
+  it('shows the meeting an Outlook mail invites to, and tells of it once', async () => {
     const server = new FakeServer({ accounts: [me] }).install()
     const meeting = invite({ uid: 'board', summary: 'Team Weekly', event: 'cal-1 /board' })
     let found: Invite | null = meeting
@@ -156,7 +156,7 @@ describe('InviteCard', () => {
     await waitFor(() => expect(screen.queryByText('Team Weekly')).toBeNull())
   })
 
-  it('follows an answer given elsewhere, in the calendar or another window, when the calendar changes', async () => {
+  it('follows an answer given elsewhere', async () => {
     const server = new FakeServer({ accounts: [me] }).install()
     let found = invite({ uid: 'board', summary: 'Team Weekly', event: 'cal-1 /board' })
     server.on('GET meeting', () => ({ invite: found, calendars: true }))
@@ -261,7 +261,7 @@ describe('an invitation other mail moved', () => {
   }
   const struck = () => [...document.querySelectorAll('.invite s')].map((s) => s.textContent)
 
-  it('shows the time since struck through before the later one, and opens the mail that moved it', () => {
+  it('shows the time since struck through before the later one', () => {
     const open = shown({ change: { mail: later, ...nine, location: 'Room 4.12' } })
     expect(struck()).toEqual([dayAndHours(invite())!.hours])
     expect(document.querySelector('.invite .booked-now')).toHaveTextContent(dayAndHours(nine)!.hours)
@@ -328,7 +328,7 @@ describe('a new time', () => {
       ...fields,
     })
 
-  it('shows the time it is at struck through, the one proposed, and who proposed it with what they said; Move moves it there', async () => {
+  it('shows the proposed time and who proposed it; Move moves it there', async () => {
     const server = show(proposal())
     server.on('POST proposal', () => ({ outcome: 'moved' }))
     screen.getByText('New time proposed')
@@ -354,7 +354,7 @@ describe('a new time', () => {
     expect(screen.queryByRole('button', { name: 'Keep' })).toBeNull()
   })
 
-  it('shows the answer at once and keeps the note, so the card changes once, and puts it back when the server refuses', async () => {
+  it('shows the answer at once and keeps the note', async () => {
     const server = show(proposal())
     let refuse: (e: Error) => void = () => {}
     server.on('POST proposal', () => new Promise((_, reject) => (refuse = reject)))
@@ -369,7 +369,7 @@ describe('a new time', () => {
     screen.getByRole('button', { name: /^Move to / })
   })
 
-  it('keeps the time, and offers no Move for a meeting not in the calendar; without a note it says whom it is from', async () => {
+  it('keeps the time, with no Move, for a meeting not in the calendar', async () => {
     const server = show(proposal({ event: undefined, was: undefined, comment: undefined }))
     server.on('POST proposal', () => ({ outcome: 'kept' }))
     screen.getByText('From Anna Schmidt')
@@ -379,7 +379,7 @@ describe('a new time', () => {
     expect(server.requests('POST proposal')[0].body).toMatchObject({ move: false })
   })
 
-  it('picks the day and times as the event editor does, from the first free time, and proposes them with a note', async () => {
+  it('picks the day and times as the event editor does, and proposes them', async () => {
     const server = show()
     const friday = { start: '2026-10-23T12:00:00.000Z', end: '2026-10-23T13:00:00.000Z' }
     const monday = { start: '2026-10-26T08:00:00.000Z', end: '2026-10-26T09:00:00.000Z' }
@@ -405,7 +405,7 @@ describe('a new time', () => {
     expect(pressed()).toEqual(['Maybe'])
   })
 
-  it('moves the end with the start, as the editor does, and closes with Cancel or Esc', async () => {
+  it('moves the end with the start, as the editor does', async () => {
     const server = show()
     server.on('GET free-times', () => [])
     fireEvent.click(screen.getByRole('button', { name: 'New time…' }))
@@ -423,7 +423,7 @@ describe('a new time', () => {
     expect(server.requests('POST rsvp/propose')).toHaveLength(0)
   })
 
-  it('ends a new time after midnight when its end is at or before its start, showing the day it ends', async () => {
+  it('ends a new time after midnight when its end is before its start', async () => {
     const local = (day: number, hour: number) => new Date(2026, 10, day, hour).toISOString()
     const server = show({ start: local(20, 22), end: local(21, 1) })
     server.on('GET free-times', () => [])

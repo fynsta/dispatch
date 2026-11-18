@@ -25,7 +25,7 @@ function Screen() {
 }
 
 describe('Dialog', () => {
-  it('is a modal dialog by its name, takes focus, keeps Tab inside, and gives focus back as it closes', async () => {
+  it('is a modal dialog that takes focus and keeps Tab inside', async () => {
     const user = userEvent.setup()
     render(<Screen />)
     await user.click(screen.getByRole('button', { name: 'Open' }))

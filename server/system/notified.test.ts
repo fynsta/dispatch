@@ -4,7 +4,7 @@ import * as notified from './notified.ts'
 beforeEach(() => notified.clear())
 
 describe('the notifications of mail shown', () => {
-  it('go once their messages are named as read or moved from the inbox, each once', () => {
+  it('go once their messages are named as read or moved', () => {
     notified.add('a', [{ uid: 1 }, { uid: 2 }])
     expect(notified.withdraw({ items: [{ accountId: 'a', folder: 'Archive', uid: 1 }, { accountId: 'b', folder: 'INBOX', uid: 1 }] })).toEqual([])
     expect(notified.withdraw({ items: [{ accountId: 'a', folder: 'INBOX', uid: '1' }] })).toEqual([{ accountId: 'a', uid: 1 }])

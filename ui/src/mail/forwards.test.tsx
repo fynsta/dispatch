@@ -17,7 +17,7 @@ function card(html: string | null) {
 }
 
 describe('markForwards', () => {
-  it('turns Gmail’s header into a card with the mail passed on in it', () => {
+  it('turns Gmail’s header into a card', () => {
     const html = `<div dir="ltr">Can you take this one?</div><br><div class="gmail_quote gmail_quote_container"><div dir="ltr" class="gmail_attr">---------- Forwarded message ---------<br>From: <strong class="gmail_sendername" dir="auto">Anna Becker</strong> <span dir="auto">&lt;<a href="mailto:anna@example.org">anna@example.org</a>&gt;</span><br>Date: Tue, 28 Oct 2026 at 09:14<br>Subject: Rooms<br>To: Lea &lt;<a href="mailto:lea@example.org">lea@example.org</a>&gt;<br></div><br><br><div dir="ltr">Hi Lea, the hotel needs the count.</div></div>`
     const shown = card(markForwards(html, 'Fwd: Rooms', nobody))
     expect(shown).toMatchObject({ note: 'Can you take this one?', from: 'Anna Becker', to: 'to Lea', body: 'Hi Lea, the hotel needs the count.' })
@@ -32,7 +32,7 @@ describe('markForwards', () => {
     expect(shown.doc.querySelector('blockquote')).toBeNull()
   })
 
-  it('reads Outlook’s, which says it forwards in its subject alone, to the end of the mail', () => {
+  it('reads Outlook’s forward by its subject alone', () => {
     const html = `<div>Approved, see below.</div><div id="appendonsend"></div><hr style="display:inline-block;width:98%"><div id="divRplyFwdMsg" dir="ltr"><font><b>From:</b> Anna Becker &lt;anna@example.org&gt;<br><b>Sent:</b> Tuesday, October 28, 2026 9:14 AM<br><b>To:</b> Lea Schubert &lt;lea@example.org&gt;<br><b>Subject:</b> Budget</font><div>&nbsp;</div></div><div>The budget is attached.</div><div>Anna</div>`
     const shown = card(markForwards(html, 'FW: Budget', nobody))
     expect(shown).toMatchObject({ note: 'Approved, see below.', from: 'Anna Becker', to: 'to Lea Schubert', body: 'The budget is attached.Anna' })
@@ -40,7 +40,7 @@ describe('markForwards', () => {
     expect(markForwards(html, 'RE: Budget', nobody)).toBeNull()
   })
 
-  it('reads new Outlook’s, a bare header at the top with a Cc, when nothing was written above it', () => {
+  it('reads new Outlook’s forward with a bare header', () => {
     const html = `<div style="direction: ltr; font-family: Aptos; font-size: 10pt; color: black;"><b>Von:\n</b>Anna Becker | Club &lt;anna@example.org&gt;<br>\n<b>Datum: </b>Montag, 2. November 2026 um 17:39<br>\n<b>An: </b>Lea Schubert &lt;lea@example.org&gt;<br>\n<b>Cc: </b>Bo Ott &lt;bo@example.org&gt;<br>\n<b>Betreff: </b>Einladung</div>\n<div style="direction: ltr; font-family: Aptos;"><span><br>\n</span>Liebe alle,</div>\n<div id="mail-editor-reference-message-container"><div id="mail-editor-reference-message-body"><div class="elementToProof">wir laden euch ein.</div></div></div>`
     const shown = card(markForwards(html, 'WG: Einladung', nobody))
     expect(shown).toMatchObject({ note: '', from: 'Anna Becker | Club', to: 'to Lea Schubert', body: 'Liebe alle, wir laden euch ein.' })
@@ -57,7 +57,7 @@ describe('markForwards', () => {
     expect(text(nested.querySelector('.dispatch-forwarded-body'))).toBe('Invoice attached.')
   })
 
-  it('finds a forward an iPhone passed on below the signature in its quote', () => {
+  it('finds an iPhone forward below the signature', () => {
     const quote = (inside: string) => `<blockquote type="cite"><div dir="ltr">${inside}</div></blockquote>`
     const html = `<div dir="ltr">Sent from my iPhone</div><div dir="ltr"><br>Begin forwarded message:<br><br></div>${quote('<b>From:</b> Leo &lt;leo@example.org&gt;<br><b>Date:</b> 20. January 2026 at 20:52<br><b>Subject:</b> Fwd: Notes<br><br>')}${quote(`<div dir="ltr">Grüsse<div>Leo</div></div><div dir="ltr"><br>Anfang der weitergeleiteten Nachricht:<br><br></div>${quote('<b>Von:</b> Bira &lt;bira@example.org&gt;<br><b>Datum:</b> 1. Januar 2026 um 13:16<br><b>Betreff:</b> Notes<br><br>')}${quote('Dear all')}`)}`
     const doc = parse(markForwards(html, 'Fwd: Notes', nobody)!)
@@ -81,7 +81,7 @@ describe('markForwards', () => {
     expect(shown.forwarded.querySelector('a.dispatch-forwarded-from')).toBeNull()
   })
 
-  it('leaves mail that forwards nothing, or whose header it can’t read', () => {
+  it('leaves mail that forwards nothing alone', () => {
     expect(markForwards('<p>Hello</p>', 'Hello', nobody)).toBeNull()
     expect(markForwards('<p>I forwarded the message.</p>', 'Hi', nobody)).toBeNull()
     expect(markForwards('<div class="gmail_quote">---------- Forwarded message ---------<br>Hi Lea</div>', 'Fwd: Hi', nobody)).toBeNull()

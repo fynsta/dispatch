@@ -18,7 +18,7 @@ const card = (hotels: Hotel[], props: { version?: number; onShowEvent?: (start: 
 )
 
 describe('the hotel stays a message books', () => {
-  it('shows the hotel, its days in and out by its clock with the nights between, the booking, the way there, and opens its event', async () => {
+  it('shows the hotel with its days by its clock', async () => {
     const server = new FakeServer({ accounts: [account('a1', 'me@example.com', 'Me')] }).install()
     server.on('POST maps', () => ({}))
     const shown = vi.fn()
@@ -36,7 +36,7 @@ describe('the hotel stays a message books', () => {
     expect(shown).toHaveBeenCalledWith('2026-12-10', 'ev1')
   })
 
-  it('shows days without times, and nothing where the mail gives no booking, phone or address, nor the calendar no event', () => {
+  it('shows days without times', () => {
     render(card([zermatt], { onShowEvent: () => {} }))
     const stay = screen.getByLabelText('Stay at Pension Bergsicht')
     expect(stay).toHaveTextContent('Check-inFri, Jan 87 nightsCheck-outFri, Jan 15')
@@ -45,7 +45,7 @@ describe('the hotel stays a message books', () => {
     expect(stay).not.toHaveTextContent('Booking')
   })
 
-  it('asks again as the calendars change, while a stay has no event, for the one Gmail put there since', async () => {
+  it('asks again as the calendars change', async () => {
     const server = new FakeServer({ accounts: [account('a1', 'me@example.com', 'Me')] }).install()
     server.on('GET bookings', () => ({ hotels: [{ ...losAngeles, event }] }))
     const { rerender } = render(card([losAngeles], { onShowEvent: () => {} }))
@@ -55,7 +55,7 @@ describe('the hotel stays a message books', () => {
     expect(server.requests('GET bookings')).toHaveLength(1)
   })
 
-  it('adds a stay the calendar hasn’t, all day through the day out, as Gmail names and makes it', () => {
+  it('adds a stay the calendar hasn’t', () => {
     const add = vi.fn()
     render(card([losAngeles, { ...zermatt, event: { ...event, start: '2027-01-08', end: '2027-01-15' } }], { onShowEvent: () => {}, onAddEvents: add }))
     expect(screen.getAllByRole('button', { name: 'Add to calendar' })).toHaveLength(1)
@@ -72,13 +72,13 @@ describe('the hotel stays a message books', () => {
     ])
   })
 
-  it('says a stay its mail calls off is cancelled, and offers no Add to calendar', () => {
+  it('says a stay its mail calls off is cancelled', () => {
     render(card([{ ...losAngeles, cancelled: true }], { onAddEvents: () => {} }))
     expect(screen.getByLabelText('Stay at Pinecrest Inn, Booking cancelled')).toHaveTextContent('Pinecrest InnBooking cancelled9250 Cedar Ridge Way')
     expect(screen.queryByRole('button', { name: 'Add to calendar' })).toBeNull()
   })
 
-  it('says a stay later mail calls off is cancelled, opens that mail, and offers no Add to calendar', () => {
+  it('says a stay later mail calls off is cancelled', () => {
     const open = vi.fn()
     const cancelled = { messageId: '<cancelled@stays.test>', accountId: 'a1', subject: 'Booking cancelled for Pinecrest Inn', from: 'Stays', date: '2026-10-20T09:00:00.000Z' }
     render(<HotelsCard message={message([{ ...losAngeles, change: { mail: cancelled, cancelled: true } }])} summary={mail({ accountId: 'a1', folder: 'INBOX' })} version={0} onAddEvents={() => {}} onOpenMail={open} />)
@@ -88,7 +88,7 @@ describe('the hotel stays a message books', () => {
     expect(screen.queryByRole('button', { name: 'Add to calendar' })).toBeNull()
   })
 
-  it('shows the hotel’s number, the one later mail gave in its place, and opens that mail', () => {
+  it('shows the hotel’s number and a later one in its place', () => {
     const open = vi.fn()
     const numbered = { messageId: '<numbered@stays.test>', accountId: 'a1', subject: 'The confirmation number for your booking at Pinecrest Inn has been provided', from: 'Stays', date: '2026-10-20T09:00:00.000Z' }
     render(<HotelsCard message={message([{ ...losAngeles, hotelReference: '1688901', change: { mail: numbered, hotelReference: 'J7CT45' } }])} summary={mail({ accountId: 'a1', folder: 'INBOX' })} version={0} onOpenMail={open} />)
@@ -101,7 +101,7 @@ describe('the hotel stays a message books', () => {
     expect(open).toHaveBeenCalledWith('<numbered@stays.test>')
   })
 
-  it('shows, on the mail giving the hotel’s new number, the mail that gave the one before', () => {
+  it('shows, on a new number, the mail that gave the old one', () => {
     const confirmed = { messageId: '<confirmed@stays.test>', accountId: 'a1', subject: 'Your booking at Pinecrest Inn has been confirmed', from: 'Stays', date: '2026-10-14T09:00:00.000Z' }
     render(<HotelsCard message={message([{ ...losAngeles, hotelReference: 'J7CT45', was: { mail: confirmed, hotelReference: '1688901' } }])} summary={mail({ accountId: 'a1', folder: 'INBOX' })} version={0} onOpenMail={() => {}} />)
     const stay = screen.getByLabelText('Stay at Pinecrest Inn')
@@ -109,7 +109,7 @@ describe('the hotel stays a message books', () => {
     expect(stay).toHaveTextContent('Changed from')
   })
 
-  it('says it in German, naming the stay’s event as Gmail does there', () => {
+  it('says it in German', () => {
     setLanguage('de')
     const add = vi.fn()
     render(card([zermatt], { onAddEvents: add }))

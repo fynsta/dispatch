@@ -3,7 +3,7 @@ import { labelOf, related, siteOf } from './domains.ts'
 import { popularDomains, sources, topCount } from './data/domain-data.js'
 
 describe('sites and declared relationships', () => {
-  it('normalizes case, trailing dots and Unicode, respecting private suffixes', () => {
+  it('normalizes case, dots and Unicode', () => {
     expect(siteOf('MAIL.Example.CO.UK.')).toBe('example.co.uk')
     expect(siteOf('mail.bücher.de')).toBe('xn--bcher-kva.de')
     expect(siteOf('mail.alice.blogspot.com')).toBe('alice.blogspot.com')
@@ -11,14 +11,14 @@ describe('sites and declared relationships', () => {
     expect(siteOf('')).toBe('')
   })
 
-  it('recognizes declared country variants and service sites, including their subdomains', () => {
+  it('recognizes declared country variants and service sites', () => {
     expect(related('mail.google.com', 'alerts.google.de')).toBe(true)
     expect(related('mercadolibre.com', 'mercadopago.com')).toBe(false)
     expect(related('zoom.us', 'zoom.com')).toBe(false)
     expect(related('example.org', 'mail.example.org')).toBe(true)
   })
 
-  it('does not extend a relationship to unrelated suffixes, tenants or unlisted namesakes', () => {
+  it('does not extend a relationship to unrelated suffixes', () => {
     expect(related('mercadolibre.com', 'mercadopago.example')).toBe(false)
     expect(related('mercadolibre.com', 'mercadopago.com.attacker.net')).toBe(false)
     expect(related('alice.blogspot.com', 'bob.blogspot.com')).toBe(false)
@@ -28,7 +28,7 @@ describe('sites and declared relationships', () => {
     expect(related('admin.ch', 'bag.admin.ch')).toBe(false)
   })
 
-  it('ships a substantial, normalized snapshot with reproducible source provenance', () => {
+  it('ships a normalized snapshot with its provenance', () => {
     expect(popularDomains.length).toBeGreaterThan(8000)
     expect(topCount).toBeGreaterThan(500)
     expect(topCount).toBeLessThan(popularDomains.length)

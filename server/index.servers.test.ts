@@ -61,7 +61,7 @@ afterAll(async () => {
 })
 
 describe('the backend against Dovecot and Mailpit', () => {
-  it('refuses an account whose password the server refuses, and saves none', async () => {
+  it('refuses an account whose password the server refuses', async () => {
     await expect(api('accounts', { email, name: 'E2E', username: '', password: 'wrong', imap: IMAP, smtp: SMTP })).rejects.toMatchObject({
       status: 400,
       message: expect.stringMatching(/^localhost did not take the password for e2e-.*\. Check it, and the username under Server settings/),
@@ -81,7 +81,7 @@ describe('the backend against Dovecot and Mailpit', () => {
     expect(folders.map((f) => f.role)).toEqual(['inbox', 'sent', 'drafts', 'archive', 'spam', 'trash'])
   })
 
-  it('shows new mail in the inbox, opens it unread and counts it read once marked', async () => {
+  it('shows new mail in the inbox and counts it read once marked', async () => {
     await client.append('INBOX', raw({ to: email, subject: 'Lunch on Friday?', id: '<lunch@test.local>', body: 'There is a new place by the river.' }))
     const [message] = await inbox()
     expect(message).toMatchObject({ subject: 'Lunch on Friday?', seen: false, snippet: 'There is a new place by the river.' })
@@ -126,7 +126,7 @@ describe('the backend against Dovecot and Mailpit', () => {
     ])
   })
 
-  it('lists every account’s folder with a role, such as Sent, without naming the account', async () => {
+  it('lists every account’s folder with a role, and nothing for a role none has', async () => {
     const { messages } = await api(`messages?${query({ role: 'sent' })}`)
     expect(messages).toEqual(expect.arrayContaining([expect.objectContaining({ accountId: account.id, folder: 'Sent', messageId: '<lunch-reply@test.local>' })]))
     // A role no account has a folder for lists nothing, rather than every inbox.
@@ -147,7 +147,7 @@ describe('the backend against Dovecot and Mailpit', () => {
     expect(await folder('Drafts')).toEqual([])
   })
 
-  it('sends, with Bcc only in the envelope, files a copy in Sent that shows it and discards the draft', async () => {
+  it('sends with Bcc only in the envelope and files a copy in Sent', async () => {
     const subject = `Plans ${Date.now()}`
     const draft = { accountId: account.id, to: 'carla@example.com', cc: 'David Lee <david@example.com>', bcc: 'secret@example.com', subject, text: 'Plans attached.', attachments: [{ filename: 'plan.txt', contentType: 'text/plain', content: Buffer.from('Day 1: Lisbon').toString('base64'), size: 13 }] }
     const saved = await api('drafts', draft)
@@ -175,7 +175,7 @@ describe('the backend against Dovecot and Mailpit', () => {
     expect(await folder('Drafts')).toEqual([])
   })
 
-  it('forwards a message with its file, which the saved draft and the sent message carry', async () => {
+  it('forwards a message with its file', async () => {
     const pdf = Buffer.from('%PDF-1.4 signed')
     await client.append(
       'INBOX',
@@ -216,7 +216,7 @@ describe('the backend against Dovecot and Mailpit', () => {
     expect(await deliveredRaw(sent.ID)).toContain(pdf.toString('base64'))
   })
 
-  it('sends from another address of the account, and files that copy in Sent', async () => {
+  it('sends from another address of the account', async () => {
     const subject = `From the team ${Date.now()}`
     await api('settings', { identities: { [account.id]: [{ name: 'The Team', email: 'team@test.local' }] } })
     expect((await api('identities'))[account.id].map((i) => i.email)).toEqual([email, 'team@test.local'])
@@ -247,7 +247,7 @@ describe('the backend against Dovecot and Mailpit', () => {
     expect(request.To.map((p) => p.Address)).toEqual(['leave@shop.example'])
   })
 
-  it('sends a read receipt where a message asks, marks it $MDNSent and asks no more; a draft keeps its own request', async () => {
+  it('sends a read receipt where a message asks, and asks no more once it is sent', async () => {
     const subject = `Receipt ${Date.now()}`
     await client.append('INBOX', raw({ to: email, from: 'Anna Schmidt <anna@example.com>', subject, headers: ['Disposition-Notification-To: Anna Schmidt <anna@example.com>'] }))
     const message = (await inbox()).find((m) => m.subject === subject)
@@ -275,7 +275,7 @@ describe('the backend against Dovecot and Mailpit', () => {
     await api('drafts/delete', { items: [{ accountId: account.id, folder: saved.folder, uid: saved.uid }] }).catch(() => {})
   })
 
-  it('answers an invitation sent to another of the account’s addresses from that address, and shows the answer', async () => {
+  it('answers an invitation sent to another of the account’s addresses', async () => {
     const subject = `Offsite ${Date.now()}`
     const alias = `work-${Date.now()}@test.local`
     updateSettings({ identities: { [account.id]: [{ name: 'E2E at Work', email: alias }] } })
@@ -294,7 +294,7 @@ describe('the backend against Dovecot and Mailpit', () => {
     }
   })
 
-  it('says which mailing list a message came through, and where to write to it', async () => {
+  it('says which mailing list a message came through', async () => {
     const list = ['List-Id: Dev talk <dev.lists.example.org>', 'List-Post: <mailto:dev@lists.example.org>']
     await client.append('INBOX', raw({ to: email, from: 'Ben <ben@example.org>', subject: 'Build is red', headers: list }))
     const message = (await inbox()).find((m) => m.subject === 'Build is red')
@@ -303,7 +303,7 @@ describe('the backend against Dovecot and Mailpit', () => {
     await api('move', { items: [itemOf(message)], to: 'archive' })
   })
 
-  it('snoozes a conversation and brings it back, unread, when a reply arrives', { timeout: 60_000 }, async () => {
+  it('snoozes a conversation and brings it back when a reply arrives', { timeout: 60_000 }, async () => {
     const message = (await inbox()).find((m) => m.messageId === '<lunch@test.local>')
     const { undo } = await api('snooze', { threads: [{ items: [itemOf(message)], ids: ['<lunch@test.local>'], threadId: null }], at: new Date(Date.now() + 86_400_000).toISOString() })
     expect(undo).toHaveLength(1)
@@ -339,7 +339,7 @@ describe('the backend against Dovecot and Mailpit', () => {
     await expect(api('unschedule', { id })).rejects.toMatchObject({ status: 404 })
   })
 
-  it('shows the account’s calendars from its CalDAV server, and no longer', async () => {
+  it('shows the account’s calendars from its CalDAV server, and no longer once removed', async () => {
     const auth = { authorization: `Basic ${Buffer.from(`${email}:${PASSWORD}`).toString('base64')}` }
     const path = `/${encodeURIComponent(email)}/work/`
     await fetch(new URL(path, CALDAV), { method: 'MKCALENDAR', headers: auth })
@@ -358,7 +358,7 @@ describe('the backend against Dovecot and Mailpit', () => {
     expect(await api('calendars')).toEqual([])
   })
 
-  it('makes, moves and deletes an event in the account’s calendar, and mails its guest each time', async () => {
+  it('makes, moves and deletes an event, and mails its guest each time', async () => {
     const auth = { authorization: `Basic ${Buffer.from(`${email}:${PASSWORD}`).toString('base64')}` }
     await fetch(new URL(`/${encodeURIComponent(email)}/home/`, CALDAV), { method: 'MKCALENDAR', headers: auth })
     await api(`accounts/${account.id}/calendar`, { url: CALDAV })

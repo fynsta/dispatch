@@ -47,7 +47,7 @@ afterEach(() => {
 })
 
 describe('the calendar’s sidebar', () => {
-  it('hides a calendar and shows it again with a click, and goes to a day picked in its month', async () => {
+  it('hides a calendar and shows it again', async () => {
     const server = await start()
     go('c')
     const sidebar = await screen.findByRole('navigation', { name: 'Calendar' })
@@ -64,7 +64,7 @@ describe('the calendar’s sidebar', () => {
     await waitFor(() => expect(document.querySelector('.section-head-heading')?.textContent).toContain(next.toLocaleDateString('en', { month: 'long' })))
   })
 
-  it('orders its accounts, and the calendars in each, by dragging them, apart from the order Mail has', async () => {
+  it('orders accounts and calendars by dragging', async () => {
     const server = withCalendar()
     server.accounts.push(account('a2', 'me@work.org', 'Work'))
     const calendar = (id: string, source: string, name: string) => ({ ...server.calendars[0], id, source, name, url: undefined })
@@ -102,7 +102,7 @@ describe('the calendar’s sidebar', () => {
     await waitFor(() => expect([...document.querySelectorAll('.sidebar-account:not(.sidebar-together) .account-head .name')].map((n) => n.textContent)).toEqual(['me@example.com', 'me@work.org']))
   })
 
-  it('follows the calendar to the day it shows, and back to today with T', async () => {
+  it('follows the calendar to the day it shows', async () => {
     await start()
     go('c')
     const sidebar = await screen.findByRole('navigation', { name: 'Calendar' })
@@ -195,7 +195,7 @@ describe('the calendar’s sidebar', () => {
 })
 
 describe('the calendar', () => {
-  it('opens with G then C in place of the list, as the week, and goes back to mail from the rail', async () => {
+  it('opens with G then C in place of the list', async () => {
     const server = await start()
     go('c')
     await waitFor(() => expect(firstShown('.calendar')).toBeTruthy())
@@ -213,7 +213,7 @@ describe('the calendar', () => {
     expect(firstShown('.list-row')).toBeTruthy()
   })
 
-  it('opens the grid a little above the hour before now, or eight, so that hour’s label is not cut off', async () => {
+  it('opens the grid a little above the hour before now', async () => {
     await start()
     go('c')
     await waitFor(() => expect(document.querySelector('.week-grid')).toBeTruthy())
@@ -231,7 +231,7 @@ describe('the calendar', () => {
     expect(firstShown('.list-row')).toBeTruthy()
   })
 
-  it('lists the agenda with ⌘4, as its button comes last, goes through events with J and K, and opens one with ↵', async () => {
+  it('lists the agenda with ⌘4', async () => {
     await start()
     go('c')
     await waitFor(() => expect(firstShown('.calendar')).toBeTruthy())
@@ -257,7 +257,7 @@ describe('the calendar', () => {
     await waitFor(() => expect(screen.queryByRole('complementary', { name: 'Event' })).toBeNull())
   })
 
-  it('goes with J past a stay’s check-in and check-out, which are the stay, to the next event', async () => {
+  it('goes past a stay’s check-in and check-out with J', async () => {
     const server = withCalendar()
     const stay = { hotel: 'Krone', checkIn: `${dayOf(0)}T15:00`, checkOut: `${dayOf(2)}T10:00` }
     server.occurrences = [occurrence('Stay at Krone', dayOf(0), dayOf(2), { stay }), occurrence('Dinner', at(1, 19), at(1, 21))]
@@ -275,7 +275,7 @@ describe('the calendar', () => {
     expect(selected()).toEqual(['Stay at Krone', 'Check-in · Krone', 'Check-out · Krone'])
   })
 
-  it('shows an event in full: where, the link to join, who comes and what it says', async () => {
+  it('shows an event in full', async () => {
     await start()
     go('c')
     press('4', { metaKey: true, shiftKey: true, code: 'Digit4' })
@@ -298,7 +298,7 @@ describe('the calendar', () => {
     expect(screen.getByRole('textbox', { name: 'Search people' })).toHaveValue('anna@example.com')
   })
 
-  it('lists an event’s organizer first among its guests, with their answer, as Google does', async () => {
+  it('lists an event’s organizer first among its guests', async () => {
     const server = withCalendar()
     server.eventDetails['Planning@' + at(0, 14)] = {
       organizer: { name: 'Ben', address: 'ben@example.com' },
@@ -315,7 +315,7 @@ describe('the calendar', () => {
     expect(within(detail).queryByLabelText('Organizer')).toBeNull()
   })
 
-  it('shows an organizer who isn’t among the guests on a line of their own', async () => {
+  it('shows an organizer who isn’t among the guests', async () => {
     const server = withCalendar()
     server.eventDetails['Planning@' + at(0, 14)] = { organizer: { name: 'Ben', address: 'ben@example.com' }, attendees: [{ name: 'Anna', address: 'anna@example.com', status: 'accepted' }] }
     await start(server)
@@ -340,7 +340,7 @@ describe('the calendar', () => {
     await waitFor(() => expect(server.requests('POST maps')[0]?.body).toEqual({ place: 'Room 4' }))
   })
 
-  it('comes back at the week it was left at, after Mail, without asking for it again', async () => {
+  it('comes back at the week it was left at without asking again', async () => {
     const server = await start()
     go('c')
     await waitFor(() => expect(server.requests('GET occurrences')).toHaveLength(1))
@@ -354,7 +354,7 @@ describe('the calendar', () => {
     expect(server.requests('GET occurrences')).toHaveLength(2)
   })
 
-  it('shows a week seen before with its events at once while they load again', async () => {
+  it('shows a week seen before at once', async () => {
     const server = await start()
     go('c')
     await waitFor(() => expect(document.querySelectorAll('.week .event').length).toBeGreaterThan(0))
@@ -380,7 +380,7 @@ describe('the calendar', () => {
     expect(fromOf(2)).toBe(fromOf(0))
   })
 
-  it('gives the second zone’s hour by the side, and in a day’s column where that day’s differs, as in the week the clocks change', async () => {
+  it('gives the second zone’s hour by the side', async () => {
     const server = withCalendar()
     server.settings.calendarZone = 'America/New_York'
     server.settings.weekStart = 0
@@ -400,7 +400,7 @@ describe('the calendar', () => {
     expect(rest.flatMap((c) => [...c.querySelectorAll('.zone-hour')])).toEqual([])
   })
 
-  it('marks an event by its kind, a birthday with a cake and a flight with a plane, in the week, the month and the agenda', async () => {
+  it('marks an event by its kind', async () => {
     const server = withCalendar()
     server.calendars.push({ id: 'birthdays:1', source: 'birthdays', name: 'Birthdays', color: null, writable: false, hidden: false, error: null, checked: null })
     server.occurrences.push(
@@ -421,7 +421,7 @@ describe('the calendar', () => {
     expect([...icons('Anna Weber'), ...icons('Lisbon')]).toEqual(['Birthday', 'Flight'])
   })
 
-  it('marks what you said to an all-day event in the week’s top row, as the hours do for a timed one', async () => {
+  it('marks what you said to an all-day event', async () => {
     const server = withCalendar()
     server.occurrences.push(occurrence('Coworking', dayOf(0), dayOf(1), { answer: 'tentative' }), occurrence('Retreat', dayOf(0), dayOf(1), { answer: 'declined' }))
     server.settings.calendarDeclinedHidden = false
@@ -432,7 +432,7 @@ describe('the calendar', () => {
     expect(classes('Retreat')).toContain('declined')
   })
 
-  it('draws an invitation not answered yet hollow, with a dot before its name, and time it leaves free paler', async () => {
+  it('draws an unanswered invitation hollow', async () => {
     const server = withCalendar()
     server.occurrences.push(occurrence('Kick-off', at(0, 11), at(0, 12), { answer: 'needs-action' }), occurrence('Day off', dayOf(0), dayOf(1), { busy: false }))
     await start(server)
@@ -444,7 +444,7 @@ describe('the calendar', () => {
     expect(event('Day off').className).toContain('free')
   })
 
-  it('leaves out events you declined, until ⌘K or Settings → Calendars shows them', async () => {
+  it('leaves out events you declined', async () => {
     const server = await start()
     go('c')
     press('4', { metaKey: true, shiftKey: true, code: 'Digit4' })
@@ -463,7 +463,7 @@ describe('the calendar', () => {
     await waitFor(() => expect(agendaRows()).not.toContain('Review'))
   })
 
-  it('shows the month with M, what is on each day, opens a day by its date, and moves an event to another day by dragging it', async () => {
+  it('shows the month with M', async () => {
     const server = withCalendar()
     server.calendars.push({ id: 'c2', source: 'a1', name: 'Home', color: '#ff2968', writable: true, hidden: false, error: null, checked: null })
     server.occurrences.push(occurrence('Dentist', at(0, 16), at(0, 17), { calendar: 'c2' }))
@@ -491,7 +491,7 @@ describe('the calendar', () => {
     await waitFor(() => expect(document.querySelector('.week.days-1')).toBeTruthy())
   })
 
-  it('asks which occurrences a repeating event dragged to another day of the month moves, and moves those', async () => {
+  it('asks which occurrences a dragged repeating event moves', async () => {
     const server = withCalendar()
     server.calendars.push({ id: 'c2', source: 'a1', name: 'Home', color: '#ff2968', writable: true, hidden: false, error: null, checked: null })
     server.occurrences.push(occurrence('Yoga', at(0, 7), at(0, 8), { calendar: 'c2', repeats: true }))
@@ -524,7 +524,7 @@ describe('the calendar', () => {
     await waitFor(() => expect(agendaRows()).toContain('Dinner'))
   })
 
-  it('keeps an event open when the event made in its place by its server takes over its ID', async () => {
+  it('keeps an event open when its server replaces its ID', async () => {
     const server = await start()
     go('c')
     press('4', { metaKey: true, shiftKey: true, code: 'Digit4' })
@@ -568,7 +568,7 @@ describe('events in search', () => {
   }
   const found = () => screen.queryByRole('region', { name: 'Events' })
 
-  it('shows the events a search finds over the mail it finds, and opens one in the calendar', async () => {
+  it('shows the events a search finds over the mail', async () => {
     const server = await start()
     search('planning')
     const events = await screen.findByRole('region', { name: 'Events' })
@@ -584,7 +584,7 @@ describe('events in search', () => {
     await waitFor(() => expect(detail).toHaveTextContent('Room 4'))
   })
 
-  it('shows them over mail found too, three at first, and none where the search finds none or the calendar is off', async () => {
+  it('shows them over mail found too', async () => {
     const server = withCalendar()
     server.mail.push(mail({ subject: 'Lunch planning', from: anna }))
     server.occurrences.push(
@@ -606,7 +606,7 @@ describe('events in search', () => {
     await waitFor(() => expect(found()).toBeNull())
   })
 
-  it('says where to turn the calendar on when its keys are pressed while it is off, and ? leaves it out', async () => {
+  it('says where to turn the calendar on', async () => {
     const server = withCalendar()
     server.settings = { calendar: false }
     await start(server)
@@ -632,7 +632,7 @@ describe('events in search', () => {
 })
 
 describe('managing calendars', () => {
-  it('goes back from subscribing to where it was asked for: the list from ⌘K, Settings from Settings', async () => {
+  it('goes back from subscribing to where it was asked for', async () => {
     await start()
     press('k', { metaKey: true })
     fireEvent.click(await screen.findByText('Subscribe to a calendar', { selector: '.palette *' }))
@@ -647,7 +647,7 @@ describe('managing calendars', () => {
     expect(await screen.findByRole('heading', { name: 'Calendar' })).toBeInTheDocument()
   })
 
-  it('shows a Google account’s calendars, signing in again first when Google has not allowed them', async () => {
+  it('shows a Google account’s calendars once signing in again allows them', async () => {
     const google = { ...account('g1', 'me@gmail.com', 'Me'), kind: 'google' as const }
     const server = withCalendar()
     server.accounts.push(google)
@@ -673,7 +673,7 @@ describe('managing calendars', () => {
 })
 
 describe('Microsoft calendars', () => {
-  it('sign in again asking for the calendars, which every Microsoft sign-in does not', async () => {
+  it('signs in again asking for the calendars', async () => {
     const work = { ...account('m1', 'me@northwind.test', 'Me'), kind: 'microsoft' as const }
     const server = withCalendar()
     server.accounts.push(work)
@@ -695,7 +695,7 @@ describe('Microsoft calendars', () => {
 })
 
 describe('the day beside the mail', () => {
-  it('shows today with D, in the person panel’s place, and hides it again', async () => {
+  it('shows today with D', async () => {
     await start()
     press('d')
     const panel = await screen.findByRole('complementary', { name: 'Day' })
@@ -705,7 +705,7 @@ describe('the day beside the mail', () => {
     await waitFor(() => expect(screen.queryByRole('complementary', { name: 'Day' })).toBeNull())
   })
 
-  it('keeps an event open when the event made in its place by its server takes over its ID', async () => {
+  it('keeps an event open when its server replaces its ID', async () => {
     const server = await start()
     press('d')
     const panel = await screen.findByRole('complementary', { name: 'Day' })
@@ -721,7 +721,7 @@ describe('the day beside the mail', () => {
     expect(within(panel).getByRole('heading', { name: 'Planning, made' })).toBeTruthy()
   })
 
-  it('closes when its edge is dragged hard to the right, unless dragged back before letting go', async () => {
+  it('closes when dragged hard to the right, not if dragged back', async () => {
     vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(288)
     await start()
     press('d')
@@ -752,7 +752,7 @@ describe('invitations', () => {
     await waitFor(() => expect(document.querySelector('.invite-clash')).toHaveTextContent(/Clashes with Planning/))
   })
 
-  it('count none of the account’s addresses as a guest, an alias it sends as no more than its own', async () => {
+  it('counts none of the account’s addresses as a guest', async () => {
     const server = withCalendar()
     server.sendAs.a1 = [{ name: 'Me', email: 'team@example.com', source: 'google' }]
     const [message] = server.mail
@@ -771,7 +771,7 @@ describe('invitations', () => {
     expect(document.querySelector('.invite')).not.toHaveTextContent(/guest/)
   })
 
-  it('mark a conversation of the invitation alone done once answered, and not when the answer could not be given', async () => {
+  it('marks a conversation done once answered, but not when the answer fails', async () => {
     const server = withCalendar()
     const [message] = server.mail
     server.bodies.set(message.messageId!, {
@@ -794,7 +794,7 @@ describe('invitations', () => {
     expect(server.requests('POST move')[0].body).toMatchObject({ to: 'archive' })
   })
 
-  it('show an answer given on one mail of a meeting on its other mails, once the server says the calendars changed', async () => {
+  it('shows an answer given on one mail on its other mails', async () => {
     const offsite = { method: 'REQUEST', uid: 'offsite', summary: 'Offsite', location: '', description: '', start: at(1, 9), end: at(1, 10), allDay: false, repeats: false, cancelled: false, organizer: anna, attendees: [], answer: null, files: [] }
     const invitation = mail({ subject: 'Invitation: Offsite', from: anna, threadId: 't1' })
     const update = mail({ subject: 'Updated invitation: Offsite', from: anna, threadId: 't1' })
@@ -815,7 +815,7 @@ describe('invitations', () => {
     expect(server.requests('POST rsvp')).toHaveLength(1)
   })
 
-  it('removes a meeting called off from the calendar at once, as Outlook does, and marks its mail done', async () => {
+  it('removes a meeting called off from the calendar at once', async () => {
     const server = withCalendar()
     server.calendars.push({ id: 'c2', source: 'a1', name: 'Work', color: '#0078d4', writable: true, hidden: false, error: null, checked: null })
     const called = occurrence('Abgesagt: Mentoring', at(0, 16, 30), at(0, 17, 30), { calendar: 'c2', status: 'cancelled', answer: 'accepted', busy: false })
@@ -849,7 +849,7 @@ describe('making and changing events', () => {
   }
   const pick = (summary: string) => fireEvent.click([...document.querySelectorAll('.agenda-row')].find((r) => r.textContent?.includes(summary))!)
 
-  it('makes an event from one line with B, anywhere, shown as it is read, in a calendar that can have events', async () => {
+  it('makes an event from one line with B', async () => {
     const server = await start(withHome())
     press('b')
     const input = await screen.findByRole('textbox', { name: 'New event' })
@@ -876,7 +876,7 @@ describe('making and changing events', () => {
     expect(read).not.toContain(today)
   })
 
-  it('opens the editor from the line with Tab, filled in, and makes the event with ⌘↵', async () => {
+  it('opens the editor from the line with Tab', async () => {
     const server = await start(withHome())
     press('b')
     const input = await screen.findByRole('textbox', { name: 'New event' })
@@ -891,7 +891,7 @@ describe('making and changing events', () => {
     await waitFor(() => expect(server.changed).toEqual([{ made: expect.objectContaining({ calendar: 'c2', summary: 'Review', location: 'Room 4', reminders: [10], guests: [] }) }]))
   })
 
-  it('makes events with C in the calendar; deletes one with # after asking, and not one in a subscription', async () => {
+  it('deletes an event after asking, not one in a subscription', async () => {
     const server = await start(withHome())
     await openAgenda()
     press('c')
@@ -908,7 +908,7 @@ describe('making and changing events', () => {
     expect(await screen.findByText(/“Planning” is in a calendar Dispatch cannot change/)).toBeTruthy()
   })
 
-  it('makes an event with the button at the header’s end, which C makes there, in place of Compose', async () => {
+  it('makes an event with the button at the header’s end', async () => {
     await start(withHome())
     await openAgenda()
     const button = document.querySelector('header button.compose') as HTMLElement
@@ -918,7 +918,7 @@ describe('making and changing events', () => {
     expect(screen.queryByText('New message')).toBeNull()
   })
 
-  it('asks whether to delete one occurrence of a repeating event or all of them', async () => {
+  it('asks whether to delete one occurrence or all', async () => {
     const server = withHome()
     server.occurrences.push(occurrence('Yoga', at(0, 7), at(0, 8), { calendar: 'c2', repeats: true }))
     await start(server)
@@ -930,7 +930,7 @@ describe('making and changing events', () => {
     await waitFor(() => expect(server.changed).toEqual([{ deleted: 'Yoga@' + at(0, 7), which: 'one' }]))
   })
 
-  it('answers an invitation in the calendar with Y, and from the event’s buttons', async () => {
+  it('answers an invitation in the calendar', async () => {
     const server = await start(withHome())
     await openAgenda()
     pick('Party')
@@ -944,7 +944,7 @@ describe('making and changing events', () => {
     expect(await screen.findByText(/You said no to “Party”/)).toBeTruthy()
   })
 
-  it('asks whether to answer one occurrence of a repeating invitation or all of them', async () => {
+  it('asks whether to answer one occurrence or all', async () => {
     const server = withHome()
     server.occurrences.push(occurrence('Retro', at(0, 7), at(0, 8), { calendar: 'c2', repeats: true, mine: false, answer: 'needs-action' }))
     await start(server)
@@ -958,7 +958,7 @@ describe('making and changing events', () => {
     await waitFor(() => expect(server.changed).toEqual([{ answered: 'Retro@' + at(0, 7), answer: 'accepted', which: 'one' }]))
   })
 
-  it('gives an event a meeting link as a Join line atop its notes, and shows it in its own field again', async () => {
+  it('gives an event a meeting link as a Join line', async () => {
     const server = await start(withHome())
     await openAgenda()
     pick('Dentist')
@@ -979,7 +979,7 @@ describe('making and changing events', () => {
     expect(await within(editor).findByRole('alert')).toHaveTextContent('not a web address')
   })
 
-  it('shows an event called off struck through, with Remove from calendar in place of Join, which removes it at once', async () => {
+  it('shows an event called off struck through and removes it without asking', async () => {
     const server = withHome()
     const called = occurrence('Mentoring', at(1, 16), at(1, 17), { calendar: 'c2', status: 'cancelled', answer: 'accepted', busy: false })
     server.occurrences.push(called)
@@ -996,7 +996,7 @@ describe('making and changing events', () => {
     expect(screen.queryByRole('alertdialog')).toBeNull()
   })
 
-  it('changes an invitation’s reminders alone, its organizer the rest, unless they let guests change it, but for who comes', async () => {
+  it('changes an invitation’s reminders alone', async () => {
     const server = withHome()
     server.eventDetails['Party@' + at(1, 20)] = { organizer: { name: 'Lena Vogel', address: 'lena@example.com' }, reminders: [10] }
     await start(server)
@@ -1020,7 +1020,7 @@ describe('making and changing events', () => {
     expect(within(editor).queryByRole('textbox', { name: 'Guests' })).toBeNull()
   })
 
-  it('declines an invitation for #, as Google and Outlook do, which only its organizer can delete', async () => {
+  it('declines an invitation for #, never deleting it', async () => {
     const server = withHome()
     server.eventDetails['Party@' + at(1, 20)] = { organizer: { name: 'Lena Vogel', address: 'lena@example.com' } }
     await start(server)
@@ -1034,7 +1034,7 @@ describe('making and changing events', () => {
     expect(server.requests('DELETE event')).toEqual([])
   })
 
-  it('duplicates an event with ⌘D, in the editor, filled in, into its own calendar', async () => {
+  it('duplicates an event with ⌘D', async () => {
     const server = await start(withHome())
     await openAgenda()
     pick('Dentist')
@@ -1046,7 +1046,7 @@ describe('making and changing events', () => {
     await waitFor(() => expect(server.changed).toEqual([{ made: expect.objectContaining({ calendar: 'c2', summary: 'Dentist', start: at(0, 16), end: at(0, 17) }) }]))
   })
 
-  it('shows the start and the end each on its own zone’s clock where they differ, as a flight’s, and keeps both', async () => {
+  it('shows start and end each on its own zone’s clock', async () => {
     const server = withHome()
     server.eventDetails['Dentist@' + at(0, 16)] = { timeZone: 'Asia/Qatar', endTimeZone: 'Asia/Hong_Kong' }
     const clock = (iso: string, timeZone: string) => new Intl.DateTimeFormat('en-GB', { timeZone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(iso))
@@ -1072,7 +1072,7 @@ describe('making and changing events', () => {
     expect(server.changed[0]).not.toHaveProperty('made.endTimeZone')
   })
 
-  it('offers what to do with an event on a right-click: for an invitation, to answer it but not edit or delete it', async () => {
+  it('offers an invitation to answer, not edit or delete, on a right-click', async () => {
     const server = await start(withHome())
     await openAgenda()
     const party = [...document.querySelectorAll('.agenda-row')].find((r) => r.textContent?.includes('Party'))!
@@ -1087,7 +1087,7 @@ describe('making and changing events', () => {
     expect(within(own).getAllByRole('menuitem').map((b) => b.textContent)).toEqual(['Open', 'Edit…', 'Move to calendar…', 'Duplicate…', 'Delete…'])
   })
 
-  it('moves an event of one’s own to another calendar from its right-click menu, or by its calendar in the editor', async () => {
+  it('moves an event to another calendar', async () => {
     const server = withHome()
     server.calendars.push({ id: 'c3', source: 'a1', name: 'Work', color: null, writable: true, hidden: false, error: null, checked: null })
     await start(server)
@@ -1110,7 +1110,7 @@ describe('making and changing events', () => {
     await waitFor(() => expect(server.changed[1]).toEqual({ changed: { id, which: 'all', calendar: 'c2' } }))
   })
 
-  it('makes an event longer by dragging its bottom edge, saying when it now ends', async () => {
+  it('makes an event longer by dragging its bottom edge', async () => {
     const server = await start(withHome())
     go('c')
     await waitFor(() => expect(document.querySelector('.calendar')).toBeTruthy())
@@ -1164,7 +1164,7 @@ describe('making and changing events', () => {
     await waitFor(() => expect(server.changed).toEqual([{ changed: { id: 'Dentist@' + at(0, 16), which: 'all', summary: 'Dentist, Dr. Weber' } }]))
   })
 
-  it('edits an event Gmail made as one’s own in its place, saying what its booking mail does', async () => {
+  it('edits an event Gmail made as one’s own', async () => {
     const server = withHome()
     const id = 'Dentist@' + at(0, 16)
     server.eventDetails[id] = { fromGmail: true }
@@ -1196,7 +1196,7 @@ describe('making and changing events', () => {
     )
   })
 
-  it('makes a repeating event from one line, and in the editor with how often and until when', async () => {
+  it('makes a repeating event', async () => {
     const server = await start(withHome())
     press('b')
     const input = await screen.findByRole('textbox', { name: 'New event' })
@@ -1237,7 +1237,7 @@ describe('making and changing events', () => {
     expect(width()).toBe('340px')
   })
 
-  it('changes a repeating event from one occurrence on, or deletes those, after asking', async () => {
+  it('changes a repeating event from one occurrence on', async () => {
     const server = withHome()
     server.occurrences.push(occurrence('Yoga', at(0, 7), at(0, 8), { calendar: 'c2', repeats: true }))
     server.eventDetails['Yoga@' + at(0, 7)] = { repeat: 'FREQ=DAILY;COUNT=10' }
@@ -1264,7 +1264,7 @@ describe('making and changing events', () => {
     await waitFor(() => expect(server.changed.at(-1)).toEqual({ deleted: 'Yoga@' + at(0, 7), which: 'following' }))
   })
 
-  it('gives an event several reminders, ten minutes before until it is given its own', async () => {
+  it('gives an event several reminders', async () => {
     const server = await start(withHome())
     await openAgenda()
     pick('Dentist')
@@ -1280,7 +1280,7 @@ describe('making and changing events', () => {
     await waitFor(() => expect(server.changed).toEqual([{ changed: { id: 'Dentist@' + at(0, 16), which: 'all', reminders: [1440] } }]))
   })
 
-  it('reminds of an all-day event on the clock, and says when Google keeps a reminder only in Dispatch', async () => {
+  it('reminds of an all-day event on the clock', async () => {
     const server = withHome()
     server.accounts[0].kind = 'google'
     for (const calendar of server.calendars) calendar.reminders = 5
@@ -1306,7 +1306,7 @@ describe('making and changing events', () => {
     await waitFor(() => expect(server.changed).toEqual([{ made: expect.objectContaining({ summary: 'Offsite', allDay: true, reminders: [900] }) }]))
   })
 
-  it('opens the editor filled in, and the calendar at a day, from dispatch: links', async () => {
+  it('opens the editor and the calendar from dispatch: links', async () => {
     const server = await start(withHome())
     emit({ type: 'link', url: `dispatch://event?title=Offsite&start=${dayOf(3)}&end=${dayOf(4)}&location=Lisbon` })
     const editor = await screen.findByRole('dialog', { name: 'New event' })

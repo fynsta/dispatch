@@ -27,7 +27,7 @@ function show(answer: FreeBusy | (() => never), onMove = vi.fn()) {
 const week = { from: at(0).toISOString(), to: new Date(at(0).getTime() + 7 * 86_400_000).toISOString() }
 
 describe('GuestTimes', () => {
-  it('asks for the event’s guests, and says who is busy then and whose calendar can’t be seen', async () => {
+  it('asks for the event’s guests, and says who is busy then', async () => {
     const { server } = show({ ...week, you: [], guests: { [anna.address]: [span(at(10, 30), at(12))], [ben.address]: null }, free: [span(at(14), at(15))] })
     expect(await screen.findByRole('status')).toHaveTextContent('Busy then: Anna')
     expect(screen.getByText('Calendar not shared')).toBeInTheDocument()
@@ -41,7 +41,7 @@ describe('GuestTimes', () => {
     expect(onMove).toHaveBeenCalledWith(at(14))
   })
 
-  it('shows a guest just added as loading, not unshared, while it asks for their calendar', async () => {
+  it('shows a guest just added as loading, not unshared', async () => {
     const server = new FakeServer({ accounts: [me] }).install()
     server.on('POST free-busy', ({ body }) => ({ ...week, you: [], guests: Object.fromEntries(body.guests.map((g: string) => [g, []])), free: [] }))
     const props = { calendar: 'g1:mine', account: me, start: at(10), end: at(11), onMove: vi.fn() }

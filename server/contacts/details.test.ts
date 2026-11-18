@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { birthdayFrom, birthdayOf, cleanDetails, detailsRefusal, nextBirthday, placeLines, turns } from './details.ts'
 
 describe('birthdays', () => {
-  it('reads them as vCard, Google and Outlook write them, a day no year has as none', () => {
+  it('reads them as vCard, Google and Outlook write them', () => {
     expect(birthdayOf('1990-05-17')).toBe('1990-05-17')
     expect(birthdayOf('19900517')).toBe('1990-05-17')
     expect(birthdayOf('--0517')).toBe('--05-17')
@@ -22,7 +22,7 @@ describe('birthdays', () => {
     expect(turns('--05-17', 2026)).toBeNull()
   })
 
-  it('finds the next birthday, today’s too, the 29th of February on the 28th in other years', () => {
+  it('finds the next birthday', () => {
     const may = new Date(2026, 4, 17, 15, 30)
     expect(nextBirthday('1990-05-17', may)).toEqual({ date: new Date(2026, 4, 17), days: 0, turns: 36 })
     expect(nextBirthday('--05-16', may)).toEqual({ date: new Date(2027, 4, 16), days: 364, turns: null })
@@ -31,7 +31,7 @@ describe('birthdays', () => {
 })
 
 describe('details as typed', () => {
-  it('drops what is blank, and gives a kind no provider has as other', () => {
+  it('drops what is blank', () => {
     expect(cleanDetails({ phones: [{ kind: 'pager', value: ' 123 ' }, { kind: 'home', value: '' }], places: [{ kind: 'home', street: ' ' }], websites: ['a.example', 'a.example', ''], notes: ' \n' })).toEqual({
       phones: [{ kind: 'other', value: '123' }],
       places: [],
@@ -41,7 +41,7 @@ describe('details as typed', () => {
     })
   })
 
-  it('refuses a number without digits, a day that isn’t one and a website with spaces', () => {
+  it('refuses a number without digits', () => {
     expect(detailsRefusal({ phones: [{ kind: 'home', value: 'call reception' }] })).toEqual({ text: '{number} isn’t a phone number.', values: { number: 'call reception' } })
     expect(detailsRefusal({ phones: [{ kind: 'home', value: '+49 (30) 123-4 ext. 5' }] })).toBeNull()
     expect(detailsRefusal({ birthday: '--02-30' })).toEqual({ text: 'That birthday isn’t a day of the year.' })

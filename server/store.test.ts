@@ -39,7 +39,7 @@ describe('openStore', () => {
     if (process.platform !== 'win32') expect(statSync(join(dir, 'in')).mode & 0o777).toBe(0o700)
   })
 
-  it('brings an older file up a migration at a time, keeping what it holds', () => {
+  it('brings an older file up a migration at a time', () => {
     made(1, "CREATE TABLE things (name TEXT); INSERT INTO things VALUES ('kept')")
     const migrations = { 2: 'ALTER TABLE things ADD COLUMN size INTEGER', 3: (d) => d.exec('UPDATE things SET size = 3') }
     db = openStore(file, { version: 3, schema: 'CREATE TABLE things (name TEXT, size INTEGER)', migrations })
@@ -56,7 +56,7 @@ describe('openStore', () => {
     expect(db.prepare('PRAGMA user_version').get().user_version).toBe(1)
   })
 
-  it('never makes a store again that is not rebuildable, from a version it has no way from or a newer one', () => {
+  it('never makes a store again that is not rebuildable', () => {
     made(1, "CREATE TABLE things (name TEXT); INSERT INTO things VALUES ('kept')")
     expect(() => openStore(file, { version: 3, schema: 'CREATE TABLE things (name TEXT)', migrations: { 3: 'SELECT 1' } })).toThrow('no way from version 1 to 3')
     made(9, 'SELECT 1')
@@ -65,7 +65,7 @@ describe('openStore', () => {
     expect(rows('things')).toEqual([{ name: 'kept' }])
   })
 
-  it('makes a rebuildable one again, its full-text index too, but for the tables it keeps', () => {
+  it('makes a rebuildable one again, but for the tables it keeps', () => {
     made(
       2,
       `CREATE TABLE things (name TEXT); INSERT INTO things VALUES ('gone');
@@ -118,7 +118,7 @@ describe('lazyStore', () => {
     expect(rows('things')).toEqual([{ name: 'kept' }])
   })
 
-  it('makes a transaction begun inside another part of it, undone with it', () => {
+  it('makes a transaction begun inside another part of it', () => {
     const store = lazyStore(() => openStore(file, { version: 1, schema: 'CREATE TABLE things (name TEXT)' }))
     const inner = (name) => store.inTransaction((d) => d.prepare('INSERT INTO things VALUES (?)').run(name))
     expect(() =>

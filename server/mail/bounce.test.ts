@@ -75,7 +75,7 @@ END:VCALENDAR
     expect((await bounceOf(await parse(invitation))).original).toMatchObject({ uid: 'booked-1@google.com', subject: 'Invitation: Test and Fynn' })
   })
 
-  it('says to whom it couldn’t go, why, in the server’s words, and what it was', async () => {
+  it('says to whom it couldn’t go and why', async () => {
     const parsed = await parse(GMAIL)
     expect(await bounceOf(parsed)).toEqual({
       delayed: false,
@@ -84,7 +84,7 @@ END:VCALENDAR
     })
   })
 
-  it('shows its message without the report’s fields, the report as the bounce, and what bounced as a file named after it', async () => {
+  it('shows its message without the report’s fields', async () => {
     const parsed = await parse(GMAIL)
     expect(parsed.text ?? '').not.toContain('Reporting-MTA')
     expect(parsed.html).not.toContain('Reporting-MTA')
@@ -92,7 +92,7 @@ END:VCALENDAR
     expect(files.map((f) => [f.contentType, f.filename])).toEqual([['message/rfc822', 'Invitation Anna and Fynn.eml']])
   })
 
-  it('reads a report with only the headers of what bounced, as Postfix sends', async () => {
+  it('reads a report with only the headers of what bounced', async () => {
     const parsed = await parse(
       report({
         status: `Reporting-MTA: dns; mail.example.org
@@ -122,14 +122,14 @@ Message-ID: <lunch-1@example.org>
     expect(filesOf(parsed, null, bounce).map((f) => f.filename)).toEqual(['Lunch.txt'])
   })
 
-  it('says when it is only delayed, and nothing for a report of mail delivered', async () => {
+  it('says when it is only delayed', async () => {
     const delayed = await bounceOf(await parse(report({ status: 'Reporting-MTA: dns; x\n\nFinal-Recipient: rfc822; a@example.com\nAction: delayed\nStatus: 4.4.7\n' })))
     expect(delayed).toMatchObject({ delayed: true, recipients: [{ reason: 'late' }], original: null })
     expect(await bounceOf(await parse(report({ status: 'Reporting-MTA: dns; x\n\nFinal-Recipient: rfc822; a@example.com\nAction: delivered\nStatus: 2.0.0\n' })))).toBeNull()
     expect(await bounceOf(await parse('From: a@example.com\nSubject: Hi\n\nHello\n'))).toBeNull()
   })
 
-  it('reads why from the code, and a missing domain from the server’s words', () => {
+  it('reads why from the code', () => {
     expect(reasonOf('5.2.2')).toBe('full')
     expect(reasonOf('5.7.26')).toBe('unproven')
     expect(reasonOf('5.7.99')).toBe('refused')

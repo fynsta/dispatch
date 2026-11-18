@@ -88,7 +88,7 @@ afterAll(async () => {
 })
 
 describe('the outbox against Dovecot', () => {
-  it('keeps what is done offline in the copy, and does it on the server once it answers', async () => {
+  it('does offline work in the copy and on the server once it answers', async () => {
     const lunch = inbox().find((m) => m.subject === 'Lunch on Friday')
     const invoice = inbox().find((m) => m.subject === 'Invoice')
     await mailFolders.folderFor(account, 'archive')
@@ -141,7 +141,7 @@ describe('the outbox against Dovecot', () => {
     expect(reach.isDown(account.id)).toBe(false)
   })
 
-  it('makes, renames and deletes folders offline, and on the server once it answers, with mail moved into them', async () => {
+  it('makes, renames and deletes folders offline, and on the server once it answers', async () => {
     const folders = async () => (await client.list()).map((f) => f.path).filter((p) => p.startsWith('Clients') || p.startsWith('Customers'))
     const invoice = inbox().find((m) => m.subject === 'Invoice')
     proxy.cut()
@@ -173,7 +173,7 @@ describe('the outbox against Dovecot', () => {
     expect(await folders()).toEqual([])
   })
 
-  it('refuses a flag waiting for a folder that was made anew on the server since, rather than flag another message', async () => {
+  it('refuses a flag for a folder made anew on the server, not flag another message', async () => {
     await fresh()
     await client.mailboxCreate('Batch')
     await client.append('Batch', raw({ to: account.email, subject: 'First of the batch' }), [])
@@ -195,7 +195,7 @@ describe('the outbox against Dovecot', () => {
     await client.mailboxDelete('Batch')
   })
 
-  it('refuses a move into a folder whose renaming the server refused, rather than into another of that name', async () => {
+  it('refuses a move into a folder whose renaming the server refused, not into another of that name', async () => {
     const newsletter = inbox().find((m) => m.subject === 'Newsletter')
     await fresh()
     await client.mailboxCreate('Old')

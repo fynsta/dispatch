@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { languagesOf, wordsFor, writtenIn } from './languages.ts'
 
 describe('the mail’s languages', () => {
-  it('combines declarations, nested languages and the text’s evidence', () => {
+  it('combines declarations and the text’s evidence', () => {
     expect(
       languagesOf({
         html: '<html lang="fr-CH"><body><span lang="de">Anbei die Datei.</span></body></html>',
@@ -25,13 +25,13 @@ describe('the mail’s languages', () => {
     expect(languagesOf({ text })).toContain('fr')
   })
 
-  it('does not invent a language for codes, links, or an unsupported declaration', () => {
+  it('does not invent a language for codes or links', () => {
     expect(languagesOf({ html: '<p lang="xx">482913</p>' })).toEqual([])
     expect(languagesOf({ text: '482913' })).toEqual([])
     expect(languagesOf({ html: '<p data-lang="fr">482913</p>' })).toEqual([])
   })
 
-  it('tells the one language a message is written in, when there is enough of it', () => {
+  it('tells the language a message is written in', () => {
     expect(writtenIn('Bonjour Fynn, merci pour ton message. Est-ce qu’on peut se voir jeudi après-midi pour parler du projet ? Bonne journée, Claire')).toBe('fr')
     expect(writtenIn('Hi Fynn, thanks for the update. Can we move the meeting to Thursday afternoon? I have a conflict on Wednesday. Best, Anna')).toBe('en')
     expect(writtenIn('こんにちは、フィンさん。明日の会議の件ですが、午後三時からでよろしいでしょうか。')).toBe('ja')
@@ -44,7 +44,7 @@ describe('the mail’s languages', () => {
     expect(writtenIn('https://example.com/a-very-long-link-that-says-nothing-at-all-about-what-language-anyone-writes-in anna@example.com')).toBeUndefined()
   })
 
-  it('does not count the blank characters a newsletter pads its preheader with', () => {
+  it('does not count blank padding characters', () => {
     const padding = `${' ‌'.repeat(100)}${'ㅤ'.repeat(200)}`
     expect(writtenIn(`Let’s get into all the little details\n\n${padding}\n\n${padding}`)).toBeUndefined()
     expect(languagesOf({ text: `${padding}\n\n${padding}` })).toEqual([])
@@ -57,7 +57,7 @@ describe('the mail’s languages', () => {
     expect(writtenIn('Ihre Bestellung wurde versandt und kommt am Donnerstag an. Verfolgen Sie Ihr Paket in der App oder auf der Website.')).toBe('de')
   })
 
-  it('keeps vocabulary scoped to evidence, with standard labels shared', () => {
+  it('keeps vocabulary scoped to evidence', () => {
     expect(wordsFor('attachment', ['en']).test('en pièce jointe')).toBe(false)
     expect(wordsFor('attachment', ['fr']).test('en pièce jointe')).toBe(true)
     expect(wordsFor('checkIn', ['ja']).test('Check-in:')).toBe(true)

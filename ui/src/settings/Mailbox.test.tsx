@@ -59,7 +59,7 @@ describe('AutoReplySheet', () => {
     expect(onSaved).toHaveBeenCalledWith(expect.objectContaining({ enabled: true }), 1)
   })
 
-  it('sets one for several accounts, leaving out a host that takes none', async () => {
+  it('sets one for several accounts', async () => {
     answers['GET autoreply'] = replyState()
     answers['PUT autoreply'] = (body: Record<string, unknown>) => replyState(body)
     const onSaved = vi.fn()
@@ -80,7 +80,7 @@ describe('AutoReplySheet', () => {
     expect(await screen.findByText(/doesn’t let apps set an auto-reply/)).toBeInTheDocument()
   })
 
-  it('offers to sign in again for an account Google hasn’t allowed to change its settings', async () => {
+  it('offers to sign in again where Google has not allowed it', async () => {
     answers['GET autoreply'] = replyState()
     answers['PUT autoreply'] = Object.assign(new Error('Google hasn’t allowed Dispatch to change this account’s Gmail settings.'), { access: 'google' })
     answers['POST oauth'] = { state: 's1' }
@@ -141,7 +141,7 @@ describe('FiltersSheet', () => {
 describe('NewFilterSheet', () => {
   const caps = (where: Filters['where'], then: Filters['then']): Filters => ({ where, when: ['from', 'to', 'subject', 'words', 'attachment'], then, rules: [], foreign: [] })
 
-  it('offers what every account can do and the folders all of them have, and adds the filter to each', async () => {
+  it('adds the filter to each account', async () => {
     const outlook: Account = { id: 'm', kind: 'microsoft', name: 'Max', email: 'max@company.com' }
     fetch.mockImplementation(async (url: string, init: RequestInit) => {
       const key = `${init.method} ${url.replace(/^\/api\//, '').split('?')[0]}`

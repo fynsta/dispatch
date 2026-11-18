@@ -21,11 +21,11 @@ const google = (results) => [
 ]
 
 describe('provider URL wrappers', () => {
-  it('does not treat a Google name in an attacker’s domain as a trusted redirect wrapper', () => {
+  it('does not treat a Google name in another domain as a redirect wrapper', () => {
     const url = 'https://google.com.attacker.net/url?q=https%3A%2F%2Fexample.org%2F'
     expect(destinationOf(url)).toBe(url)
   })
-  it('unwraps actual Google and Microsoft URLs with a bounded number of steps', () => {
+  it('unwraps Google and Microsoft URLs', () => {
     expect(destinationOf('https://www.google.com/url?q=https%3A%2F%2Fexample.org%2F')).toBe('https://example.org/')
     expect(destinationOf('https://nam01.safelinks.protection.outlook.com/?url=https%3A%2F%2Fexample.org%2F')).toBe('https://example.org/')
     let nested = 'https://example.org/'
@@ -35,7 +35,7 @@ describe('provider URL wrappers', () => {
 })
 
 describe('authentication', () => {
-  it('reports a mark only with receiver-validated authority, aligned BIMI and DMARC', async () => {
+  it('reports a mark only with receiver-validated authority', async () => {
     const result = 'bimi=pass header.d=paypal.com header.selector=default policy.authority=pass'
     const parsed = await message(google(['dmarc=pass header.from=paypal.com', result]), { from: 'PayPal <mail@paypal.com>' })
     expect(validatedMark(parsed, gmail)).toEqual({ domain: 'paypal.com', evidence: 'receiver-bimi' })
@@ -54,22 +54,22 @@ describe('authentication', () => {
     expect(found).toEqual(['Your mail provider could not confirm that this came from paypal.com.'])
   })
 
-  it('says so when SPF fails for the From domain and no DKIM signature of it passes', async () => {
+  it('says so when SPF fails and no DKIM signature passes', async () => {
     const results = ['spf=fail (google.com: domain of anna@example.org does not designate 203.0.113.9) smtp.mailfrom=anna@example.org', 'dmarc=none header.from=example.org']
     expect(await hints(google(['dkim=fail header.i=@example.org', ...results]))).toEqual(['Your mail provider could not confirm that this came from example.org.'])
     expect(await hints(google(['dkim=pass header.i=@example.org header.s=s1', ...results]))).toEqual([])
   })
 
-  it('says so too where the sender put an = in the address SPF failed for', async () => {
+  it('says so when the sender put an = in the SPF address', async () => {
     const found = await hints(google(['dkim=none', 'spf=fail smtp.mailfrom=a=b@example.org', 'dmarc=none header.from=example.org']))
     expect(found).toEqual(['Your mail provider could not confirm that this came from example.org.'])
   })
 
-  it('says nothing when SPF fails only for another domain the message bounces to', async () => {
+  it('says nothing when SPF fails only for another domain', async () => {
     expect(await hints(google(['spf=fail smtp.mailfrom=bounces@esp.example.net', 'dkim=none', 'dmarc=none header.from=example.org']))).toEqual([])
   })
 
-  it('believes only the topmost header the provider added, not one the sender wrote below it', async () => {
+  it('believes only the topmost header the provider added', async () => {
     const forged = 'Authentication-Results: mx.google.com.evil.ru; dmarc=pass header.from=paypal.com'
     const found = await hints([...google(['dkim=none', 'spf=fail smtp.mailfrom=paypal.com', 'dmarc=fail header.from=paypal.com']), forged], { from: 'PayPal <service@paypal.com>' })
     expect(found).toEqual(['Your mail provider could not confirm that this came from paypal.com.'])
@@ -77,14 +77,14 @@ describe('authentication', () => {
     expect(await hints(['Received: from x by mx.google.com', 'Authentication-Results: spam.example.net; dmarc=fail header.from=example.org'])).toEqual([])
   })
 
-  it('reads Microsoft’s verdict, which has no authserv-id, and its composite authentication', async () => {
+  it('reads Microsoft’s verdict', async () => {
     const results = (compauth) =>
       `Authentication-Results: spf=fail (sender IP is 203.0.113.9) smtp.mailfrom=example.org; dkim=none (message not signed) header.d=none;dmarc=fail action=quarantine header.from=example.org;compauth=${compauth}`
     expect(await hints([results('fail reason=000')], {}, { account: microsoft })).toEqual(['Your mail provider could not confirm that this came from example.org.'])
     expect(await hints([results('pass reason=130')], {}, { account: microsoft })).toEqual([])
   })
 
-  it('reads the verdict of other hosts by their domain, or above every Received header', async () => {
+  it('reads the verdict of other hosts by their domain', async () => {
     const below = ['Received: from mx.uni-nord.ch by mailstore.uni-nord.ch', 'Authentication-Results: mx.uni-nord.ch; dmarc=fail header.from=example.org', 'Received: from x by mx.uni-nord.ch']
     expect(await hints(below, {}, { account: uni })).toEqual(['Your mail provider could not confirm that this came from example.org.'])
     const onDelivery = ['Authentication-Results: rspamd.local; dmarc=fail header.from=example.org', 'Received: from x by mx.local']
@@ -111,7 +111,7 @@ describe('authentication', () => {
 })
 
 describe('mail that is fine', () => {
-  it('says nothing about a mailing list’s mail, whose DKIM the list breaks and replaces', async () => {
+  it('says nothing about a mailing list’s mail', async () => {
     const found = await hints(
       [
         ...google([
@@ -128,7 +128,7 @@ describe('mail that is fine', () => {
     expect(found).toEqual([])
   })
 
-  it('says nothing about a newsletter that passes and answers elsewhere', async () => {
+  it('says nothing about a newsletter that passes', async () => {
     const found = await hints(
       [...google(['dkim=pass header.i=@news.shop.example', 'spf=pass smtp.mailfrom=bounce@em.shop.example', 'dmarc=pass (p=REJECT) header.from=news.shop.example']), 'List-Unsubscribe: <https://shop.example/u>'],
       { from: 'Shop News <news@news.shop.example>', extra: ['Reply-To: help@zendesk.example'] },
@@ -136,7 +136,7 @@ describe('mail that is fine', () => {
     expect(found).toEqual([])
   })
 
-  it('says nothing about mail Gmail forwards to Microsoft, which rewrites the bounce address and keeps DKIM', async () => {
+  it('says nothing about mail Gmail forwards to Microsoft', async () => {
     const found = await hints(
       [
         'Authentication-Results: spf=pass (sender IP is 209.85.220.41) smtp.mailfrom=gmail.com; dkim=pass (signature was verified) header.d=example.org;dmarc=pass action=none header.from=example.org;compauth=pass reason=100',
@@ -148,7 +148,7 @@ describe('mail that is fine', () => {
     expect(found).toEqual([])
   })
 
-  it('says nothing about mail Microsoft forwards to Gmail, signed by its sender and sealed by Microsoft', async () => {
+  it('says nothing about mail Microsoft forwards to Gmail', async () => {
     const found = await hints(
       google([
         'dkim=pass header.i=@example.org header.s=selector1',
@@ -160,12 +160,12 @@ describe('mail that is fine', () => {
     expect(found).toEqual([])
   })
 
-  it('says nothing about mail forwarded without a new bounce address, whose SPF fails but DKIM holds', async () => {
+  it('says nothing about mail forwarded without a new bounce address', async () => {
     const found = await hints(google(['dkim=pass header.i=@example.org', 'spf=fail smtp.mailfrom=anna@example.org', 'dmarc=pass header.from=example.org']))
     expect(found).toEqual([])
   })
 
-  it('says nothing about mail without authentication results, nor about the brands themselves', async () => {
+  it('says nothing about mail without authentication results', async () => {
     expect(await hints([])).toEqual([])
     expect(await hints([], { from: 'Apple <no_reply@email.apple.com>' })).toEqual([])
     expect(await hints([], { from: 'Microsoft account team <account-security-noreply@accountprotection.microsoft.com>' })).toEqual([])
@@ -174,13 +174,13 @@ describe('mail that is fine', () => {
 })
 
 describe('the sender’s name', () => {
-  it('requires an exact known domain rather than the same label under any suffix', async () => {
+  it('requires an exact known domain', async () => {
     expect(await hints([], { from: 'Microsoft <help@office.co.uk>' })).toEqual(["This says it's from Microsoft, but it was sent from office.co.uk."])
     expect(await hints([], { from: 'PayPal <help@paypal.test>' })).toEqual(["This says it's from PayPal, but it was sent from paypal.test."])
     expect(await hints([], { from: 'Deutsche Bahn <help@db.com>' })).toEqual(["This says it's from Deutsche Bahn, but it was sent from db.com."])
     expect(await hints([], { from: 'Sparkasse <help@sparkasse-banana.de>' })).toEqual(["This says it's from Sparkasse, but it was sent from sparkasse-banana.de."])
   })
-  it('says once that a sender poses as a brand, though its domain does as well', async () => {
+  it('says once that a sender poses as a brand', async () => {
     expect(await hints([], { from: 'Sparkasse <info@sparkasse-mail.example>' })).toEqual(["This says it's from Sparkasse, but it was sent from sparkasse-mail.example."])
     expect(await hints([], { from: 'PayPal <service@paypa1.com>' })).toEqual(["This says it's from PayPal, but it was sent from paypa1.com."])
   })
@@ -192,7 +192,7 @@ describe('the sender’s name', () => {
     ])
   })
 
-  it('says so when an address or a domain in it is not the sender’s', async () => {
+  it('says so when an address or domain in it is not the sender’s', async () => {
     expect(await hints([], { from: '"ceo@company.com" <boss.private@gmail.com>' })).toEqual(["This says it's from ceo@company.com, but it was sent from gmail.com."])
     expect(await hints([], { from: '"Amazon.de Kundenservice" <x@random.ru>' })).toEqual(["This says it's from amazon.de, but it was sent from random.ru."])
   })
@@ -206,7 +206,7 @@ describe('the sender’s name', () => {
     expect(await hints([], { from })).toEqual([])
   })
 
-  it('takes a name “in partnership with” another for a claim to be the first alone', () => {
+  it('takes “in partnership with” another name for a claim', () => {
     expect(claimedSender('Gotogate in partnership with Booking.com', 'flightsonbooking.gotogate.support')).toBe(null)
     expect(claimedSender('Gotogate in Partnerschaft mit Booking.com', 'flightsonbooking.gotogate.support')).toBe(null)
     expect(claimedSender('PayPal in partnership with Booking.com', 'random.ru')).toBe('PayPal')
@@ -216,7 +216,7 @@ describe('the sender’s name', () => {
     expect(await hints([], { from: '"ceo@company.com" <boss.private@gmail.com>' }, { known: new Set(['boss.private@gmail.com']) })).toEqual([])
   })
 
-  it('sees a brand written in letters that only look like its own, and quotes the name as written', async () => {
+  it('sees a brand written in lookalike letters', async () => {
     expect(await hints([], { from: '"PayPaI" <service@random.ru>' })).toEqual(["This says it's from “PayPaI” (made to look like PayPal), but it was sent from random.ru."])
     expect(claimedSender('Р\u0430yPal Security Team', 'random.ru')).toBe('“Р\u0430yPal Security Team” (made to look like PayPal)')
     expect(claimedSender('Amaz0n Kundenservice', 'random.ru')).toBe('“Amaz0n Kundenservice” (made to look like Amazon)')
@@ -248,7 +248,7 @@ describe('the sender’s name', () => {
   })
 
   // A tax refund in ELSTER's name from a university's account in Guatemala, as it reached someone's grandmother in October 2026.
-  it('knows the tax office, the banks and the post of Germany, Austria, Switzerland, Britain and the US', async () => {
+  it('knows the tax offices, banks and posts of several countries', async () => {
     expect(await hints([], { from: '"Elster®" <3701580670101@ingenieria.usac.edu.gt>' })).toEqual(["This says it's from Elster, but it was sent from usac.edu.gt."])
     expect.soft(claimedSender('Mein ELSTER', 'random.ru')).toBe('Mein ELSTER')
     expect.soft(claimedSender('Finanzamt', 'random.ru')).toBe('Finanzamt')
@@ -278,7 +278,7 @@ describe('the sender’s name', () => {
     expect(claimedSender(name, domain)).toBe(null)
   })
 
-  it('takes a local bank’s prefix for its own only with a place after it', () => {
+  it('takes a local bank’s prefix only with a place after it', () => {
     expect(claimedSender('Sparkasse', 'sparkasse-login.de')).toBe('Sparkasse')
     expect(claimedSender('Sparkasse', 'spk-sicherheit-online.com')).toBe('Sparkasse')
   })
@@ -308,14 +308,14 @@ describe('a very long sender name', () => {
 describe('lookalike domains', () => {
   const written = new Set(['anna@company.com', 'ben@hu-berlin.de'])
 
-  it('checks popular sites beyond the handwritten brands, without needing previous correspondence', async () => {
+  it('checks popular sites beyond the handwritten brands', async () => {
     expect(await hints([], { from: 'Updates <mail@glthub.com>' })).toEqual(["This was sent from glthub.com, which looks like github.com but isn't."])
     expect(await hints([], { from: 'Updates <mail@wikipedla.org>' })).toEqual(["This was sent from wikipedla.org, which looks like wikipedia.org but isn't."])
     expect(await hints([], { from: 'Updates <mail@githbu.com>' })).toEqual(["This was sent from githbu.com, which looks like github.com but isn't."])
     expect(await hints([], { from: 'Updates <mail@e1ster.de>' })).toEqual(["This was sent from e1ster.de, which looks like elster.de but isn't."])
   })
 
-  it('checks popular domains embedded in subdomains, including on shared hosting', async () => {
+  it('checks popular domains embedded in subdomains', async () => {
     expect(await hints([], { from: 'Updates <mail@github.com.account-check.net>' })).toEqual([
       'This was sent from github.com.account-check.net, which belongs to account-check.net, not to github.com.',
     ])
@@ -343,7 +343,7 @@ describe('lookalike domains', () => {
     },
   )
 
-  it('does not treat an archived RWS declaration as a current identity exemption', async () => {
+  it('does not treat an archived RWS declaration as an exemption', async () => {
     expect(await hints([], { from: '"mercadolibre.com" <mail@mercadopago.com>' })).toEqual(["This says it's from mercadolibre.com, but it was sent from mercadopago.com."])
     expect(await hints([], { from: '"mercadolibre.com" <mail@mercadopago.com.attacker.net>' })).toEqual([
       "This says it's from mercadolibre.com, but it was sent from attacker.net.",
@@ -359,14 +359,14 @@ describe('lookalike domains', () => {
     ])
   })
 
-  it('does not extend website evidence to a CDN declared only in an archived RWS set', async () => {
+  it('does not extend website evidence to an archived CDN', async () => {
     expect(await hints([], { from: 'Stripe <mail@stripecdn.com>' })).toEqual(["This says it's from Stripe, but it was sent from stripecdn.com."])
     expect(await hints([], { from: 'Stripe <mail@stripecdn.com.attacker.net>' })).toEqual([
       "This says it's from Stripe, but it was sent from attacker.net.",
     ])
   })
 
-  it('checks a popular lookalike in a forwarded message from someone known', async () => {
+  it('checks a popular lookalike in a forwarded message', async () => {
     const parsed = await simpleParser('From: Friend <friend@example.org>\r\nSubject: Fwd: Account\r\n\r\nFrom: Updates <mail@glthub.com>\r\nSubject: Account\r\n')
     expect(hintsOf(parsed, { known: new Set(['friend@example.org']) })).toEqual([
       "The message forwarded here was sent from glthub.com, which looks like github.com but isn't.",
@@ -379,7 +379,7 @@ describe('lookalike domains', () => {
     expect(await hints([], { from: 'Anna <anna@compnay.com>' }, { known: written })).toEqual(["This was sent from compnay.com, which looks like company.com but isn't."])
   })
 
-  it('says so for the domains phishing imitates most, also in letters of other alphabets', async () => {
+  it('says so for the domains phishing imitates most', async () => {
     expect(await hints([], { from: 'Service <service@paypa1.com>' })).toEqual(["This was sent from paypa1.com, which looks like paypal.com but isn't."])
     expect(await hints([], { from: 'Service <service@xn--pypal-4ve.com>' })).toEqual(["This was sent from pаypal.com (xn--pypal-4ve.com), which looks like paypal.com but isn't."])
   })
@@ -411,7 +411,7 @@ describe('lookalike domains', () => {
     },
   )
 
-  it('says nothing about the same name elsewhere, or a name a letter apart', async () => {
+  it('says nothing about the same name elsewhere', async () => {
     expect(await hints([], { from: 'Anna <anna@company.de>' }, { known: written })).toEqual([])
     expect(await hints([], { from: 'Tom <tom@tu-berlin.de>' }, { known: written })).toEqual([])
     expect(await hints([], { from: 'Max <max@mail.de>' })).toEqual([])
@@ -468,14 +468,14 @@ describe('password-protected attachments', () => {
     return simpleParser(raw)
   }
 
-  it('says a stranger’s protected file went unchecked, and that its password came with it', async () => {
+  it('says a stranger’s protected file went unchecked', async () => {
     expect(hintsOf(await withFile({ locked: true }), { account: gmail })).toEqual(['“invoice.zip” is password-protected, so your mail provider couldn\'t check it for viruses.'])
     expect(hintsOf(await withFile({ locked: true, body: 'Open it, the password is 1234.' }), { account: gmail })).toEqual([
       '“invoice.zip” is password-protected, so your mail provider couldn\'t check it for viruses, and the password is in the message.',
     ])
   })
 
-  it('says nothing of open files, or of protected ones from people you write to or from you', async () => {
+  it('says nothing of open files or protected ones from known people', async () => {
     expect(hintsOf(await withFile({ locked: false }), { account: gmail })).toEqual([])
     expect(hintsOf(await withFile({ locked: true }), { account: gmail, known: new Set(['anna@example.org']) })).toEqual([])
     expect(hintsOf(await withFile({ locked: true }), { account: gmail, own: ['Anna@example.org'] })).toEqual([])
@@ -508,7 +508,7 @@ describe('links that say one address and go to another', () => {
     expect(deceptiveLinks(forged, { own: ['me@gmail.com'], account: gmail })).toEqual([{ href: 'https://paypal-verify.ru/login', says: 'paypal.com', goes: 'paypal-verify.ru' }])
   })
 
-  it('checks mail delivered as the user’s own when the provider confirmed nothing', async () => {
+  it('checks mail delivered as the user’s own', async () => {
     const delivered = await simpleParser(
       ['Return-Path: <me@uni-nord.ch>', 'Received: from x by mx.uni-nord.ch', 'From: Me <me@uni-nord.ch>', 'To: me@uni-nord.ch', 'Subject: Hi', 'Content-Type: text/html; charset=utf-8', '', '<a href="https://paypal-verify.ru/login">www.paypal.com</a>'].join('\r\n'),
     )
@@ -522,7 +522,7 @@ describe('links that say one address and go to another', () => {
     expect(deceptiveLinks(sent, { own: ['me@gmail.com'], account: gmail })).toEqual([])
   })
 
-  it('looks through Microsoft’s Safe Links and Google’s redirect to where a link goes', async () => {
+  it('looks through Safe Links and Google’s redirect', async () => {
     const wrapped = `https://eur01.safelinks.protection.outlook.com/?url=${encodeURIComponent('https://www.sparkasse.de/')}&data=x`
     expect(deceptiveLinks(await mail(`<a href="${wrapped}">www.sparkasse.de</a>`))).toEqual([])
     const elsewhere = `https://eur01.safelinks.protection.outlook.com/?url=${encodeURIComponent('https://evil.example.net/')}&data=x`
@@ -543,7 +543,7 @@ describe('links that say one address and go to another', () => {
     expect(deceptiveLinks(await mail(html))).toEqual([])
   })
 
-  it('says nothing of a link to elsewhere whose text is the sender’s own site, as a newsletter’s mail service sends it', async () => {
+  it('says nothing of a link whose text is the sender’s own site', async () => {
     expect(deceptiveLinks(await mail('<a href="https://click.mailservice.example/abc">www.shop.com</a>', 'Shop <news@shop.com>'))).toEqual([])
   })
 })
@@ -591,7 +591,7 @@ describe('forwarded messages', () => {
     simpleParser(['From: Marlene Weller <marlene@web.de>', 'To: me@gmail.com', `Subject: ${subject}`, `Content-Type: text/${html ? 'html' : 'plain'}; charset=utf-8`, '', ...lines].join('\r\n'))
 
   // As the WEB.DE app forwarded it, in HTML.
-  it('says what the message someone forwarded claims, though they are someone the user writes to', async () => {
+  it('says what a forwarded message claims', async () => {
     const parsed = await forward(
       [
         '<p>Gesendet mit der WEB.DE Mail App</p><p>Am 24.10.26 um 10:25 schrieb Elster®</p><blockquote>',
@@ -603,7 +603,7 @@ describe('forwarded messages', () => {
     expect(hintsOf(parsed, family)).toEqual(["The message forwarded here says it's from Elster, but it was sent from usac.edu.gt."])
   })
 
-  it('reads the header blocks other mail apps write, quoted or with the address as a mailto link', async () => {
+  it('reads the header blocks other mail apps write', async () => {
     const gmailStyle = await forward(['FYI', '', '---------- Forwarded message ---------', 'From: PayPal Service <service@paypa1.com>', 'Date: Fri, 23 Oct 2026', 'Subject: Your account', 'To: <marlene@web.de>'], {
       subject: 'Seltsame Mail',
     })
@@ -638,7 +638,7 @@ describe('forwarded messages', () => {
     expect(hintsOf(parsed, family)).toEqual(["The message attached here says it's from Elster, but it was sent from usac.edu.gt."])
   })
 
-  it('says nothing of forwarded mail from its own brand, from people the user writes to, or of a From line in a message that forwards nothing', async () => {
+  it('says nothing of forwarded mail from its own brand', async () => {
     const real = await forward(['---------- Forwarded message ---------', 'From: PayPal <service@paypal.de>', 'Subject: Receipt'])
     expect(hintsOf(real, family)).toEqual([])
     const friend = await forward(['---------- Forwarded message ---------', 'From: "ceo@company.com" <boss.private@gmail.com>', 'Subject: Hi'])

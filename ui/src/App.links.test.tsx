@@ -13,7 +13,7 @@ afterEach(() => {
 })
 
 describe('from the Mac app', () => {
-  it('writes to a mail link in the composer, the body above the signature', async () => {
+  it('writes to a mail link in the composer', async () => {
     const server = inbox()
     server.settings = { signatures: { a1: 'Me' } }
     await start(server)
@@ -24,13 +24,13 @@ describe('from the Mac app', () => {
     expect(body()).toHaveValue('Hi Anna,\n\n-- \nMe')
   })
 
-  it('writes the body of a mail link as it is, plain text with nothing in it formatting', async () => {
+  it('writes the body of a mail link as plain text', async () => {
     await start()
     emit({ type: 'mailto', url: `mailto:anna@example.com?body=${encodeURIComponent('Take *two*\n1. Lunch\n# Not a heading')}` })
     await waitFor(() => expect(body().value).toBe('Take \\*two\\*\n1\\. Lunch\n\\# Not a heading'))
   })
 
-  it('writes to a mail link that came before the accounts had loaded', async () => {
+  it('writes to a mail link that came before the accounts loaded', async () => {
     const server = inbox()
     server.install()
     render(<App />)
@@ -47,7 +47,7 @@ describe('from the Mac app', () => {
     expect(field('Subject')).toHaveValue('Plans')
   })
 
-  it('writes to a mail link in a window of its own while a message is being written, where drafts can have one', async () => {
+  it('writes to a mail link in a window of its own', async () => {
     const server = inbox()
     server.desktop = { quickLook: false, mailApp: null, windows: true }
     await start(server)
@@ -59,7 +59,7 @@ describe('from the Mac app', () => {
     expect(field('Subject')).toHaveValue('Plans')
   })
 
-  it('writes from the send-as address a dispatch: link names, with its signature', async () => {
+  it('writes from the send-as address a dispatch: link names', async () => {
     const server = twoAccounts()
     server.sendAs = { a2: [{ name: 'Team', email: 'team@work.org', source: 'google' }] }
     server.settings = { signatures: { a1: 'Me', 'a2 team@work.org': 'The team' } }
@@ -83,7 +83,7 @@ describe('from the Mac app', () => {
     expect(server.requests('GET messages').at(-1)!.params.get('account')).toBe('a2')
   })
 
-  it('opens the folder a dispatch: link names, and every inbox again', async () => {
+  it('opens the folder a dispatch: link names', async () => {
     const server = await start(twoAccounts())
     emit({ type: 'link', url: 'dispatch://open?account=me@work.org&folder=sent' })
     await waitFor(() => expect(title()).toBe('Sent'))
@@ -93,7 +93,7 @@ describe('from the Mac app', () => {
     expect(server.requests('GET messages').at(-1)!.params.get('account')).toBeNull()
   })
 
-  it('opens a dispatch: link that came before the folders had loaded', async () => {
+  it('opens a dispatch: link that came before the folders loaded', async () => {
     const server = twoAccounts()
     server.install()
     render(<App />)
@@ -101,7 +101,7 @@ describe('from the Mac app', () => {
     await waitFor(() => expect(title()).toBe('Projects'))
   })
 
-  it('says what it cannot open from a dispatch: link, and keeps the message being written', async () => {
+  it('says what it cannot open from a dispatch: link', async () => {
     await start()
     emit({ type: 'link', url: 'dispatch://compose?from=someone@else.org' })
     await toasted('There is no account or address someone@else.org to write from.')
@@ -114,7 +114,7 @@ describe('from the Mac app', () => {
     expect(field('Subject')).toHaveValue('Plans')
   })
 
-  it('sends a reply typed into a notification as it was typed, plain text with nothing in it formatting', async () => {
+  it('sends a reply typed into a notification as plain text', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     const server = await start()
     const numbers = server.mail.find((m) => m.messageId === '<numbers@test>')!
@@ -125,7 +125,7 @@ describe('from the Mac app', () => {
     expect(server.requests('POST flag')[0].body).toMatchObject({ items: [{ uid: numbers.uid }], flag: 'seen', value: true })
   })
 
-  it('sends a reply typed into a notification after the usual delay, which Z takes back', async () => {
+  it('sends a reply typed into a notification after the usual delay', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     const server = await start()
     const numbers = server.mail.find((m) => m.messageId === '<numbers@test>')!
@@ -149,7 +149,7 @@ describe('from the Mac app', () => {
     expect(server.requests('POST send')).toHaveLength(1)
   })
 
-  it('sends a reply typed into a notification from the send-as address the message went to, with its signature', async () => {
+  it('sends a notification reply from the send-as address', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     const server = inbox()
     server.sendAs = { a1: [{ name: 'Sales', email: 'sales@example.com', source: 'google' }] }
@@ -217,7 +217,7 @@ describe('from the Mac app', () => {
     expect(server.requests('POST settings').at(-1)!.body).toEqual({ spotlight: true })
   })
 
-  it('puts unread mail in the menu bar from General, where the app can', async () => {
+  it('puts unread mail in the menu bar from General', async () => {
     const server = inbox()
     server.desktop = { quickLook: true, mailApp: 'default', login: false, menuBar: true }
     await start(server)
@@ -246,7 +246,7 @@ describe('from the Mac app', () => {
     expect(screen.queryByRole('switch', { name: 'Show mail in Spotlight' })).toBeNull()
   })
 
-  it('offers the conversation read to Handoff, by its newest message, and nothing once back in the list', async () => {
+  it('offers the conversation read to Handoff, and nothing once back in the list', async () => {
     const server = inbox()
     server.desktop = { quickLook: false, mailApp: null, handoff: true }
     vi.spyOn(document, 'hasFocus').mockReturnValue(true)
@@ -260,7 +260,7 @@ describe('from the Mac app', () => {
     await waitFor(() => expect(server.requests('POST reading').at(-1)!.body).toEqual({}))
   })
 
-  it('updates itself where the app can: a switch, a check, and the restart once it is downloaded', async () => {
+  it('updates itself where the app can', async () => {
     const server = inbox()
     server.desktop = { quickLook: false, mailApp: null, updates: { status: 'idle', version: '0.2.0' } }
     await start(server)
@@ -299,7 +299,7 @@ describe('from the Mac app', () => {
     expect(palette().queryByText('Make Dispatch the default mail app')).toBeNull()
   })
 
-  it('opens Export mail, a page of Settings → Advanced, from ⌘K in the app only', async () => {
+  it('opens Export mail from ⌘K in the app only', async () => {
     const server = inbox()
     server.desktop = { quickLook: true, mailApp: 'default', saveAll: true }
     await start(server)
@@ -353,7 +353,7 @@ describe('from the Mac app', () => {
     expect(server.requests('POST quicklook')[0].body).toEqual({ account: 'a1', folder: 'INBOX', uid: numbers.uid, index: 1 })
   })
 
-  it('offers no Quick Look off the Mac for what the window can’t show', async () => {
+  it('offers no Quick Look off the Mac', async () => {
     const server = inbox()
     server.desktop = { quickLook: false, mailApp: null }
     server.bodies.set('<numbers@test>', { attachments: [{ index: 1, filename: 'q3.xlsx', contentType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', size: 700 }] })
@@ -364,7 +364,7 @@ describe('from the Mac app', () => {
     expect(screen.queryByRole('link', { name: 'Download q3.xlsx' })).toBeNull()
   })
 
-  it('saves all of a message’s attachments in one folder, from its button, the palette or ⇧⌘S', async () => {
+  it('saves all of a message’s attachments in one folder', async () => {
     const server = inbox()
     server.desktop = { quickLook: false, mailApp: null, saveAll: true }
     const numbers = server.mail.find((m) => m.messageId === '<numbers@test>')!
@@ -388,7 +388,7 @@ describe('from the Mac app', () => {
     await waitFor(() => expect(server.requests('POST attachments/save')).toHaveLength(3))
   })
 
-  it('says nothing when the folder is not picked, and offers no Save all for one attachment', async () => {
+  it('says nothing when no folder is picked, and has no Save all for one attachment', async () => {
     const server = inbox()
     server.desktop = { quickLook: false, mailApp: null, saveAll: true }
     server.bodies.set('<numbers@test>', { attachments: [{ index: 0, filename: 'q3.pdf', contentType: 'application/pdf', size: 900 }] })
@@ -411,7 +411,7 @@ describe('new windows, in the app', () => {
     return server
   }
 
-  it('opens the conversation picked or read in a new window with ⇧⌘O, and another window with ⌘N', async () => {
+  it('opens the conversation in a new window with ⇧⌘O', async () => {
     const server = await start(windowed())
     await waitFor(() => expect(server.requests('GET desktop')[0]?.result).toBeDefined())
     press('O', { shiftKey: true, metaKey: true })
@@ -426,7 +426,7 @@ describe('new windows, in the app', () => {
     expect(server.mainWindows.at(-1)).toBeUndefined()
   })
 
-  it('opens the calendar, Tasks and People in new windows, from the palette and the sidebar', async () => {
+  it('opens the calendar, Tasks and People in new windows', async () => {
     const server = await start(windowed())
     await waitFor(() => expect(server.requests('GET desktop')[0]?.result).toBeDefined())
     command('Calendar in a new window')
@@ -450,7 +450,7 @@ describe('new windows, in the app', () => {
     await waitFor(() => expect(server.mainWindows).toEqual(['dispatch://tasks?view=starred']))
   })
 
-  it('opens the conversation a dispatch: link names by its Message-ID, as a window opened for it is told', async () => {
+  it('opens the conversation a dispatch: link names by its Message-ID', async () => {
     await start(windowed())
     emit({ type: 'link', url: 'dispatch://message?id=numbers@test&account=me@example.com' })
     await waitFor(() => expect(reading()?.textContent).toContain('Quarterly numbers'))
@@ -475,7 +475,7 @@ describe('a message’s link', () => {
   const link = (id: string) => emit({ type: 'link', url: `dispatch://message?id=${id}&account=me@example.com` })
   const searched = (server: FakeServer) => server.requests('GET messages').filter((r) => r.params.get('q'))
 
-  it('opens it in its inbox, as the inbox lists it, not as a search', async () => {
+  it('opens it in its inbox, not as a search', async () => {
     const server = await start()
     link('numbers@test')
     await waitFor(() => expect(reading()?.textContent).toContain('Quarterly numbers'))
@@ -484,7 +484,7 @@ describe('a message’s link', () => {
     expect(searched(server)).toEqual([])
   })
 
-  it('opens one filed away on its own, leaving the list as it was, and goes back to it', async () => {
+  it('opens one filed away on its own, leaving the list as it was', async () => {
     const server = inbox()
     server.mail.push(mail({ folder: 'Archive', subject: 'The old contract', messageId: '<contract@test>', from: ben, seen: true, date: day(2) }))
     await start(server)

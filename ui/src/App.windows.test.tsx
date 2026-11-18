@@ -30,7 +30,7 @@ async function start(server = inbox()) {
 afterEach(() => vi.restoreAllMocks())
 
 describe('a window opened at one thing', () => {
-  it('shows nothing but its conversation, without the sidebar, the list or the way back, and closes with Esc', async () => {
+  it('shows nothing but its conversation, and closes with Esc', async () => {
     await start()
     expect(document.querySelector('.sidebar')).toBeNull()
     expect(firstShown('.list-row')).toBeNull()
@@ -72,7 +72,7 @@ describe('a window opened at one thing', () => {
     await waitFor(() => expect(document.title).toBe('Mail – Inbox'))
   })
 
-  it('shows the feeds with their sidebar, to switch to Unread, and hides it in this window alone', async () => {
+  it('shows the feeds with their sidebar', async () => {
     const server = inbox()
     const blog = { name: 'A Blog', address: 'https://blog.example/feed.xml' }
     server.settings.feeds = true

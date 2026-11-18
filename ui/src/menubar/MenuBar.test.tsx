@@ -49,7 +49,7 @@ describe('the menu bar popover', () => {
     expect(current()).toContain('Ben')
   })
 
-  it('marks the conversation it is on done with E, as the window does, takes it from the list at once, and lists again', async () => {
+  it('marks the conversation it is on done with E', async () => {
     const server = open([row(2, 'Anna', 'Lunch?', { parents: ['<1@test>'], threadId: 't1' }), row(1, 'Ben', 'Numbers')])
     await screen.findByText('Lunch?')
     press('e')
@@ -62,7 +62,7 @@ describe('the menu bar popover', () => {
     await waitFor(() => expect(server.requests('GET menubar')).toHaveLength(2), { timeout: 4000 })
   })
 
-  it('opens the one it is on in the window with O or Enter, or a click', async () => {
+  it('opens the one it is on in the window', async () => {
     const server = open([row(2, 'Anna', 'Lunch?'), row(1, 'Ben', 'Numbers')])
     await screen.findByText('Lunch?')
     press('o')
@@ -72,7 +72,7 @@ describe('the menu bar popover', () => {
     await waitFor(() => expect(server.requests('POST menubar').map((r) => [r.body.action, r.body.mail.uid])).toEqual([['open', 2], ['open', 1], ['open', 2]]))
   })
 
-  it('writes a reply with R, sends it with Enter, and takes it back with Esc', async () => {
+  it('writes a reply with R and sends it with Enter', async () => {
     const server = open([row(2, 'Anna', 'Lunch?')])
     await screen.findByText('Lunch?')
     press('r')

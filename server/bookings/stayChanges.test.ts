@@ -28,7 +28,7 @@ describe('what became of a stay, as the mail after it says', () => {
     expect(of(booking, [{ ...cancel, sent: '2026-10-26' }]).change).toBeUndefined()
   })
 
-  it('gives the hotel’s new number, naming the mail that gave it, and the number it had before', () => {
+  it('gives the hotel’s new number and the number it had before', () => {
     const confirmed = said('confirmed', '2026-10-27', { booked: [stay({ hotelReference: '1688901' })] })
     const numbered = said('numbered', '2026-10-28', { booked: [stay({ hotelReference: 'J7CT45' })] })
     const reminder = said('reminder', '2026-10-29', { booked: [stay({ hotelReference: 'J7CT45' })] })
@@ -44,7 +44,7 @@ describe('what became of a stay, as the mail after it says', () => {
     expect(of(booking, [said('other', '2026-10-28', { cancelled: [stay({ reference: '4920175536' })] })]).change).toBeUndefined()
   })
 
-  it('without the booking’s number, takes mail from the same sender’s domain cancelling the hotel on its day in', () => {
+  it('without the booking’s number, takes mail from the same sender’s domain', () => {
     const unnumbered = said('booking', '2026-10-27', { booked: [stay({ reference: undefined })] })
     const cancel = (over, address) => said('cancelled', '2026-10-28', { cancelled: [stay({ reference: undefined, ...over })], address })
     expect(of(unnumbered, [cancel({}, 'customer.service@mail.booking.test')]).change?.cancelled).toBe(true)
@@ -65,7 +65,7 @@ describe('what became of a message’s stays, from the copy of mail', () => {
   const message = (uid, messageId, date, subject, body = null) => ({ uid, messageId, date, subject, body, seen: true, from: { name: 'Booking.com', address: 'noreply@booking.test' }, to: [] })
   const opened = { messageId: '<booked@booking.test>', sent: '2026-10-27T09:00:00.000Z', address: 'noreply@booking.test', subject: 'Thanks! Your booking is confirmed at 霧ヶ峰荘', text: '' }
 
-  it('finds the mail that cancels it by the booking’s number, never opened, and says so no more once it is gone', () => {
+  it('finds the mail that cancels it by the booking’s number', () => {
     cache.put('a1', 'INBOX', [
       message(1, '<booked@booking.test>', '2026-10-27T09:00:00.000Z', opened.subject),
       message(2, '<cancelled@booking.test>', '2026-10-28T08:14:22.000Z', 'Booking cancelled for 霧ヶ峰荘', cancellation),
@@ -76,7 +76,7 @@ describe('what became of a message’s stays, from the copy of mail', () => {
     expect(withStayChanges('a1', opened, [stay()])[0].change).toBeUndefined()
   })
 
-  it('finds the mail giving the hotel’s new number by the hotel’s name where the booking has no number, never opened', () => {
+  it('finds the mail giving the hotel’s new number by the hotel’s name', () => {
     const krone = { name: 'Hotel Linde', checkIn: '2026-11-20T15:00', checkOut: '2026-11-22T11:00', hotelReference: '1688901' }
     const confirmed = { ...opened, subject: 'Your booking at Hotel Linde has been confirmed' }
     const numbering = 'Updated hotel confirmation number: J7CT45\nCheck-in: 20 November 2026, after 15:00\nCheck-out: 22 November 2026, before 11:00'

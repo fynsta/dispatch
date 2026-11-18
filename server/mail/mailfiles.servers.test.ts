@@ -33,7 +33,7 @@ const mboxOf = async (folder, uids) => {
 const subjectsIn = async (folder) => (await finding.page(account, folder)).messages.map((m) => [m.subject, m.seen, m.starred]).sort()
 
 describe('export and import against Dovecot', () => {
-  it('exports a folder as mbox and imports it into another, read and flagged as it was, the same mail byte for byte', async () => {
+  it('exports a folder as mbox and imports it into another', async () => {
     const date = new Date('2026-03-04T10:00:00Z')
     await client.append('INBOX', raw({ to: account.email, subject: 'Quarterly numbers', id: '<q@test.local>', date, body: 'From the team:\r\n>From last year' }), ['\\Seen'])
     await client.append('INBOX', raw({ to: account.email, subject: 'Grüße aus Köln', id: '<k@test.local>', date }), ['\\Flagged'])
@@ -75,7 +75,7 @@ describe('export and import against Dovecot', () => {
     expect((await mboxOf('Imported', [])).length).toBe(0)
   })
 
-  it('imports an Outlook archive into a folder named after it, with the archive’s folders in it, and again adds nothing', async () => {
+  it('imports an Outlook archive into a folder named after it', async () => {
     const enron = join(createRequire(import.meta.url).resolve('pst-extractor').replace(/dist\/.*$/, ''), 'example/testdata/enron.pst')
     const importing = (into) => changes.importInto(account, into, messagesIn(createReadStream(enron)), { name: 'enron.pst' })
     // Folders can't go in the inbox, so the archive's goes at the top.

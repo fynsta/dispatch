@@ -23,7 +23,7 @@ const invitation = said('invitation', '2026-11-04T10:00:00.000Z', 0)
 const moved = said('moved', '2026-11-04T20:29:00.000Z', 1, { start: at.six, end: at.halfSix })
 
 describe('what became of the meeting an invitation sets, as the other mail about it says', () => {
-  it('says where a later invitation moved it, and what an earlier one had set', () => {
+  it('says where a later invitation moved it', () => {
     expect(inviteChangesFor(invitation, [moved])).toEqual({ change: { mail: moved.mail, start: at.six, end: at.halfSix, location: 'Room 4' } })
     expect(inviteChangesFor(moved, [invitation])).toEqual({ was: { mail: invitation.mail, start: at.five, end: at.half, location: 'Room 4' } })
   })
@@ -33,7 +33,7 @@ describe('what became of the meeting an invitation sets, as the other mail about
     expect(inviteChangesFor(late, [moved]).change?.mail).toBe(moved.mail)
   })
 
-  it('says nothing where the later mail keeps the time and place, as when only the description changed', () => {
+  it('says nothing where the later mail keeps the time and place', () => {
     expect(inviteChangesFor(invitation, [said('described', '2026-11-04T12:00:00.000Z', 1)])).toEqual({})
   })
 
@@ -59,7 +59,7 @@ describe('what became of an invitation’s meeting, from the copy of mail', () =
   const message = (uid: number, messageId: string, date: string, subject: string) => ({ uid, messageId, date, subject, body: null, seen: true, from: { name: 'Markus Walter', address: 'markus@example.com' }, to: [] })
   const read = (sequence: number, start: string, end: string) => ({ method: 'REQUEST', uid: 'call@google.com', start, end, location: '', cancelled: false, sequence })
 
-  it('knows the other mail once it has been read, and no more once it is gone', () => {
+  it('knows the other mail once it has been read', () => {
     cache.put('a1', 'INBOX', [
       message(1, '<invitation@google.com>', '2026-11-04T10:00:00.000Z', 'Invitation: Call'),
       message(2, '<updated@google.com>', '2026-11-04T20:29:00.000Z', 'Updated invitation: Call'),

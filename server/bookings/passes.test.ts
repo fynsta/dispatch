@@ -15,7 +15,7 @@ const BCBP = 'M1MORGAN/ALEX         EMWB4TD ZRHLHRLX 0282 095Y012A0045 100'
 const SENT = '2026-04-03T06:00:00Z'
 
 describe('passesOf', () => {
-  it('reads the pass.json of the Wallet passes attached, by type or name, and nothing else', async () => {
+  it('reads the pass.json of the Wallet passes attached', async () => {
     const pass = { boardingPass: { transitType: 'PKTransitTypeAir' }, barcode: { message: BCBP } }
     const found = await passesOf([
       { filename: 'boardingpass.pkpass', contentType: 'application/octet-stream', content: await pkpass(pass) },
@@ -28,7 +28,7 @@ describe('passesOf', () => {
 })
 
 describe('fromBcbp', () => {
-  it('reads each leg of a barcode, its day in the year after the mail', () => {
+  it('reads each leg of a barcode', () => {
     expect(fromBcbp(BCBP, SENT)).toEqual([{ airline: 'LX', number: '0282', from: { code: 'ZRH' }, to: { code: 'LHR' }, departs: '2026-04-05', reference: 'MWB4TD', seat: '12A' }])
     // Sent in late December, day 3 is the next January's.
     expect(fromBcbp(BCBP.replace('095Y', '003Y'), '2026-12-30T10:00:00Z')[0].departs).toBe('2027-01-03')
@@ -43,7 +43,7 @@ describe('fromBcbp', () => {
 })
 
 describe('fromPass', () => {
-  it("takes Apple's semantic tags over the barcode, at the airports' clocks", () => {
+  it("takes Apple's semantic tags over the barcode", () => {
     const pass = {
       boardingPass: { transitType: 'PKTransitTypeAir' },
       barcodes: [{ message: BCBP }],
@@ -68,7 +68,7 @@ describe('fromPass', () => {
 })
 
 describe('flightsOf, with a pass', () => {
-  it("shows the pass's flight, with its time from the mail's text where the barcode gives its day alone", () => {
+  it("shows the pass's flight", () => {
     const pass = { boardingPass: { transitType: 'PKTransitTypeAir' }, barcode: { message: BCBP } }
     expect(flightsOf({ text: 'Your boarding pass is attached.', date: SENT, passes: [pass] })).toEqual([
       { airline: 'LX', number: '282', name: 'Swiss International Air Lines', from: { code: 'ZRH', city: 'Zurich' }, to: { code: 'LHR', city: 'London' }, departs: '2026-04-05', reference: 'MWB4TD', seat: '12A' },

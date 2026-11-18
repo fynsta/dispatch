@@ -17,7 +17,7 @@ beforeEach(() => {
 })
 
 describe('whole conversations fetched ahead of the reader', () => {
-  it('keeps what it found while fetching a conversation again, so the open reader stays drawn', async () => {
+  it('keeps what it found while fetching a conversation again', async () => {
     const conversations = conversationStore()
     const first = conversations.get(thread)
     answers[0]([message])

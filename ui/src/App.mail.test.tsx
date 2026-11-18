@@ -14,7 +14,7 @@ afterEach(() => {
 })
 
 describe('triage', () => {
-  it('marks done with E, selects the next conversation, and Z undoes it', async () => {
+  it('marks done with E and Z undoes it', async () => {
     const server = await start()
     press('e')
     expect(subjects()).toEqual(['Lunch on Friday?', 'Autumn sale'])
@@ -34,7 +34,7 @@ describe('triage', () => {
     await toasted('Moved back')
   })
 
-  it('right-click on a conversation selects it and shows what the keys do, with their keys', async () => {
+  it('shows what the keys do on a right-click', async () => {
     const server = await start()
     fireEvent.contextMenu(rows()[2])
     expect(selected()).toBe('Autumn sale')
@@ -47,7 +47,7 @@ describe('triage', () => {
     expect(server.requests('POST flag')[0].body).toEqual({ items: [expect.objectContaining({ messageId: '<sale@test>' })], flag: 'starred', value: true })
   })
 
-  it('opens that menu with ., for the conversation picked or read, as . does for a task or a person', async () => {
+  it('opens that menu with .', async () => {
     await start()
     press('j')
     press('.')
@@ -60,7 +60,7 @@ describe('triage', () => {
     expect(screen.getByRole('menuitem', { name: /^Mark unread/ })).toBeInTheDocument()
   })
 
-  it('right-click on one of the picked conversations acts on all of them, and on another, on it alone', async () => {
+  it('acts on all picked conversations on a right-click', async () => {
     const server = await start()
     press('x')
     press('j', { shiftKey: true })
@@ -78,7 +78,7 @@ describe('triage', () => {
     expect(server.requests('POST move')[1].body.items).toHaveLength(1)
   })
 
-  it('deletes the conversation under the pointer from its row, leaving the selected one, and Z undoes it', async () => {
+  it('deletes the conversation under the pointer from its row', async () => {
     const server = await start()
     const remove = within(rows()[2]).getByRole('button', { name: 'Delete' })
     expect(remove).toHaveAttribute('title', 'Delete  #')
@@ -91,7 +91,7 @@ describe('triage', () => {
     await waitFor(() => expect(subjects()).toEqual(['Quarterly numbers', 'Lunch on Friday?', 'Autumn sale']))
   })
 
-  it('runs the keys Settings → Shortcuts gave, and the hints say them', async () => {
+  it('runs the keys Settings → Shortcuts gave', async () => {
     const server = inbox()
     server.settings = { keys: { done: ['Y'] } }
     await start(server)
@@ -102,7 +102,7 @@ describe('triage', () => {
     expect(server.requests('POST move')[0].body.to).toBe('archive')
   })
 
-  it('keeps the list under the conversation read, the same as it was, for going back to', async () => {
+  it('keeps the list under the conversation read', async () => {
     await start()
     const row = rows()[1]
     press('j')
@@ -162,7 +162,7 @@ describe('triage', () => {
     await toasted('Moved to Inbox')
   })
 
-  it("stars the newest message with S, unstars every star, and Z sets them back", async () => {
+  it("stars the newest message with S", async () => {
     const server = inbox()
     server.mail = server.mail.map((m) => (m.messageId === '<lunch-1@test>' ? { ...m, starred: true } : m))
     await start(server)
@@ -229,7 +229,7 @@ describe('triage', () => {
 })
 
 describe('not losing mail by accident', () => {
-  it('asks before # deletes for good what is in Trash already, and offers no Undo', async () => {
+  it('asks before # deletes for good what is in Trash, with no Undo', async () => {
     const server = inbox()
     server.mail.push(mail({ folder: 'Trash', subject: 'Old offer', messageId: '<old@test>', from: shop, seen: true, date: day(3) }))
     await start(server)
@@ -245,7 +245,7 @@ describe('not losing mail by accident', () => {
     expect(server.requests('POST move')[0].body).toMatchObject({ to: 'trash', items: [{ folder: 'Trash' }] })
   })
 
-  it('asks before # deletes for good what is in Spam, as Gmail does, and offers no Undo', async () => {
+  it('asks before # deletes for good what is in Spam, with no Undo', async () => {
     const server = inbox()
     server.mail.push(mail({ folder: 'Junk', subject: 'You won', messageId: '<won@test>', from: shop, seen: true, date: day(3) }))
     await start(server)
@@ -271,7 +271,7 @@ describe('not losing mail by accident', () => {
     expect(subjects()).toEqual(['Lunch on Friday?', 'Autumn sale'])
   })
 
-  it('keeps the selection on its conversation as new mail comes in above it', async () => {
+  it('keeps the selection on its conversation as new mail comes in', async () => {
     const server = await start()
     expect(selected()).toBe('Quarterly numbers')
     server.mail.push(mail({ subject: 'Just in', messageId: '<new@test>', from: anna, date: day(15) }))
@@ -283,7 +283,7 @@ describe('not losing mail by accident', () => {
     expect(server.requests('POST move')[0].body.items.map((i: { messageId: string }) => i.messageId)).toEqual(['<numbers@test>'])
   })
 
-  it('lets a moment pass before a key acts on the conversation the selection moved to by itself', async () => {
+  it('lets a moment pass before a key acts on a moved selection', async () => {
     // The page's clock held still, so that a busy machine can't let the moment pass by itself.
     let now = Date.now()
     vi.spyOn(Date, 'now').mockImplementation(() => now)
@@ -342,7 +342,7 @@ describe('picking several', () => {
     return server
   }
 
-  it('picks every conversation of the folder with ⌘A, not only the pages loaded, and acts on all of them', async () => {
+  it('picks every conversation of the folder with ⌘A, not only the pages loaded', async () => {
     const server = await start(longInbox())
     const unread = server.in('INBOX').filter((m) => !m.seen).length
     press('a', { metaKey: true })
@@ -358,7 +358,7 @@ describe('picking several', () => {
     expect(server.requests('POST flag')[0].body.items).toHaveLength(unread)
   })
 
-  it('keeps everything picked with ⌘A as further pages load, and asks first only for that', async () => {
+  it('keeps everything picked with ⌘A as further pages load', async () => {
     const server = await start(longInbox())
     press('a', { metaKey: true })
     await waitFor(() => expect(picked()).toBe(48))
@@ -374,7 +374,7 @@ describe('picking several', () => {
     expect(server.requests('POST move')[0].body.items).toHaveLength(total)
   })
 
-  it('asks what it would do to everything picked with ⌘A in the question, for Delete too', async () => {
+  it('asks what it would do to everything picked with ⌘A', async () => {
     const server = await start(longInbox())
     press('a', { metaKey: true })
     await waitFor(() => expect(picked()).toBe(48))
@@ -394,7 +394,7 @@ describe('picking several', () => {
     expect(server.requests('POST move')).toHaveLength(1)
   })
 
-  it('picks all a search finds with the bar’s box, and lets go of them as one is unpicked', async () => {
+  it('picks all a search finds with the bar’s box', async () => {
     const server = await start(longInbox())
     press('/')
     await userEvent.type(searchField()!, 'notice{Enter}')
@@ -430,7 +430,7 @@ describe('picking several', () => {
 })
 
 describe('snoozing', () => {
-  it('snoozes until a time typed in the picker, and Z brings it back', async () => {
+  it('snoozes until a time typed in the picker', async () => {
     const server = await start()
     press('j')
     press('h')
@@ -515,7 +515,7 @@ describe('mailing lists', () => {
     expect(field('Subject')?.value).toBe('Re: Autumn sale')
   })
 
-  it('says so where there is no list to reply to, or it takes no mail', async () => {
+  it('says so where there is no list to reply to', async () => {
     await readSale(inbox(), null)
     press('L', { shiftKey: true })
     await toasted('This conversation didn’t come through a mailing list or a group.')
@@ -526,7 +526,7 @@ describe('mailing lists', () => {
     expect(field('To')).toBeUndefined()
   })
 
-  it('mutes the list from ⌘K, which marks the conversation done, and unmutes it', async () => {
+  it('mutes the list from ⌘K', async () => {
     const server = inbox()
     await readSale(server)
     await within(reading() as HTMLElement).findByText('via Shop Talk')
@@ -606,7 +606,7 @@ describe('unsubscribing', () => {
     await toasted('Could not unsubscribe: The sender refused the unsubscribe (500).')
   })
 
-  it('unsubscribes through the newest message that offers a way, not a later one that has none', async () => {
+  it('unsubscribes through the newest message that offers a way', async () => {
     const server = inbox()
     server.bodies.set('<lunch-1@test>', { unsubscribe: true })
     await start(server)
@@ -693,7 +693,7 @@ describe('printing', () => {
     expect(keyOf('Refresh')).toHaveTextContent('⌘R')
   })
 
-  it('offers Reply, Reply all and Forward in the palette with their keys, and Reply opens the composer', async () => {
+  it('offers Reply, Reply all and Forward in the palette', async () => {
     await reading({})
     press('k', { metaKey: true })
     const keyOf = (name: string) => palette().getByText(name).closest('.palette-item')!.querySelector('kbd')
@@ -723,7 +723,7 @@ describe('import and export', () => {
     return clicked
   }
 
-  it('saves the message being read as .eml, and its whole conversation, Sent too, as mbox', async () => {
+  it('saves the message read as .eml and its conversation as mbox', async () => {
     const server = await start()
     const clicked = downloads()
     press('j')
@@ -752,7 +752,7 @@ describe('import and export', () => {
     expect([url.searchParams.get('selection'), url.searchParams.get('name')]).toEqual([chosen.selection, 'Lunch on Friday?'])
   })
 
-  it('says why a message could not be saved as .eml, rather than saving the error as a file', async () => {
+  it('says why a message could not be saved as .eml, and saves no file', async () => {
     const server = await start()
     const clicked = downloads()
     press('j')
@@ -766,7 +766,7 @@ describe('import and export', () => {
     expect(clicked).toEqual([])
   })
 
-  it('exports the folder shown, and imports files picked into it, saying how many went in', async () => {
+  it('exports the folder shown and imports files into it', async () => {
     const server = twoAccounts()
     server.on('POST import', (call) => ({ imported: call.params.get('folder') === 'Archive' ? 1240 : 0, skipped: 3, failed: 0 }))
     await start(server)
@@ -783,7 +783,7 @@ describe('import and export', () => {
     expect([call.params.get('account'), call.params.get('folder'), call.body]).toEqual(['a1', 'Archive', file])
   })
 
-  it('imports mail files dropped on the window into the folder shown, and attaches any other', async () => {
+  it('imports mail files dropped on the window', async () => {
     const server = twoAccounts()
     server.on('POST import', () => ({ imported: 1, skipped: 0, failed: 0 }))
     await start(server)
@@ -806,7 +806,7 @@ describe('import and export', () => {
     expect(server.requests('POST import')).toHaveLength(1)
   })
 
-  it('names the folder an Outlook archive was imported into after it, and opens the one in it with the most mail', async () => {
+  it('names the folder an Outlook archive was imported into', async () => {
     const server = twoAccounts()
     server.on('POST import', () => {
       server.folders.a1 = [...FOLDERS, { path: 'Outlook', name: 'Outlook', role: null }, { path: 'Outlook/Personal', name: 'Personal', role: null, parent: 'Outlook' }]
@@ -822,7 +822,7 @@ describe('import and export', () => {
     await waitFor(() => expect(title()).toBe('Personal'))
   })
 
-  it('gives a conversation dragged out to the Finder as a file: one message as .eml, more as mbox, by an address that names no message and no token', async () => {
+  it('gives a conversation dragged out to the Finder as .eml, or as mbox for several', async () => {
     const server = inbox()
     await start(server)
     const dragged = (subject: string) => {
@@ -842,7 +842,7 @@ describe('import and export', () => {
     expect([more.url.searchParams.get('selection'), more.url.searchParams.get('token'), more.handed.items.length]).toEqual([more.handed.selection, null, 2])
   })
 
-  it('imports into an account’s inbox, shown without a folder named', async () => {
+  it('imports into an account’s inbox', async () => {
     const server = twoAccounts()
     server.on('POST import', () => ({ imported: 2, skipped: 0, failed: 0 }))
     await start(server)
@@ -853,7 +853,7 @@ describe('import and export', () => {
     expect(server.requests('POST import')[0].params.get('folder')).toBe('INBOX')
   })
 
-  it('offers no import where mail has no one folder to go to, as in All accounts', async () => {
+  it('offers no import where mail has no one folder', async () => {
     await start(twoAccounts())
     press('k', { metaKey: true })
     fireEvent.change(screen.getByPlaceholderText('Type a command or folder…'), { target: { value: 'Import' } })
@@ -862,7 +862,7 @@ describe('import and export', () => {
 })
 
 describe('folders', () => {
-  it("moves to one of the account's folders with V, Snoozed left to H", async () => {
+  it("moves to a folder with V", async () => {
     const server = await start()
     press('v')
     expect(screen.getByPlaceholderText('Move to folder…')).toBeInTheDocument()
@@ -873,7 +873,7 @@ describe('folders', () => {
     expect(subjects()).not.toContain('Quarterly numbers')
   })
 
-  it('makes a folder with ⌘K → New folder, among the account’s own, and shows it', async () => {
+  it('makes a folder with ⌘K → New folder', async () => {
     const server = await start()
     command('New folder')
     typeInPalette('Name of the new folder in me@example.com…', 'Receipts')
@@ -884,7 +884,7 @@ describe('folders', () => {
     expect(sidebarRow('Receipts')).toHaveAttribute('aria-current')
   })
 
-  it('takes no name for a folder that its server would refuse, saying why while it is typed', async () => {
+  it('takes no name for a folder its server would refuse', async () => {
     const gmail = { ...account('g1', 'me@gmail.com', 'Me at Gmail'), kind: 'google' as const }
     const server = twoAccounts(gmail)
     server.folders.g1 = [
@@ -912,7 +912,7 @@ describe('folders', () => {
     await waitFor(() => expect(server.requests('POST folders')[0].body).toEqual({ accountId: 'g1', name: 'Receipts 2026', parent: null }))
   })
 
-  it('takes the name a folder has already, in another case, when renaming it', async () => {
+  it('takes the name a folder has already, in another case', async () => {
     const server = await start()
     fireEvent.contextMenu(sidebarRow('Projects'))
     fireEvent.click(screen.getByRole('menuitem', { name: 'Rename…' }))
@@ -925,7 +925,7 @@ describe('folders', () => {
     expect(server.requests('POST folders/rename')).toEqual([])
   })
 
-  it('shows a folder made in another window as soon as the server tells', async () => {
+  it('shows a folder made in another window', async () => {
     const server = await start()
     expect(screen.queryByText('Receipts')).toBeNull()
     server.folders.a1 = [...FOLDERS, { path: 'Receipts', name: 'Receipts', role: null }]
@@ -943,7 +943,7 @@ describe('folders', () => {
     expect(server.requests('POST folders')[0].body).toEqual({ accountId: 'a1', name: 'Acme', parent: 'Projects' })
   })
 
-  it('renames a folder from its menu in the sidebar, and the view follows it', async () => {
+  it('renames a folder from its menu in the sidebar', async () => {
     const server = inbox()
     server.mail.push(mail({ folder: 'Projects', subject: 'Plan', date: day(9) }))
     await start(server)
@@ -961,7 +961,7 @@ describe('folders', () => {
     await waitFor(() => expect(subjects()).toEqual(['Plan']))
   })
 
-  it('offers a new folder and mail out for the inbox, and only mail out for Sent, mail in only for the folder shown', async () => {
+  it('offers a new folder and mail in or out by folder', async () => {
     await start()
     fireEvent.contextMenu(sidebarRow('Sent'))
     expect(screen.getAllByRole('menuitem').map((b) => b.textContent)).toEqual(['Export as mbox'])
@@ -972,7 +972,7 @@ describe('folders', () => {
     expect(screen.queryByRole('menu')).toBeNull()
   })
 
-  it('moves a folder into another with ⌘K → Move folder, and out of it again', async () => {
+  it('moves a folder into another with ⌘K → Move folder', async () => {
     const server = inbox()
     server.folders.a1 = [...FOLDERS, { path: 'Clients', name: 'Clients', role: null }]
     await start(server)
@@ -990,7 +990,7 @@ describe('folders', () => {
     expect(server.requests('POST folders/rename')[1].body).toEqual({ accountId: 'a1', path: 'Clients/Projects', parent: null })
   })
 
-  it('asks before deleting a folder, saying how many messages go, and keeps it on Esc', async () => {
+  it('asks before deleting a folder', async () => {
     const server = inbox()
     server.mail.push(mail({ folder: 'Projects', subject: 'Plan' }), mail({ folder: 'Projects', subject: 'Budget' }))
     await start(server)
@@ -1010,7 +1010,7 @@ describe('folders', () => {
     expect(screen.queryByRole('button', { name: 'Projects' })).toBeNull()
   })
 
-  it('offers Clear Trash over Trash, asks first, keeps the mail on Esc and deletes it for good on ↵', async () => {
+  it('offers Clear Trash over Trash', async () => {
     const server = inbox()
     server.mail.push(mail({ folder: 'Trash', subject: 'Old plan' }), mail({ folder: 'Trash', subject: 'Older plan' }))
     await start(server)
@@ -1029,7 +1029,7 @@ describe('folders', () => {
     await waitFor(() => expect(firstShown('.list-row')).toBeNull())
   })
 
-  it('clears every account’s Trash from All accounts, warning in red first', async () => {
+  it('clears every account’s Trash from All accounts', async () => {
     const server = twoAccounts()
     server.mail.push(mail({ folder: 'Trash', subject: 'Old plan' }), mail({ folder: 'Trash', subject: 'Older plan' }), mail({ accountId: 'a2', folder: 'Trash', subject: 'Old memo' }))
     await start(server)
@@ -1056,7 +1056,7 @@ describe('folders', () => {
     await waitFor(() => expect(rows()).toEqual([]))
   })
 
-  it('makes the folder a name typed after V names, and moves the conversation there', async () => {
+  it('makes the folder a name typed after V names', async () => {
     const server = await start()
     press('v')
     typeInPalette('Move to folder…', 'Receipts')
@@ -1080,7 +1080,7 @@ describe('folders', () => {
     expect(paletteItems()).toEqual(['Sent', 'Done', 'Spam', 'Trash', 'Projects'])
   })
 
-  it('moves conversations dragged onto a folder of their account, those picked together', async () => {
+  it('moves conversations dragged onto a folder', async () => {
     const server = await start(twoAccounts())
     const named = (account: string, name: string) => folderItems(account).find((item) => item.querySelector('.name')?.textContent === name)!
     const row = (subject: string) => screen.getByText(subject, { selector: '.subject' }).closest<HTMLElement>('.list-row')!
@@ -1143,7 +1143,7 @@ describe('folders', () => {
     expect(server.requests('POST flag')).toHaveLength(0)
   })
 
-  it('shows starred mail with G S on a host with no Starred folder, from every folder but Spam and Trash', async () => {
+  it('shows starred mail with G S on a host with no Starred folder', async () => {
     const server = inbox()
     server.mail.push(
       mail({ folder: 'Archive', subject: 'Boarding pass', from: anna, starred: true, seen: true, date: day(3) }),
@@ -1163,7 +1163,7 @@ describe('folders', () => {
     await waitFor(() => expect(title()).toBe('Starred'))
   })
 
-  it('shows every account’s starred mail with G S in All accounts, Gmail’s Starred and the others’ starred mail together', async () => {
+  it('shows every account’s starred mail with G S', async () => {
     const gmail = { ...account('g1', 'me@gmail.com', 'Me at Gmail'), kind: 'google' as const }
     const server = twoAccounts(gmail)
     server.folders.g1 = [
@@ -1185,7 +1185,7 @@ describe('folders', () => {
     expect([asked.get('role'), asked.get('account')]).toEqual(['starred', null])
   })
 
-  it('shows Gmail’s Done in All accounts with G E, though Gmail has no Done folder', async () => {
+  it('shows Gmail’s Done in All accounts with G E', async () => {
     const gmail = (id: string, email: string) => ({ ...account(id, email), kind: 'google' as const })
     const server = new FakeServer({ accounts: [gmail('g1', 'me@gmail.com'), gmail('g2', 'two@gmail.com')] })
     for (const id of ['g1', 'g2'])
@@ -1235,7 +1235,7 @@ describe('folders', () => {
     await waitFor(() => expect(folderItems('All accounts')[0]).toHaveAttribute('aria-current'))
   })
 
-  it("opens on the first account's inbox without All accounts, with Add account at the sidebar's foot as every section's", async () => {
+  it("opens on the first account’s inbox without All accounts", async () => {
     const server = twoAccounts()
     server.settings = { appearance: { allAccounts: false } }
     await start(server)
@@ -1255,7 +1255,7 @@ describe('folders', () => {
     await waitFor(() => expect(folderItems('me@example.com')[0]).toHaveAttribute('aria-current'))
   })
 
-  it('lets the palette pick the account when several have the folder, from People without All accounts', async () => {
+  it('lets the palette pick the account when several have the folder', async () => {
     const server = twoAccounts()
     server.settings = { appearance: { allAccounts: false } }
     await start(server)

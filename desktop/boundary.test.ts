@@ -21,7 +21,7 @@ function reachable(entries: string[]) {
 
 // The server's data (accounts, caches, settings) is read through dataDir(), which only the server's own process
 // (server/process.ts) sets up. The main process asks the server through `server()` instead.
-it('keeps the main process from loading anything that reads the data folder', () => {
+it('keeps the main process from loading what reads the data folder', () => {
   const entries = [join(root, 'main.ts'), ...readdirSync(join(root, 'desktop')).filter((name) => name.endsWith('.ts') && !name.endsWith('.test.ts')).map((name) => join(root, 'desktop', name))]
   const reading = join(root, 'server', 'platform.ts')
   const chains = [...reachable(entries)].filter(([file]) => importsOf(file).includes(reading)).map(([, chain]) => chain.map((file) => relative(root, file)).join(' → '))

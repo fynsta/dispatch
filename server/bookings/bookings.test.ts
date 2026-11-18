@@ -12,7 +12,7 @@ const mail = (path) => {
 const event = (id, summary, start, allDay = false) => ({ id, summary, start, end: start, allDay, location: '' })
 
 describe('startsAt', () => {
-  it('takes an event to start when a booking does at the same minute within half a day, as its zone isn’t known', () => {
+  it('takes an event to start when a booking does', () => {
     expect(startsAt('2026-11-13T10:13', event('a', '', '2026-11-13T09:13:00.000Z'))).toBe(true)
     expect(startsAt('2026-11-13T10:13', event('a', '', '2026-11-13T09:15:00.000Z'))).toBe(false)
     expect(startsAt('2026-11-13T10:13', event('a', '', '2026-11-14T09:13:00.000Z'))).toBe(false)
@@ -21,7 +21,7 @@ describe('startsAt', () => {
 })
 
 describe('mail that books nothing yet', () => {
-  it('is a waitlist’s, as Trip.com’s for a train it is still trying to get tickets for', () => {
+  it('is a waitlist’s', () => {
     const train = mail('trains/tripcom-cancelled')
     expect(trainsIn({ ...train, subject: 'Trip.com: Booking Confirmation: Nanjingnan(Nanjing South) → Hangzhoudong(Hangzhou East)' })).toMatchObject([{ line: 'G478' }])
     for (const subject of ['Your ticket has been added to the waitlist', 'Trip.com: On ticket waitlist', 'Du stehst auf der Warteliste']) expect(trainsIn({ ...train, subject })).toEqual([])
@@ -29,7 +29,7 @@ describe('mail that books nothing yet', () => {
 })
 
 describe('linking bookings to the events Gmail made of them', () => {
-  it('links each train to the event titled for where it goes that leaves when it does, and asks for the mail’s year ahead', () => {
+  it('links each train to the event titled for where it goes', () => {
     const asked = []
     const events = (from, to) => (asked.push([from, to]), [
       { name: 'Köln Hbf', event: event('out', 'Train to Köln Hbf', '2027-03-19T09:13:00.000Z') },
@@ -43,7 +43,7 @@ describe('linking bookings to the events Gmail made of them', () => {
     expect(asked[0][1] - asked[0][0]).toBe(403 * 86_400_000)
   })
 
-  it('links a table, a ticket and an appointment by their names and times, and none where two events would do', () => {
+  it('links a table, a ticket and an appointment by name and time', () => {
     const at = (name, summary, start) => ({ name, event: event(summary, summary, start) })
     expect(restaurantsIn(mail('restaurants/thefork-de'), () => [at('Osteria Fiore', 'Reservation at Osteria Fiore', '2027-03-13T18:30:00.000Z')])[0].event.id).toBe('Reservation at Osteria Fiore')
     const game = 'Seattle Seahawks vs. Denver Broncos'
@@ -55,7 +55,7 @@ describe('linking bookings to the events Gmail made of them', () => {
     expect(restaurantsIn(mail('restaurants/thefork-de'), () => [at('Saltmarsh', 'Reservation at Saltmarsh', '2027-03-13T18:30:00.000Z')])[0].event).toBeUndefined()
   })
 
-  it('links the event Gmail made where the user added the booking as well', () => {
+  it('links the event Gmail made', () => {
     const own = { name: 'Swapfiets', event: event('own', 'Appointment with Swapfiets', '2027-03-04T16:30:00.000Z') }
     const gmails = { name: 'Swapfiets', event: { ...event('gmail', 'Appointment with Swapfiets', '2027-03-04T16:30:00.000Z'), fromGmail: true } }
     expect(appointmentsIn(mail('appointments/swapfiets-en'), () => [own, gmails])[0].event.id).toBe('gmail')

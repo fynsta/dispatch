@@ -72,7 +72,7 @@ describe('documentName', () => {
     expect(shareId('https://onedrive.live.com/redir?resid=1231244193912!12&authkey=1201919!12921!1')).toBe('u!aHR0cHM6Ly9vbmVkcml2ZS5saXZlLmNvbS9yZWRpcj9yZXNpZD0xMjMxMjQ0MTkzOTEyITEyJmF1dGhrZXk9MTIwMTkxOSExMjkyMSEx')
   })
 
-  it('leaves the link where no account may see the document, or none has allowed it', async () => {
+  it('leaves the link where no account may see the document', async () => {
     expect(await documentName('https://docs.google.com/document/d/2AbCdEfGhIjK/edit', [google])).toBeNull()
     expect(await documentName('https://1drv.ms/w/s!Other', [microsoft])).toBeNull()
     expect(asked).toEqual([])
@@ -114,7 +114,7 @@ describe('closedTo', () => {
     expect(asked[0].url).toBe('https://www.googleapis.com/drive/v3/files/1AbCdEfGhIjK?fields=name,permissions(type,emailAddress,domain)&supportsAllDrives=true')
   })
 
-  it('names nobody for a document anyone with the link may open, or one shared with a group', async () => {
+  it('names nobody for a document anyone with the link may open', async () => {
     allowed.add('g')
     readers['1AbCdEfGhIjK'] = [{ type: 'anyone' }]
     expect(await closedTo([doc], ['mia@partner.de'], [google])).toEqual([])
@@ -127,7 +127,7 @@ describe('closedTo', () => {
     expect(asked).toEqual([])
   })
 
-  it('names a document whose readers Drive doesn’t show, as for someone else’s file or one in a shared drive, with nobody it’s sure of', async () => {
+  it('names a document whose readers Drive doesn’t show', async () => {
     allowed.add('g')
     expect(await closedTo([doc], ['mia@partner.de'], [google])).toEqual([{ link: doc, name: 'Q3 Budget', people: null }])
   })

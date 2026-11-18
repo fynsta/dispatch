@@ -25,7 +25,7 @@ describe('a shared mailbox', () => {
     expect(await screen.findAllByRole('button', { name: /Access its calendars/ })).toHaveLength(2)
   })
 
-  it('says Microsoft keeps its tasks from apps, and its account has them', async () => {
+  it('says Microsoft keeps its tasks from apps', async () => {
     render(<TaskListSettings accounts={[work, info]} onChanged={() => {}} onManageCalendars={() => {}} />)
     expect(await screen.findByText('Microsoft doesn’t let apps reach a shared mailbox’s tasks.')).toBeInTheDocument()
     expect(screen.getAllByRole('button', { name: /Access its tasks/ })).toHaveLength(1)

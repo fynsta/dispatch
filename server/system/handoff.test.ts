@@ -13,7 +13,7 @@ beforeEach(() => {
 })
 
 describe('the page Handoff offers a device without Dispatch', () => {
-  it('is Gmail’s search for the Message-ID, in the account signed in as', async () => {
+  it('is Gmail’s search for the Message-ID', async () => {
     expect(await webpageOf({ id: 'g', kind: 'google', email: 'me@gmail.com' }, '<abc+1@mail.gmail.com>')).toBe(
       'https://mail.google.com/mail/u/me%40gmail.com/#search/rfc822msgid%3Aabc%2B1%40mail.gmail.com',
     )
@@ -28,7 +28,7 @@ describe('the page Handoff offers a device without Dispatch', () => {
     expect(graph).toHaveBeenCalledWith(account, 'it’s@work.example', { select: 'webLink' })
   })
 
-  it('is none where Graph can’t say, asked again next time, nor for other hosts', async () => {
+  it('is none where Graph can’t say, asked again next time', async () => {
     graph.mockRejectedValueOnce(new Error('Forbidden')).mockResolvedValueOnce([])
     const account = { id: 'm2', kind: 'microsoft', email: 'me@work.example' }
     expect(await webpageOf(account, '<x@y>')).toBeNull()

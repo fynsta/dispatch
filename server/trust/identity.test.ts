@@ -6,7 +6,7 @@ import { identitySource } from './data/identity-data.js'
 const now = Date.parse('2026-10-25')
 const claim = (value, rest = {}) => ({ id: 'Q1$test', rank: 'normal', mainsnak: { snaktype: 'value', datavalue: { value } }, ...rest })
 describe('sourced identities', () => {
-  it('keeps exact domains, revision and statement evidence without trusting siblings', () => {
+  it('keeps exact domains and evidence without trusting siblings', () => {
     const e = identityOf({ id: 'Q1', lastrevid: 42, labels: { en: { value: 'Example Inc.' } }, claims: {
       P856: [claim('https://www.example.com/about')], P13337: [claim('example.de')],
     } }, '2026-10-25')
@@ -15,7 +15,7 @@ describe('sourced identities', () => {
     expect(e.assertions.map((a) => a.host)).toEqual(['example.com', 'example.de'])
     expect(e.assertions[0]).toMatchObject({ property: 'P856', statement: 'Q1$test', rank: 'normal' })
   })
-  it('rejects deprecated, ended, future and unknown-value assertions', () => {
+  it('rejects deprecated, ended and unknown assertions', () => {
     expect(current(claim('x', { rank: 'deprecated' }), '2026-10-25')).toBe(false)
     const times = (p, time) => ({ [p]: [{ datavalue: { value: { time: `+${time}T00:00:00Z` } } }] })
     expect(current(claim('x', { qualifiers: times('P582', '2020-01-01') }), '2026-10-25')).toBe(false)
@@ -28,7 +28,7 @@ describe('sourced identities', () => {
     expect(scopeOf('https://estv.admin.ch/', true)).toEqual({ host: 'estv.admin.ch', subdomains: true })
     expect(scopeOf('https://example.com@evil.test/', true)).toBe(null)
   })
-  it('replaces suffix and local-bank-prefix guesses with exact current assertions', () => {
+  it('replaces suffix guesses with exact current assertions', () => {
     const ms = catalogue.find((e) => e.id === 'Q2283')
     expect(represents(ms, 'accountprotection.microsoft.com', now)).toBe(true)
     expect(represents(ms, 'office.co.uk', now)).toBe(false)
@@ -40,7 +40,7 @@ describe('sourced identities', () => {
     expect(matchesHost({ host: 'microsoft.com', subdomains: true, observed: '2026-10-25' }, 'mail.microsoft.com.evil.com', now)).toBe(false)
     expect(matchesHost({ host: 'microsoft.com', subdomains: true, observed: '2020-01-01' }, 'microsoft.com', now)).toBe(false)
   })
-  it('carries source revisions, references and independent license metadata', () => {
+  it('carries source revisions and license metadata', () => {
     expect(catalogue.length).toBeGreaterThan(100)
     expect(catalogue.every((e) => e.revision > 0)).toBe(true)
     expect(catalogue.some((e) => e.assertions.some((a) => a.references?.length))).toBe(true)

@@ -17,7 +17,7 @@ const day = (days: number) => {
 }
 
 describe('the sections’ badges', () => {
-  it('counts what wants looking at in each section, and leaves the others without one', () => {
+  it('counts what wants looking at in each section, and leaves the others without a badge', () => {
     expect(sectionBadges(scope({ unread: { a1: 3, a2: 4 }, feeds: 2 }))).toEqual({
       mail: { count: 7, label: '7 unread' },
       feeds: { count: 2, label: '2 unread' },
@@ -29,7 +29,7 @@ describe('the sections’ badges', () => {
     expect(badges.tasks).toEqual({ count: 1, alert: true, label: '1 due today or overdue' })
   })
 
-  it('marks what is wrong with an icon, apart from the unread count: an account out of reach, a calendar not fetched', () => {
+  it('marks what is wrong with an icon, apart from the unread count', () => {
     const badges = sectionBadges(scope({ unread: { a1: 2 }, offline: ['a2'], failing: true }))
     expect(badges.mail).toEqual({ count: 2, trouble: CloudOff, label: '2 unread · Offline' })
     expect(badges.calendar).toEqual({ trouble: CircleAlert, label: '1 calendar could not be fetched' })

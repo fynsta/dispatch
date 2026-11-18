@@ -76,7 +76,7 @@ describe('writing', () => {
     expect(server.requests('GET attachments')).toHaveLength(0)
   })
 
-  it('forwards the attachments, and saves them to Drafts with the rest', async () => {
+  it('forwards the attachments', async () => {
     const server = inbox()
     server.bodies.set('<numbers@test>', { attachments: files })
     await start(server)
@@ -94,7 +94,7 @@ describe('writing', () => {
     ])
   })
 
-  it('forwards without the attachments when they cannot be had, and says so', async () => {
+  it('forwards without the attachments when they cannot be had', async () => {
     const server = inbox()
     server.bodies.set('<numbers@test>', { attachments: files })
     server.on('GET attachments', () => {
@@ -108,7 +108,7 @@ describe('writing', () => {
   })
 
   // ProseMirror takes every Enter and Esc keydown as handled by its keyCode, which a real keyboard sends and fireEvent does not.
-  it('closes a reply begun on an open mail with Escape typed in its text, back to the mail', async () => {
+  it('closes a reply begun on an open mail with Escape', async () => {
     await start()
     press('o')
     await screen.findByText('Text of Quarterly numbers')
@@ -131,7 +131,7 @@ describe('writing', () => {
     await waitFor(() => expect(screen.queryByPlaceholderText(/Write your message/)).toBeNull())
   })
 
-  it('has the caret in a reply as soon as it shows, so that no key typed then is lost', async () => {
+  it('has the caret in a reply as soon as it shows', async () => {
     await start()
     press('o')
     await screen.findByText('Text of Quarterly numbers')
@@ -150,7 +150,7 @@ describe('writing', () => {
     expect(server.requests('GET attachments')).toHaveLength(0)
   })
 
-  it('replies to the newest message of the open conversation, found in Sent too', async () => {
+  it('replies to the newest message of the open conversation', async () => {
     const server = inbox()
     server.mail.push(mail({ folder: 'Sent', subject: 'Re: Lunch on Friday?', messageId: '<lunch-4@test>', parents: ['<lunch-3@test>'], from: self, to: [anna], seen: true, date: day(15) }))
     server.bodies.set('<lunch-4@test>', { text: 'See you at noon.' })
@@ -233,7 +233,7 @@ describe('writing', () => {
     expect(body().value).toMatch(/wrote:\n> Shall we say noon\?$/)
   })
 
-  it('forwards the whole conversation with ⇧F, with every message and its files', async () => {
+  it('forwards the whole conversation with ⇧F', async () => {
     const server = inbox()
     server.bodies.set('<lunch-1@test>', { attachments: [files[0]] })
     server.bodies.set('<lunch-3@test>', { attachments: [files[1]] })
@@ -276,7 +276,7 @@ describe('writing', () => {
     expect(server.requests('GET draft')[0].params.get('folder')).toBe('INBOX')
   })
 
-  it('marks a conversation with a draft among its messages, as Gmail’s All Mail has it, once', async () => {
+  it('marks a conversation with a draft among its messages once', async () => {
     const server = inbox()
     server.mail.push(mail({ subject: 'Re: Lunch on Friday?', parents: ['<lunch-1@test>', '<lunch-2@test>'], from: self, to: [anna], draft: true, seen: true, date: day(12, 12) }))
     await start(server)
@@ -291,7 +291,7 @@ describe('writing', () => {
     return server
   }
 
-  it('marks a conversation whose newest message from someone else the user has answered with an arrow', async () => {
+  it('marks a conversation the user has answered with an arrow', async () => {
     await start(answering('<lunch-3@test>'))
     await waitFor(() => expect(lunchRow().querySelector('.sender .answered')).toHaveAccessibleName('Answered'))
     expect(rows().filter((r) => r.querySelector('.answered'))).toHaveLength(1)
@@ -312,7 +312,7 @@ describe('writing', () => {
   }
   const lunchRow = () => rows().find((r) => r.textContent?.includes('Lunch on Friday?'))!
 
-  it('marks the conversation a draft answers with Draft after who is in it, and deletes the draft from the conversation for good', async () => {
+  it('marks the conversation a draft answers with Draft', async () => {
     const { server, reply } = withReply()
     await start(server)
     await waitFor(() => expect(lunchRow().querySelector('.sender .draft-tag')).toHaveTextContent('Draft'))
@@ -332,7 +332,7 @@ describe('writing', () => {
     await waitFor(() => expect(lunchRow().querySelector('.draft-tag')).toHaveTextContent('Draft'))
   })
 
-  it('takes the mark and the count of a deleted draft away at once, while its server is still deleting it', async () => {
+  it('takes the mark and the count of a deleted draft away before its server answers', async () => {
     const { server } = withReply()
     // Gmail takes seconds to answer: the draft is fetched for Undo, moved to Trash and deleted from there.
     let answer = () => {}
@@ -356,7 +356,7 @@ describe('writing', () => {
       m.classList.contains('is-sending') ? 'sending' : m.classList.contains('is-draft') ? 'draft' : 'message',
     ])
 
-  it('shows a draft sent from the conversation as sending while Undo can call it back, then as the message sent', async () => {
+  it('shows a draft sent from the conversation as sending, then as sent', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     const { server } = withReply()
     await start(server)
@@ -376,7 +376,7 @@ describe('writing', () => {
     await waitFor(() => expect(shown()).toEqual([['INBOX', 'message'], ['Sent', 'message'], ['INBOX', 'message'], ['Sent', 'message']]))
   })
 
-  it('shows a draft sent from the composer as sending, then as the message sent', async () => {
+  it('shows a draft sent from the composer as sending, then as sent', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     const { server } = withReply()
     await start(server)
@@ -392,7 +392,7 @@ describe('writing', () => {
     expect(shown().filter(([, state]) => state !== 'message')).toEqual([])
   })
 
-  it('shows a reply sent before it was saved as sending at once, then as the message sent', async () => {
+  it('shows a reply sent before it was saved as sending at once', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     await start()
     await openLunch()
@@ -409,7 +409,7 @@ describe('writing', () => {
     expect(shown().filter(([folder]) => !folder)).toEqual([])
   })
 
-  it('shows a reply that formats nothing as plain text while it sends, as its copy in Sent will be', async () => {
+  it('shows a reply that formats nothing as plain text while it sends', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     await start()
     await openLunch()
@@ -422,7 +422,7 @@ describe('writing', () => {
     expect(document.querySelector('.reader-message.is-sending iframe')).toBeNull()
   })
 
-  it('carries on with the reply begun when R answers its conversation, rather than starting another', async () => {
+  it('carries on with the reply begun when R answers its conversation, not starting another', async () => {
     const { server, reply } = withReply()
     await start(server)
     await openLunch()
@@ -432,7 +432,7 @@ describe('writing', () => {
     expect(server.requests('GET draft')[0].params.toString()).toBe(`account=a1&folder=Drafts&uid=${reply.uid}`)
   })
 
-  it('starts a reply to all with A, though a reply to one person is begun', async () => {
+  it('starts a reply to all with A', async () => {
     const { server } = withReply()
     server.bodies.set('<lunch-3@test>', { to: [self, { name: 'Carla Gomez', address: 'carla@example.com' }] })
     await start(server)
@@ -444,7 +444,7 @@ describe('writing', () => {
     expect(body().value).toContain('wrote:')
   })
 
-  it('carries on with the reply begun to everyone when A answers its conversation', async () => {
+  it('carries on with the reply to everyone when A answers', async () => {
     const { server, reply } = withReply()
     server.bodies.set('<lunch-3@test>', { to: [self, { name: 'Carla Gomez', address: 'carla@example.com' }] })
     server.drafts.set(reply.messageId ?? '', { accountId: 'a1', to: 'Anna Schmidt <anna@example.com>', cc: 'Carla Gomez <carla@example.com>', bcc: '', subject: 'Re: Lunch on Friday?', text: 'Sure', attachments: [] })
@@ -455,7 +455,7 @@ describe('writing', () => {
     await waitFor(() => expect(body()).toHaveValue('Sure'))
   })
 
-  it('starts a reply to the older message P went to, though a reply to the newest is begun, whose References name it too', async () => {
+  it('starts a reply to the older message P went to', async () => {
     const { server } = withReply()
     await start(server)
     await openLunch()
@@ -468,7 +468,7 @@ describe('writing', () => {
     expect(body().value).toMatch(/wrote:\n> Text of Lunch on Friday\?$/)
   })
 
-  it('deletes drafts in Drafts for good, not to Trash, and Z saves them there again', async () => {
+  it('deletes drafts in Drafts for good, not to Trash', async () => {
     const { server } = withReply()
     await start(server)
     go('d')
@@ -581,7 +581,7 @@ describe('sending', () => {
     await toasted('Sent')
   })
 
-  it('hands the message to the server at once, which holds it for Undo, so that it goes though Dispatch quits meanwhile', async () => {
+  it('hands the message to the server at once, so it goes though Dispatch quits', async () => {
     const server = await replyAndSend()
     await waitFor(() => expect(server.handed).toHaveLength(1))
     const { id, after } = server.handed[0].body as { id: string; after: number }
@@ -595,7 +595,7 @@ describe('sending', () => {
     expect(server.requests('POST send')).toHaveLength(0)
   })
 
-  it('keeps a message sent before it was saved and taken back with Z in Drafts, closed as it came back', async () => {
+  it('keeps a message sent before it was saved when taken back with Z', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     const server = await start()
     press('c')
@@ -651,7 +651,7 @@ describe('sending', () => {
     expect(server.requests('POST send')[0].body).toMatchObject({ accountId: 'a1', from: 'help@example.com', to: 'Ben Okafor <ben@example.com>' })
   })
 
-  it('sends a reply and marks its conversation done with ⌥⌘↵, which Z takes back together', async () => {
+  it('sends a reply and marks its conversation done with ⌥⌘↵', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     const server = await start()
     const numbers = itemsOf(server, 'Quarterly numbers')[0]
@@ -669,7 +669,7 @@ describe('sending', () => {
     expect(server.requests('POST send')).toHaveLength(0)
   })
 
-  it('sends and marks done by the composer’s button, the message going after Undo’s seconds', async () => {
+  it('sends and marks done by the composer’s button', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     const server = await start()
     press('r')
@@ -706,7 +706,7 @@ describe('sending', () => {
     expect(field('Subject')).toHaveValue('Re: Quarterly numbers')
   })
 
-  it('keeps a message that failed while another is being written, rather than putting it in its place', async () => {
+  it('keeps a message that failed while another is being written, not putting it in its place', async () => {
     const server = await replyAndSend()
     server.on('POST send', () => {
       throw new Refusal('Mailbox full')
@@ -722,7 +722,7 @@ describe('sending', () => {
     expect([...server.kept.values()]).toContainEqual({ draft: expect.objectContaining({ subject: 'Re: Quarterly numbers' }), open: false })
   })
 
-  it('opens a message that failed while another is being written in a window of its own, where there are some', async () => {
+  it('opens a message that failed in a window of its own', async () => {
     const server = inbox()
     server.desktop.windows = true
     vi.useFakeTimers({ shouldAdvanceTime: true })
@@ -794,7 +794,7 @@ describe('sending', () => {
     expect(server.requests('POST send')[0].body).toMatchObject({ to: 'carla@example.com', attachments: contents })
   })
 
-  it('sends later, and Z takes it off the schedule into the composer', async () => {
+  it('sends later, and Z takes it back into the composer', async () => {
     const server = await start()
     press('c')
     fireEvent.change(field('To')!, { target: { value: 'ben@example.com' } })
@@ -824,7 +824,7 @@ describe('drafts in windows of their own', () => {
     return server
   }
 
-  it('opens a new message in one with ⇧C, and from the palette', async () => {
+  it('opens a new message in a window of its own with ⇧C', async () => {
     const server = await start(windowed())
     await waitFor(() => expect(server.requests('GET desktop')[0]?.result).toBeDefined())
     press('C', { shiftKey: true })
@@ -835,7 +835,7 @@ describe('drafts in windows of their own', () => {
     await waitFor(() => expect(server.requests('POST windows')).toHaveLength(2))
   })
 
-  it('writes here with ⇧C where there are none, and offers none in the palette', async () => {
+  it('writes here with ⇧C where there are no such windows', async () => {
     await start()
     press('C', { shiftKey: true })
     await waitFor(() => expect(field('To')).toHaveFocus())
@@ -845,7 +845,7 @@ describe('drafts in windows of their own', () => {
     expect(paletteItems()).toEqual([])
   })
 
-  it('moves the draft being written to one, which leaves the main window free', async () => {
+  it('moves the draft being written to a window of its own', async () => {
     const server = await start(windowed())
     await waitFor(() => expect(server.requests('GET desktop')[0]?.result).toBeDefined())
     press('c')
@@ -858,7 +858,7 @@ describe('drafts in windows of their own', () => {
     await waitFor(() => expect(field('To')).toHaveFocus())
   })
 
-  it('opens a forward begun before a new message in one, with its files', async () => {
+  it('opens a forward begun before a new message in a window of its own', async () => {
     const server = windowed()
     server.bodies.set('<numbers@test>', { attachments: files })
     const message = server['routes']['GET message']
@@ -893,7 +893,7 @@ describe('drafts in windows of their own', () => {
     expect(server.requests('POST windows')[0].body.draft).toMatchObject({ subject: 'Plans for Friday', saved: { folder: 'Drafts', uid: 7 }, newer: true })
   })
 
-  it('sends what one sends, with time to undo it, which takes it back to a window of its own', async () => {
+  it('sends what a window of its own sends, with time to undo it', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     const server = await start(windowed())
     press('c')
@@ -914,7 +914,7 @@ describe('drafts in windows of their own', () => {
     await toasted('Sent')
   })
 
-  it('takes a message one could not send back to a window of its own, with the error', async () => {
+  it('takes a message that could not be sent back to a window of its own', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     const server = await start(windowed())
     server.on('POST send', () => {
@@ -950,7 +950,7 @@ describe('templates', () => {
     attachments: [{ filename: 'prices.pdf', contentType: 'application/pdf', size: 4, content: 'JVBE' }],
   }
 
-  it('starts a new message from one in the palette, from its account and address, with its files and the signature', async () => {
+  it('starts a new message from one in the palette', async () => {
     const server = twoAccounts()
     server.sendAs = { a2: [{ name: 'Sales', email: 'sales@work.org', source: 'google' }] }
     server.settings = { signatures: { a1: 'Me', 'a2 sales@work.org': 'Sales team' } }
@@ -975,7 +975,7 @@ describe('templates', () => {
     expect(body()).toHaveValue('Hi {first_name},\n\nhere they are.')
   })
 
-  it('saves one from the composer, which the palette and ; then offer', async () => {
+  it('saves one from the composer', async () => {
     const server = await start()
     press('c')
     fireEvent.change(field('Subject')!, { target: { value: 'Welcome' } })
@@ -1004,7 +1004,7 @@ describe('offline', () => {
     await waitFor(() => expect(sign()).toHaveAccessibleName('Offline: Dispatch can’t reach this account’s server. What you do waits until it can.'))
   })
 
-  it('shows by the account that it is catching up, once back with something still waiting', async () => {
+  it('shows by the account that it is catching up', async () => {
     const server = offline()
     server.outbox.offline = []
     await start(server)
@@ -1021,7 +1021,7 @@ describe('offline', () => {
     await waitFor(() => expect(server.requests('GET outbox')).toHaveLength(2))
   })
 
-  it('offers no calling off a snoozed conversation waking, which comes back once the server can be reached', async () => {
+  it('offers no calling off a snoozed conversation waking', async () => {
     const server = offline()
     server.outbox.waiting.push({ id: 'w2', accountId: 'a1', at: day(20), what: 'Move “Later” back', wakes: true })
     await start(server)
@@ -1046,7 +1046,7 @@ describe('offline', () => {
     await waitFor(() => expect(sign()).toHaveAccessibleName('Offline: Dispatch can’t reach this account’s server. What you do waits until it can.'))
   })
 
-  it('keeps a message sent offline to send once the server answers, and lists it to edit', async () => {
+  it('keeps a message sent offline to send once the server answers', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     const server = await start(offline())
     press('r')

@@ -31,7 +31,7 @@ function typing(start = '') {
 }
 
 describe('Editor', () => {
-  it('formats Markdown as it is typed, keeping what stands before it', () => {
+  it('formats Markdown as it is typed', () => {
     const { typed, written, html } = typing()
     typed('the *new* plan')
     expect(written()).toBe('the *new* plan')
@@ -43,7 +43,7 @@ describe('Editor', () => {
     expect(written()).toBe('the *new* plan, **bold** and ~~gone~~ `code` *so* 2\\*3\\*4')
   })
 
-  it('starts lists, quotes and headings typed at the start of a line', () => {
+  it('starts lists, quotes and headings as they are typed', () => {
     expect(((t) => (t.typed('- one'), t.written()))(typing())).toBe('- one')
     expect(((t) => (t.typed('3. three'), t.written()))(typing())).toBe('3. three')
     expect(((t) => (t.typed('> so'), t.written()))(typing())).toBe('> so')
@@ -64,7 +64,7 @@ describe('Editor', () => {
     expect(hrefOf('  ')).toBe('')
   })
 
-  it('says it has nothing in it with a class of its own, which shows the help text at the top', () => {
+  it('marks an empty editor with a class of its own', () => {
     render(<Host />)
     expect(text()).toHaveClass('rich-blank')
     // `empty` is the app's empty state, which would center the line and leave the caret nowhere to be seen.
@@ -85,7 +85,7 @@ describe('Editor', () => {
     expect(text().value).toBe('Changed')
   })
 
-  it('keeps a selection made before the focus came over text that changes as it comes', () => {
+  it('keeps a selection made before focus came', () => {
     vi.useFakeTimers()
     render(<Host start="Hello Anna. See you on Thursday." />)
     text().setSelectionRange(12, 31)

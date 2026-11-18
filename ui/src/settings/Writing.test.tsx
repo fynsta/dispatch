@@ -23,7 +23,7 @@ describe('WritingSettings', () => {
     expect(screen.getByDisplayValue('Thanks, {first_name}!')).toBeInTheDocument()
   })
 
-  it('saves the changes once as it closes, with snippet names cleaned and empty snippets left out', async () => {
+  it('saves the changes once as it closes', async () => {
     const { onSave, close, view, user } = setup({ snippets: [{ name: 'thanks', text: 'Thanks!' }] })
     await user.click(screen.getByRole('button', { name: /Add snippet/ }))
     await user.click(screen.getByRole('button', { name: /Add snippet/ }))
@@ -99,7 +99,7 @@ describe('WritingSettings', () => {
     expect(onSave).toHaveBeenCalledExactlyOnceWith({ spellcheck: false })
   })
 
-  it('turns the questions before a reply goes off and on at once, on unless set off', async () => {
+  it('turns the questions before a reply goes off and on', async () => {
     const { onSave, user } = setup()
     const nudges = screen.getByRole('switch', { name: 'Check recipients before sending' })
     expect(nudges).toBeChecked()

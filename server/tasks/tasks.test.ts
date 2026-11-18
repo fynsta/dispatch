@@ -23,12 +23,12 @@ afterEach(() => (db.close(), setLanguage('en')))
 const titles = (list) => list.map((t) => t.title)
 
 describe('the list on this Mac', () => {
-  it('is there from the start, kept in a file of its own that only the user can read', () => {
+  it('is there from the start, in a file only the user can read', () => {
     expect(reading.lists()).toEqual([{ id: 'local', source: 'local', kind: 'local', name: 'On this Mac', color: null, writable: true, hidden: false, keeps: { time: true, important: true, steps: true, reminder: true, repeat: true, files: true }, error: null, waiting: false }])
     if (process.platform !== 'win32') expect(statSync(join(dir, 'tasks.db')).mode & 0o777).toBe(0o600)
   })
 
-  it('makes a task with what it is given, and keeps it when Dispatch opens again', async () => {
+  it('makes a task with what it is given', async () => {
     const made = await tasks.create('local', { title: '  Make the passport appointment ', due: '2026-10-22', important: true })
     expect(made).toMatchObject({ list: 'local', title: 'Make the passport appointment', notes: '', due: '2026-10-22', important: true, done: null, parent: null, mail: null })
     db.close()
@@ -36,7 +36,7 @@ describe('the list on this Mac', () => {
     expect(reading.all()).toEqual([made])
   })
 
-  it('keeps the tasks and the changes waiting for a server in a file of the first version, and takes up what came after', async () => {
+  it('keeps the tasks and the changes waiting for a server in a file of the first version', async () => {
     const made = await tasks.create('local', { title: 'Renew the passport' })
     db.close()
     const old = new DatabaseSync(join(dir, 'tasks.db'))
@@ -49,7 +49,7 @@ describe('the list on this Mac', () => {
     expect(db.data().prepare('PRAGMA table_info(tasks)').all().map((c) => c.name)).toContain('assigned')
   })
 
-  it('keeps the address of whom a task’s mail is from, and takes up a file of the second version without it', async () => {
+  it('keeps the address of whom a task’s mail is from, and opens a store made without it', async () => {
     const mail = { messageId: '<offsite@acme.de>', accountId: 'a1', subject: 'Offsite', from: 'Anna Weber', address: 'anna@acme.de', date: null }
     const made = await tasks.create('local', { title: 'Book the room' }, { mail })
     expect(reading.all().find((t) => t.id === made.id).mail).toEqual(mail)
@@ -61,7 +61,7 @@ describe('the list on this Mac', () => {
     expect(reading.all().find((t) => t.id === made.id).mail).toEqual({ ...mail, address: null })
   })
 
-  it('is not made again from a newer Dispatch’s file, which this one cannot read', async () => {
+  it('is not made again from a newer Dispatch’s file', async () => {
     await tasks.create('local', { title: 'Renew the passport' })
     db.close()
     const newer = new DatabaseSync(join(dir, 'tasks.db'))
@@ -92,7 +92,7 @@ describe('the list on this Mac', () => {
     expect(made.mail).toEqual({ ...mail, address: null })
   })
 
-  it('marks a task done and not done again, keeping when it was first done', async () => {
+  it('marks a task done and not done again', async () => {
     const made = await tasks.create('local', { title: 'Book the table' })
     const done = await tasks.change(made.id, { done: true })
     expect(done.done).toEqual(expect.any(String))
@@ -133,7 +133,7 @@ describe('hiding a list', () => {
 })
 
 describe('more lists on this Mac', () => {
-  it('makes, renames, colors and deletes them, the first first and the others by name', async () => {
+  it('makes, renames, colors and deletes them', async () => {
     const work = tasks.makeList({ name: ' Work ', color: '#3B82F6' })
     tasks.makeList({ name: 'Errands' })
     expect(reading.lists().map((l) => [l.name, l.kind, l.color])).toEqual([
@@ -149,20 +149,20 @@ describe('more lists on this Mac', () => {
     expect(reading.lists().map((l) => l.name)).toEqual(['On this Mac', 'Errands'])
   })
 
-  it('refuses a list without a name, a color that is not one, and deleting the last', () => {
+  it('refuses a list without a name, a bad color and deleting the last', () => {
     expect(() => tasks.makeList({ name: '  ' })).toThrow('Give the list a name.')
     expect(() => tasks.makeList({ name: 'Work', color: 'blue' })).toThrow('That is not a color.')
     expect(() => tasks.deleteList('local')).toThrow(`The last list on ${here} can’t be deleted.`)
   })
 
-  it('refuses a name another list on this Mac has, made or renamed to, whatever its case', () => {
+  it('refuses a name another list has', () => {
     const work = tasks.makeList({ name: 'Work' })
     expect(() => tasks.makeList({ name: 'work ' })).toThrow('There is already a list named Work.')
     expect(() => tasks.changeList(work.id, { name: 'On this Mac' })).toThrow('There is already a list named On this Mac.')
     expect(tasks.changeList(work.id, { name: 'WORK' })).toMatchObject({ name: 'WORK' })
   })
 
-  it('keeps the first deleted once another is there, when Dispatch opens again', () => {
+  it('keeps the first deleted once another is there', () => {
     const errands = tasks.makeList({ name: 'Errands' })
     tasks.deleteList('local')
     db.close()
@@ -175,7 +175,7 @@ describe('more lists on this Mac', () => {
 describe('order', () => {
   const order = () => reading.all().sort((a, b) => (a.position ?? Infinity) - (b.position ?? Infinity) || a.created.localeCompare(b.created)).map((t) => t.title)
 
-  it('puts tasks in another order among themselves, leaving the rest where they were, and new ones last', async () => {
+  it('puts tasks in another order among themselves', async () => {
     for (const title of ['Milk', 'Bread', 'Eggs', 'Coffee']) await tasks.create('local', { title }), await new Promise((r) => setTimeout(r, 2))
     expect(order()).toEqual(['Milk', 'Bread', 'Eggs', 'Coffee'])
     const id = (title) => reading.all().find((t) => t.title === title).id
@@ -190,7 +190,7 @@ describe('order', () => {
     expect(order()).toEqual(['Eggs', 'Milk', 'Coffee', 'Bread', 'Butter'])
   })
 
-  it('keeps a task’s place when it is deleted and given back, or moved to another list', async () => {
+  it('keeps a task’s place when it is deleted and given back', async () => {
     for (const title of ['Milk', 'Bread', 'Eggs']) await tasks.create('local', { title }), await new Promise((r) => setTimeout(r, 2))
     const id = (title) => reading.all().find((t) => t.title === title).id
     tasks.order([id('Eggs'), id('Milk')])
@@ -202,7 +202,7 @@ describe('order', () => {
     expect(order()).toEqual(['Eggs', 'Bread', 'Milk'])
   })
 
-  it('keeps the place of a task never put in order when it is deleted and given back, or moved', async () => {
+  it('keeps the place of a task never put in order when it is deleted and given back', async () => {
     for (const title of ['Milk', 'Bread', 'Eggs']) await tasks.create('local', { title }), await new Promise((r) => setTimeout(r, 2))
     const id = (title) => reading.all().find((t) => t.title === title).id
     await tasks.restore(await tasks.remove(id('Bread')))
@@ -240,7 +240,7 @@ describe('steps', () => {
     expect((await tasks.change(demo.id, { parent: null })).parent).toBeNull()
   })
 
-  it('goes with its task when the task is deleted, and comes back with it', async () => {
+  it('goes with its task when the task is deleted', async () => {
     const mail = { messageId: '<offsite@acme.de>', subject: 'Offsite' }
     const slides = await tasks.create('local', { title: 'Slides', due: '2026-10-23' }, { mail })
     await tasks.create('local', { title: 'Usage numbers', parent: slides.id, done: true })
@@ -268,7 +268,7 @@ describe('lists that cannot be written to', () => {
 describe('tasks as iCalendar', () => {
   const now = new Date('2026-10-22T09:00:00Z')
 
-  it('writes a new task, with its due day, importance, parent and the mail it came from, and reads it back', () => {
+  it('writes a new task and reads it back', () => {
     const { uid, ics } = newTodo({ title: 'Send Anna the contract; signed', notes: 'Both copies', due: '2026-10-23', important: true, parent: 'slides@x', messageId: '<renewal/1@acme.de>' }, { uid: 'contract@dispatch', now })
     expect(uid).toBe('contract@dispatch')
     expect(ics).toContain('DUE;VALUE=DATE:20261023\r\n')
@@ -299,7 +299,7 @@ describe('tasks as iCalendar', () => {
     expect(ics).toContain('DUE:20261023T080000Z\r\n')
   })
 
-  it('changes a task another app wrote, keeping what Dispatch does not know of it', () => {
+  it('changes a task another app wrote', () => {
     const theirs = [
       'BEGIN:VCALENDAR',
       'VERSION:2.0',
@@ -331,7 +331,7 @@ describe('tasks as iCalendar', () => {
     expect(() => changeTodo(done, 'other', { done: true })).toThrow('That task is no longer in its list.')
   })
 
-  it('reads a task done without saying when as done, and leaves out what was called off', () => {
+  it('reads a task done without saying when as done', () => {
     const read = calendarOf(['BEGIN:VCALENDAR', 'BEGIN:VTODO', 'UID:a', 'SUMMARY:A', 'STATUS:COMPLETED', 'LAST-MODIFIED:20261020T100000Z', 'END:VTODO', 'BEGIN:VTODO', 'UID:b', 'STATUS:CANCELLED', 'END:VTODO', 'END:VCALENDAR'].join('\r\n'))
     expect(readTodo(read.todos[0]).done).toBe('2026-10-20T10:00:00.000Z')
     expect(readTodo(read.todos[1]).cancelled).toBe(true)
@@ -341,7 +341,7 @@ describe('tasks as iCalendar', () => {
 describe('reminders', () => {
   const at = (h, m = 0) => new Date(2026, 9, 22, h, m).getTime()
 
-  it('reminds of a task at its reminder, or at the time it is due, once, and not once it is done', async () => {
+  it('reminds of a task at its reminder or due time, once and not once it is done', async () => {
     await tasks.create('local', { title: 'Call Anna', due: new Date(at(10)).toISOString() })
     const flight = await tasks.create('local', { title: 'Check in', due: '2026-10-23', remind: new Date(at(18)).toISOString() })
     await tasks.create('local', { title: 'No time', due: '2026-10-22' })
@@ -353,7 +353,7 @@ describe('reminders', () => {
     await expect(tasks.create('local', { title: 'Bad', remind: 'tomorrow' })).rejects.toThrow('That is not a time to remind at.')
   })
 
-  it('counts what is due today or overdue for the morning, but steps and what is done', async () => {
+  it('counts what is due today or overdue for the morning', async () => {
     const offsite = await tasks.create('local', { title: 'Offsite', due: '2026-10-22' })
     await tasks.create('local', { title: 'Slides', parent: offsite.id, due: '2026-10-22' })
     await tasks.create('local', { title: 'Receipts', due: '2026-10-20' })
@@ -370,7 +370,7 @@ describe('reminders', () => {
     expect(when.morningDue('later', new Date(2026, 9, 24, 9))).toBe(false)
   })
 
-  it('writes a reminder as an alarm at its time, and reads one relative to when the task is due', () => {
+  it('writes a reminder as an alarm at its time', () => {
     const { ics } = newTodo({ title: 'Check in', due: '2026-10-23', remind: '2026-10-23T16:00:00.000Z' })
     expect(ics).toContain('TRIGGER;VALUE=DATE-TIME:20261023T160000Z\r\n')
     expect(readTodo(calendarOf(ics).todos[0]).remind).toBe('2026-10-23T16:00:00.000Z')
@@ -388,7 +388,7 @@ describe('repeating tasks', () => {
     return day.toLocaleDateString('sv')
   }
 
-  it('makes the next one when one is ticked off, with its steps undone, and the one done repeats no more', async () => {
+  it('makes the next one when one is ticked off, with its steps undone', async () => {
     const plants = await tasks.create('local', { title: 'Water the plants', due: today, repeat: 'FREQ=WEEKLY' })
     await tasks.create('local', { title: 'Fill the can', parent: plants.id, done: true })
     const done = await tasks.change(plants.id, { done: true })
@@ -397,7 +397,7 @@ describe('repeating tasks', () => {
     expect(reading.all().filter((t) => t.parent === done.next).map((t) => [t.title, t.done])).toEqual([['Fill the can', null]])
   })
 
-  it('makes the next one today or later for one done late, and moves its reminder as far', async () => {
+  it('makes the next one today or later for one done late', async () => {
     const late = inDays(-3)
     const remind = new Date(`${late}T08:00:00`).toISOString()
     const pills = await tasks.create('local', { title: 'Vitamins', due: late, repeat: 'FREQ=DAILY', remind })
@@ -412,7 +412,7 @@ describe('repeating tasks', () => {
     expect(reading.task(next)).toMatchObject({ due: inDays(1), remind: new Date(`${inDays(1)}T08:00:00`).toISOString() })
   })
 
-  it('keeps its reminder at the same time of day when the next one is on a day the clocks change', async () => {
+  it('keeps its reminder at the same time of day across a clock change', async () => {
     // Berlin goes to winter time on the 25th of October 2026 and to summer time on the 28th of March 2027, at night.
     for (const [late, now, next] of [['2026-10-22', '2026-10-25T12:00:00', '2026-10-25'], ['2027-03-25', '2027-03-28T12:00:00', '2027-03-28']]) {
       vi.useFakeTimers({ now: new Date(now), toFake: ['Date'] })
@@ -443,13 +443,13 @@ describe('repeating tasks', () => {
     expect(await ticked(skipped.id, '2027-03-28')).toMatchObject({ due: at('2027-03-29', '02:30'), remind: at('2027-03-29', '02:30') })
   })
 
-  it('keeps a month’s day where it can, and refuses what is not a way to repeat', async () => {
+  it('keeps a month’s day where it can', async () => {
     expect(when.nextDue('2027-01-31', 'FREQ=MONTHLY', new Date(2027, 0, 1))).toBe('2027-02-28')
     expect(when.nextDue('2027-01-15', 'FREQ=YEARLY;INTERVAL=2', new Date(2027, 0, 1))).toBe('2029-01-15')
     await expect(tasks.create('local', { title: 'Odd', repeat: 'FREQ=SECONDLY' })).rejects.toThrow('That is not a way to repeat.')
   })
 
-  it('keeps the 31st the last of the month after a shorter month, rather than the day that month ended on', async () => {
+  it('keeps the 31st the last of the month after a shorter month', async () => {
     // Ticked off on the 31st of January, then on the 28th of February: the next is due on the 31st of March.
     const rent = await tasks.create('local', { title: 'Pay the rent', due: '2027-01-31', repeat: 'FREQ=MONTHLY' })
     const { next: inFebruary } = await tasks.change(rent.id, { done: true })
@@ -515,14 +515,14 @@ describe('repeating tasks', () => {
     expect(newTodo({ title: 'Gym', due: '2026-10-28', repeat: rule }).ics).toContain(`RRULE:${rule}\r\n`)
   })
 
-  it('writes a repeat as an RRULE from the day it is due, and reads one back', () => {
+  it('writes a repeat as an RRULE and reads one back', () => {
     const { ics } = newTodo({ title: 'Plants', due: '2026-10-23', repeat: 'FREQ=WEEKLY;INTERVAL=2' })
     expect(ics).toContain('RRULE:FREQ=WEEKLY;INTERVAL=2\r\n')
     expect(ics).toContain('DTSTART;VALUE=DATE:20261023\r\n')
     expect(readTodo(calendarOf(ics).todos[0]).repeat).toBe('FREQ=WEEKLY;INTERVAL=2')
   })
 
-  it('keeps a start for a repeating task given another day, as a rule needs one', () => {
+  it('keeps a start for a repeating task given another day', () => {
     const { uid, ics } = newTodo({ title: 'Plants', due: '2026-10-26', repeat: 'FREQ=WEEKLY' })
     const moved = changeTodo(ics, uid, { due: '2026-10-28' })
     expect(moved).toContain('DUE;VALUE=DATE:20261028\r\n')
@@ -538,7 +538,7 @@ describe('repeating tasks', () => {
 describe('files', () => {
   const pdf = { filename: 'contract.pdf', contentType: 'application/pdf', content: Buffer.from('%PDF-1.4 signed').toString('base64') }
 
-  it('keeps a file on a task on this Mac, gives it back whole, and takes it away', async () => {
+  it('keeps a file on a task on this Mac', async () => {
     const made = await tasks.create('local', { title: 'Send Anna the contract' })
     const withFile = await tasksFiles.attach(made.id, pdf)
     expect(withFile.attachments).toEqual([{ id: expect.any(String), name: 'contract.pdf', type: 'application/pdf', size: 15 }])
@@ -550,7 +550,7 @@ describe('files', () => {
     expect(await tasksFiles.file(withFile.attachments[0].id)).toBeNull()
   })
 
-  it('keeps them when Dispatch opens again, and loses them with the task', async () => {
+  it('keeps them when Dispatch opens again', async () => {
     const made = await tasks.create('local', { title: 'Send Anna the contract' })
     const { attachments } = await tasksFiles.attach(made.id, pdf)
     db.close()
@@ -581,7 +581,7 @@ describe('files', () => {
     expect((await tasksFiles.attach(made.id, { ...pdf, filename: '../a"b\n.pdf' })).attachments[0].name).toBe('.._a_b_.pdf')
   })
 
-  it('writes a file into a task as an inline ATTACH, reads it back, and takes it out again', () => {
+  it('writes a file into a task as an inline ATTACH', () => {
     const { ics } = newTodo({ title: 'Send Anna the contract' }, { uid: 'contract@dispatch' })
     const written = changeTodo(ics, 'contract@dispatch', { attach: { name: 'contract.pdf', type: 'application/pdf', content: pdf.content } })
     expect(written.replace(/\r\n /g, '')).toContain('ATTACH;ENCODING=BASE64;VALUE=BINARY;FMTTYPE=application/pdf;FILENAME="contract.pdf"')

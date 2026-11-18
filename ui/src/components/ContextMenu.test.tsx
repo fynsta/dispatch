@@ -2,7 +2,7 @@ import { fireEvent, render, screen } from '@testing-library/react'
 import { expect, it, vi } from 'vitest'
 import { ContextMenu } from './ContextMenu'
 
-it('tells assistive technology an item’s key in ARIA’s words, and none for a sequence', () => {
+it('tells assistive technology an item’s key in ARIA’s words', () => {
   render(
     <ContextMenu
       x={0}

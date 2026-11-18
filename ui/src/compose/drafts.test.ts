@@ -34,26 +34,26 @@ describe('signatures', () => {
     expect(signatureBlock()).toBe('')
   })
 
-  it('swaps the old signature for the new one where the draft still has it', () => {
+  it('swaps the old signature for the new one', () => {
     const text = `Hello${signatureBlock('Old')}`
     expect(swapSignature(text, 'Old', 'New')).toBe(`Hello${signatureBlock('New')}`)
     expect(swapSignature(text, 'Old', '')).toBe('Hello')
   })
 
-  it('puts a signature in as it is, a $ in it too', () => {
+  it('puts a signature in as it is', () => {
     expect(swapSignature(`Hi${signatureBlock('Me')}`, 'Me', 'Foo $$ Consulting, $& $1')).toBe(`Hi${signatureBlock('Foo $$ Consulting, $& $1')}`)
   })
 
-  it('puts a first name in for {first_name} as it is, a $ in it too', () => {
+  it('puts a first name in for {first_name} as it is', () => {
     expect(withFirstName('Hi {first_name}, {first_name}!', 'Ma$$ Smith <m@example.com>')).toBe('Hi Ma$$, Ma$$!')
   })
 
-  it('gives a message with nothing written the new signature, though the old account had none', () => {
+  it('gives a message with nothing written the new signature', () => {
     expect(swapSignature('', undefined, 'Work')).toBe(signatureBlock('Work'))
     expect(swapSignature('\n', '', '')).toBe('')
   })
 
-  it('leaves the text alone when the old signature is gone or there was none', () => {
+  it('leaves the text alone when the old signature is gone', () => {
     expect(swapSignature('Hello\n\n-- \nEdited', 'Old', 'New')).toBe('Hello\n\n-- \nEdited')
     expect(swapSignature('Hello', undefined, 'New')).toBe('Hello')
     // A reply with nothing written yet takes the new one above the quote, as one begun from that address would have.
@@ -67,7 +67,7 @@ describe('signatures', () => {
 })
 
 describe('replyDraft', () => {
-  it('replies to the sender, quoting the message below the signature', () => {
+  it('replies to the sender, quoting the message', () => {
     const m = message()
     expect(replyDraft('reply', m, account, 'Sig')).toEqual({
       accountId: 'me',
@@ -83,13 +83,13 @@ describe('replyDraft', () => {
     })
   })
 
-  it('says whom a reply to a message from a list reaches the list at, unless the list was asked for', () => {
+  it('says whom a reply to a list message reaches, unless the list is asked for', () => {
     const m = message({ list: { id: 'dev.x', name: 'Dev', post: 'dev@x.org' }, replyTo: [{ name: '', address: 'Dev@x.org' }] })
     expect(replyDraft('all', m, account).answering?.list).toEqual({ name: 'Dev', addresses: ['dev@x.org'] })
     expect(replyDraft('list', m, account).answering?.list).toBeUndefined()
   })
 
-  it('replies to the sender only where Reply goes, but never to the list', () => {
+  it('replies to the sender, never to the list', () => {
     const desk = { name: 'Desk', address: 'desk@example.com' }
     expect(replyDraft('all', message({ replyTo: [desk] }), account).answering?.sender).toBe('Desk <desk@example.com>')
     const dev = { name: 'Dev', address: 'dev@x.org' }
@@ -97,22 +97,22 @@ describe('replyDraft', () => {
     expect(replyDraft('reply', message({ list, replyTo: [dev] }), account).answering?.sender).toBe('Anna <anna@example.com>')
   })
 
-  it('has no sender to reply to alone where the list sends as itself', () => {
+  it('has no sender to reply to for a list that sends as itself', () => {
     const dev = { name: 'Anna via Dev', address: 'dev@x.org' }
     const m = message({ from: dev, replyTo: [dev], to: [dev], list: { id: 'dev.x', name: 'Dev', post: 'dev@x.org' } })
     expect(replyDraft('reply', m, account).answering).toMatchObject({ sender: '', list: { addresses: ['dev@x.org'] } })
   })
 
-  it('keeps a Reply-To the author set to themselves out of the list’s addresses', () => {
+  it('keeps the author’s own Reply-To out of the list’s addresses', () => {
     const m = message({ replyTo: [anna], list: { id: 'dev.x', name: 'Dev', post: 'dev@x.org' } })
     expect(replyDraft('all', m, account).answering?.list?.addresses).toEqual(['dev@x.org'])
   })
 
-  it('names who a reply to your own message goes back to as the sender', () => {
+  it('names who a reply to your own message goes back to', () => {
     expect(replyDraft('all', message({ from: me }), account).answering?.sender).toBe('Ben <ben@example.com>')
   })
 
-  it('answers and forwards encrypted mail encrypted, where the account can encrypt', () => {
+  it('answers and forwards encrypted mail encrypted', () => {
     const secret = message({ security: { encrypted: { ok: true } } })
     const certified = { ...account, smime: { addresses: ['me@example.com'], sign: true } }
     expect(replyDraft('reply', secret, certified).encrypt).toBe(true)
@@ -127,7 +127,7 @@ describe('replyDraft', () => {
     expect(replyDraft('forward', message({ subject: 'FWD: Lunch' }), account).subject).toBe('FWD: Lunch')
   })
 
-  it('does not put Re: before AW: or Antwort:, nor Fwd: before WG: or FW:, as German and other mail apps write them', () => {
+  it('does not stack Re: or Fwd: on German prefixes', () => {
     for (const subject of ['AW: Lunch', 'Antwort: Lunch', 'SV: Lunch', 'Re[2]: Lunch', 'Re : Lunch']) expect(replyDraft('reply', message({ subject }), account).subject).toBe(subject)
     for (const subject of ['WG: Lunch', 'FW: Lunch', 'TR: Lunch']) expect(replyDraft('forward', message({ subject }), account).subject).toBe(subject)
     // A reply to a forward, and the other way round, still say so.
@@ -146,30 +146,30 @@ describe('replyDraft', () => {
     expect(draft.to).toBe('Ben <ben@example.com>, carla@example.com')
   })
 
-  it('copies everyone else on reply all, leaving out you and the sender', () => {
+  it('copies everyone else on reply all', () => {
     const draft = replyDraft('all', message({ cc: [carla, { name: 'Anna again', address: 'ANNA@example.com' }] }), account)
     expect(draft.to).toBe('Anna <anna@example.com>')
     expect(draft.cc).toBe('Ben <ben@example.com>, carla@example.com')
   })
 
-  it('replies to the list at its List-Post address, copying nobody', () => {
+  it('replies to the list at its List-Post address', () => {
     const draft = replyDraft('list', message({ list: { id: 'lunch.example.com', name: 'Lunch club', post: 'lunch@example.com' }, replyTo: [anna] }), account)
     expect(draft).toMatchObject({ to: 'Lunch club <lunch@example.com>', cc: '', subject: 'Re: Lunch', inReplyTo: '<2@x>' })
   })
 
-  it('replies to the group address it came through where no mailing list takes replies', () => {
+  it('replies to the group address it came through', () => {
     const team = { name: 'Team', address: 'team@example.com' }
     const draft = replyDraft('list', message({ to: [team], cc: [carla] }), account, undefined, undefined, undefined, [], { group: team })
     expect(draft).toMatchObject({ to: 'Team <team@example.com>', cc: '' })
   })
 
-  it('leaves out on reply all those known to be in a group address it goes to', () => {
+  it('leaves out group members on reply all', () => {
     const team = { name: 'Team', address: 'team@example.com' }
     const draft = replyDraft('all', message({ to: [team, ben], cc: [carla] }), account, undefined, undefined, undefined, [], { members: new Set(['ben@example.com']) })
     expect(draft.cc).toBe('Team <team@example.com>, carla@example.com')
   })
 
-  it('leaves out on reply all a person with no address, and none after it for that', () => {
+  it('leaves out a person with no address on reply all', () => {
     const nobody = { name: 'undisclosed-recipients' } as Message['to'][number]
     const draft = replyDraft('all', message({ to: [nobody, me], cc: [{ ...nobody, name: 'Board' }, ben, carla] }), account)
     expect(draft.cc).toBe('Ben <ben@example.com>, carla@example.com')
@@ -201,7 +201,7 @@ describe('replyDraft', () => {
     )
   })
 
-  it('quotes formatted mail as its HTML in a blockquote, below the signature', () => {
+  it('quotes formatted mail as HTML in a blockquote', () => {
     const m = message({ html: '<html><head><style>p { color: red }</style></head><body><p>Lunch at <b>noon</b>?</p></body></html>' })
     const draft = replyDraft('reply', m, account, 'Sig')
     expect(draft.text).toBe('\n\n-- \nSig')
@@ -219,7 +219,7 @@ describe('replyDraft', () => {
     )
   })
 
-  it('quotes only the text chosen, in plain mail and formatted', () => {
+  it('quotes only the text chosen', () => {
     const m = message({ text: 'Line one\nLine two\nLine three' })
     expect(replyDraft('reply', m, account, undefined, undefined, 'Line two\nLine three').text).toBe(`\n\nOn ${when(m)}, Anna <anna@example.com> wrote:\n> Line two\n> Line three`)
     const formatted = message({ html: '<p>Lunch at <b>noon</b>?</p><p>Bring <i>cake</i></p>' })
@@ -228,7 +228,7 @@ describe('replyDraft', () => {
     expect(draft.quote).not.toContain('noon')
   })
 
-  it('quotes and forwards plain text as it was written, with nothing in it formatting', () => {
+  it('quotes and forwards plain text as written', () => {
     const lines = ['2. Mai passt', '*wichtig*', '# 3 Leute', '- ja', '> nein', '__init__ und C:\\_x', 'Siehe https://example.com/_a_ und ~~so~~ [1](2)']
     const m = message({ from: { name: '1. FC *Anna*', address: 'anna@example.com' }, subject: '**Lunch**', text: lines.join('\n') })
     for (const kind of ['reply', 'forward'] as const) {
@@ -257,12 +257,12 @@ describe('a quoted original’s HTML', () => {
 })
 
 describe('firstName', () => {
-  it('is the first word of the first recipient’s name, or else of their address', () => {
+  it('is the first word of the first recipient’s name', () => {
     expect(firstName('Anna Schmidt <anna@example.com>, ben@example.com')).toBe('Anna')
     expect(firstName('anna.schmidt@example.com')).toBe('Anna')
   })
 
-  it('is the given name of one written "Surname, Given", as a reply puts it', () => {
+  it('is the given name of one written “Surname, Given”', () => {
     expect(firstName('"Weber, Jonas" <jonas@example.com>, anna@example.com')).toBe('Jonas')
     expect(firstName('"Dr. Anna Müller" <anna@example.com>')).toBe('Anna')
     expect(firstName('"Prof. Dr. Weber, Jonas" <jonas@example.com>')).toBe('Jonas')
@@ -286,7 +286,7 @@ describe('identities', () => {
     expect(identityFor(message({ from: { name: 'Sales', address: 'sales@example.com' }, to: [anna] }), account, identities)).toBe('sales@example.com')
   })
 
-  it('leaves the account’s own address, or none found, to the account', () => {
+  it('leaves the account’s own address to the account', () => {
     expect(identityFor(message(), account, identities)).toBeUndefined()
     expect(identityFor(message({ to: [{ name: 'List', address: 'list@example.org' }], cc: [] }), account, identities)).toBeUndefined()
   })
@@ -311,7 +311,7 @@ describe('identities', () => {
     expect(draft.cc).toBe('Ben <ben@example.com>, carla@example.com')
   })
 
-  it('answers mail in a mailbox’s shared folder as that mailbox, unless it went to another of your addresses', () => {
+  it('answers shared-folder mail as that mailbox, unless it went to another of your addresses', () => {
     const team = { name: '', email: 'team@example.com', source: 'shared' as const }
     const m = message({ to: [ben] })
     expect(replyAs('reply', m, account, [...identities, team], {}, undefined, {}, 'Team@example.com')).toMatchObject({ from: 'team@example.com' })
@@ -321,13 +321,13 @@ describe('identities', () => {
     expect(replyAs('reply', toSales, account, [...identities, team], {}, undefined, {}, 'team@example.com')).toMatchObject({ from: 'sales@example.com' })
   })
 
-  it('answers your own message from an alias to the people it went to, not to you', () => {
+  it('answers your own message from an alias to its recipients', () => {
     const m = message({ from: { name: 'Me', address: 'me@alias.com' }, to: [ben], cc: [me, carla] })
     const draft = replyAs('all', m, account, identities, {})
     expect(draft).toMatchObject({ from: 'me@alias.com', to: 'Ben <ben@example.com>', cc: 'carla@example.com' })
   })
 
-  it('replies from the identity a message went to, with its signature', () => {
+  it('replies from the identity a message went to', () => {
     const m = message({ to: [{ name: 'Sales', address: 'Sales@example.com' }] })
     const draft = replyAs('reply', m, account, identities, { me: 'Me', 'me sales@example.com': 'Sales team' })
     expect(draft.from).toBe('sales@example.com')
@@ -351,27 +351,27 @@ describe('recipients', () => {
     expect(recipients('')).toEqual([])
   })
 
-  it('splits after an <address> that more follows, so none is taken for part of another’s name', () => {
+  it('splits after an <address> that more follows', () => {
     expect(recipients('Jonas <jonas@example.com> Anna <anna@example.com>')).toEqual(['Jonas <jonas@example.com>', 'Anna <anna@example.com>'])
     expect(recipients('"A > B" <ab@example.com> <c@example.com>, Dr (work) <d@example.com>')).toEqual(['"A > B" <ab@example.com>', '<c@example.com>', 'Dr (work) <d@example.com>'])
   })
 
-  it('splits at semicolons too, as Outlook writes a list of addresses', () => {
+  it('splits at semicolons too', () => {
     expect(recipients('anna@example.com; Ben <ben@example.com>;carla@example.com')).toEqual(['anna@example.com', 'Ben <ben@example.com>', 'carla@example.com'])
     expect(recipients('"Weber; Jonas" <jonas@example.com>; anna@example.com')).toEqual(['"Weber; Jonas" <jonas@example.com>', 'anna@example.com'])
   })
 
-  it('keeps a word without an address apart from the named address after it, as the chips they were', () => {
+  it('keeps a word without an address apart from the next address', () => {
     expect(recipients('zorro, Anna Becker <anna@example.com>')).toEqual(['zorro', 'Anna Becker <anna@example.com>'])
   })
 
-  it('reads typed or pasted text’s “Weber, Jonas <…>” as one person, quoting the name as a line writes it', () => {
+  it('reads “Weber, Jonas <…>” as one person', () => {
     expect(typedRecipients('Weber, Jonas <jonas@example.com>, ben@example.com')).toEqual(['"Weber, Jonas" <jonas@example.com>', 'ben@example.com'])
     expect(typedRecipients('"Weber; Jonas" <jonas@example.com>; Weber, Jonas <Jonas@Example.com>')).toEqual(['"Weber; Jonas" <jonas@example.com>', '"Weber, Jonas" <Jonas@Example.com>'])
     expect(typedRecipients('Anna, ben@example.com')).toEqual(['Anna', 'ben@example.com'])
   })
 
-  it('takes an address alone or after a name, and nothing else', () => {
+  it('takes an address alone or after a name', () => {
     expect(['anna@example.com', 'Anna <anna@example.com>', '"Weber, Jonas" <jonas@test>'].every(isRecipient)).toBe(true)
     expect(['Anna', 'anna@', '@example.com', 'Anna <>', 'anna @example.com'].some(isRecipient)).toBe(false)
   })
@@ -381,7 +381,7 @@ describe('forwarding a whole conversation', () => {
   const first = message({ subject: 'Lunch', text: 'Friday?', messageId: '<1@x>', date: '2026-10-20T10:00:00.000Z' })
   const second = message({ subject: 'Re: Lunch', from: me, to: [anna], cc: [], text: 'Noon works.', messageId: '<2@x>', date: '2026-10-20T11:00:00.000Z' })
 
-  it('passes on every message, oldest first, each under its header', () => {
+  it('passes on every message, oldest first', () => {
     const draft = forwardAllDraft([first, second], account, 'Sig')
     expect(draft.subject).toBe('Fwd: Re: Lunch')
     expect(draft.forwarding).toBe('<2@x>')
@@ -393,7 +393,7 @@ describe('forwarding a whole conversation', () => {
     )
   })
 
-  it('passes it on formatted where one message is, keeping the plain one’s lines', () => {
+  it('passes it on formatted where one message is', () => {
     const draft = forwardAllDraft([first, { ...second, html: '<html><body><p>Noon <b>works</b>.</p></body></html>' }], account)
     expect(draft.text).toBe('')
     expect(draft.quote).toContain('<div style="white-space:pre-wrap">Friday?</div><hr><p>From: Me &lt;me@example.com&gt;')

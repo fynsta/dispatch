@@ -104,7 +104,7 @@ describe('When', () => {
     expect(onPick).not.toHaveBeenCalled()
   })
 
-  it('leaves the keys of an input method’s composition to it, as ↵ taking a candidate', () => {
+  it('leaves the keys of an input method’s composition to it', () => {
     const { log } = setup()
     // As Chromium sends them with an input method: isComposing, and keyCode 229 whatever the key (fireEvent sends neither unless told).
     for (const key of ['Enter', 'Escape', 'ArrowDown']) fireEvent.keyDown(screen.getByRole('textbox'), { key, isComposing: true, keyCode: 229 })

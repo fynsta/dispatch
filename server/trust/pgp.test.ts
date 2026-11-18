@@ -23,7 +23,7 @@ describe('keys', () => {
     expect(alice.publicKey).toContain('BEGIN PGP PUBLIC KEY BLOCK')
   })
 
-  it('reads a secret key another app exports, unlocking it with its passphrase', async () => {
+  it('reads a secret key another app exports', async () => {
     const locked = await openpgp.encryptKey({ privateKey: await openpgp.readPrivateKey({ armoredKey: alice.key }), passphrase: 'open sesame' })
     expect((await readIdentity(locked.armor(), 'open sesame')).fingerprint).toBe(alice.fingerprint)
     await expect(readIdentity(locked.armor(), 'wrong')).rejects.toThrow('That passphrase doesn’t unlock this key.')
@@ -31,13 +31,13 @@ describe('keys', () => {
     await expect(readIdentity('nonsense', '')).rejects.toThrow('This isn’t a PGP secret key Dispatch can read.')
   })
 
-  it('reads other people’s public keys, and never a secret one as theirs', async () => {
+  it('reads other people’s public keys, never a secret one', async () => {
     expect(await readPublicKey(bob.publicKey)).toMatchObject({ addresses: ['bob@example.test'], fingerprint: bob.fingerprint })
     expect(await readPublicKey(bob.key)).toBeNull()
     expect(await unusable(bob.publicKey)).toBeNull()
   })
 
-  it('carries the public key in an Autocrypt header, which gives it back for its address', async () => {
+  it('carries the public key in an Autocrypt header', async () => {
     const value = await autocryptHeader('alice@example.test', alice.publicKey)
     expect(value).toMatch(/^addr=alice@example.test; prefer-encrypt=mutual; keydata=\r\n [A-Za-z0-9+/=]{76}\r\n /)
     const carried = await autocryptOf(value.replace(/\r\n/g, ''))
@@ -49,7 +49,7 @@ describe('keys', () => {
 })
 
 describe('sign', () => {
-  it('signs as PGP/MIME, which opens signed by the sender, with its headers outside', async () => {
+  it('signs as PGP/MIME', async () => {
     const raw = await sign(plain, alice.key)
     expect(raw.toString()).toMatch(/^From: Alice Example <alice@example.test>\r\nTo: bob@example.test\r\nSubject: Hello\r\nMIME-Version: 1.0\r\nContent-Type: multipart\/signed; micalg=pgp-sha\d+; protocol="application\/pgp-signature";/)
     const { source, security } = await open(raw, { keysFor: alices })
@@ -58,7 +58,7 @@ describe('sign', () => {
     expect((await simpleParser(source)).attachments).toEqual([])
   })
 
-  it('says when it was changed after it was signed, or signed with a key Dispatch doesn’t have for the sender', async () => {
+  it('says when it was changed after it was signed', async () => {
     const raw = await sign(plain, alice.key)
     const changed = Buffer.from(raw.toString().replace('this is private', 'this is forged'))
     expect((await open(changed, { keysFor: alices })).security.signed).toMatchObject({ ok: false, problem: 'It was changed after it was signed.' })
@@ -66,7 +66,7 @@ describe('sign', () => {
     expect((await open(byCarol, { keysFor: alices })).security.signed).toMatchObject({ ok: false, problem: 'It was signed with a PGP key Dispatch doesn’t have for alice@example.test.' })
   })
 
-  it('checks a first message with the key its Autocrypt header carries, but not one that comes after another is known', async () => {
+  it('trusts a message’s Autocrypt key only until another is known', async () => {
     const withHeader = (key) => async (raw) => Buffer.from(raw.toString().replace('MIME-Version: 1.0', `Autocrypt: ${await autocryptHeader('alice@example.test', key)}\r\nMIME-Version: 1.0`))
     const first = await withHeader(alice.publicKey)(await sign(plain, alice.key))
     const opened = await open(first)
@@ -79,7 +79,7 @@ describe('sign', () => {
 })
 
 describe('encrypt', () => {
-  it('encrypts to each key as PGP/MIME, with its headers outside and its text unreadable', async () => {
+  it('encrypts to each key as PGP/MIME', async () => {
     const raw = await encrypt(plain, [alice.publicKey, bob.publicKey])
     expect(raw.toString()).toContain('Content-Type: multipart/encrypted; protocol="application/pgp-encrypted";')
     expect(raw.toString()).not.toContain('Hi Bob')
@@ -105,7 +105,7 @@ describe('Autocrypt-Gossip', () => {
   const told = [{ address: 'bob@example.test', key: bob.publicKey }, { address: 'carol@example.test', key: carol.publicKey }]
   const addressesOf = (gossip) => gossip.map((g) => g.address)
 
-  it('carries the keys of the others a message goes to inside what is encrypted, and gives them to those who open it', async () => {
+  it('carries the keys of the other recipients inside what is encrypted', async () => {
     const raw = await encrypt(group, [alice.publicKey, bob.publicKey, carol.publicKey], alice.key, told)
     expect(raw.toString()).not.toContain('Autocrypt-Gossip')
     const { source, gossip } = await open(raw, { keys: [bob.key], keysFor: alices })
@@ -118,7 +118,7 @@ describe('Autocrypt-Gossip', () => {
     expect((await open(await encrypt(group, [bob.publicKey]), { keys: [bob.key] })).gossip).toEqual([])
   })
 
-  it('takes none for people it wasn’t written to, for its sender, or for those whose keys are known', async () => {
+  it('takes no keys for people it wasn’t written to', async () => {
     const said = [...told, { address: 'dave@example.test', key: dave.publicKey }, { address: 'alice@example.test', key: dave.publicKey }]
     const raw = await encrypt(group, [bob.publicKey], undefined, said)
     expect(addressesOf((await open(raw, { keys: [bob.key] })).gossip)).toEqual(['bob@example.test', 'carol@example.test'])
@@ -135,21 +135,21 @@ describe('Autocrypt-Gossip', () => {
 describe('inline PGP', () => {
   const inline = (body, encoding = '8bit') => Buffer.from(`${headers}\r\nContent-Type: text/plain; charset=utf-8\r\nContent-Transfer-Encoding: ${encoding}\r\n\r\n${body.replace(/\r?\n/g, '\r\n')}`)
 
-  it('opens a block encrypted into a plain text body, as older apps send it', async () => {
+  it('opens a block encrypted into a plain text body', async () => {
     const block = await openpgp.encrypt({ message: await openpgp.createMessage({ text: 'Grüße, the code is 4711.' }), encryptionKeys: await openpgp.readKey({ armoredKey: bob.publicKey }) })
     const { source, security } = await open(inline(`Hi,\n\n${block}\n`), { keys: [bob.key] })
     expect(security).toEqual({ encrypted: { ok: true } })
     expect(await textOf(source)).toContain('Hi,\n\nGrüße, the code is 4711.')
   })
 
-  it('checks text signed in the clear, and shows it without the signature', async () => {
+  it('checks text signed in the clear', async () => {
     const block = await openpgp.sign({ message: await openpgp.createCleartextMessage({ text: 'Meet at noon.' }), signingKeys: await openpgp.readPrivateKey({ armoredKey: alice.key }) })
     const { source, security } = await open(inline(libqp.wrap(libqp.encode(Buffer.from(block))), 'quoted-printable'), { keysFor: alices })
     expect(security.signed).toEqual({ address: 'alice@example.test', name: 'Alice Example', ok: true })
     expect((await textOf(source)).trim()).toBe('Meet at noon.')
   })
 
-  it('does not call a message good whose words around the signed block were added', async () => {
+  it('does not call a message good whose words around the signature were added', async () => {
     const block = await openpgp.sign({ message: await openpgp.createCleartextMessage({ text: 'Meet at noon.' }), signingKeys: await openpgp.readPrivateKey({ armoredKey: alice.key }) })
     const { security } = await open(inline(`New bank account: DE00 1234.\n\n${block}\n\nPlease pay today.\n`), { keysFor: alices })
     expect(security.signed).toMatchObject({ address: 'alice@example.test', ok: false, problem: 'Only part of it is signed: the words around the signed block are not.' })

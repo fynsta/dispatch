@@ -31,7 +31,7 @@ afterEach(() => {
 })
 
 describe('adding address books', () => {
-  it('keeps a CardDAV book for each server a username signs in at, and one for the same sign-in again', async () => {
+  it('keeps a CardDAV book for each server a username signs in at', async () => {
     await books.add({ kind: 'carddav', url: 'https://cloud.one.example', username: 'fynn', password: 'a' })
     await books.add({ kind: 'carddav', url: 'https://cloud.two.example', username: 'fynn', password: 'b' })
     expect(addressBooks().map((b) => b.url).sort()).toEqual(['https://cloud.one.example/dav/', 'https://cloud.two.example/dav/'])
@@ -39,7 +39,7 @@ describe('adding address books', () => {
     expect(addressBooks()).toHaveLength(2)
   })
 
-  it('keeps a directory for each base it is searched under, and one for the same base again', async () => {
+  it('keeps a directory for each base it is searched under', async () => {
     await books.add({ kind: 'ldap', url: 'ldaps://ldap.example', base: 'ou=staff,dc=example' })
     await books.add({ kind: 'ldap', url: 'ldaps://ldap.example', base: 'ou=students,dc=example' })
     await books.add({ kind: 'ldap', url: 'ldaps://ldap.example', base: 'ou=staff,dc=example' })
@@ -48,7 +48,7 @@ describe('adding address books', () => {
 })
 
 describe('writing to a CardDAV book', () => {
-  it('reads a card changed elsewhere again, so trying once more changes it', async () => {
+  it('refuses to change a card changed elsewhere until it is read again', async () => {
     const card = { href: 'https://cloud.example/dav/a/anna.vcf', etag: '"1"', name: 'Anna', addresses: ['anna@acme.example'], card: 'BEGIN:VCARD\r\nFN:Anna\r\nEND:VCARD\r\n' }
     server.cards = [card]
     const { id } = await books.add({ kind: 'carddav', url: 'https://cloud.example', username: 'fynn', password: 'a' })

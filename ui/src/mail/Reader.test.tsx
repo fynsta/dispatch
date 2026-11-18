@@ -78,7 +78,7 @@ describe('the conversation', () => {
     expect(opened()[0].querySelector('.folded-files')).toBeNull()
   })
 
-  it('opens a folded message with a click, and folds it again', async () => {
+  it('opens and folds a message with a click', async () => {
     const messages = conversation()
     const { server } = open(messages)
     fireEvent.click(folded()[0])
@@ -99,7 +99,7 @@ describe('the conversation', () => {
     expect(folded()).toHaveLength(0)
   })
 
-  it('shows the whole conversation once it is looked up, my replies as Me', async () => {
+  it('shows the whole conversation once it is looked up', async () => {
     const messages = conversation()
     const mine = mail({ folder: 'Sent', subject: 'Re: Lunch?', messageId: '<4@test>', parents: ['<3@test>'], from: self, to: [anna], seen: true, date: day(4) })
     open([...messages, mine], { conversation: [...messages, mine] })
@@ -137,7 +137,7 @@ describe('the conversation', () => {
     expect(onDiscard.mock.calls.map(([m]) => m.id)).toEqual([draft.id])
   })
 
-  it('names each message for a screen reader by who wrote it and when, and says a folded one is folded', () => {
+  it('names each message for a screen reader', () => {
     open(conversation())
     expect(opened()[0]).toHaveAccessibleName(/^From Ben Okafor, /)
     expect(screen.getByRole('region', { name: /^From Anna Schmidt, / })).toBe(opened()[1])
@@ -186,7 +186,7 @@ describe('the conversation', () => {
     })
   })
 
-  it('keeps the message it was opened from the one N and P are on, with an answer after it', () => {
+  it('keeps the opened message as the one N and P are on', () => {
     const first = mail({ seen: true, date: day(1) })
     const answer = mail({ seen: true, from: self, date: day(2) })
     const c = { current: null as ReaderControl | null }
@@ -217,7 +217,7 @@ describe('the conversation', () => {
     expect(document.querySelector('.reader-message .reader-who .small')).toHaveTextContent(/^to Anna Schmidt, ben@example\.com$/)
   })
 
-  it('shows whoever a name in the header names in the person panel, and their menu on a right-click', () => {
+  it('shows the person a header name names in the panel', () => {
     const onPerson = vi.fn()
     const onPersonMenu = vi.fn()
     const team = { name: 'Team', address: 'team@example.com' }
@@ -231,7 +231,7 @@ describe('the conversation', () => {
     expect(onPersonMenu).toHaveBeenCalledWith(ben, { x: 5, y: 6 })
   })
 
-  it('says who in a team sent a message on its behalf, as its Sender says', async () => {
+  it('says who sent a message on a team’s behalf', async () => {
     const support = { name: 'Support', address: 'support@example.com' }
     const onPerson = vi.fn()
     open([mail({ messageId: '<behalf@test>', from: support, to: [anna] })], { onPerson }, { '<behalf@test>': { from: support, by: ben, text: 'Sent you a new one.' } })
@@ -254,7 +254,7 @@ describe('the conversation', () => {
     await waitFor(() => expect([...document.querySelectorAll('.recipients-line')].map((e) => e.textContent)).toEqual(['to Anna Schmidt', 'cc Carol Diaz', 'bcc Dan Lee']))
   })
 
-  it('names the user "me" among whom a message went to, whatever name the sender gave them', async () => {
+  it('names the user “me” among whom a message went to', async () => {
     open([mail({ messageId: '<me@test>', to: [anna, { name: 'Mila', address: self.address }] })], {}, { '<me@test>': { cc: [{ name: 'Someone', address: self.address }] } })
     await waitFor(() => expect([...document.querySelectorAll('.recipients-line')].map((e) => e.textContent)).toEqual(['to Anna Schmidt, me', 'cc me']))
   })
@@ -285,7 +285,7 @@ describe('the conversation', () => {
     const line = (field: string) => [...document.querySelectorAll<HTMLElement>('.recipients-line')].find((e) => e.textContent?.startsWith(`${field} `))!
     const showing = (field: string) => [...line(field).querySelectorAll<HTMLElement>('.recipients-person')].filter((p) => p.style.visibility !== 'hidden').map((p) => p.textContent)
 
-    it('shows the names that fit whole and counts the rest, which unfolds that line alone', async () => {
+    it('shows the names that fit and counts the rest', async () => {
       open([mail({ messageId: '<many@test>', to: many(5, 'to.example') })], {}, { '<many@test>': { cc: many(4, 'cc.example') } })
       await waitFor(() => expect(line('cc')).toBeTruthy())
       expect(showing('to')).toEqual(['Person 1,', 'Person 2,'])
@@ -335,7 +335,7 @@ describe('the conversation', () => {
     expect(title.contains(getSelection()!.getRangeAt(0).endContainer)).toBe(true)
   })
 
-  it('shows the sender’s initials, covered by their picture once it loads', () => {
+  it('covers the sender’s initials with their picture', () => {
     open([mail({ from: anna, seen: true })])
     const avatar = opened()[0].querySelector('.avatar')!
     expect(avatar).toHaveTextContent('AS')
@@ -347,7 +347,7 @@ describe('the conversation', () => {
     expect(picture).toHaveClass('loaded')
   })
 
-  it('keeps the initials of a sender without a picture or an address', () => {
+  it('keeps initials for a sender with no picture', () => {
     open([mail({ from: anna, seen: true, date: day(1) })], { conversation: [mail({ from: anna, seen: true, date: day(1) }), mail({ from: { name: 'Nobody' }, seen: true, date: day(2) })] })
     const [known, unknown] = [...document.querySelectorAll('.avatar')]
     fireEvent.error(known.querySelector('img')!)
@@ -413,7 +413,7 @@ describe('a message', () => {
     expect(screen.queryByText(/Lunch on Friday/)).toBeNull()
   })
 
-  it('shows the message a reply quotes that never arrived, where it was quoted, and answers it', async () => {
+  it('shows a quoted message that never arrived', async () => {
     const message = mail({ subject: 'Re: Lunch?', messageId: '<ben@test>', parents: ['<anna@test>'], from: ben, date: day(2) })
     const html = `<p>Count me in.</p><div class="gmail_quote"><div class="gmail_attr">On Tue, 3 Nov 2026 at 10:00, Anna Schmidt &lt;anna@example.com&gt; wrote:<br></div><blockquote class="gmail_quote">Lunch on Friday?</blockquote></div>`
     const { onReply } = open([message], {}, { '<ben@test>': { html } })
@@ -429,7 +429,7 @@ describe('a message', () => {
     expect(onReply).toHaveBeenCalledWith('reply', { message: expect.objectContaining({ messageId: '<anna@test>', from: anna }) })
   })
 
-  it('answers a message alone in its conversation from its own buttons', async () => {
+  it('answers a lone message from its own buttons', async () => {
     const { onReply } = open([mail({ messageId: '<alone@test>', from: ben })], {}, { '<alone@test>': { text: 'Just a note.' } })
     await screen.findByText('Just a note.')
     fireEvent.click(screen.getByRole('button', { name: 'Reply all to this message' }))
@@ -493,7 +493,7 @@ describe('a message', () => {
     expect(save).toHaveAttribute('href', card.getAttribute('href'))
   })
 
-  it('saves with a click a file that can’t be shown, and offers no Quick Look for it', async () => {
+  it('saves a file that can’t be shown, with no Quick Look', async () => {
     const message = mail({ messageId: '<files@test>' })
     const open_ = vi.fn()
     open([message], { quickLook: { shows: (f) => f.filename !== 'Budget.xlsx', open: open_ } }, { '<files@test>': { attachments: [{ index: 0, filename: 'Budget.xlsx', contentType: 'application/vnd.ms-excel', size: 512 }] } })
@@ -553,7 +553,7 @@ describe('a message', () => {
     expect(onSaveAll).toHaveBeenCalledWith(message)
   })
 
-  it('opens a menu on a right-click on a link in plain text, to open or copy it', async () => {
+  it('opens a menu on a right-click on a plain-text link', async () => {
     const writeText = vi.fn().mockResolvedValue(undefined)
     Object.assign(navigator, { clipboard: { writeText } })
     open([mail({ messageId: '<links@test>' })], {}, { '<links@test>': { text: 'Read https://example.com/page.' } })
@@ -565,7 +565,7 @@ describe('a message', () => {
     expect(screen.queryByRole('menu')).toBeNull()
   })
 
-  it('opens a menu on a right-click on the title of a feed’s item, to open its page as a click does, behind Dispatch, or copy it', async () => {
+  it('opens a menu on a right-click on a feed item’s title', async () => {
     const writeText = vi.fn().mockResolvedValue(undefined)
     Object.assign(navigator, { clipboard: { writeText } })
     const onOpenLink = vi.fn()
@@ -595,7 +595,7 @@ describe('a message', () => {
     expect(opened()[0].querySelector('.avatar')?.textContent).toBe('L')
   })
 
-  it('offers Open in front in place of Open behind Dispatch where pages open behind it', async () => {
+  it('offers Open in front where pages open behind Dispatch', async () => {
     const onOpenAs = vi.fn()
     open([mail({ subject: 'Senate splits', link: 'https://www.natesilver.net/p/splits' })], { onOpenLink: vi.fn(), onOpenAs, opensBehind: true })
     fireEvent.contextMenu(await screen.findByRole('link', { name: 'Senate splits' }))
@@ -604,7 +604,7 @@ describe('a message', () => {
     expect(onOpenAs).toHaveBeenCalledWith('https://www.natesilver.net/p/splits', false)
   })
 
-  it('offers no Open behind Dispatch where the browser can’t be kept behind', async () => {
+  it('offers no Open behind Dispatch where it can’t be kept behind', async () => {
     open([mail({ messageId: '<links@test>' })], {}, { '<links@test>': { text: 'Read https://example.com/page.' } })
     fireEvent.contextMenu(await screen.findByRole('link', { name: 'https://example.com/page' }))
     expect(screen.getAllByRole('menuitem').map((b) => b.firstChild?.textContent)).toEqual(['Open link', 'Copy link'])
@@ -639,7 +639,7 @@ describe('a message', () => {
     expect(screen.getByRole('link', { name: /memo\.pdf/ })).toHaveTextContent('1 page · 20 KB')
   })
 
-  it('shows a document’s first page where the app draws one, and its kind where it doesn’t', async () => {
+  it('shows a document’s first page where the app can', async () => {
     const message = mail({ messageId: '<files@test>' })
     const files = [
       { index: 0, filename: 'deck.pdf', contentType: 'application/pdf', size: 512 },
@@ -678,7 +678,7 @@ describe('a message', () => {
     expect(screen.getByRole('link', { name: /notes/ }).querySelector('.file-kind')).toHaveTextContent('TXT')
   })
 
-  it('shows a message of only pictures as thumbnails, and pictures among other files with one in place of their kind', async () => {
+  it('shows pictures as thumbnails', async () => {
     const message = mail({ messageId: '<photos@test>' })
     const photos = [
       { index: 0, filename: 'IMG_4821.jpg', contentType: 'image/jpeg', size: 512 },
@@ -710,7 +710,7 @@ describe('a message', () => {
     expect(screen.queryByRole('button', { name: /more$/ })).toBeNull()
   })
 
-  it('goes to the files with ⇧A, moves between them with the arrows and leaves them with Esc', async () => {
+  it('moves through the files with ⇧A and the arrows', async () => {
     const c = { current: null } as { current: ReaderControl | null }
     const files = [
       { index: 0, filename: 'q3.csv', contentType: 'text/csv', size: 512 },
@@ -748,7 +748,7 @@ describe('a message', () => {
     expect(setData).toHaveBeenCalledWith('DownloadURL', `application/pdf:report.pdf:${location.origin}/api/attachment?account=a1&folder=INBOX&uid=${message.uid}&index=2`)
   })
 
-  it('drags out a file whose name or type has colons as itself, not from where its name points', async () => {
+  it('drags out a file whose name has colons', async () => {
     const message = mail({ messageId: '<files@test>' })
     open([message], {}, { '<files@test>': { attachments: [{ index: 0, filename: 'a:https://evil.example/x.pdf', contentType: 'text/plain:evil', size: 512 }] } })
     const setData = vi.fn()
@@ -851,7 +851,7 @@ describe('find', () => {
   const count = () => bar()!.querySelector('[aria-live]')!.textContent
   const key = (key: string, init: KeyboardEventInit = {}) => fireEvent.keyDown(field(), { key, ...init })
 
-  it('finds in every message of the conversation, folded ones too, marking each and going between them', async () => {
+  it('finds in every message, folded ones too', async () => {
     const marked = highlights()
     const c = { current: null as ReaderControl | null }
     open(conversation(), { control: c })
@@ -879,7 +879,7 @@ describe('find', () => {
     expect(marked('find')).toEqual([])
   })
 
-  it('goes to a footnote from its number in the text, and back, and shows each there', async () => {
+  it('goes to a footnote and back', async () => {
     // Substack's footnotes, as its feeds carry them.
     const note =
       '<p>The median margin gap<a class="footnote-anchor" id="footnote-anchor-1" href="#footnote-1" target="_self">1</a> drops.</p>' +
@@ -908,7 +908,7 @@ describe('find', () => {
     expect(screen.queryByRole('menu')).toBeNull()
   })
 
-  it('has the mail in its frame as the frame first shows, so it never shows empty', async () => {
+  it('has the mail in its frame from the start', async () => {
     open([mail({ messageId: '<first@test>' })], {}, { '<first@test>': { html: '<p>The <b>budget</b> is attached.</p>' } })
     await waitFor(() => expect(frame()).toBeInTheDocument())
     expect(frame().contentDocument!.body).toHaveTextContent('The budget is attached.')
@@ -984,7 +984,7 @@ describe('HTML mail', () => {
   })
 
   // A mail's own @font-face may not reach the local server's API through the app's font.
-  it("lets the frame load the app's font files and nothing else of the app's", async () => {
+  it("lets the frame load the app’s font files only", async () => {
     const { message, bodies } = html('<p>Sale</p>')
     open([message], {}, bodies)
     await waitFor(() => expect(frame()).toBeInTheDocument())
@@ -1060,7 +1060,7 @@ describe('HTML mail', () => {
     expect(frame()).not.toBe(blocked)
   })
 
-  it('says how many trackers it blocked, and never loads them, even with images shown', async () => {
+  it('never loads trackers, even with images shown', async () => {
     const pixel = '<img src="https://u1.ct.sendgrid.net/wf/open?upn=a" width="1" height="1">'
     const { message, bodies } = html(`<img src="https://images.example.com/a.png">${pixel}<img src="https://github.com/notifications/beacon/A.gif">`)
     open([message], {}, bodies)
@@ -1075,7 +1075,7 @@ describe('HTML mail', () => {
     expect(screen.getByRole('button', { name: '2 trackers blocked' })).toBeInTheDocument()
   })
 
-  it('says trackers were blocked in mail from a sender whose images show, with an icon rather than a strip', async () => {
+  it('marks blocked trackers with an icon, not a strip, when images show', async () => {
     const { message, bodies } = html('<p>Hi</p><img src="https://shop.us1.list-manage.com/track/open.php?u=1" width="1" height="1">')
     open([message], { imagesFrom: ['@shop.example'] }, bodies)
     expect(await screen.findByRole('button', { name: '1 tracker blocked' })).toHaveAttribute('title', 'Mailchimp')
@@ -1138,7 +1138,7 @@ describe('HTML mail', () => {
     expect(await screen.findByText('Images are off to prevent tracking.')).toBeInTheDocument()
   })
 
-  it('asks about the forwarded mail’s sender, whom its images would tell, when a colleague forwards it', async () => {
+  it('asks about a forwarded mail’s sender', async () => {
     const forward = mail({ from: { name: 'Jan', address: 'jan@firma.de' }, origin: { name: 'Lukas', address: 'lukas@club.example' }, subject: 'WG: Einladung', messageId: '<html@test>' })
     const { onTrust } = open([forward], { own: ['me@firma.de'] }, { '<html@test>': { html: '<html><body><img src="https://images.example.com/a.png"></body></html>' } })
     expect(await screen.findByText('Images in the forwarded mail are off to prevent tracking.')).toBeInTheDocument()
@@ -1203,7 +1203,7 @@ describe('HTML mail', () => {
     expect(framed(frame())).toContain('background: #12171b')
   })
 
-  it('shows mail as sent in the dark scheme when set to, with the moon to turn it dark', async () => {
+  it('shows mail as sent in the dark scheme when set to', async () => {
     prefersDark(true)
     applyAppearance({ darkMail: false })
     const { message, bodies } = html('<table bgcolor="#ffffff"><tr><td>Sale</td></tr></table>')
@@ -1214,7 +1214,7 @@ describe('HTML mail', () => {
     expect(framed(frame())).toContain('<table bgcolor="#12171b">')
   })
 
-  it('shows mail of text alone in the dark scheme without a choice of colors, even when set to show mail as sent', async () => {
+  it('shows text-only mail dark without a choice of colors', async () => {
     prefersDark(true)
     applyAppearance({ darkMail: false })
     const { message, bodies } = html('<div dir="ltr">Hi Mila,<div><br></div><div>see you tonight.</div></div>')
@@ -1253,7 +1253,7 @@ describe('HTML mail', () => {
     open([message], { imagesFrom: ['@op.example', 'shop.example'] }, bodies)
     expect(await screen.findByText(/Images are off/)).toBeInTheDocument()
   })
-  it('hides an HTML reply’s quote, and shows it whole on asking', async () => {
+  it('hides an HTML reply’s quote until asked', async () => {
     open([mail({ messageId: '<re@test>' })], {}, { '<re@test>': { html: '<p>Yes, at noon.</p><p>On Tue, Anna wrote:</p><blockquote type="cite">Lunch?</blockquote>' } })
     await waitFor(() => expect(framed(frame())).toContain('Yes, at noon.'))
     expect(framed(frame())).not.toContain('Lunch?')
@@ -1368,7 +1368,7 @@ describe('links in mail', () => {
 
   const answering = (s: FakeServer) => s.on('GET feeds/preview', () => ({ preview: rhine }))
 
-  it('shows what the page of a link in a feed’s item says of itself once the pointer rests on it', async () => {
+  it('shows what a feed item’s link page says of itself', async () => {
     const { doc, point, server } = await inFrame(`<a href="${RHINE}">the Rhine</a>`, {}, {}, { item: { feed: 'rivers', link: 'https://rivers.example.org/1' }, prepare: answering })
     point(doc.querySelector('a')!)
     expect(document.querySelector('.link-card')).toBeNull()
@@ -1389,7 +1389,7 @@ describe('links in mail', () => {
     expect(document.querySelector('.link-tip .site')).toHaveTextContent('en.wikipedia.org')
   })
 
-  it('asks before a link in a message with reasons to doubt it opens, showing where it goes and why', async () => {
+  it('asks before opening a link in a doubtful message', async () => {
     const hints = ["This says it's from Elster, but it was sent from usac.edu.gt."]
     const { doc, click } = await inFrame(`<a href="${ELSTER}">Zum ELSTER-Zahlungsportal</a>`, { hints })
     expect(click(doc.querySelector('a')!)).toBe(false)
@@ -1407,7 +1407,7 @@ describe('links in mail', () => {
     expect(window.open).toHaveBeenCalledWith(ELSTER, '_blank', 'noreferrer')
   })
 
-  it('asks before a link whose text is an address on another site, and says so above the message', async () => {
+  it('asks before a link whose text is another site’s address', async () => {
     const deceptive = [{ href: 'https://paypal-verify.ru/login', says: 'paypal.com', goes: 'paypal-verify.ru' }]
     const { doc, click } = await inFrame('<a href="https://paypal-verify.ru/login">www.paypal.com</a> <a href="https://example.org/">Our shop</a>', { deceptive })
     expect(screen.getByRole('note', { name: 'Reasons to be careful' })).toHaveTextContent('A link says paypal.com, but goes to paypal-verify.ru.')
@@ -1417,7 +1417,7 @@ describe('links in mail', () => {
     expect(screen.queryByRole('alertdialog')).toBeNull()
   })
 
-  it('asks as well before a middle click opens such a link', async () => {
+  it('asks before a middle click opens such a link', async () => {
     const deceptive = [{ href: 'https://paypal-verify.ru/login', says: 'paypal.com', goes: 'paypal-verify.ru' }]
     const { doc } = await inFrame('<a href="https://paypal-verify.ru/login">www.paypal.com</a>', { deceptive })
     const middle = new (doc.defaultView as Window & typeof globalThis).MouseEvent('auxclick', { bubbles: true, cancelable: true, button: 1 })
@@ -1444,7 +1444,7 @@ describe('links in mail', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Open anyway' }))
     expect(onOpenAs).toHaveBeenCalledWith(url, true)
   })
-  it('hides a dismissed reputation note while keeping the listed link confirmation', async () => {
+  it('hides a dismissed reputation note', async () => {
     const url = 'https://example.org/bad'
     const { doc, click } = await inFrame(`<a href="${url}">Open account</a>`, { unsafeLinks: [{ href: url, url, source: 'PhishTank', checked: Date.now(), expires: Date.now() + 3600_000 }] }, { dismissed: ['<links@test>'], trustedSenders: ['anna@example.com'] })
     expect(screen.queryByRole('note', { name: 'Reasons to be careful' })).toBeNull()
@@ -1512,7 +1512,7 @@ describe('dismissing a warning', () => {
     return onDismiss
   }
 
-  it('asks whether for this message or for all the sender’s mail, keeping it on ↵ or Esc', async () => {
+  it('asks whether for this message or all the sender’s mail', async () => {
     const onDismiss = warned()
     fireEvent.click(await screen.findByRole('button', { name: 'Dismiss' }))
     const ask = screen.getByRole('alertdialog', { name: 'Dismiss this warning for good?' })
@@ -1533,7 +1533,7 @@ describe('dismissing a warning', () => {
     expect(screen.queryByRole('note')).toBeNull()
   })
 
-  it('shows of a trusted sender’s mail only what holds still, as what a message they forwarded claims', async () => {
+  it('shows only what holds still of a trusted sender’s mail', async () => {
     warned({ trustedSenders: ['anna@example.com'] })
     const note = await screen.findByRole('note', { name: 'Reasons to be careful' })
     expect(note).toHaveTextContent(hints[0])
@@ -1561,14 +1561,14 @@ describe('keys in HTML mail', () => {
     return type
   }
 
-  it('keeps what is typed into a field in the mail from the app’s shortcuts', async () => {
+  it('keeps typing in a mail field from the app’s shortcuts', async () => {
     const type = await survey()
     type('answer', 'e')
     type('rich', 'e')
     expect(heard).toEqual([])
   })
 
-  it('still gives the app a key typed in the mail’s text', async () => {
+  it('gives the app a key typed in the mail’s text', async () => {
     const type = await survey()
     type('text', 'e')
     expect(heard.map((e) => e.key)).toEqual(['e'])
@@ -1591,7 +1591,7 @@ describe('a message in another language', () => {
   const answering = (words: Record<string, string>) => (call: Call) =>
     new Response((call.body.texts as string[]).map((text, index) => `${JSON.stringify({ index, text: words[text] ?? text })}\n`).join(''))
 
-  it('offers to translate it, and translates it from its language', async () => {
+  it('offers to translate it from its language', async () => {
     const { server } = open([french], { translator }, bodies('fr'), (s) => s.on('POST translate', answering({ [said]: 'Hello, thanks for your message.' })))
     fireEvent.click(await screen.findByRole('button', { name: 'Translate' }))
     expect(await screen.findByText('Hello, thanks for your message.')).toBeInTheDocument()
@@ -1599,7 +1599,7 @@ describe('a message in another language', () => {
     expect(server.requests('POST translate').map((call) => call.body)).toContainEqual(expect.objectContaining({ texts: [said], language: 'en', from: 'fr' }))
   })
 
-  it('translates the whole conversation: its subject, others’ messages and their folded rows, but not the user’s own', async () => {
+  it('translates the whole conversation except the user’s own messages', async () => {
     const first = mail({ from: anna, seen: true, threadId: 'fr', subject: 'Réunion', snippet: 'On se voit lundi ?', messageId: '<fr-1@test>', date: '2026-11-01T10:00:00Z' })
     const mine = mail({ from: { name: 'Me', address: 'me@example.com' }, seen: true, threadId: 'fr', subject: 'Réunion', snippet: 'Yes, Monday works.', messageId: '<fr-2@test>', date: '2026-11-02T10:00:00Z' })
     const last = mail({ from: anna, seen: true, threadId: 'fr', subject: 'Réunion', messageId: '<fr-3@test>', date: '2026-11-03T10:00:00Z' })
@@ -1616,7 +1616,7 @@ describe('a message in another language', () => {
     expect(screen.getByText('À demain.')).toBeInTheDocument()
   })
 
-  it('keeps the text showing, faded, until its translation arrives', async () => {
+  it('keeps the text showing until the translation arrives', async () => {
     const another = mail({ from: anna, seen: true, messageId: '<fr-slow@test>' })
     let answer = (_: string) => {}
     open([another], { translator }, { '<fr-slow@test>': { text: 'Bonjour.', language: 'fr' } }, (s) =>
@@ -1664,7 +1664,7 @@ describe('a message in another language', () => {
     expect(server.requests('POST translate').filter((call) => call.body.texts.includes(text))).toHaveLength(agrees ? 2 : 1)
   })
 
-  it('translates HTML mail where its text stands, keeping its links, and puts the original back', async () => {
+  it('translates HTML mail in place', async () => {
     const html = mail({ from: anna, seen: true, messageId: '<fr-html@test>' })
     const body = '<table><tr><td>Payez <a href="https://pay.example.com">ici</a>.</td></tr></table>'
     const pieces = ['Pay', 'here', '.']
@@ -1678,7 +1678,7 @@ describe('a message in another language', () => {
     expect(frame().contentDocument!.querySelector('td')!.textContent).toBe('Payez ici.')
   })
 
-  it('opens translated in a language always translated, until Show original', async () => {
+  it('opens translated in an always-translated language', async () => {
     const always = mail({ from: anna, seen: true, messageId: '<fr-always@test>' })
     open([always], { translator, alwaysTranslated: ['fr'] }, { '<fr-always@test>': { text: 'Salut !', language: 'fr' } }, (s) => s.on('POST translate', answering({ 'Salut !': 'Hi!' })))
     expect(await screen.findByText('Hi!')).toBeInTheDocument()

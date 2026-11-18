@@ -19,7 +19,7 @@ describe('saved searches', () => {
     expect(viewOf(work)).toEqual({ account: 'a2', folder: 'Archive', role: undefined })
   })
 
-  it('suggests those whose name or words have what is typed, but the one shown', () => {
+  it('suggests searches matching what is typed', () => {
     expect(suggested([lunch, work], '')).toEqual([lunch, work])
     expect(suggested([lunch, work], 'BEN')).toEqual([work])
     expect(suggested([lunch, work], 'lun', 's1')).toEqual([])
@@ -31,7 +31,7 @@ describe('saved searches', () => {
     expect(suggested([big, work], 'JURGEN')).toEqual([big])
   })
 
-  it('makes what a filter is for from a search, leaving out what no filter has', () => {
+  it('makes a filter’s fields from a search, leaving out what a filter can’t hold', () => {
     expect(filterOf('from:anna subject:"Q3 report" has:attachment budget draft')).toEqual({
       when: { from: 'anna', subject: 'Q3 report', attachment: true, words: 'budget draft' },
       left: [],
@@ -48,7 +48,7 @@ describe('saved searches', () => {
     expect(filterOf('IS:unread')).toEqual({ when: {}, left: ['IS:unread'] })
   })
 
-  it('completes the operator typed last, in place, keeping a - before it', () => {
+  it('completes the operator typed last', () => {
     expect(completions('lunch ha', null).map((c) => c.text)).toEqual(['lunch has:attachment ', 'lunch has:task '])
     expect(completions('lunch has:t', null).map((c) => c.text)).toEqual(['lunch has:task '])
     expect(completions('in:s', null).map((c) => c.label)).toEqual(['in:sent', 'in:snoozed'])
@@ -63,7 +63,7 @@ describe('saved searches', () => {
     expect(completions('lunch ', null)).toEqual([])
   })
 
-  it('completes a person after from:, to:, cc: and with:, once the people are there', () => {
+  it('completes a person only after an operator that takes one', () => {
     const people = [
       { name: 'Ben Okafor', address: 'ben@example.com', weight: 9 },
       { name: 'Anna Schmidt', address: 'anna@example.com', weight: 5 },
@@ -75,7 +75,7 @@ describe('saved searches', () => {
     expect(completions('from:', people).map((c) => c.label)).toEqual(['from:ben@example.com', 'from:anna@example.com'])
   })
 
-  it('keeps recent searches newest first, once, and shows those that have what is typed but aren’t saved', () => {
+  it('keeps recent searches newest first, once each', () => {
     expect(withRecent(['a', 'b', 'c'], 'b')).toEqual(['b', 'a', 'c'])
     expect(withRecent(['1', '2', '3', '4', '5', '6', '7', '8'], 'new')).toHaveLength(8)
     expect(recentOf(['lunch', 'numbers', 'lunch menu'], '', [lunch])).toEqual(['numbers', 'lunch menu'])
@@ -109,7 +109,7 @@ describe('splits of the inbox', () => {
     expect(unreadIn({}, {})).toBeUndefined()
   })
 
-  it('counts an account no split touches by its whole inbox in All accounts', () => {
+  it('counts an untouched account by its whole inbox', () => {
     // A split saved in account a's inbox only: b has none, so it counts no splits, and its mail is all in Inbox.
     const counts = { a: { '': 2, s1: 1 } }
     expect(unreadIn(counts, {}, '', { a: 3, b: 7 })).toBe(9)

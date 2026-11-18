@@ -72,7 +72,7 @@ describe('links', () => {
     expect(booking.randomLetters(20)).toMatch(/^[2-9a-hjkmnp-z]{20}$/)
   })
 
-  it('shows an open link, and nothing of one closed or unknown', () => {
+  it('shows an open link and nothing of one closed', () => {
     expect(booking.about('fynn-abc234', NOW)).toMatchObject({ kind: 'personal', name: 'Fynn Klein', lengths: [30, 60], zone: 'Europe/Zurich' })
     expect(booking.about('fynn-zzzzzz', NOW)).toBeNull()
     booking.configure({ settings: SETTINGS, personal: { id: 'fynn-abc234', open: false }, address: 'https://book.example.com' })
@@ -81,7 +81,7 @@ describe('links', () => {
     expect(booking.about('fynn-abc234', NOW)).toBeNull()
   })
 
-  it('makes a link for one message, for its days and length, which runs out in two weeks', () => {
+  it('makes a link for one message', () => {
     const link = booking.makeLink({ length: 30, days: ['2026-10-22', 'nonsense'], to: ['Anna@Example.com', 'not an address'] }, NOW)
     expect(link).toMatchObject({ id: expect.stringMatching(/^o-/), url: `https://book.example.com/book/${link.id}`, length: 30, days: ['2026-10-22'], to: ['anna@example.com'] })
     expect(booking.about(link.id, NOW)).toMatchObject({ kind: 'message', lengths: [30], to: 'anna@example.com' })
@@ -102,7 +102,7 @@ describe('links', () => {
 })
 
 describe('booking', () => {
-  it('makes the event with the booker as a guest, and the cancel link in its notes, and tells the Mac', async () => {
+  it('makes the event with the booker as a guest', async () => {
     const result = await booking.book('fynn-abc234', form({ guests: ['bo@example.com'], note: 'About the deck' }), NOW)
     expect(result).toEqual({ start: THURSDAY_9, end: THURSDAY_10, address: 'anna@example.com' })
     // The calendars that count, by what Settings → Booking keeps of Busy in: Home left out.
@@ -118,7 +118,7 @@ describe('booking', () => {
     expect(deps.notice).toHaveBeenCalledWith('Anna Keller booked Thu 22 Oct, 09:00: “About the deck”')
   })
 
-  it('mails its owner what was booked, with the note, answered to whoever booked', async () => {
+  it('mails its owner what was booked', async () => {
     await booking.book('fynn-abc234', form({ guests: ['bo@example.com'], note: 'About the deck' }), NOW)
     const [[calendar, mail]] = deps.mailOwner.mock.calls
     expect(calendar).toBe('cal-work')
@@ -186,12 +186,12 @@ describe('booking', () => {
     expect(made).toEqual([])
   })
 
-  it('refuses a form without a name or address, or with a third guest', async () => {
+  it('refuses a form without a name or address', async () => {
     for (const fields of [{ name: '' }, { address: 'nobody' }, { guests: ['a@x.org', 'b@x.org', 'c@x.org'] }, { guests: ['not one'] }])
       await expect(booking.book('fynn-abc234', form(fields), NOW)).rejects.toMatchObject({ refused: 'form' })
   })
 
-  it('refuses an address no mail reaches, the booker’s or a guest’s, and books nothing', async () => {
+  it('refuses an address no mail reaches', async () => {
     deps.takesMail = vi.fn(async (domain) => domain !== 'test.com')
     booking.start(deps)
     await expect(booking.book('fynn-abc234', form({ address: 'test@test.com' }), NOW)).rejects.toMatchObject({ refused: 'address', address: 'test@test.com' })
@@ -200,7 +200,7 @@ describe('booking', () => {
     expect(deps.takesMail.mock.calls.filter(([d]) => d === 'example.com')).toHaveLength(1) // once for the two addresses there
   })
 
-  it('says on the page which address no mail reaches, keeping what was typed', () => {
+  it('says on the page which address no mail reaches', () => {
     const page = (lang) =>
       linkPage({ lang, id: 'fynn-abc234', about: { name: 'Fynn', lengths: [60] }, tz: 'UTC', length: 60, start: THURSDAY_9, times: [{ start: THURSDAY_9, end: THURSDAY_10 }], error: 'address', unreached: 'test@test.com', form: { name: 'Anna', address: 'test@test.com' } })
     expect(page('en')).toContain('No mail reaches test@test.com. Is it spelt right?')
@@ -209,7 +209,7 @@ describe('booking', () => {
     expect(page('en')).toContain('aria-invalid="true"')
   })
 
-  it('shows a month with the days that have free times, and steps only to months that have some', () => {
+  it('shows a month with the days that have free times, and steps only to months with some', () => {
     const times = ['2026-10-22T07:00:00.000Z', '2026-10-27T07:00:00.000Z', '2026-11-03T08:00:00.000Z'].map((start) => ({ start, end: start.replace('T07', 'T08').replace('T08:', 'T09:') }))
     const page = (fields) => linkPage({ lang: 'en', id: 'fynn-abc234', about: { name: 'Fynn', lengths: [60] }, tz: 'Europe/Zurich', length: 60, times, ...fields })
     const first = page({})
@@ -229,7 +229,7 @@ describe('booking', () => {
     expect(page({ lang: 'de', month: '2026-11' })).toContain('<h2>November 2026</h2>')
   })
 
-  it('takes links and anything else out of the name, and cuts it', async () => {
+  it('takes links out of the name', async () => {
     expect(booking.cleanName('Win big at https://spam.example now')).toBe('Win big at now')
     expect(booking.cleanName('Visit cheap-pills.com <b>today</b>')).toBe('Visit b today /b')
     expect(booking.cleanName('A'.repeat(80))).toHaveLength(60)
@@ -247,7 +247,7 @@ describe('booking', () => {
     expect(made).toEqual([])
   })
 
-  it('takes at most five bookings an hour on the user’s own link, and as many a day as set', async () => {
+  it('takes at most five bookings an hour on the user’s own link', async () => {
     const thursday = (hour) => `2026-10-22T${String(hour - 2).padStart(2, '0')}:00:00.000Z`
     for (const hour of [9, 12, 13, 14, 15]) await booking.book('fynn-abc234', form({ start: thursday(hour) }), NOW)
     await expect(booking.book('fynn-abc234', form({ start: '2026-10-23T07:00:00Z' }), NOW)).rejects.toMatchObject({ refused: 'later' })
@@ -256,7 +256,7 @@ describe('booking', () => {
     await expect(booking.book('fynn-abc234', form({ start: '2026-10-23T09:00:00Z' }), NOW + 3600_000)).rejects.toMatchObject({ refused: 'taken' })
   })
 
-  it('counts a booking against the day’s limit after its meeting is over, though its cancel link is no more', async () => {
+  it('counts a booking against the day’s limit after its meeting', async () => {
     booking.configure({ settings: { ...SETTINGS, perDay: 1 }, personal: { id: 'fynn-abc234', open: true }, address: 'https://book.example.com' })
     await booking.book('fynn-abc234', form({ start: THURSDAY_9 }), NOW)
     const over = Date.parse('2026-10-22T09:00:00Z')
@@ -266,7 +266,7 @@ describe('booking', () => {
     expect(booking.cancelling(token, over)).toBeNull()
   })
 
-  it('offers the time again of a booking whose event the user deleted or moved in the calendar', async () => {
+  it('offers the time again of a booking deleted in the calendar', async () => {
     await booking.book('fynn-abc234', form({ start: THURSDAY_9 }), NOW)
     expect(booking.times('fynn-abc234', 60, NOW).map((t) => t.start)).not.toContain(THURSDAY_9)
     events.set('uid-0', { start: '2026-10-23T07:00:00.000Z' })
@@ -276,7 +276,7 @@ describe('booking', () => {
     await expect(booking.book('fynn-abc234', form({ start: THURSDAY_9 }), NOW)).resolves.toMatchObject({ start: THURSDAY_9 })
   })
 
-  it('keeps requests from one address and from all within the limits', () => {
+  it('keeps requests within the limits', () => {
     for (let i = 0; i < 60; i++) expect(booking.allowed('1.2.3.4', NOW)).toBe(true)
     expect(booking.allowed('1.2.3.4', NOW)).toBe(false)
     expect(booking.allowed('5.6.7.8', NOW)).toBe(true)
@@ -292,12 +292,12 @@ describe('whether mail reaches a domain', () => {
     return booking.takesMail('d.example')
   }
 
-  it('takes a domain with mail servers, or with an address of its own in their place', async () => {
+  it('takes a domain with mail servers', async () => {
     expect(await takes({ 'mx d.example': [{ exchange: 'mx.d.example', priority: 10 }] })).toBe(true)
     expect(await takes({ 'aaaa d.example': ['2001:db8::1'] })).toBe(true)
   })
 
-  it('refuses one that doesn’t exist, has neither, or says it takes no mail', async () => {
+  it('refuses a domain that takes no mail', async () => {
     expect(await takes({ 'mx d.example': 'ENOTFOUND', 'a d.example': 'ENOTFOUND', 'aaaa d.example': 'ENOTFOUND' })).toBe(false)
     expect(await takes({})).toBe(false) // test.com: an answer, but no records
     expect(await takes({ 'mx d.example': [{ exchange: '', priority: 0 }], 'a d.example': ['192.0.2.1'] })).toBe(false)
@@ -339,7 +339,7 @@ describe('cancelling', () => {
     expect(deps.mailOwner).not.toHaveBeenCalled()
   })
 
-  it('says which meeting, deletes it on asking, and tells the Mac', async () => {
+  it('says which meeting and deletes it on asking', async () => {
     await booking.book('fynn-abc234', form(), NOW)
     const token = tokenOf()
     expect(booking.cancelling(token, NOW)).toMatchObject({ title: 'Anna Keller and Fynn', start: THURSDAY_9, gone: false, link: 'https://book.example.com/book/fynn-abc234' })
@@ -365,7 +365,7 @@ describe('cancelling', () => {
     expect(booking.about(link.id, NOW)).not.toBeNull()
   })
 
-  it('only forgets a booking deleted or moved in the calendar meanwhile, and one whose meeting is over', async () => {
+  it('only forgets a booking deleted or moved meanwhile', async () => {
     await booking.book('fynn-abc234', form(), NOW)
     const token = tokenOf()
     events.set('uid-0', { start: '2026-10-22T12:00:00Z' })

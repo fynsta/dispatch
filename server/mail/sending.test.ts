@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { failureOf, mayHaveGone, sentNotice } from './sending.ts'
 
 describe('sending', () => {
-  it('tells a connection that broke once up from one that never came', () => {
+  it('tells a connection that broke from one that never came', () => {
     expect(mayHaveGone(Object.assign(new Error('Connection closed unexpectedly'), { code: 'ECONNECTION' }))).toBe(true)
     expect(mayHaveGone(Object.assign(new Error('read ECONNRESET'), { code: 'ESOCKET', originalCode: 'ECONNRESET' }))).toBe(true)
     expect(mayHaveGone(Object.assign(new Error('Timeout'), { code: 'ETIMEDOUT', timeoutType: 'SOCKET_TIMEOUT' }))).toBe(true)
@@ -22,13 +22,13 @@ describe('sending', () => {
     expect(mayHaveGone(fetchFailed('ECONNREFUSED'))).toBe(false)
   })
 
-  it('says what a failed send means: it may have gone, it waits for its server, or the server refused it', () => {
+  it('says what a failed send means', () => {
     expect(failureOf(Object.assign(new Error('read ECONNRESET'), { code: 'ESOCKET', originalCode: 'ECONNRESET' }))).toBe('mayHaveGone')
     expect(failureOf(Object.assign(new Error('connect ECONNREFUSED'), { code: 'ECONNREFUSED' }))).toBe('unreachable')
     expect(failureOf(Object.assign(new Error('Message failed: 554 rejected'), { responseCode: 554 }))).toBe('refused')
   })
 
-  it('says the same of a message sent now as of one the schedule sent', () => {
+  it('says the same of a message sent now as of a scheduled one', () => {
     expect(sentNotice({ subject: 'Hi' })).toBe('Sent “Hi”')
     expect(sentNotice({ subject: 'Hi' }, Object.assign(new Error('550 No such mailbox'), { refused: ['bad@example.com'] }))).toBe('Sent “Hi”, but not to bad@example.com: the server refused them (550 No such mailbox).')
     expect(sentNotice({ subject: 'Hi' }, new Error('Sent is full'))).toBe('Sent “Hi”, but its copy could not be saved to Sent (Sent is full).')

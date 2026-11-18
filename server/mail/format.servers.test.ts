@@ -30,7 +30,7 @@ const draft = (subject) => ({
 })
 
 describe('formatted mail against Dovecot and Mailpit', () => {
-  it('arrives as HTML beside plain text, its image inline and the quote formatted', async () => {
+  it('arrives as HTML beside plain text', async () => {
     await smtp.send(account, draft('Re: Lunch'))
     const [{ ID }] = await delivered('subject:"Re: Lunch"')
     const message = await (await fetch(`${MAILPIT}/api/v1/message/${ID}`)).json()
@@ -49,7 +49,7 @@ describe('formatted mail against Dovecot and Mailpit', () => {
     expect(parsed.html).toContain(`src="data:image/png;base64,${png.toString('base64')}"`)
   })
 
-  it('keeps a draft as Markdown, with its image and the original it quotes', async () => {
+  it('keeps a draft as Markdown', async () => {
     const { uid } = await drafts.saveDraft(account, await smtp.compose(account, draft('Draft'), { forDrafts: true }))
     const parsed = await mailMessages.message(account, 'Drafts', uid)
     expect(parsed.text.trim()).toBe(draft('Draft').text)

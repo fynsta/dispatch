@@ -98,7 +98,7 @@ afterEach(() => {
 })
 
 describe('pictures from Google', () => {
-  it('finds the account’s own picture, its contacts’ and its other contacts’', async () => {
+  it('finds the account’s own picture and its contacts’', async () => {
     const me = google('me@gmail.com')
     people['me@gmail.com'] = {
       me: person('https://photos/me', 'me@gmail.com', 'Me@Work.example'),
@@ -114,7 +114,7 @@ describe('pictures from Google', () => {
     expect(oauth.accessToken).toHaveBeenCalledWith(me)
   })
 
-  it('asks for the addresses and photos of contacts, and for other contacts with their Google profiles', async () => {
+  it('asks for the addresses and photos of contacts', async () => {
     google('me@gmail.com')
     await pictureOf('anna@example.com')
     const asked = Object.fromEntries(requests.map((r) => [r.path, r.params]))
@@ -141,7 +141,7 @@ describe('pictures from Google', () => {
     expect(requests.filter((r) => r.path === 'people/me/connections').map((r) => r.params.get('pageToken'))).toEqual([null, 'p2'])
   })
 
-  it('leaves out Google’s default pictures, which are only a letter', async () => {
+  it('leaves out Google’s default pictures', async () => {
     google('me@gmail.com')
     people['me@gmail.com'] = {
       me: { emailAddresses: [{ value: 'me@gmail.com' }], photos: [{ url: 'https://photos/letter-m', default: true }] },
@@ -151,7 +151,7 @@ describe('pictures from Google', () => {
     expect(await urlOf('anna@example.com')).toBe('https://photos/anna')
   })
 
-  it('prefers the account’s own picture, then a contact’s, to another contact’s', async () => {
+  it('prefers the account’s own picture to another contact’s', async () => {
     google('me@gmail.com')
     people['me@gmail.com'] = {
       me: person('https://photos/me', 'me@gmail.com'),
@@ -162,7 +162,7 @@ describe('pictures from Google', () => {
     expect(await urlOf('anna@example.com')).toBe('https://photos/anna-saved')
   })
 
-  it('finds a picture one Google account knows for the mail of every account, and asks no other kind', async () => {
+  it('finds a picture one Google account knows for every account’s mail', async () => {
     saveAccount({ kind: 'password', name: '', email: 'me@example.com', username: 'me@example.com', imap: {}, smtp: {} })
     google('one@gmail.com')
     google('two@gmail.com')
@@ -178,7 +178,7 @@ describe('pictures from Google', () => {
     expect(await urlOf('anna@example.com')).toBeUndefined()
   })
 
-  it('reads the contacts again once five minutes have passed, not each time a picture is asked for before', async () => {
+  it('reads the contacts again only once five minutes have passed', async () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     google('me@gmail.com')
     people['me@gmail.com'] = { connections: { connections: [person('https://photos/anna', 'anna@example.com')] } }
@@ -193,7 +193,7 @@ describe('pictures from Google', () => {
     await vi.waitFor(() => expect(reads()).toBe(2))
   })
 
-  it('looks the contacts up once, and again a quarter of an hour later, the last ones standing in meanwhile', async () => {
+  it('looks the contacts up once, and again a quarter of an hour later', async () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     google('me@gmail.com')
     people['me@gmail.com'] = { connections: { connections: [person('https://photos/anna', 'anna@example.com')] } }
@@ -224,7 +224,7 @@ describe('pictures from Google', () => {
     expect(await urlOf('anna@example.com')).toBe('https://photos/anna')
   })
 
-  it('has no pictures when Google refuses, and tries again ten minutes later', async () => {
+  it('has no pictures when Google refuses', async () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     google('me@gmail.com')
     people['me@gmail.com'] = {
@@ -248,7 +248,7 @@ describe('pictures from Google', () => {
     expect(requests).toEqual([])
   })
 
-  it('looks them up again once forgotten, as after signing in again', async () => {
+  it('looks them up again once forgotten', async () => {
     const me = google('me@gmail.com')
     people['me@gmail.com'] = { me: person('https://photos/me', 'me@gmail.com'), refuse: { 'people/me/connections': NO_CONTACTS } }
     expect(await urlOf('anna@example.com')).toBeUndefined()
@@ -267,7 +267,7 @@ describe('pictures from Google', () => {
     expect(fetch.mock.calls.filter(([url]) => url === 'https://photos/cleo')).toHaveLength(1)
   })
 
-  it('asks again a week on only whether a picture changed, and downloads it once it did', async () => {
+  it('asks again a week on only whether a picture changed', async () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     google('me@gmail.com')
     people['me@gmail.com'] = { connections: { connections: [person('https://photos/clara', 'clara@example.com')] } }
@@ -284,7 +284,7 @@ describe('pictures from Google', () => {
     await vi.waitFor(async () => expect(await pictureOf('clara@example.com')).toEqual({ type: 'image/jpeg', data: Buffer.from('picture /clara "2"') }))
   })
 
-  it('downloads every picture ahead, to have them offline, and forgets those no longer linked to', async () => {
+  it('downloads every picture ahead to have them offline, and forgets those no longer linked to', async () => {
     const me = google('me@gmail.com')
     people['me@gmail.com'] = { connections: { connections: [person('https://photos/eva', 'eva@example.com'), person('https://photos/finn', 'finn@example.com')] } }
     await downloadPictures()
@@ -299,7 +299,7 @@ describe('pictures from Google', () => {
     expect(fetch.mock.calls.filter(([url]) => String(url).startsWith('https://photos/'))).toHaveLength(2)
   })
 
-  it('downloads only pictures over https, and only as images the window can’t run', async () => {
+  it('downloads only pictures over https', async () => {
     google('me@gmail.com')
     people['me@gmail.com'] = { connections: { connections: [person('http://photos/gus', 'gus@example.com'), person('https://photos/drawing', 'hana@example.com')] } }
     await downloadPictures()
@@ -308,7 +308,7 @@ describe('pictures from Google', () => {
     expect(fetch.mock.calls.map(([url]) => String(url))).not.toContain('http://photos/gus')
   })
 
-  it('follows a picture’s redirects only to https, and stops reading one too large', async () => {
+  it('follows a picture’s redirects only to https', async () => {
     google('me@gmail.com')
     people['me@gmail.com'] = { connections: { connections: [person('https://photos/moved', 'ivy@example.com'), person('https://photos/away', 'jan@example.com'), person('https://photos/huge', 'kai@example.com')] } }
     expect(await pictureOf('ivy@example.com')).toEqual({ type: 'image/jpeg', data: Buffer.from('picture /ivy "1"') })
@@ -339,7 +339,7 @@ describe('Google’s labels', () => {
     memberships: labels.map((contactGroupResourceName) => ({ contactGroupMembership: { contactGroupResourceName } })),
   })
 
-  it('has each label the account made, with its contacts’ first addresses, and none of Google’s own', async () => {
+  it('has each label the account made', async () => {
     google('me@gmail.com')
     people['me@gmail.com'] = {
       connections: {
@@ -377,7 +377,7 @@ describe('Google’s labels', () => {
     expect(await googleGroups()).toEqual([])
   })
 
-  it('leaves out one just deleted, which Google lists for a while after', async () => {
+  it('leaves out one just deleted', async () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     google('me@gmail.com')
     const label = (id, name) => ({ resourceName: `contactGroups/${id}`, name, formattedName: name, groupType: 'USER_CONTACT_GROUP' })
@@ -398,7 +398,7 @@ describe('pictures from Microsoft', () => {
   const NOT_ALLOWED = new Error('AADSTS65001: The user or administrator has not consented to use the application with ID ’ff07…’ named ’Dispatch’.')
   const asked = () => graphRequests.map((r) => `${r.asker} ${r.path}`)
 
-  it('shows a work account’s own picture and its colleagues’, with a token for pictures alone', async () => {
+  it('shows a work account’s own picture and its colleagues’', async () => {
     const me = microsoft('mila@northwind.test')
     graph['mila@northwind.test'] = { me: jpeg('fynn'), 'users/paul@northwind.test': { type: 'image/png', text: 'paul' } }
     expect(await pictureOf('mila@northwind.test')).toEqual({ type: 'image/jpeg', data: Buffer.from('fynn') })
@@ -408,7 +408,7 @@ describe('pictures from Microsoft', () => {
     expect(oauth.accessToken).not.toHaveBeenCalledWith(me)
   })
 
-  it('asks once about someone without a picture, or whom the organisation doesn’t know', async () => {
+  it('asks once about someone without a picture', async () => {
     microsoft('mila@northwind.test')
     graph['mila@northwind.test'] = { 'users/bad%20address@northwind.test': 400 }
     expect(await pictureOf('anna@example.com')).toBeUndefined()
@@ -417,7 +417,7 @@ describe('pictures from Microsoft', () => {
     expect(asked()).toEqual(['mila@northwind.test users/anna@example.com', 'mila@northwind.test users/bad%20address@northwind.test'])
   })
 
-  it('asks Graph nothing until an admin allows pictures, and asks for the token again six hours later, the last answer standing in meanwhile', async () => {
+  it('asks Graph nothing until an admin allows pictures', async () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     microsoft('mila@northwind.test')
     graph['mila@northwind.test'] = { 'users/paul@northwind.test': jpeg('paul') }
@@ -461,7 +461,7 @@ describe('pictures from Microsoft', () => {
     expect(graphRequests).toHaveLength(2)
   })
 
-  it('finds a colleague’s picture for the mail of every account, through whichever account knows them', async () => {
+  it('finds a colleague’s picture for the mail of every account', async () => {
     microsoft('mila@northwind.test')
     microsoft('fynn@uni.test')
     graph['fynn@uni.test'] = { 'users/prof@uni.test': jpeg('prof') }
@@ -498,7 +498,7 @@ describe('who people are', () => {
   const microsoft = (email) => saveAccount({ kind: 'microsoft', name: '', email, username: email, imap: { host: 'outlook.office365.com', port: 993 }, smtp: { host: 'smtp.office365.com', port: 587 } })
   const NOT_ALLOWED = new Error('AADSTS65001: The user or administrator has not consented to use the application with ID ’ff07…’ named ’Dispatch’.')
 
-  it('knows a Google contact’s name, other addresses, organisation and title, from the same lookup as pictures', async () => {
+  it('knows a Google contact’s name, organisation and title', async () => {
     google('me@gmail.com')
     people['me@gmail.com'] = {
       connections: {
@@ -527,7 +527,7 @@ describe('who people are', () => {
     expect(requests.filter((r) => r.path === 'people/me/connections')).toHaveLength(1)
   })
 
-  it('asks Graph for a colleague’s title and department with a token for User.Read.All', async () => {
+  it('asks Graph for a colleague’s title and department', async () => {
     const me = microsoft('mila@northwind.test')
     graph['mila@northwind.test'] = {
       'users/paul@northwind.test': {
@@ -539,14 +539,14 @@ describe('who people are', () => {
     expect(graphRequests[0].select).toBe('displayName,jobTitle,department,companyName,mail,proxyAddresses')
   })
 
-  it('looks for a colleague by address where it isn’t the name they sign in with', async () => {
+  it('looks for a colleague by address', async () => {
     microsoft('mila@northwind.test')
     graph['mila@northwind.test'] = { "users where mail eq 'lea@northwind.test'": { json: { value: [{ displayName: 'Lea Brandt', jobTitle: 'Finance' }] } } }
     expect(await profileOf('lea@northwind.test')).toEqual({ name: 'Lea Brandt', title: 'Finance' })
     expect(graphRequests.map((r) => r.path)).toEqual(['users/lea@northwind.test', "users where mail eq 'lea@northwind.test'"])
   })
 
-  it('asks Graph nothing about people until an admin allows User.Read.All, whatever it allows for pictures', async () => {
+  it('asks Graph nothing about people until an admin allows User.Read.All', async () => {
     microsoft('mila@northwind.test')
     graph['mila@northwind.test'] = { 'users/paul@northwind.test': { json: { displayName: 'Paul Meier' } } }
     refused.set(`mila@northwind.test ${PROFILE_SCOPE}`, NOT_ALLOWED)
@@ -555,7 +555,7 @@ describe('who people are', () => {
     expect(graphRequests).toEqual([])
   })
 
-  it('reads what a Google contact holds besides, and the birthdays of contacts without an address and of the account itself', async () => {
+  it('reads what a Google contact holds besides, and the birthdays', async () => {
     google('me@gmail.com')
     people['me@gmail.com'] = {
       me: { names: [{ displayName: 'Me' }], emailAddresses: [{ value: 'me@gmail.com' }], birthdays: [{ date: { month: 8, day: 3 } }] },
@@ -592,7 +592,7 @@ describe('who people are', () => {
     ])
   })
 
-  it('takes what Google knows first, and what it doesn’t from Microsoft', async () => {
+  it('takes what Google knows first, and the rest from Microsoft', async () => {
     google('me@gmail.com')
     microsoft('mila@northwind.test')
     people['me@gmail.com'] = { connections: { connections: [{ names: [{ displayName: 'Paul' }], emailAddresses: [{ value: 'paul@northwind.test' }] }] } }
@@ -604,7 +604,7 @@ describe('who people are', () => {
 describe('Outlook contacts', () => {
   const microsoft = (email) => saveAccount({ kind: 'microsoft', name: '', email, username: email, imap: { host: 'outlook.office365.com', port: 993 }, smtp: { host: 'smtp.office365.com', port: 587 } })
 
-  it('reads them whole, every page, once the account allows Contacts.Read, for People and who they are', async () => {
+  it('reads them whole, every page, once the account allows Contacts.Read', async () => {
     const me = microsoft('mila@northwind.test')
     contactsAllowed.add('mila@northwind.test')
     graph['mila@northwind.test'] = {
@@ -636,7 +636,7 @@ describe('Outlook contacts', () => {
     expect(graphRequests.map((r) => r.select).slice(0, 2)).toEqual(['parentFolderId', `id,displayName,emailAddresses,companyName,jobTitle,department,lastModifiedDateTime,${OUTLOOK_DETAILS}`])
   })
 
-  it('reads what a contact holds besides, a birthday on the day Outlook meant, and keeps those without an address who have a birthday', async () => {
+  it('reads what an Outlook contact holds besides, and keeps those with a birthday', async () => {
     microsoft('mila@northwind.test')
     contactsAllowed.add('mila@northwind.test')
     graph['mila@northwind.test'] = {
@@ -676,7 +676,7 @@ describe('Outlook contacts', () => {
     expect(await unaddressed()).toEqual([{ name: 'Grandpa', details: { ...noDetails(), birthday: '--02-29' }, place: { account: expect.any(String), contact: 'AAMk2' } }])
   })
 
-  it('reads every contact folder too, and the folders in those, as Outlook lists them all', async () => {
+  it('reads every contact folder too', async () => {
     microsoft('mila@northwind.test')
     contactsAllowed.add('mila@northwind.test')
     graph['mila@northwind.test'] = {
@@ -689,7 +689,7 @@ describe('Outlook contacts', () => {
     expect([...(await savedContacts()).keys()]).toEqual(['mara@northwind.test', 'tom@becker.test'])
   })
 
-  it('asks Graph for none until the account allows it, and has none to give', async () => {
+  it('asks Graph for none until the account allows it', async () => {
     microsoft('mila@northwind.test')
     graph['mila@northwind.test'] = { 'me/contacts': { json: { value: [{ displayName: 'Mara', emailAddresses: [{ address: 'mara@northwind.test' }] }] } } }
     expect((await savedContacts()).size).toBe(0)
@@ -701,7 +701,7 @@ describe('accounts’ contacts in the Address books sheet', () => {
   const microsoft = (email) => saveAccount({ kind: 'microsoft', name: '', email, username: email, imap: { host: 'outlook.office365.com', port: 993 }, smtp: { host: 'smtp.office365.com', port: 587 } })
   const imap = (email) => saveAccount({ kind: 'password', name: '', email, username: email, imap: { host: 'imap.example', port: 993 }, smtp: { host: 'smtp.example', port: 465 } })
 
-  it('says how many addresses each Google and Outlook account has saved, not counting other contacts, and leaves out IMAP accounts', async () => {
+  it('says how many addresses each account has saved, not counting other contacts', async () => {
     const g = google('me@gmail.com')
     const m = microsoft('mila@northwind.test')
     imap('me@example.com')
@@ -718,7 +718,7 @@ describe('accounts’ contacts in the Address books sheet', () => {
     ])
   })
 
-  it('says when an account hasn’t allowed its contacts, Google’s unticked or Outlook’s not asked for', async () => {
+  it('says when an account hasn’t allowed its contacts', async () => {
     google('me@gmail.com')
     microsoft('mila@northwind.test')
     people['me@gmail.com'] = { me: person('https://photos/me', 'me@gmail.com'), refuse: { 'people/me/connections': NO_CONTACTS } }
@@ -728,7 +728,7 @@ describe('accounts’ contacts in the Address books sheet', () => {
     ])
   })
 
-  it('says what went wrong, and reads them again when asked, as once allowed', async () => {
+  it('says what went wrong, and reads them again when asked', async () => {
     const g = google('me@gmail.com')
     const m = microsoft('mila@northwind.test')
     people['me@gmail.com'] = { refuse: { 'people/me': { status: 403, error: { message: 'People API has not been used in project 1 before or it is disabled.' } } } }

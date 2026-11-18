@@ -51,14 +51,14 @@ describe("asking Dispatch", () => {
     await expect(ask("find", { q: "" }, { file })).rejects.toThrow("Say what to search for.");
   });
 
-  it("opens Dispatch when the file is from one that quit, and asks once it has written it again", async () => {
+  it("opens Dispatch when the file is from one that quit", async () => {
     tell({ url, key: "an old key", written: 1 });
     const launch = vi.fn(async () => void setTimeout(() => tell({ url, key, written: 2 }), 300));
     expect(await ask("accounts", {}, { file, launch })).toEqual({ accounts: [{ id: "me@example.com", name: "Me" }] });
     expect(launch).toHaveBeenCalledTimes(1);
   });
 
-  it("gives up when Dispatch doesn't come, and leaves it closed where asked to", async () => {
+  it("gives up when Dispatch doesn't come", async () => {
     tell({ url: "http://127.0.0.1:9", key, written: 1 });
     const launch = vi.fn(async () => {});
     await expect(ask("accounts", {}, { file, launch, wait: 600 })).rejects.toThrow(

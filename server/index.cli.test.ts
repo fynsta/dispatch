@@ -108,7 +108,7 @@ describe('changing', () => {
     expect(out).toBe('Added: Call Anna (due 2026-10-23)\n')
   })
 
-  it('sends at once with --now, from the account named, with its files', async () => {
+  it('sends at once with --now', async () => {
     const one = account('one@example.com', { label: 'Work' })
     account('two@example.com')
     const file = join(folder, 'notes.txt')
@@ -156,7 +156,7 @@ describe('changing', () => {
 })
 
 describe('reaching Dispatch', () => {
-  it('reads the app’s cli.json, and says when nobody answers or the token is wrong', async () => {
+  it('reads the app’s cli.json', async () => {
     writeFileSync(join(folder, 'cli.json'), JSON.stringify({ url: base, token: 'wrong' }))
     const env = { DISPATCH_DATA: folder }
     expect(await dispatch(['agenda'], { env })).toMatchObject({ code: 3, err: expect.stringContaining('did not take the token') })

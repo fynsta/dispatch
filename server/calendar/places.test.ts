@@ -10,7 +10,7 @@ describe('places', () => {
     expect(lineOf(feature({ name: 'Berlin', city: 'Berlin', country: 'Deutschland' }))).toBe('Berlin, Deutschland')
   })
 
-  it('asks Photon, and gives the lines of what it finds, each once', async () => {
+  it('gives the lines of what Photon finds, each once', async () => {
     const fetcher = answer([feature({ name: 'Café Rosa', city: 'Mainz' }), feature({ name: 'Café Rosa', city: 'Mainz' }), feature({ name: 'Rosa', city: 'Bonn' })])
     expect(await places('  café ro ', 6, fetcher)).toEqual(['Café Rosa, Mainz', 'Rosa, Bonn'])
     const url = new URL(fetcher.mock.calls[0][0])
@@ -18,7 +18,7 @@ describe('places', () => {
     expect(url.searchParams.get('q')).toBe('café ro')
   })
 
-  it('asks for nothing under three letters, and gives no more than the limit', async () => {
+  it('asks for nothing under three letters', async () => {
     const fetcher = answer([feature({ name: 'A1' }), feature({ name: 'A2' }), feature({ name: 'A3' })])
     expect(await places('ab', 6, fetcher)).toEqual([])
     expect(fetcher).not.toHaveBeenCalled()

@@ -12,7 +12,7 @@ afterEach(() => {
 })
 
 describe('starting', () => {
-  it('keeps the license and source in About, accessible through the command palette', async () => {
+  it('keeps the license and source in About', async () => {
     await start(inbox())
     command('About Dispatch')
     const about = screen.getByRole('dialog', { name: 'About Dispatch' })
@@ -27,7 +27,7 @@ describe('starting', () => {
     expect(screen.getByRole('textbox', { name: 'Your email address' })).toBeInTheDocument()
   })
 
-  it('tours the window once the first account is added, each step going on once done', async () => {
+  it('tours the window once the first account is added', async () => {
     const server = new FakeServer({ accounts: [], mail: [mail({ subject: 'Hello there', from: anna }), mail({ subject: 'Second one', from: anna, date: day(1) })] })
     server.desktop.mailApp = 'other'
     await start(server)
@@ -56,7 +56,7 @@ describe('starting', () => {
     expect(screen.queryByRole('dialog')).toBeNull()
   })
 
-  it('tours nobody who has an account already, until asked in the palette, and Skip tour ends it', async () => {
+  it('tours nobody who has an account already, until asked in the palette', async () => {
     await start()
     expect(screen.queryByRole('dialog')).toBeNull()
     press('k', { metaKey: true })
@@ -72,7 +72,7 @@ describe('starting', () => {
   const writable = { id: 'c1', source: 'caldav', name: 'Home', color: '#1badf8', writable: true, hidden: false, error: null, checked: null }
   const person = { name: 'Anna Schmidt', address: 'anna@example.com', organization: null, title: null, domain: null, saved: false, count: 3, fromYou: 1, fromThem: 2, last: null }
 
-  it('tours triage on the inbox’s own mail: picking two, marking them done, undoing it, snoozing and picking all', async () => {
+  it('tours triage on the inbox’s own mail', async () => {
     await start()
     runCommand('Tour: Triage')
     expect(await card('Pick a few')).toHaveTextContent('X picks a conversation; ⇧J and ⇧K pick the next or the one before.')
@@ -98,7 +98,7 @@ describe('starting', () => {
     await waitFor(() => expect(document.querySelector('.tour')).toBeNull())
   })
 
-  it('tours writing from opening the composer, asking for bold, and ends once the message is let go', async () => {
+  it('tours writing from opening the composer, and ends once the message is let go', async () => {
     await start()
     runCommand('Tour: Writing')
     expect(await card('Write a message')).toHaveTextContent('C, from anywhere, or Compose here starts a new message.')
@@ -131,7 +131,7 @@ describe('starting', () => {
     expect(field('Subject')).toHaveValue('Half written')
   })
 
-  it('tours the calendar and tasks, making an event and a task from a line, and the day beside the mail', async () => {
+  it('tours the calendar and tasks', async () => {
     const server = inbox()
     server.calendars = [writable]
     await start(server)
@@ -157,7 +157,7 @@ describe('starting', () => {
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'The day beside your mail' })).toBeNull())
   })
 
-  it('asks for a calendar where there is none to make events in, and keeps the tour while one is added', async () => {
+  it('asks for a calendar where there is none', async () => {
     await start()
     runCommand('Tour: Calendar & Tasks')
     expect(await card('Your calendar')).toBeInTheDocument()
@@ -168,7 +168,7 @@ describe('starting', () => {
     expect(document.querySelector('.tour')).not.toBeNull()
   })
 
-  it('tours search typed in: from: with a person, searching, and saving it', async () => {
+  it('tours search typed in', async () => {
     const server = await start()
     runCommand('Tour: Search')
     expect(await card('Search everything')).toHaveTextContent('/ searches all your accounts')
@@ -192,7 +192,7 @@ describe('starting', () => {
     expect(document.querySelector('.tour')).toBeNull()
   })
 
-  it('tours people: the person panel, what to do with someone, and finding someone in People', async () => {
+  it('tours people', async () => {
     const server = inbox()
     server.on('GET people', () => [person])
     await start(server)
@@ -213,7 +213,7 @@ describe('starting', () => {
     await waitFor(() => expect(document.querySelector('.tour')).toBeNull())
   })
 
-  it('asks for an address book where People has no one yet, and keeps the tour while one is added', async () => {
+  it('asks for an address book where People has no one yet', async () => {
     const server = inbox()
     server.on('GET people', () => [])
     await start(server)
@@ -270,7 +270,7 @@ describe('starting', () => {
     expect(await screen.findByRole('heading', { name: 'Notifications' })).toBeInTheDocument()
   })
 
-  it('has you make a folder of your own before coloring one, as Inbox and the others take no color', async () => {
+  it('has you make a folder of your own before coloring one', async () => {
     const server = inbox()
     server.folders.a1 = FOLDERS.filter((f) => f.role)
     await start(server)
@@ -288,7 +288,7 @@ describe('starting', () => {
     expect(document.querySelector('nav .item.own')).toHaveTextContent('Receipts')
   })
 
-  it('loads the inbox, its messages grouped into conversations, newest first', async () => {
+  it('loads the inbox grouped into conversations', async () => {
     const server = await start()
     expect(title()).toBe('Inbox')
     expect(subjects()).toEqual(['Quarterly numbers', 'Lunch on Friday?', 'Autumn sale'])
@@ -308,7 +308,7 @@ describe('starting', () => {
     expect(document.querySelector('.empty-art')).toHaveAttribute('data-kind', 'inbox')
   })
 
-  it('says only of the inbox that all is done, and plainly of another folder that it is empty', async () => {
+  it('says all is done of the inbox, and empty of another folder', async () => {
     await start(new FakeServer({ accounts: [me] }))
     go('t')
     await waitFor(() => expect(title()).toBe('Sent'))
@@ -317,7 +317,7 @@ describe('starting', () => {
     expect(document.querySelector('.empty-art')).toHaveAttribute('data-kind', 'sent')
   })
 
-  it('says a folder is empty only once it has loaded, not while the empty one before it still shows', async () => {
+  it('says a folder is empty only once it has loaded', async () => {
     const server = new FakeServer({ accounts: [me] })
     await start(server)
     expect(screen.getByText('All done. Inbox is empty.')).toBeInTheDocument()
@@ -359,7 +359,7 @@ describe('moving around', () => {
     expect(selected()).toBe('Quarterly numbers')
   })
 
-  it('opens a conversation with Enter, its replies from Sent too, and goes back with U', async () => {
+  it('opens a conversation with Enter and goes back with U', async () => {
     const server = await start()
     press('j')
     press('Enter')
@@ -381,7 +381,7 @@ describe('moving around', () => {
     expect(selected()).toBe('Lunch on Friday?')
   })
 
-  it('shows a conversation only once it has all of it, so what is open does not change under the user', async () => {
+  it('shows a conversation only once it has all of it', async () => {
     const server = inbox()
     const held: (() => void)[] = []
     const lunch = () => server.mail.filter((m) => m.subject.includes('Lunch'))
@@ -425,7 +425,7 @@ describe('moving around', () => {
     expect(reading()).toBeNull()
   })
 
-  it('opens mail to the right of the list where set to, with the list kept beside it', async () => {
+  it('opens mail to the right of the list where set to', async () => {
     const server = inbox()
     server.settings = { appearance: { readingPane: 'right' } }
     await start(server)
@@ -480,7 +480,7 @@ describe('moving around', () => {
     await waitFor(() => expect(ticked()).toBe(3))
   })
 
-  it('gives an open conversation the list’s place when the list’s edge is dragged past its narrowest', async () => {
+  it('gives an open conversation the list’s place when the edge is dragged past', async () => {
     vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(380)
     const server = inbox()
     server.settings = { appearance: { readingPane: 'right' } }
@@ -506,7 +506,7 @@ describe('moving around', () => {
     expect(screen.getByText('Text of Quarterly numbers')).toBeInTheDocument()
   })
 
-  it('sizes the sidebar by its edge, keeping the size, and gives it back on a double-click', async () => {
+  it('sizes the sidebar by its edge', async () => {
     vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(232)
     const server = await start()
     const edge = screen.getByRole('separator', { name: 'Resize the sidebar' })
@@ -538,7 +538,7 @@ describe('moving around', () => {
     expect(width()).toBe('232px')
   })
 
-  it('opens a sidebar once dragged down to its icons as wide as it starts, beside the rail that has them now', async () => {
+  it('opens a sidebar dragged down to its icons as wide as it starts', async () => {
     const server = twoAccounts()
     server.settings = { sizes: { sidebar: 60 } }
     await start(server)
@@ -546,7 +546,7 @@ describe('moving around', () => {
     expect(railItem(/^People/)).toHaveAttribute('title', 'People  ⌘4')
   })
 
-  it('hides the sidebar when dragged narrow, leaving the rail, unless dragged back before letting go', async () => {
+  it('hides the sidebar when dragged narrow, unless dragged back before letting go', async () => {
     vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(232)
     const server = await start()
     const edge = screen.getByRole('separator', { name: 'Resize the sidebar' })
@@ -567,7 +567,7 @@ describe('moving around', () => {
     expect(document.querySelector<HTMLElement>('.app')!.style.getPropertyValue('--sidebar-width')).toBe('232px')
   })
 
-  it('starts a message with files dropped on the window, saying so while they are over it', async () => {
+  it('starts a message with files dropped on the window', async () => {
     await start()
     const app = document.querySelector('.app')!
     const files = { dataTransfer: { types: ['Files'], files: [new File(['x'], 'plan.pdf', { type: 'application/pdf' })] } }
@@ -582,7 +582,7 @@ describe('moving around', () => {
     expect(document.querySelector('.composer')).toBeTruthy()
   })
 
-  it('reads only the next conversation after J, not again the one it left', async () => {
+  it('reads only the next conversation after J', async () => {
     const server = await start()
     press('j')
     press('Enter')
@@ -596,7 +596,7 @@ describe('moving around', () => {
     expect(fetched.filter((m) => left.includes(m))).toEqual([])
   })
 
-  it('marks what it opens as read three seconds later, or never, as General says', async () => {
+  it('marks what it opens as read three seconds later, not if left sooner, or never, as General says', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     const server = inbox()
     server.settings = { markRead: 'later' }
@@ -635,7 +635,7 @@ describe('moving around', () => {
     expect(server.requests('GET unread').length).toBeGreaterThan(1)
   })
 
-  it('fetches the top of the list ahead, unread, and shows it at once when opened', async () => {
+  it('fetches the top of the list ahead, unread, and shows it without fetching again', async () => {
     const server = await start()
     const numbers = server.mail.find((m) => m.messageId === '<numbers@test>')!
     await waitFor(() => expect(server.requests('GET message').find((r) => r.params.get('uid') === String(numbers.uid))?.result).toBeDefined())
@@ -707,7 +707,7 @@ describe('the toolbar', () => {
     expect(header().getByRole('checkbox', { name: 'Select all' })).toBeDisabled()
   })
 
-  it('reading, says where in the list the conversation is, goes up and down it, and back', async () => {
+  it('reading, says where in the list the conversation is', async () => {
     await start()
     await readLunch()
     expect(header().getByText('2 of 3')).toBeInTheDocument()
@@ -741,7 +741,7 @@ describe('the toolbar', () => {
     await waitFor(() => check(server))
   })
 
-  it('reading, fills the star of a starred conversation, and names spam as Spam has it', async () => {
+  it('reading, fills the star of a starred conversation', async () => {
     const server = inbox()
     server.mail.push(mail({ folder: 'Junk', subject: 'You won', starred: true, date: day(15) }))
     await start(server)
@@ -752,7 +752,7 @@ describe('the toolbar', () => {
     expect(header().getByRole('button', { name: 'Not spam' })).toBeInTheDocument()
   })
 
-  it('reading, offers to unsubscribe beside the sender once a message that came through a list has loaded', async () => {
+  it('reading, offers to unsubscribe beside the sender only for a list message', async () => {
     const server = inbox()
     server.bodies.set('<sale@test>', { unsubscribe: true })
     await start(server)
@@ -769,7 +769,7 @@ describe('the toolbar', () => {
 })
 
 describe('bookings', () => {
-  it('adds a booking to the main calendar of the account its mail came to, not the calendar used last', async () => {
+  it('adds a booking to the main calendar of the account its mail came to, not the one used last', async () => {
     const server = twoAccounts()
     server.mail.find((m) => m.subject === 'Work news')!.messageId = '<work@test>'
     const calendar = (id: string, source: string, main = false) => ({ id, source, name: id, color: null, writable: true, hidden: false, error: null, checked: null, ...(main && { main }) })
@@ -786,7 +786,7 @@ describe('bookings', () => {
 })
 
 describe('news from the server', () => {
-  it('shows a booking’s event in a mail read before Gmail put it in the calendar, as soon as it opens again', async () => {
+  it('shows a booking’s event in a mail read before Gmail added it', async () => {
     const server = inbox()
     const flight = { airline: 'QR', number: '124', from: { code: 'ZRH' }, to: { code: 'DOH', city: 'Doha' }, departs: '2026-12-09T15:10', span: { start: '2026-12-09T14:10:00.000Z', end: '2026-12-09T19:50:00.000Z', timeZone: 'Europe/Zurich', endTimeZone: 'Asia/Qatar' } }
     server.bodies.set('<numbers@test>', { flights: [flight] })
@@ -858,7 +858,7 @@ describe('news from the server', () => {
     return server
   }
 
-  it('opens a notification’s message from a split, where the inbox’s own list has it', async () => {
+  it('opens a notification’s message from a split', async () => {
     const server = await start(splitInbox())
     press('@', { metaKey: true, shiftKey: true, code: 'Digit2' })
     await waitFor(() => expect(subjects()).toEqual(['Quarterly numbers']))
@@ -866,7 +866,7 @@ describe('news from the server', () => {
     await opened('Lunch on Friday?')
   })
 
-  it('opens a conversation at the message a notification told of, not at its newest', async () => {
+  it('opens a conversation at the message a notification told of, not its newest', async () => {
     const server = await start()
     const first = server.mail.find((m) => m.messageId === '<lunch-1@test>')!
     clicked(first)
@@ -874,7 +874,7 @@ describe('news from the server', () => {
     await waitFor(() => expect(document.querySelector<HTMLElement>('[data-focused]')?.dataset.id).toBe(first.id))
   })
 
-  it('opens a notification’s message filed into a split that tells of new mail', async () => {
+  it('opens a notification’s message filed into a split', async () => {
     const server = await start(splitInbox())
     await waitFor(() => expect(subjects()).toEqual(['Lunch on Friday?', 'Autumn sale']))
     clicked(server.mail.find((m) => m.messageId === '<numbers@test>')!, 's1')
@@ -894,7 +894,7 @@ describe('news from the server', () => {
     await opened('Work news')
   })
 
-  it('opens a notification’s message in a list oldest first, where new mail is not on the first page', async () => {
+  it('opens a notification’s message in a list oldest first', async () => {
     const server = inbox()
     server.settings.listOrder = 'oldest'
     server.pageSize = 2
@@ -906,7 +906,7 @@ describe('news from the server', () => {
     await opened('Quarterly numbers')
   })
 
-  it('forgets a notification’s message it could not find once another list shows', async () => {
+  it('forgets a notification’s message it could not find', async () => {
     const server = await start()
     const late = mail({ subject: 'Late news', from: ben, date: day(20) })
     // Clicked before the server has it, it is not found; the user goes on to Sent.
@@ -939,7 +939,7 @@ describe('news from the server', () => {
 })
 
 describe('focus', () => {
-  it('goes back to what ⌘K or a dialog was opened from when it closes, for the keyboard and VoiceOver', async () => {
+  it('goes back to what ⌘K or a dialog was opened from when it closes', async () => {
     await start()
     const row = within(sidebar()!).getAllByRole('button')[0]
     act(() => row.focus())
@@ -1058,7 +1058,7 @@ describe('settings', () => {
     expect(within(screen.getByRole('dialog', { name: 'Settings' })).getByRole('button', { name: /me@work\.org/ })).toBeInTheDocument()
   })
 
-  it('says which mail notifies, from whom, with a sound or not, and in which accounts', async () => {
+  it('says which mail notifies', async () => {
     const server = await start(twoAccounts())
     press(',', { metaKey: true })
     fireEvent.click(screen.getByRole('tab', { name: 'Notifications' }))
@@ -1071,7 +1071,7 @@ describe('settings', () => {
     expect(server.requests('POST settings').at(-1)!.body).toEqual({ notifications: { from: 'people', sound: false, left: ['a2'], on: false } })
   })
 
-  it('picks a sound of Dispatch’s for mail and another for reminders, and plays each as it is picked', async () => {
+  it('picks a sound for mail and another for reminders', async () => {
     const played: string[] = []
     const play = vi.spyOn(window.HTMLMediaElement.prototype, 'play').mockImplementation(function (this: HTMLMediaElement) {
       played.push(this.src)
@@ -1095,7 +1095,7 @@ describe('settings', () => {
     play.mockRestore()
   })
 
-  it('keeps reminders in a section of their own, which mail’s switch leaves alone', async () => {
+  it('keeps reminders in a section of their own', async () => {
     const server = await start()
     press(',', { metaKey: true })
     fireEvent.click(screen.getByRole('tab', { name: 'Notifications' }))
@@ -1149,7 +1149,7 @@ describe('settings', () => {
     await waitFor(() => expect(screen.getByRole('heading', { name: 'Appearance' })).toBeInTheDocument())
   })
 
-  it('shows the theme, text size and rows as they are picked, and keeps them', async () => {
+  it('shows the theme, text size and rows as they are picked', async () => {
     const server = await start()
     press(',', { metaKey: true })
     fireEvent.click(screen.getByRole('tab', { name: 'Appearance' }))
@@ -1165,7 +1165,7 @@ describe('settings', () => {
     expect(server.requests('POST settings').at(-1)!.body).toEqual({ appearance: { theme: 'system', textSize: 'large', density: 'compact', darkMail: false } })
   })
 
-  it('turns All accounts off and on, which one account has nothing to show of', async () => {
+  it('turns All accounts off and on', async () => {
     const server = await start(twoAccounts())
     press(',', { metaKey: true })
     fireEvent.click(screen.getByRole('tab', { name: 'Appearance' }))
@@ -1222,7 +1222,7 @@ describe('settings', () => {
     expect(server.requests('POST settings').at(-1)!.body).toEqual({ keepMail: 0 })
   })
 
-  it('keeps whole messages, with attachments, as long as Settings → Advanced says, or none', async () => {
+  it('keeps whole messages as long as Settings → Advanced says', async () => {
     const server = await start()
     press(',', { metaKey: true })
     fireEvent.click(screen.getByRole('tab', { name: 'Advanced' }))
@@ -1308,7 +1308,7 @@ describe('AI', () => {
     expect(screen.queryByText('Ask your mail')).toBeNull()
   })
 
-  it('tours AI from the palette before it is set up, saying what it would do and offering to set it up', async () => {
+  it('tours AI from the palette before it is set up', async () => {
     await start()
     press('k', { metaKey: true })
     fireEvent.click(screen.getByText('Tour: AI'))
@@ -1323,7 +1323,7 @@ describe('AI', () => {
     expect(await screen.findByRole('switch', { name: /Enable AI features/ })).toBeInTheDocument()
   })
 
-  it('tours AI before it is set up, going on past the summary with Continue', async () => {
+  it('tours AI before it is set up', async () => {
     await start()
     press('k', { metaKey: true })
     fireEvent.click(screen.getByText('Tour: AI'))
@@ -1356,7 +1356,7 @@ describe('AI', () => {
     expect(screen.queryByRole('button', { name: /Take the AI tour/ })).toBeNull()
   })
 
-  it('tours AI once it is ready, each step that asks for a key going on once pressed', async () => {
+  it('tours AI once it is ready', async () => {
     const server = ready(inbox())
     await start(server)
     server.on('POST ai/summary', () => lines({ text: 'Lunch on Friday.' }))
@@ -1504,7 +1504,7 @@ describe('AI', () => {
     await waitFor(() => expect(server.requests('GET messages').at(-1)!.params.get('q')).toBe('from:ben numbers'))
   })
 
-  it('turns ? and words into a search without AI too, which this Mac reads', async () => {
+  it('turns ? and words into a search without AI too', async () => {
     const server = await start(inbox())
     server.on('POST ai/query', () => ({ query: 'from:Ben newer_than:1w', by: 'words' }))
     press('/')
@@ -1520,7 +1520,7 @@ describe('AI', () => {
 })
 
 describe('sidebar', () => {
-  it('counts the drafts beside Drafts, in each account and in all of them', async () => {
+  it('counts the drafts beside Drafts', async () => {
     const server = twoAccounts()
     server.mail.push(mail({ subject: 'Unsent', folder: 'Drafts', draft: true, seen: true, from: me, to: [anna], date: day(9) }))
     server.mail.push(mail({ accountId: 'a2', subject: 'Unsent too', folder: 'Drafts', draft: true, seen: true, from: me, to: [anna], date: day(8) }))
@@ -1531,7 +1531,7 @@ describe('sidebar', () => {
     expect(folderItems('me@work.org').map((item) => item.textContent)).toContain('Drafts2')
   })
 
-  it('counts a draft as soon as one kept on this Mac, or saved from another window, reaches Drafts', async () => {
+  it('counts a draft as soon as it reaches Drafts', async () => {
     const server = twoAccounts()
     await start(server)
     server.mail.push(mail({ subject: 'Written offline', folder: 'Drafts', draft: true, seen: true, from: me, to: [anna], date: day(9) }))
@@ -1542,7 +1542,7 @@ describe('sidebar', () => {
     await waitFor(() => expect(folderItems('me@example.com').map((item) => item.textContent)).toContain('Drafts2'))
   })
 
-  it('lists all accounts together, then each account with its folders, with unread counts', async () => {
+  it('lists accounts with their folders and unread counts', async () => {
     await start(twoAccounts())
     const all = folderItems('All accounts')[0]
     expect(all).toHaveAttribute('aria-current')
@@ -1557,7 +1557,7 @@ describe('sidebar', () => {
     expect(rows().map((r) => r.querySelector('.tag')?.textContent)).toEqual(['work.org', 'example.com', 'example.com'])
   })
 
-  it("goes from the inbox of all accounts to each account's with Tab, and back with ⇧Tab", async () => {
+  it("goes through the inboxes with Tab, and back with ⇧Tab", async () => {
     const server = await start(twoAccounts())
     press('Tab')
     await waitFor(() => expect(server.requests('GET messages').at(-1)!.params.get('account')).toBe('a1'))
@@ -1570,7 +1570,7 @@ describe('sidebar', () => {
     await waitFor(() => expect(subjects()).toEqual(['Work news']))
   })
 
-  it('leaves Tab to move the focus in an open conversation, where it goes through no inboxes', async () => {
+  it('leaves Tab to move the focus in an open conversation, not through the inboxes', async () => {
     await start(twoAccounts())
     press('j')
     press('Enter')
@@ -1661,7 +1661,7 @@ describe('sidebar', () => {
     expect(document.querySelector('.spinner')).toBeNull()
   })
 
-  it('pages on in a folder whose first page was still loading when new mail came', async () => {
+  it('pages on in a folder whose first page was still loading', async () => {
     const server = await start(twoAccounts())
     let answer = () => {}
     let first = true
@@ -1683,7 +1683,7 @@ describe('sidebar', () => {
     await waitFor(() => expect(subjects()).toEqual(['Work news', 'An older one']))
   })
 
-  it('indents folders under the folder they are in, which folds them away and remembers it', async () => {
+  it('indents folders under the folder they are in', async () => {
     const server = inbox()
     server.folders.a1 = [
       ...FOLDERS,
@@ -1715,7 +1715,7 @@ describe('sidebar', () => {
     expect(server.requests('GET messages').at(-1)!.params.get('q')).toBeNull()
   })
 
-  it("folds an account's folders away, keeping its unread count in sight, and remembers it", async () => {
+  it("folds an account's folders away", async () => {
     const server = await start(twoAccounts())
     const toggle = within(sidebar()!).getByRole('button', { name: /me@example\.com/, expanded: true })
     fireEvent.click(toggle)
@@ -1728,7 +1728,7 @@ describe('sidebar', () => {
     expect(server.requests('POST settings').at(-1)!.body).toEqual({ sidebar: { collapsed: [] } })
   })
 
-  it('reorders accounts by dragging them, and goes through them in that order with Tab', async () => {
+  it('reorders accounts by dragging them', async () => {
     const server = await start(twoAccounts())
     const [home, work] = sidebar()!.querySelectorAll<HTMLElement>('.sidebar-account:not(.sidebar-together)')
     fireEvent.dragStart(work.querySelector('.account-head')!)
@@ -1742,7 +1742,7 @@ describe('sidebar', () => {
     await waitFor(() => expect(subjects()).toEqual(['Work news']))
   })
 
-  it('moves an account, a folder or a section focused from the keyboard with ⌥↑ and ⌥↓, keeping the focus on it', async () => {
+  it('moves what is focused in the sidebar with ⌥↑ and ⌥↓', async () => {
     const server = await start(twoAccounts())
     const heads = () => [...sidebar()!.querySelectorAll('.sidebar-account:not(.sidebar-together) .account-head .name')].map((n) => n.textContent)
     const home = within(sidebar()!).getByRole('button', { name: /me@example\.com/, expanded: true })
@@ -1766,7 +1766,7 @@ describe('sidebar', () => {
     expect(server.requests('POST settings').at(-1)!.body.sectionOrder.slice(0, 2)).toEqual(['calendar', 'mail'])
   })
 
-  it('scrolls the sidebar while something is dragged near its top or bottom, the faster the nearer', async () => {
+  it('scrolls the sidebar while something is dragged near its edge', async () => {
     await start(twoAccounts())
     const list = sidebar()!.querySelector<HTMLElement>('.sidebar-list')!
     vi.spyOn(list, 'getBoundingClientRect').mockReturnValue({ top: 100, bottom: 500, left: 0, right: 200, width: 200, height: 400, x: 0, y: 100, toJSON: () => ({}) })
@@ -1786,7 +1786,7 @@ describe('sidebar', () => {
     expect(top).toBeLessThan(200)
   })
 
-  it('reorders folders among those beside them by dragging, and not into another account', async () => {
+  it('reorders folders by dragging, not into another account', async () => {
     const server = await start(twoAccounts())
     const named = (account: string, name: string) => folderItems(account).find((item) => item.querySelector('.name')?.textContent === name)!
     fireEvent.dragStart(named('me@example.com', 'Projects'))
@@ -1823,7 +1823,7 @@ describe('sidebar', () => {
     expect(screen.queryByRole('dialog', { name: 'Settings' })).toBeNull()
   })
 
-  it('hides with ⌃⌘S, and the head says where the list is with it or without', async () => {
+  it('hides with ⌃⌘S, and the head says where the list is', async () => {
     const server = await start(twoAccounts())
     expect(header().getByRole('heading', { name: 'Inbox' })).toBeVisible()
     press('s', { metaKey: true, ctrlKey: true })

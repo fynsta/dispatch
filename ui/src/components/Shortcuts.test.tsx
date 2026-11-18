@@ -38,14 +38,14 @@ describe('Shortcuts', () => {
     expect(keys('On a recipient: move it to the field above / below')).toBe('⌥↑ / ⌥↓')
   })
 
-  it('lists every shortcut, those without a key for when one is given', () => {
+  it('lists every shortcut', () => {
     const listed = new Set(GROUPS.flatMap(([, lines]) => lines.flatMap(([ids]) => (typeof ids === 'string' ? [] : ids))))
     // The split inbox's line shows its first three tabs' keys for all of them.
     const missing = SHORTCUTS.filter((s) => !listed.has(s.id) && !/^split-\d$/.test(s.id))
     expect(missing.map((s) => s.id)).toEqual([])
   })
 
-  it('shows a key given to a shortcut that had none, and the person’s menu by the keys set for it', () => {
+  it('shows a key given to a shortcut that had none', () => {
     render(
       <Keys.Provider value={keymapOf({ filters: ['G Z'], 'person-into': ['⇧Y'] })}>
         <Shortcuts onClose={() => {}} />

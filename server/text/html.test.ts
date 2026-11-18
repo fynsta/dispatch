@@ -40,11 +40,11 @@ describe('inline', () => {
 })
 
 describe('markdownToHtml', () => {
-  it('keeps each line break, and makes paragraphs of what blank lines part', () => {
+  it('keeps line breaks and paragraphs', () => {
     expect(markdownToHtml('Hi Anna,\nhow are you?\n\nBest')).toBe('<p>Hi Anna,<br>\nhow are you?</p>\n<p>Best</p>')
   })
 
-  it('writes lists, nested ones too, numbered from where they start', () => {
+  it('writes lists with their numbering', () => {
     expect(markdownToHtml('Bring:\n- bread\n- **wine**\n  - red\n\n3. three\n4. four')).toBe(
       '<p>Bring:</p>\n<ul><li>bread</li><li><strong>wine</strong>\n<ul><li>red</li></ul></li></ul>\n<ol start="3"><li>three</li><li>four</li></ol>',
     )
@@ -59,7 +59,7 @@ describe('markdownToHtml', () => {
     expect(markdownToHtml('> one\n> > two')).toMatch(/^<blockquote style="[^"]+"><p>one<\/p>\n<blockquote style="[^"]+"><p>two<\/p><\/blockquote><\/blockquote>$/)
   })
 
-  it('links a bare address with its own parentheses whole, but not one that closes the sentence’s', () => {
+  it('links a bare address without its parentheses', () => {
     const wiki = 'https://en.wikipedia.org/wiki/Rust_(programming_language)'
     expect(markdownToHtml(`see ${wiki} now`)).toBe(`<p>see <a href="${wiki}">${wiki}</a> now</p>`)
     expect(markdownToHtml('(see https://example.com/a)')).toBe('<p>(see <a href="https://example.com/a">https://example.com/a</a>)</p>')
@@ -73,7 +73,7 @@ describe('markdownToHtml', () => {
     expect(markdownToHtml('Hi\n\n-- \nFynn\nNorthwind Startups e.V.')).toBe('<p>Hi</p>\n<p>-- <br>\nFynn<br>\nNorthwind Startups e.V.</p>')
   })
 
-  it('keeps each blank line between blocks beyond the first, but none before or after them all', () => {
+  it('keeps blank lines between blocks', () => {
     expect(markdownToHtml('\n\nHi\n\n\n\nBye\n\n')).toBe('<p>Hi</p>\n<br><br>\n<p>Bye</p>')
     expect(markdownToHtml('- a\n\n\n> b')).toBe('<ul><li>a</li></ul>\n<br>\n<blockquote style="margin:0 0 0 .8ex;border-left:1px solid #ccc;padding-left:1ex"><p>b</p></blockquote>')
   })
@@ -84,7 +84,7 @@ describe('markdownToHtml', () => {
 })
 
 describe('isFormatted', () => {
-  it('finds nothing to format in plain text, quotes with > and bare addresses', () => {
+  it('finds nothing to format in plain text', () => {
     expect(isFormatted('Hi Anna,\n\nsee https://example.com/a_b.\n\n-- \nMe')).toBe(false)
     expect(isFormatted('Thanks!\n\nOn Monday, Anna wrote:\n> Lunch?\n> > Sure')).toBe(false)
     expect(isFormatted('2 * 3 * 4 & <b>not bold</b>, snake_case')).toBe(false)
@@ -96,7 +96,7 @@ describe('isFormatted', () => {
       expect(isFormatted(text), text).toBe(true)
   })
 
-  it('finds a quoted original, but not a mark kept from formatting, which plain text shows as it is', () => {
+  it('finds a quoted original but not a mark kept from formatting', () => {
     expect(isFormatted('Yes', '<p>Anna wrote:</p>')).toBe(true)
     expect(isFormatted('\\*not italic\\* and > 2\\. Mai')).toBe(false)
     expect(plainOf('\\*not italic\\*, C:\\\\Users, https://example.com/\\_a')).toBe('*not italic*, C:\\Users, https://example.com/\\_a')
@@ -116,7 +116,7 @@ describe('quoteOf', () => {
 })
 
 describe('notesMarkdown', () => {
-  it('reads notes written as HTML as Markdown, without their pictures, and leaves text and Meet’s block as they are', () => {
+  it('reads notes written as HTML as Markdown', () => {
     expect(notesMarkdown('Bring the plans.\n<3 Sam')).toBe('Bring the plans.\n<3 Sam')
     expect(notesMarkdown('Bring your <laptop>')).toBe('Bring your <laptop>')
     expect(notesMarkdown('See <a href="https://example.com/a(1)">the plan</a><img alt="x > y" src="https://track.example/p.gif">\nBring ![this](too)')).toBe('See [the plan](https://example.com/a%281%29) Bring ![this](too)')
@@ -138,7 +138,7 @@ describe('htmlToText of mail nested very deep', () => {
 })
 
 describe('htmlToText', () => {
-  it('writes what the HTML says as text: links with their addresses, lists, quotes and images by name', () => {
+  it('writes what the HTML says as text', () => {
     const html = messageHtml('Hi **Anna**, see [the plan](https://example.com) or https://example.com.\n\n- one\n- two\n\n![photo.png](cid:a@b)\n\n> quoted')
     expect(htmlToText(html)).toBe('Hi Anna, see the plan <https://example.com> or https://example.com.\n\n- one\n- two\n\n[photo.png]\n\n> quoted')
   })
@@ -147,7 +147,7 @@ describe('htmlToText', () => {
     expect(htmlToText(messageHtml('Hi **Anna**\n\n-- \nFynn'))).toBe('Hi Anna\n\n-- \nFynn')
   })
 
-  it('keeps the blank lines and the indentation written, as the plain text of an unformatted message does', () => {
+  it('keeps the blank lines and indentation written', () => {
     expect(htmlToText(messageHtml('Hi\n\n\n\nBye **x**'))).toBe('Hi\n\n\n\nBye x')
     expect(htmlToText(messageHtml('**Hi**\n\n    code line\n      more'))).toBe('Hi\n\n    code line\n      more')
   })
@@ -158,7 +158,7 @@ describe('htmlToText', () => {
     )
   })
 
-  it('keeps the lines of plain text quoted in a pre-wrap block, as a forwarded conversation or selected text is', () => {
+  it('keeps the lines of plain text in a pre-wrap block', () => {
     const quote = '<p>From: Lena</p><div style="white-space:pre-wrap">Hallo Fynn,\n\nanbei der Plan.\n\nLena\n</div><hr><p>From: Jonas</p><div style="white-space:pre-wrap">Danke\n</div>'
     const text = htmlToText(messageHtml('Hi', quote))
     expect(text).toContain('Hallo Fynn,\n\nanbei der Plan.\n\nLena')
@@ -167,7 +167,7 @@ describe('htmlToText', () => {
 })
 
 describe('htmlToMarkdown', () => {
-  it('keeps space just inside bold or italics outside the marks, as Gmail writes <b>Name </b>', () => {
+  it('keeps space inside bold or italics outside the marks', () => {
     expect(htmlToMarkdown('<div><b>Fynn </b>Klein</div>')).toBe('**Fynn** Klein')
     expect(htmlToMarkdown('<div>by<i> Fynn</i></div>')).toBe('by *Fynn*')
     expect(markdownToHtml(htmlToMarkdown('<div><b>Fynn </b>Klein</div>'))).toBe('<p><strong>Fynn</strong> Klein</p>')
@@ -178,7 +178,7 @@ describe('htmlToMarkdown', () => {
     expect(markdownToHtml(md)).toContain('href="https://en.wikipedia.org/wiki/Rhein_%28Fluss%29"')
   })
 
-  it('keeps a line that starts like a list, quote or heading a line of text, and a real list a list', () => {
+  it('keeps a line that only looks like a list a line of text', () => {
     expect(markdownToHtml(htmlToMarkdown('<div>Best</div><div>- Fynn</div><div>1. FC Köln</div><div>&gt; x</div><div># y</div>'))).toBe('<p>Best<br>\n- Fynn<br>\n1. FC Köln<br>\n&gt; x<br>\n# y</p>')
     expect(markdownToHtml(htmlToMarkdown('<ul><li>one</li><li>two</li></ul>'))).toBe('<ul><li>one</li><li>two</li></ul>')
   })

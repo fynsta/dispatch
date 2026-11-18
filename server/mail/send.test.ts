@@ -61,7 +61,7 @@ describe('compose', () => {
     const ca = authority()
     const me = readIdentity(ca.person('Me Myself', 'me@example.com').p12(''), '')
 
-    it('signs a message with the account’s certificate, so it opens as from the account, unchanged', async () => {
+    it('signs a message with the account’s certificate', async () => {
       const mine = account()
       saveSmime(mine.id, me)
       const raw = await compose(mine, draft({ sign: true, text: 'Hi Anna,  \n**see** you   ' }))
@@ -71,7 +71,7 @@ describe('compose', () => {
       expect((await simpleParser(source)).text).toBe('Hi Anna,\nsee you')
     })
 
-    it('signs a message whose lines all end with CRLF, as servers pass it on, so its signature survives the way there', async () => {
+    it('keeps a signature over CRLF line ends', async () => {
       const mine = account()
       saveSmime(mine.id, me)
       const raw = await compose(mine, draft({ sign: true, text: 'Thanks Lena, see you there!\n\n-- \nMe', quote: '<div>On Monday, Lena wrote:<blockquote>Hi,<br>the agenda.</blockquote></div>' }))
@@ -85,7 +85,7 @@ describe('compose', () => {
       expect((await compose(mine, draft({ sign: true }), { forDrafts: true })).toString()).not.toContain('multipart/signed')
     })
 
-    it('says why it can’t sign: no certificate, or one for another address', async () => {
+    it('says why it can’t sign', async () => {
       await expect(compose(account(), draft({ sign: true }))).rejects.toThrow('me@example.com has no certificate or PGP key to sign with.')
       const other = account({ email: 'other@example.com' })
       saveSmime(other.id, me)
@@ -99,7 +99,7 @@ describe('compose', () => {
     const anna = readIdentity(ca.person('Anna', 'anna@example.com').p12(''), '')
     const ben = readIdentity(ca.person('Ben', 'ben@example.com').p12(''), '')
 
-    it('encrypts to every recipient and to the account, so Sent can be read; signed inside where it is signed', async () => {
+    it('encrypts to every recipient and the account', async () => {
       const mine = account()
       saveSmime(mine.id, me)
       learn(anna.certificates[0])
@@ -116,7 +116,7 @@ describe('compose', () => {
       }
     })
 
-    it('sends those in Bcc a copy of their own, so the one to the rest names no certificate of theirs', async () => {
+    it('sends those in Bcc a copy of their own, naming no certificate', async () => {
       const mine = account()
       saveSmime(mine.id, me)
       learn(anna.certificates[0])
@@ -130,7 +130,7 @@ describe('compose', () => {
       expect((await open(toBen.raw, { keys: [ben] })).security.encrypted.ok).toBe(true)
     })
 
-    it('encrypts a draft to the account alone, and doesn’t ask for the recipients’ certificates', async () => {
+    it('encrypts a draft to the account alone', async () => {
       const mine = account()
       saveSmime(mine.id, me)
       const raw = await compose(mine, draft({ encrypt: true, text: 'Not yet' }), { forDrafts: true })
@@ -139,7 +139,7 @@ describe('compose', () => {
       expect((await open(raw, { keys: [anna] })).security.encrypted.ok).toBe(false)
     })
 
-    it('says why it can’t encrypt: no certificate of the account’s, or none for a recipient', async () => {
+    it('says why it can’t encrypt', async () => {
       await expect(compose(account(), draft({ encrypt: true }))).rejects.toThrow('me@example.com has no certificate or PGP key, which encrypted mail needs so you can read it later.')
       const mine = account()
       saveSmime(mine.id, me)
@@ -160,12 +160,12 @@ describe('compose', () => {
     })
     const keysFor = (address) => (address === 'me@example.com' ? [me.publicKey] : [])
 
-    it('shows Settings what the key says, without the private key or the public one', () => {
+    it('shows Settings no key, only what it says', () => {
       const saved = account()
       expect(Object.keys(savePgp(saved.id, me)).sort()).toEqual(['addresses', 'created', 'expires', 'fingerprint', 'name', 'sign'])
     })
 
-    it('signs with the account’s key, and carries it in an Autocrypt header', async () => {
+    it('signs with the account’s key and carries it in an Autocrypt header', async () => {
       const raw = await compose(mine(), draft({ sign: true }))
       expect(raw.toString()).toContain('protocol="application/pgp-signature"')
       expect((await simpleParser(raw)).headers.get('autocrypt')).toMatch(/^addr=me@example.com; prefer-encrypt=mutual; keydata=/)
@@ -174,7 +174,7 @@ describe('compose', () => {
       expect((await pgp.open(raw)).autocrypt.address).toBe('me@example.com')
     })
 
-    it('encrypts to the recipients’ keys and the account’s, signed inside', async () => {
+    it('encrypts to the recipients’ keys and the account’s', async () => {
       await learnKey('anna@example.com', anna.publicKey)
       const raw = await compose(mine(), draft({ sign: true, encrypt: true, text: 'The code is Zebra-4711-Okapi' }))
       expect(raw.toString()).toContain('protocol="application/pgp-encrypted"')
@@ -194,7 +194,7 @@ describe('compose', () => {
         await learnKey('ben@example.com', ben.publicKey)
       })
 
-      it('tells each of several recipients the keys of the others, inside what is encrypted', async () => {
+      it('tells each recipient the keys of the others', async () => {
         const raw = await compose(mine(), draft({ encrypt: true, to: 'anna@example.com', cc: 'ben@example.com' }))
         expect(raw.toString()).not.toContain('Autocrypt-Gossip')
         const { gossip } = await pgp.open(raw, { keys: [anna.key] })
@@ -209,7 +209,7 @@ describe('compose', () => {
         expect((await pgp.open(hidden, { keys: [anna.key] })).gossip).toEqual([])
       })
 
-      it('sends those in Bcc a copy of their own, so the one to the rest names no key of theirs', async () => {
+      it('sends those in Bcc a copy of their own, naming no key', async () => {
         await send(mine(), draft({ encrypt: true, to: 'anna@example.com', bcc: 'ben@example.com', text: 'The code is Zebra-4711-Okapi' }))
         const [[toAnna], [toBen]] = transport.sendMail.mock.calls
         expect(transport.sendMail).toHaveBeenCalledTimes(2)
@@ -226,7 +226,7 @@ describe('compose', () => {
         expect(saveToSent.mock.calls[0][1]).toBe(toAnna.raw)
       })
 
-      it('names only the one in Bcc on their copy, through Microsoft’s Graph, which sends to whom a message names', async () => {
+      it('names only the Bcc recipient on their copy through Graph', async () => {
         const saved = account({ kind: 'microsoft' })
         savePgp(saved.id, me)
         await send(saved, draft({ encrypt: true, to: 'anna@example.com', bcc: 'ben@example.com' }))
@@ -237,7 +237,7 @@ describe('compose', () => {
       })
     })
 
-    it('encrypts with S/MIME where the account has a certificate too and every recipient one', async () => {
+    it('encrypts with S/MIME when every key is a certificate', async () => {
       const saved = mine()
       const ca = authority()
       saveSmime(saved.id, readIdentity(ca.person('Me Myself', 'me@example.com').p12(''), ''))
@@ -248,7 +248,7 @@ describe('compose', () => {
   })
 
   describe('protected with a password', () => {
-    it('sends a line saying where the message is, and its text and files in files the password opens', async () => {
+    it('sends a line saying where the message is and its content in password files', async () => {
       const raw = await compose(
         account(),
         draft({
@@ -281,7 +281,7 @@ describe('compose', () => {
     expect(parsed.text.trim()).toBe('Hi Anna')
   })
 
-  it('sends a reply to plain text as plain text, its original as it was written', async () => {
+  it('sends a reply to plain text as plain text', async () => {
     const text = 'Passt!\n\nOn Monday, Anna wrote:\n> 2\\. Mai, \\*wichtig\\*, \\_\\_init\\_\\_ and C:\\\\\\_x\n> https://example.com/_a_'
     const raw = await compose(account(), draft({ text }))
     const parsed = await simpleParser(raw)
@@ -316,7 +316,7 @@ describe('compose', () => {
     expect(parsed.references).toEqual(['<1@x>', '<2@x>'])
   })
 
-  it('keeps in Drafts, and nowhere else, the reminder and the choice of signing the composer opens it with again', async () => {
+  it('keeps the reminder and the choice of signing in Drafts only', async () => {
     const choices = { remind: '2026-11-02T09:00:00.000Z', sign: false }
     const saved = (await simpleParser(await compose(account(), draft(choices), { forDrafts: true }))).headers
     expect([saved.get('x-dispatch-remind'), saved.get('x-dispatch-sign')]).toEqual(['2026-11-02T09:00:00.000Z', 'no'])
@@ -325,12 +325,12 @@ describe('compose', () => {
     expect((await simpleParser(await compose(account(), draft(), { forDrafts: true }))).headers.has('x-dispatch-sign')).toBe(false)
   })
 
-  it('says which message a forward passes on, as Apple Mail does, and nothing of the kind otherwise', async () => {
+  it('says which message a forward passes on', async () => {
     expect((await simpleParser(await compose(account(), draft({ forwarding: '<2@x>' })))).headers.get('x-forwarded-message-id')).toBe('<2@x>')
     expect((await simpleParser(await compose(account(), draft()))).headers.has('x-forwarded-message-id')).toBe(false)
   })
 
-  it('asks for a read receipt to the address it is from, where the draft says so, and not otherwise', async () => {
+  it('asks for a read receipt only where the draft says so', async () => {
     const a = account()
     updateSettings({ identities: { [a.id]: [{ name: 'Support', email: 'help@example.com' }] } })
     const asked = await simpleParser(await compose(a, draft({ receipt: true, from: 'help@example.com' })))
@@ -347,12 +347,12 @@ describe('compose', () => {
     expect(parsed.html).toBe(false)
   })
 
-  it('leaves out an image whose Markdown was taken out, when the rest is plain', async () => {
+  it('leaves out an image whose Markdown was taken out', async () => {
     const image = { filename: 'a.png', contentType: 'image/png', content: 'iVBO', size: 3, cid: 'a@dispatch' }
     expect((await simpleParser(await compose(account(), draft({ attachments: [image] })))).attachments).toEqual([])
   })
 
-  it('sends the Markdown written as HTML, beside plain text made from it', async () => {
+  it('sends the Markdown as HTML beside plain text', async () => {
     const raw = (await compose(account(), draft({ text: 'Hi **Anna**,\n\n- see [the plan](https://example.com)' }))).toString()
     expect(raw).toMatch(/Content-Type: multipart\/alternative/)
     const parsed = await simpleParser(raw)
@@ -368,14 +368,14 @@ describe('compose', () => {
     expect(parsed.bcc.value).toEqual([{ name: '', address: 'secret@example.com' }])
   })
 
-  it('puts the quoted original below what was written, its formatting kept', async () => {
+  it('puts the quoted original below what was written', async () => {
     const quote = '<p>Anna wrote:</p><blockquote><p>Lunch at <b>noon</b>?</p></blockquote>'
     const parsed = await simpleParser(await compose(account(), draft({ text: 'Yes!', quote })))
     expect(parsed.html).toMatch(/<p>Yes!<\/p><\/div><div data-dispatch-quote><p>Anna wrote:<\/p><blockquote><p>Lunch at <b>noon<\/b>\?<\/p><\/blockquote><\/div>$/)
     expect(parsed.text.trim()).toBe('Yes!\n\nAnna wrote:\n\n> Lunch at noon?')
   })
 
-  it('sends images in the text as parts the HTML shows by cid:, and leaves out those taken out of the text', async () => {
+  it('sends images as parts the HTML shows by cid:', async () => {
     const png = Buffer.from('89504e470d0a1a0a', 'hex')
     const image = (cid) => ({ filename: `${cid}.png`, contentType: 'image/png', content: png.toString('base64'), size: png.length, cid: `${cid}@dispatch` })
     const raw = (await compose(account(), draft({ text: 'Look: ![kept.png](cid:kept@dispatch)', attachments: [image('kept'), image('gone')] }))).toString()
@@ -410,7 +410,7 @@ describe('compose', () => {
     await expect(compose(account(), draft({ from: 'someone@else.com' }))).rejects.toThrow('someone@else.com is not an address me@example.com can send from.')
   })
 
-  it('writes a message without attachments when the draft has none listed', async () => {
+  it('writes a message without attachments when the draft has none', async () => {
     const { attachments, ...bare } = draft()
     expect((await simpleParser(await compose(account(), bare))).attachments).toEqual([])
   })
@@ -423,7 +423,7 @@ describe('send', () => {
     expect(createTransport).not.toHaveBeenCalled()
   })
 
-  it('sends over SMTP with the password to every recipient, Bcc included but not shown, and files a copy in Sent', async () => {
+  it('sends over SMTP to every recipient, Bcc unseen, and files a copy in Sent', async () => {
     const a = account()
     await send(a, draft({ to: 'Anna <anna@example.com>, ben@example.com', cc: 'Cleo <cleo@example.com>', bcc: 'dan@example.com' }))
     expect(createTransport).toHaveBeenCalledWith({
@@ -442,7 +442,7 @@ describe('send', () => {
     expect(sent.toString().replace(/^Bcc: .*\r\n/m, '')).toBe(raw.toString())
   })
 
-  it('sends to each address once, whatever its case, where it first shows: To before Cc before Bcc', async () => {
+  it('sends to each address once', async () => {
     await send(account(), draft({ to: 'Anna <anna@example.com>, ANNA@example.com', cc: 'anna@Example.com, "Weber, Ben" <ben@example.com>', bcc: 'Ben@example.com, dan@example.com' }))
     const [{ envelope, raw }] = transport.sendMail.mock.calls[0]
     expect(envelope.to).toEqual(['anna@example.com', 'ben@example.com', 'dan@example.com'])
@@ -453,7 +453,7 @@ describe('send', () => {
     expect((await simpleParser(filed)).bcc.value).toEqual([{ name: '', address: 'dan@example.com' }])
   })
 
-  it('files a signed message in Sent with its Bcc line, outside what is signed, so its signature still holds', async () => {
+  it('files a signed message in Sent with its Bcc line outside the signature', async () => {
     const ca = authority()
     const a = account()
     saveSmime(a.id, readIdentity(ca.person('Me Myself', 'me@example.com').p12(''), ''))
@@ -465,7 +465,7 @@ describe('send', () => {
     expect((await open(sent, { anchors: [anchor(ca)] })).security.signed.ok).toBe(true)
   })
 
-  it('resolves to the Message-ID it went with, chosen for it, and why it isn’t in Sent if it isn’t', async () => {
+  it('resolves to the Message-ID it went with', async () => {
     const went = await send(account(), draft())
     expect(went).toEqual({ messageId: expect.stringMatching(/^<[\w-]+@example\.com>$/) })
     expect((await simpleParser(transport.sendMail.mock.calls[0][0].raw)).messageId).toBe(went.messageId)
@@ -480,14 +480,14 @@ describe('send', () => {
     expect(saveToSent).toHaveBeenCalledWith(a, raw)
   })
 
-  it('sends a message already made without a copy in Sent, where asked to, as a read receipt goes', async () => {
+  it('sends a message already made without a copy in Sent', async () => {
     const a = account()
     await deliver(a, Buffer.from('Subject: Read: Hi\r\n\r\nRead'), { from: 'me@example.com', recipients: ['anna@example.com'], toSent: false })
     expect(transport.sendMail.mock.calls[0][0].envelope).toEqual({ from: 'me@example.com', to: ['anna@example.com'] })
     expect(saveToSent).not.toHaveBeenCalled()
   })
 
-  it('sends from an identity with its address as the envelope sender, and files that copy in Sent', async () => {
+  it('sends from an identity with its address as the envelope sender', async () => {
     const a = account()
     updateSettings({ identities: { [a.id]: [{ name: 'Support', email: 'help@example.com' }] } })
     await send(a, draft({ from: 'help@example.com' }))
@@ -498,7 +498,7 @@ describe('send', () => {
     expect(saveToSent).toHaveBeenCalledWith(a, raw)
   })
 
-  it('sends from the account’s own address, however it was typed, when a draft opened again has it in lower case', async () => {
+  it('sends from the account’s own address however it was typed', async () => {
     const a = account({ email: 'Me.Myself@Example.com' })
     await send(a, draft({ from: 'me.myself@example.com' }))
     const [{ envelope, raw }] = transport.sendMail.mock.calls[0]
@@ -537,7 +537,7 @@ describe('send', () => {
     })
     afterEach(() => vi.unstubAllGlobals())
 
-    it('sends through Gmail’s API over HTTPS, the Bcc line kept for Gmail to read, and leaves the Sent copy to Gmail', async () => {
+    it('sends through Gmail’s API and leaves the Sent copy to Gmail', async () => {
       const a = gmailAccount()
       await send(a, draft({ bcc: 'dan@example.com' }))
       expect(accessToken).toHaveBeenCalledWith(a)
@@ -554,7 +554,7 @@ describe('send', () => {
       expect(saveToSent).not.toHaveBeenCalled()
     })
 
-    it('sends a reply into the conversation of the message it answers, found by its Message-ID', async () => {
+    it('sends a reply into the conversation of the message it answers', async () => {
       fetch.mockResolvedValueOnce(respond(200, { messages: [{ id: 'orig', threadId: '18c0ffee' }], resultSizeEstimate: 1 }))
       await send(gmailAccount(), draft({ subject: 'Re: Hello', inReplyTo: '<orig@example.com>', references: ['<orig@example.com>'] }))
       const lookup = new URL(fetch.mock.calls[0][0])
@@ -565,7 +565,7 @@ describe('send', () => {
       expect((await simpleParser(raw)).inReplyTo).toBe('<orig@example.com>')
     })
 
-    it('still sends a reply when its conversation is not found, or the lookup fails', async () => {
+    it('still sends a reply when its conversation is not found', async () => {
       fetch.mockResolvedValueOnce(respond(200, { resultSizeEstimate: 0 }))
       await send(gmailAccount(), draft({ inReplyTo: '<gone@example.com>' }))
       expect(upload(fetch.mock.calls[1][1]).metadata).toEqual({})
@@ -575,7 +575,7 @@ describe('send', () => {
       expect(upload(fetch.mock.calls[1][1]).metadata).toEqual({})
     })
 
-    it('resolves to the Message-ID Gmail gave the message, as Gmail replaces the one it was sent with', async () => {
+    it('resolves to the Message-ID Gmail gave the message', async () => {
       fetch.mockResolvedValueOnce(respond(200, { id: 'm1', threadId: 't1', labelIds: ['SENT'] }))
       fetch.mockResolvedValueOnce(respond(200, { id: 'm1', payload: { headers: [{ name: 'Message-Id', value: '<CAP8vNLq@mail.gmail.com>' }] } }))
       expect(await send(gmailAccount(), draft({ messageId: '<mine@gmail.com>' }))).toEqual({ messageId: '<CAP8vNLq@mail.gmail.com>' })
@@ -584,7 +584,7 @@ describe('send', () => {
       expect(Object.fromEntries(read.searchParams)).toEqual({ format: 'metadata', metadataHeaders: 'Message-ID' })
     })
 
-    it('resolves to the Message-ID it was sent with when Gmail’s can’t be read, as the message has gone', async () => {
+    it('resolves to the Message-ID it was sent with when Gmail’s can’t be read', async () => {
       fetch.mockResolvedValueOnce(respond(200, { id: 'm1', threadId: 't1', labelIds: ['SENT'] }))
       fetch.mockResolvedValueOnce(respond(500, { error: { message: 'Backend Error' } }))
       expect(await send(gmailAccount(), draft({ messageId: '<mine@gmail.com>' }))).toEqual({ messageId: '<mine@gmail.com>' })
@@ -597,14 +597,14 @@ describe('send', () => {
       await expect(send(gmailAccount(), draft())).rejects.toThrow('Gmail refused the message (503).')
     })
 
-    it('fails as the network does when Gmail can’t be reached, so the message waits', async () => {
+    it('fails as the network does when Gmail can’t be reached', async () => {
       const offline = Object.assign(new TypeError('fetch failed'), { cause: Object.assign(new Error('getaddrinfo ENOTFOUND gmail.googleapis.com'), { code: 'ENOTFOUND' }) })
       fetch.mockRejectedValueOnce(offline)
       await expect(send(gmailAccount(), draft())).rejects.toBe(offline)
     })
   })
 
-  it('sends Microsoft mail through Graph with a Mail.Send token, the Bcc line kept for Graph to read', async () => {
+  it('sends Microsoft mail through Graph with a Mail.Send token', async () => {
     const a = account({ kind: 'microsoft', email: 'me@company.com', smtp: { host: 'smtp.office365.com', port: 587 } })
     await send(a, draft({ bcc: 'dan@example.com' }))
     expect(accessToken).toHaveBeenCalledWith(a, 'https://graph.microsoft.com/Mail.Send')
@@ -615,14 +615,14 @@ describe('send', () => {
     expect(saveToSent).not.toHaveBeenCalled()
   })
 
-  it('sends from a shared Microsoft mailbox through Graph, with that mailbox in From', async () => {
+  it('sends from a shared Microsoft mailbox through Graph', async () => {
     const a = account({ kind: 'microsoft', email: 'me@company.com', smtp: { host: 'smtp.office365.com', port: 587 } })
     updateSettings({ identities: { [a.id]: [{ name: 'Sales', email: 'sales@company.com' }] } })
     await send(a, draft({ from: 'sales@company.com' }))
     expect((await simpleParser(sendMime.mock.calls[0][1])).from.value).toEqual([{ name: 'Sales', address: 'sales@company.com' }])
   })
 
-  it('sends from a shared mailbox account through Graph as that mailbox, with a Mail.Send.Shared token', async () => {
+  it('sends from a shared mailbox account as that mailbox', async () => {
     const parent = account({ kind: 'microsoft', email: 'me@company.com', smtp: { host: 'smtp.office365.com', port: 587 } })
     const shared = account({ kind: 'microsoft', via: parent.id, name: 'Info', email: 'info@company.com', smtp: { host: 'smtp.office365.com', port: 587 } })
     await send(shared, draft())
@@ -633,7 +633,7 @@ describe('send', () => {
     expect(createTransport).not.toHaveBeenCalled()
   })
 
-  it('sends on a shared mailbox’s behalf where Exchange refuses Send As, from the member’s own mailbox, and says so once', async () => {
+  it('sends on a shared mailbox’s behalf where Exchange refuses Send As', async () => {
     const parent = account({ kind: 'microsoft', email: 'me@company.com', smtp: { host: 'smtp.office365.com', port: 587 } })
     const shared = account({ kind: 'microsoft', via: parent.id, name: 'Info', email: 'info@company.com', smtp: { host: 'smtp.office365.com', port: 587 } })
     sendMime.mockRejectedValueOnce(Object.assign(new Error('No Send As.'), { code: 'ErrorSendAsDenied' }))
@@ -655,7 +655,7 @@ describe('send', () => {
     expect(listAccounts().find((a) => a.id === shared.id).sendsOnBehalf).toBeUndefined()
   })
 
-  it('remembers when Exchange refuses to send from a shared mailbox as it and on its behalf, and forgets it once a message goes', async () => {
+  it('remembers when Exchange refuses a shared mailbox’s way of sending', async () => {
     const parent = account({ kind: 'microsoft', email: 'me@company.com', smtp: { host: 'smtp.office365.com', port: 587 } })
     const shared = account({ kind: 'microsoft', via: parent.id, name: 'Info', email: 'info@company.com', smtp: { host: 'smtp.office365.com', port: 587 } })
     const denied = () => Object.assign(new Error('Denied.'), { code: 'ErrorSendAsDenied' })

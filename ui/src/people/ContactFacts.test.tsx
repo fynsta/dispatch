@@ -25,7 +25,7 @@ const details = {
 const shown = (onCopy = vi.fn()) => render(<dl className="person-facts"><ContactFacts details={details} onCopy={onCopy} /></dl>)
 
 describe('what a saved contact holds besides, in the person panel', () => {
-  it('copies a number, shows a postal address in Maps, and opens a website', () => {
+  it('acts on a number, an address and a website', () => {
     const onCopy = vi.fn()
     shown(onCopy)
     fireEvent.click(screen.getByRole('button', { name: /^\+49 170 1/ }))
@@ -37,7 +37,7 @@ describe('what a saved contact holds besides, in the person panel', () => {
     expect(screen.getByText('Tea, no coffee')).toBeTruthy()
   })
 
-  it('says how soon their birthday is while it is a month away, and else how old they are', () => {
+  it('says how soon their birthday is', () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(new Date(2026, 4, 14, 9))
     const { unmount } = shown()

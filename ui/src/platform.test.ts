@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 
 describe('computer', () => {
-  it('names this computer off the Mac, in English and German, at the start of a sentence too', async () => {
+  it('names this computer off the Mac', async () => {
     vi.resetModules()
     Object.defineProperty(navigator, 'platform', { value: 'Linux x86_64', configurable: true })
     try {

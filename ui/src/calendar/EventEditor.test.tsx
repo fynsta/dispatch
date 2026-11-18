@@ -48,7 +48,7 @@ describe('the calendar picker', () => {
 })
 
 describe('an event’s files', () => {
-  it('are put in the account’s Drive, picked or dropped, and linked to from the event made', async () => {
+  it('are put in the account’s Drive and linked to from the event', async () => {
     const { server, onSave, editor } = open([google])
     fireEvent.change(within(editor).getByLabelText('Files'), { target: { files: [pdf()] } })
     expect(await within(editor).findByRole('link', { name: /^Agenda\.pdf/ })).toHaveAttribute('href', link('Agenda.pdf'))

@@ -36,7 +36,7 @@ afterEach(() => vi.unstubAllGlobals())
 const settle = () => act(async () => {})
 
 describe('Busy in', () => {
-  it('counts the calendars shown, and keeps only what differs, so one added later follows the default', async () => {
+  it('counts the calendars shown, and keeps only what differs', async () => {
     render(<BookingSettings calendars={CALENDARS} accounts={[]} onCopy={() => {}} />)
     await settle()
     await settle()

@@ -7,7 +7,7 @@ const resource = (uid: string, summary: string, withZone = true) =>
   ['BEGIN:VCALENDAR', 'VERSION:2.0', ...(withZone ? zone : []), 'BEGIN:VEVENT', `UID:${uid}`, 'DTSTART;TZID=Europe/Berlin:20261103T100000', `SUMMARY:${summary}`, 'END:VEVENT', 'END:VCALENDAR'].join('\r\n')
 
 describe('a calendar as one .ics file', () => {
-  it('holds every event of its resources, with the time zone they share once', () => {
+  it('holds every event of its resources in one calendar, with the time zone once', () => {
     const ics = icsOf([resource('a', 'Standup'), resource('b', 'Lunch'), resource('c', 'Review', false)])
     expect(ics.startsWith('BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:')).toBe(true)
     expect(ics.endsWith('END:VCALENDAR\r\n')).toBe(true)
@@ -17,7 +17,7 @@ describe('a calendar as one .ics file', () => {
     expect(ics.match(/BEGIN:VCALENDAR/g)).toHaveLength(1)
   })
 
-  it('keeps tasks as well as events, and takes nothing from a text that is no calendar', () => {
+  it('keeps tasks as well as events, and nothing of a text that is no calendar', () => {
     const todo = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'BEGIN:VTODO', 'UID:t', 'SUMMARY:Pay rent', 'END:VTODO', 'END:VCALENDAR'].join('\r\n')
     const read = calendarOf(icsOf([todo, 'not a calendar']))!
     expect(read.todos).toHaveLength(1)

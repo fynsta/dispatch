@@ -56,11 +56,11 @@ afterEach(async () => {
 })
 
 describe('a copy of a contact in another account their mail comes to', () => {
-  it('is offered to accounts with contacts of their own that have none for them', async () => {
+  it('is offered to accounts with contacts that have none for them', async () => {
     expect(await copyPlaces('anna@acme.example', addresses, [outlook.id, google.id, imap.id])).toEqual([outlook.id])
   })
 
-  it('is written, given everything the contact holds, and linked to it to be kept in sync', async () => {
+  it('is written and linked to the contact to be kept in sync', async () => {
     await keepCopy('Anna@acme.example', outlook.id)
     // Offered no more while it waits.
     expect(waitingOf('copy')).toHaveLength(1)

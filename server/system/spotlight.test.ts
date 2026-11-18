@@ -64,7 +64,7 @@ describe('mail in Spotlight', () => {
     expect(existsSync(process.env.DISPATCH_FAKE_SPOTLIGHT)).toBe(false)
   })
 
-  it('gives Spotlight the mail kept, once each, by the link that opens it, and leaves drafts, Spam and Trash out', async () => {
+  it('gives Spotlight the mail kept, once each', async () => {
     updateSettings({ spotlight: true })
     cache.put(account.id, 'INBOX', [record({ uid: 1, subject: 'Lunch on Friday', body: 'See you at noon' })])
     cache.put(account.id, 'Archive', [record({ uid: 2, subject: 'Invoice' }), record({ uid: 1, subject: 'Lunch on Friday' })])
@@ -101,7 +101,7 @@ describe('mail in Spotlight', () => {
     expect(store()[link(1)].text).toBe('The whole text, fetched later')
   })
 
-  it('takes out a removed account’s mail, and everything once turned off', async () => {
+  it('takes out a removed account’s mail and all of it once turned off', async () => {
     updateSettings({ spotlight: true })
     cache.put(account.id, 'INBOX', [record({ uid: 1 })])
     await spotlight.update()

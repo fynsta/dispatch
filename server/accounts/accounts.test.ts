@@ -36,14 +36,14 @@ describe('accounts', () => {
     expect(accounts.getAccount(saved.id)).toEqual(saved)
   })
 
-  it('replaces the account with the same address, keeping its ID', () => {
+  it('replaces the account with the same address', () => {
     const first = accounts.saveAccount(account())
     const second = accounts.saveAccount(account({ name: 'Renamed' }))
     expect(second.id).toBe(first.id)
     expect(accounts.listAccounts()).toEqual([second])
   })
 
-  it('replaces an account in its place, keeping its label and color', () => {
+  it('replaces an account in its place', () => {
     const first = accounts.saveAccount(account())
     accounts.saveAccount(account({ email: 'two@example.com' }))
     accounts.updateAccount(first.id, { label: 'Work', color: 35 })
@@ -54,14 +54,14 @@ describe('accounts', () => {
     ])
   })
 
-  it('changes the label, color and name, trimmed, and nothing else', () => {
+  it('changes the label, color and name and nothing else', () => {
     const saved = accounts.saveAccount(account())
     const changed = accounts.updateAccount(saved.id, { label: ' Work ', name: ' Me Myself ', color: 215, email: 'other@example.com', kind: 'google' })
     expect(changed).toEqual({ ...saved, label: 'Work', name: 'Me Myself', color: 215 })
     expect(accounts.listAccounts()).toEqual([changed])
   })
 
-  it('takes a color back to the default with null, and ignores colors that are not hues', () => {
+  it('ignores colors that are not hues, and takes null as the default', () => {
     const saved = accounts.saveAccount(account())
     accounts.updateAccount(saved.id, { color: 120 })
     expect(accounts.updateAccount(saved.id, { color: 400 }).color).toBe(120)
@@ -95,7 +95,7 @@ describe('accounts', () => {
     if (process.platform !== 'win32') expect(statSync(join(userData, 'accounts.json')).mode & 0o777).toBe(0o600)
   })
 
-  it('reads a damaged file as empty, keeping it aside so a write does not take the only copy', () => {
+  it('reads a damaged file as empty and keeps it aside', () => {
     writeFileSync(join(userData, 'accounts.json'), '{not json')
     expect(accounts.listAccounts()).toEqual([])
     const kept = readdirSync(userData).filter((n) => n.startsWith('accounts.json.broken-'))
@@ -106,7 +106,7 @@ describe('accounts', () => {
     expect(accounts.listAccounts()).toHaveLength(1)
   })
 
-  it('throws when a file is there but cannot be read, rather than reading it as empty', () => {
+  it('throws when a file is there but cannot be read', () => {
     mkdirSync(join(userData, 'accounts.json'))
     expect(() => accounts.listAccounts()).toThrow()
     expect(() => accounts.saveAccount(account())).toThrow()
@@ -132,7 +132,7 @@ describe('secrets', () => {
     expect(getSecret(id)).toBe('hunter2')
   })
 
-  it('saves no account whose secret could not be sealed, as on Linux without a keyring', () => {
+  it('saves no account whose secret could not be sealed', () => {
     const refused = vi.spyOn(platform.secrets, 'encryptString').mockImplementation(() => {
       throw new Error('Encryption is not available.')
     })
@@ -145,7 +145,7 @@ describe('secrets', () => {
     expect(() => getSecret('nobody')).toThrow('No password or sign-in is saved for this account.')
   })
 
-  it('removes the secret with its account, and leaves the others', () => {
+  it('removes the secret with its account', () => {
     const one = accounts.saveAccount(account())
     const two = accounts.saveAccount(account({ email: 'two@example.com' }))
     setSecret(one.id, 'one')
@@ -165,7 +165,7 @@ describe('settings', () => {
     expect(oauthClients()).toEqual({ google: { clientId: 'g' } })
   })
 
-  it("reads OAuth clients from the app's Resources when the app data has none", async () => {
+  it("reads OAuth clients from the app's Resources", async () => {
     const { mkdtempSync, rmSync, writeFileSync } = await import('node:fs')
     const { tmpdir } = await import('node:os')
     const resources = mkdtempSync(join(tmpdir(), 'dispatch-resources-'))

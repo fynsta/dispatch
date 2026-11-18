@@ -47,7 +47,7 @@ const known = (more: Partial<Known> = {}): Known => ({
 })
 
 describe('threadFacts', () => {
-  it('lets mail leave its folder, except where another user shares it read-only', () => {
+  it('lets mail leave its folder unless shared read-only', () => {
     const facts = threadFacts(known())
     expect(facts.mayMove([thread(message())])).toBe(true)
     const shared = thread(message({ accountId: 's', folder: 'Shared/Team' }))
@@ -59,7 +59,7 @@ describe('threadFacts', () => {
     expect(facts.snoozesHere([])).toBe(false)
   })
 
-  it('marks done neither drafts nor what is in Sent, nor anything in a Done or All mail list', () => {
+  it('marks done neither drafts nor Sent mail', () => {
     const facts = threadFacts(known())
     expect(facts.isDoneless(thread(message()))).toBe(false)
     expect(facts.isDoneless(thread(message({ folder: 'Sent' })))).toBe(true)
@@ -76,7 +76,7 @@ describe('threadFacts', () => {
     expect(facts.isGmail('g')).toBe(true)
   })
 
-  it('shows an answer or a forward by the newest message from someone else', () => {
+  it('shows an answer or forward by the newest message from others', () => {
     const facts = threadFacts(known())
     const theirs = message({ answered: true, threadId: 't' })
     const mine = message({ from: { name: 'Me', address: 'me@example.com' }, threadId: 't' })
@@ -92,7 +92,7 @@ describe('threadFacts', () => {
     expect(threadFacts(known()).hasDraft(thread(asked))).toBe(false)
   })
 
-  it('knows a muted conversation by its thread or its Message-IDs, and a muted list by its ID', () => {
+  it('knows a muted conversation by its thread', () => {
     const muted = message({ messageId: '<muted@x>' })
     const facts = threadFacts(known({ muted: [{ accountId: 'a', threadId: null, ids: ['<muted@x>'], list: 'news.example.com' }] as Known['muted'] }))
     expect(facts.isMuted(thread(muted))).toBe(true)

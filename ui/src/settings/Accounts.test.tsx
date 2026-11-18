@@ -47,7 +47,7 @@ afterEach(() => {
 const settle = () => act(async () => {})
 
 describe('adding the first account', () => {
-  it('welcomes you with the drawing and the address alone, with nowhere to go back to', () => {
+  it('welcomes you with the address alone', () => {
     const { container } = render(<Accounts accounts={[]} onChanged={() => {}} />)
     expect(container.querySelector('.welcome-art')).toBeInTheDocument()
     expect(screen.getByRole('textbox', { name: 'Your email address' })).toHaveFocus()
@@ -56,7 +56,7 @@ describe('adding the first account', () => {
     expect(screen.queryByRole('button', { name: /Back/ })).toBeNull()
   })
 
-  it('shows whose the address is, by the service’s mark, once it is looked up', async () => {
+  it('shows whose the address is once it is looked up', async () => {
     serve({ 'POST /api/discover': () => ({ body: { ...found, service: { id: 'icloud', name: 'iCloud' } } }) })
     const user = userEvent.setup()
     const { container } = render(<Accounts accounts={[]} onChanged={() => {}} />)
@@ -66,7 +66,7 @@ describe('adding the first account', () => {
     expect(container.querySelector('.service-head')).toHaveTextContent('iCloud')
   })
 
-  it('shows Google’s mark for an address that signs in with Google, and IMAP’s for a host it doesn’t know', async () => {
+  it('shows the mark of the service the address signs in with', async () => {
     serve({ 'POST /api/discover': () => ({ body: { kind: 'google', imap: found.imap, smtp: found.smtp } }) })
     const user = userEvent.setup()
     const { container, unmount } = render(<Accounts accounts={[]} onChanged={() => {}} />)
@@ -93,7 +93,7 @@ describe('adding the first account', () => {
     expect(button).toBeEnabled()
   })
 
-  it('asks a host found in the database for a password, with its servers filled in and folded away', async () => {
+  it('asks a host in the database for a password', async () => {
     serve({ 'POST /api/discover': () => ({ body: found }) })
     const user = userEvent.setup()
     const { container } = render(<Accounts accounts={[]} onChanged={() => {}} />)
@@ -108,7 +108,7 @@ describe('adding the first account', () => {
     expect(screen.getByLabelText('Username, if not the address')).toHaveAttribute('placeholder', 'me@example.com')
   })
 
-  it('shows the guessed servers open when the host is not in the database', async () => {
+  it('shows the guessed servers when the host is not in the database', async () => {
     serve({ 'POST /api/discover': () => ({ body: { ...found, imap: { host: 'imap.odd.example', port: 993 }, found: false } }) })
     const user = userEvent.setup()
     const { container } = render(<Accounts accounts={[]} onChanged={() => {}} />)
@@ -117,7 +117,7 @@ describe('adding the first account', () => {
     expect(container.querySelector('details')).toHaveAttribute('open')
   })
 
-  it('adds the account with what was entered, then shows its settings to name it', async () => {
+  it('adds the account, then shows its settings', async () => {
     serve({ 'POST /api/discover': () => ({ body: found }), 'POST /api/accounts': () => ({ body: { id: '9' } }) })
     const onChanged = vi.fn()
     const user = userEvent.setup()
@@ -155,7 +155,7 @@ describe('adding the first account', () => {
     expect(screen.getByLabelText('Name in Dispatch')).toHaveAttribute('placeholder', 'example.com')
   })
 
-  it('shows why the server refused the account, and lets you try again', async () => {
+  it('shows why the server refused the account', async () => {
     let answer: () => void = () => {}
     serve({
       'POST /api/discover': () => ({ body: found }),
@@ -186,7 +186,7 @@ describe('adding the first account', () => {
     expect(container.querySelector('details')).toHaveAttribute('open')
   })
 
-  it('says before the password what the host takes in its place, with where to make it', async () => {
+  it('says what the host takes in place of the password', async () => {
     const note = { note: 'GMX lets mail apps in once IMAP is turned on.', url: 'https://www.gmx.net/' }
     serve({ 'POST /api/discover': () => ({ body: { ...found, note } }) })
     const user = userEvent.setup()
@@ -197,7 +197,7 @@ describe('adding the first account', () => {
     expect(screen.getByLabelText('Password')).toBeInTheDocument()
   })
 
-  it('asks iCloud for an app-specific password, saying why and how to make one, and points out one that isn’t', async () => {
+  it('asks iCloud for an app-specific password', async () => {
     const note = { note: 'iCloud takes an app-specific password here.', url: 'https://account.apple.com/', appPassword: true }
     serve({ 'POST /api/discover': () => ({ body: { ...found, note, service: { id: 'icloud', name: 'iCloud' } } }) })
     const user = userEvent.setup()
@@ -264,7 +264,7 @@ describe('signing in with Google or Microsoft', () => {
     expect(screen.getByRole('button', { name: 'Continue with Microsoft' })).toBeInTheDocument()
   })
 
-  it('waits for the browser, then goes on to the account once signed in', async () => {
+  it('waits for the browser, then goes on to the account and stops asking', async () => {
     let status = 'waiting'
     const { onChanged } = await toSignIn('google', () => ({ body: { status, accountId: status === 'done' ? '5' : undefined } }))
     fireEvent.click(screen.getByRole('button', { name: 'Continue with Google' }))
@@ -311,13 +311,13 @@ describe('signing in with Google or Microsoft', () => {
 })
 
 describe('the account list', () => {
-  it('lists the accounts by the name set for them, address, kind and sender name', () => {
+  it('lists the accounts by name, address and kind', () => {
     const labelled = [{ ...accounts[0], label: 'Personal' }, accounts[1]]
     const { container } = render(<Accounts accounts={labelled} onChanged={() => {}} />)
     expect([...container.querySelectorAll('.account-row')].map((row) => row.textContent)).toEqual(['PPersonalme@gmail.com · Google · MeMail', 'Hx@host.comIMAPMail'])
   })
 
-  it("opens an account's settings, and goes back to the list, saving what changed", async () => {
+  it("opens an account’s settings and goes back to the list", async () => {
     const onSave = vi.fn()
     const user = userEvent.setup()
     render(<Accounts accounts={accounts} signatures={{ 2: 'X' }} onSave={onSave} onChanged={() => {}} />)
@@ -330,7 +330,7 @@ describe('the account list', () => {
     expect(onSave).toHaveBeenCalledWith('2', { account: { label: 'Host' }, signature: undefined })
   })
 
-  it("opens on one account's settings when asked, with the way to the others", async () => {
+  it("opens on one account’s settings when asked", async () => {
     const user = userEvent.setup()
     render(<Accounts accounts={accounts} start={{ name: 'settings', id: '1' }} onChanged={() => {}} />)
     expect(screen.getByRole('heading', { name: 'me@gmail.com' })).toBeInTheDocument()

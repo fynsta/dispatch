@@ -4,7 +4,7 @@ import { writing } from './write.ts'
 const me = { name: 'Me', email: 'me@example.com' }
 
 describe('write with AI', () => {
-  it('shows a reply the plain-text mail it answers, without the > before each line', () => {
+  it('shows a reply the plain-text mail it answers', () => {
     const { prompt } = writing({ replying: true, original: 'On Mon, Anna wrote:\n> Can we meet on Thursday?\n>\n> Anna', subject: 'Re: Lunch' }, me)
     expect(prompt).toContain('<mail>\nOn Mon, Anna wrote:\nCan we meet on Thursday?\n\nAnna\n</mail>')
     expect(prompt).toContain('Write a reply to the last message in <mail>.')

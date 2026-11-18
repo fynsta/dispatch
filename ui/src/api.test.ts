@@ -47,7 +47,7 @@ afterEach(() => {
 })
 
 describe('the token', () => {
-  it('is taken from the address, kept for the session and dropped from the address', async () => {
+  it('takes the token from the address', async () => {
     await load('/inbox?token=abc')
     expect(sessionStorage.getItem('token')).toBe('abc')
     expect(location.search).toBe('')
@@ -120,11 +120,11 @@ describe('call', () => {
     expect(api.query({})).toBe('')
   })
 
-  it('links attachments without the token, which the server’s cookie stands in for', () => {
+  it('links attachments without the token', () => {
     expect(api.attachmentUrl(summary, 2)).toBe('/api/attachment?account=a&folder=INBOX&uid=7&index=2')
   })
 
-  it('listens to the server’s events without the token in the address', () => {
+  it('listens to the server’s events without the token', () => {
     const opened: string[] = []
     vi.stubGlobal(
       'EventSource',
@@ -205,7 +205,7 @@ describe('people and items', () => {
     expect(api.formatPerson({})).toBe('')
   })
 
-  it('quotes a name that has an @ or a comma in it, so it isn’t read as another recipient', () => {
+  it('quotes a name that has an @ or a comma', () => {
     const line = api.formatPerson({ name: 'Support@ACME, Inc', address: 's@acme.com' })
     expect(line).toBe('"Support@ACME, Inc" <s@acme.com>')
     expect(recipients(line)).toEqual([line])
@@ -222,7 +222,7 @@ describe('people and items', () => {
       expect(api.accountName({ ...home, label: 'Home' })).toBe('Home')
     })
 
-    it('calls an account in short by its label, else its domain, unless another account shares the domain', () => {
+    it('calls an account in short by its label, else its domain, else its address', () => {
       expect(api.shortName(home, [home, work])).toBe('example.com')
       expect(api.shortName(home, [home, work, other])).toBe('me@example.com')
       expect(api.shortName({ ...home, label: 'Home' }, [home, other])).toBe('Home')

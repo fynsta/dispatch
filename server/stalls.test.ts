@@ -28,7 +28,7 @@ const busy = (ms) => {
 const logged = () => vi.mocked(log.warn).mock.calls
 
 describe('database calls', () => {
-  it('logs a slow one with its SQL and the job it was for, but not its values', async () => {
+  it('logs a slow one with its SQL but not its values', async () => {
     limits.call = 0
     await during('sync', async () => {
       await null
@@ -44,7 +44,7 @@ describe('database calls', () => {
     expect(logged()).toEqual([])
   })
 
-  it('names a request by its route, not its path, which may name an address', async () => {
+  it('names a request by its route, not its path', async () => {
     limits.call = 0
     const app = express()
     app.use(requests)

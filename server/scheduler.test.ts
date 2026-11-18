@@ -32,7 +32,7 @@ describe('scheduler', () => {
     expect(b).not.toHaveBeenCalled()
   })
 
-  it('waits as long as a loop says each time, and stops it with what it has under way', () => {
+  it('waits as long as a loop says each time', () => {
     const waits = [1000, 4000]
     const signals = []
     const fn = vi.fn((again, signal) => {
@@ -71,7 +71,7 @@ describe('scheduler', () => {
     expect(stopped).not.toHaveBeenCalled()
   })
 
-  it('ends a pause when its time is up, or at once when everything stops', async () => {
+  it('ends a pause when its time is up or everything stops', async () => {
     const ended = vi.fn()
     pause(1000).then(ended)
     await vi.advanceTimersByTimeAsync(1000)

@@ -12,7 +12,7 @@ describe('matchesIn', () => {
     expect(matchesIn('Hi Anna, anna here', 'anna', true)).toEqual([[9, 13]])
   })
 
-  it('finds typographic quotes and dashes typed as the keyboard has them, and the other way round', () => {
+  it('finds typographic quotes and dashes as typed on the keyboard', () => {
     expect(matchesIn('we don’t know', "don't")).toEqual([[3, 8]])
     expect(matchesIn('say “hello”', '"hello"')).toEqual([[4, 11]])
     expect(matchesIn('pages 3–5', '3-5')).toEqual([[6, 9]])
@@ -27,7 +27,7 @@ describe('matchesIn', () => {
     ])
   })
 
-  it('finds ü, ö and ä typed as ue, oe and ae, as the mail search does', () => {
+  it('finds ü, ö and ä typed as ue, oe and ae', () => {
     expect(matchesIn('Hallo Müller', 'mueller')).toEqual([[6, 12]])
     expect(matchesIn('Die Größe', 'groesse')).toEqual([[4, 9]])
     expect(matchesIn('Müller and Mueller', 'mueller')).toEqual([
@@ -40,7 +40,7 @@ describe('matchesIn', () => {
     expect(matchesIn('İstanbul, Paris', 'Paris')).toEqual([[10, 15]])
   })
 
-  it('ignores accents and what letters are written as, unless asked to match case, and places what it finds as written', () => {
+  it('ignores accents unless asked to match case', () => {
     expect(matchesIn('Die Straße, die Strasse', 'strasse')).toEqual([
       [4, 10],
       [16, 23],
@@ -56,7 +56,7 @@ describe('matchesIn', () => {
 })
 
 describe('nearest', () => {
-  it('goes to the first match from where the caret was, round again after the last', () => {
+  it('goes to the first match from the caret', () => {
     const matches = matchesIn('one two one two', 'two')
     expect(nearest(matches, 0)).toBe(0)
     expect(nearest(matches, 5)).toBe(1)

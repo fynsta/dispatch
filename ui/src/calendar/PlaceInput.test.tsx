@@ -34,7 +34,7 @@ function setup() {
 const key = (input: HTMLElement, name: string, keyCode: number) => fireEvent.keyDown(input, { key: name, keyCode })
 
 describe('the place field', () => {
-  it('suggests places as one is typed, and takes the one marked with ↵', async () => {
+  it('suggests places as one is typed', async () => {
     const { input, changes } = setup()
     fireEvent.change(input, { target: { value: 'stu' } })
     expect(await screen.findByRole('option', { name: 'Studio 3' })).toBeTruthy()
@@ -55,7 +55,7 @@ describe('the place field', () => {
     expect(input).toHaveValue('Café Rosa')
   })
 
-  it('closes on Esc without the key reaching the editor, and suggests nothing for a place no one has had', async () => {
+  it('closes on Esc without the key reaching the editor', async () => {
     const { input } = setup()
     const outer = vi.fn()
     document.addEventListener('keydown', outer)

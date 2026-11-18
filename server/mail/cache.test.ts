@@ -42,7 +42,7 @@ describe('the copy of mail', () => {
     if (process.platform !== 'win32') expect(statSync(join(dir, 'mail.db')).mode & 0o777).toBe(0o600)
   })
 
-  it('lists a folder newest first, a page at a time, as the list shows messages', () => {
+  it('lists a folder newest first, a page at a time', () => {
     cache.put('a', 'INBOX', [record({ uid: 1, subject: 'Old', date: '2026-10-01T10:00:00.000Z' }), record({ uid: 2, subject: 'New', date: '2026-10-02T10:00:00.000Z' })])
     cache.put('a', 'Archive', [record({ uid: 3, subject: 'Done' })])
     const [first, second] = cachePages.page('a', 'INBOX', 0, 50)
@@ -72,7 +72,7 @@ describe('the copy of mail', () => {
     expect(cachePages.page('b', 'INBOX', 0, 50)).toEqual([])
   })
 
-  it('pages a folder after the last message listed, newest or oldest first, with how many come after', () => {
+  it('pages a folder after the last message listed', () => {
     cache.put('a', 'INBOX', [1, 2, 3, 4, 5].map((uid) => record({ uid, subject: `M${uid}`, date: `2026-10-0${uid}T10:00:00.000Z` })))
     const first = cachePages.pageAfter('a', 'INBOX', null, 2)
     expect(first.messages.map((m) => m.uid)).toEqual([5, 4])
@@ -85,7 +85,7 @@ describe('the copy of mail', () => {
     expect(cachePages.pageAfter('a', 'INBOX', oldest.messages[1], 2, undefined, true)).toMatchObject({ messages: [{ uid: 3 }, { uid: 4 }], left: 0 })
   })
 
-  it('counts the conversations after a page that it has not begun', () => {
+  it('counts the conversations after a page not begun', () => {
     cache.put('a', 'INBOX', [
       record({ uid: 1, date: '2026-10-01T10:00:00.000Z' }),
       record({ uid: 2, date: '2026-10-02T10:00:00.000Z' }),
@@ -112,7 +112,7 @@ describe('the copy of mail', () => {
     expect(cachePages.page('a', 'INBOX', 0, 50)[0].woke).toBe('2026-10-20T08:00:00.000Z')
   })
 
-  it('lists a message back from snoozing at the top, by when it came back, however old it is', () => {
+  it('lists a message back from snoozing at the top', () => {
     cache.put('a', 'INBOX', Array.from({ length: 60 }, (_, i) => record({ uid: i + 1, date: new Date(Date.UTC(2026, 8, 1) + i * 3600_000).toISOString() })))
     // The oldest of them, from below the first page, woke after the newest came.
     addWoken({ accountId: 'a', folder: 'INBOX', messageId: '<m1@example.com>', at: '2026-10-20T08:00:00.000Z' })
@@ -136,7 +136,7 @@ describe('the copy of mail', () => {
     expect(cachePages.page('a', 'INBOX', 0, 50).map((m) => [m.uid, m.seen, m.starred])).toEqual([[2, true, false], [1, false, true]])
   })
 
-  it('says whether a message is read, as another app may have marked it, or that it is not there', () => {
+  it('says whether a message is read, and null when it is not kept', () => {
     cache.put('a', 'INBOX', [record({ uid: 1, seen: false })])
     expect(cached.seen('a', 'INBOX', 1)).toBe(false)
     cache.putFlags('a', 'INBOX', new Map([[1, new Set(['\\Seen'])]]))
@@ -144,7 +144,7 @@ describe('the copy of mail', () => {
     expect(cached.seen('a', 'INBOX', 2)).toBeNull()
   })
 
-  it('keeps whether the user has answered or forwarded a message, from its flags', () => {
+  it('keeps whether a message was answered or forwarded', () => {
     cache.put('a', 'INBOX', [record({ uid: 1 }), record({ uid: 2, answered: true })])
     expect(cache.putFlags('a', 'INBOX', new Map([[1, new Set(['\\Answered', '$Forwarded'])], [2, new Set()]]))).toBe(2)
     expect(cache.setFlag('a', 'INBOX', [2], '\\Answered', true)).toBe(1)
@@ -162,7 +162,7 @@ describe('the copy of mail', () => {
     expect(cachePages.conversation('a', ['Archive'], { ids: ['<x@example.com>'] }).map((m) => m.uid)).toEqual([11])
   })
 
-  it('copies, keeping the message where it was, in place of one there with that UID', () => {
+  it('copies messages and keeps the one where it was', () => {
     cache.put('a', 'All', [record({ uid: 5, subject: 'In All Mail' })])
     cache.put('a', 'INBOX', [record({ uid: 9, subject: 'Stale' })])
     cache.copy('a', 'All', 'INBOX', [{ from: 5, to: 9 }], { keep: true })
@@ -208,7 +208,7 @@ describe('the copy of mail', () => {
     expect(cachePages.unseen('a', 'INBOX')).toBe(1)
   })
 
-  it('keeps the HTML of messages, compressed, and gives it with the message', () => {
+  it('keeps the HTML of messages compressed', () => {
     cache.put('a', 'INBOX', [
       record({ uid: 1, date: '2026-10-01T00:00:00.000Z' }),
       record({ uid: 2, date: '2026-10-02T00:00:00.000Z' }),
@@ -226,7 +226,7 @@ describe('the copy of mail', () => {
     expect(cache.kept('a', 'Archive', 9).html).toBe(html)
   })
 
-  it('previews a message by the hidden line its HTML opens with, as Outlook does, once the HTML is kept', () => {
+  it('previews a message by the hidden line its HTML opens with', () => {
     const junk = '<link rel=stylesheet href=https://example.com/font.css> The Economist'
     cache.put('a', 'INBOX', [record({ uid: 1, snippet: junk }), record({ uid: 2, snippet: 'Plain words.' })])
     cache.putHtml('a', 'INBOX', new Map([[1, '<div class="preheader" style="display: none !important;">Also: Germany’s chancellor goes East</div><p>Hi</p>'], [2, '<p>Plain words.</p>']]))
@@ -235,7 +235,7 @@ describe('the copy of mail', () => {
     expect(cachePages.page('a', 'INBOX', 0, 50).map((m) => m.snippet).sort()).toEqual(['Also: Germany’s chancellor goes East', 'Plain words.'])
   })
 
-  it('lets go of the text, HTML and images of older messages, which are not wanted again', () => {
+  it('lets go of the content of older messages', () => {
     cache.put('a', 'INBOX', [record({ uid: 1, date: '2026-10-01T00:00:00.000Z' }), record({ uid: 2, date: '2026-01-01T00:00:00.000Z' })])
     cache.putHtml('a', 'INBOX', new Map([[1, '<img src="cid:a">'], [2, '<img src="cid:a">']]))
     cache.putImages('a', 'INBOX', new Map([[1, [{ cid: 'a', type: 'image/png', data: Buffer.from('x') }]], [2, [{ cid: 'a', type: 'image/png', data: Buffer.from('yy') }]]]))
@@ -247,7 +247,7 @@ describe('the copy of mail', () => {
     expect(cache.wantingHtml('a', 'INBOX', '2026-06-01', 10)).toEqual([])
   })
 
-  it('keeps the images a message’s HTML shows from its own parts, shows them as data: URIs, and drops them with the message', () => {
+  it('keeps the images a message’s HTML shows from its own parts', () => {
     cache.put('a', 'INBOX', [record({ uid: 1, date: '2026-10-01T00:00:00.000Z' }), record({ uid: 2, date: '2026-10-02T00:00:00.000Z' })])
     cache.putHtml('a', 'INBOX', new Map([[1, '<p>Hi <img src="cid:logo"> <img src="cid:Missing"></p>'], [2, '']]))
     // Only a message with HTML is looked at.
@@ -269,7 +269,7 @@ describe('the copy of mail', () => {
     expect(cache.imageBytes()).toBe(0)
   })
 
-  it('keeps the page a message’s HTML points to, for the list to show', () => {
+  it('keeps the page a message’s HTML points to', () => {
     const github = { name: 'GitHub', address: 'notifications@github.com' }
     const pr = '<script type="application/ld+json">{"@context":"http://schema.org","@type":"ViewAction","url":"https://github.com/o/r/pull/7","name":"View Pull Request"}</script>'
     cache.put('a', 'INBOX', [record({ uid: 1, from: github }), record({ uid: 2 })])
@@ -291,7 +291,7 @@ describe('the copy of mail', () => {
     expect(cache.folderDelimiter('b')).toBeNull()
   })
 
-  it('finds recent messages without their plain text or their headers, newest first', () => {
+  it('finds recent messages without their plain text or headers', () => {
     cache.put('a', 'INBOX', [
       record({ uid: 1, date: '2025-01-01T00:00:00.000Z' }),
       record({ uid: 2, date: '2026-10-01T00:00:00.000Z' }),
@@ -304,7 +304,7 @@ describe('the copy of mail', () => {
     expect(cache.wantingBodies('a', 'INBOX', '2026-01-01T00:00:00.000Z', 10)).toEqual([])
   })
 
-  it('keeps nobody for an entry of a header with neither a name nor an address', () => {
+  it('keeps nobody for a header entry with no name or address', () => {
     cache.put('a', 'INBOX', [record({ to: [{}, { name: 'Ida Roth', address: 'ida@example.org' }], cc: [{}, { name: 'Tom Berger', address: 'tom@example.org' }] })])
     expect(cached.correspondence('a', []).flatMap((m) => m.to)).toEqual([{ name: 'Ida Roth', address: 'ida@example.org' }, { name: 'Tom Berger', address: 'tom@example.org' }])
   })
@@ -316,7 +316,7 @@ describe('the copy of mail', () => {
     expect([...cached.recipients([{ account: 'a', path: 'Sent' }, { account: 'b', path: 'Sent' }])].sort()).toEqual(['ben@example.org', 'carla@example.net', 'emil@example.com'])
   })
 
-  it('starts again when the copy was made by another version, older or newer, and lets go of the messages it kept as they came', () => {
+  it('starts again when the copy was made by another version', () => {
     for (const version of [14, 999]) {
       cache.put('a', 'INBOX', [record({ uid: 1, attachment: true })])
       cache.putSources('a', 'INBOX', new Map([[1, Buffer.from('Subject: Kept\r\n\r\nHi\r\n')]]))
@@ -332,7 +332,7 @@ describe('the copy of mail', () => {
     expect(search('fresh')).toEqual(['Fresh'])
   })
 
-  it('keeps whom a forward passes on mail from, and finds it in the forwards a copy from before kept the text of', () => {
+  it('keeps whom a forward passes on mail from', () => {
     const forward = '---------- Forwarded message ---------\nFrom: Anna Becker <anna@example.org>\nDate: Tue, 28 Oct 2026\nTo: Lea <lea@example.org>\n\nHi'
     cache.put('a', 'INBOX', [record({ uid: 1, origin: { name: 'Anna Becker', address: 'anna@example.org' } }), record({ uid: 2, subject: 'Fwd: Kept', body: forward }), record({ uid: 3 })])
     expect(cachePages.page('a', 'INBOX', 0, 50).map((m) => [m.uid, m.origin])).toEqual([[3, undefined], [2, undefined], [1, { name: 'Anna Becker', address: 'anna@example.org' }]])
@@ -344,7 +344,7 @@ describe('the copy of mail', () => {
     expect(cachePages.page('a', 'INBOX', 0, 50).map((m) => [m.uid, m.origin])).toEqual([[3, undefined], [2, { name: 'Anna Becker', address: 'anna@example.org' }], [1, undefined]])
   })
 
-  it('gives the people in a copy from before their names as a person writes them', () => {
+  it('gives people in an old copy their names as a person writes them', () => {
     const weber = { name: 'Weber, Clara', address: 'clara@example.org' }
     cache.put('a', 'INBOX', [record({ uid: 1, from: weber, to: [{ name: "An: 'Mila Krause'", address: 'mila@example.org' }], cc: [{ name: 'Haas-Lindner, Ida', address: 'ida@example.org' }, { name: 'Roth, Eva', address: 'eva@example.org' }] })])
     cache.close()
@@ -361,7 +361,7 @@ describe('the copy of mail', () => {
     expect(search('from:"clara weber"')).toEqual(['Hello'])
   })
 
-  it('names people as they are saved now, not as they were when their mail was kept', () => {
+  it('names people as they are saved now', () => {
     cache.put('a', 'INBOX', [record({ uid: 1, from: { name: 'tom@example.org', address: 'tom@example.org' }, cc: [{ name: 'Tom', address: 'tom@example.org' }] })])
     keepSavedNames(new Map([['tom@example.org', { name: 'Tom Berger' }]]))
     expect(cachePages.page('a', 'INBOX', 0, 50)[0].from).toEqual({ name: 'Tom Berger', address: 'tom@example.org' })
@@ -370,7 +370,7 @@ describe('the copy of mail', () => {
     expect(cachePages.page('a', 'INBOX', 0, 50)[0].from).toEqual({ name: '', address: 'tom@example.org' })
   })
 
-  it('keeps whether mail is about a meeting, and finds what a copy from before kept without it, newest first', () => {
+  it('keeps whether mail is about a meeting, and asks for older mail newest first', () => {
     cache.put('a', 'INBOX', [record({ uid: 1, meeting: true }), record({ uid: 2, date: '2026-10-02T10:00:00.000Z', meeting: false })])
     cache.close()
     const db = new DatabaseSync(join(dir, 'mail.db'))
@@ -386,7 +386,7 @@ describe('the copy of mail', () => {
     expect(cachePages.withAddress('a', 'anna@example.com').map((m) => [m.uid, m.meeting])).toEqual([[3, false], [2, false], [1, true]])
   })
 
-  it('keeps a copy made by the version before Gmail’s IDs, adding them to what it has', () => {
+  it('keeps a copy made before Gmail’s IDs', () => {
     cache.put('a', 'INBOX', [record({ uid: 1, subject: 'Kept' })])
     cache.close()
     const db = new DatabaseSync(join(dir, 'mail.db'))
@@ -421,7 +421,7 @@ describe('a message in two folders, as on Gmail', () => {
     expect(search('eight', [{ path: 'All' }])).toContain(subject)
   }
 
-  it('gives its copy in another folder what is fetched of it, and nothing to another message', () => {
+  it('gives its copy in another folder what is fetched of it', () => {
     cache.put('a', 'INBOX', [record({ uid: 1, emailId: '17', attachment: true }), record({ uid: 2, emailId: '18' })])
     cache.put('a', 'All', [record({ uid: 11, emailId: '17', attachment: true }), record({ uid: 12, emailId: '19' }), record({ uid: 13, emailId: '' })])
     fetched(1)
@@ -431,7 +431,7 @@ describe('a message in two folders, as on Gmail', () => {
     expect(cache.wantingBodies('a', 'All', '2000-01-01', 10).sort()).toEqual([12, 13])
   })
 
-  it('takes what its copy in another folder has as it comes, or as Gmail’s ID for it does', () => {
+  it('takes what its copy in another folder has as it comes', () => {
     cache.put('a', 'INBOX', [record({ uid: 1, emailId: '17', attachment: true })])
     fetched(1)
     cache.put('a', 'All', [record({ uid: 11, emailId: '17', attachment: true })])
@@ -442,7 +442,7 @@ describe('a message in two folders, as on Gmail', () => {
     hasAll(12, 'Later')
   })
 
-  it('finds the other copies by their ID, not among every message of the account', () => {
+  it('finds the other copies by their ID, not among every message', () => {
     // Searched by the account alone, each message of a Gmail All Mail of thousands held the app up for seconds. The plan
     // says how SQLite looks, which a test's few messages are too quick to show.
     const db = database()
@@ -462,7 +462,7 @@ describe('a message in two folders, as on Gmail', () => {
     expect(steps.map((step) => step.detail)).toEqual(steps.map(() => expect.stringContaining('USING INDEX messages_by_email (account=? AND email_id=?)')))
   })
 
-  it('finds the copies of messages by their IDs, not among every message of the account', () => {
+  it('finds the copies of several messages by their IDs, not among every message', () => {
     const db = database()
     const prepare = db.prepare
     let asked
@@ -477,7 +477,7 @@ describe('a message in two folders, as on Gmail', () => {
 })
 
 describe('folders renamed', () => {
-  it('moves the messages and the sync state of a folder and those in it, and no other', () => {
+  it('moves the messages and sync state of a folder, and no other', () => {
     cache.put('a', 'Clients', [record({ uid: 1, subject: 'One' })])
     cache.put('a', 'Clients/Acme', [record({ uid: 1, subject: 'Two' })])
     cache.put('a', 'Clientele', [record({ uid: 1, subject: 'Three' })])
@@ -496,7 +496,7 @@ describe('folders renamed', () => {
 })
 
 describe('a mailing list’s mail in the copy', () => {
-  it('is all of it once the folder is complete and each message’s list is known', () => {
+  it('is all of it once the folder is complete', () => {
     cache.put('a', 'INBOX', [record({ subject: 'Digest', list: 'news.example.com' }), record({ subject: 'Anna' }), record({ subject: 'Other list', list: 'other.example.com' })])
     expect(cached.inList('a', 'INBOX', 'news.example.com')).toMatchObject({ messages: [{ subject: 'Digest' }], whole: false })
     cache.saveFolder('a', 'INBOX', { uidvalidity: '7', complete: true })
@@ -536,7 +536,7 @@ describe('conversations in the copy', () => {
     expect(subjects(cachePages.conversation('a', ['All'], { threadId: 'T1' }))).toEqual(['One', 'Two'])
   })
 
-  it('joins the threads Gmail split where a reply changed the subject, from either end', () => {
+  it('joins the threads Gmail split by a changed subject', () => {
     cache.put('a', 'All', [
       record({ uid: 30, threadId: 'T1', messageId: '<q@x>', subject: 'Fragen', date: '2026-11-06T13:09:00.000Z' }),
       record({ uid: 31, threadId: 'T2', messageId: '<a@x>', parents: ['<q@x>'], subject: 'AW: Fragen / PID65121', date: '2026-11-06T13:25:00.000Z' }),
@@ -561,7 +561,7 @@ describe('search in the copy', () => {
     cache.put('b', 'INBOX', [record({ subject: 'Budget elsewhere' })])
   })
 
-  it('leaves a message without a Message-ID in when a query rules out some Message-IDs, as -has:task does', () => {
+  it('leaves a message without a Message-ID in', () => {
     cache.put('a', 'INBOX', [record({ subject: 'No ID', messageId: null, date: '2026-10-13T09:00:00.000Z' })])
     expect(search('-rfc822msgid:m1@example.com in:inbox', [{ path: 'INBOX' }])).toContain('No ID')
     expect(search('rfc822msgid:m1@example.com in:inbox', [{ path: 'INBOX' }])).not.toContain('No ID')
@@ -575,7 +575,7 @@ describe('search in the copy', () => {
     expect(search('budget for q3')).toEqual(['Budget for Q3', 'Re: Budget for Q3'])
   })
 
-  it('finds phrases as written, in the plain text too, without accents', () => {
+  it('finds phrases as written, without accents', () => {
     expect(search('"for Q3"')).toEqual(['Budget for Q3', 'Re: Budget for Q3'])
     expect(search('"Q3 for"')).toEqual([])
     expect(search('cafe')).toEqual(['Budget for Q3'])
@@ -608,14 +608,14 @@ describe('search in the copy', () => {
     expect(search('-is:read')).toEqual(['Budget for Q3'])
   })
 
-  it('searches for an unknown term as words, and takes FTS syntax as words', () => {
+  it('searches for an unknown term as words', () => {
     cache.put('a', 'INBOX', [record({ subject: 'Ticket ref:urgent NEAR AND OR the end' })])
     expect(search('ref:urgent')).toEqual(['Ticket ref:urgent NEAR AND OR the end'])
     expect(search('NEAR AND "the')).toEqual(['Ticket ref:urgent NEAR AND OR the end'])
     expect(search('100%_')).toEqual([])
   })
 
-  it('looks in the folders it is given, and in All Mail only at what is not in the inbox when told', () => {
+  it('looks in All Mail only when told, besides the folders it is given', () => {
     expect(search('budget', [{ path: 'Trash' }])).toEqual(['Old budget'])
     cache.put('a', 'All', [record({ uid: 100, subject: 'Budget for Q3', messageId: '<inbox@x>' }), record({ uid: 101, subject: 'Archived budget' })])
     cache.put('a', 'INBOX', [record({ uid: 102, subject: 'Budget for Q3', messageId: '<inbox@x>' })])
@@ -634,7 +634,7 @@ describe('search in the copy', () => {
     expect(search('budget -with:ben')).toEqual(['Budget for Q2', 'Budget for Q3'])
   })
 
-  it('reads me as the account’s own addresses, not as the letters “me” in someone else’s', () => {
+  it('reads me as the account’s own addresses, not letters in someone else’s', () => {
     cache.put('a', 'INBOX', [
       record({ subject: 'From James', from: { name: 'James Hale', address: 'james@example.com' } }),
       record({ subject: 'From the members', from: { name: 'Club', address: 'members@club.org' }, to: [{ name: 'Me', address: 'alias@example.com' }] }),
@@ -655,7 +655,7 @@ describe('search in the copy', () => {
     expect(search('label:wor')).toEqual([])
   })
 
-  it('lists a message with the files it holds, once their names are in', () => {
+  it('lists a message with its files only once their names are in', () => {
     cache.put('a', 'INBOX', [record({ uid: 300, subject: 'With a PDF', attachment: true }), record({ uid: 301, subject: 'Without' })])
     expect(cachePages.page('a', 'INBOX', 0, 50).find((m) => m.uid === 300)?.files).toBeUndefined()
     cache.putFiles('a', 'INBOX', new Map([[300, [{ name: 'Plan.pdf', size: 1200, type: 'application/pdf' }]]]))
@@ -671,7 +671,7 @@ describe('search in the copy', () => {
     expect(search('filename:doc')).toEqual([])
   })
 
-  it('answers a page at a time past the first 200, and says how many more there are', () => {
+  it('answers a page at a time past the first 200', () => {
     const many = Array.from({ length: 250 }, (_, i) => record({ uid: 1000 + i, subject: `Report ${i}`, date: new Date(Date.UTC(2026, 0, 1) + i * 3600_000).toISOString() }))
     cache.put('a', 'INBOX', many)
     // The same messages in All Mail, as on Gmail, count once.
@@ -695,7 +695,7 @@ describe('search in the copy', () => {
     return { first, second, all: [...first.messages, ...second.messages] }
   }
 
-  it('pages on past a message in another folder with the same time and UID as the last one shown', () => {
+  it('pages on past a message in another folder with the same time and UID', () => {
     cache.put('a', 'INBOX', Array.from({ length: 200 }, (_, i) => record({ uid: i + 2, subject: 'Report' })))
     cache.put('a', 'Archive', [record({ uid: 2, subject: 'Report', messageId: '<archived@example.com>' })])
     const { first, all } = pages([{ path: 'INBOX' }, { path: 'Archive' }])
@@ -710,7 +710,7 @@ describe('search in the copy', () => {
     expect(all).toHaveLength(201)
   })
 
-  it('folds letters as it folds accents: ß is ss, ø is o, ae and ue stand for ä and ü', () => {
+  it('folds letters as it folds accents', () => {
     cache.put('a', 'INBOX', [
       record({ subject: 'Die Größe der Straße', from: { name: 'Jürgen Müller', address: 'jm@example.de' }, body: 'Łódź und Ærø, ﬁnanzen', date: '2026-10-14T09:00:00.000Z' }),
       record({ uid: 901, subject: 'Fjord', from: { name: 'Søren Mueller', address: 'sm@example.dk' }, attachment: true, date: '2026-10-15T09:00:00.000Z' }),
@@ -736,7 +736,7 @@ describe('search in the copy', () => {
 })
 
 describe('attachments in the copy', () => {
-  it('keeps the names of a message’s files, asked for newest first once it is known to have some', () => {
+  it('keeps the names of a message’s files, and asks for newest first', () => {
     cache.put('a', 'INBOX', [
       record({ uid: 1, attachment: true, date: '2026-10-01T10:00:00.000Z' }),
       record({ uid: 2, attachment: true, date: '2026-10-02T10:00:00.000Z' }),
@@ -755,7 +755,7 @@ describe('attachments in the copy', () => {
     ])
   })
 
-  it('keeps recent mail as it came, carried with it when it moves, and lets go of it once old or gone', () => {
+  it('keeps recent mail as it came and lets go of it once old or gone', () => {
     cache.put('a', 'INBOX', [
       record({ uid: 1, attachment: true, date: '2026-10-01T10:00:00.000Z' }),
       record({ uid: 2, attachment: true, date: '2026-10-02T10:00:00.000Z' }),
@@ -786,7 +786,7 @@ describe('attachments in the copy', () => {
 })
 
 describe('senders’ offsets from UTC', () => {
-  it('keeps each message’s, finds those without, and gives the panel the ones there are', () => {
+  it('keeps each message’s offset when it is fetched again without one', () => {
     cache.put('a', 'INBOX', [record({ uid: 1, zone: '+0200' }), record({ uid: 2, date: '2026-10-02T10:00:00.000Z', zone: '' }), record({ uid: 3, date: '2026-10-03T10:00:00.000Z' })])
     expect(cache.wantingZones('a', 'INBOX', '2026-01-01', 10)).toEqual([3])
     expect(cache.wantingZones('a', 'INBOX', '2026-10-03T12:00:00.000Z', 10)).toEqual([])
@@ -802,7 +802,7 @@ describe('senders’ offsets from UTC', () => {
 })
 
 describe('summaries', () => {
-  it('keeps what AI said a conversation is about, by account, until the account goes', () => {
+  it('keeps what AI said a conversation is about until the account goes', () => {
     expect(cache.summaryOf('a', 'k1')).toBeNull()
     cache.saveSummary('a', 'k1', 'About lunch.')
     cache.saveSummary('a', 'k1', 'About lunch on Friday.')
@@ -815,7 +815,7 @@ describe('summaries', () => {
 })
 
 describe('translations', () => {
-  it('keeps a translation of texts, by account, until the account goes', () => {
+  it('keeps a translation of texts until the account goes', () => {
     expect(cache.translationOf('a', 'k1')).toBeNull()
     cache.saveTranslation('a', 'k1', ['Hello', ''])
     cache.saveTranslation('b', 'k1', ['Hi'])
@@ -840,7 +840,7 @@ describe('Gmail labels in the copy', () => {
     expect(cachePages.page('a', 'Sent', 0, 50)[0]).not.toHaveProperty('labels')
   })
 
-  it('puts labels on every message of a conversation in every folder, and takes one off with its folder', () => {
+  it('puts labels on every message of a conversation', () => {
     cache.label('a', [{ threadId: 't1', ids: [] }], { add: ['Travel', 'Family'], remove: [] })
     expect(labels('INBOX')).toEqual([['Family', 'Travel', 'Work']])
     expect(labels('[Gmail]/All Mail')).toEqual([['Family', 'Travel'], ['Family', 'Travel', 'Work']])
@@ -849,12 +849,12 @@ describe('Gmail labels in the copy', () => {
     expect(cachePages.page('a', 'Work', 0, 50)).toEqual([])
   })
 
-  it('finds a conversation without a thread ID by its messages’ IDs', () => {
+  it('finds a conversation without a thread ID', () => {
     cache.label('a', [{ threadId: null, ids: ['<m31@example.com>'] }], { add: ['Travel'], remove: [] })
     expect(labels('Sent')).toEqual([['Travel']])
   })
 
-  it('brings labels up to date from the server, and counts what changed', () => {
+  it('brings labels up to date from the server', () => {
     expect(cache.putLabels('a', 'INBOX', new Map([[1, ['Work']]]))).toBe(0)
     expect(cache.putLabels('a', 'INBOX', new Map([[1, ['Travel']]]))).toBe(1)
     expect(labels('INBOX')).toEqual([['Travel']])
@@ -880,7 +880,7 @@ describe('where a message is', () => {
     cache.put('a', '[Gmail]/Trash', [record({ uid: 6, messageId: '<work@x>' }), record({ uid: 7, messageId: '<gone@x>' })])
   })
 
-  it('is its inbox while it is there, else All Mail, else a folder of the user’s before the trash', () => {
+  it('is its inbox first and the trash last', () => {
     expect(cached.whereIs('a', '<in@x>')).toMatchObject({ folder: 'INBOX', uid: 1, date: '2026-10-05T10:00:00.000Z' })
     expect(cached.whereIs('a', '<out@x>')).toMatchObject({ folder: '[Gmail]/All Mail', uid: 3, date: '2026-09-01T08:00:00.000Z' })
     expect(cached.whereIs('a', '<work@x>')?.folder).toBe('Work')
@@ -907,7 +907,7 @@ describe('mail with someone', () => {
     cache.put('b', 'INBOX', [record({ uid: 8, subject: 'Other account', from: { address: 'anna.weber@acme.de' } })])
   })
 
-  it('finds what is from, to or copied to the address, newest first, each message once', () => {
+  it('finds what is from, to or copied to an address, in its own account only', () => {
     expect(cachePages.withAddress('a', 'anna.weber@acme.de', ['Trash']).map((m) => m.subject)).toEqual(['To Anna', 'From Anna', 'Copied'])
     expect(cachePages.withAddress('a', 'anna.weber@acme.de').map((m) => m.subject)).toContain('Thrown away')
     expect(cachePages.withAddress('b', 'anna.weber@acme.de').map((m) => m.subject)).toEqual(['Other account'])
@@ -930,7 +930,7 @@ describe('a split inbox in the copy', () => {
   const queries = ['from:team.example', 'is:bulk']
   const listed = (homes) => cachePages.page('a', 'INBOX', 0, 50, { queries, homes }).map((m) => m.subject)
 
-  it('puts a message in the first split that finds it, and the rest in the inbox’s own list', () => {
+  it('puts a message in the first split that finds it', () => {
     expect(listed([0])).toEqual(['Lunch?', 'Team digest'])
     expect(listed([1])).toEqual(['Issue 112'])
     expect(listed([-1])).toEqual(['Contract'])
@@ -945,7 +945,7 @@ describe('a split inbox in the copy', () => {
     expect(cachePages.unseen('a', 'INBOX')).toBe(3)
   })
 
-  it('reads me in a split as the account’s own addresses, as search does', () => {
+  it('reads me in a split as the account’s own addresses', () => {
     cache.put('a', 'INBOX', [
       record({ subject: 'To James', to: [{ name: 'James', address: 'james@example.com' }], date: '2026-10-08T09:00:00.000Z' }),
       record({ subject: 'To me', to: [{ name: 'Fynn', address: 'fynn@example.com' }], date: '2026-10-07T09:00:00.000Z' }),
@@ -958,7 +958,7 @@ describe('a split inbox in the copy', () => {
 })
 
 describe('mail for Spotlight', () => {
-  it('leaves out mail kept of an account Dispatch no longer has', () => {
+  it('leaves out mail of an account Dispatch no longer has', () => {
     const kept = saveAccount({ kind: 'password', name: 'Me', email: 'me@example.com', username: '', imap: {}, smtp: {} })
     cache.put(kept.id, 'INBOX', [record({ uid: 1, subject: 'Mine' })])
     cache.put('removed', 'INBOX', [record({ uid: 1, subject: 'Left behind' })])
@@ -967,7 +967,7 @@ describe('mail for Spotlight', () => {
 })
 
 describe('pages of a search', () => {
-  it('go on past a message that came twice to one folder, as from a list and directly', () => {
+  it('goes on past a message that came twice to one folder', () => {
     const date = (day) => `2026-10-0${day}T10:00:00.000Z`
     cache.put('a', 'INBOX', [
       record({ uid: 1, subject: 'report c', date: date(1) }),
@@ -997,11 +997,11 @@ describe('search of non-ASCII text', () => {
   )
   const found = (query) => cachePages.search('a', [{ path: 'INBOX' }], query).map((m) => m.uid).sort()
 
-  it('finds by an operator whatever the case or accents of letters beyond ASCII', () => {
+  it('finds by an operator whatever the case or accents', () => {
     for (const query of ['subject:über', 'subject:UBER', 'from:jörg', 'from:MÜLLER', 'from:muller', 'label:ärzte', 'filename:übersicht']) expect(found(query), query).toEqual([1])
   })
 
-  it('finds a word typed in decomposed form, as macOS pastes names', () => {
+  it('finds a word typed in decomposed form', () => {
     expect(found('Müller')).toEqual([1])
     expect(found('from:Müller')).toEqual([1])
   })
@@ -1013,7 +1013,7 @@ describe('search of non-ASCII text', () => {
 })
 
 describe('correspondence', () => {
-  it('keeps the names of those written to whole, a comma in one too, and their addresses lowercase', () => {
+  it('keeps the names of those written to whole', () => {
     cache.put('a', 'Sent', [
       record({ uid: 1, from: { name: 'Me', address: 'me@example.com' }, to: [{ name: 'Müller, Hans', address: 'Hans@Example.com' }, { name: 'Anna', address: 'anna@example.com' }], cc: [{ name: '', address: 'bo@example.com' }] }),
     ])

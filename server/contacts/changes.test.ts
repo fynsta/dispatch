@@ -18,7 +18,7 @@ afterEach(() => {
 })
 
 describe('what seldom changes, as Google’s labels', () => {
-  it('is read once an hour, again at once when what it hangs on changed, and after Dispatch writes to the account', async () => {
+  it('is read once an hour', async () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     try {
       let n = 0
@@ -39,7 +39,7 @@ describe('what seldom changes, as Google’s labels', () => {
 })
 
 describe('Google’s contacts by their sync token', () => {
-  it('reads them whole the first time, then only what changed, taking out who was deleted', async () => {
+  it('reads them whole the first time, then only what changed', async () => {
     const get = vi.fn(async (params: string[][]) => {
       const asked = Object.fromEntries(params)
       if (asked.requestSyncToken) return asked.pageToken ? { connections: [{ resourceName: 'people/b', names: ['Ben'] }], nextSyncToken: 't1' } : { connections: [{ resourceName: 'people/a', names: ['Anna'] }], nextPageToken: 'p2' }
@@ -58,7 +58,7 @@ describe('Google’s contacts by their sync token', () => {
     expect(get.mock.calls.at(-1)![0]).toContainEqual(['syncToken', 't1'])
   })
 
-  it('reads them whole again once Google no longer knows the token, and after the account is forgotten', async () => {
+  it('reads them whole again once Google no longer knows the token', async () => {
     let calls = 0
     const get = vi.fn(async (params: string[][]) => {
       calls++
@@ -72,7 +72,7 @@ describe('Google’s contacts by their sync token', () => {
     expect(get.mock.calls.at(-1)![0]).toContainEqual(['requestSyncToken', 'true'])
   })
 
-  it('reads them whole again when Google refuses the token as an invalid argument, which it says of a token it can’t read', async () => {
+  it('reads them whole again when Google refuses the token', async () => {
     let calls = 0
     const get = vi.fn(async (params: string[][]) => {
       calls++
@@ -92,7 +92,7 @@ describe('Google’s contacts by their sync token', () => {
 
 describe('Outlook’s contacts by Graph’s delta', () => {
   const first = 'https://graph.microsoft.com/v1.0/me/contactFolders/f1/contacts/delta?$select=id'
-  it('reads a folder whole the first time, then only what changed, taking out what was removed', async () => {
+  it('reads a folder whole the first time, then only what changed', async () => {
     const get = vi.fn(async (url: string) => {
       if (url === first) return { value: [{ id: '1', displayName: 'Anna' }], '@odata.nextLink': 'next' }
       if (url === 'next') return { value: [{ id: '2', displayName: 'Ben' }], '@odata.deltaLink': 'delta1' }
@@ -110,7 +110,7 @@ describe('Outlook’s contacts by Graph’s delta', () => {
     expect(get).toHaveBeenLastCalledWith('delta1')
   })
 
-  it('reads the folder whole again where Graph no longer knows the delta link', async () => {
+  it('reads the folder whole again when Graph forgets the delta link', async () => {
     const get = vi.fn(async (url: string) => {
       if (url === 'delta1') throw Object.assign(new Error('Gone'), { status: 410 })
       return { value: [{ id: String(get.mock.calls.length), displayName: 'Anna' }], '@odata.deltaLink': 'delta1' }

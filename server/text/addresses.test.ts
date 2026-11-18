@@ -12,7 +12,7 @@ describe('what an address is', () => {
     }
   })
 
-  it('refuses a domain with an empty part, which mail servers reject', () => {
+  it('refuses a domain with an empty part', () => {
     for (const text of ['lena@test.local.', 'lena@.test.local', 'lena@test..local', 'lena@.']) expect(isAddress(text)).toBe(false)
   })
 
@@ -24,7 +24,7 @@ describe('what an address is', () => {
 })
 
 describe('what an address says', () => {
-  it('has its domain after the last @, in lower case, and takes what has none as a domain', () => {
+  it('takes the domain after the last @', () => {
     expect(domainOf('Anna@Mail.Example.com')).toBe('mail.example.com')
     expect(domainOf('"a@b"@example.com')).toBe('example.com')
     expect(domainOf('example.com')).toBe('example.com')
@@ -46,7 +46,7 @@ describe('what an address says', () => {
     expect(isFreeMail('northwind.test')).toBe(false)
   })
 
-  it('takes a subdomain as its organisation, keeps a country’s own second level, and knows none at a provider', () => {
+  it('takes a subdomain as its organisation', () => {
     expect(organisationOf('bo@eu.firma.de')).toBe('firma.de')
     expect(organisationOf('firma.de')).toBe('firma.de')
     expect(organisationOf('mail.firma.co.uk')).toBe('firma.co.uk')
@@ -60,7 +60,7 @@ describe('what an address says', () => {
 })
 
 describe('the name a header gives someone', () => {
-  it('drops the quotes and the label Outlook leaves in, and a name that only repeats the address', () => {
+  it('cleans up a name Outlook has added to', () => {
     expect(nameOf("'Lara Maria Becker'")).toBe('Lara Maria Becker')
     expect(nameOf("An: 'Mila Krause'", 'mila@example.org')).toBe('Mila Krause')
     expect(nameOf("'tom@example.org'", 'tom@example.org')).toBe('')
@@ -68,7 +68,7 @@ describe('the name a header gives someone', () => {
     expect(nameOf('Re: Budget')).toBe('Re: Budget')
   })
 
-  it('drops an address in the name, a name that is another address, and a newsletter’s unfilled field', () => {
+  it('drops a name that is another address', () => {
     expect(nameOf('Northwind Air<feedback@info.northwind.test>', 'feedback@info.northwind.test')).toBe('Northwind Air')
     expect(nameOf('Tom Berger (tom@example.org)', 'tom@example.org')).toBe('Tom Berger')
     expect(nameOf('service@example.org', 'service=example.org@bounces.example.net')).toBe('')
@@ -81,7 +81,7 @@ describe('the name a header gives someone', () => {
     expect(nameOf('Ida Roth (über Moodle)')).toBe('Ida Roth (über Moodle)')
   })
 
-  it('puts the first name first where Exchange writes "Last, First"', () => {
+  it('puts the first name first', () => {
     expect(nameOf('Weber, Clara')).toBe('Clara Weber')
     expect(nameOf('Haas-Lindner, Ida')).toBe('Ida Haas-Lindner')
     expect(nameOf('Müller, Dr. Hans')).toBe('Dr. Hans Müller')

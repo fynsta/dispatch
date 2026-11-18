@@ -61,7 +61,7 @@ describe('trackersIn', () => {
     expect(by(html)).toEqual([company])
   })
 
-  it('leaves backgrounds of any size, as nothing tells how large they show', () => {
+  it('leaves backgrounds of any size', () => {
     expect(trackersIn('<td background="https://images.shop.example/bg.png" style="background: url(https://images.shop.example/bg2.png)">Hi</td>')).toEqual([])
   })
 
@@ -113,13 +113,13 @@ describe('imagesOff', () => {
     expect(imagesOff('<img alt="x src="https://a.example/b.png">'.repeat(3000)).html).toBeTypeOf('string')
   })
 
-  it('keeps images from the web as boxes without their addresses, and lets nothing load', () => {
+  it('keeps images from the web as boxes', () => {
     const { html, allowed } = imagesOff('<img src="https://images.shop.example/a.png" srcset="https://images.shop.example/a@2x.png 2x"><img src="data:image/png;base64,AA">')
     expect(html).toBe('<img data-blocked-src="https://images.shop.example/a.png" data-blocked-srcset="https://images.shop.example/a@2x.png 2x"><img src="data:image/png;base64,AA">')
     expect(allowed).toEqual([])
   })
 
-  it('lets one image shown load by its address alone, not its srcset or the others', () => {
+  it('lets one image shown load by its address alone', () => {
     const { html, allowed } = imagesOff(
       '<img src="https://images.shop.example/a.png?w=600" srcset="https://images.shop.example/a@2x.png 2x"><img src="https://images.shop.example/b.png">',
       ['https://images.shop.example/a.png?w=600'],
@@ -128,7 +128,7 @@ describe('imagesOff', () => {
     expect(allowed).toEqual(['https://images.shop.example/a.png'])
   })
 
-  it('lets one without a scheme load by either, and escapes what would end its source', () => {
+  it('lets one without a scheme load by either', () => {
     expect(imagesOff('<img src="//cdn.shop.example/a;b,c.png">', ['//cdn.shop.example/a;b,c.png']).allowed).toEqual([
       'http://cdn.shop.example/a%3Bb%2Cc.png',
       'https://cdn.shop.example/a%3Bb%2Cc.png',

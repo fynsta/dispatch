@@ -56,7 +56,7 @@ afterEach(() => {
 })
 
 describe('mute', () => {
-  it('mutes with ⇧M, which marks done, and Z unmutes and moves back', async () => {
+  it('mutes with ⇧M, and Z unmutes', async () => {
     const server = await start()
     press('j')
     press('j')
@@ -107,7 +107,7 @@ describe('while the server does what was done', () => {
     await new Promise((r) => setTimeout(r, 50))
   }
 
-  it('keeps a conversation marked done out of the list when mail is announced before the server moved it', async () => {
+  it('keeps a conversation marked done out of the list', async () => {
     const server = await start()
     const release = slow(server, 'POST move')
     press('j')
@@ -120,7 +120,7 @@ describe('while the server does what was done', () => {
     expect(subjects()).toHaveLength(2)
   })
 
-  it('drops the oldest conversation from the list once it has left the folder elsewhere, when every page is loaded', async () => {
+  it('drops a conversation from the list once it has left the folder elsewhere', async () => {
     const server = await start()
     const offsite = () => subjects().some((s) => s?.includes('Offsite'))
     expect(offsite()).toBe(true)
@@ -129,7 +129,7 @@ describe('while the server does what was done', () => {
     await waitFor(() => expect(offsite()).toBe(false))
   })
 
-  it('counts mail read in the sidebar at once, not once the server has said so', async () => {
+  it('counts mail read in the sidebar at once', async () => {
     const server = await start()
     const count = () => document.querySelector('.sidebar .count')?.textContent
     await waitFor(() => expect(count()).toBe('2'))
@@ -143,7 +143,7 @@ describe('while the server does what was done', () => {
     expect(count()).toBe('1')
   })
 
-  it('takes a star back when the server can’t set it, and leaves nothing for Z to undo', async () => {
+  it('takes a star back when the server can’t set it', async () => {
     const server = await start()
     server.on('POST flag', () => {
       throw new Refusal('me@example.com can’t be reached.')
@@ -157,7 +157,7 @@ describe('while the server does what was done', () => {
     expect(server.requests('POST flag')).toHaveLength(1)
   })
 
-  it('counts unread mail as the server last said, though an older answer comes later', async () => {
+  it('counts unread mail as the server last said', async () => {
     const server = await start()
     const count = () => document.querySelector('.sidebar .count')?.textContent
     await waitFor(() => expect(count()).toBe('2'))
@@ -177,7 +177,7 @@ describe('while the server does what was done', () => {
     expect(count()).toBe('1')
   })
 
-  it('keeps a star as it was set when mail is announced before the server has it', async () => {
+  it('keeps a star as it was set', async () => {
     const server = await start()
     const release = slow(server, 'POST flag')
     press('s')
@@ -220,7 +220,7 @@ describe('a folder another user shares to be read only', () => {
     expect(within(screen.getByRole('navigation', { name: 'Accounts' })).getByRole('button', { name: /Support/ })).toHaveAttribute('title', 'Shared by team@example.com · Read only')
   })
 
-  it('keeps its mail where it is: E, # and V say so, and the row’s menu offers none of them', async () => {
+  it('keeps its mail where it is', async () => {
     const server = await startIn()
     press('j')
     press('e')
@@ -243,7 +243,7 @@ describe('a folder another user shares to be read only', () => {
     expect(within(menu).getByText('Snooze for me…')).toBeInTheDocument()
   })
 
-  it('snoozes for the user alone, which moves nothing for the others who read it', async () => {
+  it('snoozes for the user alone', async () => {
     const server = await startIn()
     press('j')
     press('h')
@@ -258,7 +258,7 @@ describe('reading', () => {
   const focused = () => document.querySelector('[data-focused] strong')?.textContent
   const open = () => document.querySelectorAll('section.reader-message').length
 
-  it('goes between messages with N and P, and opens or folds them all with O', async () => {
+  it('goes between messages with N and P', async () => {
     await start()
     press('j')
     press('j')
@@ -276,7 +276,7 @@ describe('reading', () => {
     expect(open()).toBe(1)
   })
 
-  it('finds in the conversation with ⌘F, and Esc closes find before it leaves the conversation', async () => {
+  it('finds in the conversation with ⌘F', async () => {
     await start()
     press('j')
     press('j')
@@ -314,7 +314,7 @@ describe('triage in ⌘K', () => {
     return items
   }
 
-  it('finds Done, Star, Mark read and Delete for the conversation under the cursor, with their keys', async () => {
+  it('finds the commands for the conversation under the cursor', async () => {
     await start()
     press('j')
     expect(await offered('archive')).toContain('Done E')
@@ -375,7 +375,7 @@ describe('labels', () => {
     [...[...document.querySelectorAll('.list-row')].find((r) => r.querySelector('.subject')?.textContent === subject)!.querySelectorAll('.tag.label')].map((t) => t.textContent)
   const choices = () => [...document.querySelectorAll('.palette-item')].map((i) => `${i.querySelector('.check[data-on]') ? '✓' : '·'} ${i.querySelector('span:not(.check)')?.textContent}`)
 
-  it('lists a Gmail account’s labels in the sidebar under Labels, each a tag in its color, and Gmail’s own folders apart', async () => {
+  it('lists a Gmail account’s labels in the sidebar under Labels', async () => {
     await start(labelled())
     const nav = document.querySelector<HTMLElement>('nav.sidebar')!
     expect([...nav.querySelectorAll('.sidebar-heading')].map((h) => h.textContent)).toEqual(['Labels'])
@@ -386,7 +386,7 @@ describe('labels', () => {
     expect(rowOf('Important').querySelector('.label-icon')).toBeNull()
   })
 
-  it('shows a conversation’s labels, and L puts more on it without moving it; Z takes them off again', async () => {
+  it('shows a conversation’s labels, and L puts more on it without moving it, Z takes them off', async () => {
     const server = await start(labelled())
     expect(labelsOf('Flights to Lisbon')).toEqual(['Work'])
     press('j')
@@ -416,7 +416,7 @@ describe('labels', () => {
     expect(server.requests('POST labels')[2].body).toMatchObject({ add: ['Work'], remove: [] })
   })
 
-  it('starts the list afresh for the next label after one picked by typing', async () => {
+  it('starts the list afresh for the next label', async () => {
     const server = await start(labelled())
     press('j')
     press('l')
@@ -441,7 +441,7 @@ describe('labels', () => {
     await waitFor(() => expect(choices()).toEqual(['· Travel', '✓ Work', '✓ Receipts']))
   })
 
-  it('shows a label’s list when its label is clicked, in a row or above the conversation read', async () => {
+  it('shows a label’s list when its label is clicked', async () => {
     const server = labelled()
     server.mail.push(mail({ accountId: 'g1', folder: 'Work', subject: 'Flights to Lisbon', messageId: '<fl@test>', threadId: 't1', from: anna, labels: ['Work'], date: day(8) }))
     await start(server)
@@ -457,7 +457,7 @@ describe('labels', () => {
     expect(subjects()).toEqual(['Flights to Lisbon'])
   })
 
-  it('keeps a conversation in its label’s list when E marks it done there, as it only leaves the inbox; Z puts it back in the inbox', async () => {
+  it('keeps a conversation in its label’s list when E marks it done there, and Z puts it back', async () => {
     const server = labelled()
     server.mail.push(
       mail({ accountId: 'g1', folder: 'Work', subject: 'Flights to Lisbon', messageId: '<fl@test>', threadId: 't1', from: anna, labels: ['Work'], date: day(8) }),

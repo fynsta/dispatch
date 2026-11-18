@@ -21,7 +21,7 @@ const card = (booked: Partial<Message>, props: { version?: number; onShowEvent?:
 )
 
 describe('the trains, tables, tickets and appointments a message books', () => {
-  it('shows each train with its stations, times and platforms by their clock, where it changes, and opens the event Gmail made', () => {
+  it('shows each train by its stations’ clock', () => {
     const shown = vi.fn()
     render(card({ trains: [{ ...out, event }, on] }, { onShowEvent: shown, onAddEvents: () => {} }))
     expect(screen.getByRole('region')).toHaveAccessibleName('2 trains')
@@ -37,7 +37,7 @@ describe('the trains, tables, tickets and appointments a message books', () => {
     expect(screen.getAllByRole('button', { name: 'Add to calendar' })).toHaveLength(1)
   })
 
-  it('shows each bus as a bus, and adds it titled as Gmail titles one', () => {
+  it('shows each bus and adds it titled as Gmail does', () => {
     const add = vi.fn()
     const ride: Journey = { line: 'N42', operator: 'Flix', from: { name: 'Berlin Südkreuz' }, to: { name: 'Hamburg ZOB' }, departs: '2026-12-04T07:30', arrives: '2026-12-04T11:05' }
     render(card({ buses: [ride, { ...ride, from: ride.to, to: ride.from, departs: '2026-12-06T18:15', arrives: '2026-12-06T21:50' }] }, { onAddEvents: add }))
@@ -55,7 +55,7 @@ describe('the trains, tables, tickets and appointments a message books', () => {
     expect(add).toHaveBeenCalledWith([expect.objectContaining({ start: '2026-11-17T03:02:00.000Z', end: '2026-11-17T06:04:00.000Z', timeZone: 'Asia/Shanghai' })])
   })
 
-  it('adds a table the calendar hasn’t, for two hours by this Mac’s clock, titled as Gmail titles one', () => {
+  it('adds a table the calendar hasn’t', () => {
     const add = vi.fn()
     render(card({ restaurants: [chiaia] }, { onAddEvents: add }))
     const table = screen.getByLabelText('Reservation at Bellavista')
@@ -75,7 +75,7 @@ describe('the trains, tables, tickets and appointments a message books', () => {
     ])
   })
 
-  it('asks before adding what Gmail may still put in the calendar itself, and adds at once after', () => {
+  it('asks before adding only what Gmail may still add', () => {
     const add = vi.fn()
     const soon = new Date(Date.now() + 5 * 60_000).toISOString()
     const { unmount } = render(card({ restaurants: [chiaia], gmailAdds: soon }, { onAddEvents: add }))
@@ -102,14 +102,14 @@ describe('the trains, tables, tickets and appointments a message books', () => {
     await waitFor(() => expect(server.requests('POST maps')[0]?.body).toEqual({ place: bike.address }))
   })
 
-  it('says it in German, naming the events as Gmail does there', () => {
+  it('says it in German', () => {
     setLanguage('de')
     render(card({ tickets: [game], appointments: [bike] }))
     expect(screen.getByLabelText('Termin bei Swapfiets')).toHaveTextContent('TerminDo., 12. Nov.')
     expect(screen.getByLabelText(game.name)).toHaveTextContent('Block 112 · Reihe 10 · Plätze 5, 6')
   })
 
-  it('asks again as the calendars change, while one has no event, for the one Gmail put there since', async () => {
+  it('asks again as the calendars change', async () => {
     const server = new FakeServer({ accounts: [account('a1', 'me@example.com', 'Me')] }).install()
     server.on('GET bookings', () => ({ appointments: [{ ...bike, event: { ...event, summary: 'Appointment with Swapfiets' } }] }))
     const { rerender } = render(card({ appointments: [bike] }, { onShowEvent: () => {} }))

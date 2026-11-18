@@ -19,7 +19,7 @@ describe('DatePicker', () => {
     expect(screen.queryByRole('dialog')).toBeNull()
   })
 
-  it('moves by days, weeks and months with the keys, picks with ↵, and closes with Esc without letting it reach the editor', () => {
+  it('moves by days, weeks and months with the keys, and Esc doesn’t reach the editor', () => {
     const picked = vi.fn()
     const outside = vi.fn()
     render(

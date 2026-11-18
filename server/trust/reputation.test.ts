@@ -32,7 +32,7 @@ describe('local URL reputation', () => {
     ])
     expect(store.match({ text: 'https://example.com/bad?private=two' })).toEqual([])
   })
-  it('rejects malformed feeds and excludes offline or unverified rows', () => {
+  it('rejects malformed feeds', () => {
     expect(parseFeed(JSON.stringify([row('https://e.com/bad'), row('https://e.com/off', { online: 'no' }), row('https://e.com/new', { verified: 'no' })]))).toEqual(['https://e.com/bad'])
     expect(() => parseFeed('{"error":"rate-limited"}')).toThrow()
     expect(() => parseFeed('[{"url":"https://e.com/"}]')).toThrow()
@@ -40,7 +40,7 @@ describe('local URL reputation', () => {
     expect(urlKey('https://example.com@evil.com/')).toBe(null)
     expect(urlKey('file:///etc/passwd')).toBe(null)
   })
-  it('expires evidence even when downloads fail, and disabling takes effect at once', async () => {
+  it('expires evidence even when downloads fail', async () => {
     let clock = now
     const fetcher = vi.fn().mockResolvedValueOnce(response([row('https://e.com/bad')])).mockRejectedValue(new Error('secret URL must not leak'))
     const store = create({ now: () => clock, fetcher })
@@ -55,20 +55,20 @@ describe('local URL reputation', () => {
     store.stop()
     expect(store.state().enabled).toBe(false)
   })
-  it('rejects an already stale response rather than giving it a fresh lifetime', async () => {
+  it('rejects an already stale response', async () => {
     const store = create({ fetcher: () => Promise.resolve(response([row('https://e.com/bad')], now - 2 * 86400_000)) })
     store.start(true); await store.refresh()
     expect(store.state()).toMatchObject({ current: false, error: true })
     expect(store.match({ text: 'https://e.com/bad' })).toEqual([])
   })
-  it('unwraps only documented provider redirects without visiting the destination', async () => {
+  it('unwraps only documented provider redirects, never visiting the destination', async () => {
     const fetcher = vi.fn(() => Promise.resolve(response([row('https://e.com/bad')])))
     const store = create({ fetcher })
     store.start(true); await store.refresh()
     expect(store.match({ html: '<a href="https://nam01.safelinks.protection.outlook.com/?url=https%3A%2F%2Fe.com%2Fbad">Click</a>' })).toHaveLength(1)
     expect(fetcher).toHaveBeenCalledOnce()
   })
-  it('follows only the provider CDN redirect and rejects redirects to another host', async () => {
+  it('follows only the provider CDN redirect', async () => {
     const fetcher = vi.fn().mockResolvedValueOnce(new Response(null, { status: 302, headers: { location: 'https://cdn.phishtank.com/datadumps/verified_online.json?signature=example' } })).mockResolvedValueOnce(response([row('https://e.com/bad')]))
     const store = create({ fetcher })
     store.start(true); await store.refresh()
@@ -80,7 +80,7 @@ describe('local URL reputation', () => {
     expect(other.state()).toMatchObject({ current: false, error: true })
     expect(refused).toHaveBeenCalledOnce()
   })
-  it('reuses an unchanged CDN snapshot without downloading it again', async () => {
+  it('reuses an unchanged CDN snapshot', async () => {
     let clock = now
     const redirect = () => new Response(null, { status: 302, headers: { location: 'https://cdn.phishtank.com/datadumps/verified_online.json.gz' } })
     const fetcher = vi.fn().mockImplementationOnce(async () => redirect()).mockResolvedValueOnce(response([row('https://e.com/bad')]))

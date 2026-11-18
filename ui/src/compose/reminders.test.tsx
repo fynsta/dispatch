@@ -23,7 +23,7 @@ afterEach(() => {
 })
 
 describe('remindChoices', () => {
-  it('offers tomorrow, three days, next week and two weeks, each in the morning', () => {
+  it('offers morning times for the reminder', () => {
     // A Wednesday.
     const now = new Date(2026, 9, 21, 15, 30)
     expect(remindChoices(now)).toEqual([
@@ -41,7 +41,7 @@ describe('remindChoices', () => {
 })
 
 describe('reminding in the composer', () => {
-  it('picks a time with ⇧⌘H, shows it, and sends with it', async () => {
+  it('picks a time with ⇧⌘H and sends with it', async () => {
     const { onSend } = open()
     fireEvent.keyDown(body(), { key: 'H', metaKey: true, shiftKey: true })
     await userEvent.click(screen.getByText('In 3 days'))

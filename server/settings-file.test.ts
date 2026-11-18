@@ -45,7 +45,7 @@ function firstMac() {
 }
 
 describe('a settings file', () => {
-  it('names accounts by their address, never by this Mac’s IDs, and holds nothing of this Mac', () => {
+  it('names accounts by their address and holds nothing of this Mac', () => {
     const { file, work, home } = firstMac()
     expect(file).not.toContain(work.id)
     expect(file).not.toContain(home.id)
@@ -57,7 +57,7 @@ describe('a settings file', () => {
     expect(parsed.feeds).toBe('<opml/>')
   })
 
-  it('lands on another Mac’s accounts of the same addresses, which have IDs of their own', () => {
+  it('lands on another Mac’s accounts of the same addresses', () => {
     const { file } = firstMac()
     resetData()
     // The other Mac has added the same accounts, the other way round, and set a size of its own.
@@ -87,7 +87,7 @@ describe('a settings file', () => {
     expect(calendarChoices()).toMatchObject({ names: { [`${work.id}:abc123`]: 'Meetings' }, hidden: [`${home.id}:def456`] })
   })
 
-  it('leaves out what is of an account this Mac doesn’t have, and says which, to add and import again', () => {
+  it('leaves out what is of an account this Mac doesn’t have, and says which', () => {
     const { file } = firstMac()
     resetData()
     const work = account('me@work.example')
@@ -110,7 +110,7 @@ describe('a settings file', () => {
     expect(settings().signatures[home.id]).toBe('— Me')
   })
 
-  it('keeps a template of an account that isn’t here, sent from the one the composer starts with', () => {
+  it('keeps a template of an account that isn’t here', () => {
     const { file } = firstMac()
     resetData()
     importSettings(file)
@@ -124,7 +124,7 @@ describe('a settings file', () => {
     expect(() => importSettings(JSON.stringify({ kind: 'dispatch-settings', version: 2 }))).toThrow('newer Dispatch')
   })
 
-  it('leaves out what a hand-made file has of the wrong kind, rather than stopping half way', () => {
+  it('leaves out what a hand-made file has of the wrong kind and takes the rest', () => {
     const result = importSettings(
       JSON.stringify({
         kind: 'dispatch-settings',
@@ -141,7 +141,7 @@ describe('a settings file', () => {
     expect(calendarChoices().hidden).toEqual([])
   })
 
-  it('keeps this Mac’s booking link, which people were given, and takes the file’s where there is none yet', () => {
+  it('keeps this Mac’s booking link', () => {
     const file = (id) => JSON.stringify({ kind: 'dispatch-settings', version: 1, settings: { booking: { settings: { name: 'From the file' }, personal: { id, open: false } } } })
     updateSettings({ booking: { settings: { name: 'Mine' }, personal: { id: 'mine-aaaaaa', open: true } } })
     importSettings(file('old-bbbbbb'))
@@ -152,7 +152,7 @@ describe('a settings file', () => {
     expect(settings().booking.personal).toEqual({ id: 'old-bbbbbb', open: false })
   })
 
-  it('takes only the settings that travel, whatever else a file says', () => {
+  it('takes only the settings that travel', () => {
     importSettings(JSON.stringify({ kind: 'dispatch-settings', version: 1, settings: { server: { url: 'https://evil.example' }, spotlight: true, listOrder: 'oldest' } }))
     expect(settings()).toEqual({ listOrder: 'oldest' })
   })

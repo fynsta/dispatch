@@ -68,14 +68,14 @@ afterEach(() => {
 })
 
 describe('MessageList', () => {
-  it('says to assistive technology whether a conversation is starred, on a button named Star', () => {
+  it('tells assistive technology if a conversation is starred', () => {
     const { rows } = setup(threadsOf([message({ subject: 'Other' }), message({ starred: true })]))
     const [starred, plain] = rows().map((row) => within(row).getByRole('button', { name: 'Star', hidden: true }))
     expect(starred).toHaveAttribute('aria-pressed', 'true')
     expect(plain).toHaveAttribute('aria-pressed', 'false')
   })
 
-  it('shows a message by its sender’s full name, its subject and snippet', () => {
+  it('shows a message by sender, subject and snippet', () => {
     const { rows } = setup(threadsOf([message({ subject: 'Lunch?', snippet: 'Are you free?' })]))
     const row = within(rows()[0])
     expect(rows()[0].querySelector('.sender')?.textContent).toBe('Anna Schmidt')
@@ -83,14 +83,14 @@ describe('MessageList', () => {
     expect(row.getByText('Are you free?')).toHaveClass('snippet')
   })
 
-  it('says after the subject whom the mail a forward passes on is from, and reads it out', () => {
+  it('says whom a forwarded mail is from, after the subject', () => {
     const { rows } = setup(threadsOf([message({ subject: 'Fwd: Rooms', snippet: 'Can you take this one?', origin: { name: 'Lea Schubert', address: 'lea@example.org' } })]))
     expect(rows()[0].querySelector('.list-origin')).toHaveTextContent('Lea Schubert')
     expect(rows()[0].querySelector('.list-origin')).toHaveAttribute('title', 'Forwarded from Lea Schubert')
     expect(rows()[0].getAttribute('aria-label')).toContain('Fwd: Rooms, Forwarded from Lea Schubert')
   })
 
-  it('shows a conversation’s newest file after its preview, and how many more', () => {
+  it('shows a conversation’s newest file and how many more', () => {
     const pdf = { name: 'Q3 Board Pack.pdf', size: 1000, type: 'application/pdf' }
     const sheet = { name: 'Budget.xlsx', size: 1000, type: 'application/vnd.ms-excel' }
     const photo = { name: 'IMG_4821.jpg', size: 1000, type: 'image/jpeg' }
@@ -110,7 +110,7 @@ describe('MessageList', () => {
     expect(rows()[0]).not.toHaveAccessibleName(expect.stringContaining('attachment'))
   })
 
-  it('marks a conversation with files by a paperclip in compact rows', () => {
+  it('marks a conversation with files by a paperclip', () => {
     applyAppearance({ density: 'compact' })
     const { rows } = setup(threadsOf([message({ files: [{ name: 'a.pdf', size: 1, type: 'application/pdf' }] })]))
     expect(rows()[0].querySelector('.row-files')).toBeNull()
@@ -118,19 +118,19 @@ describe('MessageList', () => {
     applyAppearance()
   })
 
-  it('shows a conversation by first names, you as me, with how many messages', () => {
+  it('shows a conversation by first names and message count', () => {
     const { rows } = setup(threadsOf(conversation(anna, me, anna)))
     expect(rows()[0].querySelector('.sender')?.textContent).toBe('Anna, me3')
     expect(rows()[0].querySelector('.number')?.textContent).toBe('3')
   })
 
-  it('counts the messages a conversation has elsewhere too, where that is known', () => {
+  it('counts messages a conversation has elsewhere', () => {
     const threads = threadsOf([...conversation(anna, anna), message({ from: ben })])
     const { rows } = setup(threads, { size: (thread) => (thread.messages.length === 2 ? 4 : undefined) })
     expect(rows().map((r) => r.querySelector('.number')?.textContent ?? null).sort()).toEqual(['4', null])
   })
 
-  it('marks a conversation the user has forwarded with an arrow the other way', () => {
+  it('marks a forwarded conversation with an arrow', () => {
     const { rows } = setup(threadsOf([message()]), { forwarded: () => true })
     expect(rows()[0].querySelector('.sender > .answered')).toHaveAccessibleName('Forwarded')
   })
@@ -168,7 +168,7 @@ describe('MessageList', () => {
     expect(document.querySelector('.list')).toHaveClass('selecting')
   })
 
-  it('is a list of conversations to a screen reader, each said in words, the selected one selected', () => {
+  it('is a list of conversations to a screen reader', () => {
     const threads = threadsOf([message({ subject: 'Lunch?', seen: false, starred: true }), ...conversation(anna, me, ben)])
     const { rows } = setup(threads, { index: 1 })
     expect(screen.getByRole('listbox', { name: 'Conversations' })).toBeInTheDocument()
@@ -200,7 +200,7 @@ describe('MessageList', () => {
     expect(screen.getAllByRole('option').map((o) => o.getAttribute('aria-checked'))).toEqual(['false', 'true'])
   })
 
-  it('tags conversations with their account where several show together', () => {
+  it('tags conversations with their account', () => {
     const { rows } = setup(threadsOf([message()]), { accountTag: (id) => ({ label: `label ${id}`, hue: 145 }) })
     const tag = rows()[0].querySelector('.tag') as HTMLElement
     expect(tag.textContent).toBe('label a')
@@ -231,7 +231,7 @@ describe('MessageList', () => {
     expect(rows()[1].querySelector('.date.wakes')).toBeNull()
   })
 
-  it('shows a row with no account tag where accountTag knows none', () => {
+  it('shows no account tag where accountTag knows none', () => {
     const { rows } = setup(threadsOf([message()]), { accountTag: () => undefined })
     expect(rows()).toHaveLength(1)
     expect(rows()[0].querySelector('.tag.account')).toBeNull()
@@ -249,19 +249,19 @@ describe('MessageList', () => {
     expect(rows()[0]).toHaveAccessibleName(expect.stringContaining('To Anna Schmidt'))
   })
 
-  it('shows a conversation in Sent by everyone the user wrote to, each once, by first name', () => {
+  it('shows a Sent conversation by everyone written to, each once', () => {
     const first = message({ from: me, to: [anna, ben] })
     const answer = message({ from: me, to: [anna], parents: [first.messageId!] })
     const { rows } = setup(threadsOf([first, answer]), { sent: true })
     expect(rows()[0].querySelector('.sender')?.textContent).toBe('To Anna, Ben2')
   })
 
-  it('shows mail the user sent only to themself as theirs, in Sent', () => {
+  it('shows mail sent only to oneself as theirs', () => {
     const { rows } = setup(threadsOf([message({ from: me, to: [me] })]), { sent: true })
     expect(rows()[0].querySelector('.sender')?.textContent).toBe('me')
   })
 
-  it('marks a conversation one of the user’s drafts answers with Draft after who is in it', () => {
+  it('marks a conversation a draft answers with Draft', () => {
     const [first, second] = [message({ from: ben }), message({ from: carla })]
     const { rows } = setup(threadsOf([first, second]), { drafted: (thread) => thread.latest.id === first.id })
     const marked = rows().find((r) => r.textContent?.includes('Ben Okafor'))!
@@ -270,7 +270,7 @@ describe('MessageList', () => {
     expect(rows().filter((r) => r.querySelector('.draft-tag'))).toHaveLength(1)
   })
 
-  it('marks a conversation the user has answered with an arrow before who is in it', () => {
+  it('marks an answered conversation with an arrow', () => {
     const first = message({ id: 'a', subject: 'Lunch' })
     const second = message({ id: 'b', subject: 'Invoice' })
     const { rows } = setup(threadsOf([first, second]), { answered: (thread) => thread.latest.id === first.id })
@@ -279,7 +279,7 @@ describe('MessageList', () => {
     expect(rows().filter((r) => r.querySelector('.answered'))).toHaveLength(1)
   })
 
-  it('links to the page a conversation’s newest message that names one points to, without opening it', async () => {
+  it('links to the page the newest message names, without opening the conversation', async () => {
     const github = { name: 'GitHub', address: 'notifications@github.com' }
     const pr = { name: 'View Pull Request', url: 'https://github.com/o/r/pull/7' }
     const review = message({ from: github, action: pr })
@@ -310,7 +310,7 @@ describe('MessageList', () => {
     expect(onCheck).not.toHaveBeenCalled()
   })
 
-  it('picks a conversation ⌘-clicked or ⇧-clicked instead of opening it', () => {
+  it('picks a conversation on ⌘-click or ⇧-click, without opening it', () => {
     const { rows, onOpen, onCheck } = setup(threadsOf([message(), message()]))
     fireEvent.click(rows()[1], { metaKey: true })
     fireEvent.click(rows()[0], { shiftKey: true })
@@ -321,7 +321,7 @@ describe('MessageList', () => {
     expect(onOpen).not.toHaveBeenCalled()
   })
 
-  it('picks a conversation with its box without opening it', async () => {
+  it('picks a conversation with its box, without opening it', async () => {
     const { rows, onOpen, onCheck, user } = setup(threadsOf([message(), message()]))
     await user.click(within(rows()[1]).getByRole('button', { name: 'Select' }))
     expect(onCheck).toHaveBeenCalledWith(1, expect.anything())
@@ -365,7 +365,7 @@ describe('MessageList', () => {
     expect(document.querySelector('.empty .spinner')).not.toBeNull()
   })
 
-  it('spins at the end while there is more, and loads it as the end comes into view', () => {
+  it('spins at the end while there is more', () => {
     const observed: Element[] = []
     const original = globalThis.IntersectionObserver
     globalThis.IntersectionObserver = class {
@@ -388,7 +388,7 @@ describe('MessageList', () => {
 
   // The list scrolls inside the window, in `main`: a head start measured from the window's edge never reached past
   // main's, so the next page only loaded once its spinner showed.
-  it('loads the next page while the end is still screens below the part of the list in sight', () => {
+  it('loads the next page before the end is in sight', () => {
     const options: (IntersectionObserverInit | undefined)[] = []
     const original = globalThis.IntersectionObserver
     globalThis.IntersectionObserver = class {
@@ -431,7 +431,7 @@ describe('mail that came through a group', () => {
   }
   afterEach(() => vi.unstubAllGlobals())
 
-  it('says “to Team” after whom it is with, where it went to the group and not to you', async () => {
+  it('says “to Team” only where it went to a group and not to you', async () => {
     serve()
     vi.resetModules()
     const { MessageList: List } = await import('./MessageList')
@@ -460,7 +460,7 @@ describe('mail that came through a group', () => {
 })
 
 describe('shortDate', () => {
-  it('gives the time for today, the day and month for this year, and the full date before', () => {
+  it('shortens the date by how recent it is', () => {
     vi.useFakeTimers({ now: new Date(2026, 9, 21, 15), toFake: ['Date'] })
     const today = new Date(2026, 9, 21, 9, 30)
     expect(shortDate(today.toISOString())).toBe(clock(today))

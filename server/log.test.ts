@@ -53,13 +53,13 @@ describe('the log', () => {
     expect(lines()[0]).toMatch(/^INFO  Dispatch started version=1\.2\.3 (electron=\S+ )?(darwin|win32|linux)=\S+$/)
   })
 
-  it('says which commit the build was made from, where it knows', () => {
+  it('says which commit the build was made from', () => {
     vi.mocked(build.builtFrom).mockReturnValueOnce('3d3e8e5+changes')
     fresh()
     expect(lines()[0]).toMatch(/^INFO  Dispatch started version=1\.2\.3 commit=3d3e8e5\+changes /)
   })
 
-  it('writes the level, the text and the fields, quoting values with spaces and leaving out empty ones', () => {
+  it('writes the level, the text and the fields', () => {
     fresh()
     log.info('watcher: new mail', { account: 'acc-1', arrived: 2, folder: 'Sent Items', none: undefined, empty: '', zero: 0 })
     expect(lines().at(-1)).toBe('INFO  watcher: new mail account=acc-1 arrived=2 folder="Sent Items" zero=0')
@@ -71,7 +71,7 @@ describe('the log', () => {
     expect(process.stderr.write).toHaveBeenCalledWith(expect.stringMatching(/WARN  shown\n$/))
   })
 
-  it('says what the server answered, as ImapFlow and nodemailer put it', () => {
+  it('says what the server answered', () => {
     fresh()
     const imap = Object.assign(new Error('Command failed'), { responseStatus: 'NO', serverResponseCode: 'AUTHENTICATIONFAILED', responseText: 'Invalid credentials' })
     const smtp = Object.assign(new Error('Invalid login: 535 5.7.8 Bad credentials'), { code: 'EAUTH', response: '535 5.7.8 Bad credentials', responseCode: 535 })
@@ -88,7 +88,7 @@ describe('the log', () => {
     expect(lines().at(-1)).toBe('WARN  failed error="connect ECONNREFUSED ::1:993; connect ECONNREFUSED 127.0.0.1:993"')
   })
 
-  it('adds the stack to ERROR lines and to bugs, not to other warnings', () => {
+  it('adds the stack to errors and bugs only', () => {
     fresh()
     log.warn('refused', { error: new Error('The server would not move the messages.') })
     expect(lines()).toHaveLength(2)
@@ -103,7 +103,7 @@ describe('the log', () => {
     expect(lines()[2]).toMatch(/^\s+at /)
   })
 
-  it('logs a failure that repeats once, again when it changes, and again after it recovered', () => {
+  it('logs a repeating failure once', () => {
     fresh()
     const refused = () => new Error('connect ECONNREFUSED 127.0.0.1:993')
     log.failing('unread acc-1', 'unread: failed', { account: 'acc-1', error: refused() })
@@ -121,14 +121,14 @@ describe('the log', () => {
     ])
   })
 
-  it('writes an uncaught exception before the process ends on it', () => {
+  it('writes an uncaught exception before the process ends', () => {
     fresh()
     process.emit('uncaughtExceptionMonitor', new Error('boom'), 'uncaughtException')
     expect(lines()[1]).toBe('ERROR uncaught exception origin=uncaughtException error=boom')
     expect(lines()[2]).toMatch(/^\s+at /)
   })
 
-  it('writes a promise rejected with nobody to hear it, and goes on, as a server of its own in plain Node would not', () => {
+  it('writes a rejected promise nobody hears and goes on', () => {
     const own = mkdtempSync(join(tmpdir(), 'dispatch-log-'))
     const at = (path) => JSON.stringify(new URL(path, import.meta.url).href)
     const script = `
@@ -149,7 +149,7 @@ describe('the log', () => {
     }
   })
 
-  it('starts again past 5 MB and keeps the last one as dispatch.old.log', () => {
+  it('starts again past 5 MB', () => {
     fresh()
     const big = 'x'.repeat(3 * 1024 * 1024)
     log.info('first', { big })
@@ -160,13 +160,13 @@ describe('the log', () => {
 })
 
 describe('the IMAP trace', () => {
-  it('leaves ImapFlow without a logger unless DISPATCH_DEBUG names imap', () => {
+  it('leaves ImapFlow without a logger unless asked', () => {
     expect(log.imapTrace(account)).toEqual({ logger: false })
     process.env.DISPATCH_DEBUG = 'smtp'
     expect(log.imapTrace(account)).toEqual({ logger: false })
   })
 
-  it('writes what the client and the server say, but not the FETCH answers that carry the mail', () => {
+  it('leaves the FETCH answers that carry the mail out', () => {
     fresh()
     process.env.DISPATCH_DEBUG = 'smtp, imap'
     const client = new ImapFlow({ host: 'imap.example.com', port: 993, auth: { user: 'me', pass: 'p' }, ...log.imapTrace(account) })
@@ -186,13 +186,13 @@ describe('the IMAP trace', () => {
 describe('the AI search trace', () => {
   afterEach(() => (platform.packaged = false))
 
-  it('writes what was asked and searched in a build that is not packaged', () => {
+  it('writes what was asked and searched in an unpackaged build', () => {
     fresh()
     log.aiTrace('tried', { query: 'flight "San Francisco"', messages: 2, events: 0 })
     expect(lines().slice(1)).toEqual(['TRACE ai: tried query="flight \\"San Francisco\\"" messages=2 events=0'])
   })
 
-  it('writes nothing in a packaged build unless DISPATCH_DEBUG names ai', () => {
+  it('writes nothing in a packaged build unless asked', () => {
     fresh()
     platform.packaged = true
     log.aiTrace('asked', { question: 'When is my flight?' })
@@ -246,7 +246,7 @@ describe('the SMTP trace', () => {
     expect(lines()).toHaveLength(1)
   })
 
-  it('writes the conversation, without the password or the message', async () => {
+  it('writes the conversation without the password or the message', async () => {
     fresh()
     process.env.DISPATCH_DEBUG = 'smtp'
     await send()

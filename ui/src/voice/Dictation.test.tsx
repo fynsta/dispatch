@@ -77,7 +77,7 @@ beforeEach(() => {
 afterEach(() => vi.restoreAllMocks())
 
 describe('dictating a message', () => {
-  it('listens on ⌘D, shows what is still changing at the foot, and writes what is sure where the caret is', async () => {
+  it('listens on ⌘D and writes only what is sure', async () => {
     open({ to: 'Anna Weber <anna@example.org>' })
     expect(body().getAttribute('placeholder')).toBe('Write your message… ⌘D dictates.')
     dictate()
@@ -98,7 +98,7 @@ describe('dictating a message', () => {
     await waitFor(() => expect(strip()).toHaveTextContent('4 words dictated. ⌘Z takes them back.'))
   })
 
-  it('spells the names of the people in the conversation as they are written, however they were heard', async () => {
+  it('spells the names of the people in the conversation', async () => {
     open({ to: 'kathrin.schmidt@example.de', inReplyTo: '<1@x>', quote: '<p>On Mon, 20 Oct 2026, Grzegorz Nowak &lt;g@nowak.pl&gt; wrote:</p><p>Lunch?</p>' })
     dictate()
     await waitFor(() => expect(strip()).toHaveTextContent('Listening…'))
@@ -167,7 +167,7 @@ describe('dictating a message', () => {
     expect(ear.stopped).toEqual(['stopped'])
   })
 
-  it('listens in the language of what is answered, and ⇧⌘D listens again in the other', async () => {
+  it('listens in the language of what is answered', async () => {
     open({ to: 'anna@example.org', quote: '<p>Hallo, kannst du am Donnerstag? Ich bringe die Folien mit, wenn du willst.</p>', inReplyTo: '<1@x>' })
     dictate()
     await waitFor(() => expect(strip()).toHaveTextContent('DE'))
@@ -201,7 +201,7 @@ describe('dictating a message', () => {
 })
 
 describe('when dictation can’t listen', () => {
-  it('says the microphone was refused, and opens the system’s settings', async () => {
+  it('says the microphone was refused', async () => {
     const { VoiceError } = await import('./voice')
     ear.refuse = () => {
       throw new VoiceError('Dispatch may not use the microphone.', 'microphone')
@@ -213,7 +213,7 @@ describe('when dictation can’t listen', () => {
     await waitFor(() => expect(server.requests('POST voice/system-settings')).toHaveLength(1))
   })
 
-  it('asks how to hear the first time where no engine is picked, and sets up a speech provider', async () => {
+  it('asks how to hear the first time', async () => {
     const { VoiceError } = await import('./voice')
     ear.refuse = () => {
       throw new VoiceError('Pick how Dispatch hears you first.', 'needs', 'choice')
@@ -240,7 +240,7 @@ describe('when dictation can’t listen', () => {
     expect(strip()).toHaveTextContent('Listening…')
   })
 
-  it('offers a language’s download at once on ⇧⌘D, and listens in it once it is in', async () => {
+  it('offers a language’s download on ⇧⌘D', async () => {
     const { VoiceError } = await import('./voice')
     let german = false
     ear.refuse = (language) => {
@@ -259,7 +259,7 @@ describe('when dictation can’t listen', () => {
     await waitFor(() => expect(strip()).toHaveTextContent('DE'))
   })
 
-  it('listens next in the language ⇧⌘D picked while it wasn’t listening', async () => {
+  it('listens next in the language ⇧⌘D picked', async () => {
     open()
     dictate({ shiftKey: true })
     dictate()
@@ -269,7 +269,7 @@ describe('when dictation can’t listen', () => {
 })
 
 describe('tidying up what was dictated', () => {
-  it('sends only what was just said to Write with AI, as a tidy-up, on ⌘J', async () => {
+  it('sends only what was just said to Write with AI', async () => {
     const { server } = open({ text: 'Hi Anna,\n\n' }, { ai: true })
     body().focus()
     body().setSelectionRange(10, 10)
@@ -295,7 +295,7 @@ describe('tidying up what was dictated', () => {
 })
 
 describe('speaking to Write with AI', () => {
-  it('says the instruction into the ⌘J line, and asks as soon as a held ⌘D is let go of', async () => {
+  it('says the instruction into the ⌘J line', async () => {
     const { server } = open({ to: 'Anna <anna@example.com>' }, { ai: true })
     server.on('POST ai/write', () => new Response(`${JSON.stringify({ text: 'Thursday works.' })}\n`))
     fireEvent.keyDown(body(), { key: 'j', metaKey: true })

@@ -29,7 +29,7 @@ async function read(appearance = {}) {
 }
 
 describe('the reader', () => {
-  it('lays a branch out by time, saying above a reply which earlier message it answers, and goes there on a click', async () => {
+  it('lays a branch out by time', async () => {
     await read()
     expect(names()).toEqual(['Anna Schmidt', 'Me', 'Anna Schmidt', 'Ben Okafor'])
     const lines = [...document.querySelectorAll('.in-reply-to')]
@@ -39,7 +39,7 @@ describe('the reader', () => {
     expect(document.querySelector('[data-focused]')).toBe(messages()[0])
   })
 
-  it('lays it out as a tree, replies under what they answer, and N goes in that order', async () => {
+  it('lays a branch out as a tree', async () => {
     await read({ conversation: 'tree' })
     expect(names()).toEqual(['Anna Schmidt', 'Me', 'Anna Schmidt', 'Ben Okafor'])
     expect(messages().map((m) => m.style.getPropertyValue('--depth') || '0')).toEqual(['0', '1', '2', '1'])
@@ -53,7 +53,7 @@ describe('the reader', () => {
 })
 
 describe('the list', () => {
-  it('shows the newest of each branch with something unread, a row each', async () => {
+  it('shows the newest of each branch with something unread', async () => {
     await start(branched())
     await waitFor(() => expect(lunch().querySelectorAll('.tip')).toHaveLength(2))
     expect([...lunch().querySelectorAll('.tip strong')].map((t) => t.textContent)).toEqual(['Ben', 'Anna'])
@@ -69,7 +69,7 @@ describe('the list', () => {
     expect(lunch().querySelector('.line .snippet')).not.toBeNull()
   })
 
-  it('opens out the selected conversation to its messages, newest first, and opens at the one clicked', async () => {
+  it('opens out the selected conversation to its messages', async () => {
     await start(branched({ listing: 'messages' }))
     // The newest conversation, selected as the list opens.
     const listed = () => [...document.querySelectorAll<HTMLElement>('.row-message .row-message-who')].map((w) => w.textContent)
@@ -84,7 +84,7 @@ describe('the list', () => {
     expect(document.querySelector('[data-focused] strong')?.textContent).toBe('Me')
   })
 
-  it('goes to another message of the conversation being read, open, as it is clicked in the list beside it', async () => {
+  it('goes to another message of the conversation being read', async () => {
     await start(branched({ listing: 'messages', readingPane: 'right' }))
     const row = (who: string) => [...document.querySelectorAll<HTMLElement>('.row-message')].filter((o) => o.textContent?.startsWith(who)).at(-1)!
     await waitFor(() => expect(row('me')).toBeDefined())

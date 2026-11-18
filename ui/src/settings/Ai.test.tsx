@@ -48,7 +48,7 @@ describe('Settings → AI', () => {
     expect(screen.queryByRole('tablist', { name: 'Provider' })).toBeNull()
   })
 
-  it('takes a provider and its key, then shows only the key’s end', async () => {
+  it('shows only the end of a key once it is saved', async () => {
     const { server } = open()
     fireEvent.click(screen.getByRole('switch', { name: /Enable AI features/ }))
     expect(await screen.findByText('Pick a provider.')).toBeInTheDocument()
@@ -68,7 +68,7 @@ describe('Settings → AI', () => {
     expect(server.requests('PUT ai').at(-1)!.body).toEqual({ key: '' })
   })
 
-  it('checks the key by listing its models as soon as it can, and picks one if none is', async () => {
+  it('checks the key by listing its models', async () => {
     const { server } = open({ on: true, provider: 'other', url: 'http://localhost:11434/v1' }, { models: ['llama', 'qwen'], names: {}, families: [], resolved: { model: null, quick: null } })
     expect(screen.getByText('Key, if it needs one')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Check' })).toBeNull()
@@ -82,7 +82,7 @@ describe('Settings → AI', () => {
     expect(await screen.findByText('Nothing answers at http://localhost:11434/v2. Is the server running?')).toBeInTheDocument()
   })
 
-  it('completes a model from what the provider lists, families first, and ▾ lists them all', async () => {
+  it('completes a model from what the provider lists', async () => {
     const { server } = open({ on: true, provider: 'anthropic', key: '4f2a', model: 'Opus', ready: true, resolved: { model: 'claude-opus-5-5', quick: null } }, {
       models: ['claude-opus-5-5', 'claude-sonnet-5-5', 'claude-haiku-5-5'],
       names: { 'claude-opus-5-5': 'Claude Opus 5.5', 'claude-sonnet-5-5': 'Claude Sonnet 5.5', 'claude-haiku-5-5': 'Claude Haiku 5.5' },
@@ -111,7 +111,7 @@ describe('Settings → AI', () => {
     await waitFor(() => expect(server.requests('PUT ai').at(-1)!.body).toEqual({ model: 'claude-sonnet-5-5' }))
   })
 
-  it('says what the month comes to, in all and by model, where prices are known', () => {
+  it('says what the month comes to', () => {
     open({
       on: true,
       provider: 'anthropic',

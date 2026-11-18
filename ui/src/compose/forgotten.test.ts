@@ -23,7 +23,7 @@ const message = (fields: Partial<Message> = {}): Message => ({
 })
 
 describe('mentionsAttachment', () => {
-  it('uses the language of the draft, and ignores a translated forwarded attachment mention', () => {
+  it('uses the language of the draft', () => {
     expect(mentionsAttachment('Vous trouverez le document en pièce jointe.')).toBe(true)
     expect(mentionsAttachment('Segue o documento em anexo.')).toBe(true)
     expect(mentionsAttachment('ファイルを添付しました。')).toBe(true)
@@ -71,7 +71,7 @@ describe('mentionsAttachment', () => {
     expect(mentionsAttachment(`See attached.${signatureBlock('Me')}`)).toBe(true)
   })
 
-  it('ignores a plain-text reply’s quote and the line that introduces it', () => {
+  it('ignores a plain-text reply’s quote', () => {
     const draft = replyDraft('reply', message(), account, 'Me')
     expect(mentionsAttachment(draft.text)).toBe(false)
     expect(mentionsAttachment(`Thanks, got it.${draft.text}`)).toBe(false)
@@ -89,7 +89,7 @@ describe('mentionsAttachment', () => {
     expect(mentionsAttachment(`FYI, see attached.${replyDraft('forward', message(), account).text}`)).toBe(true)
   })
 
-  it('ignores a reply’s quote and a forwarded message written in German', () => {
+  it('ignores a quoted reply and forward in German', () => {
     setLanguage('de')
     try {
       const reply = replyDraft('reply', message(), account, 'Me')
@@ -110,7 +110,7 @@ describe('mentionsAttachment', () => {
 })
 
 describe('ownText', () => {
-  it('keeps what was written between quotes, as in an answer inline', () => {
+  it('keeps what was written between quotes', () => {
     expect(ownText('> Lunch?\nYes\n> Where?\nThe usual')).toBe('Yes\nThe usual')
   })
 })

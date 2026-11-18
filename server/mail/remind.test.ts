@@ -62,7 +62,7 @@ describe('reminders', () => {
     expect(schedule.jobs()).toEqual([])
   })
 
-  it('brings an unanswered message back to the top of the inbox when it is due, and says so', async () => {
+  it('brings an unanswered message back to the top when it is due', async () => {
     await begin([reminder()])
     expect(changes.sentToInbox).toHaveBeenCalledWith(expect.objectContaining({ id: account.id }), '<sent@x>')
     expect(woken()).toEqual([{ accountId: account.id, folder: 'INBOX', messageId: '<sent@x>', at: NOW.toISOString() }])

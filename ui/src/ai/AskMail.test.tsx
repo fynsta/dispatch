@@ -24,7 +24,7 @@ describe('Ask your mail', () => {
     return { server, onOpen, field, ask }
   }
 
-  it('goes through the messages it read with ↑ and ↓, and opens one with ↵', async () => {
+  it('goes through the messages it read with ↑ and ↓', async () => {
     const { server, onOpen, field, ask } = open()
     server.on('POST ai/ask', () => lines({ queries: ['lease'], sources: [{ summary: lease, query: 'lease' }, { summary: deposit, query: 'lease' }] }, { text: 'It ends in March [1], deposit back [2].' }))
     ask('when does my lease end?')
@@ -37,7 +37,7 @@ describe('Ask your mail', () => {
     expect(server.requests('POST ai/ask')).toHaveLength(1)
   })
 
-  it('says what it searched for again from what it read, and numbers what that found after the rest', async () => {
+  it('numbers what a second search finds after the first', async () => {
     const { server, ask } = open()
     const seat = mail({ subject: 'Seat confirmation', from: { name: 'Alaska', address: 's@example.com' } })
     server.on('POST ai/ask', () =>
@@ -54,7 +54,7 @@ describe('Ask your mail', () => {
   })
 
   // Models answer in Markdown, which showed as it was written: "- **Alaska Airlines AS 612, LAX → SFO:** Fri Dec 4 [1]".
-  it('shows the answer’s Markdown as what it formats, its [1]s still opening what they name', async () => {
+  it('shows the answer’s Markdown formatted, its [1]s still opening what they name', async () => {
     const { server, onOpen, ask } = open()
     const answer = 'You have two flights:\n\n- **Alaska AS 612:** Fri Dec 4 [1].\n- **United UA 415:** Thu Dec 3 [2], on `FPTX3M`.\n\nSafe travels.'
     server.on('POST ai/ask', () => lines({ queries: ['flight'], sources: [{ summary: lease, query: 'flight' }, { summary: deposit, query: 'flight' }] }, { text: answer }))

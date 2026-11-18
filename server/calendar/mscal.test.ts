@@ -137,7 +137,7 @@ const found = (from = soon - HOUR, to = soon + 30 * 24 * HOUR) => calendars.betw
 const summaries = (...span) => found(...span).map((o) => o.summary)
 
 describe('Microsoft calendars', () => {
-  it('tells when colleagues are busy, tentative or away counting, and whose calendars Exchange won’t show', async () => {
+  it('tells when colleagues are busy', async () => {
     schedules = {
       'anna@northwind.test': {
         scheduleId: 'Anna@northwind.test',
@@ -167,7 +167,7 @@ describe('Microsoft calendars', () => {
     expect(written).toEqual([])
   })
 
-  it('of a shared mailbox are its own, asked through the account it opens through, which allows them apart', async () => {
+  it('of a shared mailbox are its own', async () => {
     // Saved without its calendars shown, so the other tests' refreshes leave it alone.
     const shared = saveAccount({ id: 'm2', kind: 'microsoft', via: account.id, email: 'info@northwind.test', name: 'Info', imap: {}, smtp: {} })
     expect((await mscal.calendars(shared)).map((c) => c.name)).toEqual(['Calendar', 'Team'])
@@ -177,7 +177,7 @@ describe('Microsoft calendars', () => {
     await expect(mscal.calendars(shared)).rejects.toMatchObject({ access: 'microsoft', permission: 'shared-calendars' })
   })
 
-  it('asks Graph with a token for the calendars of their own, in UTC', async () => {
+  it('asks Graph with a token for the calendars of their own', async () => {
     expect(await mscal.calendars(account)).toEqual([
       { remote: 'AAMk-cal', name: 'Calendar', color: '#e74856', writable: true, main: true },
       { remote: 'AAMk-team', name: 'Team', color: null, writable: false, main: false },
@@ -187,7 +187,7 @@ describe('Microsoft calendars', () => {
     expect(asked[0].prefer).toContain('outlook.body-content-type="html"')
   })
 
-  it('shows every page of occurrences over the span, with how the account answered and the link to join', async () => {
+  it('shows every page of occurrences over the span', async () => {
     await calendars.refreshNow()
     expect(copy.list().map((c) => [c.name, c.source, c.color, c.writable])).toEqual([
       ['Calendar', 'm1', '#e74856', true],
@@ -205,7 +205,7 @@ describe('Microsoft calendars', () => {
     expect(reading.event(lunchFound.id)).toMatchObject({ description: 'See you there.' })
   })
 
-  it('shows the OneDrive and SharePoint files an event links to, asked of Graph’s beta, but not the files it holds', async () => {
+  it('shows the OneDrive and SharePoint files an event links to, not the files it holds', async () => {
     occurrences['AAMk-cal'] = [weekly(0), { ...lunch, hasAttachments: true }]
     attached.lunch = [
       { '@odata.type': '#microsoft.graph.referenceAttachment', id: 'ref-1', name: 'Menu.docx', contentType: null, sourceUrl: 'https://contoso-my.sharepoint.com/personal/me/Documents/Menu.docx' },
@@ -218,7 +218,7 @@ describe('Microsoft calendars', () => {
     expect(asked.filter((a) => a.path.includes('/attachments')).map((a) => a.path)).toEqual(['/beta/me/events/lunch/attachments', '/beta/me/events/lunch/attachments/ref-1'])
   })
 
-  it('gives occurrences of a series, which the delta sends with no more than their times, the title and the rest of their series', async () => {
+  it('gives occurrences of a series', async () => {
     // As Graph sends them: an occurrence names its series and has its times; one changed alone is fetched itself.
     const bare = (n, type = 'occurrence') => ({ id: `planning-${n}`, type, seriesMasterId: 'planning-series', start: graphTime(soon + n * 7 * 24 * HOUR), end: graphTime(soon + n * 7 * 24 * HOUR + HOUR) })
     stored['planning-series'] = {
@@ -262,7 +262,7 @@ describe('Microsoft calendars', () => {
     expect(result.removed).toEqual(['standup-series'])
   })
 
-  it('reads all of an event’s notes, not the preview of them, keeping HTML’s formatting', async () => {
+  it('reads all of an event’s notes, not the preview', async () => {
     const long = `${'Agenda. '.repeat(40)}\r\nJoin: https://teams.microsoft.com/l/meetup-join/1`
     occurrences['AAMk-cal'] = [
       { ...lunch, bodyPreview: long.slice(0, 255), body: { contentType: 'text', content: long } },
@@ -274,7 +274,7 @@ describe('Microsoft calendars', () => {
     expect(reading.event(tripFound.id).description).toBe('Pack **boots**\n\n[The hut](https://maps.example/hut)')
   })
 
-  it('takes in what the delta link says changed: a moved occurrence, one removed, and one called off, which stays', async () => {
+  it('takes in what the delta link says changed', async () => {
     await calendars.refreshNow()
     changes['AAMk-cal-1'] = [{ ...lunch, subject: 'Lunch, moved', start: graphTime(soon + 5 * HOUR), end: graphTime(soon + 6 * HOUR) }, { id: 'trip', '@removed': { reason: 'deleted' } }, { ...weekly(0), subject: 'Canceled: Standup', isCancelled: true }]
     expect(await calendars.refreshNow('m1')).toBe(true)
@@ -291,7 +291,7 @@ describe('Microsoft calendars', () => {
     expect(summaries()).toEqual(['Trip'])
   })
 
-  it('asks to sign in again, for the account or its admin to allow the calendars, while Microsoft refuses the token', async () => {
+  it('asks to sign in again while Microsoft refuses the token', async () => {
     oauth.accessToken.mockRejectedValue(new Error('AADSTS65001: The user or administrator has not consented to use the application.'))
     await expect(mscal.checkAccess(account)).rejects.toMatchObject({ access: 'microsoft', message: expect.stringMatching(/^Dispatch may not read this account’s calendars yet\. Sign in again to allow it; at work or school/) })
     // Something else going wrong says so.
@@ -308,7 +308,7 @@ describe('Microsoft calendars', () => {
 })
 
 describe('the zones of Microsoft events', () => {
-  it('keeps the zones Outlook gives an event, by their Windows or IANA names, which the editor shows', async () => {
+  it('keeps the zones Outlook gives an event', async () => {
     const flight = { ...lunch, id: 'flight', iCalUId: 'flight@outlook', subject: 'Flight to Tokyo', start: graphTime(soon), end: graphTime(soon + 12 * HOUR), originalStartTimeZone: 'W. Europe Standard Time', originalEndTimeZone: 'Asia/Tokyo' }
     occurrences['AAMk-cal'] = [flight, { ...lunch, originalStartTimeZone: 'Somewhere Standard Time', originalEndTimeZone: 'Somewhere Standard Time' }]
     await calendars.refreshNow()
@@ -322,7 +322,7 @@ describe('writing to Microsoft calendars', () => {
   const calendar = { remote: 'AAMk-cal' }
   const occurrence = (n) => ({ href: `standup-${n}`, key: new Date(soon + n * 7 * 24 * HOUR).toISOString(), was: { start: new Date(soon + n * 7 * 24 * HOUR).toISOString(), end: new Date(soon + n * 7 * 24 * HOUR + HOUR / 4).toISOString() }, repeats: true, ics: 'BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:standup\r\nX-DISPATCH-SERIES:standup-series\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n' })
 
-  it('says Microsoft could not be reached as the network does, so the change waits rather than counting as refused', async () => {
+  it('says Microsoft could not be reached as the network does', async () => {
     const closed = createServer()
     await new Promise((resolve) => closed.listen(0, '127.0.0.1', resolve))
     useGraph(`http://127.0.0.1:${closed.address().port}/`)
@@ -336,7 +336,7 @@ describe('writing to Microsoft calendars', () => {
     }
   })
 
-  it('makes an event on the zone’s clock, with its guests, its reminder and a Teams link', async () => {
+  it('makes an event on the zone’s clock with guests, reminder and a Teams link', async () => {
     await mscal.create(account, calendar, { summary: 'Lunch', location: 'Café Rosa', start: '2026-11-03T11:30:00.000Z', end: '2026-11-03T12:30:00.000Z', timeZone: 'Europe/Berlin', guests: [{ name: 'Anna', address: 'anna@northwind.test' }], reminders: [5], meeting: true })
     expect(written[0]).toEqual({
       method: 'POST',
@@ -355,7 +355,7 @@ describe('writing to Microsoft calendars', () => {
     })
   })
 
-  it('links an event to the files it is given, taking away those it no longer has', async () => {
+  it('links an event to the files it is given', async () => {
     attached.lunch = [{ '@odata.type': '#microsoft.graph.referenceAttachment', id: 'ref-1', name: 'Old.docx', sourceUrl: 'https://contoso-my.sharepoint.com/old' }]
     await mscal.update(account, calendar, { href: 'lunch' }, { files: [{ name: 'Menu.pdf', url: 'https://1drv.ms/b/s!menu', type: 'application/pdf' }] })
     expect(written.slice(0, 2)).toEqual([
@@ -374,18 +374,18 @@ describe('writing to Microsoft calendars', () => {
     ])
   })
 
-  it('ends an event on another zone’s clock where the draft gives one, as a flight lands', async () => {
+  it('ends an event on another zone’s clock where the draft gives one', async () => {
     await mscal.create(account, calendar, { summary: 'Flight to Hong Kong (QR 306)', start: '2026-11-11T22:55:00.000Z', end: '2026-11-12T06:50:00.000Z', timeZone: 'Asia/Qatar', endTimeZone: 'Asia/Hong_Kong' })
     expect(written[0].body).toMatchObject({ start: { dateTime: '2026-11-12T01:55:00', timeZone: 'Asia/Qatar' }, end: { dateTime: '2026-11-12T14:50:00', timeZone: 'Asia/Hong_Kong' } })
   })
 
-  it('makes an event given no zone in this machine’s, not in UTC', async () => {
+  it('makes an event given no zone in this machine’s', async () => {
     await mscal.create(account, calendar, { summary: 'Dentist', start: '2026-11-03T11:30:00.000Z', end: '2026-11-03T12:30:00.000Z', allDay: false })
     const here = Intl.DateTimeFormat().resolvedOptions().timeZone
     expect(written[0].body).toMatchObject({ start: { timeZone: here }, end: { timeZone: here } })
   })
 
-  it('sends the notes only when they changed, so Outlook keeps its own as they were', async () => {
+  it('sends the notes only when they changed', async () => {
     const ics = 'BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:lunch@outlook\r\nDESCRIPTION:Bring the plans\\, please.\\nJoin: https://teams.example/1\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n'
     const resource = { href: 'lunch', repeats: false, ics }
     stored.lunch = { ...lunch, body: { contentType: 'html', content: '<html><body><p>Bring the plans, please.</p><p>Join: https://teams.example/1</p></body></html>' } }
@@ -395,7 +395,7 @@ describe('writing to Microsoft calendars', () => {
     expect(written[1].body).toEqual({ body: { contentType: 'text', content: 'Bring the plans.' } })
   })
 
-  it('keeps a Teams meeting’s block to join it when its notes change, without its text again', async () => {
+  it('keeps a Teams meeting’s block to join it when its notes change', async () => {
     const line = '<div style="width:100%"><span style="white-space:nowrap;color:#5F5F5F;opacity:.36;">________________________________________________________________________________</span></div>'
     const block = `${line}<div class="me-email-text" lang="en-US"><div><span class="me-email-text">Microsoft Teams meeting</span></div><div><a class="me-email-headline" href="https://teams.microsoft.com/l/meetup-join/19%3ameeting">Join the meeting now</a></div><div>Meeting ID: 123 456 789</div></div>${line}`
     stored.lunch = { ...lunch, isOnlineMeeting: true, body: { contentType: 'html', content: `<html><head><meta charset="utf-8"></head><body><div class="elementToProof">Bring the plans.<br></div><br>${block}</body></html>` } }
@@ -416,7 +416,7 @@ describe('writing to Microsoft calendars', () => {
     expect(written[2].body.body.content).toBe(`<html><body><p>Bring the plans.</p>${wrapped}</body></html>`)
   })
 
-  it('changes an occurrence, or its series moved by as much, and deletes and answers the series', async () => {
+  it('changes an occurrence or its series', async () => {
     await mscal.update(account, calendar, occurrence(1), { summary: 'Once' }, { which: 'one' })
     expect(written[0]).toEqual({ method: 'PATCH', path: '/me/events/standup-1', body: { subject: 'Once' } })
     const later = (ms) => new Date(soon + 7 * 24 * HOUR + ms).toISOString()
@@ -441,7 +441,7 @@ describe('writing to Microsoft calendars', () => {
   })
 
   // Exchange keeps an occurrence moved out of its series apart: answering the series leaves it unanswered.
-  it('answers one occurrence alone, and all of a series with every occurrence moved out of it', async () => {
+  it('answers one occurrence alone, and all of a series', async () => {
     const moved = { seriesMasterId: 'standup-series', type: 'exception', subject: 'Standup, later', start: graphTime(soon + 7 * 24 * HOUR + 2 * HOUR), end: graphTime(soon + 7 * 24 * HOUR + 2.25 * HOUR) }
     occurrences['AAMk-cal'] = [weekly(0, { seriesMasterId: 'standup-series' }), weekly(1, moved), weekly(2, { seriesMasterId: 'standup-series' }), lunch, trip]
     stored['standup-1'] = weekly(1, moved)
@@ -468,7 +468,7 @@ describe('writing to Microsoft calendars', () => {
     expect(answers()).toEqual(['tentative', 'tentative'])
   })
 
-  it('answers the series of an occurrence kept with its long series line folded, as Exchange’s IDs are', async () => {
+  it('answers the series of an occurrence kept with its long series line folded', async () => {
     const series = `AAMk-standup-series-${'x'.repeat(120)}`
     stored[series] = { id: series, responseRequested: true }
     const kept = { ...occurrence(2), ics: `BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:standup\r\n${fold(`X-DISPATCH-SERIES:${series}`)}\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n` }
@@ -482,7 +482,7 @@ describe('writing to Microsoft calendars', () => {
     expect(written.map(({ body }) => body)).toEqual([{ sendResponse: false }, { sendResponse: false }, { sendResponse: false }])
   })
 
-  it('proposes another time for one occurrence with a Maybe or a No, as Outlook does, which Exchange keeps for the organizer', async () => {
+  it('proposes another time for one occurrence', async () => {
     const proposal = { start: '2026-11-06T13:00:00.000Z', end: '2026-11-06T14:00:00.000Z', comment: 'Friday instead?' }
     await mscal.respond(account, calendar, occurrence(2), 'accepted', { proposal })
     await mscal.respond(account, calendar, occurrence(2), 'declined', { proposal: { ...proposal, comment: '' } })
@@ -498,7 +498,7 @@ describe('writing to Microsoft calendars', () => {
     expect(written).toEqual([{ method: 'POST', path: '/me/events/standup-series/accept', body: { sendResponse: false } }])
   })
 
-  it('makes a series from a rule, and gives a series’ rule back as one', () => {
+  it('makes a series from a rule and gives a series’ rule back', () => {
     expect(mscal.recurrenceOf('FREQ=WEEKLY;BYDAY=MO,WE;UNTIL=20261231T225959Z', '2026-11-02', 'Europe/Berlin')).toEqual({
       pattern: { type: 'weekly', interval: 1, daysOfWeek: ['monday', 'wednesday'], firstDayOfWeek: 'monday' },
       range: { type: 'endDate', startDate: '2026-11-02', endDate: '2026-12-31', recurrenceTimeZone: 'Europe/Berlin' },
@@ -521,7 +521,7 @@ describe('writing to Microsoft calendars', () => {
     expect(mscal.ruleFrom({ pattern: { type: 'absoluteMonthly', interval: 1, dayOfMonth: 10 }, range: { type: 'noEnd', startDate: '2026-11-10' } })).toBe('FREQ=MONTHLY')
   })
 
-  it('keeps the day a week starts on of a series every other week, which says which weeks it is in', () => {
+  it('keeps the day a week starts on of a series every other week', () => {
     const weekends = { pattern: { type: 'weekly', interval: 2, daysOfWeek: ['saturday', 'sunday'], firstDayOfWeek: 'sunday' }, range: { type: 'noEnd', startDate: '2026-10-24', recurrenceTimeZone: 'Europe/Berlin' } }
     const rule = mscal.ruleFrom(weekends)
     expect(rule).toBe('FREQ=WEEKLY;INTERVAL=2;BYDAY=SA,SU;WKST=SU')
@@ -547,7 +547,7 @@ describe('writing to Microsoft calendars', () => {
     expect(written[3].body).toEqual({ subject: 'Once' })
   })
 
-  it('changes an occurrence and those after it: the series ends the day before, and a new one counts what is left', async () => {
+  it('changes an occurrence and those after it', async () => {
     instances = [0, 1].map((n) => ({ id: `standup-${n}`, originalStart: new Date(soon + n * 7 * 24 * HOUR).toISOString() }))
     await mscal.update(account, calendar, occurrence(2), { summary: 'Standup, later', start: new Date(soon + 14 * 24 * HOUR + HOUR).toISOString(), end: new Date(soon + 14 * 24 * HOUR + 2 * HOUR).toISOString(), allDay: false }, { which: 'following' })
     expect(written[0]).toMatchObject({
@@ -577,7 +577,7 @@ describe('writing to Microsoft calendars', () => {
     expect(written.map((w) => `${w.method} ${w.path}`)).toEqual(['POST /me/calendars/AAMk-cal/events', 'PATCH /me/events/standup-series', 'DELETE /me/events/made'])
   })
 
-  it('moves the days the series’ pattern picks when the whole series moves to another day', async () => {
+  it('moves the days the series’ pattern picks when the series moves to another day', async () => {
     const series = (pattern, start) => ({ id: 'review-series', start: { dateTime: `${start}T09:00:00.0000000`, timeZone: 'UTC' }, end: { dateTime: `${start}T10:00:00.0000000`, timeZone: 'UTC' }, recurrence: { pattern, range: { type: 'noEnd', startDate: start } } })
     const resource = (key) => ({ href: 'review-1', repeats: true, was: { start: key, end: key }, ics: 'BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:review\r\nX-DISPATCH-SERIES:review-series\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n' })
     // Mondays, moved to Tuesday from the second.
@@ -593,7 +593,7 @@ describe('writing to Microsoft calendars', () => {
     expect(written[2].body.recurrence.pattern).toEqual({ type: 'relativeMonthly', interval: 1, daysOfWeek: ['monday'], index: 'first' })
   })
 
-  it('moves a series a day on across the night the clocks go back without moving its time of day', async () => {
+  it('moves a series a day on across the clock change', async () => {
     // Saturdays at 10:00 in Berlin from 3 October, which Graph gives in UTC.
     stored['run-series'] = { id: 'run-series', start: { dateTime: '2026-10-03T08:00:00.0000000', timeZone: 'UTC' }, end: { dateTime: '2026-10-03T09:00:00.0000000', timeZone: 'UTC' }, recurrence: { pattern: { type: 'weekly', interval: 1, daysOfWeek: ['saturday'], firstDayOfWeek: 'sunday' }, range: { type: 'noEnd', startDate: '2026-10-03', recurrenceTimeZone: 'W. Europe Standard Time' } } }
     const resource = { href: 'run-1', repeats: true, was: { start: '2026-10-24T08:00:00.000Z', end: '2026-10-24T09:00:00.000Z' }, ics: 'BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:run\r\nX-DISPATCH-SERIES:run-series\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n' }
@@ -602,7 +602,7 @@ describe('writing to Microsoft calendars', () => {
     expect(written[0].body).toMatchObject({ start: { dateTime: '2026-10-04T10:00:00', timeZone: 'Europe/Berlin' }, end: { dateTime: '2026-10-04T11:00:00', timeZone: 'Europe/Berlin' } })
   })
 
-  it('names an occurrence’s series, and keeps its reminder, or none', async () => {
+  it('names an occurrence’s series and keeps its reminder', async () => {
     occurrences['AAMk-cal'] = [weekly(0, { seriesMasterId: 'standup-series', reminderMinutesBeforeStart: 15, isReminderOn: true }), { ...lunch, isReminderOn: false }]
     await calendars.refreshNow()
     const [standup, lunchShown] = calendars.between(soon - HOUR, soon + 24 * HOUR)

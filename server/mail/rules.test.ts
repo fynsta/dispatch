@@ -32,7 +32,7 @@ describe('matches', () => {
     expect(matches({ when: { attachment: true } }, message(2))).toBe(false)
   })
 
-  it('matches as search does: ß as ss, accents off, ae and ue for ä and ü', () => {
+  it('matches as search does', () => {
     const big = message(3, { from: { name: 'Jürgen Müller', address: 'jm@example.de' }, subject: 'Die Straße' })
     expect(matches({ when: { subject: 'strasse' } }, big)).toBe(true)
     expect(matches({ when: { from: 'MUELLER' } }, big)).toBe(true)
@@ -61,7 +61,7 @@ describe('apply', () => {
     })
   })
 
-  it('marks each message as every filter for it says, and moves it where the first that moves it says', async () => {
+  it('marks a message as every filter says and moves it as the first says', async () => {
     const shop = message(1)
     const boss = message(2, { from: { address: 'boss@example.com' }, subject: 'Hi' })
     const other = message(3, { from: { address: 'friend@x' }, subject: 'Hi' })
@@ -89,7 +89,7 @@ describe('apply', () => {
 })
 
 describe('sweep', () => {
-  it('starts from what arrives next the first time, then runs on what came since', async () => {
+  it('starts from what arrives next, then runs on what came since', async () => {
     const a = account()
     saveLocalRules({ [a.id]: [{ id: 'r1', when: { from: 'shop.com' }, then: { archive: true } }] })
     vi.mocked(finding.arrivedSince).mockResolvedValueOnce({ uidvalidity: '7', uidNext: 11, messages: [] })

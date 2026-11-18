@@ -42,7 +42,7 @@ describe('Palette', () => {
     expect(screen.getByPlaceholderText('Type a command or folder…')).toHaveFocus()
   })
 
-  it('is a combobox over a listbox, its option the one ↑ and ↓ are on, for VoiceOver', async () => {
+  it('is a combobox over a listbox', async () => {
     const { user } = setup()
     expect(screen.getByRole('dialog', { name: 'Type a command or folder…' })).toBeInTheDocument()
     const field = screen.getByRole('combobox', { name: 'Type a command or folder…' })
@@ -81,7 +81,7 @@ describe('Palette', () => {
     expect(items()).toEqual(['Inboxb@example.com', 'Sentb@example.com'])
   })
 
-  it('draws the names a command holds in italics, and finds it by its words as plain text', async () => {
+  it('draws the names a command holds in italics', async () => {
     const run = vi.fn()
     const commands = [
       { id: 'mute-list', ...named('Mute the list {list}', { list: 'Rust users' }), group: 'Actions', run },
@@ -104,7 +104,7 @@ describe('Palette', () => {
     expect([...view.container.querySelectorAll('.palette-item > span:first-child')].map((s) => s.textContent)).toEqual(['Move folder', 'Move to folder'])
   })
 
-  it('offers what is typed as a command of its own, after those it matches, with the name it starts with picked', async () => {
+  it('offers what is typed as a command of its own', async () => {
     const typed = (text: string) => ({ id: 'new', label: `New folder “${text}”`, group: 'Folder', run: vi.fn() })
     const view = render(<Palette commands={[]} initial="Legal" typed={typed} onClose={vi.fn()} />)
     const input = screen.getByRole('combobox') as HTMLInputElement
@@ -147,7 +147,7 @@ describe('Palette', () => {
     expect(log).toEqual(['close', 'run inbox-a'])
   })
 
-  it('leaves the keys of an input method’s composition to it, as ↵ taking a candidate', () => {
+  it('leaves the keys of an input method’s composition to it', () => {
     const { log } = setup()
     const field = screen.getByPlaceholderText('Type a command or folder…')
     // As Chromium sends them with an input method: isComposing, and keyCode 229 whatever the key (fireEvent sends neither unless told).
@@ -190,7 +190,7 @@ describe('Palette', () => {
     expect(screen.getByPlaceholderText('Move to folder…')).toHaveValue('sent')
     expect(items()).toEqual(['Sentb@example.com'])
   })
-  it('finds a command by what it does, saying the hidden word it was found by', async () => {
+  it('finds a command by what it does', async () => {
     const run = vi.fn()
     const commands = [
       { id: 'export-folder', label: 'Export Inbox as mbox', group: 'Folders', run },
@@ -210,7 +210,7 @@ describe('Palette', () => {
     expect(items()).toEqual(['Delete folderFolders'])
   })
 
-  it('puts first what was run after the same words, or after words they start, the next time', async () => {
+  it('puts first what was run after the same words', async () => {
     const run = vi.fn()
     const commands = [
       { id: 'export-folder', label: 'Export Inbox as mbox', group: 'Folders', run },

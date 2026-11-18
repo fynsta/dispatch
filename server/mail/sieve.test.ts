@@ -17,7 +17,7 @@ describe('available', () => {
       })
     })
 
-  it('takes a host whose port is closed to have no Sieve, but not while the account can’t be reached at all', async () => {
+  it('takes a closed port to mean no Sieve, but not while the account is down', async () => {
     const account = { id: 'a1', kind: 'password', imap: { host: '127.0.0.1' }, sieve: { host: '127.0.0.1', port: await closed() } }
     // Blocking someone then would make a filter of Dispatch's own, never the host's.
     reach.wentDown('a1')

@@ -23,7 +23,7 @@ beforeEach(() => (dir = mkdtempSync(join(tmpdir(), 'dispatch-reseal-'))))
 afterEach(() => rmSync(dir, { recursive: true, force: true }))
 
 describe('sealing again what the Keychain sealed', () => {
-  it('seals passwords and private keys again with the server’s key, leaving what it sealed already', () => {
+  it('seals passwords and private keys again with the server’s key', () => {
     const current = server.encryptString('already new').toString('base64')
     writeFileSync(join(dir, 'secrets.json'), JSON.stringify({ a: old('hunter2'), b: current, ai: old('sk-key') }))
     writeFileSync(join(dir, 'smime.json'), JSON.stringify({ a: { name: 'Me', key: old('smime-key') }, b: { name: 'Keychain', keychain: true } }))
@@ -41,13 +41,13 @@ describe('sealing again what the Keychain sealed', () => {
     if (process.platform !== 'win32') expect(statSync(join(dir, 'secrets.json')).mode & 0o777).toBe(0o600)
   })
 
-  it('leaves what the Keychain doesn’t open either, and says which', () => {
+  it('leaves what the Keychain doesn’t open', () => {
     writeFileSync(join(dir, 'secrets.json'), JSON.stringify({ a: old('from the other mac'), b: old('fine') }))
     expect(resealOld(dir, { open: keychain.open, seal: server.encryptString })).toEqual({ resealed: 1, unopened: ['a'] })
     expect(read('secrets.json').a).toBe(old('from the other mac'))
   })
 
-  it('touches nothing where everything is sealed the new way, or nothing is saved', () => {
+  it('touches nothing where everything is sealed the new way', () => {
     const current = { a: server.encryptString('new').toString('base64') }
     writeFileSync(join(dir, 'secrets.json'), JSON.stringify(current))
     const before = statSync(join(dir, 'secrets.json')).mtimeMs

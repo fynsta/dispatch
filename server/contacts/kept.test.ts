@@ -36,7 +36,7 @@ afterEach(() => {
 })
 
 describe('kept on disk', () => {
-  it('answers at once after a restart with what was found, reads it again behind, and tells the windows once it changed', async () => {
+  it('answers at once after a restart, then reads again behind', async () => {
     await keeper('test').get('a people', async () => new Map([['anna@example.com', { photo: { type: 'image/png', data: Buffer.from('png') } }]]), STALE)
     const again = held<Map<string, unknown>>()
     const answered = await restarted().get('a people', again.read, KEEPING)
@@ -47,7 +47,7 @@ describe('kept on disk', () => {
     expect(await restarted().get('a people', held().read, KEEPING)).toEqual(new Map([['ben@example.com', {}]]))
   })
 
-  it('reads nothing again after a restart while what was found is fresh', async () => {
+  it('reads nothing again after a restart while it is fresh', async () => {
     await keeper('test').get('k', async () => 'found', KEEPING)
     const again = held<string>()
     expect(await restarted().get('k', again.read, KEEPING)).toBe('found')
@@ -65,7 +65,7 @@ describe('kept on disk', () => {
     expect(told).toBe(0)
   })
 
-  it('keeps what was found when the read behind fails, as offline', async () => {
+  it('keeps what was found when the read behind fails', async () => {
     await keeper('test').get('k', async () => 'found', STALE)
     const kept = restarted()
     const again = held<string>()
@@ -90,7 +90,7 @@ describe('kept on disk', () => {
     }
   })
 
-  it('waits for the read of what was expired, after a restart too', async () => {
+  it('waits for the read of what was expired', async () => {
     await keeper('test').get('k', async () => 'old', KEEPING)
     const kept = restarted()
     kept.expire((key) => key === 'k')

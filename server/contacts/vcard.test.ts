@@ -5,7 +5,7 @@ import { noDetails } from './details.ts'
 const crlf = (lines) => lines.join('\r\n') + '\r\n'
 
 describe('reading vCards from other apps', () => {
-  it('finds the preferred address wherever its TYPE is among the others given', () => {
+  it('finds the preferred address wherever its TYPE is', () => {
     const [card] = readCards(crlf(['BEGIN:VCARD', 'VERSION:3.0', 'FN:A', 'EMAIL;TYPE=HOME:a@x.example', 'EMAIL;TYPE=pref;TYPE=INTERNET:b@x.example', 'END:VCARD']))
     expect(card.addresses).toEqual(['b@x.example', 'a@x.example'])
     // vCard 2.1 writes a TYPE by its value alone.
@@ -13,7 +13,7 @@ describe('reading vCards from other apps', () => {
     expect(old.addresses).toEqual(['b@x.example', 'a@x.example'])
   })
 
-  it('reads vCard 2.1’s quoted-printable values, over their lines, in the charset they name', () => {
+  it('reads vCard 2.1’s quoted-printable values', () => {
     const [card] = readCards(
       crlf([
         'BEGIN:VCARD',
@@ -31,7 +31,7 @@ describe('reading vCards from other apps', () => {
 })
 
 describe('reading vCards', () => {
-  it('reads a vCard 3 as Apple writes it, its addresses in groups, the preferred first', () => {
+  it('reads a vCard 3 as Apple writes it', () => {
     const [card] = readCards(
       crlf([
         'BEGIN:VCARD',
@@ -63,7 +63,7 @@ describe('reading vCards', () => {
     })
   })
 
-  it('reads the label Apple gives an address in its group, but not Apple’s own kinds', () => {
+  it('reads the label Apple gives an address in its group, not Apple’s own kinds', () => {
     const [card] = readCards(
       crlf([
         'BEGIN:VCARD',
@@ -81,7 +81,7 @@ describe('reading vCards', () => {
     expect(card.labels).toEqual({ 'buchhaltung@prestige.de': 'Buchhaltung' })
   })
 
-  it('reads phone numbers, postal addresses, a birthday, websites and a note, a birthday without a year as Apple writes it', () => {
+  it('reads phone numbers, postal addresses, a birthday, websites and a note', () => {
     const [card] = readCards(
       crlf([
         'BEGIN:VCARD',
@@ -114,22 +114,22 @@ describe('reading vCards', () => {
     expect(four.details).toMatchObject({ birthday: '1990-05-17', phones: [{ kind: 'home', value: '+1-555-0100' }] })
   })
 
-  it('reads a vCard 4, its name from N where it has no FN, and its picture as a data: URI', () => {
+  it('reads a vCard 4', () => {
     const [card] = readCards(crlf(['BEGIN:VCARD', 'VERSION:4.0', 'N:Müller;Jonas;;;', 'EMAIL;PREF=1:jonas@example.com', 'PHOTO:data:image/png;base64,iVBORw0K', 'END:VCARD']))
     expect(card).toMatchObject({ name: 'Jonas Müller', addresses: ['jonas@example.com'], photo: { type: 'image/png', data: Buffer.from('iVBORw0K', 'base64') } })
   })
 
-  it('keeps a picture given by its address, and unescapes what is escaped', () => {
+  it('keeps a picture given by its address', () => {
     const [card] = readCards(crlf(['BEGIN:VCARD', 'VERSION:3.0', 'FN:Lee\\, Sam', 'ORG:Smith\\; Sons', 'EMAIL:sam@example.com', 'PHOTO;VALUE=uri:https://example.com/sam.jpg', 'END:VCARD']))
     expect(card).toMatchObject({ name: 'Lee, Sam', organization: 'Smith; Sons', photo: { url: 'https://example.com/sam.jpg' } })
   })
 
-  it('names a card of a company by its organisation, and gives a picture of TYPE=JPG the type image/jpeg', () => {
+  it('names a card of a company by its organisation', () => {
     const [card] = readCards(crlf(['BEGIN:VCARD', 'VERSION:3.0', 'N:;;;;', 'ORG:Acme GmbH;', 'X-ABShowAs:COMPANY', 'EMAIL:info@acme.de', 'PHOTO;ENCODING=b;TYPE=JPG:AAEC', 'END:VCARD']))
     expect(card).toMatchObject({ name: 'Acme GmbH', organization: 'Acme GmbH', photo: { type: 'image/jpeg', data: Buffer.from([0, 1, 2]) } })
   })
 
-  it('leaves out cards without an address but those with a birthday, and reads several in one text', () => {
+  it('leaves out cards without an address but those with a birthday', () => {
     const cards = readCards(
       crlf([
         'BEGIN:VCARD', 'VERSION:3.0', 'FN:No Mail', 'TEL:123', 'END:VCARD',
@@ -142,7 +142,7 @@ describe('reading vCards', () => {
 })
 
 describe('reading groups', () => {
-  it('reads vCard 4’s groups and Apple’s, their members by UID or address, and no cards that aren’t groups', () => {
+  it('reads vCard 4’s groups and Apple’s, not cards that aren’t groups', () => {
     const text = crlf([
       'BEGIN:VCARD', 'VERSION:4.0', 'KIND:group', 'UID:g1', 'FN:Board', 'MEMBER:urn:uuid:anna', 'MEMBER:mailto:Ben@example.com', 'END:VCARD',
       'BEGIN:VCARD', 'VERSION:3.0', 'X-ADDRESSBOOKSERVER-KIND:group', 'UID:g2', 'N:Family;;;;', 'FN:Family', 'X-ADDRESSBOOKSERVER-MEMBER:urn:uuid:CARL', 'END:VCARD',
@@ -157,7 +157,7 @@ describe('reading groups', () => {
 })
 
 describe('writing a vCard', () => {
-  it('writes the name, split as address books show it, the address and the organisation, and reads back the same', () => {
+  it('writes the name, address and organisation, and reads back the same', () => {
     const text = writeCard({ uid: 'u1', name: 'Anna Maria Weber', address: 'anna@acme.de', organization: 'Acme; Co' })
     expect(text).toContain('N:Maria Weber;Anna;;;\r\n')
     expect(text).toContain('ORG:Acme\\; Co\r\n')
@@ -184,7 +184,7 @@ describe('changing a vCard', () => {
     '',
   ].join('\r\n')
 
-  it('gives a contact its name, organisation, title and addresses, an address it had keeping its type, the rest as it was', () => {
+  it('gives a contact its name, organisation, title and addresses', () => {
     const changed = withContact(card, { name: 'Anna Weber', organization: 'Northwind', title: 'Lead', addresses: ['anna@weber.de', 'anna@acme.de'] })
     expect(readCards(changed)).toEqual([
       { uid: 'u1', name: 'Anna Weber', addresses: ['anna@acme.de', 'anna@weber.de'], labels: {}, organization: 'Northwind', department: 'Design', title: 'Lead', photo: null, details: { ...noDetails(), phones: [{ kind: 'other', value: '+49 30 1234' }] }, updated: null },
@@ -195,7 +195,7 @@ describe('changing a vCard', () => {
     expect(changed).not.toContain('anna@old.de')
   })
 
-  it('labels addresses as Apple does, in a group of their own, and takes a label away, keeping Apple’s own kinds', () => {
+  it('labels addresses as Apple does', () => {
     const labelled = crlf(['BEGIN:VCARD', 'VERSION:3.0', 'FN:Prestige', 'item1.EMAIL;type=INTERNET:info@prestige.de', 'item1.X-ABLabel:Info', 'item2.EMAIL;type=INTERNET:shop@prestige.de', 'item2.X-ABLabel:_$!<Work>!$_', 'END:VCARD'])
     const changed = withContact(labelled, { name: 'Prestige', addresses: ['info@prestige.de', 'shop@prestige.de', 'buchhaltung@prestige.de'], labels: { 'buchhaltung@prestige.de': 'Buchhaltung', 'shop@prestige.de': 'Shop' } })
     expect(readCards(changed)[0].labels).toEqual({ 'shop@prestige.de': 'Shop', 'buchhaltung@prestige.de': 'Buchhaltung' })
@@ -207,7 +207,7 @@ describe('changing a vCard', () => {
     expect(unlabelled).toContain('item2.X-ABLabel:_$!<Work>!$_')
   })
 
-  it('gives a contact its details, a number it had keeping its line, and reads back the same', () => {
+  it('gives a contact its details, and reads back the same', () => {
     const details = {
       phones: [
         { kind: 'other', value: '+49 30 1234' },
@@ -231,7 +231,7 @@ describe('changing a vCard', () => {
     expect(readCards(withContact(changed, { name: 'A. Weber', addresses: ['anna@acme.de'], details: noDetails() }))[0].details).toEqual(noDetails())
   })
 
-  it('keeps the name’s parts as they were while the name stays the same', () => {
+  it('keeps the name’s parts while the name stays the same', () => {
     const doctor = card.replace('FN:A. Weber\r\nN:Weber;A.;;;', 'FN:Mary Jane Watson\r\nN:Watson;Mary Jane;;Dr.;').replace('ORG:Acme;Design\r\n', '')
     const changed = withContact(doctor, { name: 'Mary Jane Watson', title: 'Surgeon', addresses: ['anna@acme.de'] })
     expect(changed).toContain('FN:Mary Jane Watson\r\nN:Watson;Mary Jane;;Dr.;\r\n')
@@ -247,7 +247,7 @@ describe('changing a vCard', () => {
 })
 
 describe('writing groups', () => {
-  it('makes one as Apple’s Contacts does, and puts members in and takes them out as the card names them', () => {
+  it('makes a group as Apple’s Contacts does', () => {
     const made = writeGroup({ uid: 'g1', name: 'Book club' })
     expect(readGroups(made)).toEqual([{ uid: 'g1', name: 'Book club', members: [] }])
     const one = withMember(made, { add: 'urn:uuid:a' })
@@ -256,7 +256,7 @@ describe('writing groups', () => {
     expect(readGroups(withMember(one, { remove: ['urn:uuid:a'] }))[0].members).toEqual([])
   })
 
-  it('keeps vCard 4’s MEMBER for a vCard 4 group, and the rest of the card as it was', () => {
+  it('keeps vCard 4’s MEMBER for a vCard 4 group', () => {
     const card = ['BEGIN:VCARD', 'VERSION:4.0', 'UID:g2', 'FN:Press', 'KIND:group', 'NOTE:Long note that goes on', 'MEMBER:mailto:desk@paper.example', 'END:VCARD', ''].join('\r\n')
     const changed = withMember(card, { add: 'urn:uuid:b', remove: ['mailto:DESK@paper.example'] })
     expect(changed).toBe(['BEGIN:VCARD', 'VERSION:4.0', 'UID:g2', 'FN:Press', 'KIND:group', 'NOTE:Long note that goes on', 'MEMBER:urn:uuid:b', 'END:VCARD', ''].join('\r\n'))

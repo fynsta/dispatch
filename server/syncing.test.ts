@@ -20,7 +20,7 @@ afterEach(() => {
 const row = (id: string) => ({ ...(db.prepare('SELECT * FROM lists WHERE id = ?').get(id) as Record<string, unknown>) })
 
 describe('keepRows', () => {
-  it('keeps a row for each one found, its color where none is given, and says which are gone and whether one came', () => {
+  it('keeps a row for each one found and says which are gone', () => {
     expect(keepRows(db, KIND, 'a', [{ remote: 'r1', name: 'One', color: '#111111', writable: true }, { remote: 'r2', name: 'Two' }], (f) => `a:${f.remote}`)).toEqual({ gone: [], came: true })
     expect(keepRows(db, KIND, 'a', [{ remote: 'r1', name: 'Renamed', color: null }], (f) => `a:${f.remote}`)).toEqual({ gone: ['a:r2'], came: false })
     expect(row('a:r1')).toMatchObject({ name: 'Renamed', color: '#111111', writable: 0 })
@@ -34,7 +34,7 @@ describe('applyChanges', () => {
     return { changed, ...done }
   }
 
-  it('drops what all leaves out, keeps what is given, and says whether anything changed', () => {
+  it('drops what all leaves out and says whether anything changed', () => {
     expect(run({ all: [{ href: 'b' }] }, ['a', 'b'])).toEqual({ changed: true, dropped: ['a'], kept: ['b'] })
     expect(run({ changed: [{ href: 'c' }], removed: ['a'] }, ['a', 'b'])).toEqual({ changed: true, dropped: ['a'], kept: ['c'] })
     expect(run({}, ['a'], (key) => key === 'a')).toEqual({ changed: true, dropped: ['a'], kept: [] })
@@ -43,7 +43,7 @@ describe('applyChanges', () => {
 })
 
 describe('marking rows', () => {
-  it('marks a row failed, counting, and fetched again, with what is set or kept', () => {
+  it('marks a row failed, counting, and fetched again', () => {
     keepRows(db, KIND, 'a', [{ remote: 'r', name: 'Old' }], () => 'x')
     failed(db, KIND, 'x', { message: 'down', error: new Error('down') })
     failed(db, KIND, 'x', { message: 'still down', error: new Error('still down') })
@@ -56,7 +56,7 @@ describe('marking rows', () => {
 describe('fetchInto', () => {
   beforeEach(() => keepRows(db, KIND, 'a', [{ remote: 'r', name: 'One' }], () => 'x'))
 
-  it('takes in what was fetched unless what waits holds the copy meanwhile', async () => {
+  it('takes in what was fetched unless what waits holds the copy', async () => {
     const apply = vi.fn(() => true)
     expect(await fetchInto(() => db, KIND, 'x', { changes: async () => 'got', held: () => false, apply })).toBe(true)
     expect(apply).toHaveBeenCalledWith('got')
@@ -64,7 +64,7 @@ describe('fetchInto', () => {
     expect(apply).toHaveBeenCalledTimes(1)
   })
 
-  it('asks whether a row its source no longer has went, and marks any other failure', async () => {
+  it('asks whether a row its source no longer has went', async () => {
     const missing = async () => {
       throw Object.assign(new Error('Not Found'), { status: 404 })
     }
@@ -86,7 +86,7 @@ describe('fetchInto', () => {
 })
 
 describe('listEach', () => {
-  it('asks each account that has something, and goes on past one that fails', async () => {
+  it('asks each account that has something and goes on past one that fails', async () => {
     const kept: string[] = []
     const changed = await listEach(KIND, [{ id: 'a' }, { id: 'b' }, { id: 'c' }], (account) =>
       account.id === 'b' ? null : async () => {
@@ -100,7 +100,7 @@ describe('listEach', () => {
 })
 
 describe('when to fetch', () => {
-  it('is due every so often, twice as long after each failure, never longer than the longest', () => {
+  it('is due every so often, longer after each failure but never past the longest', () => {
     const now = Date.parse('2026-11-02T12:00:00Z')
     const ago = (ms: number) => new Date(now - ms).toISOString()
     expect(dueAgain({ checked: null, failures: 0 }, 1000, 10_000, now)).toBe(true)
@@ -109,7 +109,7 @@ describe('when to fetch', () => {
     expect(dueAgain({ checked: ago(10_000), failures: 9 }, 1000, 10_000, now)).toBe(true)
   })
 
-  it('does something occasionally, counted from when it last resolved', async () => {
+  it('does something occasionally', async () => {
     vi.useFakeTimers()
     const fn = vi.fn(async () => true)
     const sometimes = occasionally(1000, fn)
@@ -120,7 +120,7 @@ describe('when to fetch', () => {
     expect(fn).toHaveBeenCalledTimes(2)
   })
 
-  it('runs rounds at once or after a wait, never two at a time, and logs one that fails', async () => {
+  it('runs rounds one at a time and logs one that fails', async () => {
     vi.useFakeTimers()
     let finish = () => {}
     const round = vi.fn(() => new Promise<void>((resolve) => (finish = resolve)))

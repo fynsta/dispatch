@@ -49,17 +49,17 @@ const chips = () =>
   })
 
 describe('guests’ clocks', () => {
-  it('give each guest in another zone their time there on their chip, muted when it is outside the hours people are up', () => {
+  it('give each guest in another zone their time there on their chip', () => {
     show({ peopleZones: { [anna.address]: 'Asia/Tokyo', [ben.address]: 'America/New_York' } })
     expect(chips()).toEqual(['Anna (11:30 PM): 11:30 PM in Tokyo, Picked by you', 'Ben 9:30 AM: 9:30 AM in New York, Picked by you'])
   })
 
-  it('give a guest in the event’s own zone, or with none, a globe to pick theirs', () => {
+  it('give a guest in the event’s own zone a globe to pick theirs', () => {
     show({ peopleZones: { [anna.address]: 'Europe/Paris' } })
     expect(chips()).toEqual(['Anna 🌐', 'Ben 🌐'])
   })
 
-  it('take where Dispatch guesses a guest is until one is picked for them, and say what says so', async () => {
+  it('take where Dispatch guesses a guest is until one is picked', async () => {
     const onSave = show({}, vi.fn(), { [anna.address]: { zone: 'Asia/Tokyo', by: 'meetings' }, [ben.address]: { zone: 'America/New_York', by: 'mail' } })
     // Ben's mail gives his clock, not where it is.
     await waitFor(() => expect(chips()).toEqual(['Anna (11:30 PM): 11:30 PM in Tokyo, By the meetings they organize', 'Ben 9:30 AM: 9:30 AM in UTC−5, By when their mail was sent']))
@@ -68,7 +68,7 @@ describe('guests’ clocks', () => {
     expect(onSave).toHaveBeenLastCalledWith({ peopleZones: { [anna.address]: 'Europe/Berlin' } })
   })
 
-  it('keep a zone chosen for a guest by address, and drop it when the event’s zone is chosen again', () => {
+  it('keep a zone chosen for a guest by address', () => {
     const onSave = show({ peopleZones: { [ben.address]: 'Asia/Tokyo' } })
     fireEvent.change(screen.getByLabelText('Time zone of Ben'), { target: { value: 'America/New_York' } })
     expect(onSave).toHaveBeenLastCalledWith({ peopleZones: { [ben.address]: 'America/New_York' } })

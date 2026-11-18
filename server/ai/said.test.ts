@@ -253,7 +253,7 @@ describe('reading what was said', () => {
     expect(understood('budget plan', NOW).read).toBe(false)
   })
 
-  it('searches for what was typed when there is nothing it reads', () => {
+  it('searches for what was typed when nothing is read', () => {
     expect(read('mail')).toBe('mail')
     expect(read('  ? ')).toBe('')
   })

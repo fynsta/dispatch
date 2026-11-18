@@ -42,7 +42,7 @@ const runCommand = (label: string) => {
 }
 
 describe('dictation from the window', () => {
-  it('answers the conversation read by voice with ⌘D, already listening', async () => {
+  it('answers the conversation read by voice with ⌘D', async () => {
     started.length = 0
     await start()
     press('j')

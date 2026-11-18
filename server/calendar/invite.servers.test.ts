@@ -65,7 +65,7 @@ const invitation = (to) =>
   ].join('\r\n')
 
 describe('invitations against Dovecot and Mailpit', () => {
-  it('reads an invitation from the mailbox and sends the answer as a calendar reply', async () => {
+  it('reads an invitation and sends the answer as a calendar reply', async () => {
     const { uid } = await client.append('INBOX', invitation(account.email), [])
     const parsed = await messages.message(account, 'INBOX', uid)
     const ics = inviteText(parsed.attachments)

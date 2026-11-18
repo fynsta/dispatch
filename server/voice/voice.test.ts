@@ -36,7 +36,7 @@ describe('phrases', () => {
     return heard
   }
 
-  it('cuts speech at its pauses, keeping a moment before each phrase and a little of the pause after it', () => {
+  it('cuts speech at its pauses', () => {
     const heard = hear(joined(quiet(1), said(1.5), quiet(1), said(0.8), quiet(1)))
     expect(heard).toHaveLength(2)
     expect(heard[0]).toBeGreaterThan(1.5)
@@ -45,7 +45,7 @@ describe('phrases', () => {
     expect(heard[1]).toBeLessThan(1.4)
   })
 
-  it('drops a click or a cough too short to be a word, and doesn’t cut at a breath', () => {
+  it('drops a click or a cough too short to be a word', () => {
     expect(hear(joined(quiet(1), said(0.15), quiet(1)))).toEqual([])
     expect(hear(joined(quiet(0.5), said(1), quiet(0.3), said(1), quiet(1)))).toHaveLength(1)
   })
@@ -105,7 +105,7 @@ afterEach(() => whisper.stop())
 const transcriptions = () => stub.requests.filter((r) => r.body?.seconds !== undefined)
 
 describe('speech providers', () => {
-  it('send a phrase as a WAV, with the model, the language and the names to expect, and give back what was said', async () => {
+  it('sends a phrase as a WAV', async () => {
     speech.saveKey('groq', 'gsk_secret_4f2a')
     stub.transcribe = (body) => `${body.seconds.toFixed(1)} seconds`
     const text = await speech.transcribe({ provider: 'groq', url: `${stub.url}/openai/v1` }, wav(said(1.5)), { language: 'de', prompt: 'Anna Weber, Café Rosa' })
@@ -116,7 +116,7 @@ describe('speech providers', () => {
     expect(request.body).toMatchObject({ model: 'whisper-large-v3-turbo', language: 'de', prompt: 'Anna Weber, Café Rosa', response_format: 'json' })
   })
 
-  it('use the OpenAI key Settings → AI keeps, unless OpenAI has one of its own here', () => {
+  it('uses the OpenAI key from Settings → AI', () => {
     setSecret('ai:openai', 'sk-ai-1111')
     expect(speech.keyOf('openai')).toBe('sk-ai-1111')
     expect(speech.borrowed('openai')).toBe(true)
@@ -144,12 +144,12 @@ describe('speech providers', () => {
 })
 
 describe('Settings → Writing → Dictation', () => {
-  it('is on, in English and German, but needs an engine picked where Apple’s recognition isn’t', () => {
+  it('is on in English and German', () => {
     expect(voice.state()).toMatchObject({ on: true, languages: ['en', 'de'], engine: null, needs: 'choice', tidy: 'ask', commands: true, key: null })
     expect(() => voice.listen({ language: 'en' }, () => {})).toThrow('Pick how Dispatch hears you first.')
   })
 
-  it('knows no speech provider, language or model by the name of something every object has', () => {
+  it('knows no speech provider, language or model by an inherited name', () => {
     expect(() => voice.change({ provider: 'constructor' })).toThrow('doesn’t know that speech provider')
     expect(voice.change({ languages: ['constructor', 'de'] }).languages).toEqual(['de'])
     expect(whisper.has('constructor')).toBe(false)
@@ -157,13 +157,13 @@ describe('Settings → Writing → Dictation', () => {
     expect(() => whisper.remove('__proto__')).not.toThrow()
   })
 
-  it('uses Apple’s recognition on a Mac with the helper, unless something else is picked', () => {
+  it('uses Apple’s recognition on a Mac with the helper', () => {
     process.env.DISPATCH_SPEECH_HELPER = '/somewhere/dispatch-speech'
     expect(voice.state()).toMatchObject({ engine: 'apple', needs: null })
     expect(voice.change({ engine: 'provider' })).toMatchObject({ engine: 'provider', needs: 'provider' })
   })
 
-  it('keeps the provider’s key sealed apart, and shows only its end', () => {
+  it('keeps the provider’s key sealed apart', () => {
     const state = voice.change({ engine: 'provider', provider: 'groq', key: ' gsk_secret_9z9z ' })
     expect(state).toMatchObject({ provider: 'groq', key: '9z9z', needs: null })
     expect(JSON.stringify(settings())).not.toContain('secret')
@@ -179,7 +179,7 @@ describe('Settings → Writing → Dictation', () => {
     expect(voice.change({ model: 'small' }).models.small).toEqual({ size: 190085487, here: false })
   })
 
-  it('takes two languages it knows, and refuses a provider it doesn’t', () => {
+  it('takes two languages it knows', () => {
     expect(voice.change({ languages: ['de', 'fr', 'de', 'en'] }).languages).toEqual(['de', 'en'])
     expect(() => voice.change({ provider: 'acme' })).toThrow('doesn’t know that speech provider')
   })
@@ -202,7 +202,7 @@ async function dictate(samples, request = { language: 'de' }) {
 describe('dictating through a speech provider', () => {
   beforeEach(() => voice.change({ engine: 'provider', provider: 'other', url: stub.url, providerModel: 'stub-whisper' }))
 
-  it('sends each phrase as it ends, and gives back what was said in the order it was said', async () => {
+  it('sends each phrase as it ends', async () => {
     let n = 0
     // The first answer comes back last.
     stub.transcribe = async () => {
@@ -216,7 +216,7 @@ describe('dictating through a speech provider', () => {
     expect(transcriptions().map((r) => r.body)).toEqual(Array(3).fill(expect.objectContaining({ model: 'stub-whisper', language: 'de' })))
   })
 
-  it('gives it the names in the conversation as words to expect, always', async () => {
+  it('gives it the names in the conversation as words to expect', async () => {
     voice.change({ names: false })
     await dictate(joined(said(1), quiet(1)), { language: 'en', names: ['Anna Weber', ' Jonas ', 'Anna Weber', ''] })
     expect(transcriptions()[0].body.prompt).toBe('Anna Weber, Jonas')
@@ -227,14 +227,14 @@ describe('dictating through a speech provider', () => {
     expect(voice.state().usage).toBeGreaterThanOrEqual(2)
   })
 
-  it('says why a phrase wasn’t heard, keeps what was, and goes on with the next', async () => {
+  it('says why a phrase wasn’t heard and goes on', async () => {
     let n = 0
     stub.transcribe = () => (++n === 2 ? { status: 500, message: 'Overloaded' } : `Phrase ${n}.`)
     const { lines } = await dictate(joined(said(1), quiet(1), said(1), quiet(1), said(1), quiet(1)))
     expect(lines).toEqual([{ final: 'Phrase 1.' }, { error: 'The server answered 500: Overloaded' }, { final: 'Phrase 3.' }])
   })
 
-  it('speaks German or English, defaulting to the first language set', async () => {
+  it('speaks German or English', async () => {
     voice.change({ languages: ['en', 'de'] })
     const { language } = await dictate(joined(said(1), quiet(1)), { language: 'fr' })
     expect(language).toBe('en')
@@ -256,7 +256,7 @@ describe('dictating with Whisper on this computer', () => {
     voice.change({ engine: 'whisper' })
   })
 
-  it('asks whisper.cpp’s server for each phrase, and for the phrase so far while it goes on', async () => {
+  it('asks whisper.cpp’s server for each phrase', async () => {
     stub.transcribe = (body) => (body.seconds > 2.2 ? 'Ich komme am Donnerstag.' : 'Ich komme')
     const { lines, engine } = await dictate(joined(quiet(0.5), said(2.5), quiet(1)))
     expect(engine).toBe('whisper')
@@ -275,7 +275,7 @@ describe('Whisper’s models', () => {
   afterAll(() => site.close())
   const source = () => `http://127.0.0.1:${site.address().port}`
 
-  it('are downloaded whole, with progress, and kept only when their checksum is the one expected', async () => {
+  it('are downloaded whole and checked', async () => {
     const before = { ...whisper.MODELS.small }
     try {
       served = Buffer.from('a very small model')
@@ -331,13 +331,13 @@ if (command === 'listen') {
     await voice.appleStatus()
   })
 
-  it('says how it stands, and which languages’ models are on this Mac', async () => {
+  it('says how it stands', async () => {
     process.env.FAKE_MISSING = 'de-DE'
     await voice.appleStatus()
     expect(voice.state()).toMatchObject({ engine: 'apple', apple: { authorized: 'authorized', locales: { 'en-US': 'installed', 'de-DE': 'downloadable' } } })
   })
 
-  it('says a language must be downloaded before it listens in it, rather than listening to nothing', async () => {
+  it('says a language must be downloaded before it listens', async () => {
     process.env.FAKE_MISSING = 'de-DE'
     await voice.appleStatus()
     expect(() => voice.listen({ language: 'de' }, () => {})).toThrow(expect.objectContaining({ message: 'German needs a download, once, before this Mac can hear it.', needs: 'language', status: 409 }))
@@ -345,7 +345,7 @@ if (command === 'listen') {
     session.abort()
   })
 
-  it('ends the session when the helper stops by itself, having said why', async () => {
+  it('ends the session when the helper stops by itself', async () => {
     process.env.FAKE_FAIL = '1'
     const lines = []
     const { session } = voice.listen({ language: 'en' }, (line) => lines.push(line))
@@ -353,7 +353,7 @@ if (command === 'listen') {
     expect(lines).toEqual([{ error: 'The language’s model isn’t on this Mac yet.', code: 'download' }])
   })
 
-  it('streams the audio to it, and passes on what it hears as it hears it', async () => {
+  it('streams the audio to it', async () => {
     const { lines, engine } = await dictate(said(2), { language: 'de', names: ['Anna'] })
     expect(engine).toBe('apple')
     expect(lines[0]).toEqual({ volatile: 'Hallo' })

@@ -9,7 +9,7 @@ const sent = { id: 's5', name: 'Sent to Anna', query: 'to:anna', split: true, ac
 const searches = [team, files, news, theirs, sent]
 
 describe('splitsOf', () => {
-  it('has the saved searches that split an account’s inbox, in their order', () => {
+  it('has the saved searches that split an account’s inbox in order', () => {
     expect(splitsOf(searches, 'a').map((s) => s.id)).toEqual(['s1', 's2'])
     expect(splitsOf(searches, 'b').map((s) => s.id)).toEqual(['s1', 's2', 's4'])
     expect(splitsOf(undefined, 'a')).toEqual([])
@@ -18,7 +18,7 @@ describe('splitsOf', () => {
 })
 
 describe('inboxOf', () => {
-  it('names a split, or the inbox’s own list, by its place among the splits', () => {
+  it('names a split by its place among the splits', () => {
     expect(inboxOf(searches, 'a')).toEqual({ queries: ['from:team.example', 'is:bulk'], homes: [-1], own: [] })
     expect(inboxOf(searches, 'a', 's2')).toEqual({ queries: ['from:team.example', 'is:bulk'], homes: [1], own: [] })
     // Another account's split has nothing of this one.
@@ -50,7 +50,7 @@ describe('splitOf', () => {
     expect(splitOf([mine], 'a', { ...message, from: { address: 'fynn@example.com' } }, undefined, ['fynn@example.com'])?.id).toBe('s6')
   })
 
-  it('hands what lists and counts a split the account’s own addresses', () => {
+  it('hands the account’s own addresses to what lists a split', () => {
     expect(inboxOf(searches, 'a', 's2', ['fynn@example.com']).own).toEqual(['fynn@example.com'])
     expect(noisyOf(searches, 'a', ['fynn@example.com']).own).toEqual(['fynn@example.com'])
   })

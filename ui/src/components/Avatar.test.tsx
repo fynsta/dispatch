@@ -5,7 +5,7 @@ import { Avatar, forgetMissingPictures } from './Avatar'
 afterEach(cleanup)
 
 describe('an avatar', () => {
-  it('does not ask again for the picture of someone it found none for', () => {
+  it('does not ask again for a picture it found none of', () => {
     forgetMissingPictures()
     const person = { name: 'Anna Schmidt', address: 'anna@example.com' }
     const first = render(<Avatar person={person} />)

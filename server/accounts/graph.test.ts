@@ -6,7 +6,7 @@ const respond = (status, body) => vi.fn(async () => ({ ok: status < 400, status,
 afterEach(() => vi.unstubAllGlobals())
 
 describe('sendMime', () => {
-  it('posts the message to Graph as base64 MIME with the token', async () => {
+  it('posts the message to Graph as base64 MIME', async () => {
     const fetch = respond(202, undefined)
     vi.stubGlobal('fetch', fetch)
     await sendMime('tok', Buffer.from('Subject: Hi\r\n\r\nHello'))
@@ -29,7 +29,7 @@ describe('sendMime', () => {
     await expect(sendMime('tok', Buffer.from('x'))).rejects.toThrow('Microsoft refused the message (413).')
   })
 
-  it('sends from a shared mailbox as that mailbox, and says in words when Exchange won’t let you', async () => {
+  it('sends from a shared mailbox as that mailbox', async () => {
     const fetch = respond(202, undefined)
     vi.stubGlobal('fetch', fetch)
     await sendMime('tok', Buffer.from('x'), 'info@company.com')

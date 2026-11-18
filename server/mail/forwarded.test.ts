@@ -12,7 +12,7 @@ describe('personIn', () => {
 })
 
 describe('headerIn', () => {
-  it('reads Gmail’s, Outlook’s and Apple Mail’s fields, in any order and language', () => {
+  it('reads Gmail’s, Outlook’s and Apple Mail’s fields', () => {
     expect(headerIn(['---------- Forwarded message ---------', 'From: Anna <anna@example.org>', 'Date: Tue, 28 Oct 2026 at 09:14', 'Subject: Rooms', 'To: Lea <lea@example.org>, "Kim, Ben" <ben@example.org>', 'Cc: Eva Roth <eva@example.org>', '', 'Hi'])).toEqual({
       from: { name: 'Anna', address: 'anna@example.org' },
       date: 'Tue, 28 Oct 2026 at 09:14',
@@ -52,17 +52,17 @@ describe('forwardInText', () => {
     expect(forwardInText(outlook, 'Rooms')).toBeNull()
   })
 
-  it('leaves Outlook’s summary of a meeting it forwards as a link, which says when it meets but not when it was sent', () => {
+  it('leaves Outlook’s summary of a forwarded meeting as a link', () => {
     const text = 'Microsoft Outlook Web Access: https://outlook.office365.com/owa/example.org/?path=/calendar/item\n\nVon: Dorian Weißmann\nBetreff: Team Weekly\nWann: Donnerstag 11:00-12:00'
     expect(forwardInText(text, 'WG: Team Weekly')).toBeNull()
   })
 
-  it('reads the whole header under a German "Originalnachricht" rule', () => {
+  it('reads the header under a German "Originalnachricht" rule', () => {
     const text = '-------- Originalnachricht --------\nBetreff: Re: Zimmer\nDatum: 2026-06-16 10:03\nVon: anna@example.org\nAn: lea@example.org\n\nGuten Morgen'
     expect(forwardInText(text, 'Fwd: Re: Zimmer')).toMatchObject({ note: '', header: { subject: 'Re: Zimmer', date: '2026-06-16 10:03' }, text: 'Guten Morgen' })
   })
 
-  it('reads Outlook’s header under a bare rule, with its date wrapped onto the next line', () => {
+  it('reads Outlook’s header under a bare rule', () => {
     const text = 'Best,\nJan\n\n----------------------------------------\n\nVon: Jan <jan@example.org>\nGesendet: Dienstag, 30. September 2025 13:27:33 (UTC+01:00) Amsterdam, Berlin,\nBern, Rome, Stockholm, Vienna\nAn: Lea <lea@example.org>\nBetreff: Talent Forge\n\nHi everyone'
     expect(forwardInText(text, 'WG: Talent Forge')).toMatchObject({
       note: 'Best,\nJan',
@@ -80,7 +80,7 @@ describe('forwardInText', () => {
 describe('shownFirst and originOf', () => {
   const header = (from) => `---------- Forwarded message ---------\nFrom: ${from}\nDate: Tue, 28 Oct 2026\nTo: Lea <lea@example.org>\n\n`
 
-  it('show what the forwarder wrote, else the mail passed on, and whom it is from', () => {
+  it('show what the forwarder wrote, else the mail passed on', () => {
     expect(shownFirst(`FYI\n\n${header('Anna <anna@example.org>')}Hi Lea`)).toBe('FYI')
     expect(shownFirst(`${header('Greta <greta@example.org>')}${header('Billing <billing@example.com>')}Invoice attached.`)).toBe('Invoice attached.')
     expect(originOf(`FYI\n\n${header('Anna <anna@example.org>')}Hi Lea`)).toEqual({ name: 'Anna', address: 'anna@example.org' })

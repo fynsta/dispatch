@@ -81,7 +81,7 @@ describe('moves, which change its labels', () => {
     expect(where()).toEqual(['Work', '[Gmail]/All Mail{Work}'])
   })
 
-  it('deletes it from the inbox: in Trash alone, with its labels', async () => {
+  it('deletes it from the inbox into Trash alone', async () => {
     labelled()
     await outbox.move(gmail, 'INBOX', item('INBOX'), { role: 'trash' })
     expect(where()).toEqual(['[Gmail]/Trash{Work}'])
@@ -93,7 +93,7 @@ describe('moves, which change its labels', () => {
     expect(where()).toEqual(['[Gmail]/Trash{Work}'])
   })
 
-  it('deletes it from a label, which takes that label off', async () => {
+  it('deletes it from a label', async () => {
     labelled()
     await outbox.move(gmail, 'Work', item('Work'), { role: 'trash' })
     expect(where()).toEqual(['[Gmail]/Trash'])
@@ -117,13 +117,13 @@ describe('moves, which change its labels', () => {
     expect(where()).toEqual(['Personal', '[Gmail]/All Mail{Personal}'])
   })
 
-  it('brings it back to the inbox from All Mail, where it stays', async () => {
+  it('brings it back to the inbox from All Mail', async () => {
     has(copy(ALL, 101, { labels: ['Work'] }), copy('Work', 201, { labels: ['Work'] }))
     await outbox.move(gmail, ALL, item(ALL), { role: 'inbox' })
     expect(where()).toEqual(['INBOX{Work}', 'Work', '[Gmail]/All Mail{Work}'])
   })
 
-  it('brings it back to the inbox from Trash, with its labels and its star', async () => {
+  it('brings it back to the inbox from Trash', async () => {
     has(copy(TRASH, 301, { labels: ['Work'], starred: true }))
     await outbox.move(gmail, TRASH, item(TRASH), { role: 'inbox' })
     expect(where()).toEqual(['INBOX★{Work}', 'Work★', '[Gmail]/All Mail★{Work}'])
@@ -141,7 +141,7 @@ describe('moves, which change its labels', () => {
     expect(where()).toEqual([])
   })
 
-  it('undoes a delete that waits: every copy back as it was, under its own UID', async () => {
+  it('undoes a delete that waits', async () => {
     labelled()
     const undo = await outbox.move(gmail, 'INBOX', item('INBOX'), { role: 'trash' })
     await outbox.restore(gmail, undo)

@@ -12,7 +12,7 @@ afterEach(() => {
 })
 
 describe('search and the palette', () => {
-  it('closes the search field left empty with Esc once it has lost the focus, and leaves it behind going to another section', async () => {
+  it('closes the search field left empty with Esc, and does not carry it to another section', async () => {
     await start()
     press('/')
     searchField()!.blur()
@@ -30,7 +30,7 @@ describe('search and the palette', () => {
     expect(searchField()).toBeNull()
   })
 
-  it('finds tasks and people by the search’s words too, over the mail, each opening where it is', async () => {
+  it('finds tasks and people by the search’s words too', async () => {
     const server = inbox()
     server.taskLists = [{ id: 'local', source: 'local', kind: 'local', name: 'On this Mac', color: null, writable: true, hidden: false, keeps: { time: true, important: true, steps: true, reminder: true, repeat: true, files: true }, error: null }]
     server.tasks = [{ id: 't1', list: 'local', title: 'Book lunch with Anna', notes: '', due: null, remind: null, repeat: null, important: false, done: null, parent: null, created: '2026-10-01T09:00:00.000Z', attachments: [], mail: null }]
@@ -47,7 +47,7 @@ describe('search and the palette', () => {
     expect(screen.getByRole('textbox', { name: 'Search people' })).toHaveValue('anna@lunch.example')
   })
 
-  it('gives the calendar a search field of its own, whose search shows in Mail with its words', async () => {
+  it('gives the calendar a search field of its own', async () => {
     await start()
     press('/')
     await userEvent.type(searchField()!, 'lunch{Enter}')
@@ -72,7 +72,7 @@ describe('search and the palette', () => {
     await waitFor(() => expect(title()).toBe('Inbox'))
   })
 
-  it('keeps the order the rail’s sections are dragged into, which ⌘1 and on follow', async () => {
+  it('keeps the order the rail’s sections are dragged into', async () => {
     const server = await start()
     const dataTransfer = { types: ['text/plain'], setData: () => {}, effectAllowed: '', dropEffect: '' }
     const names = () => [...document.querySelectorAll('.section-rail-label')].map((n) => n.textContent)
@@ -87,7 +87,7 @@ describe('search and the palette', () => {
     await waitFor(() => expect(firstShown('.tasks-view')).toBeTruthy())
   })
 
-  it('comes back to the conversation left open in Mail, which nothing reaches while the calendar shows', async () => {
+  it('comes back to the conversation left open in Mail', async () => {
     await start()
     press('o')
     await waitFor(() => expect(screen.getByRole('heading', { name: 'Quarterly numbers' })).toBeInTheDocument())
@@ -129,7 +129,7 @@ describe('search and the palette', () => {
     await waitFor(() => expect(subjects()).toHaveLength(3))
   })
 
-  it('keeps a conversation found open as × closes the search, which ends as it is left', async () => {
+  it('keeps a conversation found open as × closes the search', async () => {
     await start()
     press('/')
     await userEvent.type(searchField()!, 'numbers{Enter}')
@@ -145,7 +145,7 @@ describe('search and the palette', () => {
     expect(title()).toBe('Inbox')
   })
 
-  it('keeps it open beside the list too, where the list it goes back to has it', async () => {
+  it('keeps it open beside the list too', async () => {
     const server = inbox()
     server.settings = { appearance: { readingPane: 'right' } }
     await start(server)
@@ -160,7 +160,7 @@ describe('search and the palette', () => {
     expect(selected()).toBe('Quarterly numbers')
   })
 
-  it('adds what the servers find in older mail to what the copy on this Mac found', async () => {
+  it('adds what the servers find in older mail to the local results', async () => {
     const server = await start()
     const old = mail({ subject: 'Lunch in 2024', date: '2024-05-01T09:00:00.000Z' })
     server.on('GET messages', ({ params }) => {
@@ -191,7 +191,7 @@ describe('search and the palette', () => {
     expect(JSON.parse(server.requests('GET messages').at(-1)!.params.get('cursor')!)).toEqual({ [older.accountId]: 'imap:{"INBOX":2}' })
   })
 
-  it('shows a message once that the servers find in two folders on different pages', async () => {
+  it('shows a message once that the servers find in two folders', async () => {
     const server = await start()
     // Sent to oneself: the copy in Sent is on a later page than the one in the inbox, as each folder pages by itself.
     const note = mail({ subject: 'Note to self', messageId: '<note@test>', date: '2026-10-02T09:00:00.000Z' })
@@ -266,7 +266,7 @@ describe('search and the palette', () => {
     expect(server.requests('GET messages').at(-1)!.params.get('folder')).toBe('Projects')
   })
 
-  it('takes a scheduled message back to the composer from the palette', async () => {
+  it('takes a scheduled message back to the composer', async () => {
     const server = inbox()
     server.scheduled.sends = [{ id: 's1', at: day(30), accountId: 'a1', to: 'ben@example.com, ', subject: 'Plans', error: null }]
     server.scheduledDrafts.set('s1', { accountId: 'a1', to: 'ben@example.com, ', cc: '', bcc: '', subject: 'Plans', text: 'See you', attachments: [] })
@@ -305,7 +305,7 @@ describe('search and the palette', () => {
 describe('saved searches', () => {
   const suggestions = () => [...document.querySelectorAll('.search-saved [role=option] .name')].map((o) => o.textContent)
 
-  it('saves a search by a name with ⌘S, kept with the list it searched', async () => {
+  it('saves a search by a name with ⌘S', async () => {
     const server = await start(twoAccounts())
     fireEvent.click(folderItems('me@work.org')[0])
     await waitFor(() => expect(subjects()).toEqual(['Work news']))
@@ -323,7 +323,7 @@ describe('saved searches', () => {
     expect(within(sidebar()!).queryByText('Work news')).toBeNull()
   })
 
-  it('suggests saved searches below the field as it is typed in, and opens one in the list it was saved in', async () => {
+  it('suggests saved searches below the field', async () => {
     const server = twoAccounts()
     server.settings.searches = [
       { id: 's1', name: 'Home', query: 'home', account: 'a1' },
@@ -347,7 +347,7 @@ describe('saved searches', () => {
     expect(suggestions()).toEqual([])
   })
 
-  it('searches for what is typed with ↵ when no saved search is picked', async () => {
+  it('searches for what is typed with ↵, not a saved search', async () => {
     const server = inbox()
     server.settings.searches = [{ id: 's1', name: 'Lunch', query: 'lunch' }]
     await start(server)
@@ -365,7 +365,7 @@ describe('saved searches', () => {
     expect(searchField()).toHaveValue('lunch')
   })
 
-  it('changes, renames and removes saved searches in Settings → Searches', async () => {
+  it('changes, renames and removes saved searches', async () => {
     const server = inbox()
     server.settings.searches = [
       { id: 's1', name: 'Lunch', query: 'lunch' },
@@ -390,7 +390,7 @@ describe('saved searches', () => {
     )
   })
 
-  it('makes a filter from the search shown, saying what of it a filter can’t be for', async () => {
+  it('makes a filter from the search shown', async () => {
     const server = await start()
     press('/')
     await userEvent.type(searchField()!, 'from:shop.example has:attachment sale is:unread{Enter}')
@@ -431,7 +431,7 @@ describe('a split inbox', () => {
     return server
   }
 
-  it('shows the splits as tabs over the inbox, which keeps what none of them finds', async () => {
+  it('shows the splits as tabs over the inbox', async () => {
     const server = await start(splitInbox())
     await waitFor(() => expect(tabs()).toEqual(['Inbox1', 'Ben1', 'Shopping']))
     expect(subjects()).toEqual(['Lunch on Friday?'])
@@ -446,7 +446,7 @@ describe('a split inbox', () => {
     expect(sidebarRow(/^Inbox/)).toHaveTextContent('Inbox1')
   })
 
-  it('orders the splits by dragging their tabs, left or right of another, and so in the sidebar', async () => {
+  it('orders the splits by dragging their tabs', async () => {
     const server = await start(splitInbox())
     await waitFor(() => expect(tabs()).toEqual(['Inbox1', 'Ben1', 'Shopping']))
     const across = (type: 'dragover' | 'drop', target: HTMLElement, clientX: number) => fireEvent(target, new MouseEvent(type, { bubbles: true, cancelable: true, clientX }))
@@ -469,7 +469,7 @@ describe('a split inbox', () => {
     expect(server.requests('POST settings').at(-1)!.body.searches.map((s: { id: string }) => s.id)).toEqual(['s1', 's2', 's3'])
   })
 
-  it('goes between them with ⇧⌘1, ⇧⌘2 and on, as each section goes through its views', async () => {
+  it('goes between splits with ⇧⌘1, ⇧⌘2 and on', async () => {
     await start(splitInbox())
     await waitFor(() => expect(subjects()).toEqual(['Lunch on Friday?']))
     // A real keyboard sends the key's code, Digit2 for ⇧⌘2 where the key is @; fireEvent sends what it is given.
@@ -482,7 +482,7 @@ describe('a split inbox', () => {
     expect(title()).toBe('Inbox')
   })
 
-  it('marks all of a split done from its banner, which Z takes back', async () => {
+  it('marks all of a split done from its banner', async () => {
     const server = await start(splitInbox())
     fireEvent.click(await waitFor(() => tab(/^Shopping/)))
     await waitFor(() => expect(subjects()).toEqual(['Autumn sale']))
@@ -493,7 +493,7 @@ describe('a split inbox', () => {
     await waitFor(() => expect(server.in('INBOX').map((m) => m.subject)).toContain('Autumn sale'))
   })
 
-  it('splits off a search from the search field, showing first what it would take', async () => {
+  it('splits off a search from the search field', async () => {
     const server = await start()
     press('/')
     await userEvent.type(searchField()!, 'lunch{Enter}')
@@ -518,7 +518,7 @@ describe('a split inbox', () => {
     expect(searchField()).toBeNull()
   })
 
-  it('shows them under Inbox in the sidebar instead, as Settings → Searches says', async () => {
+  it('shows splits under Inbox in the sidebar instead', async () => {
     const server = await start(splitInbox())
     runCommand('Saved searches')
     fireEvent.click(await screen.findByRole('radio', { name: 'In the sidebar' }))
@@ -531,7 +531,7 @@ describe('a split inbox', () => {
     expect(sidebarRow(/^Inbox/)).not.toHaveAttribute('aria-current')
   })
 
-  it('turns a saved search into a split, and orders and quiets the splits, in Settings → Searches', async () => {
+  it('turns a saved search into a split', async () => {
     const server = await start(splitInbox())
     runCommand('Saved searches')
     const lunch = await screen.findByDisplayValue('Lunch')
@@ -570,7 +570,7 @@ describe('completing a search', () => {
     await waitFor(() => expect(server.requests('GET messages').at(-1)!.params.get('q')).toBe('lunch has:attachment -is:unread'))
   })
 
-  it('completes a person after from:, to:, cc: and with:, by their address', async () => {
+  it('completes a person after from:, to:, cc: and with:', async () => {
     const server = inbox()
     server.contacts = [
       { name: 'Anna Schmidt', address: 'anna@example.com', weight: 5 },
@@ -589,7 +589,7 @@ describe('completing a search', () => {
     expect(options()).toEqual(['with:ben@example.comBen Okafor'])
   })
 
-  it('keeps the searches typed, newest first, shows them below the saved ones, and clears them', async () => {
+  it('keeps the searches typed, newest first', async () => {
     const server = inbox()
     server.settings.searches = [{ id: 's1', name: 'Lunch', query: 'lunch' }]
     await start(server)

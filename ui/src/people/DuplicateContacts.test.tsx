@@ -34,7 +34,7 @@ const kept = () => document.querySelector('.contact-merge-kept strong')?.textCon
 afterEach(() => vi.restoreAllMocks())
 
 describe('merging duplicate contacts', () => {
-  it('keeps the first, picked with ↑ and ↓, leaves one out with Space, and merges the rest with ↵', async () => {
+  it('merges the copies kept with ↵', async () => {
     const { server, onMerged } = setup([anna, ben])
     await screen.findByText('2 people saved more than once')
     expect(kept()).toBe('Anna Weber')
@@ -52,7 +52,7 @@ describe('merging duplicate contacts', () => {
     await waitFor(() => expect(onMerged).toHaveBeenCalledWith('Anna Weber', 'merge-1'))
   })
 
-  it('keeps copies in other accounts in sync rather than deleting them', async () => {
+  it('keeps copies in other accounts in sync', async () => {
     const elsewhere: DuplicateGroup = { id: 'jonas', records: [contact('j1', { name: 'Jonas Weber', addresses: ['jonas@test.local'] }), contact('j2', { name: 'Jonas', addresses: ['jonas@test.local'], place: { account: 'a2', contact: 'j2' }, where: 'me@outlook.com' })] }
     setup([elsewhere])
     await screen.findByText('1 person saved more than once')
@@ -61,7 +61,7 @@ describe('merging duplicate contacts', () => {
     expect(screen.getByRole('button', { name: 'Sync ↵' })).toBeTruthy()
   })
 
-  it('remembers with D that they are different people, and → goes on to the next', async () => {
+  it('remembers with D that they are different people', async () => {
     const { server } = setup([anna, ben])
     await screen.findByText('2 people saved more than once')
     key('d')
@@ -73,7 +73,7 @@ describe('merging duplicate contacts', () => {
     expect(screen.getByText('That was every possible duplicate.')).toBeTruthy()
   })
 
-  it('asks the account that hasn’t allowed changing its contacts to sign in again', async () => {
+  it('asks to sign in again where changing contacts is not allowed', async () => {
     const { server } = setup([anna])
     server.on('POST contacts/merge', () => {
       throw Object.assign(new Refusal('Google hasn’t allowed Dispatch to add to this account’s contacts.', 403), { access: 'google', permission: 'save-contacts', accountId: 'a1' })

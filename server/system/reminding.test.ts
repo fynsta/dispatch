@@ -35,7 +35,7 @@ function remind(settings) {
 }
 
 describe('reminders', () => {
-  it('reminds of events and tasks as they come due, in their calendar’s and list’s colors', () => {
+  it('reminds of events and tasks as they come due', () => {
     const { onReminder, onTaskReminder } = remind({})
     expect(onReminder).toHaveBeenCalledWith({ id: 'e1', calendar: 'c1', summary: 'Standup', color: 'hsl(145 65% 50%)' }, { sound: true })
     expect(onTaskReminder).toHaveBeenCalledWith({ id: 't1', list: 'l1', title: 'Call the bank', color: '#e03a22' }, { sound: true })
@@ -46,12 +46,12 @@ describe('reminders', () => {
     expect(onReminder).toHaveBeenCalledWith(expect.anything(), { sound: true, tone: 'dispatch-rise.wav' })
   })
 
-  it('reminds whatever mail’s notifications do, with a sound of its own', () => {
+  it('reminds whatever mail’s notifications do', () => {
     expect(remind({ notifications: { on: false, sound: false } }).onReminder).toHaveBeenCalledWith(expect.anything(), { sound: true })
     expect(remind({ notifications: { reminderSound: false } }).onReminder).toHaveBeenCalledWith(expect.anything(), { sound: false })
   })
 
-  it('leaves events out once Settings → Notifications turns their reminders off, and tasks still remind', () => {
+  it('still reminds of tasks once event reminders are turned off', () => {
     const { onReminder, onTaskReminder } = remind({ notifications: { events: false } })
     expect(onReminder).not.toHaveBeenCalled()
     expect(onTaskReminder).toHaveBeenCalled()

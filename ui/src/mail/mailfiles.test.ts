@@ -11,7 +11,7 @@ const drop = (...entries: object[]) => ({ items: entries.map((e) => ({ webkitGet
 const names = async (data: DataTransfer) => (await droppedMail(data))?.map((f) => f.name) ?? null
 
 describe('mail dropped', () => {
-  it('finds the mail in folders, as Apple Mail exports a mailbox, under the folder’s name', async () => {
+  it('finds the mail in folders', async () => {
     const appleMail = folder('Inbox.mbox', [file('Info.plist'), file('mbox'), file('table_of_contents'), folder('Receipts.mbox', [file('mbox')])])
     expect(await names(drop(appleMail, file('Hello.eml')))).toEqual(['Inbox.mbox', 'Receipts.mbox', 'Hello.eml'])
     expect(await names(drop(folder('Saved', [file('a.emlx'), file('notes.txt')])))).toEqual(['a.emlx'])
@@ -22,7 +22,7 @@ describe('mail dropped', () => {
     expect(await names(drop(folder('Photos', [file('a.jpg')])))).toBeNull()
   })
 
-  it('tells mail being dragged by its kind, folders having none', () => {
+  it('tells mail being dragged by its kind', () => {
     const dragging = (...types: string[]) => draggingMail({ items: types.map((type) => ({ kind: 'file', type })) } as unknown as DataTransfer)
     expect(dragging('message/rfc822', '')).toBe(true)
     expect(dragging('message/rfc822', 'application/pdf')).toBe(false)

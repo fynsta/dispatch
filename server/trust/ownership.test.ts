@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { compileOwnership } from '../../scripts/import-ownership.mjs'
 import { readOwnership } from './ownership.ts'
 
-it('requires explicit rights and a reviewed entity mapping, without adopting platforms', () => {
+it('requires explicit rights and a reviewed entity mapping', () => {
   const raw = JSON.stringify({ 'Example Inc.': { properties: ['example.com', 'example.de', 'github.io', 'co.uk'] } })
   expect(() => compileOwnership(raw, { Q1: 'Example Inc.' }, {})).toThrow(/rights/)
   const data = compileOwnership(raw, { Q1: 'Example Inc.' }, { permission: 'licensed', revision: 'a'.repeat(40), observed: '2026-10-25' })

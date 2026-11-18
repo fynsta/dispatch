@@ -20,7 +20,7 @@ afterAll(async () => {
 const put = (subject, fields = {}) => client.append('INBOX', raw({ to: account.email, subject, ...fields }), ['\\Seen'])
 
 describe('bulk mail against Dovecot', () => {
-  it('marks mail from lists and machines as bulk, and mail from people and from you as not', async () => {
+  it('marks only mail from lists and machines as bulk', async () => {
     await put('From Anna')
     await put('Newsletter', { from: 'Weekly <news@example.com>', headers: ['List-Id: Weekly <weekly.example.com>', 'List-Unsubscribe: <https://example.com/u>'] })
     await put('Bulk', { from: 'Shop <shop@example.com>', headers: ['Precedence: bulk'] })

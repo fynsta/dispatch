@@ -8,7 +8,7 @@ afterEach(() => {
   cleanup()
 })
 
-it('leaves the keys of an input method’s composition to it, as ↵ taking a candidate', async () => {
+it('leaves the keys of an input method’s composition to it', async () => {
   const server = new FakeServer({ accounts: [account('a1', 'me@example.com', 'Me')] }).install()
   server.on('POST ai/summary', () => new Response(`${JSON.stringify({ text: 'Lunch on Friday.' })}\n`))
   const onClose = vi.fn()

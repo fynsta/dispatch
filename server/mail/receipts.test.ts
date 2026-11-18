@@ -30,7 +30,7 @@ describe('receiptAsked', () => {
     expect(receiptAsked(await asking(), { own: OWN })).toEqual({ address: 'anna@example.org', name: 'Anna', auto: false })
   })
 
-  it('offers none where the mail doesn’t ask, it is the user’s own, or one was sent or refused, here or elsewhere', async () => {
+  it('offers none where it is not wanted', async () => {
     expect(receiptAsked(await asking({ asks: '' }), { own: OWN })).toBeNull()
     expect(receiptAsked(await asking({ from: 'me@example.com' }), { own: OWN })).toBeNull()
     expect(receiptAsked(await asking(), { own: OWN, flags: new Set(['\\Seen', '$MDNSent']) })).toBeNull()
@@ -43,7 +43,7 @@ describe('receiptAsked', () => {
     expect(receiptAsked(await asking(), { own: OWN })).toBeNull()
   })
 
-  it('sends one by itself, set to always, only back to where the mail came from, written to the user, and nothing to be careful of', async () => {
+  it('sends one by itself only back to where the mail came from, and asks otherwise', async () => {
     updateSettings({ receipts: 'always' })
     expect(receiptAsked(await asking(), { own: OWN }).auto).toBe(true)
     // Elsewhere than it came from (RFC 8098 2.1), to the user in Bcc or through a list, or with reasons to distrust it, it asks.
@@ -54,7 +54,7 @@ describe('receiptAsked', () => {
 })
 
 describe('receiptFor', () => {
-  it('says to where it asks that the message was displayed, which Dispatch reads back as a receipt', async () => {
+  it('says to where it asks that the message was displayed', async () => {
     const raw = await receiptFor(await asking(), { name: 'Me', address: 'me@example.com' })
     const sent = await parse(raw.toString())
     expect(sent.headers.get('content-type').value).toBe('multipart/report')

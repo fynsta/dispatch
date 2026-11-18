@@ -112,7 +112,7 @@ afterEach(async () => {
 })
 
 describe('a change to an event', () => {
-  it('is in the copy at once and told of, while its server still has it to do, and mails the guests once it has', async () => {
+  it('is in the copy at once, and mails the guests once its server has it', async () => {
     const [shown] = calendars.between(soon - HOUR, soon + 2 * HOUR)
     await writing.change(shown.id, { summary: 'Brunch' })
     expect(summaries()).toEqual(['Brunch'])
@@ -130,7 +130,7 @@ describe('a change to an event', () => {
     expect(notices).toEqual([])
   })
 
-  it('shows a new event at once by a stand-in, which becomes the event its server made', async () => {
+  it('shows a new event at once by a stand-in', async () => {
     const [home] = writing.writable()
     const { id, done } = await writing.create(home.id, { summary: 'Dentist', start: new Date(soon + 3 * HOUR).toISOString(), end: new Date(soon + 4 * HOUR).toISOString(), guests: [{ name: '', address: 'bo@example.com' }] })
     expect(summaries()).toEqual(['Lunch', 'Dentist'])
@@ -153,7 +153,7 @@ describe('a change to an event', () => {
     expect(asked.at(-1)).toEqual(['update', `/cal/home/${uid}.ics`, expect.anything(), 'Dentist, at last'])
   })
 
-  it('stays made, as its server answered, when the fetch after it doesn’t list it yet', async () => {
+  it('stays made when the fetch after it doesn’t list it yet', async () => {
     cursored = true
     await calendars.refreshNow()
     const [home] = writing.writable()
@@ -164,7 +164,7 @@ describe('a change to an event', () => {
     expect(calendars.between(soon - HOUR, soon + 24 * HOUR).map((o) => [o.summary, o.uid])).toEqual([['Lunch', 'lunch'], ['Dentist', uid]])
   })
 
-  it('is kept, and so is a new event’s stand-in, when a fetch begun before them answers with what the server had', async () => {
+  it('is kept when a fetch begun before it answers without it', async () => {
     const [home] = writing.writable()
     let begun
     let open
@@ -185,7 +185,7 @@ describe('a change to an event', () => {
     expect(summaries()).toEqual(['Brunch', 'Dentist'])
   })
 
-  it('is put to its server with the ETag the change before it left, rather than the one it was read with', async () => {
+  it('is put to its server with the ETag the change before it left', async () => {
     const [shown] = calendars.between(soon - HOUR, soon + 2 * HOUR)
     await writing.change(shown.id, { summary: 'Brunch' })
     await writing.change(calendars.between(soon - HOUR, soon + 2 * HOUR)[0].id, { summary: 'Dinner' })
@@ -222,20 +222,20 @@ describe('a change to an event', () => {
       expect(summaries()).toEqual(['Lunch'])
     })
 
-    it.each(['all', 'following'])('is made to repeat differently, for %s, without the occurrence repeating on its own', async (which) => {
+    it.each(['all', 'following'])('is made to repeat differently, for %s', async (which) => {
       await seed()
       await writing.change(standups()[1].id, { repeat: 'FREQ=DAILY;COUNT=5' }, { which })
       expect(standups()).toHaveLength(3)
     })
 
-    it('moves its other occurrences when it changes from timed to all-day', async () => {
+    it('moves its other occurrences when it becomes all-day', async () => {
       await seed()
       const day = new Date(standups()[1].start).toISOString().slice(0, 10)
       await writing.change(standups()[1].id, { allDay: true, start: day, end: new Date(Date.parse(day) + 24 * HOUR).toISOString().slice(0, 10) }, { which: 'all' })
       expect(standups().map((o) => o.allDay)).toEqual([true, true, true])
     })
 
-    it('is told apart in the copy once one occurrence changed alone, so answering all answers that one by itself', async () => {
+    it('is told apart in the copy once one occurrence changed alone', async () => {
       await seed()
       await writing.change(standups()[1].id, { summary: 'Standup, later' }, { which: 'one' })
       await writing.respond(standups()[0].id, 'accepted', { which: 'all' })
@@ -254,7 +254,7 @@ describe('moving an event to another calendar', () => {
   }
   const shownIn = () => calendars.between(soon - HOUR, soon + 24 * HOUR).map((o) => [o.summary, o.calendar])
 
-  it('moves it whole where its server moves events, guests untold, and shows it there at once', async () => {
+  it('moves it whole where its server moves events', async () => {
     sources.sourceOf('queued').move = async (owner, calendar, resource, to) => {
       await answer(['move', resource.href, to.remote])
       stored[resource.href.replace(calendar.remote, to.remote)] = stored[resource.href]
@@ -275,7 +275,7 @@ describe('moving an event to another calendar', () => {
     expect(mailed).toEqual([])
   })
 
-  it('makes it in the other calendar, linked to the mail that booked it, then deletes it from its own once made, where its server moves none', async () => {
+  it('makes it in the other calendar, then deletes it from its own', async () => {
     stored = { '/cal/home/gym.ics': ics(['UID:gym', `DTSTART:${stamp(soon)}`, `DTEND:${stamp(soon + HOUR)}`, 'SUMMARY:Gym', 'URL:mid:gym-booking@test']) }
     const workId = await into()
     const queued = sources.sourceOf('queued')
@@ -297,7 +297,7 @@ describe('moving an event to another calendar', () => {
     expect(shownIn()).toEqual([['Gym', workId]])
   })
 
-  it('comes back in its own calendar, kept at its server, when the other calendar won’t make it', async () => {
+  it('comes back in its own calendar when the other won’t make it', async () => {
     stored = { '/cal/home/gym.ics': ics(['UID:gym', `DTSTART:${stamp(soon)}`, `DTEND:${stamp(soon + HOUR)}`, 'SUMMARY:Gym']) }
     const workId = await into()
     const [gym] = calendars.between(soon - HOUR, soon + 2 * HOUR)
@@ -310,7 +310,7 @@ describe('moving an event to another calendar', () => {
     expect(shownIn()).toEqual([['Gym', gym.calendar]])
   })
 
-  it('refuses one with guests where its server moves none, as they would be invited again', async () => {
+  it('refuses one with guests where its server moves none', async () => {
     const workId = await into()
     const [lunch] = calendars.between(soon - HOUR, soon + 2 * HOUR)
     await expect(writing.move(lunch.id, workId)).rejects.toThrow('An event with guests or repeats moves only between calendars of one Google account.')
@@ -320,7 +320,7 @@ describe('moving an event to another calendar', () => {
 })
 
 describe('an answer to an invitation', () => {
-  it('is given once its server took it, fails as the server refuses it, and waits while the server is away', async () => {
+  it('is given once its server took it, and waits while it is away', async () => {
     stored = { '/cal/home/offsite.ics': ics(['UID:offsite', `DTSTART:${stamp(soon)}`, `DTEND:${stamp(soon + HOUR)}`, 'SUMMARY:Offsite', 'ORGANIZER:mailto:anna@example.com', 'ATTENDEE;PARTSTAT=NEEDS-ACTION:mailto:me@example.com']) }
     await calendars.refreshNow()
     const [shown] = calendars.between(soon - HOUR, soon + 2 * HOUR)
@@ -340,7 +340,7 @@ describe('an answer to an invitation', () => {
 })
 
 describe('a change its server refuses', () => {
-  it('comes back as the server has it, with one notice that says what was not done', async () => {
+  it('comes back as the server has it, with one notice', async () => {
     refuse = 'Gone at the server'
     const [shown] = calendars.between(soon - HOUR, soon + 2 * HOUR)
     const { done } = await writing.remove(shown.id)
@@ -353,7 +353,7 @@ describe('a change its server refuses', () => {
     expect(mailed).toEqual([])
   })
 
-  it('comes back by a later fetch when the one after the refusal fails, from a server that gives only what changed', async () => {
+  it('comes back by a later fetch when the one after the refusal fails', async () => {
     cursored = true
     await calendars.refreshNow()
     refuse = 'Gone at the server'
@@ -384,7 +384,7 @@ describe('a change its server refuses', () => {
 })
 
 describe('a change its server can’t be reached for', () => {
-  it('waits, says so once, is kept when Dispatch quits, and is done once its server answers', async () => {
+  it('waits while its server is away and is done once it answers', async () => {
     away = true
     gate.open()
     const [shown] = calendars.between(soon - HOUR, soon + 2 * HOUR)

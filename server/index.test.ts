@@ -47,7 +47,7 @@ describe('Shortcuts', () => {
     ...fields,
   })
 
-  it('reads with its own key, under /api/shortcuts/ alone, and never changes anything', async () => {
+  it('reads with its own key and never changes anything', async () => {
     account('me@example.com')
     expect((await ask('accounts', 'wrong')).status).toBe(401)
     expect((await ask('accounts')).body).toEqual({ accounts: [{ id: 'me@example.com', name: 'me@example.com' }] })
@@ -56,7 +56,7 @@ describe('Shortcuts', () => {
     expect((await ask('find?q=hi', shortcutsKey, 'POST')).status).toBe(401)
   })
 
-  it('counts what is unread, in all accounts or one named by its address or name', async () => {
+  it('counts what is unread', async () => {
     account('me@example.com')
     account('work@example.com', { name: 'Work' })
     mail.unread.mockImplementation(async (a) => (a.email === 'me@example.com' ? 3 : 4))
@@ -65,7 +65,7 @@ describe('Shortcuts', () => {
     expect((await ask('unread?account=nobody@example.com')).body.error).toBe('Dispatch has no account named nobody@example.com.')
   })
 
-  it('finds the newest messages a search finds, each with the link that opens it', async () => {
+  it('finds the newest messages a search finds', async () => {
     account('me@example.com')
     mail.search.mockResolvedValue([found(1, '2026-10-20T10:00:00.000Z'), found(2, '2026-10-22T10:00:00.000Z', { seen: true }), found(3, '2026-10-21T10:00:00.000Z', { messageId: null })])
     const { body } = await ask('find?q=from%3Aanna&limit=5')
@@ -122,7 +122,7 @@ describe('who may ask', () => {
     expect((await fetch(`${base}/api/settings?token=${token}`)).status).toBe(401)
   })
 
-  it('lets what the page fetches by address go with the cookie it asked for with the token, which only reads', async () => {
+  it('lets what the page fetches by address go with the cookie, which only reads', async () => {
     expect((await fetch(`${base}/api/session`, { method: 'POST' })).headers.get('set-cookie')).toBe(null)
     const session = await fetch(`${base}/api/session`, { method: 'POST', headers: { 'x-dispatch-token': token } })
     const set = session.headers.get('set-cookie')
@@ -137,7 +137,7 @@ describe('who may ask', () => {
     expect((await fetch(`${base}/api/session`, { method: 'POST', headers: { cookie } })).status).toBe(401)
   })
 
-  it('takes a megabyte of JSON from most routes and a draft’s files’ worth from those that carry them', async () => {
+  it('takes a megabyte of JSON from most routes', async () => {
     const post = (path) =>
       fetch(`${base}/api/${path}`, { method: 'POST', headers: { 'x-dispatch-token': token, 'content-type': 'application/json' }, body: JSON.stringify({ text: 'x'.repeat(2_000_000) }) })
     expect((await post('folders')).status).toBe(413)
@@ -145,12 +145,12 @@ describe('who may ask', () => {
     expect((await post('tasks/any/files')).status).not.toBe(413)
   })
 
-  it('does not start with an empty token, which a request with none would match', async () => {
+  it('does not start with an empty token', async () => {
     await expect(startServer({ port: 0, token: '' })).rejects.toThrow('token')
     await expect(startServer({ port: 0, token: '  ' })).rejects.toThrow('token')
   })
 
-  it('lets mail dragged out to the Finder be fetched once by the selection handed over, which reads only those messages as files', async () => {
+  it('lets mail dragged out to the Finder be fetched once', async () => {
     const { id } = account('files@example.com')
     mail.sources.mockImplementation(async function* () {
       yield { source: Buffer.from('Subject: Grüße\r\n\r\nHello\r\n'), internalDate: new Date('2026-01-05T09:04:03Z'), flags: new Set(['\\Seen']) }
@@ -180,7 +180,7 @@ describe('who may ask', () => {
     expect((await fetch(`${base}/api/eml?account=${id}&folder=INBOX&uid=7`)).status).toBe(401)
   })
 
-  it('saves a message as .eml as it came, named after its subject, and says why it can’t', async () => {
+  it('saves a message as .eml as it came', async () => {
     const { id } = account('offline@example.com')
     const original = Buffer.from('Subject: =?UTF-8?Q?[Buchungsbest=C3=A4tigung]_Harbour_Lane?=\r\nDKIM-Signature: v=1; d=trip.com\r\nContent-Type: multipart/mixed; boundary=b\r\n\r\n--b\r\n\r\nBooking 42\r\n--b--\r\n')
     mail.original.mockResolvedValueOnce(original)
@@ -193,7 +193,7 @@ describe('who may ask', () => {
     expect([gone.status, (await gone.json()).error]).toEqual([500, 'getaddrinfo ENOTFOUND imap.example.com'])
   })
 
-  it('saves as mbox more messages than an address can name, handed over first, with the token or without', async () => {
+  it('saves as mbox more messages than an address can name, with the token or without', async () => {
     const { id } = account('many@example.com')
     mail.sources.mockImplementation(async function* (_account, _folder, uids) {
       for (const uid of uids) yield { source: Buffer.from(`Subject: ${uid}\r\n\r\nHi\r\n`), internalDate: new Date('2026-01-05T09:04:03Z'), flags: new Set() }
@@ -232,7 +232,7 @@ describe('who may ask', () => {
     expect(body).toEqual({ error: 'Dispatch has no account named nobody.' })
   })
 
-  it('refuses a body of the wrong shape with a 400, not a TypeError’s 500', async () => {
+  it('refuses a body of the wrong shape with a 400', async () => {
     const wrong = [
       ['discover', {}],
       ['discover', { email: 5 }],
@@ -255,7 +255,7 @@ describe('who may ask', () => {
 })
 
 describe('sign-in', () => {
-  it('finishes a sign-in the browser comes back with, without the token', async () => {
+  it('finishes a sign-in the browser comes back with', async () => {
     const response = await fetch(`${base}/oauth/callback?state=s1&code=c1`)
     expect(response.status).toBe(200)
     const page = await response.text()
@@ -265,7 +265,7 @@ describe('sign-in', () => {
     expect(oauth.finishSignIn).toHaveBeenCalledWith({ state: 's1', code: 'c1' })
   })
 
-  it('looks up the pictures of an account that signs in again, which may allow its contacts now', async () => {
+  it('looks up the pictures of an account that signs in again', async () => {
     oauth.signInStatus.mockReturnValue({ status: 'done', accountId: 'a1' })
     expect((await fetch(`${base}/oauth/callback?state=s1&code=c1`)).status).toBe(200)
     expect(oauth.signInStatus).toHaveBeenCalledWith('s1')
@@ -280,7 +280,7 @@ describe('sign-in', () => {
     expect(pictures.forget).not.toHaveBeenCalled()
   })
 
-  it('says when the provider left something out, which the account’s settings ask for again', async () => {
+  it('says when the provider left something out', async () => {
     saveAccount({ id: 'a1', kind: 'microsoft', name: '', email: 'me@work.org', username: 'me@work.org', imap: {}, smtp: {} })
     oauth.signInStatus.mockReturnValue({ status: 'done', accountId: 'a1' })
     const page = async () => (await fetch(`${base}/oauth/callback?state=s1&code=c1`)).text()
@@ -388,14 +388,14 @@ describe('accounts', () => {
     expect(pictures.forget).toHaveBeenCalledWith(body.id)
   })
 
-  it('adds an account beside the others even when the request names another’s ID', async () => {
+  it('adds an account beside the others', async () => {
     const one = account('one@example.com', { name: 'One' })
     const { body } = await api('accounts', { id: one.id, email: 'two@example.com', password: 'pw', imap: { host: 'imap.example.com', port: 993 }, smtp: { host: 'smtp.example.com', port: 465 } })
     expect(body.id).not.toBe(one.id)
     expect(listAccounts().map((a) => a.email)).toEqual(['one@example.com', 'two@example.com'])
   })
 
-  it('adds nothing when the password is refused, and says so in words', async () => {
+  it('adds nothing when the password is refused', async () => {
     mail.verify.mockRejectedValue(Object.assign(new Error('Command failed'), { authenticationFailed: true }))
     const { status, body } = await api('accounts', { email: 'me@example.com', password: 'wrong', imap: { host: 'imap.example.com', port: 993 }, smtp: { host: 'smtp.example.com', port: 465 } })
     expect(status).toBe(400)
@@ -414,7 +414,7 @@ describe('accounts', () => {
     expect(body.error).toMatch(/^imap\.gmx\.net hat das Passwort für me@gmx\.de nicht angenommen\. GMX lässt Mail-Apps herein/)
   })
 
-  it('adds nothing when the SMTP server does not answer, and points at the server settings', async () => {
+  it('adds nothing when the SMTP server does not answer', async () => {
     smtp.verify.mockRejectedValue(Object.assign(new Error('Connection timeout'), { code: 'ETIMEDOUT' }))
     const { status, body } = await api('accounts', { email: 'me@example.com', password: 'pass', imap: { host: 'imap.example.com', port: 993 }, smtp: { host: 'smtp.example.com', port: 465 } })
     expect(status).toBe(400)
@@ -422,7 +422,7 @@ describe('accounts', () => {
     expect(listAccounts()).toEqual([])
   })
 
-  it('changes what is set for an account in Dispatch, and nothing else', async () => {
+  it('changes what is set for an account in Dispatch', async () => {
     const one = account('one@example.com', { name: 'One' })
     const { status, body } = await api(`accounts/${one.id}`, { label: 'Work', color: 35, name: 'One Person', email: 'evil@example.com' }, 'PATCH')
     expect(status).toBe(200)
@@ -447,7 +447,7 @@ describe('accounts', () => {
     expect(() => getSecret(one.id)).toThrow()
   })
 
-  it('removes an account at once, and its mail from this Mac once its connections have closed', async () => {
+  it('removes an account at once, and its mail once connections close', async () => {
     const one = account('one@example.com')
     cache.put(one.id, 'INBOX', [{ uid: 1, messageId: '<1@x>', parents: [], threadId: null, from: { name: '', address: 'a@x.de' }, to: [], cc: [], bcc: [], subject: 'Hi', date: '2026-10-25T10:00:00.000Z', seen: true, starred: false, draft: false, bulk: false, attachment: false, snippet: 'Hi' }])
     let closed
@@ -477,7 +477,7 @@ describe('identities', () => {
 })
 
 describe('folders and messages', () => {
-  it('lists each account’s folders, and the error of one that fails beside the others', async () => {
+  it('lists each account’s folders beside the error of one that fails', async () => {
     const one = account('one@example.com')
     const two = account('two@example.com')
     mail.folders.mockImplementation(async (a) => {
@@ -490,7 +490,7 @@ describe('folders and messages', () => {
     ])
   })
 
-  it('merges every inbox, newest first, woken mail by when it woke', async () => {
+  it('merges every inbox, newest first', async () => {
     const one = account('one@example.com')
     const two = account('two@example.com')
     mail.page.mockImplementation(async (a) =>
@@ -508,7 +508,7 @@ describe('folders and messages', () => {
     ])
   })
 
-  it('leaves out what the user snoozed for themselves alone until it wakes, but a search finds it, and undoing calls it off', async () => {
+  it('leaves out what the user snoozed for themselves until it wakes', async () => {
     const one = account('one@example.com')
     mail.page.mockImplementation(async () => ({ messages: [summary(one.id, 5, '2026-10-02T10:00:00.000Z'), summary(one.id, 6, '2026-10-04T10:00:00.000Z')], next: null }))
     mocks.schedule.snoozedHere.mockReturnValue((m) => m.uid === 6)
@@ -521,7 +521,7 @@ describe('folders and messages', () => {
     expect(mail.restore).not.toHaveBeenCalled()
   })
 
-  it('leaves out what the user snoozed for themselves alone from all a view has, as the list does, but not from all a search finds', async () => {
+  it('leaves out snoozed mail from all a view has but not from a search', async () => {
     const one = account('one@example.com')
     mail.page.mockImplementation(async () => ({ messages: [summary(one.id, 5, '2026-10-02T10:00:00.000Z'), summary(one.id, 6, '2026-10-04T10:00:00.000Z')], next: null }))
     mocks.schedule.snoozedHere.mockReturnValue((m) => m.uid === 6)
@@ -537,7 +537,7 @@ describe('folders and messages', () => {
     expect(mail.page.mock.calls.map(([a, path]) => [a.id, path])).toEqual([[one.id, 'Archive']])
   })
 
-  it('shows one account’s Starred and Snoozed, where it has no such folder: its starred mail, and nothing', async () => {
+  it('shows one account’s Starred and Snoozed where it has no such folder', async () => {
     const one = account('one@example.com')
     account('two@example.com')
     mail.search.mockResolvedValue([summary(one.id, 4, '2026-10-01T00:00:00.000Z')])
@@ -563,7 +563,7 @@ describe('folders and messages', () => {
     expect(mail.search).not.toHaveBeenCalled()
   })
 
-  it('shows every account’s Starred together: Gmail’s folder, and the others’ starred mail', async () => {
+  it('shows every account’s Starred together', async () => {
     const gmail = account('me@gmail.com', { kind: 'google' })
     const other = account('two@example.com')
     mail.folderFor.mockImplementation(async (a, role) => (a.id === gmail.id && role === 'starred' ? '[Gmail]/Starred' : null))
@@ -574,7 +574,7 @@ describe('folders and messages', () => {
     expect(starred.body.messages.map((m) => m.id)).toContain(`${other.id}:INBOX:4`)
   })
 
-  it('shows Gmail’s archived mail in All accounts’ Done beside the others’ Done, without its inbox', async () => {
+  it('shows Gmail’s archived mail in All accounts’ Done', async () => {
     const gmail = account('me@gmail.com', { kind: 'google' })
     const other = account('two@example.com')
     mail.folderFor.mockImplementation(async (a, role) => (a.id === other.id && role === 'archive' ? 'Archive' : null))
@@ -614,7 +614,7 @@ describe('folders and messages', () => {
     expect(body.cursor).toBeNull()
   })
 
-  it('hands over every message of a view, page after page, not the first page alone', async () => {
+  it('hands over every message of a view, page after page', async () => {
     const one = account('one@example.com')
     const two = account('two@example.com')
     mail.page.mockImplementation(async (a, path, end) =>
@@ -643,7 +643,7 @@ describe('folders and messages', () => {
     expect(mail.search.mock.calls.at(-1).slice(2)).toEqual(['lunch', [], 10000])
   })
 
-  it('lists a split of the inbox as its search there, until the inbox is all in the copy', async () => {
+  it('lists a split of the inbox as its search there', async () => {
     const one = account('one@example.com')
     const two = account('two@example.com')
     await api('settings', { searches: [{ id: 's1', name: 'Team', query: 'from:team.example', split: true, account: one.id }] })
@@ -656,7 +656,7 @@ describe('folders and messages', () => {
     expect(mail.page.mock.calls.map(([a]) => a.id)).toEqual([one.id, two.id])
   })
 
-  it('lists a split by has:task as search finds it, by the mail tasks were made from', async () => {
+  it('lists a split by has:task as search finds it', async () => {
     const one = account('one@example.com')
     db.close()
     await api('tasks', { list: 'local', title: 'Reply', mail: { messageId: '<q4@acme.de>', accountId: one.id, subject: 'Q4', from: 'Anna', date: '2026-10-20T14:42:00.000Z' } })
@@ -684,7 +684,7 @@ describe('folders and messages', () => {
     expect(body.error).toBe('That account no longer exists.')
   })
 
-  it('says no conversation’s size without the copy on this Mac, rather than ask the server for each', async () => {
+  it('says no conversation’s size without the copy on this Mac, rather than ask the server', async () => {
     const one = account('one@example.com')
     cache.close()
     expect((await api('sizes', { conversations: [{ key: 'k', accountId: one.id, folder: 'INBOX', ids: ['<1@x>'] }] })).body).toEqual({ sizes: {} })
@@ -745,7 +745,7 @@ describe('folders of the user’s own', () => {
     expect(mail.emptyFolder).toHaveBeenCalledWith(expect.objectContaining({ id: one.id }), 'Trash')
   })
 
-  it('clears Trash after what waits for the account before it, so that nothing on its way out goes with it', async () => {
+  it('clears Trash after what waits for the account before it', async () => {
     const one = gmailOf('one@gmail.com')
     const reach = await import('./net/reach.ts')
     reach.wentDown(one.id)
@@ -893,7 +893,7 @@ describe('a message', () => {
     expect(body.hints).toEqual(["This says it's from PayPal, but it was sent from random.ru.", 'Replies would go to help@paypal-help.example, not to random.ru.'])
   })
 
-  it('leaves out the images HTML shows inline, keeping the other attachments’ places', async () => {
+  it('leaves out the images HTML shows inline', async () => {
     mail.message.mockResolvedValue(await simpleParser(newsletter))
     const { body } = await api(`message?account=${one.id}&folder=INBOX&uid=1`)
     expect(body.html).toContain('data:image/png;base64,')
@@ -924,7 +924,7 @@ describe('a message', () => {
     expect(response.headers.get('content-security-policy')).toBe("default-src 'none'; sandbox")
   })
 
-  it('downloads a file the window doesn’t show, even when asked to show it', async () => {
+  it('downloads a file the window doesn’t show', async () => {
     mail.message.mockResolvedValue(await simpleParser(report))
     const response = await fetch(`${base}/api/attachment?account=${one.id}&folder=INBOX&uid=7&index=1&view=1`, { headers: { 'x-dispatch-token': token } })
     expect(response.headers.get('content-disposition')).toMatch(/^attachment;/)
@@ -944,7 +944,7 @@ describe('a message', () => {
     expect(body).toEqual({ error: 'No such attachment.' })
   })
 
-  it('gives a forward the files the reader lists, with their content', async () => {
+  it('gives a forward the files the reader lists', async () => {
     mail.message.mockResolvedValue(await simpleParser(report))
     const { body } = await api(`attachments?account=${one.id}&folder=INBOX&uid=7`)
     expect(mail.message).toHaveBeenCalledWith(expect.objectContaining({ id: one.id }), 'INBOX', '7')
@@ -1034,7 +1034,7 @@ describe('drafts', () => {
     })
   })
 
-  it('opens a saved draft with its Markdown, its images and the original it quotes', async () => {
+  it('opens a saved draft with its Markdown, images and quote', async () => {
     const { compose } = await vi.importActual('./mail/send.ts')
     const png = Buffer.from('89504e470d0a1a0a', 'hex').toString('base64')
     const image = { filename: 'photo.png', contentType: 'image/png', size: 8, content: png, cid: 'photo@dispatch' }
@@ -1048,7 +1048,7 @@ describe('drafts', () => {
     expect(body.quote).toBe(quote)
   })
 
-  it('opens a saved draft with the blank lines at the end of its text, as many as it was saved with', async () => {
+  it('opens a saved draft with the blank lines at the end of its text', async () => {
     const { compose } = await vi.importActual('./mail/send.ts')
     for (const text of ['Hi', 'Hi\n', 'Hi\n\n', '\n\n-- \nMe\n\n\n', '']) {
       mail.message.mockResolvedValue(await simpleParser(await compose(one, { accountId: one.id, to: 'anna@example.com', subject: 'Re: Hi', text, attachments: [] }, { forDrafts: true })))
@@ -1056,7 +1056,7 @@ describe('drafts', () => {
     }
   })
 
-  it('opens a draft with the reminder and the choice of signing it was saved with', async () => {
+  it('opens a draft with the reminder and the choice of signing', async () => {
     const { compose } = await vi.importActual('./mail/send.ts')
     const draft = { accountId: one.id, to: 'anna@example.com', subject: 'Hi', text: 'Hello', remind: '2026-11-02T09:00:00.000Z', sign: false }
     mail.message.mockResolvedValue(await simpleParser(await compose(one, draft, { forDrafts: true })))
@@ -1070,7 +1070,7 @@ describe('drafts', () => {
     expect((await api(`draft?account=${one.id}&folder=Drafts&uid=12`)).body.from).toBe('team@example.com')
   })
 
-  it('opens a draft written in Gmail with what was written as Markdown and the original it quotes apart', async () => {
+  it('opens a draft written in Gmail with its Markdown and quote apart', async () => {
     // As Gmail saves a reply begun in Dispatch and written on there: its plain text starts with two blank lines, is
     // wrapped, and runs the original into it unmarked; only its HTML says where the quote begins.
     const raw = [
@@ -1113,7 +1113,7 @@ describe('drafts', () => {
     )
   })
 
-  it('opens a draft written in Gmail without a quote from its HTML, unwrapped', async () => {
+  it('opens a draft written in Gmail without a quote', async () => {
     const raw = 'From: Me <me@example.com>\r\nTo: a@example.com\r\nSubject: Hi\r\nMIME-Version: 1.0\r\nContent-Type: multipart/alternative; boundary="b"\r\n\r\n--b\r\nContent-Type: text/plain\r\n\r\nA long line that Gmail\r\nwrapped.\r\n--b\r\nContent-Type: text/html\r\n\r\n<div dir="ltr">A long line that Gmail wrapped.</div>\r\n--b--\r\n'
     mail.message.mockResolvedValue(await simpleParser(raw))
     const { body } = await api(`draft?account=${one.id}&folder=Drafts&uid=12`)
@@ -1138,7 +1138,7 @@ describe('drafts', () => {
     expect(mail.saveDraft.mock.calls[0][2]).toBeNull()
   })
 
-  it('saves each version of a draft with the same Message-ID, for a save to find the copies earlier ones left', async () => {
+  it('saves each version of a draft with the same Message-ID', async () => {
     mail.saveDraft.mockResolvedValue({ folder: 'Drafts', uid: 1 })
     const draft = { accountId: one.id, kept: 'k9', to: '', text: 'Hello', attachments: [] }
     await api('drafts', draft)
@@ -1147,7 +1147,7 @@ describe('drafts', () => {
     expect(ids).toEqual(['<draft.k9@example.com>', '<draft.k9@example.com>'])
   })
 
-  it('tells the windows a draft was saved, for Drafts to count it at once', async () => {
+  it('tells the windows a draft was saved', async () => {
     mail.saveDraft.mockResolvedValue({ folder: 'Drafts', uid: 1 })
     const stream = await events()
     await api('drafts', { accountId: one.id, to: '', text: 'Hello', attachments: [] })
@@ -1170,7 +1170,7 @@ describe('drafts', () => {
     expect(mail.saveDraft).toHaveBeenCalledWith(expect.objectContaining({ id: two.id }), expect.any(Buffer), null)
   })
 
-  it('keeps the old account’s copy of a moved draft when the new account would not save it', async () => {
+  it('keeps the old account’s copy of a moved draft when the new would not save it', async () => {
     mail.saveDraft.mockRejectedValue(new Error('two@example.com has no Drafts folder.'))
     const saved = { accountId: one.id, folder: 'Drafts', uid: 12 }
     const { status } = await api('drafts', { accountId: two.id, text: 'Hello', attachments: [], saved })
@@ -1178,7 +1178,7 @@ describe('drafts', () => {
     expect(mail.discardDraft).not.toHaveBeenCalled()
   })
 
-  it('deletes drafts for good, not to Trash, and Undo saves them to Drafts again as they were', async () => {
+  it('deletes drafts for good, not to Trash, and Undo saves them again', async () => {
     const saved = { accountId: one.id, folder: 'Drafts', uid: 12 }
     // A draft from another app may have 8-bit text in a charset of its own, which must come back byte for byte.
     const original = Buffer.from('Subject: Hi\r\nContent-Type: text/plain; charset=iso-8859-1\r\n\r\nGr\xfc\xdfe\r\n', 'latin1')
@@ -1197,7 +1197,7 @@ describe('drafts', () => {
     expect((await api('drafts/undelete', { undo: body.undo })).status).toBe(404)
   })
 
-  it('tells the windows a draft was deleted, for Drafts to count it gone', async () => {
+  it('tells the windows a draft was deleted', async () => {
     const stream = await events()
     await api('drafts/delete', { items: [{ accountId: one.id, folder: 'Drafts', uid: 12 }] })
     let event
@@ -1207,7 +1207,7 @@ describe('drafts', () => {
     stream.close()
   })
 
-  it('undoes deleting a draft that waits for its server by calling it off', async () => {
+  it('undoes deleting a draft that waits for its server', async () => {
     let answer
     mail.reconnect.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)))
     const { body } = await api('drafts/delete', { items: [{ accountId: one.id, folder: 'Drafts', uid: 12 }] })
@@ -1218,7 +1218,7 @@ describe('drafts', () => {
     expect(mail.saveDraft).not.toHaveBeenCalled()
   })
 
-  it('deletes a draft it can’t read first all the same, which Undo can’t bring back', async () => {
+  it('deletes a draft it can’t read first all the same', async () => {
     mail.original.mockRejectedValueOnce(new Error('No such message'))
     const { body } = await api('drafts/delete', { items: [{ accountId: one.id, folder: 'Drafts', uid: 12 }] })
     await settled()
@@ -1241,7 +1241,7 @@ describe('drafts', () => {
     return (uid) => finish({ folder: 'Drafts', uid })
   }
 
-  it('saves a draft in place of the copy the save before it is still making', async () => {
+  it('saves a draft in place of the copy the save before it is making', async () => {
     const saved = { accountId: one.id, folder: 'Drafts', uid: 12 }
     const draft = { accountId: one.id, kept: 'k1', to: '', text: 'Hello', attachments: [] }
     const finish = saving()
@@ -1268,7 +1268,7 @@ describe('drafts', () => {
     await vi.waitFor(() => expect(mail.discardDraft).toHaveBeenCalledWith(expect.objectContaining({ id: one.id }), draftAt({ folder: 'Drafts', uid: 13 })))
   })
 
-  it('saves a draft handed over to keep in place of the copy a save under way makes', async () => {
+  it('saves a draft handed over in place of the copy a save under way makes', async () => {
     const saved = { accountId: one.id, folder: 'Drafts', uid: 12 }
     const draft = { accountId: one.id, kept: 'k3', to: '', text: 'Hello', attachments: [] }
     const finish = saving()
@@ -1297,7 +1297,7 @@ describe('sending', () => {
     one = account('one@example.com')
   })
 
-  it('sends, answers with the Message-ID it went under, and then discards the draft it was saved as', async () => {
+  it('sends, then discards the draft it was saved as', async () => {
     const saved = { accountId: one.id, folder: 'Drafts', uid: 4 }
     const { body } = await api('send', { accountId: one.id, saved, to: 'a@example.com', subject: 'Hi', text: 'Hello', attachments: [] })
     expect(body).toEqual({ messageId: WENT_AS })
@@ -1353,7 +1353,7 @@ describe('sending', () => {
     expect(status).toBe(200)
   })
 
-  it('says whom the server refused, of those a message was sent to', async () => {
+  it('says whom the server refused', async () => {
     smtp.send.mockResolvedValue({ messageId: WENT_AS, unsaved: Object.assign(new Error('550 5.1.1 No such mailbox'), { refused: ['bad@example.com'] }) })
     const saved = { accountId: one.id, folder: 'Drafts', uid: 4 }
     const { body } = await api('send', { accountId: one.id, saved, to: 'a@example.com, bad@example.com', subject: 'Hi' })
@@ -1363,7 +1363,7 @@ describe('sending', () => {
     expect(mail.discardDraft).toHaveBeenCalledWith(expect.objectContaining({ id: one.id }), draftAt(saved))
   })
 
-  it('keeps a message to send as soon as its server can be reached, and discards the draft', async () => {
+  it('keeps a message to send as soon as its server can be reached', async () => {
     smtp.send.mockRejectedValue(Object.assign(new Error('getaddrinfo ENOTFOUND smtp.example.com'), { code: 'ENOTFOUND' }))
     const saved = { accountId: one.id, folder: 'Drafts', uid: 4 }
     const { body } = await api('send', { accountId: one.id, saved, to: 'a@example.com', subject: 'Hi', remind: '2026-10-25T08:00:00.000Z' })
@@ -1373,7 +1373,7 @@ describe('sending', () => {
     expect(mail.discardDraft).toHaveBeenCalledWith(expect.objectContaining({ id: one.id }), draftAt(saved))
   })
 
-  it('keeps the draft, rather than send it again once the server answers, when the connection broke while it went', async () => {
+  it('keeps the draft rather than send it again when the connection broke', async () => {
     // fetch's own error, as Gmail's or Microsoft's API gives it when it took the whole message and closed before answering.
     smtp.send.mockRejectedValue(new TypeError('fetch failed', { cause: Object.assign(new Error('other side closed'), { code: 'UND_ERR_SOCKET' }) }))
     const saved = { accountId: one.id, folder: 'Drafts', uid: 4 }
@@ -1426,7 +1426,7 @@ describe('sending', () => {
     expect(schedule.unschedule).toHaveBeenCalledWith('job-7')
   })
 
-  it('holds a message sent with Undo’s seconds for the schedule to send, and answers once it went', async () => {
+  it('holds a message sent with Undo’s seconds for the schedule to send', async () => {
     const draft = { accountId: one.id, kept: 'k9', saved: { accountId: one.id, folder: 'Drafts', uid: 4 }, to: 'a@example.com', subject: 'Hi', text: 'Hello', attachments: [] }
     const before = Date.now()
     const { body } = await api('send', { ...draft, id: 'h1', after: 5000 })
@@ -1451,14 +1451,14 @@ describe('sending', () => {
     expect(mail.discardDraft).toHaveBeenCalledWith(expect.objectContaining({ id: one.id }), draftAt(saved))
   })
 
-  it('keeps nothing on this Mac of a message held for Undo, which would go to Drafts after a quit', async () => {
+  it('keeps nothing on this Mac of a message held for Undo', async () => {
     saveJobs([{ id: 'h1', kind: 'send', at: '2026-10-21T10:00:05.000Z', held: true, draft: { accountId: one.id, kept: 'k9', to: 'a@example.com' } }])
     await api('kept', { id: 'k9', draft: { accountId: one.id, to: 'a@example.com' } })
     expect(keptHere.list().map((k) => k.id)).not.toContain('k9')
     saveJobs([])
   })
 
-  it('sends what is held for Undo as Dispatch quits, before logging out', async () => {
+  it('sends what is held for Undo as Dispatch quits', async () => {
     await close()
     expect(schedule.leaving).toHaveBeenCalled()
     expect(schedule.leaving.mock.invocationCallOrder[0]).toBeLessThan(mail.closeAll.mock.invocationCallOrder[0])
@@ -1496,7 +1496,7 @@ describe('triage', () => {
     expect(mail.setFlag).toHaveBeenLastCalledWith(expect.objectContaining({ id: one.id }), 'INBOX', [1], '\\Seen', false)
   })
 
-  it('moves messages folder by folder, says how to undo it, and has the servers move them behind', async () => {
+  it('moves messages folder by folder and says how to undo it', async () => {
     const items = [
       { accountId: one.id, folder: 'INBOX', uid: 1, messageId: '<1@x>' },
       { accountId: two.id, folder: 'Trash', uid: 2, messageId: '<2@x>' },
@@ -1517,7 +1517,7 @@ describe('triage', () => {
     expect(jobs().map((job) => job.messages[0].uid)).toEqual([3])
   })
 
-  it('moves the messages of a conversation the list has not loaded with the ones it has', async () => {
+  it('moves the messages of a conversation the list has not loaded', async () => {
     mail.inConversation.mockResolvedValue([{ uid: 1, messageId: '<a@x>' }, { uid: 3, messageId: '<c@x>' }])
     const items = [{ accountId: one.id, folder: 'INBOX', uid: 3, messageId: '<c@x>' }]
     await api('move', { items, conversations: [{ items, ids: ['<c@x>', '<a@x>'], threadId: null }], to: 'archive' })
@@ -1555,7 +1555,7 @@ describe('triage', () => {
     stream.close()
   })
 
-  it('undoes moves, saying where each message is now, and has the servers move them back behind', async () => {
+  it('undoes moves, saying where each message is now', async () => {
     mail.restore.mockImplementation(async (a) => (a.id === one.id ? [{ was: 1, uid: 20 }] : [{ was: 5, uid: null }]))
     const moves = [
       { accountId: one.id, from: 'Archive', to: 'INBOX', messages: [{ was: 1, uid: 9, messageId: '<1@x>' }] },
@@ -1665,7 +1665,7 @@ describe('counts, people and settings', () => {
     expect((await api('contacts')).body).toEqual([{ name: 'Carla', address: 'carla@example.com', weight: 2 }])
   })
 
-  it('serves the picture for an address, which the browser may keep for an hour', async () => {
+  it('serves the picture for an address', async () => {
     pictures.pictureOf.mockResolvedValue({ type: 'image/jpeg', data: Buffer.from('jpeg bytes') })
     const response = await fetch(`${base}/api/picture?address=paul%40northwind.test`, { headers: { 'x-dispatch-token': token }, redirect: 'manual' })
     expect(response.status).toBe(200)
@@ -1675,7 +1675,7 @@ describe('counts, people and settings', () => {
     expect(response.headers.get('x-content-type-options')).toBe('nosniff')
   })
 
-  it('answers 404 for an address without a picture, so the UI keeps the initials', async () => {
+  it('answers 404 for an address without a picture', async () => {
     const response = await fetch(`${base}/api/picture?address=ben%40example.com`, { headers: { 'x-dispatch-token': token }, redirect: 'manual' })
     expect(response.status).toBe(404)
     expect(response.headers.get('cache-control')).toBe('private, max-age=600')
@@ -1707,7 +1707,7 @@ describe('events', () => {
     stream.close()
   })
 
-  it('announces new mail to the window, the caller and the schedule, and counts it', async () => {
+  it('announces new mail to the window, the caller and the schedule', async () => {
     const one = account('one@example.com')
     mail.unread.mockResolvedValue(2)
     await api('accounts')
@@ -1723,7 +1723,7 @@ describe('events', () => {
     stream.close()
   })
 
-  it('tells the window when muted mail has gone to Done, though none stays in the inbox, for the list may show it already', async () => {
+  it('tells the window when muted mail has gone to Done', async () => {
     const one = account('one@example.com')
     await api('accounts')
     const [[watched, onNew]] = mail.watch.mock.calls
@@ -1750,7 +1750,7 @@ describe('events', () => {
     stream.close()
   })
 
-  it('does not tell of mail that arrived read, though it is announced to the window and the schedule', async () => {
+  it('does not tell of mail that arrived read', async () => {
     const one = account('one@example.com')
     await api('accounts')
     const [[watched, onNew]] = mail.watch.mock.calls
@@ -1763,7 +1763,7 @@ describe('events', () => {
     stream.close()
   })
 
-  it('tells the caller of new mail only as Settings → Notifications say, and shows the Dock’s badge as General says', async () => {
+  it('tells the caller of new mail as Settings → Notifications say, and shows the Dock’s badge as General says', async () => {
     const one = account('one@example.com')
     mail.unread.mockResolvedValue(3)
     await api('accounts')
@@ -1797,7 +1797,7 @@ describe('events', () => {
     expect(caller.onNewMail).toHaveBeenLastCalledWith(watched, [{ ...anna, preview: '', vip: true }], { sound: true, accounts: 1 })
   })
 
-  it('takes a notification back once its message is read or leaves the inbox, and does what its buttons do', async () => {
+  it('takes a notification back once its message is read or leaves the inbox', async () => {
     const one = account('one@example.com')
     mail.unread.mockResolvedValue(3)
     await api('accounts')
@@ -1822,7 +1822,7 @@ describe('events', () => {
     expect(caller.onRead).toHaveBeenCalledTimes(4)
   })
 
-  it('takes a notification back once muting moves its conversation out of the inbox', async () => {
+  it('takes a notification back once muting moves its conversation out', async () => {
     const one = account('one@example.com')
     mail.unread.mockResolvedValue(1)
     await api('accounts')
@@ -1833,7 +1833,7 @@ describe('events', () => {
     expect(caller.onRead).toHaveBeenCalledWith(one.id, 5)
   })
 
-  it('passes on the schedule’s news, and its alerts to the caller', async () => {
+  it('passes on the schedule’s news and its alerts', async () => {
     account('one@example.com')
     mail.unread.mockResolvedValue(1)
     const stream = await events()
@@ -1899,7 +1899,7 @@ describe('feeds', () => {
   beforeAll(() => store.close())
   afterEach(() => store.close())
 
-  it('follows a feed, which then has folders of its own beside the accounts', async () => {
+  it('follows a feed, which then has folders of its own', async () => {
     const one = account('one@example.com')
     mail.folders.mockResolvedValue([{ path: 'INBOX', name: 'INBOX', role: 'inbox' }])
     await api('settings', { feeds: true })
@@ -1922,7 +1922,7 @@ describe('feeds', () => {
     expect((await api('feeds', { url: feedUrl })).body).toEqual({ error: 'You already follow Site.' })
   })
 
-  it('makes, renames and deletes folders of feeds, and says why it cannot', async () => {
+  it('makes, renames and deletes folders of feeds', async () => {
     account('one@example.com')
     mail.folders.mockResolvedValue([])
     await api('settings', { feeds: true })
@@ -1937,7 +1937,7 @@ describe('feeds', () => {
     expect((await api('folders')).body.find((f) => f.accountId === 'feeds').folders.filter((f) => f.role === 'folder')).toEqual([])
   })
 
-  it('has feeds off until Settings turns them on, though some are followed', async () => {
+  it('has feeds off until Settings turns them on', async () => {
     const one = account('one@example.com')
     mail.folders.mockResolvedValue([{ path: 'INBOX', name: 'INBOX', role: 'inbox' }])
     expect((await api('settings')).body.feeds).toBe(false)
@@ -1951,7 +1951,7 @@ describe('feeds', () => {
     expect((await api('unread')).body.feeds).toMatchObject({ INBOX: 2 })
   })
 
-  it('tells the window that feeds’ folders and unread counts changed when they are turned on or off', async () => {
+  it('tells the window that feeds’ folders and counts changed', async () => {
     account('one@example.com')
     const stream = await events()
     await api('settings', { feeds: true })
@@ -1960,7 +1960,7 @@ describe('feeds', () => {
     stream.close()
   })
 
-  it('lists, reads, flags and moves feed items through the same routes as mail, but leaves them out of all inboxes', async () => {
+  it('lists, reads, flags and moves feed items like mail', async () => {
     account('one@example.com')
     await api('settings', { feeds: true })
     const { body: feed } = await api('feeds', { url: feedUrl })
@@ -1987,7 +1987,7 @@ describe('feeds', () => {
     expect((await api('feeds')).body).toEqual([])
   })
 
-  it('gives the feeds as OPML to save, and follows those of another reader’s', async () => {
+  it('gives the feeds as OPML to save, and follows another reader’s', async () => {
     const response = await fetch(`${base}/api/feeds/opml`, { headers: { 'x-dispatch-token': token } })
     expect(response.headers.get('content-disposition')).toBe('attachment; filename="Dispatch feeds.opml"')
     expect(await response.text()).toContain('<opml version="2.0">')
@@ -1997,7 +1997,7 @@ describe('feeds', () => {
     expect((await api('feeds/opml', { text: 'nonsense' })).body).toEqual({ error: 'That is not an OPML file.' })
   })
 
-  it('gives the settings as a file to save, with the feeds, and takes them back from one', async () => {
+  it('gives the settings as a file to save, and takes them back', async () => {
     account('one@example.com')
     const { body: feed } = await api('feeds', { url: feedUrl })
     await api('settings', { snippets: [{ name: 'thanks', text: 'Thank you!' }], sizes: { sidebar: 300 } })
@@ -2090,7 +2090,7 @@ describe('an account’s calendars, shown on their own', () => {
     expect(listAccounts().find((a) => a.id === one.id)?.contacts).toBeNull()
   })
 
-  it('looks once for an IMAP account’s calendar server, and leaves it be where there is none', async () => {
+  it('looks once for an IMAP account’s calendar server', async () => {
     const one = account('nocal@example.com')
     await api('accounts')
     await vi.waitFor(() => expect(calendarOf(one.id)).toBeNull())
@@ -2119,7 +2119,7 @@ describe('calendars', () => {
   // The app data folder is emptied before each test; the calendars' database opens again in it.
   beforeEach(() => copy.close())
 
-  it('follows a calendar, lists what happens in it, reads an event and says what clashes', async () => {
+  it('follows a calendar, lists what happens in it and says what clashes', async () => {
     const { body: calendar } = await api('calendars', { url })
     expect(calendar).toMatchObject({ name: 'Team', source: 'subscription' })
     const span = new URLSearchParams({ from: new Date(+tomorrow - 3600_000).toISOString(), to: new Date(+tomorrow + 86_400_000).toISOString() })
@@ -2191,14 +2191,14 @@ describe('booking pages', () => {
     expect(home.headers.get('content-security-policy')).toContain("default-src 'none'")
   })
 
-  it('take a booking sent as anything but a form for a form with nothing in it, not for a failure', async () => {
+  it('take a booking sent as anything but a form for an empty form', async () => {
     setUp()
     const res = await fetch(`${pages}/book/fynn-abc234`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{"name":"Eve"}' })
     expect(res.status).toBe(400)
     expect(await res.text()).toContain('Fynn Klein')
   })
 
-  it('show free times only, never what fills the rest, and ask for no token, which reaches nothing else', async () => {
+  it('show free times only and ask for no token', async () => {
     setUp()
     await fetch(`${pages}/api/calendars`, { method: 'POST', headers: { 'x-dispatch-token': 'other-token', 'content-type': 'application/json' }, body: JSON.stringify({ url: `http://127.0.0.1:${site.address().port}/work.ics` }) })
     const res = await fetch(`${pages}/book/fynn-abc234/times?length=60`)
@@ -2218,7 +2218,7 @@ describe('booking pages', () => {
     expect((await fetch(`${pages}/api/calendars?token=x`, { headers: { cookie: 'fynn-abc234' } })).status).toBe(401)
   })
 
-  it('say a link is closed, and nothing else, not even whose it was', async () => {
+  it('say a link is closed and nothing else', async () => {
     setUp()
     const res = await fetch(`${pages}/book/fynn-zzzzzz`)
     expect(res.status).toBe(404)
@@ -2248,7 +2248,7 @@ describe('booking pages', () => {
     expect(last.status).toBe(429)
   })
 
-  it('keep to them whoever X-Forwarded-For claims asks, without a proxy it was told to trust', async () => {
+  it('keep to them whoever X-Forwarded-For claims asks', async () => {
     setUp()
     let last
     for (let i = 0; i < 61; i++) last = await fetch(`${pages}/book`, { headers: { 'x-forwarded-for': `203.0.113.${i}` } })
@@ -2286,7 +2286,7 @@ describe('a server of its own without the UI', () => {
   const hand = (method, path, body) => fetch(`${bare}/api/link${path}`, { method, headers: { 'x-dispatch-token': 'bare-token', 'content-type': 'application/json' }, body: body && JSON.stringify(body) })
   const hosts = { imap: { host: '127.0.0.1', port: 1, secure: true }, smtp: { host: '127.0.0.1', port: 1, secure: true } }
 
-  it('takes a shared mailbox from a linked Mac, without a secret of its own, beside the account it opens through', async () => {
+  it('takes a shared mailbox from a linked Mac without a secret of its own', async () => {
     const parent = { kind: 'microsoft', name: 'Parent', email: 'parent@contoso.example', username: 'parent@contoso.example', ...hosts }
     expect((await hand('PUT', '/accounts/parent', { account: parent, secret: 'refresh' })).status).toBe(200)
     expect((await hand('PUT', '/accounts/shared', { account: { ...parent, name: 'Team', email: 'info@contoso.example', via: 'parent' } })).status).toBe(200)
@@ -2296,7 +2296,7 @@ describe('a server of its own without the UI', () => {
     await hand('DELETE', '/accounts/parent')
   })
 
-  it('refuses what a linked Mac hands over that would break the server, and saves none of it', async () => {
+  it('refuses what a linked Mac hands over that would break the server', async () => {
     const account = { kind: 'password', name: 'X', email: 'x@example.com', username: 'x@example.com', ...hosts }
     const { imap: _, ...noImap } = account
     const { smtp: __, ...noSmtp } = account
@@ -2313,7 +2313,7 @@ describe('a server of its own without the UI', () => {
     expect(listAccounts()).toEqual([])
   })
 
-  it('refuses an address that says one wrong token after another for a while, so the token can’t be guessed, and no other', async () => {
+  it('refuses an address that says one wrong token after another, and no other', async () => {
     const from = (ip, token) => fetch(`${bare}/api/link`, { headers: { 'x-forwarded-for': ip, 'x-dispatch-token': token } })
     for (let i = 0; i < 20; i++) expect((await from('203.0.113.9', `guess-${i}`)).status).toBe(401)
     const refused = await from('203.0.113.9', 'bare-token')
@@ -2324,7 +2324,7 @@ describe('a server of its own without the UI', () => {
     expect((await fetch(`${bare}/api/link`, { headers: { 'x-dispatch-token': 'bare-token' } })).status).toBe(200)
   })
 
-  it('says booking links need an address people reach it by, rather than making ones to null/', async () => {
+  it('says booking links need an address people reach it by', async () => {
     expect((await hand('PUT', '/booking', { settings: { name: 'Fynn', lengths: [30] }, personal: { id: 'fynn-abc234', open: true }, address: null })).status).toBe(200)
     const res = await hand('POST', '/booking/links', { length: 30 })
     expect(res.status).toBe(409)
@@ -2339,7 +2339,7 @@ describe('a server of its own without the UI', () => {
     await hand('DELETE', `/accounts/${broken.id}`)
   })
 
-  it('behind a proxy it was told to trust, keeps to the limits by who the proxy says asks', async () => {
+  it('behind a proxy it was told to trust, keeps to the limits by who asks', async () => {
     booking.resetLimits()
     let last
     for (let i = 0; i < 61; i++) last = await fetch(`${bare}/book`, { headers: { 'x-forwarded-for': `203.0.113.${i}` } })
@@ -2353,7 +2353,7 @@ describe('tasks', () => {
   // The app data folder is emptied before each test; the tasks' database opens again in it.
   beforeEach(() => db.close())
 
-  it('lists the list on this Mac, and makes, changes, deletes and makes again a task from mail', async () => {
+  it('lists the list on this Mac and makes, changes and deletes a task from mail', async () => {
     const mail = { messageId: '<q4@acme.de>', accountId: 'a1', subject: 'Q4 roadmap review', from: 'Anna Weber', date: '2026-10-20T14:42:00.000Z' }
     expect((await api('tasks')).body).toEqual({ lists: [expect.objectContaining({ id: 'local', name: 'On this Mac' })], tasks: [], reminders: { here: expect.any(Boolean), shown: false } })
     const { body: made } = await api('tasks', { list: 'local', title: 'Check the cost estimate', due: '2026-10-23', mail })
@@ -2366,7 +2366,7 @@ describe('tasks', () => {
     expect((await api('tasks/restore', { gone: deleted.gone })).body).toMatchObject({ title: 'Check the cost estimate', mail })
   })
 
-  it('gives a task’s file back as a download that is never run as a page of Dispatch’s', async () => {
+  it('gives a task’s file back as a download never run as a page', async () => {
     const { body: made } = await api('tasks', { list: 'local', title: 'Read the page' })
     const page = Buffer.from('<script>fetch("/api/settings")</script>').toString('base64')
     const { body: kept } = await api(`tasks/${made.id}/files`, { filename: 'page.html', contentType: 'text/html', content: page })
@@ -2376,7 +2376,7 @@ describe('tasks', () => {
     expect(response.headers.get('content-security-policy')).toBe("default-src 'none'; sandbox")
   })
 
-  it('marks a task done, or moves it and its reminder a day on, from its notification', async () => {
+  it('marks a task done, or moves it a day on, from its notification', async () => {
     const day = (n) => {
       const d = new Date()
       d.setDate(d.getDate() + n)
@@ -2392,7 +2392,7 @@ describe('tasks', () => {
     expect((await mine()).done).toEqual(expect.any(String))
   })
 
-  it('shows Apple’s Reminders once macOS allows it, and opens System Settings where it refused', async () => {
+  it('shows Apple’s Reminders once macOS allows it', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'dispatch-reminders-'))
     const file = remindersFile(join(dir, 'reminders.json'), { access: 'notDetermined', grant: 'denied', lists: [{ remote: 'CAL', name: 'Home', reminders: [] }] })
     vi.stubEnv('DISPATCH_REMINDERS_HELPER', join(import.meta.dirname, '..', 'test', 'fake-reminders.ts'))
@@ -2439,7 +2439,7 @@ describe('templates', () => {
     expect(await api('templates', { name: ' ', draft: {} })).toMatchObject({ status: 500, body: { error: 'A template needs a name.' } })
   })
 
-  it('shows an event’s place in Maps, or on Google Maps, and refuses none', async () => {
+  it('shows an event’s place in Maps, or on Google Maps', async () => {
     expect(await api('maps', { place: ' Café Rosa, Mainz ' })).toEqual({ status: 200, body: {} })
     expect(caller.openExternal).toHaveBeenCalledWith(mapsLink('Café Rosa, Mainz'))
     caller.openExternal.mockClear()
@@ -2562,7 +2562,7 @@ describe('the Mac app', () => {
       expect(desktop.mailApp.makeDefault).toHaveBeenCalled()
     })
 
-    it('offers the conversation read to Handoff, with its webmail page, and nothing once none is', async () => {
+    it('offers the conversation read to Handoff, and nothing once none is', async () => {
       const gmail = account('me@gmail.com', { kind: 'google' })
       const other = account('me@icloud.com')
       await call('reading', { accountId: gmail.id, messageId: '<a@b>' })
@@ -2591,7 +2591,7 @@ describe('the Mac app', () => {
       expect((await call('desktop/login', { on: false })).body).toEqual({ login: false })
     })
 
-    it('checks for an update and installs it as asked, where the app updates itself', async () => {
+    it('checks for an update and installs it as asked', async () => {
       expect((await call('desktop/updates', { action: 'check' })).status).toBe(404)
       const updates = {
         state: vi.fn(() => ({ status: 'ready', version: '0.2.0', next: '0.3.0' })),
@@ -2627,7 +2627,7 @@ describe('the Mac app', () => {
       }
     }
 
-    it('opens a draft in a window of its own, which hands what it sends to the main window', async () => {
+    it('opens a draft in a window of its own', async () => {
       const draft = {
         accountId: 'a1',
         to: 'anna@example.com',
@@ -2658,7 +2658,7 @@ describe('the Mac app', () => {
       own.close()
     })
 
-    it('lists the newest unread conversations for the menu bar, and shows or answers one in the window', async () => {
+    it('lists the newest unread conversations for the menu bar', async () => {
       account('me@example.com')
       mail.unread.mockResolvedValue(3)
       const unread = (uid, date, fields = {}) => ({ ...summary('me@example.com', uid, date), messageId: `<m${uid}@example.com>`, from: { name: 'Anna', address: 'anna@example.com' }, subject: `Message ${uid}`, snippet: 'Hello', seen: false, ...fields })
@@ -2688,7 +2688,7 @@ describe('the Mac app', () => {
       expect(desktop.fitPopover).not.toHaveBeenCalled()
     })
 
-    it('opens another main window where a link goes, and tells one main window, the one named or the oldest, what it is told', async () => {
+    it('opens another main window where a link goes', async () => {
       const first = await stream(undefined, 'm1')
       const { id } = (await call('windows/main', { link: 'dispatch://tasks' })).body
       expect(desktop.windows.view).toHaveBeenCalledWith(id, 'dispatch://tasks')
@@ -2706,7 +2706,7 @@ describe('the Mac app', () => {
       second.close()
     })
 
-    it('tells a draft’s window, and only it, when it is to close; closed with the draft kept, the main window hears so', async () => {
+    it('tells a draft’s window, and only it, when it is to close', async () => {
       const { id } = (await call('windows', { draft: { to: '' }, error: 'Not sent' })).body
       expect((await call(`windows/${id}`)).body).toEqual({
         draft: { to: '', kept: expect.any(String) },
@@ -2723,7 +2723,7 @@ describe('the Mac app', () => {
       own.close()
     })
 
-    it('saves all of a message’s attachments into the folder picked, numbering names it has, and nothing if none is', async () => {
+    it('saves all of a message’s attachments into the folder picked', async () => {
       const one = account('one@example.com')
       const folder = mkdtempSync(join(tmpdir(), 'save-all-'))
       try {
@@ -2762,7 +2762,7 @@ describe('the Mac app', () => {
       }
       const eml = (subject) => Buffer.from(`Subject: ${subject}\r\n\r\nHello\r\n`)
 
-      it('writes the mail of every account into a new folder in the one picked, saying how far it is, and what it made', async () => {
+      it('writes the mail of every account into a new folder', async () => {
         const one = account('one@example.com')
         account('two@example.com')
         const folder = mkdtempSync(join(tmpdir(), 'dispatch-export-route-'))
@@ -2790,7 +2790,7 @@ describe('the Mac app', () => {
         }
       })
 
-      it('writes nothing where the user picks no folder, and refuses what it can’t do', async () => {
+      it('writes nothing where the user picks no folder', async () => {
         account('one@example.com')
         desktop.chooseFolder.mockResolvedValueOnce(undefined)
         expect((await exported({ format: 'eml', mail: true, contacts: false, calendars: false })).lines).toEqual([{ declined: true }])
@@ -2800,7 +2800,7 @@ describe('the Mac app', () => {
         expect(desktop.chooseFolder).not.toHaveBeenCalled()
       })
 
-      it('begins nothing once a folder is picked, where the request was dropped while it was asked for', async () => {
+      it('begins nothing once a folder is picked where the request was dropped', async () => {
         account('one@example.com')
         const folder = mkdtempSync(join(tmpdir(), 'dispatch-export-route-'))
         try {
@@ -2857,7 +2857,7 @@ describe('the Mac app', () => {
       })
     })
 
-    it('opens web pages in the browser, behind the app when asked, and nothing else', async () => {
+    it('opens web pages in the browser and nothing else', async () => {
       expect((await call('open', { url: 'https://blog.example/post', behind: true })).body).toEqual({})
       expect(desktop.open).toHaveBeenCalledWith('https://blog.example/post', { behind: true })
       await call('open', { url: 'https://blog.example/other' })
@@ -2868,7 +2868,7 @@ describe('the Mac app', () => {
       expect(desktop.open).not.toHaveBeenCalled()
     })
 
-    it('prints a page, and makes a PDF of one, loading only what is allowed', async () => {
+    it('prints a page and makes a PDF of one, loading only what is allowed', async () => {
       expect(
         (await call('print', { html: '<h1>Lunch?</h1>', allowed: ['https://pics.example/a.png'], title: 'Lunch?' }))
           .body,
@@ -2884,7 +2884,7 @@ describe('the Mac app', () => {
       expect(desktop.pdf).toHaveBeenCalledWith('<h1>Lunch?</h1>', [])
     })
 
-    it('shows the window in the theme set, from the start and as it changes', async () => {
+    it('shows the window in the theme set', async () => {
       expect(themeAtStart).toEqual([[undefined]])
       await call('settings', { appearance: { theme: 'dark', textSize: 'large' } })
       expect(desktop.theme).toHaveBeenCalledWith('dark')
@@ -2893,7 +2893,7 @@ describe('the Mac app', () => {
       expect(desktop.theme).not.toHaveBeenCalled()
     })
 
-    it('puts Dispatch in the menu bar as the setting says, from the start and as it changes', async () => {
+    it('puts Dispatch in the menu bar as the setting says', async () => {
       expect(menuBarAtStart).toEqual([[false]])
       await call('settings', { menuBar: true })
       expect(desktop.menuBar).toHaveBeenLastCalledWith(true)
@@ -2904,7 +2904,7 @@ describe('the Mac app', () => {
       expect(desktop.menuBar).not.toHaveBeenCalled()
     })
 
-    it('shows an attachment in Quick Look, named, or by its place for one without a name', async () => {
+    it('shows an attachment in Quick Look', async () => {
       const one = account('one@example.com')
       const content = Buffer.from('%PDF')
       mail.message.mockResolvedValue({ attachments: [{ filename: 'q3.pdf', content }, { content: Buffer.from('x') }] })
@@ -2922,7 +2922,7 @@ describe('the Mac app', () => {
       })
     })
 
-    it('draws an attachment’s first page, and says when the system can’t', async () => {
+    it('draws an attachment’s first page', async () => {
       const one = account('one@example.com')
       const content = Buffer.from('%PDF')
       mail.message.mockResolvedValue({ attachments: [{ filename: 'q3.pdf', content }, { filename: 'odd.xyz', content: Buffer.from('x') }] })
@@ -2972,7 +2972,7 @@ describe('AI', () => {
     expect((await api('settings')).body.ai.on).toBe(true)
   })
 
-  it('checks the key by listing its models, and says why it doesn’t work', async () => {
+  it('checks the key by listing its models', async () => {
     await api('ai', { on: true, provider: 'other', url: stub.url }, 'PUT')
     expect((await api('ai/check', {})).body).toEqual({
       models: ['stub-large', 'stub-small'],
@@ -3037,7 +3037,7 @@ describe('AI', () => {
     }
   })
 
-  it('summarizes a conversation from each message’s own text, and keeps the summary until it changes', async () => {
+  it('summarizes a conversation from each message’s own text', async () => {
     const me = account('me@example.com', { name: 'Me' })
     await api('ai', { on: true, provider: 'other', model: 'big-2', quick: 'small-1', url: stub.url }, 'PUT')
     stub.requests = []
@@ -3078,7 +3078,7 @@ describe('AI', () => {
     expect(stub.requests[0].body.messages[1].content).toContain('<question>\nwhat time?\n</question>')
   })
 
-  it('suggests the tasks a conversation gives the user, as the model lists them, leaving out what it gives wrongly', async () => {
+  it('suggests the tasks a conversation gives the user', async () => {
     const me = account('me@example.com', { name: 'Me' })
     await api('ai', { on: true, provider: 'other', model: 'big-2', quick: 'small-1', url: stub.url }, 'PUT')
     stub.requests = []
@@ -3109,7 +3109,7 @@ describe('AI', () => {
     expect(stub.requests[0].body.messages[1].content).toContain('List what Me has to do because of this conversation')
   })
 
-  it('answers an extension with the quick model, unless its prompt holds mail of an account left out of AI', async () => {
+  it('answers an extension with the quick model, but not for mail of an account left out of AI', async () => {
     const me = account('me@example.com')
     const out = account('out@example.com')
     await api('ai', { on: true, provider: 'other', model: 'big-2', quick: 'small-1', url: stub.url, left: [out.id] }, 'PUT')
@@ -3122,7 +3122,7 @@ describe('AI', () => {
     expect((await api('ai/cost', { input: 1000, output: 100, quick: true })).body).toEqual({ cost: 0 })
   })
 
-  it('translates each piece of a message into the language asked for, answering it by its index', async () => {
+  it('translates each piece of a message into the language asked for', async () => {
     const me = account('me@example.com', { name: 'Me' })
     await api('ai', { on: true, provider: 'other', model: 'big-2', quick: 'small-1', url: stub.url }, 'PUT')
     stub.requests = []
@@ -3157,7 +3157,7 @@ describe('AI', () => {
     expect(await streamOf('translate', { texts: ['Hallo'], language: 'en' })).toMatchObject({ status: 400 })
   })
 
-  it('translates with Apple’s translation where it is, from the message’s language, unless Settings → General picks AI', async () => {
+  it('translates with Apple’s translation unless Settings → General picks AI', async () => {
     const me = account('me@example.com', { name: 'Me' })
     const file = translateFile(join(mkdtempSync(join(tmpdir(), 'dispatch-translate-')), 'translate.json'), { missing: ['ja'], replies: [{ when: 'Passt dir', text: 'Does 1pm suit you?' }] })
     vi.stubEnv('DISPATCH_TRANSLATE_HELPER', join(import.meta.dirname, '..', 'test', 'fake-translate.ts'))
@@ -3179,7 +3179,7 @@ describe('AI', () => {
     expect(await streamOf('translate', { ...item, language: 'en', from: 'de' })).toMatchObject({ status: 409 })
   })
 
-  it('answers a question from the mail its searches find, naming each message it read', async () => {
+  it('answers a question from the mail its searches find', async () => {
     const me = account('me@example.com', { name: 'Me' })
     const work = account('me@work.org')
     await api(
@@ -3233,7 +3233,7 @@ describe('AI', () => {
     expect(stub.requests).toHaveLength(2)
   })
 
-  it('searches again for what the mail it read points to, before it answers', async () => {
+  it('searches again for what the mail it read points to', async () => {
     const me = account('me@example.com', { name: 'Me' })
     await api('ai', { on: true, provider: 'other', model: 'big-2', quick: 'small-1', url: stub.url }, 'PUT')
     // The booking names the flight; the seat is in mail that only gives the booking's code.
@@ -3332,7 +3332,7 @@ describe('AI', () => {
     }
   })
 
-  it('searches as said in two rounds: searches to try, told what the user’s mail holds, then one kept from what they found', async () => {
+  it('searches in two rounds', async () => {
     const me = account('me@example.com', { name: 'Me' })
     const work = account('me@work.org')
     await api(
@@ -3434,7 +3434,7 @@ describe('AI', () => {
     })
   })
 
-  it('does not write with the mail of an account left out, whichever account the reply is sent from', async () => {
+  it('does not write with the mail of an account left out', async () => {
     const me = account('me@example.com', { name: 'Me' })
     const work = account('me@work.org')
     await api('ai', { on: true, provider: 'other', model: 'llama3', url: stub.url, left: [work.id] }, 'PUT')
@@ -3476,7 +3476,7 @@ describe('AI', () => {
     expect((await write({ accountId: me.id, instruction: 'hi', inReplyTo: '<unknown@x>' })).status).toBe(200)
   })
 
-  it('gives a reply the mail it answers from the copy on this Mac, where the draft carries no quote of it', async () => {
+  it('gives a reply the mail it answers from the copy on this Mac, not that of an account left out', async () => {
     const me = account('me@example.com', { name: 'Me' })
     const work = account('me@work.org')
     await api('ai', { on: true, provider: 'other', model: 'llama3', url: stub.url, left: [work.id] }, 'PUT')
@@ -3548,7 +3548,7 @@ describe('AI', () => {
     expect(told).not.toContain('Board')
   })
 
-  it('names no account left out to the model as the owner of a summary of something that is no account’s', async () => {
+  it('names no account left out to the model as the owner of a summary', async () => {
     const me = account('me@example.com', { name: 'Me' })
     account('me@work.org', { name: 'Work Person' })
     await api(
@@ -3626,7 +3626,7 @@ describe('dictation', () => {
     })
   })
 
-  it('hears the audio the page posts, and streams back what was said, then that it stopped', async () => {
+  it('hears the audio the page posts and streams back what was said', async () => {
     const changed = await api(
       'voice',
       { engine: 'provider', provider: 'other', url: stub.url, key: 'secret-key-5x5x' },
@@ -3682,7 +3682,7 @@ describe('dictation', () => {
     ).toBe(404)
   })
 
-  it('asks for the microphone where the app can, and is allowed it in a browser, which asks itself', async () => {
+  it('asks for the microphone where the app can', async () => {
     expect((await api('voice/microphone', {})).body).toEqual({ microphone: 'granted', recognition: null })
   })
 

@@ -46,7 +46,7 @@ describe('describeBuild', () => {
 })
 
 describe('builtFrom', () => {
-  it('is the commit build.json names, with +changes where there were some', () => {
+  it('is the commit build.json names', () => {
     const file = join(folder(), 'build.json')
     writeFileSync(file, JSON.stringify({ commit: '3d3e8e5', changed: false }))
     expect(builtFrom(file)).toBe('3d3e8e5')

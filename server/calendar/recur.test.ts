@@ -24,7 +24,7 @@ describe('occurrencesOf, by RFC 5545’s examples', () => {
     expect(starts('19970902T090000', 'FREQ=DAILY;INTERVAL=10;COUNT=5')).toEqual(days('19970902', '19970912', '19970922', '19971002', '19971012'))
   })
 
-  it('weekly for 10 occurrences, keeping 9:00 when winter time begins', () => {
+  it('keeps 9:00 when winter time begins', () => {
     expect(starts('19970902T090000', 'FREQ=WEEKLY;COUNT=10')).toEqual(days('19970902', '19970909', '19970916', '19970923', '19970930', '19971007', '19971014', '19971021', '19971028', '19971104'))
     // 28 October is after the change: 9:00 is 14:00 UTC there, not 13:00.
     expect(ny('19971028T090000')).toBe('1997-10-28T14:00:00.000Z')
@@ -80,7 +80,7 @@ describe('occurrencesOf, by RFC 5545’s examples', () => {
     )
   })
 
-  it('every Friday the 13th, but for the start, which an EXDATE takes away', () => {
+  it('takes the start away with an EXDATE', () => {
     expect(starts('19970902T090000', 'FREQ=MONTHLY;BYDAY=FR;BYMONTHDAY=13', { extra: [`EXDATE;TZID=${NY}:19970902T090000`] })).toEqual(
       days('19980213', '19980313', '19981113', '19990813', '20001013'),
     )
@@ -97,7 +97,7 @@ describe('occurrencesOf', () => {
     return occurrencesOf(events[0], zones, at(from), at(to))
   }
 
-  it('keeps a Berlin meeting at ten across the change to winter time, an hour later in UTC', () => {
+  it('keeps a Berlin meeting at ten across the change to winter time', () => {
     const found = window(['UID:x', 'DTSTART;TZID=Europe/Berlin:20261020T100000', 'DTEND;TZID=Europe/Berlin:20261020T110000', 'RRULE:FREQ=WEEKLY'], '2026-10-19', '2026-11-01')
     expect(found.map((o) => [o.start, o.end])).toEqual([
       ['2026-10-20T08:00:00.000Z', '2026-10-20T09:00:00.000Z'],
@@ -105,12 +105,12 @@ describe('occurrencesOf', () => {
     ])
   })
 
-  it('lists only the occurrences in the window, also of a rule that began long ago', () => {
+  it('lists only the occurrences in the window', () => {
     const found = window(['UID:x', 'DTSTART:20000103T090000Z', 'DURATION:PT30M', 'RRULE:FREQ=DAILY'], '2026-10-22', '2026-10-24')
     expect(found.map((o) => o.start)).toEqual(['2026-10-22T09:00:00.000Z', '2026-10-23T09:00:00.000Z'])
   })
 
-  it('counts an event that began before the window and ends in it', () => {
+  it('counts an event that began before the window', () => {
     const found = window(['UID:x', 'DTSTART:20261021T230000Z', 'DTEND:20261022T010000Z'], '2026-10-22', '2026-10-23')
     expect(found.map((o) => o.key)).toEqual(['2026-10-21T23:00:00.000Z'])
   })
@@ -129,13 +129,13 @@ describe('occurrencesOf', () => {
     expect(found.map((o) => o.start)).toEqual(['2026-10-19', '2026-10-20', '2026-10-21'])
   })
 
-  it('ends a series of days at an UNTIL in UTC on the day it names, in a zone ahead of UTC too', () => {
+  it('ends a series at an UNTIL in UTC on the day it names', () => {
     // The end of the 22nd in UTC is already the 23rd in Berlin, where the 23rd starts before it.
     const found = window(['UID:x', 'DTSTART;VALUE=DATE:20261020', 'RRULE:FREQ=DAILY;UNTIL=20261022T235959Z'], '2026-10-01', '2026-11-01')
     expect(found.map((o) => o.start)).toEqual(['2026-10-20', '2026-10-21', '2026-10-22'])
   })
 
-  it('adds what RDATE lists and takes away what EXDATE does, also by its day alone', () => {
+  it('adds what RDATE lists and takes away what EXDATE does', () => {
     const found = window(
       ['UID:x', 'DTSTART;TZID=Europe/Berlin:20261019T100000', 'RRULE:FREQ=DAILY;COUNT=4', 'RDATE;TZID=Europe/Berlin:20261025T150000', 'EXDATE;VALUE=DATE:20261021'],
       '2026-10-01',
@@ -157,7 +157,7 @@ describe('occurrencesOf', () => {
 describe('expand', () => {
   const weekly = ['UID:standup', 'DTSTART:20261019T080000Z', 'DTEND:20261019T081500Z', 'RRULE:FREQ=WEEKLY;COUNT=4', 'SUMMARY:Standup']
 
-  it('takes a changed occurrence’s time and what it says from the event that changes it', () => {
+  it('takes a changed occurrence’s time and text from its event', () => {
     const { events, zones } = calendar(weekly, ['UID:standup', 'RECURRENCE-ID:20261026T080000Z', 'DTSTART:20261026T120000Z', 'DTEND:20261026T121500Z', 'SUMMARY:Standup, later'])
     const found = expand(events, zones, at('2026-10-01'), at('2026-12-01'))
     expect(found.map((o) => [o.key, o.start])).toEqual([
@@ -174,12 +174,12 @@ describe('expand', () => {
     expect(expand(events, zones, at('2026-10-01'), at('2026-12-01'))).toHaveLength(3)
   })
 
-  it('keeps a cancelled occurrence without its series beside it, as Outlook gives one', () => {
+  it('keeps a cancelled occurrence without its series', () => {
     const { events, zones } = calendar(['UID:standup', 'RECURRENCE-ID:20261026T080000Z', 'DTSTART:20261026T080000Z', 'DTEND:20261026T081500Z', 'STATUS:CANCELLED'])
     expect(expand(events, zones, at('2026-10-01'), at('2026-12-01')).map((o) => o.start)).toEqual(['2026-10-26T08:00:00.000Z'])
   })
 
-  it('finds an occurrence moved into the window from outside it, and not one moved out', () => {
+  it('finds an occurrence moved into the window, not one moved out', () => {
     const { events, zones } = calendar(
       weekly,
       ['UID:standup', 'RECURRENCE-ID:20261102T080000Z', 'DTSTART:20261028T080000Z', 'DTEND:20261028T081500Z'],
@@ -188,7 +188,7 @@ describe('expand', () => {
     expect(expand(events, zones, at('2026-10-25'), at('2026-11-01')).map((o) => [o.key, o.start])).toEqual([['2026-11-02T08:00:00.000Z', '2026-10-28T08:00:00.000Z']])
   })
 
-  it('lists a changed occurrence that comes without its event, as an invitation to one of them does', () => {
+  it('lists a changed occurrence that comes without its event', () => {
     const { events, zones } = calendar(['UID:standup', 'RECURRENCE-ID:20261026T080000Z', 'DTSTART:20261026T120000Z', 'DTEND:20261026T121500Z'])
     expect(expand(events, zones, at('2026-10-01'), at('2026-12-01')).map((o) => o.start)).toEqual(['2026-10-26T12:00:00.000Z'])
   })
@@ -211,7 +211,7 @@ describe('events without a UID', () => {
 describe('a rule moved with its series', () => {
   const moved = (rule, from, to) => movedRule(rule, at(from), at(to))
 
-  it('moves the weekdays it picks by as many days, into the next week too, and alternate weeks with them', () => {
+  it('moves the weekdays it picks by as many days', () => {
     expect(moved('FREQ=WEEKLY;BYDAY=MO;COUNT=3', '2026-10-26', '2026-10-27')).toBe('FREQ=WEEKLY;BYDAY=TU;COUNT=3')
     expect(moved('FREQ=WEEKLY;BYDAY=MO,WE,FR', '2026-10-26', '2026-10-25')).toBe('FREQ=WEEKLY;BYDAY=SU,TU,TH')
     expect(moved('FREQ=WEEKLY;INTERVAL=2;BYDAY=SA,SU', '2026-10-24', '2026-10-25')).toBe('FREQ=WEEKLY;INTERVAL=2;BYDAY=SU,MO;WKST=TU')
@@ -220,7 +220,7 @@ describe('a rule moved with its series', () => {
     expect(occurrencesOf(events[0], zones, at('2026-10-01'), at('2026-12-01')).map((o) => o.start.slice(0, 10))).toEqual(['2026-10-25', '2026-10-26', '2026-11-08', '2026-11-09'])
   })
 
-  it('moves a day of the month into the next month, and the last day or weekday of the month stays the last', () => {
+  it('moves a day of the month into the next month', () => {
     expect(moved('FREQ=MONTHLY;BYMONTHDAY=31', '2026-10-31', '2026-11-01')).toBe('FREQ=MONTHLY;BYMONTHDAY=1')
     expect(moved('FREQ=MONTHLY;BYMONTHDAY=1,15', '2026-10-15', '2026-10-17')).toBe('FREQ=MONTHLY;BYMONTHDAY=3,17')
     expect(moved('FREQ=MONTHLY;BYMONTHDAY=-1', '2026-10-31', '2026-10-30')).toBe('FREQ=MONTHLY;BYMONTHDAY=-2')
@@ -231,7 +231,7 @@ describe('a rule moved with its series', () => {
     expect(moved('FREQ=YEARLY;BYMONTH=10;BYDAY=-1SA', '2026-10-31', '2026-11-01')).toBe('FREQ=YEARLY;BYMONTH=11;BYDAY=1SU')
   })
 
-  it('leaves a rule that picks no days, or a series that keeps its day, as it was', () => {
+  it('leaves a rule that picks no days as it was', () => {
     expect(moved('FREQ=WEEKLY;COUNT=4', '2026-10-26', '2026-10-27')).toBe('FREQ=WEEKLY;COUNT=4')
     expect(moved('FREQ=WEEKLY;BYDAY=MO', '2026-10-26', '2026-10-26')).toBe('FREQ=WEEKLY;BYDAY=MO')
   })

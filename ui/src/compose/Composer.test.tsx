@@ -33,7 +33,7 @@ describe('a contact group’s people in To and Cc', () => {
     [...([...document.querySelectorAll('.composer .field')].find((f) => f.querySelector('span')?.textContent === name)?.querySelectorAll('.recipient') ?? [])].map((c) => c.getAttribute('title'))
   const addresses = (n: number, from = 0) => club.members.slice(from, from + n).map((m) => m.address)
 
-  it('says when more than ten would see each other’s addresses, and moves them to Bcc, leaving the others', async () => {
+  it('says when more than ten would see each other’s addresses', async () => {
     const onExposed = vi.fn()
     open({ to: `Anna <anna@example.com>, ${line(8)}`, cc: line(3, 8) }, { onExposed }, (s) => (s.groups = [club]))
     await waitFor(() => expect(exposed()).toHaveTextContent('11 people from Book club will see each other’s addresses.'))
@@ -88,7 +88,7 @@ afterEach(() => {
 })
 
 describe('saving', () => {
-  it('saves to Drafts two seconds after a change, each time in place of the version before', async () => {
+  it('saves to Drafts two seconds after a change', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     const { server } = open()
     type(field('Subject')!, 'Hello')
@@ -137,7 +137,7 @@ describe('saving', () => {
     expect(server.requests('POST drafts')).toHaveLength(0)
   })
 
-  it('deletes the copy in Drafts once all that was written is taken out again, rather than save it empty', async () => {
+  it('deletes the copy in Drafts once all that was written is taken out, saving no empty one', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     const { server, onClose } = open()
     type(field('Subject')!, 'Hello')
@@ -152,7 +152,7 @@ describe('saving', () => {
     expect(server.requests('POST drafts')).toHaveLength(1)
   })
 
-  it('deletes the copy in Drafts of a reply whose own words are taken out again, its recipients, subject and quote as it began', async () => {
+  it('deletes the copy in Drafts of a reply whose own words are taken out', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     const reply = { to: 'anna@example.com', subject: 'Re: Lunch', inReplyTo: '<m1@example.com>', quote: '<p>On Tue, Anna wrote:</p><blockquote type="cite">Lunch?</blockquote>' }
     const { server, onClose } = open(reply)
@@ -170,7 +170,7 @@ describe('saving', () => {
     expect(server.requests('POST drafts')).toHaveLength(1)
   })
 
-  it('deletes the copy in Drafts of a reply to plain text once only its quote is left, which is in the text', async () => {
+  it('deletes the copy in Drafts of a reply to plain text once only its quote is left', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     const quote = 'On Tue, Anna wrote:\n\n> Lunch?'
     const { server, onClose } = open({ to: 'anna@example.com', subject: 'Re: Lunch', inReplyTo: '<m1@example.com>', text: `\n\n${quote}` })
@@ -212,7 +212,7 @@ describe('saving', () => {
     expect(server.requests('POST drafts').map((r) => r.body.to)).toEqual(['ben@example.com'])
   })
 
-  it('saves nothing to the account an emptied draft is moved to, and deletes it from the one it was saved in', async () => {
+  it('saves nothing to the account an emptied draft is moved to', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     const { server, onClose } = open({}, { accounts: [me, work] })
     type(body(), 'Some thoughts')
@@ -263,7 +263,7 @@ describe('sending', () => {
     expect(server.requests('POST drafts')).toHaveLength(0)
   })
 
-  it('hands over the copy in Drafts that a save under way makes, for the app to remove once sent', async () => {
+  it('hands over the copy in Drafts that a save under way makes', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     const { server, onSend } = open({ to: 'anna@example.com' })
     let finish = () => {}
@@ -290,7 +290,7 @@ describe('sending', () => {
     await waitFor(() => expect(onSend).toHaveBeenCalledTimes(2))
   })
 
-  it('shows the buttons below the message as icons, each with its name and key in its tip', () => {
+  it('shows the buttons below the message as icons', () => {
     open()
     expect(screen.getByRole('button', { name: 'Later' })).toHaveTextContent('')
     expect(screen.getByRole('button', { name: 'Later' })).toHaveAttribute('title', 'Send later  ⇧⌘↵')
@@ -355,7 +355,7 @@ describe('signing', () => {
     await waitFor(() => expect(onSend).toHaveBeenCalledWith(expect.objectContaining({ sign: false }), expect.any(Promise)))
   })
 
-  it('starts unsigned where the account’s settings say so, and offers nothing without a certificate for the address', async () => {
+  it('starts unsigned where the account’s settings say so, and offers no signing without a certificate', async () => {
     const { onSend } = open({ to: 'anna@example.com', subject: 'Plans' }, { accounts: [{ ...signer, smime: { addresses: ['me@example.com'], sign: false } }] })
     await userEvent.setup().click(sign()!)
     fireEvent.keyDown(body(), { key: 'Enter', metaKey: true })
@@ -382,7 +382,7 @@ describe('encrypting', () => {
     expect(onSend).toHaveBeenCalledWith(expect.objectContaining({ encrypt: true, sign: true }), expect.any(Promise))
   })
 
-  it('says a reply to encrypted mail won’t be, where the account has no certificate for the address it goes from', () => {
+  it('says a reply to encrypted mail won’t be, where there is no certificate', () => {
     const note = /^It won’t be encrypted: there is no certificate or key for team@example.com/
     open({ to: 'hr@example.org', subject: 'Re: Salaries', from: 'team@example.com', encrypt: true, text: 'Thanks!\n\n> The secret numbers' }, { accounts: [signer] })
     expect(screen.getByText(note)).toBeInTheDocument()
@@ -391,7 +391,7 @@ describe('encrypting', () => {
     expect(screen.queryByText(note)).not.toBeInTheDocument()
   })
 
-  it('names the recipients it can’t be encrypted to, and doesn’t send until they go or it goes unencrypted', async () => {
+  it('names the recipients it can’t be encrypted to, and doesn’t send until it goes unencrypted', async () => {
     const { server, onSend } = open({ to: 'Anna <anna@example.com>, ben@example.com', subject: 'Plans', encrypt: true }, { accounts: [signer] })
     const problem = 'Dispatch has no certificate for ben@example.com: it keeps the one signed mail from them comes with.'
     server.on('GET encryption', ({ params }) => ({ problem: params.get('addresses')!.includes('ben') ? problem : null }))
@@ -422,7 +422,7 @@ describe('encrypting', () => {
     await waitFor(() => expect(onSend).toHaveBeenCalledWith(expect.objectContaining({ encrypt: true, sign: false }), expect.any(Promise)))
   })
 
-  it('attaches the account’s public key as a file, and takes it off again, only with a PGP key for the address it is from', async () => {
+  it('attaches the account’s public key as a file, only with a PGP key', async () => {
     const withKey = { ...me, pgp: { addresses: ['me@example.com'], sign: false } }
     const { server, onSend } = open({ to: 'dora@example.org', subject: 'Plans' }, { accounts: [withKey] })
     server.on('GET accounts/a1/pgp/public', () => ({ key: '-----BEGIN PGP PUBLIC KEY BLOCK-----\nabc\n-----END PGP PUBLIC KEY BLOCK-----\n' }))
@@ -442,7 +442,7 @@ describe('encrypting', () => {
     expect(screen.queryByRole('button', { name: 'Key' })).not.toBeInTheDocument()
   })
 
-  it('offers nothing, and saves the draft unencrypted, without a certificate for the address it is from', async () => {
+  it('offers nothing, and saves the draft unencrypted, without a certificate', async () => {
     const { server } = open({ to: 'anna@example.com', subject: 'Plans', encrypt: true })
     expect(lock()).not.toBeInTheDocument()
     type(body(), 'Hello')
@@ -487,7 +487,7 @@ describe('protecting with a password', () => {
 })
 
 describe('asking for a read receipt', () => {
-  it('asks with ⇧⌘R or the Receipt button, keeps it in the saved draft, and sends with it; again takes it back', async () => {
+  it('asks with ⇧⌘R or the Receipt button, and sends with it', async () => {
     const { server, onSend } = open({ to: 'mira@example.com', subject: 'Plans' })
     const receipt = () => screen.getByRole('button', { name: 'Receipt' })
     expect(receipt()).toHaveAttribute('aria-pressed', 'false')
@@ -550,7 +550,7 @@ describe('kept on this Mac', () => {
     expect(server.kept.get('k1')).toEqual({ draft: expect.objectContaining({ text: 'First thoughts', kept: 'k1' }), open: true })
   })
 
-  it('lets the copy go once all that was written is taken out again, so that a quit leaves nothing to save', async () => {
+  it('lets the copy go once all that was written is taken out again', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     const { server } = open({ kept: 'k1' })
     type(body(), 'First thoughts')
@@ -596,7 +596,7 @@ describe('kept on this Mac', () => {
     expect(server.requests('POST drafts').map((r) => r.body.text)).toEqual([text])
   })
 
-  it('saves what was typed after the last save when Undo brings the draft back and it is closed as it was', async () => {
+  it('saves what was typed after the last save when Undo brings the draft back', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     const { onSend } = open({ kept: 'k1', to: 'anna@example.com', subject: 'Plan' })
     type(body(), 'Thanks.')
@@ -612,7 +612,7 @@ describe('kept on this Mac', () => {
     expect(reopened.server.requests('POST drafts').at(-1)?.body.text).toBe('Thanks. One more thing.')
   })
 
-  it('saves what was typed after the last save when the draft kept on this Mac is reopened and closed as it was', async () => {
+  it('saves what was typed after the last save when the draft kept on this Mac is reopened', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     const { server } = open({ kept: 'k1', to: 'anna@example.com', subject: 'Plan' })
     type(body(), 'Thanks.')
@@ -857,7 +857,7 @@ describe('a window of its own', () => {
     fireEvent.keyDown(body(), { key: 'O', metaKey: true, shiftKey: true })
   })
 
-  it('in one, is all the window shows, named by its subject, and closes as Esc would when the window is asked to', async () => {
+  it('in one, is all the window shows, named by its subject', async () => {
     const server = new FakeServer({ accounts: [me] }).install()
     const onClose = vi.fn()
     const composer = (closeRequest: number) => (
@@ -906,7 +906,7 @@ describe('snippets', () => {
     expect(offered()).toEqual([])
   })
 
-  it('chooses with the arrows and puts the snippet in with Enter, the caret after it', async () => {
+  it('chooses with the arrows and puts the snippet in with Enter', async () => {
     const { onSend } = open({}, { snippets })
     await userEvent.type(body(), 'Hello ;na')
     await userEvent.keyboard('{ArrowDown}')
@@ -936,7 +936,7 @@ describe('snippets', () => {
     expect(body()).toHaveValue('Hi Max, thanks')
   })
 
-  it('leaves {first_name} of a snippet for a recipient still to come, and fills it in from To, Cc or Bcc as the message goes', async () => {
+  it('leaves {first_name} of a snippet for a recipient still to come', async () => {
     const { onSend } = open({}, { snippets })
     await userEvent.click(body())
     await userEvent.keyboard(';name{Enter}')
@@ -991,7 +991,7 @@ describe('templates', () => {
     expect(screen.getAllByRole('option')[1]).toHaveTextContent('Our prices · Hi {first_name}, here are our prices.')
   })
 
-  it('puts one in where ; was typed, with its files, recipients and subject, the first name filled in', async () => {
+  it('puts one in where ; was typed, with its files, recipients and subject', async () => {
     const { onSend } = withTemplate({ text: '\n\n-- \nMe' })
     await userEvent.click(body())
     await userEvent.keyboard(';pri{Enter}')
@@ -1005,7 +1005,7 @@ describe('templates', () => {
     expect(onSend.mock.calls[0][0].attachments).toEqual([pdf])
   })
 
-  it('puts in what is offered for all that is typed, though ↵ comes before the last letter shows', async () => {
+  it('puts in what is offered for all that is typed', async () => {
     withTemplate({ to: 'max.weber@example.com' })
     await userEvent.click(body())
     await userEvent.keyboard(';pr')
@@ -1082,7 +1082,7 @@ describe('find and replace', () => {
   const count = () => document.querySelector('.find-bar [aria-live]')?.textContent
   const marked = () => [...document.querySelectorAll('.rich-text .find-mark')].map((m) => (m.hasAttribute('data-current') ? `[${m.textContent}]` : m.textContent))
 
-  it('finds with ⌘F, marking each match and going through them with ↵, ⇧↵ and ⌘G', () => {
+  it('finds with ⌘F, going through the matches with ↵, ⇧↵ and ⌘G', () => {
     open({ text: 'Lunch on Friday? Friday works, or friday next week.' })
     fireEvent.keyDown(body(), { key: 'f', code: 'KeyF', metaKey: true })
     expect(document.activeElement).toBe(finder())
@@ -1104,7 +1104,7 @@ describe('find and replace', () => {
     expect(count()).toBe('Not found')
   })
 
-  it('looks for what is selected, and Esc goes back to the text with the match selected, the composer still open', () => {
+  it('looks for what is selected, and Esc goes back to the text without closing the composer', () => {
     const { onClose } = open({ text: 'see the plan and the plan' })
     body().focus()
     body().setSelectionRange(8, 12)
@@ -1191,7 +1191,7 @@ describe('formatting', () => {
     expect(body().value).toBe('the plan')
   })
 
-  it('links what is selected to itself with ⌘K where it is an address, and Esc in the field only closes it', () => {
+  it('links what is selected with ⌘K where it is an address, and Esc in the field doesn’t close the composer', () => {
     const { onClose } = open({ text: 'see www.example.com' })
     select(4, 19)
     fireEvent.keyDown(body(), { key: 'k', metaKey: true })
@@ -1203,7 +1203,7 @@ describe('formatting', () => {
     expect(onClose).not.toHaveBeenCalled()
   })
 
-  it('makes lists and quotes with ⇧⌘8, ⇧⌘7 and ⇧⌘9, and carries a list on with Enter', () => {
+  it('makes lists and quotes with ⇧⌘8, ⇧⌘7 and ⇧⌘9', () => {
     open({ text: 'bread' })
     select(5)
     fireEvent.keyDown(body(), { key: '*', code: 'Digit8', metaKey: true, shiftKey: true })
@@ -1312,7 +1312,7 @@ describe('formatting', () => {
     expect(body().value).toBe('the [plan](https://example.com/plan)')
   })
 
-  it('puts the name of a shared document in place of its link pasted alone, which ⌘Z takes back', async () => {
+  it('puts the name of a shared document in place of its link pasted alone', async () => {
     const { server } = open({ text: 'See ' })
     const link = 'https://docs.google.com/document/d/1AbCdEfGhIjK/edit'
     server.on('GET links/name', ({ params }) => ({ name: params.get('url') === link && params.get('account') === 'a1' ? 'Q3 Budget' : null }))
@@ -1378,7 +1378,7 @@ describe('write with AI', () => {
     expect(body().getAttribute('placeholder')).toBe('Write your message…')
   })
 
-  it('writes a new message above the signature from a line of instruction, and ⌘Z puts back what was there', async () => {
+  it('writes a new message above the signature from a line of instruction', async () => {
     const { server } = open({ to: 'Anna <anna@example.com>', subject: 'Lunch', text: '\n\n-- \nFynn' }, { ai: true, signatures: { a1: 'Fynn' } })
     const answer = streaming()
     server.on('POST ai/write', () => answer.response)
@@ -1438,7 +1438,7 @@ describe('write with AI', () => {
     expect(line().placeholder).toBe('What should the reply say? ↵ alone drafts one.')
   })
 
-  it('gives the model the plain-text mail a reply answers, which is quoted in the text below the signature', async () => {
+  it('gives the model the plain-text mail a reply answers', async () => {
     const { server } = open({ text: '\n\n-- \nFynn\n\nOn Mon, Anna wrote:\n> Can we meet on Thursday?', inReplyTo: '<m1@example.com>' }, { ai: true, signatures: { a1: 'Fynn' } })
     server.on('POST ai/write', () => new Response('{"text":"Yes."}\n'))
     press(body(), 'j', { metaKey: true })
@@ -1453,7 +1453,7 @@ describe('write with AI', () => {
     expect(body().value).toBe('Yes.\n\n-- \nFynn\n\nOn Mon, Anna wrote:\n> Can we meet on Thursday?')
   })
 
-  it('gives the model the plain-text mail a forward passes on, though that mail has no Message-ID', async () => {
+  it('gives the model the plain-text mail a forward passes on', async () => {
     const mail = { subject: 'Lunch', from: { name: 'Anna', address: 'anna@example.com' }, replyTo: [], to: [], cc: [], date: '2026-10-20T10:00:00.000Z', references: [], html: null, text: 'Can we meet on Thursday?', attachments: [], unsubscribe: false }
     const { server } = open(replyDraft('forward', mail as Message, me, 'Fynn'), { ai: true, signatures: { a1: 'Fynn' } })
     server.on('POST ai/write', () => new Response('{"text":"See below."}\n'))
@@ -1467,7 +1467,7 @@ describe('write with AI', () => {
 
   // The server refuses to write with mail of an account left out of AI, which it knows by these; without them a reply
   // from another account sent that mail's quote to the model.
-  it('names the mail a reply answers and a forward passes on, for the server to keep mail left out of AI from the model', async () => {
+  it('names the mail a reply answers and a forward passes on', async () => {
     const { server } = open({ text: '', inReplyTo: '<m1@work.org>', quote: '<p>The budget is 5 million</p>' }, { ai: true })
     server.on('POST ai/write', () => new Response('{"text":"Thanks."}\n'))
     press(body(), 'j', { metaKey: true })
@@ -1484,7 +1484,7 @@ describe('write with AI', () => {
     expect(forward.server.requests('POST ai/write')[0].body).toMatchObject({ forwarding: '<m2@work.org>' })
   })
 
-  it('says so when the model wrote nothing, keeping the line open and the text as it was', async () => {
+  it('says so when the model wrote nothing', async () => {
     const { server } = open({ text: 'Hello Anna.' }, { ai: true })
     server.on('POST ai/write', () => new Response('{"text":"  "}\n'))
     press(body(), 'j', { metaKey: true })
@@ -1563,7 +1563,7 @@ describe('attachments', () => {
     ])
   })
 
-  it('lights up under files dragged over it, and attaches them dropped on it or beside it', async () => {
+  it('lights up under files dragged over it, and attaches them dropped', async () => {
     open()
     const composer = document.querySelector('.composer')!
     const files = (name: string) => ({ dataTransfer: { types: ['Files'], files: [new File(['x'], name, { type: 'application/pdf' })] } })
@@ -1682,7 +1682,7 @@ describe('asking before sending', () => {
   const send = () => fireEvent.keyDown(body(), { key: 'Enter', metaKey: true })
   const image: Attachment = { filename: 'chart.png', contentType: 'image/png', size: 3, content: 'AAAA', cid: 'c1@dispatch' }
 
-  it('asks when the text mentions an attachment and nothing is attached, and sends anyway on ↵', async () => {
+  it('asks when the text mentions an attachment and nothing is attached', async () => {
     const { onSend } = open({ to: 'anna@example.com', subject: 'Slides', text: 'I have attached the slides.' })
     send()
     expect(asked()).toHaveAccessibleName('No attachment')
@@ -1696,7 +1696,7 @@ describe('asking before sending', () => {
     expect(asked()).toBeNull()
   })
 
-  it('asks before a reply goes to an address nobody reads, and takes it out, leaving the others', async () => {
+  it('asks before a reply goes to an address nobody reads', async () => {
     const shop = { name: 'Shop', address: 'noreply@shop.example' }
     const order = { id: 'm1', uid: 1, accountId: 'a1', folder: 'INBOX', subject: 'Your order', from: shop, replyTo: [], to: [{ name: 'Me', address: 'me@example.com' }], cc: [{ name: 'Anna', address: 'anna@example.com' }], date: '2026-10-20T10:00:00.000Z', text: 'Shipped.', messageId: '<1@shop>', references: [] } as unknown as Message
     const { onSend } = open(replyDraft('all', order, me))
@@ -1735,7 +1735,7 @@ describe('asking before sending', () => {
       await waitFor(() => expect(onSend).toHaveBeenCalledTimes(1))
     })
 
-    it('says a reply goes to a list that sends as itself, offering no sender to reply to instead', async () => {
+    it('says a reply goes to a list that sends as itself, with no Reply to sender only', async () => {
       const dev = { name: 'Anna via Dev', address: 'dev@lists.example.com' }
       const post = { ...big, from: dev, replyTo: [dev], to: [dev], cc: [], list: { id: 'dev', name: 'Dev', post: dev.address } } as unknown as Message
       const { onSend } = open(replyDraft('reply', post, me))
@@ -1764,7 +1764,7 @@ describe('asking before sending', () => {
     await waitFor(() => expect(onSend).toHaveBeenCalledTimes(1))
   })
 
-  it('asks before sending from a shared mailbox Exchange last refused, and sends anyway on ↵', async () => {
+  it('asks before sending from a shared mailbox Exchange last refused', async () => {
     const info = { ...account('s1', 'info@work.org', 'Info'), via: 'a2', sendRefused: '2026-10-24T10:00:00.000Z' }
     const { onSend } = open({ accountId: 's1', to: 'anna@example.com', subject: 'Invoice', text: 'Here it is.' }, { accounts: [me, info] })
     send()
@@ -1876,7 +1876,7 @@ describe('asking before sending', () => {
         server.on('POST cloud/upload', () => ({ link, scope: 'anyone' }))
       }
 
-      it('puts the largest in Drive, its link above the signature, and sends without asking once the rest fit', async () => {
+      it('puts the largest in Drive, its link above the signature, and sends once the rest fit', async () => {
         const { server, onSend } = open(
           { to: 'anna@example.com', subject: 'Deck', text: `Here it is.${signatureBlock('Me')}`, attachments: [file('notes.pdf', 500_000), file('deck.pdf', 8_000_000)] },
           { accounts: [google], signatures: { a1: 'Me' } },
@@ -1973,7 +1973,7 @@ describe('asking before sending', () => {
         closed: body.links.includes(link) && body.recipients.includes('mia@partner.de') ? [{ link, name: 'Q3 Budget', people: ['mia@partner.de'] }] : [],
       }))
 
-    it('says so while writing, asking for the links in what was written and everyone it goes to', async () => {
+    it('says so while writing, asking for the links in what was written', async () => {
       const { server } = open({ to: 'Anna <anna@example.com>', cc: 'mia@partner.de', text: `See [Q3 Budget](${link}).\n\n> https://docs.google.com/document/d/quoted/edit` }, {}, notShared)
       await waitFor(() => expect(screen.getByText('“Q3 Budget” isn’t shared with mia@partner.de.')).toBeInTheDocument(), { timeout: 2000 })
       expect(server.requests('POST links/access').at(-1)!.body).toEqual({ account: 'a1', links: [link], recipients: ['anna@example.com', 'mia@partner.de'] })
@@ -2058,7 +2058,7 @@ describe('asking before sending', () => {
     expect(onSend).not.toHaveBeenCalled()
   })
 
-  it('asks about the attachment, then the subject, then sends, asking each only once', async () => {
+  it('asks about the attachment, then the subject, asking each only once', async () => {
     const { onSend } = open({ to: 'anna@example.com', text: 'See attached.' })
     send()
     expect(asked()).toHaveAccessibleName('No attachment')

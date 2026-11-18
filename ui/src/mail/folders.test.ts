@@ -7,12 +7,12 @@ const folder = (path: string, role: string | null = null, parent: string | null 
 const listed = (list: Folder[], order?: string[]) => sidebarFolders(list, order).map(({ folder, depth }) => `${'  '.repeat(depth)}${folderName(folder)}`)
 
 describe('sidebarFolders', () => {
-  it('lists the folders with a role first, in the order Gmail and Outlook use', () => {
+  it('lists the folders with a role first', () => {
     const list = [folder('Trash', 'trash'), folder('Sent', 'sent'), folder('INBOX', 'inbox'), folder('Junk', 'spam'), folder('Archive', 'archive'), folder('Drafts', 'drafts')]
     expect(listed(list)).toEqual(['Inbox', 'Drafts', 'Sent', 'Done', 'Spam', 'Trash'])
   })
 
-  it('lists the user’s own folders after them by name, each under the folder it is in', () => {
+  it('lists the user’s own folders after them by name', () => {
     const list = [
       folder('INBOX', 'inbox'),
       folder('Projects/Pitch Night', null, 'Projects'),
@@ -26,7 +26,7 @@ describe('sidebarFolders', () => {
     expect(listed(list)).toEqual(['Inbox', 'Projects', '  Budget', '  Pitch Night', '    Venue', 'projects 9', 'projects 10', 'Projects-Old'])
   })
 
-  it('names Outlook’s Conversation History in English, among the user’s own folders by that name', () => {
+  it('names Outlook’s Conversation History in English', () => {
     const list = [folder('INBOX', 'inbox'), folder('Verlauf der Unterhaltung', 'history'), folder('Clients'), folder('Receipts')]
     expect(listed(list)).toEqual(['Inbox', 'Clients', 'Conversation History', 'Receipts'])
   })
@@ -36,12 +36,12 @@ describe('sidebarFolders', () => {
     expect(listed(list)).toEqual(['Inbox', 'Acme', 'Receipts'])
   })
 
-  it('lists Gmail’s Important among the folders with a role, after Snoozed, named in the language shown', () => {
+  it('lists Gmail’s Important among the folders with a role', () => {
     const list = [folder('INBOX', 'inbox'), folder('[Gmail]/Sent Mail', 'sent', '[Gmail]'), folder('[Gmail]/Wichtig', 'important', '[Gmail]'), folder('Clients'), folder('[Gmail]/Starred', 'starred', '[Gmail]'), folder('[Gmail]/Zurückgestellt', 'snoozed', '[Gmail]')]
     expect(listed(list)).toEqual(['Inbox', 'Starred', 'Snoozed', 'Important', 'Sent', 'Clients'])
   })
 
-  it('keeps the order folders were dragged into among those beside them, with new ones after', () => {
+  it('keeps the order folders were dragged into', () => {
     const list = [
       folder('INBOX', 'inbox'),
       folder('Sent', 'sent'),
@@ -64,7 +64,7 @@ describe('sidebarFolders', () => {
 })
 
 describe('unfoldedFolders', () => {
-  it('leaves out what is inside a folded folder, however deep, and says which folders hold others', () => {
+  it('leaves out what is inside a folded folder', () => {
     const list = [
       folder('INBOX', 'inbox'),
       folder('Projects'),
@@ -93,11 +93,11 @@ describe('folders others share', () => {
     team('Shared/team@acme.de/Projects', 'lrswitekx'),
   ]
 
-  it('come after the user’s own, each owner’s under their inbox, named by whose it is', () => {
+  it('come after the user’s own, under their owner’s inbox', () => {
     expect(listed(list)).toEqual(['Inbox', 'Receipts', 'team@acme.de', '  Projects', '  Support'])
   })
 
-  it('allow only what their rights say, and the user’s own anything', () => {
+  it('allow only what their rights say', () => {
     const [support, , inbox, receipts, projects] = list
     expect(['seen', 'flag', 'move', 'insert', 'create', 'change'].filter((what) => mayIn(support, what as 'seen'))).toEqual(['seen'])
     expect(['seen', 'flag', 'move', 'insert', 'create', 'change'].filter((what) => mayIn(inbox, what as 'seen'))).toEqual(['seen', 'flag', 'move', 'insert'])
@@ -112,7 +112,7 @@ describe('folders others share', () => {
 describe('folderName', () => {
   afterEach(() => setLanguage('en'))
 
-  it('names a folder with a role, and Exchange’s own, in the language shown, whatever the mailbox calls them', () => {
+  it('names a folder with a role in the language shown', () => {
     const sent = { path: 'Gesendete Elemente', name: 'Gesendete Elemente', role: 'sent', builtIn: 'sentitems' }
     const history = { path: 'Conversation History', name: 'Conversation History', role: 'history', builtIn: 'conversationhistory' }
     const syncIssues = { path: 'Sync Issues', name: 'Sync Issues', role: null, builtIn: 'syncissues' }

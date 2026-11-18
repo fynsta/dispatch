@@ -100,7 +100,7 @@ describe('a group address in the panel', () => {
     return onSearch
   }
 
-  it('says what it is, how many are in it and that you are, lists who, and shows all mail with one of them', () => {
+  it('says what a group is and lists who is in it', () => {
     const onSearch = show({ kind: 'directory', size: 3, members: [anna, ben], you: true })
     const aside = panel()!
     expect(within(aside).getByText('Group · 3 people')).toBeInTheDocument()
@@ -114,7 +114,7 @@ describe('a group address in the panel', () => {
     expect(onSearch).toHaveBeenCalledWith('with:ben@example.com')
   })
 
-  it('offers to ask the account’s admin to let Dispatch see who is in a Microsoft group', () => {
+  it('offers to ask the admin to show a Microsoft group', () => {
     show({ kind: 'microsoft365', size: null, members: null, you: null, allow: me.id })
     expect(panel()!.querySelector('.allow-access')).not.toBeNull()
   })
@@ -154,7 +154,7 @@ async function readPlan() {
 afterEach(() => vi.restoreAllMocks())
 
 describe('the person panel', () => {
-  it('shows who the open message is from, and what you have to do with each other', async () => {
+  it('shows who the open message is from', async () => {
     const server = await start()
     await readPlan()
     await waitFor(() => expect(shown()).toBe('Ben Okafor'))
@@ -177,7 +177,7 @@ describe('the person panel', () => {
     expect(panel()!.querySelector('.their-time .zone-pick')!.getAttribute('title')).toMatch(/^UTC−[45]\nBy when their mail was sent$/)
   })
 
-  it('says what the clock says in their zone, while it isn’t what yours says', () => {
+  it('says what the clock says in their zone', () => {
     // 16:40 in Berlin, in summer time. The time reads as the app's clock does.
     const at = (h: number, m: number) => clock(new Date(2026, 0, 1, h, m))
     const now = new Date('2026-07-01T14:40:00Z')
@@ -190,7 +190,7 @@ describe('the person panel', () => {
     expect(theirTime('America/Los_Angeles', new Date('2026-07-01T20:30:00Z'))).toBe(at(13, 30))
   })
 
-  it('goes through the people in the conversation with [ and ], and follows N and P', async () => {
+  it('goes through the people in the conversation', async () => {
     await start()
     await readPlan()
     await waitFor(() => expect([...panel()!.querySelectorAll('.people button')].map((b) => b.getAttribute('aria-label'))).toEqual(['Anna Schmidt', 'Ben Okafor', 'Lea Brandt']))
@@ -218,7 +218,7 @@ describe('the person panel', () => {
     expect(shown()).toBe('Anna Schmidt')
   })
 
-  it('hides with I where it fits, which it remembers, and shows again', async () => {
+  it('hides and shows with I', async () => {
     const server = await start()
     await readPlan()
     await waitFor(() => expect(panel()).toBeTruthy())
@@ -229,7 +229,7 @@ describe('the person panel', () => {
     expect(panel()).toBeTruthy()
   })
 
-  it('hides when its edge is dragged hard to the right, unless dragged back before letting go', async () => {
+  it('hides when its edge is dragged to the right and let go there', async () => {
     vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(288)
     const server = await start()
     await readPlan()
@@ -262,7 +262,7 @@ describe('the person panel', () => {
     expect(screen.getAllByRole('button', { name: 'Show person' })).toBeTruthy()
   })
 
-  it('shows over the conversation on I in a narrow window, until I or Esc', async () => {
+  it('shows over the conversation in a narrow window without being remembered', async () => {
     const server = await start({ room: false })
     await readPlan()
     // Not shown beside it, so the head offers to show it, not to hide it.
@@ -281,7 +281,7 @@ describe('the person panel', () => {
     expect(server.requests('POST settings')).toEqual([])
   })
 
-  it('takes the keys after ⇧I: J and K go through its rows, and Esc gives them back', async () => {
+  it('takes the keys after ⇧I', async () => {
     await start()
     await readPlan()
     press('[')
@@ -325,7 +325,7 @@ describe('the person panel', () => {
     expect(server.requests('GET messages').filter((r) => r.params.get('q'))).toEqual([])
   })
 
-  it('marks their waiting message as needing no answer with Done, leaving it in the inbox, or archives it as Settings says', async () => {
+  it('marks their waiting message as needing no answer', async () => {
     const lunch = mail({ subject: 'Lunch?', messageId: '<lunch@test>', from: anna, to: [self], date: day(12) })
     const done = async (settings = {}) => {
       const server = await start({ settings })
@@ -369,7 +369,7 @@ describe('the person panel', () => {
     expect(panel()).toBeNull()
   })
 
-  it('names them with the label of the address shown, and labels each of their addresses', async () => {
+  it('names them with the label of the address shown', async () => {
     const server = await start()
     const labels = { 'anna@example.com': 'Studio', 'anna@schmidt.example': 'Privat' }
     server.on('GET person', ({ params }) => (params.get('address') === 'anna@example.com' ? { ...annaInfo, labels } : nobody(params.get('address')!)))
@@ -405,7 +405,7 @@ describe('the person panel', () => {
 })
 
 describe('the person panel beside the list', () => {
-  it('shows the people of the selected conversation where the list keeps its room, and goes with what is selected', async () => {
+  it('shows the people of the selected conversation', async () => {
     const server = await start()
     await waitFor(() => expect(shown()).toBe('Ben Okafor'))
     expect(document.querySelector('.reader')).toBeNull()
@@ -420,7 +420,7 @@ describe('the person panel beside the list', () => {
     expect(shown()).toBe('Ben Okafor')
   })
 
-  it('hides and shows with I, as beside a conversation, and writes to them from the account of the conversation', async () => {
+  it('hides and shows with I beside a conversation', async () => {
     const server = await start()
     await waitFor(() => expect(panel()).toBeTruthy())
     press('i')
@@ -433,7 +433,7 @@ describe('the person panel beside the list', () => {
     await waitFor(() => expect(recipientsIn('To')).toBe('Ben Okafor <ben@example.com>'))
   })
 
-  it('stays out of a narrow window’s list until I shows it over the list, which Esc takes away', async () => {
+  it('stays out of a narrow window’s list', async () => {
     await start({ room: false })
     expect(panel()).toBeNull()
     press('i')
@@ -444,7 +444,7 @@ describe('the person panel beside the list', () => {
     expect(firstShown('.list-row')).toBeTruthy()
   })
 
-  it('stays out of the list while mail opens beside it, where the conversation has the room', async () => {
+  it('stays out of the list while mail opens beside it', async () => {
     await start({ settings: { appearance: { readingPane: 'right' } } })
     expect(document.querySelector('.beside.split')).toBeTruthy()
     expect(panel()).toBeNull()

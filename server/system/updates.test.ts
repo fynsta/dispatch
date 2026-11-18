@@ -19,7 +19,7 @@ const setup = (run, options = {}) => {
 }
 
 describe('updating', () => {
-  it('downloads in the background, installs when Dispatch quits, and restarts only when asked', async () => {
+  it('downloads in the background and restarts only when asked', async () => {
     const { autoUpdater, updates, changes } = setup((u) => {
       u.emit('checking-for-update')
       u.emit('update-available', { version: '0.3.0' })
@@ -36,7 +36,7 @@ describe('updating', () => {
     expect(autoUpdater.quitAndInstall).toHaveBeenCalledWith(true, true)
   })
 
-  it('does not look again while one is downloaded, and installs nothing before that', async () => {
+  it('does not look again while one is downloaded', async () => {
     const { autoUpdater, updates } = setup((u) => u.emit('update-downloaded', { version: '0.3.0' }))
     expect(updates.install()).toBe(false)
     await updates.check()
@@ -44,7 +44,7 @@ describe('updating', () => {
     expect(autoUpdater.checkForUpdates).toHaveBeenCalledTimes(1)
   })
 
-  it('looks by itself only where Settings lets it, but always when asked', async () => {
+  it('looks by itself only where Settings lets it', async () => {
     let allowed = false
     const { autoUpdater, updates } = setup((u) => u.emit('update-not-available'), { automatic: () => allowed })
     await updates.check()
@@ -62,7 +62,7 @@ describe('updating', () => {
     expect(autoUpdater.checkForUpdates).not.toHaveBeenCalled()
   })
 
-  it('says nothing is new, or that it failed, only to a check the user asked for', async () => {
+  it('says nothing is new only to a check the user asked for', async () => {
     const quiet = setup((u) => u.emit('update-not-available'))
     await quiet.updates.check()
     expect(quiet.updates.state().status).toBe('idle')

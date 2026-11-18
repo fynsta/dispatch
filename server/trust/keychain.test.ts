@@ -41,7 +41,7 @@ describe('with the Keychain’s stand-in', () => {
     expect((await keychain.certificates()).map((c) => c.toString('base64'))).toEqual([certificates[0], certificates[1]].map((c) => c.toString('base64')))
   })
 
-  it('signs mail with a key that stays in the Keychain, which other apps check as any signature', async () => {
+  it('signs mail with a key that stays in the Keychain', async () => {
     const before = uses()
     const { source, security } = await open(await sign(plain, inKeychain), { anchors })
     expect(security).toEqual({ signed: { address: 'alice@example.test', name: 'Alice Example', ok: true } })
@@ -49,7 +49,7 @@ describe('with the Keychain’s stand-in', () => {
     expect(uses()).toBe(before + 1)
   })
 
-  it('opens mail encrypted to a certificate whose key is in the Keychain', async () => {
+  it('opens mail encrypted to a certificate in the Keychain', async () => {
     const mine = { certificates, key: null }
     const sent = encrypt(plain, [certificates[0]])
     const opened = await open(sent, { keys: [mine] })
@@ -59,7 +59,7 @@ describe('with the Keychain’s stand-in', () => {
     expect((await open(encrypted(headers, content, alice.cert), { keys: [mine] })).security).toEqual({ encrypted: { ok: true } })
   })
 
-  it('asks the Keychain only for mail that is encrypted to its certificate', async () => {
+  it('asks the Keychain only for mail encrypted to its certificate', async () => {
     const other = ca.person('Carol Example', 'carol@example.test')
     const before = uses()
     const opened = await open(encrypted(headers, content, other.cert), { keys: [{ certificates, key: null }] })
@@ -115,7 +115,7 @@ describe.skipIf(process.platform !== 'darwin' || !existsSync(built))('with the m
     } catch {}
   })
 
-  it('finds the identity, signs with its key and opens mail encrypted to it', async () => {
+  it('finds the identity, signs and opens mail', async () => {
     expect(await keychain.identities()).toEqual([certificates[0]])
     const { security } = await open(await sign(plain, inKeychain), { anchors })
     expect(security.signed).toEqual({ address: 'alice@example.test', name: 'Alice Example', ok: true })

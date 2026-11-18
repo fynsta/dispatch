@@ -21,7 +21,7 @@ const contact = (id: string, fields: Partial<ContactRecord> & { phones?: string[
 const ids = (groups: ContactRecord[][]) => groups.map((g) => g.map((r) => r.id).sort())
 
 describe('finding duplicates', () => {
-  it('holds contacts that share an address to be one person, as together.ts does', () => {
+  it('holds contacts that share an address to be one person', () => {
     const groups = duplicateGroups([contact('1', { name: 'Anna Weber', addresses: ['anna@acme.example'] }), contact('2', { name: 'A. W.', addresses: ['ANNA@acme.example'.toLowerCase(), 'a@home.example'] }), contact('3', { name: 'Ben', addresses: ['ben@acme.example'] })])
     expect(ids(groups)).toEqual([['1', '2']])
   })
@@ -31,7 +31,7 @@ describe('finding duplicates', () => {
     expect(groups).toEqual([])
   })
 
-  it('holds the same full name to be one person, in any order or case, unless they work at different organisations', () => {
+  it('holds the same full name to be one person, but not at different organisations', () => {
     const groups = duplicateGroups([
       contact('1', { name: 'Anna Weber', organization: 'Studio Weber' }),
       contact('2', { name: 'Weber, Anna', organization: 'Studio Weber GmbH' }),
@@ -79,7 +79,7 @@ describe('edits between two readings of a copy', () => {
     expect(unchanged(editsOf(was, { ...was, details: { ...was.details, phones: [{ kind: 'other', value: '0170 2345678' }] } }))).toBe(true)
   })
 
-  it('makes each copy’s edits to another, keeping what that one has its own way, and the later of two given one field', () => {
+  it('makes each copy’s edits to another', () => {
     const outlook = { ...was, details: { ...was.details, phones: [{ kind: 'mobile' as const, value: '0170 2345678' }] } }
     const a = editsOf(was, { ...was, title: 'Designer', details: { ...was.details, phones: [] } }, '2026-11-02T09:00:00Z')
     const b = editsOf(was, { ...was, title: 'Lead Designer', addresses: [...was.addresses, 'anna@home.example'] }, '2026-11-02T10:00:00Z')
@@ -91,7 +91,7 @@ describe('edits between two readings of a copy', () => {
     expect(result.organization).toBe('Studio Weber')
   })
 
-  it('carries an address’s new label to another copy, and the later of two', () => {
+  it('carries an address’s new label to another copy', () => {
     const labelled = editsOf(was, { ...was, labels: { 'anna@acme.example': 'Studio' } }, '2026-11-02T09:00:00Z')
     expect(labelled.labels).toEqual({ 'anna@acme.example': 'Studio' })
     expect(unchanged(labelled)).toBe(false)
@@ -127,7 +127,7 @@ describe('merging', () => {
     },
   })
 
-  it('keeps every address, number, postal address and website once, the fuller name, the kept one’s organisation and a birthday with its year', () => {
+  it('keeps every address, number and website once', () => {
     const merged = mergedOf([kept, other])
     expect(merged).toMatchObject({ name: 'Anna Weber', organization: 'Studio Weber', title: 'Designer', addresses: ['anna@acme.example', 'anna@home.example'] })
     expect(merged.details.phones.map((p) => p.value)).toEqual(['+49 170 2345678', '+49 30 1234567'])
@@ -137,7 +137,7 @@ describe('merging', () => {
     expect(merged.details.notes).toBe('Prefers calls in the morning')
   })
 
-  it('takes the name with more words where the other’s are among them, and keeps the kept one’s where they differ', () => {
+  it('takes the name with more words', () => {
     expect(mergedOf([contact('1', { name: 'Anna Schmidt' }), contact('2', { name: 'Anna M. Schmidt' })]).name).toBe('Anna M. Schmidt')
     expect(mergedOf([contact('1', { name: 'A. Schmidt' }), contact('2', { name: 'Anna Schmidt' })]).name).toBe('Anna Schmidt')
     expect(mergedOf([contact('1', { name: 'Anna W.' }), contact('2', { name: 'Anna Weber' })]).name).toBe('Anna Weber')
@@ -145,7 +145,7 @@ describe('merging', () => {
     expect(mergedOf([contact('1', { name: 'Anna Schmidt' }), contact('2', { name: 'Annie Becker' })]).name).toBe('Anna Schmidt')
   })
 
-  it('merges copies in one account into one, and leaves one in every other account', () => {
+  it('merges copies in one account into one', () => {
     const at = (id: string, account: string) => contact(id, { place: { account, contact: id } })
     const plan = planOf([at('g1', 'google'), at('o1', 'outlook'), at('g2', 'google'), { ...at('b1', ''), place: { book: 'icloud', contact: 'b1.vcf' } }])
     expect(plan.map((p) => [p.stays.id, p.gone.map((r) => r.id)])).toEqual([
@@ -155,7 +155,7 @@ describe('merging', () => {
     ])
   })
 
-  it('holds copies in different accounts that hold the same to be in sync, and no longer duplicates', () => {
+  it('holds copies in different accounts that hold the same to be in sync', () => {
     const anna = { name: 'Anna Weber', addresses: ['anna@acme.example'], phones: ['+49 170 2345678'] }
     const google = contact('g', { ...anna, place: { account: 'google', contact: 'g' } })
     const outlook = contact('o', { ...anna, place: { account: 'outlook', contact: 'o' } })
@@ -165,12 +165,12 @@ describe('merging', () => {
     expect(inSync([google, { ...outlook, place: { account: 'google', contact: 'o' } }])).toBe(false)
   })
 
-  it('labels each address as the kept contact does, else as another does', () => {
+  it('labels each address as the kept contact does', () => {
     const merged = mergedOf([{ ...kept, labels: { 'anna@acme.example': 'Studio' } }, { ...other, labels: { 'anna@acme.example': 'Büro', 'anna@home.example': 'Privat' } }])
     expect(merged.labels).toEqual({ 'anna@acme.example': 'Studio', 'anna@home.example': 'Privat' })
   })
 
-  it('holds copies whose addresses are labelled differently to be out of sync', () => {
+  it('holds copies with different labels to be out of sync', () => {
     const anna = { name: 'Anna Weber', addresses: ['anna@acme.example'] }
     const google = contact('g', { ...anna, labels: { 'anna@acme.example': 'Studio' }, place: { account: 'google', contact: 'g' } })
     const outlook = contact('o', { ...anna, place: { account: 'outlook', contact: 'o' } })

@@ -12,7 +12,7 @@ describe('a key pressed', () => {
     expect(down('J')).toBe('⇧J')
   })
 
-  it('is the letter itself with Caps Lock on, which sends a capital without ⇧', () => {
+  it('is the letter itself with Caps Lock on', () => {
     const caps: Partial<KeyboardEvent> = { getModifierState: (m) => m === 'CapsLock' }
     expect(down('J', { ...caps, code: 'KeyJ' })).toBe('J')
     // ⇧ with Caps Lock on sends a small letter, with ⇧ up.
@@ -27,20 +27,20 @@ describe('a key pressed', () => {
     expect(down(' ', { shiftKey: true })).toBe('⇧Space')
   })
 
-  it('is the character typed, its ⇧ in it, so # and ? are the same on any keyboard', () => {
+  it('is the character typed, whatever the keyboard', () => {
     expect(down('#', { shiftKey: true })).toBe('#')
     expect(down('#')).toBe('#')
     expect(down('?', { shiftKey: true })).toBe('?')
   })
 
-  it('is the character ⌥ types on keyboards that need it, such as [ on a German one', () => {
+  it('is the character ⌥ types where needed', () => {
     expect(down('[', { altKey: true, code: 'Digit5' })).toBe('[')
     // ⌥ with a letter that starts an accent is the letter.
     expect(down('Dead', { altKey: true, code: 'KeyU' })).toBe('⌥U')
     expect(down('ø', { altKey: true, code: 'KeyO' })).toBe('⌥O')
   })
 
-  it('is the letter of the key on a layout whose letters are not Latin, as ⌘K on a Russian one', () => {
+  it('is the key’s letter on a non-Latin layout', () => {
     expect(down('к', { code: 'KeyK' })).toBe('K')
     expect(down('К', { code: 'KeyK', shiftKey: true })).toBe('⇧K')
     const command = keyOf({ key: 'к', code: 'KeyK', metaKey: true, ctrlKey: false, altKey: false, shiftKey: false }, true)
@@ -58,7 +58,7 @@ describe('a key pressed', () => {
 })
 
 describe('the keymap', () => {
-  it('has no two shortcuts on the same key in the same place by default', () => {
+  it('has no two default shortcuts on the same key', () => {
     for (const s of SHORTCUTS) for (const key of s.keys) expect([s.id, key, clashes(DEFAULT_KEYMAP, s.id, key)]).toEqual([s.id, key, []])
   })
 
@@ -86,14 +86,14 @@ describe('the keymap', () => {
     expect(lookup(keymap, '#', 'list')).toBeUndefined()
   })
 
-  it('says which shortcuts a key would clash with, the start of a sequence among them', () => {
+  it('says which shortcuts a key would clash with', () => {
     expect(clashes(DEFAULT_KEYMAP, 'done', 'S')).toEqual(['star'])
     expect(clashes(DEFAULT_KEYMAP, 'star', 'G')).toEqual(expect.arrayContaining(['inbox', 'go-trash']))
     // The calendar's A and reply all's are never pressed in the same place.
     expect(clashes(DEFAULT_KEYMAP, 'reply-all', 'A')).toEqual([])
   })
 
-  it('takes ⌃ for ⌘, as keyboards other than the Mac’s have it', () => {
+  it('takes ⌃ for ⌘ off the Mac', () => {
     expect(asCommand('⌃K', false)).toBe('⌘K')
     expect(asCommand('⌃⇧P', false)).toBe('⇧⌘P')
     expect(asCommand('⌃⌘S', false)).toBeUndefined()
@@ -102,7 +102,7 @@ describe('the keymap', () => {
     expect(asCommand('⌃K', true)).toBeUndefined()
   })
 
-  it('refuses the keys that always do what they do, and the Mac’s', () => {
+  it('refuses the keys that always do what they do', () => {
     expect(refused('Esc')).toBe('Esc always does what it does')
     expect(refused('⌘Q')).toBe('⌘Q is the Mac’s')
     expect(refused('⌘⌫')).toBeUndefined()
@@ -118,7 +118,7 @@ describe('the keymap', () => {
 })
 
 describe('a key for aria-keyshortcuts', () => {
-  it('is written as ARIA has it, with Control for ⌘ off the Mac', () => {
+  it('is written as ARIA has it', () => {
     expect(ariaKey('⇧U')).toBe('Shift+U')
     expect(ariaKey('⌘⌫')).toBe('Meta+Backspace')
     expect(ariaKey('⌃⌥⇧⌘↑')).toBe('Control+Alt+Shift+Meta+ArrowUp')
@@ -135,7 +135,7 @@ describe('a key for aria-keyshortcuts', () => {
 describe('off the Mac', () => {
   const pc = (key: string, init: Partial<KeyboardEvent> = {}) => keyOf({ key, code: '', metaKey: false, ctrlKey: false, altKey: false, shiftKey: false, ...init }, false)
 
-  it('takes Ctrl for ⌘ and the Windows or Super key for ⌃, so a keymap means the same keys', () => {
+  it('takes Ctrl for ⌘ and the Windows key for ⌃', () => {
     expect(pc('k', { ctrlKey: true, code: 'KeyK' })).toBe('⌘K')
     expect(pc('S', { ctrlKey: true, shiftKey: true, code: 'KeyS' })).toBe('⇧⌘S')
     expect(pc('u', { ctrlKey: true, altKey: true, code: 'KeyU' })).toBe('⌥⌘U')
@@ -143,7 +143,7 @@ describe('off the Mac', () => {
     expect(pc('1', { ctrlKey: true, code: 'Digit1' })).toBe('⌘1')
   })
 
-  it('takes what AltGr types, which Windows reports as Ctrl and Alt, as the character', () => {
+  it('takes what AltGr types as the character', () => {
     expect(pc('[', { ctrlKey: true, altKey: true, code: 'Digit8' })).toBe('[')
     expect(pc('@', { ctrlKey: true, altKey: true, code: 'KeyQ' })).toBe('@')
   })

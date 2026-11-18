@@ -61,7 +61,7 @@ describe('web addresses', () => {
     expect(pointsInside(url)).toBe(true)
   })
 
-  it('do not by a public number or a name, whose addresses are checked as it is connected to', () => {
+  it('do not by a public number or a name', () => {
     expect(pointsInside('https://93.184.216.34/icon.png')).toBe(false)
     expect(pointsInside('https://example.com/icon.png')).toBe(false)
   })
@@ -92,7 +92,7 @@ describe('fetching from the internet only', () => {
   beforeEach(() => (asked = []))
 
   // A name that rebinds: it answers a public address to a lookup made first, as a check would make, and this Mac's to the connection's.
-  it('refuses a name by the address it is connected to, whatever it answered before', async () => {
+  it('refuses a name by the address it is connected to', async () => {
     answers.set('localhost.', [{ address: '127.0.0.1', family: 4 }])
     earlier.set('localhost.', [{ address: '93.184.216.34', family: 4 }])
     await expect(fetchPublic(`http://localhost.:${server.address().port}/secret`)).rejects.toMatchObject({ code: 'PRIVATE' })

@@ -37,7 +37,7 @@ function setupKeys(onCertificate = vi.fn()) {
 }
 
 describe('AccountSettings', () => {
-  it('shows what is set for the account, with its domain as the name it has without one', () => {
+  it('shows what is set for the account', () => {
     setup({ ...work, color: 265 }, 'Me\nWork Inc.')
     expect(screen.getByRole('heading', { name: 'me@work.org' })).toBeInTheDocument()
     expect(screen.getByText('Microsoft')).toBeInTheDocument()
@@ -49,7 +49,7 @@ describe('AccountSettings', () => {
     expect(screen.getByLabelText('Signature')).toHaveValue('Me\nWork Inc.')
   })
 
-  it('heads the page with the name as it is typed, and the address below it', () => {
+  it('heads the page with the name as it is typed', () => {
     setup()
     fireEvent.change(screen.getByLabelText('Name in Dispatch'), { target: { value: 'LAUNCH' } })
     expect(screen.getByRole('heading', { name: 'LAUNCH' })).toBeInTheDocument()
@@ -95,7 +95,7 @@ describe('AccountSettings', () => {
     expect(onSave).not.toHaveBeenCalled()
   })
 
-  it('lists what Microsoft allows the account, and asks again for what it doesn’t', async () => {
+  it('lists what Microsoft allows the account', async () => {
     answers['GET accounts/a2/permissions'] = [
       { id: 'send', what: 'Send mail', scopes: ['https://graph.microsoft.com/Mail.Send'], granted: true, admin: false },
       {
@@ -140,7 +140,7 @@ describe('AccountSettings', () => {
     expect(sent.find((s) => s.key === 'POST oauth')?.body).toEqual({ provider: 'microsoft', email: 'me@work.org', ask: ['send', 'settings'] })
   })
 
-  it('offers nothing to ask for when everything is allowed, and lists nothing for a password account', async () => {
+  it('offers nothing to ask for when everything is allowed', async () => {
     answers['GET accounts/a2/permissions'] = [{ id: 'send', what: 'Send mail', scopes: ['https://graph.microsoft.com/Mail.Send'], granted: true, admin: false }]
     const { unmount } = setup()
     expect(await screen.findByText('Send mail')).toBeInTheDocument()
@@ -152,7 +152,7 @@ describe('AccountSettings', () => {
   })
 
   describe('certificate', () => {
-    it('adds a certificate from its file and password, and shows what it is', async () => {
+    it('adds a certificate from its file and password', async () => {
       answers['GET accounts/a2/smime'] = null
       answers['POST accounts/a2/smime'] = { addresses: ['me@work.org'], name: 'Me Myself', issuer: 'Work Authority', expires: '2027-10-21T00:00:00.000Z', sign: true }
       const user = userEvent.setup()
@@ -166,7 +166,7 @@ describe('AccountSettings', () => {
       expect(screen.getByLabelText('Sign new mail with it')).toBeChecked()
     })
 
-    it('uses a certificate from the Keychain, whose key stays there', async () => {
+    it('uses a certificate from the Keychain', async () => {
       answers['GET accounts/a2/smime'] = null
       answers['GET keychain/identities'] = {
         here: true,
@@ -186,7 +186,7 @@ describe('AccountSettings', () => {
       expect(sent.find((s) => s.key === 'POST accounts/a2/smime')?.body).toEqual({ keychain: 'def' })
     })
 
-    it('turns signing off, and says when the certificate is for another address', async () => {
+    it('turns signing off', async () => {
       answers['GET accounts/a2/smime'] = { addresses: ['me@home.org'], name: null, issuer: null, expires: '2027-10-21T00:00:00.000Z', sign: true }
       answers['PATCH accounts/a2/smime'] = { ...(answers['GET accounts/a2/smime'] as object), sign: false }
       const user = userEvent.setup()
@@ -201,7 +201,7 @@ describe('AccountSettings', () => {
   describe('PGP key', () => {
     const key = { fingerprint: '0123456789ABCDEF0123456789ABCDEF01234567', addresses: ['me@work.org'], name: 'Me Myself', created: '2026-10-22T10:00:00.000Z', expires: null, sign: true }
 
-    it('makes a key for the account, and shows its fingerprint in groups of four', async () => {
+    it('makes a key for the account', async () => {
       answers['GET accounts/a2/pgp'] = null
       answers['POST accounts/a2/pgp'] = key
       const user = userEvent.setup()
@@ -253,7 +253,7 @@ describe('shared mailboxes', () => {
     return onChanged
   }
 
-  it('lists a Microsoft account’s shared mailboxes and adds one by its address', async () => {
+  it('lists a Microsoft account’s shared mailboxes', async () => {
     const onChanged = show(work)
     const section = screen.getByRole('form', { name: 'Add shared mailbox' })
     expect(screen.getByText('info@work.org')).toBeInTheDocument()
@@ -264,7 +264,7 @@ describe('shared mailboxes', () => {
     expect(within(section).getByRole('textbox')).toHaveValue('')
   })
 
-  it('says why Exchange wouldn’t open it, and offers to sign in again where Microsoft hasn’t allowed shared mailboxes', async () => {
+  it('says why Exchange would not open a shared mailbox', async () => {
     const reply = { status: 500, body: { error: 'Your organisation hasn’t given you access to sales@work.org.' } as Record<string, string> }
     vi.stubGlobal(
       'fetch',
@@ -280,7 +280,7 @@ describe('shared mailboxes', () => {
     expect(onChanged).not.toHaveBeenCalled()
   })
 
-  it('says a shared mailbox opens through its account, without permissions of its own or shared mailboxes in it', () => {
+  it('says a shared mailbox opens through its account, with no permissions of its own', () => {
     show(info)
     expect(screen.getByText('Shared mailbox, through me@work.org')).toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: /Connected to/ })).toBeNull()

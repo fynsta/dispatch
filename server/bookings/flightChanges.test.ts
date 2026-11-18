@@ -21,19 +21,19 @@ const booking = said('booking', '2026-10-01', { booked: [flight()] })
 const of = (mail, others) => changesFor(mail.booked, mail, others)[0]
 
 describe('what became of a flight, as the mail after it says', () => {
-  it('takes new times, and keeps them through a reminder that gives the day alone, naming the mail that moved it', () => {
+  it('takes new times and names the mail that moved the flight', () => {
     const moved = said('moved', '2026-10-05', { booked: [flight({ departs: '2026-11-20T11:40', arrives: '2026-11-20T13:10' })] })
     const reminder = said('reminder', '2026-11-18', { booked: [flight({ departs: '2026-11-20', arrives: undefined })] })
     expect(of(booking, [moved, reminder]).change).toEqual({ mail: moved.mail, departs: '2026-11-20T11:40', arrives: '2026-11-20T13:10' })
   })
 
-  it('follows a flight given a new number between the same airports on the same day', () => {
+  it('follows a flight given a new number', () => {
     const renumbered = said('new number', '2026-10-05', { booked: [flight({ number: '7187', departs: '2026-11-20T12:45', arrives: '2026-11-20T14:15' })] })
     const later = said('later', '2026-10-09', { booked: [flight({ number: '7187', departs: '2026-11-20T12:45', arrives: '2026-11-20T14:20' })] })
     expect(of(booking, [renumbered, later]).change).toEqual({ mail: later.mail, number: '7187', departs: '2026-11-20T12:45', arrives: '2026-11-20T14:20' })
   })
 
-  it('says it is cancelled, on its day, or leaving after the mail came where the mail gives no day', () => {
+  it('says it is cancelled only on its day', () => {
     const cancel = (departs) => said('cancelled', '2026-10-05', { cancelled: [{ airline: 'LX', number: '1902', departs }] })
     expect(of(booking, [cancel('2026-11-20')]).change).toEqual({ mail: cancel().mail, cancelled: true })
     expect(of(booking, [cancel(null)]).change?.cancelled).toBe(true)
@@ -42,7 +42,7 @@ describe('what became of a flight, as the mail after it says', () => {
     expect(of(booking, [cancel(null), said('rebooked', '2026-10-06', { booked: [flight()] })]).change).toBeUndefined()
   })
 
-  it('follows a flight moved by days on its route, as TAP moves one two days earlier', () => {
+  it('follows a flight moved by days', () => {
     const earlier = said('earlier', '2026-10-05', { booked: [flight({ departs: '2026-11-18T10:40', arrives: '2026-11-18T12:10' })] })
     expect(of(booking, [earlier]).change).toEqual({ mail: earlier.mail, departs: '2026-11-18T10:40', arrives: '2026-11-18T12:10' })
     const elsewhere = said('elsewhere', '2026-10-05', { booked: [flight({ departs: '2026-11-18T10:40', to: { code: 'MXP' } })] })
@@ -50,7 +50,7 @@ describe('what became of a flight, as the mail after it says', () => {
     expect(of(booking, [said('weeks', '2026-10-05', { booked: [flight({ departs: '2026-11-16T10:40' })] })]).change).toBeUndefined()
   })
 
-  it('leaves it be where later mail says the same, or books another trip on the same flight', () => {
+  it('leaves it be where later mail says the same', () => {
     expect(of(booking, [said('same', '2026-10-05', { booked: [flight()] })]).change).toBeUndefined()
     expect(of(booking, [said('next week', '2026-10-05', { booked: [flight({ departs: '2026-11-27T11:40' })] })]).change).toBeUndefined()
     expect(of(booking, [said('another', '2026-10-05', { booked: [flight({ number: '1738', to: { code: 'MXP' } })] })]).change).toBeUndefined()
@@ -58,14 +58,14 @@ describe('what became of a flight, as the mail after it says', () => {
 })
 
 describe('what a flight was, as the mail before it said', () => {
-  it('says what the last mail of its booking before said, where that is other', () => {
+  it('says what the last mail of its booking said before', () => {
     const change = said('change', '2026-10-05', { booked: [flight({ number: '7187', departs: '2026-11-20T12:45', arrives: '2026-11-20T14:15' })] })
     expect(of(change, [booking])).toMatchObject({ was: { mail: booking.mail, number: '1902', departs: '2026-11-20T10:40', arrives: '2026-11-20T12:10' } })
     expect(of(change, [booking, said('notice', '2026-10-04', { booked: change.booked })]).was).toBeUndefined()
     expect(of(booking, [change]).was).toBeUndefined()
   })
 
-  it('passes over the same news from the booking’s other sender minutes before', () => {
+  it('passes over the same news from the booking’s other sender', () => {
     const moved = { booked: [flight({ arrives: '2026-11-20T12:25' })], codes: ['RKTVNX'] }
     const fromBooking = said('booking.com', '2026-11-04T00:52:29.000Z', { ...moved, address: 'noreply@booking.com' })
     const fromGotogate = said('gotogate', '2026-11-04T00:52:46.000Z', { ...moved, address: 'no-reply@gotogate.test' })
@@ -77,18 +77,18 @@ describe('what a flight was, as the mail before it said', () => {
 describe('mail of the same booking', () => {
   const moved = (over) => said('moved', '2026-10-05', { booked: [flight({ arrives: '2026-11-20T12:40' })], address: 'no-reply@gotogate.test', ...over })
 
-  it('is mail with the same booking code, whoever sent it, never one with another', () => {
+  it('is mail with the same booking code, not another’s', () => {
     const coded = { ...booking, codes: ['RKTVNX'] }
     expect(of(coded, [moved({ codes: ['RKTVNX'] })]).change?.arrives).toBe('2026-11-20T12:40')
     expect(of({ ...coded, address: 'other@gotogate.test' }, [moved({ codes: ['TDWMKA'] })]).change).toBeUndefined()
   })
 
-  it('without one, is mail from the same sender’s domain, not another’s', () => {
+  it('without a booking code, is mail from the same sender’s domain', () => {
     expect(of(booking, [moved({ address: 'alerts@info.swiss.test' })]).change?.arrives).toBe('2026-11-20T12:40')
     expect(of(booking, [moved()]).change).toBeUndefined()
   })
 
-  it('is mail with the code that mail from the booking’s sender gives for the flight, as Booking.com does for Gotogate', () => {
+  it('is mail with the code the booking’s sender gives for the flight', () => {
     const vouches = said('notice', '2026-10-05', { named: ['LX1902'], codes: ['RKTVNX'] })
     expect(of(booking, [vouches, moved({ codes: ['RKTVNX'] })]).change?.arrives).toBe('2026-11-20T12:40')
     // Not where that mail names another flight.
@@ -106,7 +106,7 @@ describe('what became of a message’s flights, from the copy of mail', () => {
   const message = (uid, messageId, date, subject, body = null) => ({ uid, messageId, date, subject, body, seen: true, from: { name: 'SWISS', address: 'service@swiss.test' }, to: [] })
   const opened = { messageId: '<booked@swiss.test>', sent: '2026-10-01T09:00:00.000Z', address: 'booking@swiss.test', subject: 'Your booking', text: '' }
 
-  it('reads mail of the flight from the copy, never opened, before and after, and keeps what each says', () => {
+  it('reads mail of the flight from the copy, before and after', () => {
     cache.put('a1', 'INBOX', [
       message(1, '<offer@swiss.test>', '2026-09-01T09:00:00.000Z', 'Older', 'LX 1902\nZRH\nFCO\n20 November 2026\n09:00 - 10:30'),
       message(2, '<booked@swiss.test>', '2026-10-01T09:00:00.000Z', 'Your booking'),
@@ -131,7 +131,7 @@ describe('the mail that booked a flight and the last that changed it', () => {
   const message = (uid, messageId, date, body) => ({ uid, messageId, date, subject: messageId, body, seen: true, from: { name: 'SWISS', address: 'service@swiss.test' }, to: [] })
   const leg = (day, times) => `LX 1902\nZRH\nFCO\n${day} November 2026\n${times}`
 
-  it('is the first mail of its booking and the last that moved it, from whichever of them it is asked', () => {
+  it('is the first mail of its booking and the last that moved it', () => {
     cache.put('a1', 'INBOX', [
       message(1, '<booked@swiss.test>', '2026-10-01T09:00:00.000Z', leg(20, '10:40 - 12:10')),
       message(2, '<moved@swiss.test>', '2026-10-05T09:00:00.000Z', leg(18, '10:40 - 12:10')),
@@ -147,7 +147,7 @@ describe('the mail that booked a flight and the last that changed it', () => {
     }
   })
 
-  it('names no change where none came, and nothing for a message whose flights it doesn’t hold', () => {
+  it('names no change where none came', () => {
     cache.put('a1', 'INBOX', [message(1, '<booked@swiss.test>', '2026-10-01T09:00:00.000Z', leg(20, '10:40 - 12:10'))])
     withChanges('a1', { messageId: '<booked@swiss.test>', sent: '2026-10-01T09:00:00.000Z', address: 'service@swiss.test', text: leg(20, '10:40 - 12:10') }, [flight()])
     expect(historyOf('a1', '<booked@swiss.test>', flight())).toMatchObject({ booked: { messageId: '<booked@swiss.test>' }, changed: null })
@@ -181,20 +181,20 @@ describe('flights Gmail’s events say a message means, in full from other mail 
     cache.put('a1', 'INBOX', [gotogate(1, '2026-10-15T07:39:12.000Z', '01:55', '14:50'), gotogate(2, '2026-11-03T05:57:09.000Z', '02:30', '15:15')])
   })
 
-  it('takes the version that leaves and lands when the message says the trip does, the new where it gives the old and the new', () => {
+  it('takes the version that matches the trip’s times', () => {
     const confirmed = booking('2026-10-14T08:49:48.000Z', trip('14:50'))
     expect(lands(inFull('a1', confirmed, made))).toEqual(['124 ZRH-DOH 2026-11-11T15:10–2026-11-11T23:30 e124', '306 DOH-HKG 2026-11-12T01:55–2026-11-12T14:50 e306'])
     const changed = booking('2026-11-03T05:56:53.000Z', `Ihr ursprünglicher Flug\n${trip('14:50')}\nIhr neuer Flug\n${trip('15:15')}`)
     expect(lands(inFull('a1', changed, made))[1]).toBe('306 DOH-HKG 2026-11-12T02:30–2026-11-12T15:15 e306')
   })
 
-  it('without the trip’s times, takes the version that held when the message came, or the first after where none did', () => {
+  it('without the trip’s times, takes the version that held when the message came', () => {
     expect(lands(inFull('a1', booking('2026-10-20T09:00:00.000Z', 'QR124, QR 306'), made))[1]).toBe('306 DOH-HKG 2026-11-12T01:55–2026-11-12T14:50 e306')
     expect(lands(inFull('a1', booking('2026-11-04T09:00:00.000Z', 'QR124, QR 306'), made))[1]).toBe('306 DOH-HKG 2026-11-12T02:30–2026-11-12T15:15 e306')
     expect(lands(inFull('a1', booking('2026-10-01T09:00:00.000Z', 'QR124, QR 306'), made))[1]).toBe('306 DOH-HKG 2026-11-12T01:55–2026-11-12T14:50 e306')
   })
 
-  it('takes the version Gotogate sends seconds after, as the same news, where the trip’s times are as before', () => {
+  it('takes the version Gotogate sends seconds after as the same news', () => {
     cache.put('a1', 'INBOX', [gotogate(3, '2026-11-04T00:52:46.000Z', '02:30', '15:15', '23:45')])
     const changed = booking('2026-11-04T00:52:29.000Z', `Ihr ursprünglicher Flug\n${trip('14:50')}\nIhr neuer Flug\n${trip('15:15')}`)
     expect(lands(inFull('a1', changed, made))[0]).toBe('124 ZRH-DOH 2026-11-11T15:10–2026-11-11T23:45 e124')

@@ -26,7 +26,7 @@ afterEach(() => {
 })
 
 describe('ComposeWindow', () => {
-  it('shows the draft the window was opened with, in the theme set, and listens for its own news', async () => {
+  it('shows the draft the window was opened with', async () => {
     open({ draft, error: 'Mailbox full' })
     await waitFor(() => expect(body()).toHaveValue('Friday?'))
     expect(screen.getByText('Mailbox full')).toBeInTheDocument()
@@ -37,7 +37,7 @@ describe('ComposeWindow', () => {
     expect(FakeEvents.current?.url).toMatch(/[?&]window=w1(&|$)/)
   })
 
-  it('hands what it sends to the main window, which closes it', async () => {
+  it('hands what it sends to the main window', async () => {
     const server = open()
     await waitFor(() => expect(body()).toHaveValue('Friday?'))
     fireEvent.keyDown(body(), { key: 'Enter', metaKey: true })
@@ -52,7 +52,7 @@ describe('ComposeWindow', () => {
     await waitFor(() => expect(server.closed.get('w1')).toEqual({ draft: expect.objectContaining({ subject: 'Lunch?' }), at: parse('tomorrow 9am')!.toISOString() }))
   })
 
-  it('closes with the draft kept when the window is closed, as with Esc', async () => {
+  it('closes with the draft kept when the window is closed', async () => {
     const server = open()
     await waitFor(() => expect(body()).toHaveValue('Friday?'))
     emit({ type: 'mail', accountId: 'a1' })
@@ -65,7 +65,7 @@ describe('ComposeWindow', () => {
   const savingForever = (server: FakeServer) => server.on('POST drafts', () => new Promise(() => {}))
   const kept = { ...draft, kept: 'k1' }
 
-  it('closes at once on Esc, handing the draft to be kept on this Mac, which saves it to Drafts', async () => {
+  it('closes at once on Esc, handing the draft on', async () => {
     const server = open({ draft: kept })
     savingForever(server)
     await waitFor(() => expect(body()).toHaveValue('Friday?'))
@@ -76,7 +76,7 @@ describe('ComposeWindow', () => {
     expect(server.requests('POST drafts')).toHaveLength(0)
   })
 
-  it('closes at once on Esc once emptied, leaving the copy in Drafts to the server to delete', async () => {
+  it('closes at once on Esc once emptied', async () => {
     const server = open({ draft: kept })
     await waitFor(() => expect(body()).toHaveValue('Friday?'))
     fireEvent.click(screen.getByRole('button', { name: 'Remove anna@example.com' }))
@@ -88,7 +88,7 @@ describe('ComposeWindow', () => {
     expect(server.kept.has('k1')).toBe(false)
   })
 
-  it('closes at once on Send while a save is under way, handing the message on', async () => {
+  it('closes at once on Send while a save is under way', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     const server = open({ draft: kept })
     savingForever(server)
@@ -101,7 +101,7 @@ describe('ComposeWindow', () => {
     vi.useRealTimers()
   })
 
-  it('closes at once on Discard while a save is under way, leaving the copy in Drafts to the server', async () => {
+  it('closes at once on Discard while a save is under way', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     const server = open({ draft: kept })
     savingForever(server)

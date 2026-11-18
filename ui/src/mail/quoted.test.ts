@@ -45,7 +45,7 @@ describe('quotedMails', () => {
     expect(clara.text).toBe('Wann passt es euch?')
   })
 
-  it('reads Gmail’s nested quotes by their attribution lines, in whichever language each was written', () => {
+  it('reads Gmail’s nested quotes in any language', () => {
     const [tom, clara] = mailsOf(gmail)
     expect(tom.from).toEqual({ name: 'Tom Berger', address: 'tom@example.org' })
     expect(new Date(tom.sent!).getDate()).toBe(3)
@@ -58,13 +58,13 @@ describe('quotedMails', () => {
     expect(new DOMParser().parseFromString(tom.html, 'text/html').querySelector('blockquote')).toBeNull()
   })
 
-  it('reads Apple Mail’s attribution, whose writer has no address', () => {
+  it('reads Apple Mail’s attribution', () => {
     const [anna] = mailsOf(`<div>Thanks!</div><div><br><blockquote type="cite"><div>On 3 Nov 2026, at 10:12, Eva Roth wrote:</div><br><div>Here it is.</div></blockquote></div>`)
     expect(anna.from).toEqual({ name: 'Eva Roth' })
     expect(text(anna.html)).toBe('Here it is.')
   })
 
-  it('reads none out of a forward, a reply written between the quote’s lines, or a quote with no header', () => {
+  it('reads none out of what is not a plain quote', () => {
     expect(mailsOf(outlook, 'WG: Plan')).toEqual([])
     expect(mailsOf(`<p>On Tue, Anna wrote:</p><blockquote type="cite">Lunch?</blockquote><p>Yes!</p><blockquote type="cite">Where?</blockquote>`)).toEqual([])
     expect(mailsOf(`<p>Yes.</p><blockquote type="cite">Lunch?</blockquote>`)).toEqual([])
@@ -78,7 +78,7 @@ describe('withQuoted', () => {
     parents: ['<clara@example.org>', '<tom@example.org>'],
   })
 
-  it('adds the mails a reply quotes that the conversation lacks, before it, with the Message-IDs its References name', () => {
+  it('adds the quoted mails a conversation lacks', () => {
     const list = withQuoted([reply], (m) => (m.id === 'mila' ? body(`<p>Ich auch.</p>${outlook.replace('<div class="WordSection1"><p>Passt, ich bin dabei.</p>', '<div>')}`) : undefined))
     expect(list.map((m) => m.from.address)).toEqual(['clara@example.org', 'tom@example.org', 'mila@example.org'])
     const [clara, tom] = list
@@ -112,7 +112,7 @@ describe('withQuoted', () => {
     expect(withQuoted([tom, reply], (m) => (m.id === 'mila' ? body(outlook) : undefined))).toEqual([tom, reply])
   })
 
-  it('gives a quoted message a body that a reply threads under', () => {
+  it('gives a quoted message a body', () => {
     const replyBody = body(`<p>Ich auch.</p>${outlook.replace('<div class="WordSection1"><p>Passt, ich bin dabei.</p>', '<div>')}`)
     const tom = withQuoted([reply], () => replyBody)[1]
     if (!isQuoted(tom)) throw new Error('not quoted')

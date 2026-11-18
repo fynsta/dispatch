@@ -4,7 +4,7 @@ vi.mock('electron', () => ({ BrowserWindow: class {}, Menu: {}, nativeImage: {},
 const { popoverAt, popoverSize, POPOVER, trayIcon, trayTemplate, unreadWords } = await import('./menubar.ts')
 
 describe('the tray icon', () => {
-  it('is the stamp on a Mac, with a dot while mail is unread, and the app icon elsewhere', () => {
+  it('is the stamp on a Mac and the app icon elsewhere', () => {
     expect([trayIcon(true, ''), trayIcon(true, '3'), trayIcon(true, '•')]).toEqual(['TrayTemplate.png', 'TrayUnreadTemplate.png', 'TrayUnreadTemplate.png'])
     expect(trayIcon(false, '3')).toBe('Dispatch.png')
   })
@@ -22,7 +22,7 @@ describe('the tray menu', () => {
     expect(show).toHaveBeenLastCalledWith({ type: 'command', id: 'compose' })
   })
 
-  it('says how many are unread first, and nothing when none are', () => {
+  it('says how many are unread first', () => {
     expect(trayTemplate({ unread: '3', show })[0]).toEqual({ label: '3 unread', enabled: false })
     expect(trayTemplate({ unread: '•', show })[0]).toEqual({ label: 'Unread mail', enabled: false })
     expect(trayTemplate({ unread: '', show })[0].label).toBe('Open Dispatch')
@@ -36,7 +36,7 @@ describe('the tray menu', () => {
 describe('where the popover goes', () => {
   const work = { x: 0, y: 25, width: 1440, height: 875 }
 
-  it('hangs centered under an icon in the menu bar, clear of its edge', () => {
+  it('hangs centered under an icon in the menu bar', () => {
     expect(popoverAt({ x: 1000, y: 0, width: 24, height: 24 }, work)).toEqual({ x: 1012 - POPOVER.width / 2, y: 29 })
   })
 
@@ -50,7 +50,7 @@ describe('where the popover goes', () => {
     expect(popoverSize(900).height).toBe(POPOVER.height)
   })
 
-  it('rises above an icon in the lower half, as in the taskbar', () => {
+  it('rises above an icon in the lower half', () => {
     expect(popoverAt({ x: 1000, y: 870, width: 24, height: 30 }, work).y).toBe(870 - POPOVER.height - 4)
   })
 })

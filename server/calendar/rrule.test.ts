@@ -2,12 +2,12 @@ import { describe, expect, it } from 'vitest'
 import { ruleOfParts, ruleParts } from './rrule.ts'
 
 describe('a rule', () => {
-  it('is read into its parts in capitals, in its order, whatever case, spaces or empty parts it came with', () => {
+  it('is read into its parts in capitals', () => {
     expect(ruleParts('RRULE:freq=weekly; byday=mo,we ;;Interval=2;')).toEqual({ FREQ: 'WEEKLY', BYDAY: 'MO,WE', INTERVAL: '2' })
     expect(Object.keys(ruleParts('UNTIL=20261231T235959Z;FREQ=DAILY'))).toEqual(['UNTIL', 'FREQ'])
   })
 
-  it('keeps a part with no value, or one with more than one =, for a check to refuse', () => {
+  it('keeps a malformed part for a check to refuse', () => {
     expect(ruleParts('FREQ=DAILY;GARBAGE;COUNT=1=2')).toEqual({ FREQ: 'DAILY', GARBAGE: '', COUNT: '1=2' })
   })
 

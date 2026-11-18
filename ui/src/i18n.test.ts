@@ -22,7 +22,7 @@ describe('t', () => {
     expect(tx('Press {key} now', { key: 'K' })).toEqual(['Press ', 'K', ' now'])
   })
 
-  it('translates the same text another way in a context, keyed context|text', () => {
+  it('translates the same text another way in a context', () => {
     GERMAN['file|Save'] = 'Ablegen'
     try {
       expect(t('Save', undefined, 'file')).toBe('Save')
@@ -38,7 +38,7 @@ describe('t', () => {
 })
 
 describe('the document’s language', () => {
-  it('is the one shown from the first frame, not only once it changes', async () => {
+  it('is the one shown from the first frame', async () => {
     localStorage.setItem('dispatch.language', '"de"')
     document.documentElement.lang = 'en'
     vi.resetModules()
@@ -83,7 +83,7 @@ describe('the German table', () => {
     expect([...marked.keys()].filter((text) => !(text in GERMAN)).map((text) => `${text}  (${marked.get(text)})`)).toEqual([])
   })
 
-  it('shows no heading, label or button written in English alone', () => {
+  it('shows no UI text written in English alone', () => {
     // Text between tags that isn't marked, as <h2>AI</h2> once was; names that are the same in every language are let through.
     const NAMES = new Set(['Dispatch', 'Whisper', '© 2026 Fynn Starke'])
     const bare = Object.entries(SOURCES).flatMap(([file, source]) =>
@@ -149,7 +149,7 @@ describe('the German table', () => {
     expect(loose).toEqual([])
   })
 
-  it('marks no text built from pieces, which no table could have', () => {
+  it('marks no text built from pieces', () => {
     const built = Object.entries(SOURCES).flatMap(([file, source]) => [...source.matchAll(/\b(?:t|tn|tx|named|phrase)\(\s*`[^`]*\$\{/g)].map(() => file))
     expect(built).toEqual([])
   })

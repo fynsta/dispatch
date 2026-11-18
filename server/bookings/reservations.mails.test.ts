@@ -22,7 +22,7 @@ const read = (folder) => {
 const kinds = { restaurants: restaurantsOf, tickets: ticketsOf, appointments: appointmentsOf }
 
 describe('a ticket’s name', () => {
-  it('is not who the ticket is shown to, as a rail ticket’s mail says to show it to the inspector', () => {
+  it('is not who the ticket is shown to', () => {
     const text = [
       'Thank you for your purchase. Your ticket(s) is/are shown below:',
       'Ticket 1',

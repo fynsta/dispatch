@@ -93,7 +93,7 @@ const lunch = [
 const summaries = (list) => list.map((o) => o.summary)
 
 describe('the copy', () => {
-  it('is made again from another version’s file, but for the changes waiting for a server', () => {
+  it('is made again from another version’s file', () => {
     const db = copy.data()
     db.exec(`INSERT INTO calendars (id, source, remote, name) VALUES ('old', 'subscription', '/old.ics', 'Old');
       INSERT INTO waiting (calendar, action) VALUES ('home', '{"kind":"create"}'); PRAGMA user_version = 7`)
@@ -110,7 +110,7 @@ describe('the copy', () => {
 })
 
 describe('subscriptions', () => {
-  it('follows a calendar by its address, with the name and color it gives itself, and keeps it in the user’s own file', async () => {
+  it('follows a calendar by its address', async () => {
     pages['/team.ics'] = { body: ics([standup, lunch]), etag: '"1"' }
     const calendar = await calendars.subscribe(`${base}/team.ics`)
     expect(calendar).toMatchObject({
@@ -131,7 +131,7 @@ describe('subscriptions', () => {
     if (process.platform !== 'win32') expect(statSync(join(dir, 'calendars.db')).mode & 0o777).toBe(0o600)
   })
 
-  it('takes webcal:// as https://, and refuses what is not a calendar or is followed already', async () => {
+  it('refuses what is not a calendar or is followed already', async () => {
     await expect(calendars.subscribe('webcal://')).rejects.toThrow('That is not a web address.')
     await expect(calendars.subscribe('ftp://example.com/x.ics')).rejects.toThrow(
       'Calendars come from https, http and webcal addresses only.',
@@ -144,12 +144,12 @@ describe('subscriptions', () => {
     expect(copy.list()).toHaveLength(1)
   })
 
-  it('names one as asked, in place of the name it gives itself', async () => {
+  it('names one as asked', async () => {
     pages['/team.ics'] = { body: ics([lunch]) }
     expect(await calendars.subscribe(`${base}/team.ics`, { name: 'Work' })).toMatchObject({ name: 'Work' })
   })
 
-  it('fetches it again with its ETag, and takes in what changed', async () => {
+  it('fetches it again with its ETag', async () => {
     pages['/team.ics'] = { body: ics([standup, lunch]), etag: '"1"' }
     const { id } = await calendars.subscribe(`${base}/team.ics`)
     expect(await calendars.refresh(id)).toBe(false)
@@ -173,7 +173,7 @@ describe('subscriptions', () => {
     await expect(calendars.subscribe(`${base}/team.ics`)).rejects.toThrow('10.0.0.1 is inside your own network, which another site may not send Dispatch to.')
   })
 
-  it('stops fetching one its site says is gone, until it is fetched by hand', async () => {
+  it('stops fetching one its site says is gone', async () => {
     pages['/team.ics'] = { body: ics([lunch]) }
     const { id } = await calendars.subscribe(`${base}/team.ics`)
     pages['/team.ics'] = { status: 410 }
@@ -206,7 +206,7 @@ describe('subscriptions', () => {
     expect(calendarChoices().subscriptions[0].url).toBe(`${base}/team.ics`)
   })
 
-  it('forgets a calendar unfollowed, with its events and what was chosen for it', async () => {
+  it('forgets a calendar unfollowed', async () => {
     pages['/team.ics'] = { body: ics([lunch]) }
     const { id } = await calendars.subscribe(`${base}/team.ics`)
     calendars.update(id, { name: 'Work', hidden: true })
@@ -218,7 +218,7 @@ describe('subscriptions', () => {
 })
 
 describe('choices', () => {
-  it('names, colors and hides a calendar in Dispatch, and gives back what the server says', async () => {
+  it('names, colors and hides a calendar in Dispatch', async () => {
     pages['/team.ics'] = { body: ics([lunch]) }
     const { id } = await calendars.subscribe(`${base}/team.ics`)
     expect(calendars.update(id, { name: ' Work ', color: '#ff0000', hidden: true })).toMatchObject({
@@ -243,7 +243,7 @@ describe('choices', () => {
 })
 
 describe('occurrences', () => {
-  it('works out those beyond the kept span from the events themselves', async () => {
+  it('works out those beyond the kept span', async () => {
     const later = soon + 3 * 365 * 24 * HOUR
     pages['/team.ics'] = {
       body: ics([['UID:far', `DTSTART:${stamp(later)}`, `DTEND:${stamp(later + HOUR)}`, 'SUMMARY:Far ahead'], lunch]),
@@ -280,7 +280,7 @@ describe('occurrences', () => {
     ])
   })
 
-  it('says what clashes with a time: busy, timed events, but the one asked about', async () => {
+  it('says what clashes with a time', async () => {
     pages['/team.ics'] = {
       body: ics([
         standup,
@@ -329,7 +329,7 @@ describe('occurrences', () => {
     expect(reading.event('nonsense')).toBeNull()
   })
 
-  it('takes a link given on a Join line as the link to join, whatever its host', async () => {
+  it('takes a link given on a Join line as the link to join', async () => {
     const own = [
       ...lunch.slice(0, -2),
       'SUMMARY:Call',
@@ -397,7 +397,7 @@ describe('searching events', () => {
     team = await calendars.subscribe(`${base}/team.ics`)
   })
 
-  it('finds each event once, at its next occurrence, those to come soonest first and then those past, latest first', () => {
+  it('finds each event once, at its next occurrence', () => {
     expect(starts(reading.search('standup'))).toEqual([['Standup', new Date(soon).toISOString()]])
     expect(starts(reading.search('team sync'))).toEqual([['Team sync', new Date(soon - 14 * DAY).toISOString()]])
     // Everything but what says nothing there is.
@@ -411,7 +411,7 @@ describe('searching events', () => {
     ])
   })
 
-  it('finds an event by its place, its notes and its people, and one long past', () => {
+  it('finds an event by its place, notes and people', () => {
     expect(summaries(reading.search('window'))).toEqual(['Lunch'])
     expect(summaries(reading.search('rosa'))).toEqual(['Lunch'])
     expect(summaries(reading.search('with:anna'))).toEqual(['Lunch'])
@@ -440,7 +440,7 @@ describe('searching events', () => {
     ])
   })
 
-  it('leaves out the calendars of the sources it is told to, as AI is not to read an account that is left out', () => {
+  it('leaves out the calendars of the sources it is told to', () => {
     expect(summaries(reading.search('standup', new Date(), { except: ['some-account'] }))).toEqual(['Standup'])
     expect(reading.search('standup', new Date(), { except: [team.source] })).toEqual([])
   })
@@ -451,7 +451,7 @@ describe('searching events', () => {
     ])
   })
 
-  it('finds nothing for an empty search, mail’s own terms or a folder, nor in a hidden calendar', () => {
+  it('finds nothing for an empty search', () => {
     expect(reading.search('  ')).toEqual([])
     expect(reading.search('lunch is:unread')).toEqual([])
     expect(reading.search('lunch in:sent')).toEqual([])
@@ -480,7 +480,7 @@ describe('the event whose invitation came back', () => {
   const bounce = (fields = {}) => ({ recipients: [{ address: 'test@test.com' }], original: null, ...fields })
   afterEach(() => updateSettings({ server: undefined }))
 
-  it('is the one that invites the address, the next from when it came back', async () => {
+  it('is the one that invites the address', async () => {
     const earlier = [
       'UID:earlier',
       `DTSTART:${stamp(soon - 48 * HOUR)}`,
@@ -500,7 +500,7 @@ describe('the event whose invitation came back', () => {
     expect(invitationOf(bounce({ recipients: [{ address: 'nobody@test.com' }] }))).toBeNull()
   })
 
-  it('was booked through the user’s link when its cancel link is on their own server', async () => {
+  it('was booked through the user’s link', async () => {
     pages['/team.ics'] = { body: ics([booked('https://book.example.org')]) }
     await calendars.subscribe(`${base}/team.ics`)
     expect(invitationOf(bounce())).toMatchObject({ booking: null }) // not linked to a server
@@ -553,7 +553,7 @@ describe('accounts’ calendars', () => {
     ])
   })
 
-  it('shows the calendars an account has, and how its owner answered what they are invited to', async () => {
+  it('shows the calendars an account has', async () => {
     saveAccount(account)
     listed = [{ remote: '/cal/work/', name: 'Work', color: '#00ff00', writable: true }]
     const invite = [...lunch, 'ATTENDEE;PARTSTAT=DECLINED:mailto:Me@Example.com']
@@ -567,7 +567,7 @@ describe('accounts’ calendars', () => {
     ])
   })
 
-  it('shows how an invitation was answered in the calendar (in Gmail, say), and in Dispatch until it is answered there again', async () => {
+  it('shows how an invitation was answered in the calendar', async () => {
     saveAccount(account)
     listed = [{ remote: '/cal/work/', name: 'Work', writable: true }]
     const asked = (partstat) =>
@@ -596,7 +596,7 @@ describe('accounts’ calendars', () => {
     expect(inviteOf(account, message).answer).toBe('tentative')
   })
 
-  it('finds an Outlook invitation to one occurrence of a meeting in the calendar, where Exchange keeps it by a UID of its own', async () => {
+  it('finds an Outlook invitation to one occurrence of a meeting', async () => {
     saveAccount(account)
     listed = [{ remote: '/cal/work/', name: 'Work', writable: true }]
     const start = soon + 3 * HOUR
@@ -618,7 +618,7 @@ describe('accounts’ calendars', () => {
     expect(reading.event(calendars.inCalendar('acc', invite.uid))).toMatchObject({ answer: 'accepted' })
   })
 
-  it('shows an invitation unanswered once the calendar asks again, as Exchange does for a meeting moved, whatever the mail or an earlier answer said', async () => {
+  it('shows an invitation unanswered once the calendar asks again', async () => {
     saveAccount(account)
     listed = [{ remote: '/cal/work/', name: 'Work', writable: true }]
     const asked = (partstat) => [...lunch, 'ORGANIZER:mailto:anna@example.com', `ATTENDEE;PARTSTAT=${partstat}:mailto:me@example.com`]
@@ -643,7 +643,7 @@ describe('accounts’ calendars', () => {
     expect(inviteOf(account, message).answer).toBe('tentative')
   })
 
-  it('shows the answer to an invitation sent to another of the account’s addresses, in the calendar and in the mail', async () => {
+  it('shows the answer to an invitation sent to another of the account’s addresses', async () => {
     saveAccount(account)
     updateSettings({ identities: { acc: [{ name: 'Me at Work', email: 'Me@Work.example' }] } })
     listed = [{ remote: '/cal/work/', name: 'Work', writable: true }]
@@ -674,7 +674,7 @@ describe('accounts’ calendars', () => {
     }
   })
 
-  it('finds the flights Gmail put in the calendar by their numbers, from and to a time, but not those called off', async () => {
+  it('finds the flights Gmail put in the calendar, not those called off', async () => {
     saveAccount(account)
     listed = [{ remote: '/cal/work/', name: 'Work', writable: true }]
     const flight = (uid, summary, h, cancelled = false) => [
@@ -703,7 +703,7 @@ describe('accounts’ calendars', () => {
     expect(found([])).toEqual([])
   })
 
-  it('finds the hotel stays Gmail put in the calendar, all day, from and to a time, but not those called off', async () => {
+  it('finds the hotel stays Gmail put in the calendar, not those called off', async () => {
     saveAccount(account)
     listed = [{ remote: '/cal/work/', name: 'Work', writable: true }]
     const day = (ms) => new Date(ms).toISOString().slice(0, 10).replaceAll('-', '')
@@ -738,7 +738,7 @@ describe('accounts’ calendars', () => {
     ])
   })
 
-  it('finds the trains, tables, tickets and appointments Gmail put in the calendar, by what their titles name', async () => {
+  it('finds the trains, tables, tickets and appointments Gmail put in the calendar', async () => {
     saveAccount(account)
     listed = [{ remote: '/cal/work/', name: 'Work', writable: true }]
     const event = (uid, summary, h, cancelled = false) => [
@@ -771,7 +771,7 @@ describe('accounts’ calendars', () => {
     expect([inCalendar.trainOf('Train to Amsterdam Centraal'), inCalendar.tableOf('Reservation at Bellavista'), inCalendar.appointmentOf('Appointment with Swapfiets'), inCalendar.trainOf('Stay at Pinecrest Inn')]).toEqual(['Amsterdam Centraal', 'Bellavista', 'Swapfiets', null])
   })
 
-  it('says which events Gmail made, and whether an account has any', async () => {
+  it('says which events Gmail made', async () => {
     saveAccount(account)
     listed = [{ remote: '/cal/work/', name: 'Work', writable: true }]
     const event = (uid, gmail) => [`UID:${uid}`, `DTSTART:${stamp(soon + HOUR)}`, `DTEND:${stamp(soon + 2 * HOUR)}`, 'SUMMARY:Appointment with Swapfiets', ...(gmail ? ['X-DISPATCH-FROM-GMAIL:TRUE'] : [])]
@@ -785,7 +785,7 @@ describe('accounts’ calendars', () => {
     expect(inCalendar.bookedEvents('appointments', soon, soon + 2 * HOUR).map((b) => [b.event.uid, b.event.fromGmail]).sort()).toEqual([['gmail', true], ['own', false]])
   })
 
-  it('links stays by their dates and hotel name even without an English calendar title', async () => {
+  it('links stays by their dates and hotel name', async () => {
     saveAccount(account)
     listed = [{ remote: '/cal/work/', name: 'Work', writable: true }]
     const day = (d) => new Date(soon + d * 24 * HOUR).toISOString().slice(0, 10)
@@ -810,7 +810,7 @@ describe('accounts’ calendars', () => {
     ).toEqual(['Hotel Linde', '京都ホテル'])
   })
 
-  it('finds the event an Outlook mail says was called off only when its calendar marks exactly one so, by its title and organizer', async () => {
+  it('finds the event an Outlook mail says was called off only when exactly one matches', async () => {
     saveAccount(account)
     listed = [{ remote: '/cal/work/', name: 'Work', writable: true }]
     const at = (h) => [`DTSTART:${stamp(soon + h * HOUR)}`, `DTEND:${stamp(soon + (h + 1) * HOUR)}`]
@@ -868,7 +868,7 @@ describe('accounts’ calendars', () => {
     expect(await found(mail())).toBeNull()
   })
 
-  it('takes a Microsoft account’s cancelling from Exchange, there or not in the calendar, and the calendar only for its event', async () => {
+  it('takes a Microsoft account’s cancelling from Exchange', async () => {
     const outlook = { ...account, kind: 'microsoft' }
     saveAccount(outlook)
     listed = [{ remote: '/cal/work/', name: 'Work', writable: true }]
@@ -941,7 +941,7 @@ describe('accounts’ calendars', () => {
     expect(await meetingIn(outlook, ask)).toBeNull()
   })
 
-  it('takes an Outlook mail inviting to a meeting, forwarded too, as the invitation Exchange put in the calendar', async () => {
+  it('takes an Outlook mail inviting to a meeting as the invitation in the calendar', async () => {
     const outlook = { ...account, kind: 'microsoft' }
     saveAccount(outlook)
     listed = [{ remote: '/cal/work/', name: 'Work', writable: true }]
@@ -1032,7 +1032,7 @@ describe('accounts’ calendars', () => {
     expect(calendars.clashes(start, end, { uid: 'another-invitation' })).toHaveLength(2)
   })
 
-  it('names the event an invitation calls off while its calendar still holds it called off, at the time it gives', async () => {
+  it('names the event an invitation calls off', async () => {
     saveAccount(account)
     listed = [{ remote: '/cal/work/', name: 'Work', writable: true }]
     const called = (status) => [
@@ -1059,7 +1059,7 @@ describe('accounts’ calendars', () => {
     })
   })
 
-  it('drops a calendar deleted at the account’s host when it is fetched, by itself or with the rest', async () => {
+  it('drops a calendar deleted at the account’s host', async () => {
     saveAccount(account)
     listed = [
       { remote: '/cal/work/', name: 'Work' },
@@ -1101,7 +1101,7 @@ describe('accounts’ calendars', () => {
     expect(await calendars.refreshNow()).toBe(true)
   })
 
-  it('takes in changes and removals since its cursor, and drops calendars the account no longer has', async () => {
+  it('takes in changes and removals since its cursor', async () => {
     saveAccount(account)
     listed = [{ remote: '/cal/work/', name: 'Work', writable: true }]
     changes = () => ({
@@ -1123,7 +1123,7 @@ describe('accounts’ calendars', () => {
     expect(calendars.between(soon, soon + 24 * HOUR, { hidden: true })).toEqual([])
   })
 
-  it('fetches a failing calendar again as soon as its account is reachable, not when its failures’ wait is over', async () => {
+  it('fetches a failing calendar again once its account is reachable', async () => {
     vi.useFakeTimers()
     try {
       saveAccount(account)
@@ -1219,7 +1219,7 @@ describe('writing to an account’s calendar', () => {
     await calendars.refreshNow()
   })
 
-  it('makes an event in a calendar that can have them, and shows it once fetched again', async () => {
+  it('makes an event in a calendar that can have them', async () => {
     const [home] = writing.writable()
     expect(home).toMatchObject({ name: 'Home', writable: true })
     await writing.create(home.id, {
@@ -1231,7 +1231,7 @@ describe('writing to an account’s calendar', () => {
     expect(summaries(calendars.between(soon, soon + 24 * HOUR))).toEqual(['Standup', 'Lunch', 'Dentist'])
   })
 
-  it('changes an occurrence with what it is: its resource, its key and when it was', async () => {
+  it('changes an occurrence with what it is', async () => {
     const [first, , secondStandup] = calendars.between(soon, soon + 48 * HOUR)
     expect(reading.event(first.id)).toMatchObject({
       writable: true,
@@ -1257,7 +1257,7 @@ describe('writing to an account’s calendar', () => {
     expect(summaries(calendars.between(soon, soon + 48 * HOUR))).toEqual(['Lunch'])
   })
 
-  it('says how an event repeats, asks to change one and those after it only of one that repeats, and ends a rule as its times are given', async () => {
+  it('says how an event repeats', async () => {
     const [first, lunchShown] = calendars.between(soon, soon + 24 * HOUR)
     expect(reading.event(first.id)).toMatchObject({ repeats: true, repeat: 'FREQ=DAILY;COUNT=3' })
     expect(reading.event(lunchShown.id)).toMatchObject({ repeats: false, repeat: null })
@@ -1293,7 +1293,7 @@ describe('writing to an account’s calendar', () => {
     ])
   })
 
-  it('gives an event that repeats in UTC the zone UTC, so that its last day is a day in UTC both ways', async () => {
+  it('gives an event that repeats in UTC the zone UTC', async () => {
     const [first, lunchShown] = calendars.between(soon, soon + 24 * HOUR)
     expect(reading.event(first.id).timeZone).toBe('UTC')
     // One that happens once takes this Mac's zone when it comes to repeat.
@@ -1302,7 +1302,7 @@ describe('writing to an account’s calendar', () => {
     expect(done.at(-1)[4]).toEqual({ repeat: 'FREQ=DAILY;UNTIL=20991231T235959Z' })
   })
 
-  it('gives the reminders Dispatch keeps itself to the event that takes over from an occurrence on, and leaves the old one its own', async () => {
+  it('gives the reminders Dispatch keeps to the event that takes over', async () => {
     const [home] = writing.writable()
     saveCalendarChoices({ reminders: { [home.id]: { standup: [60] } } })
     const [, , second] = calendars.between(soon, soon + 48 * HOUR)
@@ -1311,7 +1311,7 @@ describe('writing to an account’s calendar', () => {
     expect(calendarChoices().reminders[home.id]).toEqual({ standup: [60], split: [60] })
   })
 
-  it('answers an invitation in the calendar, found by its UID as an invitation in mail names it', async () => {
+  it('answers an invitation in the calendar by its UID', async () => {
     const id = calendars.inCalendar('writer', 'lunch')
     expect(reading.event(id)).toMatchObject({ summary: 'Lunch', mine: false, answer: 'needs-action' })
     expect(calendars.inCalendar('writer', 'standup')).toBeNull()
@@ -1320,7 +1320,7 @@ describe('writing to an account’s calendar', () => {
     await expect(writing.respond(id, 'perhaps')).rejects.toThrow('not an answer')
   })
 
-  it('gives an answer the invitation already has no more, and answers without telling the organizer when asked', async () => {
+  it('gives an answer the invitation already has no more', async () => {
     const id = calendars.inCalendar('writer', 'lunch')
     await (await writing.respond(id, 'accepted')).done
     await (await writing.respond(id, 'accepted')).done
@@ -1331,7 +1331,7 @@ describe('writing to an account’s calendar', () => {
     ])
   })
 
-  it('leaves changing an invitation, but for its reminders, to its organizer, as Google and Outlook do, and has it declined rather than deleted', async () => {
+  it('leaves changing an invitation to its organizer', async () => {
     const [, lunchShown] = calendars.between(soon, soon + 24 * HOUR)
     expect(lunchShown).toMatchObject({ summary: 'Lunch', mine: false })
     expect(calendars.between(soon, soon + HOUR)[0]).toMatchObject({ summary: 'Standup', mine: true })
@@ -1361,7 +1361,7 @@ describe('writing to an account’s calendar', () => {
 })
 
 describe('reminders', () => {
-  it('are kept by Google five before it starts, by Microsoft one, and by CalDAV all; Dispatch keeps the rest', () => {
+  it('are kept by Google, Microsoft and CalDAV as each allows', () => {
     expect(keptBy(writerOf('google')?.REMINDERS, [-540, 900, 10, 0, 5, 15, 30])).toEqual({
       theirs: [0, 5, 10, 15, 30],
       ours: [-540, 900],
@@ -1392,7 +1392,7 @@ describe('reminders', () => {
     })
   })
 
-  it('come ten minutes before a timed event, as long before as its VALARM says, and never when it says none', async () => {
+  it('come ten minutes before a timed event', async () => {
     saveAccount({
       id: 'reminded',
       kind: 'password',
@@ -1410,7 +1410,7 @@ describe('reminders', () => {
     expect(from('reminded', calendars.due(at(24 * 60 - 11), at(24 * 60 - 10)))).toEqual(['Standup'])
   })
 
-  it('are not told of a meeting over by the time they would show, as after the Mac slept through it, but are of one still on', async () => {
+  it('are not told of a meeting over by the time they would show', async () => {
     saveAccount({
       id: 'reminded',
       kind: 'password',
@@ -1440,7 +1440,7 @@ describe('reminders', () => {
     expect(reading.event(standupShown.id)).toMatchObject({ summary: 'Standup', reminders: [] })
   })
 
-  it('come as long before an event as each of its VALARMs says, an all-day one’s on the clock, and of it alone', async () => {
+  it('come as long before an event as each of its VALARMs says', async () => {
     saveAccount({
       id: 'reminded',
       kind: 'password',

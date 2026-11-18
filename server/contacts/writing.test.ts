@@ -68,7 +68,7 @@ afterEach(async () => {
 const shown = async () => (await contactGroups()).map((g) => ({ name: g.name, members: g.members.map((m) => m.address) }))
 
 describe('contact groups', () => {
-  it('show a new group, and who is put in it, at once, and are made at Google behind', async () => {
+  it('show a new group at once, and are made at Google behind', async () => {
     hold()
     const id = newGroup({ account: me.id }, 'Book club')
     expect(standsIn(id)).toBe(true)
@@ -87,7 +87,7 @@ describe('contact groups', () => {
     expect(google.labels[0].members).toEqual([])
   })
 
-  it('are renamed and deleted at once, a new one too, and at Google behind', async () => {
+  it('are renamed and deleted at once, and at Google behind', async () => {
     google.labels = [{ id: 'contactGroups/club', name: 'Club', members: [{ name: 'Ben', address: 'ben@x.de' }], account: me.id }]
     hold()
     changeLabel({ account: me.id }, 'contactGroups/club', 'Readers')
@@ -116,7 +116,7 @@ describe('contact groups', () => {
     expect(google.labels[0].members).toEqual([])
   })
 
-  it('go, with what waited to change them, where Google refuses to make one', async () => {
+  it('go where Google refuses to make one', async () => {
     hold()
     google.refuse = 'Label name exists.'
     const id = newGroup({ account: me.id }, 'Club')
@@ -128,7 +128,7 @@ describe('contact groups', () => {
     expect(waiting.all()).toEqual([])
   })
 
-  it('are made once Dispatch starts again, where it quit while they waited', async () => {
+  it('are made once Dispatch starts again', async () => {
     // As contacts.db was left by a Dispatch that quit with them waiting.
     const made = 'waiting:1'
     const line = `contacts account ${me.id}`
@@ -140,7 +140,7 @@ describe('contact groups', () => {
     expect(google.labels).toMatchObject([{ name: 'Club', members: [{ address: 'ben@x.de' }] }])
   })
 
-  it('are checked at once: a name, an address, and a place that keeps groups', () => {
+  it('are checked at once', () => {
     expect(() => newGroup({ account: me.id }, '  ')).toThrow('A group needs a name.')
     expect(() => changeGroup({ account: me.id }, 'contactGroups/1', { add: { address: 'nobody' } })).toThrow('That isn’t an address.')
     const outlook = saveAccount({ kind: 'microsoft', name: '', email: 'me@work.org', username: 'me@work.org', imap: {}, smtp: {} })

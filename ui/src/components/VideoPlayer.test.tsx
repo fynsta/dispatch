@@ -136,7 +136,7 @@ describe('videos in mail and feeds', () => {
     expect(screen.getByRole('button', { name: 'Play' })).toBeTruthy()
   })
 
-  it('show a muted autoplay one as a moving picture: no controls, playing while in view, as a sandboxed frame ignores autoplay', () => {
+  it('show a muted autoplay one as a moving picture, playing while in view', () => {
     const [loop] = frame('<video autoplay muted loop controls src="https://example.com/loop.webm"></video>')
     expect([loop.controls, document.querySelector('.video-player')]).toEqual([false, null])
     inView!(loop, true)
@@ -145,7 +145,7 @@ describe('videos in mail and feeds', () => {
     expect(loop.paused).toBe(true)
   })
 
-  it('let a click pause a moving picture, which stays paused when it comes back into view', () => {
+  it('let a click pause a moving picture', () => {
     const [loop] = frame('<video autoplay muted loop src="https://example.com/loop.webm"></video>')
     inView!(loop, true)
     fireEvent.click(loop)

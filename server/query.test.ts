@@ -45,7 +45,7 @@ describe('withGroups', () => {
   const board = { name: 'Board', members: [{ address: 'anna@example.com' }, { address: 'ben@example.com' }] }
   const club = { name: 'Book club', members: [{ address: 'mara@example.com' }] }
 
-  it('finds mail from, to or with any member of a contact group named in from:, to:, cc:, bcc: or with:', () => {
+  it('finds mail from, to or with any member of a contact group', () => {
     expect(withGroups('from:board lunch', [board])).toBe('from:anna@example.com OR from:ben@example.com lunch')
     expect(withGroups('with:"Book club"', [board, club])).toBe('with:mara@example.com')
     expect(clauses(withGroups('from:Board lunch', [board])).map((g) => g.map((t) => t.raw))).toEqual([['from:anna@example.com', 'from:ben@example.com'], ['lunch']])
@@ -55,7 +55,7 @@ describe('withGroups', () => {
     expect(withGroups('-from:Board', [board])).toBe('-from:anna@example.com -from:ben@example.com')
   })
 
-  it('leaves addresses, names no group has, and other terms as they are', () => {
+  it('leaves addresses and other terms as they are', () => {
     expect(withGroups('from:board@example.com subject:Board from:Nobody', [board])).toBe('from:board@example.com subject:Board from:Nobody')
     expect(withGroups('from:Board', [])).toBe('from:Board')
     // A group of no one yet stands for nobody.
@@ -110,19 +110,19 @@ describe('matches', () => {
   }
   const finds = (query) => matches(query, message, now)
 
-  it('folds letters as the copy does: ß as ss, ae and ue for ä and ü', () => {
+  it('folds letters as the copy does', () => {
     const big = { ...message, subject: 'Die Größe der Straße', from: { name: 'Jürgen Müller', address: 'jm@example.de' } }
     for (const query of ['grosse', '"der strasse"', 'subject:STRASSE', 'from:jurgen', 'from:juergen', 'mueller', 'from:müller']) expect(matches(query, big, now), query).toBe(true)
     expect(matches('from:miller', big, now)).toBe(false)
   })
 
-  it('finds a bare word as the start of a longer one, as the copy does, and not inside it', () => {
+  it('finds a bare word only as the start of a longer one', () => {
     expect(finds('lun')).toBe(true)
     expect(finds('unch')).toBe(false)
     expect(finds('+++')).toBe(false)
   })
 
-  it('reads me in from:, to:, cc:, bcc: and with: as the account’s own addresses, and literally without them', () => {
+  it('reads me as the account’s own addresses, not addresses with me in them', () => {
     const own = ['me@example.com', 'fynn@alias.example']
     const to = (address) => ({ ...message, to: [{ name: '', address }], cc: [] })
     expect(matches('to:me', message, now, own)).toBe(true)
@@ -148,7 +148,7 @@ describe('matches', () => {
     expect(finds('older_than:3d')).toBe(false)
   })
 
-  it('reads Gmail’s labels as the copy does, and the names of the files known', () => {
+  it('reads Gmail’s labels as the copy does', () => {
     const labelled = { ...message, labels: ['Newsletters', 'Work/Q4 plans'], files: [{ name: 'Report.pdf', size: 10, type: 'application/pdf' }] }
     expect(matches('label:newsletters', labelled, now)).toBe(true)
     expect(matches('label:work-q4-plans', labelled, now)).toBe(true)
@@ -182,14 +182,14 @@ describe('matches', () => {
 describe('has:task', () => {
   const ids = ['<q4@acme.de>', '<lunch@ben.de>']
 
-  it('finds the mail open tasks came from, by Message-ID, with the rest of the query', () => {
+  it('finds the mail open tasks came from', () => {
     expect(withTasks('has:task from:anna', ids)).toBe('rfc822msgid:q4@acme.de OR rfc822msgid:lunch@ben.de from:anna')
     expect(clauses(withTasks('has:task from:anna', ids)).map((g) => g.map((t) => t.value))).toEqual([['q4@acme.de', 'lunch@ben.de'], ['anna']])
     expect(matches(withTasks('has:task', ids), { messageId: '<lunch@ben.de>' })).toBe(true)
     expect(matches(withTasks('has:task', ids), { messageId: '<other@ben.de>' })).toBe(false)
   })
 
-  it('leaves them out turned around, and finds nothing while no task came from mail', () => {
+  it('leaves them out turned around', () => {
     expect(withTasks('-has:task is:unread', ids)).toBe('-rfc822msgid:q4@acme.de -rfc822msgid:lunch@ben.de is:unread')
     expect(matches(withTasks('-has:task', ids), { messageId: '<q4@acme.de>' })).toBe(false)
     expect(matches(withTasks('-has:task', ids), { messageId: '<other@ben.de>' })).toBe(true)

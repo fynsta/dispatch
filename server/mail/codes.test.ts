@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { codeOf } from './codes.ts'
 
 describe('codeOf', () => {
-  it('reads French and Chinese verification mail without the app’s language deciding it', () => {
+  it('reads French and Chinese verification mail whatever the app’s language', () => {
     expect(codeOf({ text: 'Votre code de vérification est 482913' })).toBe('482913')
     expect(codeOf({ html: '<html lang="zh"><body><p>您的验证码是</p><code>482913</code></body></html>' })).toBe(
       '482913',
@@ -40,7 +40,7 @@ describe('codeOf', () => {
     ).toBe('4829136')
   })
 
-  it('reads one alone on a line below them, as most senders set it', () => {
+  it('reads a code alone on a line below its words', () => {
     const text =
       'Hello,\n\nUse the code below to sign in to your account. It is valid for 15 minutes and can be used once.\n\n    724403\n\nDidn’t ask for it? Someone may have typed your address by mistake.\n\n© 2026 Example Inc., 1 Main St, Springfield 12345'
     expect(codeOf({ subject: 'Your sign-in code', text })).toBe('724403')
@@ -58,7 +58,7 @@ describe('codeOf', () => {
     expect(codeOf({ subject: 'Anmeldung', text: 'Ihr Einmalpasswort: 193 842' })).toBe('193842')
   })
 
-  it('takes grouped digits as one code, and capitals with digits right after the words', () => {
+  it('takes grouped digits as one code', () => {
     expect(codeOf({ subject: 'Confirm your email', text: 'Your confirmation code is 123-456.' })).toBe('123456')
     expect(codeOf({ subject: 'Login', text: 'Your login code: X7K2PQ' })).toBe('X7K2PQ')
   })

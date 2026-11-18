@@ -28,7 +28,7 @@ afterEach(() => {
 })
 
 describe('addShared', () => {
-  it('adds a shared mailbox as an account through the Microsoft account, logging in as its address, its notifications off', async () => {
+  it('adds a shared mailbox as an account through the Microsoft account', async () => {
     const parent = microsoft()
     const shared = await addShared(parent.id, ' Info@Company.com ', 'Info')
     expect(shared).toMatchObject({ kind: 'microsoft', via: parent.id, name: 'Info', email: 'info@company.com', username: 'info@company.com', imap: parent.imap })
@@ -39,7 +39,7 @@ describe('addShared', () => {
     expect(sharedOf(parent.id)).toEqual([shared])
   })
 
-  it('asks to sign in again when Microsoft hasn’t allowed shared mailboxes, and adds nothing', async () => {
+  it('asks to sign in again when shared mailboxes are not allowed', async () => {
     const parent = microsoft()
     vi.mocked(oauth.mayUse).mockResolvedValue(false)
     await expect(addShared(parent.id, 'info@company.com')).rejects.toMatchObject({ access: 'microsoft', permission: 'shared' })
@@ -47,7 +47,7 @@ describe('addShared', () => {
     expect(listAccounts()).toHaveLength(1)
   })
 
-  it('says in words when Exchange won’t open the mailbox, and adds nothing', async () => {
+  it('says in words when Exchange won’t open the mailbox', async () => {
     const parent = microsoft()
     vi.mocked(mail.connection).mockRejectedValue(refused())
     await expect(addShared(parent.id, 'info@company.com')).rejects.toThrow('Your organisation hasn’t given you access to info@company.com')
@@ -65,7 +65,7 @@ describe('addShared', () => {
     await expect(addShared(shared.id, 'other@company.com')).rejects.toThrow('added through a Microsoft account')
   })
 
-  it('adds the same mailbox again in its place, keeping its notifications as they were set', async () => {
+  it('adds the same mailbox again in its place', async () => {
     const parent = microsoft()
     const first = await addShared(parent.id, 'info@company.com', 'Info')
     const { updateSettings } = await import('../settings.ts')

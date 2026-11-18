@@ -15,7 +15,7 @@ async function zipOf(password) {
 const plainPdf = async () => Buffer.from(await (await PDFDocument.create()).addPage().doc.save())
 
 describe('isLocked', () => {
-  it('tells encrypted ZIPs, PDFs and Office documents from open ones', async () => {
+  it('tells encrypted files from open ones', async () => {
     expect(isLocked(await zipOf('secret'), 'a.zip')).toBe(true)
     expect(isLocked(await zipOf(), 'a.zip')).toBe(false)
     expect(isLocked(await textPdf('Message', 'Hi', 'secret'))).toBe(true)
@@ -36,7 +36,7 @@ describe('givesPassword', () => {
 })
 
 describe('protect', () => {
-  it('puts the message, PDFs and pictures into PDFs and the rest into an AES ZIP, all opened by the password', async () => {
+  it('protects the message and its files with a password', async () => {
     const { files, zipped } = await protect(
       {
         text: 'Hi Mira,\n\nthe code is 4711. Grüße, 你好',
@@ -60,7 +60,7 @@ describe('protect', () => {
     await expect(new ZipReader(new Uint8ArrayReader(new Uint8Array(files[3].content)), { password: 'wrong' }).getEntries().then((e) => e[0].getData(new Uint8ArrayWriter()))).rejects.toThrow()
   })
 
-  it('says where the message is in the clear, and what opens a ZIP where there is one', () => {
+  it('says where the message is in the clear', () => {
     expect(coverNote({ files: [{}], zipped: [] })).toBe('The message is in the attached Message.pdf. It opens with the password I’m sending you another way.')
     expect(coverNote({ files: [{}, {}], zipped: ['a.xlsx'] })).toBe(
       'The message is in the attached Message.pdf, and the files with it. They open with the password I’m sending you another way. Files.zip opens with 7-Zip or The Unarchiver; the Mac’s and Windows’ own can’t open it.',

@@ -14,7 +14,7 @@ beforeEach(() => (dir = mkdtempSync(join(tmpdir(), 'dispatch-cli-install-'))))
 afterEach(() => rmSync(dir, { recursive: true, force: true }))
 
 describe('telling what runs beside the app where the server is', () => {
-  it('writes the address and secret for this user alone, and removes them as its own', () => {
+  it('writes the address and secret for this user alone', () => {
     tell(dir, 'cli.json', 'http://127.0.0.1:4517/?token=abc', 'token', 'abc')
     expect(JSON.parse(readFileSync(join(dir, 'cli.json'), 'utf8'))).toMatchObject({ url: 'http://127.0.0.1:4517', token: 'abc' })
     if (unix) expect(statSync(join(dir, 'cli.json')).mode & 0o777).toBe(0o600)
@@ -28,14 +28,14 @@ describe('telling what runs beside the app where the server is', () => {
 describe.runIf(unix)('the installed command', () => {
   const run = (file: string, args: string[], PATH = process.env.PATH) => execFileSync('/bin/sh', [file, ...args], { env: { ...process.env, PATH }, encoding: 'utf8' })
 
-  it('runs server/cli.ts with Node, and with the app where Node is missing', () => {
+  it('runs server/cli.ts with Node', () => {
     const file = join(dir, 'dispatch')
     writeFileSync(file, shim({ script, app: ['/bin/echo', 'it’s the app'] }, 'darwin'))
     expect(run(file, ['--help'])).toMatch(/^Usage: dispatch/)
     expect(run(file, ['unread', '--json'], '/usr/bin:/bin')).toBe('it’s the app --cli unread --json\n')
   })
 
-  it('runs the app where the script is not beside it, as in the Mac’s build', () => {
+  it('runs the app where the script is not beside it', () => {
     const file = join(dir, 'dispatch')
     writeFileSync(file, shim({ script: join(dir, 'app.asar.unpacked', 'server', 'cli.ts'), app: ['/bin/echo', 'it’s the app'] }, 'darwin'))
     expect(run(file, ['--help'])).toBe('it’s the app --cli --help\n')
@@ -60,7 +60,7 @@ describe('what the installers unpack beside the asar', () => {
 describe('installing the command', () => {
   const runs = { script: '/Applications/Dispatch.app/Contents/Resources/app/server/cli.ts', app: ['/Applications/Dispatch.app/Contents/MacOS/Dispatch'] }
 
-  it('makes the first folder where none can be written, and says it is not on the PATH', () => {
+  it('makes the first folder where none can be written', () => {
     const mine = join(dir, '.local', 'bin')
     const { file, onPath } = installCli(runs, { home: dir, path: '/usr/bin', system: 'darwin', folders: [mine, join(dir, 'locked', 'bin')] })
     expect(file).toBe(join(mine, 'dispatch'))
@@ -87,7 +87,7 @@ describe('installing the command', () => {
     expect(readFileSync(join(mine, 'dispatch'), 'utf8')).toBe('mine')
   })
 
-  it('puts a .cmd in WindowsApps on Windows, which runs the script with Node, or says it needs it', () => {
+  it('puts a .cmd in WindowsApps on Windows', () => {
     const local = join(dir, 'Local')
     const apps = join(local, 'Microsoft', 'WindowsApps')
     const script = 'C:\\Program Files\\Dispatch\\resources\\app.asar.unpacked\\server\\cli.ts'

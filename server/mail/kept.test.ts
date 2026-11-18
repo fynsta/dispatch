@@ -24,7 +24,7 @@ describe('drafts kept on this Mac', () => {
     expect(() => kept.keep('../accounts', draft('Plans'))).toThrow()
   })
 
-  it('saves to Drafts what was left open when Dispatch quit, and what was closed', async () => {
+  it('saves to Drafts what was left open when Dispatch quit', async () => {
     kept.keep('open', draft('Left open'))
     kept.keep('closed', draft('Closed offline'), { open: false })
     const save = vi.fn(async () => ({ accountId: 'a1', folder: 'Drafts', uid: 9 }))
@@ -35,7 +35,7 @@ describe('drafts kept on this Mac', () => {
     expect(saved).toHaveBeenCalledWith(expect.objectContaining({ id: 'closed', draft: { ...draft('Closed offline'), saved: { accountId: 'a1', folder: 'Drafts', uid: 9 } } }))
   })
 
-  it('keeps what Drafts can’t take yet, saying why, and leaves what is open to its composer', async () => {
+  it('keeps what Drafts can’t take yet', async () => {
     kept.start(async () => {
       throw Object.assign(new Error('imap.example.com can’t be reached.'), { code: 'ECONNREFUSED' })
     })
@@ -50,7 +50,7 @@ describe('drafts kept on this Mac', () => {
     )
   })
 
-  it('leaves a draft opened again while it was being saved to the composer that has it', async () => {
+  it('leaves a draft opened again to the composer that has it', async () => {
     let finish
     kept.start(() => new Promise((resolve) => (finish = resolve)))
     kept.keep('k1', draft('Offline'), { open: false })

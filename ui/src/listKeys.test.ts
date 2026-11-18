@@ -13,7 +13,7 @@ describe('↑ and ↓ through a list', () => {
     expect(stepped(0, -1, 3, { wrap: true })).toBe(2)
   })
 
-  it('stop at the field above a list that starts with nothing picked', () => {
+  it('stop at the field above an unpicked list', () => {
     expect(stepped(0, -1, 3, { field: true })).toBe(-1)
     expect(stepped(-1, -1, 3, { field: true })).toBe(-1)
     expect(stepped(2, 1, 3, { wrap: true, field: true })).toBe(-1)

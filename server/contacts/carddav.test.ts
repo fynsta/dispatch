@@ -20,13 +20,13 @@ afterEach(() => {
 })
 
 describe('where the password goes', () => {
-  it('stays with the site of the server, though that server names another', async () => {
+  it('stays with the site of the server', async () => {
     answers.mockResolvedValueOnce(home('http://other.example.net/books/'))
     await expect(carddav.find(book, 'https://dav.example.com/')).rejects.toThrow('names a contacts server on another site')
     expect(answers).toHaveBeenCalledTimes(1)
   })
 
-  it('does not go to a card the server names on another site, to change or delete it', async () => {
+  it('does not go to a card the server names on another site', async () => {
     const card = { name: 'Anna', href: 'https://elsewhere.example.net/anna.vcf', etag: '"1"', card: '' }
     const there = { ...book, url: 'https://dav.example.com/home/' }
     await expect(carddav.rewrite(there, card, 'BEGIN:VCARD\r\nEND:VCARD\r\n')).rejects.toThrow('is not on the same site')
@@ -34,7 +34,7 @@ describe('where the password goes', () => {
     expect(answers).not.toHaveBeenCalled()
   })
 
-  it('does not go to the website of an address’s domain whose mail is kept elsewhere', () => {
+  it('does not go to the website of an address’s domain', () => {
     expect(carddav.candidates('me@mydomain.org', undefined, 'imap.mailhost.net')).toEqual(['https://imap.mailhost.net/.well-known/carddav'])
     expect(carddav.candidates('me@mydomain.org', undefined, 'mail.mydomain.org')).toEqual(['https://mydomain.org/.well-known/carddav', 'https://mail.mydomain.org/.well-known/carddav'])
   })

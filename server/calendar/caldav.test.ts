@@ -31,7 +31,7 @@ describe('where the password goes', () => {
   const home = (href) => multistatus(found('/', `<c:calendar-home-set><d:href>${href}</d:href></c:calendar-home-set>`))
   const seen = () => answers.mock.calls.map(([url, init]) => ({ url, signedIn: Boolean(init.headers.authorization) }))
 
-  it('stays with the site of the server, though that server names another', async () => {
+  it('stays with the site of the server', async () => {
     answers.mockResolvedValueOnce(home('http://other.example.net/home/'))
     await expect(caldav.find(account, 'https://dav.example.com/')).rejects.toThrow('names a calendar server on another site')
     expect(seen()).toEqual([{ url: 'https://dav.example.com/', signedIn: true }])
@@ -42,7 +42,7 @@ describe('where the password goes', () => {
     expect(await caldav.find(account, 'https://dav.example.com/')).toBe('https://p12-dav.example.com/home/')
   })
 
-  it('does not go to the website of an address’s domain whose mail is kept elsewhere', () => {
+  it('does not go to the website of a domain whose mail is kept elsewhere', () => {
     const hosted = { ...account, email: 'me@mydomain.org', imap: { host: 'imap.mailhost.net' } }
     expect(caldav.candidates(hosted)).toEqual(['https://imap.mailhost.net/.well-known/caldav'])
     const own = { ...account, email: 'me@mydomain.org', imap: { host: 'mail.mydomain.org' } }
@@ -69,7 +69,7 @@ describe('changes by sync-collection', () => {
     expect(result.changed.map((e) => e.href)).toEqual(['/cal/b.ics'])
   })
 
-  it('goes on where a server cut the first sync short, and has the whole calendar only then', async () => {
+  it('goes on where a server cut the first sync short', async () => {
     const truncated = `<d:response><d:href>/cal/</d:href><d:status>HTTP/1.1 507 Insufficient Storage</d:status><d:error><d:number-of-matches-within-limits/></d:error></d:response>`
     answers
       .mockResolvedValueOnce(multistatus(found('/cal/a.ics', '<d:getetag>"a1"</d:getetag>') + truncated, 'urn:sync:partial'))
@@ -82,7 +82,7 @@ describe('changes by sync-collection', () => {
     expect(result.all.map((e) => e.href)).toEqual(['/cal/a.ics', '/cal/b.ics'])
   })
 
-  it('fails rather than take part of a calendar for all of it, when a server cuts it short without a token to go on from', async () => {
+  it('fails rather than take part of a calendar for all of it', async () => {
     const truncated = `<d:response><d:href>/cal/</d:href><d:status>HTTP/1.1 507 Insufficient Storage</d:status></d:response>`
     answers.mockResolvedValueOnce(multistatus(found('/cal/a.ics', '<d:getetag>"a1"</d:getetag>') + truncated)).mockResolvedValueOnce(multistatus(event('/cal/a.ics', '"a1"')))
     await expect(caldav.changes(account, { remote, cursor: null })).rejects.toThrow('dav.example.com did not give all of the calendar’s events.')
