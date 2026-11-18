@@ -288,18 +288,23 @@ describe('the Tasks view', () => {
   })
 
   it('stays in Tasks until the conversation it opens is ready, rather than showing the inbox first', async () => {
-    const server = await openTasks()
+    const server = withTasks()
     let release = () => {}
     const fetched = new Promise<void>((r) => (release = r))
     const conversation = server['routes']['POST conversation']
     server.on('POST conversation', async (call) => (await fetched, conversation(call)))
+    await openTasks(server)
     press('O', { shiftKey: true })
-    await waitFor(() => expect(server.requests('POST conversation').length).toBeGreaterThan(0))
+    await act(() => new Promise((r) => setTimeout(r, 50)))
     expect(firstShown('.tasks-view')).toBeTruthy()
     expect(firstShown('.list-row')).toBeNull()
     release()
     await waitFor(() => expect(document.querySelector('.reader')?.textContent).toContain('Re: Q4 roadmap review'))
     expect(firstShown('.tasks-view')).toBeNull()
+    // Back goes to Tasks.
+    press('Escape')
+    await waitFor(() => expect(firstShown('.tasks-view')).toBeTruthy())
+    expect(firstShown('.reader')).toBeNull()
   })
 })
 

@@ -22,7 +22,7 @@ import type { Occurrence } from '../../../server/api/calendar.js'
 export function appNavigation(scope: AppNavigationScope) {
   const {
     together, setReading, show, settings, setSettings, notify, calendar, section, sections, view, showSection, inContacts, inFeeds,
-    accounts, folders, setOverlay, setLeavingSearch, setSearchText, search, openFrom, setAsking, searchFor,
+    accounts, folders, setOverlay, setLeavingSearch, setSearchText, search, openAlone, setAsking, searchFor,
     openThread, besideList, keepOpen, setSearch, setView, saveSettings, recheckSafety
   } = scope
   /** Shows a label's list, as when it is picked in the sidebar. */
@@ -71,11 +71,11 @@ export function appNavigation(scope: AppNavigationScope) {
     setSearchText(listOf(section) === section ? search : '')
   }
 
-  /** Opens a result of Ask your mail: a message's conversation via the search that found it (so U returns to that search), or an event in the calendar. */
+  /** Opens a result of Ask your mail: a message's conversation on its own, or an event in the calendar. */
   function openFound(found: Found) {
     setOverlay(null)
     if ('event' in found) return openEvent(found.event)
-    openFrom(found.summary, found.query)
+    openAlone(found.summary)
   }
 
   /** Shows a found event in the calendar on its day. */
@@ -162,7 +162,7 @@ export type AppNavigationScope = {
   setLeavingSearch: React.Dispatch<React.SetStateAction<boolean>>
   setSearchText: React.Dispatch<React.SetStateAction<string | null>>
   search: string
-  openFrom: (summary: Summary, query: string) => void
+  openAlone: (message: Summary) => void
   setAsking: React.Dispatch<React.SetStateAction<boolean>>
   searchFor: (text: string) => void
   openThread: ReturnType<typeof useMailList>['openThread']

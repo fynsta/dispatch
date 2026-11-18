@@ -879,10 +879,10 @@ describe('news from the server', () => {
     await waitFor(() => expect(subjects()).toEqual(['Lunch on Friday?', 'Autumn sale']))
     clicked(server.mail.find((m) => m.messageId === '<numbers@test>')!, 's1')
     await opened('Quarterly numbers')
-    // Leaving it goes back to the split it is in.
+    // Leaving it goes back to the list as it was.
     press('Escape')
     press('Escape')
-    await waitFor(() => expect(title()).toBe('Ben'))
+    await waitFor(() => expect(title()).toBe('Inbox'))
   })
 
   it('opens a notification of another account’s mail without All accounts', async () => {
@@ -1389,7 +1389,7 @@ describe('AI', () => {
     await waitFor(() => expect(reading()).not.toBeNull())
     expect(screen.queryByRole('dialog', { name: 'Ask your mail' })).toBeNull()
     expect(screen.getByRole('heading', { level: 1, name: 'Quarterly numbers' })).toBeInTheDocument()
-    expect(server.requests('GET messages').at(-1)!.params.get('q')).toBe('quarterly')
+    expect(server.requests('GET messages').filter((r) => r.params.get('q'))).toEqual([])
   })
 
   it('answers from events too, and opens one the answer names in the calendar', async () => {

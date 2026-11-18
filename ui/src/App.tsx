@@ -93,7 +93,7 @@ function Main() {
     refreshScheduled, outbox, refreshOutbox, setDesktop, notify,
   } = data
   const { setOverlay } = screen
-  const { section, view, setView, setListView, showSection, search, setSearch, searchText, setSearchText, viewRole } = looking
+  const { section, view, setView, showSection, search, setSearch, searchText, setSearchText, viewRole } = looking
   const shared = useShared()
   // With a reading pane, mail opens beside the list (right or below) instead of replacing it.
   const pane = settings.appearance?.readingPane ?? 'off'
@@ -232,7 +232,7 @@ function Main() {
     searchFor,
     showView: () => setView({}),
     showPeople: () => showSection('people'),
-    openFrom,
+    openAlone,
     look,
     trust,
   })
@@ -462,18 +462,19 @@ function Main() {
   }
 
   /**
-   * Opens the conversation of the message with this Message-ID, in `accountId` when known, in the folder it is in: its
-   * inbox while it is there (or the `split` of it), else All Mail or similar. If the local mail copy doesn't have it,
-   * a search of all mail finds it, shown over the inbox.
+   * Opens the conversation of the message with this Message-ID on its own, in `accountId` when known. If the local mail
+   * copy doesn't have it, a search of all mail finds it, shown over the inbox (or its `split`).
    */
   async function openMail(messageId: string, accountId?: string, split?: string) {
-    const located = await call('GET /api/where', { messageId, ...(accountId && { account: accountId }) }).catch(() => null)
-    if (!located) return findMail(messageId, accountId, split)
-    const where = located.inbox ? { ...inboxFor(located.accountId), ...(split && { split }) } : { account: located.accountId, folder: located.folder }
-    // The list loads out of sight, and Mail shows once the conversation is open in it.
-    const reveal = () => (showSection('mail'), setSearchText(null))
-    lists.mail.pendingOpen.current = { id: located.message.id, where: listKey(where, ''), message: located.message, reveal }
-    setListView(where)
+    const message = await call('GET /api/where', { messageId, ...(accountId && { account: accountId }) }).catch(() => null)
+    if (!message) return findMail(messageId, accountId, split)
+    openAlone(message)
+  }
+
+  /** Opens a message's conversation on its own: Mail shows once it is fetched, and closing it goes back to where it was opened from. */
+  function openAlone(message: Summary) {
+    const from = section
+    lists.mail.openAlone(message, () => showSection('mail'), () => showSection(from))
   }
 
   function findMail(messageId: string, accountId?: string, split?: string) {
@@ -500,14 +501,6 @@ function Main() {
     notify(t('Images from {sender} will show', { sender: address.replace(/^@/, '') }))
   }
 
-  /** Opens a message's conversation found by the search `query`, within All accounts (or the message's account's inbox when All accounts is off), so U goes back to that search. */
-  function openFrom(summary: Summary, query: string) {
-    const where = inboxFor(summary.accountId)
-    lists.mail.pendingOpen.current = { id: summary.id, accountId: summary.accountId, messageId: summary.messageId, where: listKey(where, query), message: summary }
-    setView(where)
-    searchFor(query)
-  }
-
   function searchFor(text: string) {
     setLeavingSearch(false)
     setSearchText(text)
@@ -520,7 +513,7 @@ function Main() {
 
   const nav = appNavigation({
     together, setReading, show, settings, setSettings, notify, calendar, section, sections, view, showSection, inContacts, inFeeds,
-    accounts, folders, setOverlay, setLeavingSearch, setSearchText, search, openFrom, setAsking, searchFor,
+    accounts, folders, setOverlay, setLeavingSearch, setSearchText, search, openAlone, setAsking, searchFor,
     openThread, besideList, keepOpen, setSearch, setView, saveSettings, recheckSafety,
   })
   const { showLabel, dismissWarning, openEvent, closeSearch, short, cycleInbox } = nav

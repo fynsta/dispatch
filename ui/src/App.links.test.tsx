@@ -484,27 +484,21 @@ describe('a message’s link', () => {
     expect(searched(server)).toEqual([])
   })
 
-  it('opens one filed away in the folder it is in at once, without loading the pages above it', async () => {
+  it('opens one filed away on its own, leaving the list as it was, and goes back to it', async () => {
     const server = inbox()
-    server.pageSize = 2
-    server.mail.push(
-      ...[20, 19, 18, 17].map((n) => mail({ folder: 'Archive', subject: `Filed ${n}`, from: ben, seen: true, date: day(n) })),
-      mail({ folder: 'Archive', subject: 'The old contract', messageId: '<contract@test>', from: ben, seen: true, date: day(2) }),
-    )
+    server.mail.push(mail({ folder: 'Archive', subject: 'The old contract', messageId: '<contract@test>', from: ben, seen: true, date: day(2) }))
     await start(server)
-    // The folder's first page comes after the conversation has opened.
-    const messages = server['routes']['GET messages']
-    server.on('GET messages', async (call) => (call.params.get('folder') === 'Archive' && (await new Promise((r) => setTimeout(r, 300))), messages(call)))
     link('contract@test')
     await waitFor(() => expect(reading()?.textContent).toContain('The old contract'))
-    expect(server.requests('GET messages').some((r) => r.params.get('folder') === 'Archive' && r.result)).toBe(false)
-    expect(title()).toBe('Done')
-    expect(server.requests('GET messages').filter((r) => r.params.get('cursor'))).toEqual([])
+    expect(server.requests('GET messages').filter((r) => r.params.get('folder') === 'Archive')).toEqual([])
     expect(searched(server)).toEqual([])
-    // It stays open once the folder's first page has come.
-    await waitFor(() => expect(server.requests('GET messages').some((r) => r.params.get('folder') === 'Archive' && r.result)).toBe(true))
-    await act(() => new Promise((r) => setTimeout(r, 50)))
+    // J and K have no list to move through.
+    expect(screen.queryByRole('button', { name: /^Next/ })).toBeNull()
+    press('j')
     expect(reading()?.textContent).toContain('The old contract')
+    press('Escape')
+    await waitFor(() => expect(reading()).toBeNull())
+    expect(title()).toBe('Inbox')
   })
 
   it('searches all mail for one the copy of mail hasn’t', async () => {

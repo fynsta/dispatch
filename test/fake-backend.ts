@@ -781,7 +781,7 @@ export class FakeServer {
       const copies = this.mail.filter((m) => m.messageId === params.get('messageId') && (!params.get('account') || m.accountId === params.get('account')))
       const inInbox = (m: Summary) => this.foldersOf(m.accountId).some((f) => f.role === 'inbox' && f.path === m.folder)
       const m = copies.find(inInbox) ?? copies[0]
-      return m ? { accountId: m.accountId, folder: m.folder, inbox: inInbox(m), message: m } : null
+      return m ?? null
     },
     // Every message of a view or search, unpaged.
     'GET every': ({ params }) => ({ messages: this.listed(params), errors: this.errors }),

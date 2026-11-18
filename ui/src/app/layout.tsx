@@ -156,7 +156,7 @@ function headerBar(scope: AppLayoutScope) {
 function threadActions(scope: AppLayoutScope, openThread: Thread) {
   const { tasks } = scope
   const { k } = scope.data
-  const { setReading } = scope.list
+  const { close, alone } = scope.list
   const { isDoneless, markDone, mayMove, remove, snoozesHere, snooze, mayMark, star, toggleRead, chooseFolder, isGmail, chooseLabels, isMuted, isShared, toggleMute, spam } = scope.triage
   const { reply } = scope.composer
   const { tasksOn } = tasks
@@ -165,7 +165,7 @@ function threadActions(scope: AppLayoutScope, openThread: Thread) {
             <div className="actions">
               {!lone && (
                 <>
-                  <Action icon={<ArrowLeft size={18} />} label={t('Back to {folder}', { folder: title })} keys={k('back')} onClick={() => setReading(false)} />
+                  <Action icon={<ArrowLeft size={18} />} label={alone ? t('Back') : t('Back to {folder}', { folder: title })} keys={k('back')} onClick={close} />
                   <span className="divider" />
                 </>
               )}
@@ -246,7 +246,7 @@ function headerTools(scope: AppLayoutScope) {
   const { people } = scope
   const { k, settings, desktop } = scope.data
   const { view, search, searchText, setSearchText } = scope.looking
-  const { openThread, index, threads, unloaded, step, hasMore } = scope.list
+  const { openThread, alone, index, threads, unloaded, step, hasMore } = scope.list
   const { searches, shownSaved, openSaved, saveSearch, splitOff } = scope.saved
   const { searchAsSaid, searchTyped, closeSearch, openSearch } = scope.nav
   const { linkHere, openHereInWindow } = scope.windows
@@ -262,7 +262,7 @@ function headerTools(scope: AppLayoutScope) {
           <HeadSlot place="controls" />
           {openThread && !elsewhere && (
             <div className="actions dispensable">
-              {!lone && (
+              {!lone && !alone && (
                 <>
                   <span className="position">
                     {t('{n} of {total}', { n: index + 1, total: threads.length + unloaded })}

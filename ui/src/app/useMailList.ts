@@ -80,11 +80,11 @@ export function useMailList(view: View, search: string, shown: boolean) {
   }
   const anchor = useRef<number | null>(null)
   // A message to open once the list has it, found by ID or by Message-ID in an account (a search may find it in another
-  // folder). `where` is the list it is looked for in (see `listKey`); it is forgotten when another list shows. A `message`
-  // the copy of mail found joins the list at once, however far down. `reveal` shows a list it was opened in while hidden,
-  // once its conversation is fetched.
-  const pendingOpen = useRef<{ id: string; accountId?: string; messageId?: string | null; where: string; message?: Summary; reveal?: () => void } | null>(null)
-  const revealing = useRef<(() => void) | null>(null)
+  // folder). `where` is the list it is looked for in (see `listKey`); it is forgotten when another list shows.
+  const pendingOpen = useRef<{ id: string; accountId?: string; messageId?: string | null; where: string } | null>(null)
+  // A conversation opened on its own rather than from the list (from the calendar, a link, someone's panel): it needn't
+  // be listed, J and K don't move from it, and closing it brings back what showed before.
+  const [alone, setAlone] = useState<{ thread: Thread; back: () => void } | null>(null)
   const where = listKey(view, search)
   // The list (`listKey`) whose first page has arrived.
   const loadedFor = useRef<string | null>(null)
@@ -121,7 +121,8 @@ export function useMailList(view: View, search: string, shown: boolean) {
   const lastIndex = useRef(0)
   const index = found >= 0 ? found : Math.min(lastIndex.current, Math.max(0, threads.length - 1))
   if (found >= 0) lastIndex.current = found
-  const opened = reading && found >= 0 ? threads[found] : null
+  const aloneOpen = reading && alone?.thread.messages.some((m) => m.id === selectedId) ? alone : null
+  const opened = reading && found >= 0 ? threads[found] : (aloneOpen?.thread ?? null)
   const openThread = shown ? opened : null
   // Keeps the open conversation listed across refreshes, even if a change made elsewhere would remove it.
   const read = useRef<Thread | null>(null)
@@ -139,7 +140,7 @@ export function useMailList(view: View, search: string, shown: boolean) {
   // moment since the user may not have seen that one yet. Layout effect, so a key pressed right then already waits.
   const movedUnder = useRef(0)
   useLayoutEffect(() => {
-    if (found >= 0 || !threads.length) return
+    if (found >= 0 || !threads.length || aloneOpen) return
     const gone = selectedId
     const pinned = threads[index].latest.id
     if (gone !== null) movedUnder.current = Date.now()
@@ -184,8 +185,7 @@ export function useMailList(view: View, search: string, shown: boolean) {
         }
         if (mode === 'replace') loadedFor.current = listKey(view, search)
         setMessages((list) => {
-          // The open conversation stays, also when it joined the list from further down than this page.
-          if (mode === 'replace') return [...page.messages, ...list.filter((m) => read.current?.messages.some((o) => o.id === m.id) && !shown(page.messages, m))].sort(byOrder)
+          if (mode === 'replace') return page.messages
           if (deep) return [...list, ...page.messages.filter((m) => !shown(list, m))].sort(newestFirst)
           // A message in two folders (e.g. one sent to oneself) is listed once although each folder pages separately.
           if (mode === 'more') return [...list, ...page.messages.filter((m) => !shown(list, m))].sort(byOrder)
@@ -308,23 +308,36 @@ export function useMailList(view: View, search: string, shown: boolean) {
     const matches = (m: Summary) => m.id === pending.id || Boolean(pending.messageId && (!pending.accountId || m.accountId === pending.accountId) && m.messageId === pending.messageId)
     const thread = threads.find((t) => t.messages.some(matches))
     const message = thread?.messages.find(matches)
-    if (!thread || !message) {
-      const found = pending.message
-      if (found) setMessages((list) => (list.some((m) => m.id === found.id) ? list : [...list, found].sort(byOrder)))
-      return
-    }
+    if (!thread || !message) return
     pendingOpen.current = null
-    revealing.current = pending.reveal ?? null
     setStartAt({ thread: thread.id, message: message.id })
     setSelectedId(message.id)
     setReading(true)
   }, [threads, loading])
 
-  useEffect(() => {
-    if (!revealing.current || !opened || !(conversation?.threadId === opened.id || conversations.ready(opened))) return
-    revealing.current()
-    revealing.current = null
-  }, [opened, conversation])
+  /**
+   * Opens `message`'s conversation on its own, without the list, once it is fetched: `reveal` then shows Mail, and
+   * closing it brings back the list's selection as it was and runs `back`.
+   */
+  async function openAlone(message: Summary, reveal: () => void, back: () => void) {
+    const found = await conversations.get(threadsOf([message])[0])
+    // Of the conversation, what its folder holds, as the list would show it.
+    const listed = found.filter((m) => m.accountId === message.accountId && m.folder === message.folder && m.id !== message.id)
+    const thread = threadsOf([...listed, message]).find((t) => t.messages.includes(message))!
+    const before = { selectedId, reading }
+    setAlone({ thread, back: () => (setSelectedId(before.selectedId), setReading(before.reading), back()) })
+    setConversation({ threadId: thread.id, messages: found })
+    setStartAt({ thread: thread.id, message: message.id })
+    setSelectedId(message.id)
+    setReading(true)
+    reveal()
+  }
+
+  /** Closes the open conversation: back to the list, or to what showed before one opened on its own. */
+  function close() {
+    if (aloneOpen) aloneOpen.back()
+    else setReading(false)
+  }
 
   // Fetches the whole conversation again, including replies kept in other folders, for the reader, which shows what was
   // fetched ahead meanwhile, else waits. When refetching the same thread, keep showing the current copy until the new one arrives.
@@ -385,6 +398,7 @@ export function useMailList(view: View, search: string, shown: boolean) {
   }
 
   function step(delta: number) {
+    if (aloneOpen) return
     const next = threads[index + delta]
     if (next) setSelectedId(next.latest.id)
     // Going down loads the next page ahead of the end: the list's foot, which normally loads it on scrolling into
@@ -443,6 +457,9 @@ export function useMailList(view: View, search: string, shown: boolean) {
     setSelectedId,
     reading: shown && reading,
     setReading,
+    alone: Boolean(aloneOpen),
+    openAlone,
+    close,
     startAt,
     setStartAt,
     setConversation,

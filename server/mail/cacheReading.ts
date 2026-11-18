@@ -2,7 +2,7 @@
 import { listAccounts } from '../accounts/accounts.ts'
 import { database } from './cacheDb.ts'
 import { summary, withWoke, type MessageRow } from './cachePages.ts'
-import type { Folder } from '../api/mail.js'
+import type { Folder, Summary } from '../api/mail.js'
 
 export const isOpen = () => Boolean(database())
 
@@ -175,18 +175,17 @@ export function inInbox(accountId: string, messageId: string | null | undefined)
 // Preference for which folder shows a message that is in several: the inbox first, then folders without a role.
 const SHOWN_IN = ['all', 'archive', undefined, 'sent', 'drafts', 'spam', 'trash']
 
-/** The folder in which a link to the message with `messageId` should open it, and the message there; null if the cache doesn't have it. */
-export function whereIs(accountId: string, messageId: string | null | undefined) {
+/** The copy of the message with `messageId` that a link to it opens, by the folder it is in; null if the cache doesn't have it. */
+export function whereIs(accountId: string, messageId: string | null | undefined): Summary | null {
   const db = database()
   if (!db || !messageId) return null
   const inbox = inInbox(accountId, messageId)
-  if (inbox) return { folder: inbox.folder, inbox: true, message: inbox }
+  if (inbox) return inbox
   const roles = new Map((folderList(accountId) ?? []).map((f) => [f.path, f.role]))
   const rank = (path: string) => SHOWN_IN.indexOf(roles.get(path) ?? undefined)
   const rows = db.prepare('SELECT * FROM messages WHERE account = ? AND message_id = ? AND uid > 0').all(accountId, messageId) as MessageRow[]
   const [best] = rows.filter((r) => rank(r.folder) >= 0).sort((a, b) => rank(a.folder) - rank(b.folder))
-  const message = best && withWoke(accountId, [summary(best)])[0]
-  return message ? { folder: best.folder, inbox: false, message } : null
+  return (best && withWoke(accountId, [summary(best)])[0]) ?? null
 }
 
 /** Whether a cached message is read; null if the cache has no such message. */

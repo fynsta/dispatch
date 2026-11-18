@@ -299,9 +299,8 @@ describe('the person panel', () => {
     expect(document.querySelector('.reader')).toBeTruthy()
   })
 
-  it('opens a conversation from the panel among all mail with them', async () => {
+  it('opens a conversation from the panel on its own, and goes back to the one read before', async () => {
     const server = await start()
-    server.on('GET messages', ({ params }) => ({ messages: params.get('q') === annaMail ? [older, sent, ...plan] : plan, cursor: null, errors: [] }))
     await readPlan()
     press('[')
     await waitFor(() => expect(panel()!.querySelectorAll('.entry')).toHaveLength(2))
@@ -309,35 +308,21 @@ describe('the person panel', () => {
     press('Enter')
     // The conversation by its newest message, your answer in Sent.
     await waitFor(() => expect(document.querySelector('.reader h1')?.textContent).toBe('Re: Offsite'))
-    expect(server.requests('GET messages').at(-1)!.params.get('q')).toBe(annaMail)
-    // U goes back to that mail.
+    expect(server.requests('GET messages').filter((r) => r.params.get('q'))).toEqual([])
     press('u')
-    await waitFor(() => expect(document.querySelectorAll('.list-row')).toHaveLength(3))
-  })
-
-  it('opens a conversation from the panel that is further down their mail than its first page', async () => {
-    const server = await start()
-    server.on('GET messages', ({ params }) => ({ messages: plan, cursor: params.get('q') === annaMail ? { a1: 'more' } : null, errors: [] }))
-    await readPlan()
-    press('[')
-    await waitFor(() => expect(panel()!.querySelectorAll('.entry')).toHaveLength(2))
-    press('I', { shiftKey: true })
-    press('Enter')
-    await waitFor(() => expect(document.querySelector('.reader h1')?.textContent).toBe('Re: Offsite'))
-    expect(server.requests('GET messages').filter((r) => r.params.get('cursor'))).toEqual([])
+    await waitFor(() => expect(document.querySelector('.reader h1')?.textContent).toBe('The plan'))
   })
 
   it('opens their message that waits for your answer from the line that says so', async () => {
     const lunch = mail({ subject: 'Lunch?', messageId: '<lunch@test>', from: anna, to: [self], date: day(12) })
     const server = await start()
     server.on('GET person', ({ params }) => (params.get('address') === 'anna@example.com' ? { ...annaInfo, unanswered: lunch } : nobody(params.get('address')!)))
-    server.on('GET messages', ({ params }) => ({ messages: params.get('q') === annaMail ? [lunch, older, sent, ...plan] : plan, cursor: null, errors: [] }))
     await readPlan()
     press('[')
     await waitFor(() => expect(panel()!.querySelector('.person-waits-open')?.textContent).toBe('Their last message waits for your answer'))
     fireEvent.click(panel()!.querySelector('.person-waits-open')!)
     await waitFor(() => expect(document.querySelector('.reader h1')?.textContent).toBe('Lunch?'))
-    expect(server.requests('GET messages').at(-1)!.params.get('q')).toBe(annaMail)
+    expect(server.requests('GET messages').filter((r) => r.params.get('q'))).toEqual([])
   })
 
   it('marks their waiting message as needing no answer with Done, leaving it in the inbox, or archives it as Settings says', async () => {

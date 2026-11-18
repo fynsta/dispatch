@@ -24,7 +24,7 @@ export function shortcut(id: string, scope: ShortcutScope): boolean {
   const { goTo, closeSearch } = scope.nav
   const { splits, showSplit } = scope.saved
   const { search, searchText, showSection } = scope.looking
-  const { openThread, step, extend, check, index, setReading, threads } = scope.list
+  const { openThread, step, extend, check, index, close, threads } = scope.list
   const { setOverlay } = scope.screen
   const { personThread, shownPerson } = people
   const off = turnedOffFor(id, scope.data.settings)
@@ -65,7 +65,7 @@ export function shortcut(id: string, scope: ShortcutScope): boolean {
       // Esc closes find-in-conversation before leaving the conversation.
       if (openThread && reader.current?.act('close-find')) return true
       if (lone) window.close()
-      else if (openThread) setReading(false)
+      else if (openThread) close()
       else if (search || searchText !== null) closeSearch()
       else return false
       return true
@@ -119,7 +119,7 @@ export function shortcut(id: string, scope: ShortcutScope): boolean {
 /** What `shortcut` reads of App's scope: what the actions read, and what only keys do. */
 export type ShortcutScope = ActionScope &
   Pick<AppScope, 'open' | 'openedOut'> & {
-    list: Pick<AppScope['list'], 'step' | 'extend' | 'check' | 'index' | 'setReading' | 'threads'>
+    list: Pick<AppScope['list'], 'step' | 'extend' | 'check' | 'index' | 'close' | 'threads'>
     triage: Pick<AppScope['triage'], 'openRowMenu'>
     nav: Pick<AppScope['nav'], 'closeSearch'>
     looking: Pick<AppScope['looking'], 'search' | 'searchText' | 'viewRole' | 'showSection'>

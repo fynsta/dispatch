@@ -44,7 +44,7 @@ export function usePeople({
   searchFor,
   showView,
   showPeople,
-  openFrom,
+  openAlone,
   look,
   trust,
 }: {
@@ -63,7 +63,7 @@ export function usePeople({
   /** Shows People from anywhere. */
   showPeople: () => void
   /** Opens a message's conversation, found by the search `query` from All accounts, so U returns to that search. */
-  openFrom: (m: Summary, query: string) => void
+  openAlone: (m: Summary) => void
   look: QuickLook
   trust: (address: string) => void
 }) {
@@ -429,12 +429,12 @@ export function usePeople({
     return false
   }
 
-  /** Opens the conversation of a panel row (conversation or file), found by searching all mail with the person, so U returns to that search. */
+  /** Opens the conversation of a panel row (conversation or file) on its own. */
   function openPersonRow(row: PersonRow) {
     const m = row.kind === 'conversation' ? row.summary : row.file.message
     setPersonRow(null)
     setPersonOver(false)
-    openFrom(m, mailWith(shownAddress!))
+    openAlone(m)
   }
 
   async function quickLookPersonFile(file: PersonFile) {

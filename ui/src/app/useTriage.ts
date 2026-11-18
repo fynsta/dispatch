@@ -42,7 +42,7 @@ export function useTriage({
   const { setOverlay, remember, forget } = useScreen()
   const { viewRole, viewKey, latestView } = useView()
   // `bulk`: every conversation of the view or search, selected with ⌘A; actions on it ask for confirmation first.
-  const { latestLoad, load, hold, threads, all: bulk, index, checked, setChecked, setMessages, setSelectedId, setConversation, setReading } = useList()
+  const { latestLoad, load, hold, threads, all: bulk, index, checked, setChecked, setMessages, setSelectedId, setConversation, openThread, alone, close } = useList()
   const facts = threadFacts({ folders, accounts, viewRole, draftReplies, muted, isOwn })
   const { folderOf, mayMove, mayMark, isShared, snoozesHere, isGmail, leavesInboxOnly, isDrafts, isDraft, isDone, isDoneless, isMuted, isListMuted } = facts
   /** Desktop capabilities: opening pages (behind Dispatch where asked) and saving mail dragged out to the Finder. */
@@ -164,7 +164,8 @@ export function useTriage({
     const ids = new Set(gone.filter((m) => !staying.some((t) => t.messages.includes(m))).map((m) => m.id))
     const next = nextAfter(new Set(list))
     setMessages((ms) => ms.filter((m) => !ids.has(m.id)))
-    setSelectedId(next?.latest.id ?? null)
+    if (alone && list.some((t) => t.id === openThread?.id)) close()
+    else setSelectedId(next?.latest.id ?? null)
     setChecked(new Set())
     const movedFrom = viewKey
     const snoozing = typeof to === 'object' && 'until' in to
@@ -272,7 +273,7 @@ export function useTriage({
     if (asksFirst(list, on ? tn(list.length, 'Mark {n} conversation read?', 'Mark {n} conversations read?', { n }) : tn(list.length, 'Mark {n} conversation unread?', 'Mark {n} conversations unread?', { n }), on ? t('Mark read') : t('Mark unread'), () => toggleRead(list))) return
     // Marking unread marks the newest message and closes the reader, which would otherwise mark it read again.
     const affected = on ? list.flatMap((t) => t.messages.filter((m) => !m.seen)) : list.map((t) => t.latest)
-    if (!on) setReading(false)
+    if (!on) close()
     setChecked(new Set())
     flag(affected, 'seen', on, on ? tn(list.length, 'Marked read', '{n} marked read') : tn(list.length, 'Marked unread', '{n} marked unread'))
   }

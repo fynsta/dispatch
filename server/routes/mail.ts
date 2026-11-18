@@ -202,11 +202,10 @@ export function mailRoutes(app: App, { broadcast, withSplitMail, withTaskMail, w
     res.json(await sourceOf(account).message(folder, uid, { whole: whole === '1', writtenTo }))
   })
 
-  // The folder a message's link opens in: in `account` if given, else the first account that has it.
+  // The message a link opens: in `account` if given, else in the first account that has it.
   app.get('/api/where', (req, res) => {
     const { messageId, account } = req.query
-    const found = (account ? [account] : cached.accountsWith(messageId)).map((accountId) => ({ accountId, at: cached.whereIs(accountId, messageId) })).find((w) => w.at)
-    res.json(found?.at ? { accountId: found.accountId, ...found.at } : null)
+    res.json((account ? [account] : cached.accountsWith(messageId)).map((accountId) => cached.whereIs(accountId, messageId)).find(Boolean) ?? null)
   })
 
   // What a message books; requested again once the calendars change, since Gmail adds its bookings after the mail arrives.

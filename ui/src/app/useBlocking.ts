@@ -7,14 +7,14 @@ import type { Cursor, Moved, Page, Summary } from '../../../server/api/mail.js'
 
 /** Blocking someone and unblocking them; `listAgain` lists People anew, where a blocked person is listed apart. */
 export function useBlocking({ listAgain }: { listAgain: () => void }) {
-  const { openThread, setMessages, setReading, latestLoad } = useList()
+  const { openThread, setMessages, close, latestLoad } = useList()
   const { refreshSettings, notify } = useData()
   const { remember } = useScreen()
 
   /** Removes messages from the list and closes the reader if the open conversation contains any. */
   const dropMail = (ids: Set<string>) => {
     setMessages((ms) => ms.filter((m) => !ids.has(m.id)))
-    if (openThread?.messages.some((m) => ids.has(m.id))) setReading(false)
+    if (openThread?.messages.some((m) => ids.has(m.id))) close()
   }
 
   const refreshBlocked = () => refreshSettings('blocked')
