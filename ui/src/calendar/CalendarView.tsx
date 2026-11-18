@@ -1,5 +1,5 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react'
-import { forwardRef, useEffect, type ComponentProps, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { forwardRef, useEffect, type ComponentProps, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from 'react'
 import { useCalled } from '../useCalled'
 import { daysOf, useWeekStart, eventAfter, eventStyle, HOUR, HOUR_LINES, isAllDay, keyOf, movableIn, msOf, onDay, sameDay, shiftedBy, spanOf, startOfDay, stateOf, step, titleOf, whenOf, withStayTimes, zoneName, type Mode, type ZoneHours } from './calendar'
 import { useZoneHours } from './zones'
@@ -16,7 +16,7 @@ import { titled, useKey } from '../keys'
 import { tasksOnDay } from '../tasks/tasks'
 import { DayTasks, takesTasks, type TaskActions, type TaskData } from '../tasks/TasksView'
 import { DayColumn } from './DayColumn'
-import { EventDetail, EventMenu } from './EventDetail'
+import { EventDetail, useEventMenus, type EmptyMenu } from './EventDetail'
 import type { Account } from '../../../server/api/accounts.js'
 import type { CalendarInfo, Occurrence } from '../../../server/api/calendar.js'
 import type { Task, TaskMail } from '../../../server/api/tasks.js'
@@ -90,6 +90,13 @@ function useOpenAt(ref: React.RefObject<HTMLDivElement | null>, key: string) {
 }
 
 /** The all-day row above a day's hours. */
+/** A right-click on a day's own space, not on what it holds, opens `onEmptyMenu` for the day. */
+const emptyMenuOn = (day: Date, onEmptyMenu?: EmptyMenu) => (e: MouseEvent) => {
+  if (!onEmptyMenu || e.target !== e.currentTarget) return
+  e.preventDefault()
+  onEmptyMenu(day, null, e.clientX, e.clientY)
+}
+
 export function AllDay({
   day,
   occurrences,
@@ -97,6 +104,8 @@ export function AllDay({
   selected,
   onOpen,
   onNew,
+  onMenu,
+  onEmptyMenu,
   extra,
 }: {
   day: Date
@@ -105,16 +114,18 @@ export function AllDay({
   selected: string | null
   onOpen: (o: Occurrence) => void
   onNew?: (day: Date) => void
+  onMenu?: (o: Occurrence, x: number, y: number) => void
+  onEmptyMenu?: EmptyMenu
   /** Extra content for the row, such as the day's tasks. */
   extra?: ReactNode
 }) {
   return (
-    <div className="all-day" onDoubleClick={(e) => e.target === e.currentTarget && onNew?.(day)}>
+    <div className="all-day" onDoubleClick={(e) => e.target === e.currentTarget && onNew?.(day)} onContextMenu={emptyMenuOn(day, onEmptyMenu)}>
       {extra}
       {occurrences
         .filter((o) => onDay(o, day) && isAllDay(o, day))
         .map((o) => (
-          <button key={o.id} className={['event', 'all-day-event', o.id === selected && 'selected', ...stateOf(o)].filter(Boolean).join(' ')} style={eventStyle(colors(o))} title={o.summary} onClick={() => onOpen(o)}>
+          <button key={o.id} className={['event', 'all-day-event', o.id === selected && 'selected', ...stateOf(o)].filter(Boolean).join(' ')} style={eventStyle(colors(o))} title={o.summary} onClick={() => onOpen(o)} onContextMenu={onMenu && ((e) => (e.preventDefault(), onMenu(o, e.clientX, e.clientY)))}>
             <EventName o={o} />
           </button>
         ))}
@@ -143,6 +154,7 @@ function MonthGrid({
   onNew,
   onMove,
   onMenu,
+  onEmptyMenu,
   movable,
   tasks,
   accounts,
@@ -157,6 +169,7 @@ function MonthGrid({
   onNew?: (day: Date) => void
   onMove: (o: Occurrence, start: Date, end: Date, allDay: boolean) => void
   onMenu: (o: Occurrence, x: number, y: number) => void
+  onEmptyMenu?: EmptyMenu
   movable: (o: Occurrence) => boolean
   tasks?: CalendarTasks
   accounts: Account[]
@@ -210,6 +223,7 @@ function MonthGrid({
               key={day.getTime()}
               className={['month-day', day.getMonth() !== month && 'other', sameDay(day, now) && 'today', over === i && 'over'].filter(Boolean).join(' ')}
               onDoubleClick={(e) => e.target === e.currentTarget && onNew?.(day)}
+              onContextMenu={emptyMenuOn(day, onEmptyMenu)}
               onDragOver={(e) => {
                 tasks && takesTasks(day, tasks.data, tasks.actions).onDragOver?.(e)
                 if (!from.current && !e.defaultPrevented) return
@@ -326,11 +340,6 @@ export const CalendarView = forwardRef<
     setOpen((id) => (id && to[id]) ?? id)
     setSelected((id) => (id && to[id]) ?? id)
   })
-  const [menu, setMenu] = useState<{
-    occurrence: Occurrence
-    x: number
-    y: number
-  } | null>(null)
   const weekStart = useWeekStart()
   const days = useMemo(() => daysOf(mode, anchor, weekStart), [mode, anchor.getTime(), weekStart])
   const second = useZoneHours(days)
@@ -442,6 +451,7 @@ export const CalendarView = forwardRef<
 
   const key = useKey()
   const openOne = (o: Occurrence) => (setSelected(o.id), setOpen(o.id))
+  const { onMenu, onEmptyMenu, menus } = useEventMenus({ writable, actions, onOpen: openOne, onPick: (o) => setSelected(o.id) })
   const opened = open ? list.find((o) => o.id === open) : null
   const shown = calendars.filter((c) => !c.hidden)
 
@@ -501,7 +511,8 @@ export const CalendarView = forwardRef<
               onShowDay={(day) => (setAnchor(startOfDay(day)), setMode('day'))}
               onNew={writable.size ? (day) => actions.create(dayDraft(day), true) : undefined}
               onMove={(o, start, end, allDay) => void actions.move(o, start, end, allDay)}
-              onMenu={(o, x, y) => (setSelected(o.id), setMenu({ occurrence: o, x, y }))}
+              onMenu={onMenu}
+              onEmptyMenu={onEmptyMenu}
               movable={movable}
               tasks={tasks}
               accounts={accounts}
@@ -526,7 +537,7 @@ export const CalendarView = forwardRef<
                         className={['agenda-row', o.id === selected && 'selected', ...stateOf(o)].filter(Boolean).join(' ')}
                         style={eventStyle(colors(o))}
                         onClick={() => openOne(o)}
-                        onContextMenu={(e) => (e.preventDefault(), setSelected(o.id), setMenu({ occurrence: o, x: e.clientX, y: e.clientY }))}
+                        onContextMenu={(e) => (e.preventDefault(), onMenu(o, e.clientX, e.clientY))}
                       >
                         <span className="dot" />
                         <span className="agenda-when">{isAllDay(o, day) ? t('All day') : whenOf(o, day)}</span>
@@ -555,6 +566,8 @@ export const CalendarView = forwardRef<
                       selected={selected}
                       onOpen={openOne}
                       onNew={(d) => actions.create(dayDraft(d), true)}
+                      onMenu={onMenu}
+                      onEmptyMenu={onEmptyMenu}
                       extra={tasks && <DayTasks day={day} data={tasks.data} accounts={accounts} actions={tasks.actions} onOpen={tasks.onOpen} />}
                     />
                   </div>
@@ -575,14 +588,15 @@ export const CalendarView = forwardRef<
                     movable={movable}
                     onSlot={(at) => actions.create(slotDraft(at), true)}
                     onRange={writable.size ? (start, end) => actions.create(rangeDraft(start, end), true) : undefined}
-                    onMenu={(o, x, y) => (setSelected(o.id), setMenu({ occurrence: o, x, y }))}
+                    onMenu={onMenu}
+                    onEmptyMenu={onEmptyMenu}
                     pending={pending}
                   />
                 ))}
               </div>
             </div>
           )}
-          {menu && <EventMenu {...menu} writable={writable.has(menu.occurrence.calendar)} actions={actions} onOpen={openOne} onClose={() => setMenu(null)} />}
+          {menus}
           {opened && eventSash && <Sash label="event" sizes="after" {...eventSash} />}
           {opened && <EventDetail id={opened.id} occurrence={opened} renamed={renamed} color={colors(opened)} calendar={named(opened)} version={version} actions={actions} onClose={() => setOpen(null)} onPerson={onPerson} onOpenMail={onOpenMail} />}
         </div>

@@ -2,7 +2,7 @@ import { ChevronLeft, ChevronRight, X } from 'lucide-react'
 import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { addDays, HOUR, isAllDay, movableIn, onDay, sameDay, startOfDay } from './calendar'
 import { calendarName, colorOf } from './Calendars'
-import { rangeDraft, slotDraft, writableOf, type Pending } from './eventDrafts'
+import { dayDraft, rangeDraft, slotDraft, writableOf, type Pending } from './eventDrafts'
 import type { EventActions } from './Events'
 import { AllDay, Hours, useFollow, useOccurrences, useSettled, type CalendarTasks } from './CalendarView'
 import { locale, t } from '../i18n'
@@ -10,7 +10,7 @@ import { tasksOnDay } from '../tasks/tasks'
 import { DayTasks } from '../tasks/TasksView'
 import { shown, titled, useKey } from '../keys'
 import { DayColumn } from './DayColumn'
-import { EventDetail } from './EventDetail'
+import { EventDetail, useEventMenus } from './EventDetail'
 import { useZoneHours } from './zones'
 import type { Account } from '../../../server/api/accounts.js'
 import type { CalendarInfo, Occurrence } from '../../../server/api/calendar.js'
@@ -73,6 +73,7 @@ export function DayPanel({
   const second = useZoneHours([day])
   const writable = new Set(writableOf(calendars).map((c) => c.id))
   useSettled(list, pending, onSettled)
+  const { onMenu, onEmptyMenu, menus } = useEventMenus({ writable, actions, onOpen: setOpen })
 
   // Scroll to the invitation's time, or the hour before now (8:00 on other days).
   useLayoutEffect(() => {
@@ -107,6 +108,9 @@ export function DayPanel({
               colors={colors}
               selected={null}
               onOpen={setOpen}
+              onNew={writable.size ? (d) => actions.create(dayDraft(d), true) : undefined}
+              onMenu={onMenu}
+              onEmptyMenu={onEmptyMenu}
               extra={tasks && <DayTasks day={day} data={tasks.data} accounts={accounts} actions={tasks.actions} onOpen={tasks.onOpen} />}
             />
           )}
@@ -122,9 +126,12 @@ export function DayPanel({
               movable={movableIn(writable)}
               onSlot={(at) => actions.create(slotDraft(at), true)}
               pending={pending}
+              onMenu={onMenu}
+              onEmptyMenu={onEmptyMenu}
               onRange={writable.size ? (start, end) => actions.create(rangeDraft(start, end), true) : undefined}
             />
           </div>
+          {menus}
         </>
       )}
     </aside>

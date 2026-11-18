@@ -8,12 +8,14 @@ import { call } from '../api'
 import { useCalled } from '../useCalled'
 import { eventStyle, meetingName, msOf, repeatText, whenOf } from './calendar'
 import { EventFileCards } from './EventFiles'
+import { dayDraft, slotDraft } from './eventDrafts'
+import { clock } from '../times'
 import { bookingText, type EventActions } from './Events'
 import { locale, t, tn } from '../i18n'
 import { Avatar } from '../components/Avatar'
 import { ContextMenu } from '../components/ContextMenu'
 import { MailCard } from '../components/MailCard'
-import { named } from '../components/Palette'
+import { named, type Command } from '../components/Palette'
 import { titled, useKey } from '../keys'
 import { linkify } from '../mail/links'
 import { Action } from '../mail/Toolbar'
@@ -357,4 +359,35 @@ export function EventMenu({
       : []),
   ]
   return <ContextMenu x={x} y={y} items={items} onClose={onClose} />
+}
+
+/** A right-click on empty time (`at`) or on a day with no time (`at` null). */
+export type EmptyMenu = (day: Date, at: Date | null, x: number, y: number) => void
+
+/**
+ * The right-click menus of a calendar's events and of its empty time and days, which offer a new event there; `menus`
+ * renders the one open. Empty space has no menu while no calendar can take events.
+ */
+export function useEventMenus({ writable, actions, onOpen, onPick }: { writable: Set<string>; actions: EventActions; onOpen: (o: Occurrence) => void; onPick?: (o: Occurrence) => void }) {
+  const [event, setEvent] = useState<{ occurrence: Occurrence; x: number; y: number } | null>(null)
+  const [empty, setEmpty] = useState<{ items: Command[]; x: number; y: number } | null>(null)
+  const onMenu = (occurrence: Occurrence, x: number, y: number) => (onPick?.(occurrence), setEvent({ occurrence, x, y }))
+  const onEmptyMenu: EmptyMenu | undefined = writable.size
+    ? (day, at, x, y) =>
+        setEmpty({
+          x,
+          y,
+          items: [
+            ...(at ? [{ id: 'empty-event', label: t('New event at {time}', { time: clock(at) }), group: '', run: () => actions.create(slotDraft(at), true) }] : []),
+            { id: 'empty-all-day', label: t('New all-day event'), group: '', run: () => actions.create(dayDraft(day), true) },
+          ],
+        })
+    : undefined
+  const menus = (
+    <>
+      {event && <EventMenu {...event} writable={writable.has(event.occurrence.calendar)} actions={actions} onOpen={onOpen} onClose={() => setEvent(null)} />}
+      {empty && <ContextMenu {...empty} onClose={() => setEmpty(null)} />}
+    </>
+  )
+  return { onMenu, onEmptyMenu, menus }
 }

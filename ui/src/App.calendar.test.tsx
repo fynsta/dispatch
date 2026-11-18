@@ -1,8 +1,9 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { createEvent, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { account, emit, FakeServer, mail, occurrence, Refusal } from '../../test/fake-backend'
 import { dragTo, firstShown, palette, railItem, title } from '../../test/app'
 import { App } from './App'
+import { HOUR } from './calendar/calendar'
 
 const me = account('a1', 'me@example.com', 'Me')
 const anna = { name: 'Anna Schmidt', address: 'anna@example.com' }
@@ -1124,6 +1125,31 @@ describe('making and changing events', () => {
     fireEvent.pointerUp(edge, { clientY: 564 })
     await waitFor(() => expect(server.changed).toEqual([{ changed: { id: 'Dentist@' + at(0, 16), which: 'all', start: at(0, 16), end: at(0, 18), allDay: false } }]))
     expect((await screen.findByText(/“Dentist” to/)).textContent).toMatch(/^Moved the end of “Dentist” to today, 6:00\sPM$/)
+  })
+
+  it('starts an event at the time right-clicked in empty time', async () => {
+    await start(withHome())
+    go('c')
+    await waitFor(() => expect(document.querySelectorAll('.week .day-column')).toHaveLength(7))
+    const today = document.querySelector<HTMLElement>(`.week .day-column[data-day="${new Date(dayOf(0) + 'T00:00:00').toISOString()}"]`)!
+    // jsdom lays nothing out, so the half hour comes from the event's offset into the column.
+    const right = createEvent.contextMenu(today, { clientX: 300, clientY: 200 })
+    Object.defineProperty(right, 'offsetY', { value: 14.5 * HOUR })
+    fireEvent(today, right)
+    expect(screen.getAllByRole('menuitem').map((b) => b.textContent)).toEqual([expect.stringMatching(/^New event at 2:30\sPM$/), 'New all-day event'])
+    fireEvent.click(screen.getByRole('menuitem', { name: /New event at/ }))
+    const editor = await screen.findByRole('dialog', { name: 'New event' })
+    expect(within(editor).getByRole('combobox', { name: 'Start time' })).toHaveAttribute('data-value', '14:30')
+  })
+
+  it('offers what to do with an event in the day beside the mail too', async () => {
+    await start(withHome())
+    press('d')
+    await waitFor(() => expect([...document.querySelectorAll('.day-panel .event')].some((e) => e.textContent?.includes('Dentist'))).toBe(true))
+    const dentist = [...document.querySelectorAll('.day-panel .event')].find((e) => e.textContent?.includes('Dentist'))!
+    fireEvent.contextMenu(dentist, { clientX: 300, clientY: 200 })
+    const menu = await screen.findByRole('menu')
+    expect(within(menu).getAllByRole('menuitem').map((b) => b.textContent)).toEqual(['Open', 'Edit…', 'Move to calendar…', 'Duplicate…', 'Delete…'])
   })
 
   it('edits an event of one’s own with E, sending only what changed', async () => {

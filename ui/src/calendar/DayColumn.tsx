@@ -2,6 +2,7 @@ import { Fragment, useEffect, useRef, useState, type PointerEvent as ReactPointe
 import { eventStyle, HOUR, HOUR_LINES, keyOf, layoutDay, minuteOn, minutesOfDay, msOf, sameDay, shiftedBy, startOfDay, stateOf, whenOf } from './calendar'
 import type { Pending } from './eventDrafts'
 import type { EventActions } from './Events'
+import type { EmptyMenu } from './EventDetail'
 import { EventName } from './EventName'
 import { t } from '../i18n'
 import { clock } from '../times'
@@ -44,7 +45,8 @@ function dragged(o: Occurrence, drag: Drag): [Date, Date] {
  * One day as a column of hours: events at their times, a now line today, and `proposed` drawn over it.
  * With `actions`, an event `movable` allows can be dragged to another time or day (in a week), resized by its bottom
  * edge, or copied with ⌥ held; the resulting time shows during the drag and Esc cancels it. Dragging over
- * empty time calls `onRange`, double-clicking an empty hour `onSlot`, right-clicking an event `onMenu`.
+ * empty time calls `onRange`, double-clicking an empty hour `onSlot`, right-clicking an event `onMenu` and empty time
+ * `onEmptyMenu`.
  */
 export function DayColumn({
   day,
@@ -57,6 +59,7 @@ export function DayColumn({
   onSlot,
   onRange,
   onMenu,
+  onEmptyMenu,
   movable,
   pending,
   zoneHours,
@@ -71,6 +74,7 @@ export function DayColumn({
   onSlot?: (at: Date) => void
   onRange?: (start: Date, end: Date) => void
   onMenu?: (o: Occurrence, x: number, y: number) => void
+  onEmptyMenu?: EmptyMenu
   movable?: (o: Occurrence) => boolean
   pending?: Pending | null
   /** The second zone's time at each hour line where this day's differs from the side's (see zoneHours). */
@@ -229,9 +233,17 @@ export function DayColumn({
   })()
   const makingSpan = making?.moved ? [Math.min(making.from, making.to), Math.max(making.from, making.to)] : pendingSpan
 
+  /** The half hour clicked in empty time; null on an event. */
+  const slotOf = (e: React.MouseEvent<HTMLDivElement>) => (e.target === e.currentTarget ? at(Math.floor(((e.nativeEvent.offsetY / HOUR) * 60) / 30) * 30) : null)
   function slot(e: React.MouseEvent<HTMLDivElement>) {
-    if (!onSlot || e.target !== e.currentTarget) return
-    onSlot(at(Math.floor(((e.nativeEvent.offsetY / HOUR) * 60) / 30) * 30))
+    const time = slotOf(e)
+    if (onSlot && time) onSlot(time)
+  }
+  function emptyMenu(e: React.MouseEvent<HTMLDivElement>) {
+    const time = slotOf(e)
+    if (!onEmptyMenu || !time) return
+    e.preventDefault()
+    onEmptyMenu(day, time, e.clientX, e.clientY)
   }
 
   return (
@@ -240,6 +252,7 @@ export function DayColumn({
       data-day={startOfDay(day).toISOString()}
       style={{ height: 24 * HOUR }}
       onDoubleClick={slot}
+      onContextMenu={emptyMenu}
       onPointerDown={makeFrom}
       onPointerMove={makeTo}
       onPointerUp={made}
