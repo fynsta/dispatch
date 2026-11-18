@@ -1,4 +1,4 @@
-import { instantOf as instantIn, wallIn as clockIn } from '../calendar/ical.ts'
+import { instantOf, localTimeIn } from '../text/zones.ts'
 import { AFTER, calledOff, callsOff, eventOf, sentOf, short, valueAfter, type BookingEvent, type Mail } from './bookings.ts'
 import { airlines, airports, flightsNamed, fromText, numbersIn } from './itineraries.ts'
 import { BEFORE, DAY_MS } from '../text/dates.ts'
@@ -157,7 +157,7 @@ const calledOffFlight = (flight: Flight): Flight => ({ ...flight, cancelled: tru
 /** Whether the flight leaves on the day its event starts, by the clock at its airport when that is known. */
 function sameDay(flight: Flight, event: BookingEvent) {
   const zone = flight.from.code && airports[flight.from.code]?.[3]
-  if (zone) return wallIn(event.start, zone).slice(0, 10) === flight.departs.slice(0, 10)
+  if (zone) return localTimeIn(event.start, zone).slice(0, 10) === flight.departs.slice(0, 10)
   return Math.abs(Date.parse(event.start) - Date.parse(`${flight.departs.slice(0, 10)}T12:00Z`)) <= 1.5 * DAY_MS
 }
 
@@ -180,15 +180,9 @@ function flightOfEvent({ number, event }: FlightEvent): Flight | null {
     number: digits,
     from: { code, name: event.location.replace(/\s*[A-Z]{3}$/, '') },
     to: { name: to },
-    departs: wallIn(event.start, zone),
+    departs: localTimeIn(event.start, zone),
   })
   return flight && { ...flight, event: eventOf(event) }
-}
-
-/** An instant as the local clock time in the known zone `zone`, '2026-04-03T10:40'. */
-function wallIn(instant: string, zone: string) {
-  const compact = (clockIn(instant, zone) as string)
-  return `${compact.slice(0, 4)}-${compact.slice(4, 6)}-${compact.slice(6, 8)}T${compact.slice(9, 11)}:${compact.slice(11, 13)}`
 }
 
 /** A key (airline, number and day) for detecting the same flight stated twice. */
@@ -275,9 +269,6 @@ function duration(departs: string, from: string | undefined, arrives: string, to
   return minutes > 0 && minutes <= LONGEST_FLIGHT ? minutes : null
 }
 
-/** The instant (ms) of a local clock time in the zone `zone`. */
-const instantOf = (at: string, zone: string) => instantIn(Date.parse(`${at}Z`), zone)
-
 /** The flight with its times as instants and its airports' zones (`span`), when both are known. */
 export function spanned(flight: Flight): Flight {
   if (!flight.minutes || !flight.from.code || !flight.to.code) return flight
@@ -300,7 +291,7 @@ function isEventOf(flight: Flight, event: Attached) {
     Boolean(zone) &&
     names(flight.from.code) &&
     names(flight.to.code) &&
-    Math.abs(Date.parse(wallIn(event.start, zone as string).slice(0, 10)) - Date.parse(flight.departs.slice(0, 10))) <= DAY_MS
+    Math.abs(Date.parse(localTimeIn(event.start, zone as string).slice(0, 10)) - Date.parse(flight.departs.slice(0, 10))) <= DAY_MS
   )
 }
 
@@ -309,8 +300,8 @@ function timedBy(flight: Flight, events: Attached[]): Flight {
   const event = events.find((e) => isEventOf(flight, e))
   const toZone = flight.to.code && airports[flight.to.code]?.[3]
   if (!event?.end || !toZone) return flight
-  const departs = wallIn(event.start, airports[flight.from.code as string][3])
-  const arrives = wallIn(event.end, toZone)
+  const departs = localTimeIn(event.start, airports[flight.from.code as string][3])
+  const arrives = localTimeIn(event.end, toZone)
   const minutes = duration(departs, flight.from.code, arrives, flight.to.code)
   const { minutes: _, ...rest } = flight
   return { ...rest, departs, arrives, ...(minutes && { minutes }) }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { calendarOf, duration, instantOf, readEvent, time, wallTime, zoneBlock } from './ical.ts'
+import { calendarOf, duration, readEvent, time, wallTime, zoneBlock } from './ical.ts'
 import { components } from '../text/contentlines.ts'
 
 const crlf = (lines) => lines.join('\r\n') + '\r\n'
@@ -169,14 +169,5 @@ describe('readEvent', () => {
 
   it('is null without a start', () => {
     expect(readEvent(event('SUMMARY:When?'))).toBeNull()
-  })
-})
-
-describe('instantOf', () => {
-  it('takes the first time of a wall time the clocks show twice, in zones ahead of UTC and behind it', () => {
-    const wall = (iso) => Date.parse(`${iso}Z`)
-    expect(new Date(instantOf(wall('2026-10-25T02:30:00'), 'Europe/Berlin')).toISOString()).toBe('2026-10-25T00:30:00.000Z')
-    expect(new Date(instantOf(wall('2026-11-01T01:30:00'), 'America/New_York')).toISOString()).toBe('2026-11-01T05:30:00.000Z')
-    expect(new Date(instantOf(wall('2026-10-26T09:00:00'), 'Europe/Berlin')).toISOString()).toBe('2026-10-26T08:00:00.000Z')
   })
 })

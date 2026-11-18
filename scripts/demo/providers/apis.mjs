@@ -7,7 +7,7 @@ import { createServer } from 'node:http'
 import { randomUUID } from 'node:crypto'
 import { documentOf } from '../../../server/mail/doclinks.ts'
 import { PERMISSIONS } from '../../../server/accounts/oauth.ts'
-import { instantOf } from '../../../server/calendar/ical.ts'
+import { instantOf } from '../../../server/text/zones.ts'
 import { fakeTasks } from '../../../test/fake-tasks.ts'
 
 const GMAIL_SCOPE = 'https://mail.google.com/'
@@ -355,7 +355,7 @@ export function providers({ groups = {}, shared = [], outlookMail, accounts, con
       const calendar = decodeURIComponent(making[1])
       const body = JSON.parse(init.body)
       const id = `${calendar}-made${madeEvents.length}`
-      const utc = ({ dateTime, timeZone }) => graphTime(new Date(instantOf(Date.parse(`${dateTime.slice(0, 19)}Z`), timeZone)).toISOString())
+      const utc = ({ dateTime, timeZone }) => graphTime(new Date(instantOf(dateTime.slice(0, 19), timeZone)).toISOString())
       const owner = byEmail.get(email)?.name ?? ''
       const event = { showAs: 'busy', isReminderOn: false, ...body, id, iCalUId: `${id}@outlook`, type: 'singleInstance', start: utc(body.start), end: utc(body.end), organizer: { emailAddress: { name: owner, address: email } }, isOrganizer: true }
       madeEvents.push({ calendar, event })

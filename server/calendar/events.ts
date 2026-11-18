@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { movedRule } from './recur.ts'
-import { attachLine, block, calendarOf, cn, DAY, day, first, instantOf, knownZone, linksFile, midOf, stamp, text, time, wallIn, wallMs, wallTime, zoneBlock, type Wall } from './ical.ts'
+import { attachLine, block, calendarOf, cn, DAY, day, first, linksFile, midOf, stamp, text, time, wallTime, zoneBlock, type Wall } from './ical.ts'
+import { instantOf, knownZone, wallIn, wallMs } from '../text/zones.ts'
 import { components, contentLine, escapeText, fold, type Component, type Line } from '../text/contentlines.ts'
 import { occurrencesOf } from './recur.ts'
 import { ruleOfParts, ruleParts } from './rrule.ts'

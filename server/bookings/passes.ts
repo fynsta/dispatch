@@ -1,5 +1,5 @@
 import { TextWriter, Uint8ArrayReader, ZipReader } from '@zip.js/zip.js'
-import { wallIn } from '../calendar/ical.ts'
+import { wallIn } from '../text/zones.ts'
 import { BEFORE } from '../text/dates.ts'
 import { airports } from './itineraries.ts'
 import type { Found } from './flights.ts'

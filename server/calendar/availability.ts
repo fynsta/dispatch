@@ -1,4 +1,4 @@
-import { instantOf, wallIn, wallMs } from './ical.ts'
+import { instantOf, wallIn, wallMs } from '../text/zones.ts'
 import { nextDay } from '../text/dates.ts'
 import type { BookingSettings } from '../api/link.js'
 

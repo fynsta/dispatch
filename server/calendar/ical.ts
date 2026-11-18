@@ -7,6 +7,7 @@ import { createHash } from 'node:crypto'
 import { windowsZones } from './data/windows-zones.js'
 import { ruleOfParts, ruleParts } from './rrule.ts'
 import { components, unescape, type Component, type Line } from '../text/contentlines.ts'
+import { instantOf, knownZone, wallIn, wallMs } from '../text/zones.ts'
 import type { EventFile } from '../api/calendar.js'
 
 const DAYS = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA']
@@ -161,7 +162,7 @@ export function wallTime(line: Omit<Line, 'raw'> | null | undefined, zones: Comp
   if (utc) return { wall, allDay: false, instant: (w) => w }
   const tzid = line.params.TZID?.replace(/^\//, '')
   // An IANA zone name is resolved from the system database; a zone the calendar defines itself uses its own rules.
-  if (tzid && namedOffset(tzid, wall) != null) return { wall, allDay: false, instant: (w) => w - (namedOffset(tzid, w) as number) }
+  if (tzid && knownZone(tzid)) return { wall, allDay: false, instant: (w) => instantOf(w, tzid) }
   const zone = tzid && zones.find((z) => text(z, 'TZID') === line.params.TZID)
   if (zone && definedOffset(zone, wall) != null) return { wall, allDay: false, instant: (w) => w - (definedOffset(zone, w) ?? 0) }
   // Without a readable zone, the time is local.
@@ -179,32 +180,6 @@ export function time(line: Omit<Line, 'raw'> | null | undefined, zones: Componen
   const read = wallTime(line, zones)
   if (!read) return null
   return read.allDay ? { at: day(read.wall), allDay: true } : { at: new Date(read.instant(read.wall)).toISOString(), allDay: false }
-}
-
-const formats: Map<string, Intl.DateTimeFormat | null> = new Map()
-
-/** The offset from UTC (ms) of a wall time `wall` (digits read as UTC) in an IANA zone; undefined for an unknown zone. */
-function namedOffset(zone: string, wall: number) {
-  if (!formats.has(zone)) {
-    try {
-      formats.set(zone, new Intl.DateTimeFormat('en-US', { timeZone: zone, hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', second: 'numeric' }))
-    } catch {
-      formats.set(zone, null)
-    }
-  }
-  const format = formats.get(zone)
-  if (!format) return undefined
-  const offsetAt = (instant: number) => {
-    const parts = Object.fromEntries(format.formatToParts(new Date(instant)).map((p) => [p.type, Number(p.value)]))
-    return Date.UTC(parts.year, parts.month - 1, parts.day, parts.hour, parts.minute, parts.second) - instant
-  }
-  // A wall time that occurs twice (clocks put back) means its first occurrence (RFC 5545, 3.3.5): of the offsets a day
-  // either side, take the largest one that is valid at the resulting instant.
-  const holding = [offsetAt(wall - DAY), offsetAt(wall + DAY)].filter((o) => offsetAt(wall - o) === o)
-  if (holding.length) return Math.max(...holding)
-  // A wall time that doesn't exist (clocks put forward): the offset at the wall time read as UTC is close enough to find
-  // the instant, and the offset there is the right one.
-  return offsetAt(wall - offsetAt(wall))
 }
 
 /** The offset a VTIMEZONE gives a wall time: that of the STANDARD or DAYLIGHT part that began most recently before it. */
@@ -262,24 +237,6 @@ export const stamp = (date: Date) => date.toISOString().replace(/[-:]/g, '').rep
 
 /** A `;CN="…"` parameter for a person's name, or an empty string without one. */
 export const cn = (name: string | null | undefined) => (name ?`;CN="${name.replace(/"/g, "'")}"` : '')
-
-/** An instant as a YYYYMMDDTHHMMSS wall time in the IANA zone `zone`; null for an unknown zone. */
-export function wallIn(instant: number | string | Date, zone: string) {
-  let parts
-  try {
-    parts = Object.fromEntries(
-      new Intl.DateTimeFormat('en-US', { timeZone: zone, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' })
-        .formatToParts(new Date(instant))
-        .map((p) => [p.type, p.value]),
-    )
-  } catch {
-    return null
-  }
-  return `${parts.year}${parts.month}${parts.day}T${parts.hour}${parts.minute}${parts.second}`
-}
-
-/** Whether the runtime knows this IANA zone. */
-export const knownZone = (zone: string | null | undefined) => Boolean(zone) && wallIn(0, (zone as string)) != null
 
 /** The IANA zone for a TZID, which may be an IANA name ("Europe/Berlin") or a Windows name ("W. Europe Standard Time"); null if unknown. */
 export const ianaZone = (name: string | null | undefined) => (!name ? null : knownZone(name) ? name : ((windowsZones as Record<string, string>)[name] ?? null))
@@ -346,18 +303,3 @@ function yearlyRule(part: ZoneChange, next: ZoneChange) {
   return which && `FREQ=YEARLY;BYMONTH=${thisYear.getUTCMonth() + 1};BYDAY=${which}${DAYS[thisYear.getUTCDay()]}`
 }
 
-/** A YYYYMMDDTHHMMSS wall time as ms, its digits read as UTC. */
-export const wallMs = (wall: string) => Date.UTC(+wall.slice(0, 4), +wall.slice(4, 6) - 1, +wall.slice(6, 8), +wall.slice(9, 11), +wall.slice(11, 13), +wall.slice(13, 15))
-
-/**
- * The instant (ms) of a wall time (ms, read as UTC) in the IANA zone `zone`. A wall time shown twice resolves to its
- * first occurrence, and one that is skipped to the hour after (see namedOffset), matching how times read from a
- * calendar are resolved.
- */
-export function instantOf(wall: number, zone: string) {
-  const offset = namedOffset(zone, wall)
-  if (offset != null) return wall - offset
-  let at = wall
-  for (let i = 0; i < 2; i++) at = wall - (wallMs((wallIn(at, zone) as string)) - at)
-  return at
-}

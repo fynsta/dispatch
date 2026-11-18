@@ -2,6 +2,7 @@ import { useSyncExternalStore, type CSSProperties } from 'react'
 import type { Occurrence } from '../../../server/api/calendar.js'
 import { ruleOfParts, ruleParts } from '../../../server/calendar/rrule.ts'
 import { dayKey, hereZone } from '../../../server/text/dates.ts'
+import { instantOf, localTimeIn } from '../../../server/text/zones.ts'
 import { language, listed, locale, t, tn } from '../i18n'
 import { clock, stamp } from '../times'
 import { phrase } from '../../../server/text/i18n.ts'
@@ -211,30 +212,12 @@ export function minuteOn(day: Date, ms: number) {
 
 /** Date (YYYY-MM-DD) and time (HH:MM) of an instant on the wall clock in `zone`. */
 export function wallOf(at: Date, zone = hereZone()) {
-  const parts = Object.fromEntries(
-    new Intl.DateTimeFormat('en-US', { timeZone: zone, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' })
-      .formatToParts(at)
-      .map((p) => [p.type, p.value]),
-  )
-  return { date: `${parts.year}-${parts.month}-${parts.day}`, time: `${parts.hour}:${parts.minute}` }
+  const time = localTimeIn(at, zone)
+  return { date: time.slice(0, 10), time: time.slice(11) }
 }
 
 /** The instant at which the wall clock in `zone` shows the given date and time. */
-export function instantIn(date: string, time: string, zone = hereZone()) {
-  const [y, mo, d] = date.split('-').map(Number)
-  const [h, mi] = time.split(':').map(Number)
-  const wall = Date.UTC(y, mo - 1, d, h, mi)
-  const offset = (instant: number) => {
-    const w = wallOf(new Date(instant), zone)
-    return Date.UTC(+w.date.slice(0, 4), +w.date.slice(5, 7) - 1, +w.date.slice(8, 10), +w.time.slice(0, 2), +w.time.slice(3, 5)) - instant
-  }
-  // An ambiguous wall time (clocks go back) resolves to its first occurrence, like iCalendar parsing in
-  // server/calendar/ical.ts namedOffset: the largest of the offsets a day either side that is valid at the resulting instant.
-  const holding = [offset(wall - DAY), offset(wall + DAY)].filter((o) => offset(wall - o) === o)
-  if (holding.length) return new Date(wall - Math.max(...holding))
-  // A skipped wall time (clocks go forward) resolves to an hour later; the offset at the wall time read as UTC is close enough to find it.
-  return new Date(wall - offset(wall - offset(wall)))
-}
+export const instantIn = (date: string, time: string, zone = hereZone()) => new Date(instantOf(`${date}T${time}`, zone))
 
 /** City of a zone: "America/New_York" is "New York". */
 export const zoneName = (zone: string) => zone.split('/').pop()!.replace(/_/g, ' ')
