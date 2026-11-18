@@ -130,13 +130,17 @@ export type BookedEvent = { id: string; start: string; end: string; summary: str
  * A train or bus journey a message books, one leg per change. Times are the clocks at the stops, as operators give
  * them: '2026-11-13T10:13'.
  */
+export type Stop = { name: string; platform?: string; city?: string; country?: string; timeZone?: string }
 export type Journey = {
   /** The line as its operator names it ("ICE 599", "N42") and the operator, when the mail gives them. */
   line?: string
   operator?: string
-  /** The stations or stops by name as in the mail ("Frankfurt(Main)Hbf"), each with its platform when given and its clock's time zone when its name holds a known city. */
-  from: { name: string; platform?: string; timeZone?: string }
-  to: { name: string; platform?: string; timeZone?: string }
+  /**
+   * The stations or stops by name as in the mail ("Frankfurt(Main)Hbf"), each with its platform when given, and the city,
+   * country (ISO code) and time zone it is likely in when its name tells (see bookings/places.ts).
+   */
+  from: Stop
+  to: Stop
   departs: string
   arrives?: string
   /** The coach and seat and the booking number, when the mail gives them. */

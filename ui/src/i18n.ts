@@ -49,14 +49,20 @@ export function readingLanguage(): string {
   return /^zh\b/i.test(tag) ? tag : tag.split('-')[0].toLowerCase()
 }
 
-/** The name of the language `tag`, in the language shown: `de` is “German”, or “Deutsch” in German. */
-export function languageName(tag: string): string {
+/** The name of a language or region by its code, in the language shown; the code where it has none. */
+function nameOf(type: 'language' | 'region', code: string): string {
   try {
-    return new Intl.DisplayNames([current], { type: 'language' }).of(tag) ?? tag
+    return new Intl.DisplayNames([current], { type }).of(code) ?? code
   } catch {
-    return tag
+    return code
   }
 }
+
+/** The name of the language `tag`, in the language shown: `de` is “German”, or “Deutsch” in German. */
+export const languageName = (tag: string) => nameOf('language', tag)
+
+/** The name of the country `code`, in the language shown: `DE` is “Germany”, or “Deutschland” in German. */
+export const countryName = (code: string) => nameOf('region', code)
 
 /** The locale tag for dates and numbers: the picked language, or undefined to use the system's formats. */
 export const locale = (): string | undefined => (chosen === 'system' ? undefined : current)

@@ -1,5 +1,5 @@
 import { bookingsIn, linked, withCancelled, type EventsFor, type Mail } from './bookings.ts'
-import { clean, matchesJourney, reservation, type Found } from './journeys.ts'
+import { clean, connected, matchesJourney, reservation, type Found } from './journeys.ts'
 import type { Journey } from '../api/mail.js'
 
 /*
@@ -10,7 +10,7 @@ import type { Journey } from '../api/mail.js'
 // A BusTrip's busName is left out, as FlixBus puts where the line ends there ("Zürich HB").
 const BUS_TRIP = { number: 'busNumber', company: 'busCompany', departure: 'departureBusStop', arrival: 'arrivalBusStop' }
 
-const busesOf = (mail: Mail) => bookingsIn<Found, Journey>(mail, { type: 'BusReservation', marked: (item) => reservation(item, BUS_TRIP), clean })
+const busesOf = (mail: Mail) => connected(bookingsIn<Found, Journey>(mail, { type: 'BusReservation', marked: (item) => reservation(item, BUS_TRIP), clean }))
 
 /**
  * The bus journeys a message books and cancels (`cancelled`), each with its calendar event (`event`) when one exists,

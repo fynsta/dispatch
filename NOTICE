@@ -39,6 +39,13 @@ server/bookings/data/flight-data.js includes the airports' license and the sourc
 Changes: airports with an IATA code and time zone kept, with OurAirports' size, scheduled service and the words of its
 name and town that mwgg's lack; airlines with an IATA designator that haven't ceased.
 
+Cities: GeoNames, CC BY 4.0.
+https://www.geonames.org
+https://creativecommons.org/licenses/by/4.0/
+server/bookings/data/city-data.js records the source, retrieval date and source hash.
+Changes: cities of 15,000 people or more, with their country, time zone and population; names folded to lower
+case without accents, and names in other languages kept only for cities of 100,000 or more.
+
 Public Suffix List via tldts: retain its bundled license and data notices.
 Other dependencies, fonts and logos retain their own licenses and attribution
 notices supplied with their packages or source files.

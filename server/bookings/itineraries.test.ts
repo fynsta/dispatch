@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it, vi } from 'vitest'
-import { airportNamed, zoneOfPlace } from './itineraries.ts'
+import { airportNamed } from './itineraries.ts'
 import { flightsOf } from './flights.ts'
 
 // Electron's ICU names the region HK "Hong Kong", where Node's says "Hong Kong SAR China"; the app reads mail in Electron.
@@ -13,18 +13,6 @@ describe('airportNamed', () => {
   it('takes an airport named after its country, which a country alone is not', () => {
     expect(airportNamed('Hong Kong International Airport')).toBe('HKG')
     expect(airportNamed('Singapore')).toBeNull()
-  })
-})
-
-describe('zoneOfPlace', () => {
-  it('finds the clock of the city a station is named after, however the operator writes it', () => {
-    expect(zoneOfPlace('Hangzhoudong(Hangzhou West)')).toBe('Asia/Shanghai')
-    expect(zoneOfPlace('Hong Kong West Kowloon')).toBe('Asia/Hong_Kong')
-    expect(zoneOfPlace('Zürich HB')).toBe('Europe/Zurich')
-  })
-
-  it('finds none for a town without a large airport', () => {
-    expect(zoneOfPlace('Mannheim Hbf')).toBeNull()
   })
 })
 

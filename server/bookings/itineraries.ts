@@ -417,12 +417,13 @@ function airportsIn(near: Near[], at: number) {
   return closest([...pairs, ...apart], at)
 }
 
-// Words in airport names that don't distinguish one airport from another: "Airport", "International", "Flughafen" and the like.
-const GENERIC = new Set(
-  'airport airports arpt aeroporto aeropuerto aeroport aeroporti flughafen luchthaven lotnisko havalimani international internacional internazionale internationale intl int intern terminal regional municipal airfield field the of de del di da la le el am an der des do dos du'.split(
-    ' ',
-  ),
-)
+/** Words for an airport, and for a part of one, in the languages airlines and railways write in. */
+export const AIRPORT_WORDS = new Set('airport airports arpt aeroporto aeropuerto aeroport aeroporti flughafen luchthaven lotnisko havalimani terminal'.split(' '))
+/** Words in airport names that don't distinguish one airport from another: "Airport", "International", "Flughafen" and the like. */
+export const GENERIC = new Set([
+  ...AIRPORT_WORDS,
+  ...'international internacional internazionale internationale intl int intern regional municipal airfield field the of de del di da la le el am an der des do dos du'.split(' '),
+])
 // A line naming an airport is short and contains only the name.
 const NAME_LONGEST = 50
 const NAME_WORDS = 4
@@ -460,30 +461,6 @@ function byWord() {
       byWords.set(word, [...(byWords.get(word) ?? []), code])
   }
   return byWords
-}
-
-// The time zone of each large airport's town by its words ("guilin"), '' where towns so named lie in different zones; built on first use.
-let townZones: Map<string, string> | null = null
-function zonesByTown() {
-  if (townZones) return townZones
-  townZones = new Map()
-  for (const [, city, , zone, size] of Object.values(airports)) {
-    const town = allWordsOf(city.replace(/\s+city$/i, '')).join(' ')
-    if (size < 2 || !town) continue
-    const known = townZones.get(town)
-    townZones.set(town, known === undefined || known === zone ? zone : '')
-  }
-  return townZones
-}
-
-/**
- * The time zone of the town a place's name holds, as "Shenzhenbei(Shenzhen North)" holds Shenzhen; null when it names
- * no large airport's town, or towns on different clocks.
- */
-export function zoneOfPlace(name: string): string | null {
-  const words = allWordsOf(name)
-  const zones = new Set(words.flatMap((_, i) => [1, 2, 3].flatMap((n) => zonesByTown().get(words.slice(i, i + n).join(' ')) ?? [])))
-  return zones.size === 1 && !zones.has('') ? [...zones][0] : null
 }
 
 /**

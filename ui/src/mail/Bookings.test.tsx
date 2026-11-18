@@ -47,12 +47,25 @@ describe('the trains, tables, tickets and appointments a message books', () => {
     expect(add).toHaveBeenCalledWith([expect.objectContaining({ summary: 'Bus to Hamburg ZOB' })])
   })
 
-  it('adds a train by the clock at its stations, not this Mac’s', () => {
+  it('adds a train by the clock at its stations, not this Mac’s, where a map finds the station', () => {
     const add = vi.fn()
-    const china: Journey = { line: 'G2929', from: { name: 'Hangzhoudong(Hangzhou West)', timeZone: 'Asia/Shanghai' }, to: { name: 'Shenzhenbei(Shenzhen North)', timeZone: 'Asia/Shanghai' }, departs: '2026-11-17T11:02', arrives: '2026-11-17T14:04' }
+    const china: Journey = { line: 'G2929', from: { name: 'Hangzhoudong(Hangzhou East)', city: 'Hangzhou', country: 'CN', timeZone: 'Asia/Shanghai' }, to: { name: 'Shenzhenbei(Shenzhen North)', city: 'Shenzhen', country: 'CN', timeZone: 'Asia/Shanghai' }, departs: '2026-11-17T11:02', arrives: '2026-11-17T14:04' }
     render(card({ trains: [china] }, { onAddEvents: add }))
     fireEvent.click(screen.getByRole('button', { name: 'Add to calendar' }))
-    expect(add).toHaveBeenCalledWith([expect.objectContaining({ start: '2026-11-17T03:02:00.000Z', end: '2026-11-17T06:04:00.000Z', timeZone: 'Asia/Shanghai' })])
+    expect(add).toHaveBeenCalledWith([expect.objectContaining({ location: 'Hangzhoudong(Hangzhou East), China', start: '2026-11-17T03:02:00.000Z', end: '2026-11-17T06:04:00.000Z', timeZone: 'Asia/Shanghai' })])
+  })
+
+  it('says how long a train takes across a time zone, from the clock at each end', () => {
+    const eurostar: Journey = { line: 'Eurostar 9014', from: { name: 'London St Pancras International', timeZone: 'Europe/London' }, to: { name: 'Paris Gare du Nord', timeZone: 'Europe/Paris' }, departs: '2026-12-18T08:01', arrives: '2026-12-18T11:20' }
+    render(card({ trains: [eurostar] }))
+    expect(screen.getByLabelText('Train to Paris Gare du Nord')).toHaveTextContent('8:01 AM2 h 19Paris Gare du Nord11:20 AM')
+  })
+
+  it('names the station’s city in the event’s location where its name doesn’t', () => {
+    const add = vi.fn()
+    render(card({ trains: [{ ...on, from: { name: 'Ashby Halt', city: 'Mannheim', country: 'DE' } }] }, { onAddEvents: add }))
+    fireEvent.click(screen.getByRole('button', { name: 'Add to calendar' }))
+    expect(add).toHaveBeenCalledWith([expect.objectContaining({ location: 'Ashby Halt, Mannheim, Germany' })])
   })
 
   it('adds a table the calendar hasn’t', () => {

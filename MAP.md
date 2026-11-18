@@ -83,7 +83,8 @@ Server and UI have a folder per area, under `server/` and `ui/src/`:
   books, which the reader asks, and the kinds there are (`BOOKED`). `flights.ts`, `itineraries.ts`
   and `passes.ts` (Wallet boarding passes) read the flights, checked against the airports and airlines in `data/`
   (`scripts/update-flight-data.mjs`); `hotels.ts` hotel stays, `trains.ts` trains and `buses.ts` buses, sharing a journey's
-  markup and checks in `journeys.ts`, `reservations.ts` tables, tickets and
+  markup and checks in `journeys.ts`, and where each stop is (city, country, time zone) in `places.ts`, from the
+  cities in `data/city-data.js` (`scripts/update-city-data.mjs`); `reservations.ts` tables, tickets and
   appointments, with what reading them shares in `bookings.ts`, as whether a mail calls off what it books, and in
   `text.ts`, a mail's lines and the days and times a line names. `inCalendar.ts` finds the events Gmail made for them
   in the calendars, by what their titles name. `text/markup.ts`
@@ -214,8 +215,8 @@ The rest of the top of `server/`, by what it is for:
   is translated, by key and context, for it and the window's `ui/src/i18n.ts`), `languages.ts` (which
   languages a text is in, the one a message is written in for the reader to offer it translated, and the patterns for
   them in `vocabulary.ts`, with month names in `dates.ts`, which mail, bookings, trust, feeds and AI read with; it also has a day here as
-  YYYY-MM-DD and this computer's time zone, for both sides),
-  `fold.ts` (text folded for matching, for both sides), `html.ts` (HTML as a document, as plain text and as Markdown),
+  YYYY-MM-DD and this computer's time zone, for both sides), `zones.ts` (an instant on a time zone's clock and back,
+  for calendars, bookings and the window alike), `fold.ts` (text folded for matching, for both sides), `html.ts` (HTML as a document, as plain text and as Markdown),
   `escape.ts` (text escaped for HTML and XML, for both sides), `mime.ts` (raw headers and parts, for import, lists and
   signing alike), `contentlines.ts` (the lines iCalendar and vCard are both written in: components, folding, escapes), `markup.ts` (the schema.org items senders embed) and `addresses.ts` (what an address is and what it
   says, its domain, no-reply, free mail, for the server and every field in the window that takes one).

@@ -1,18 +1,20 @@
 import type { ReactNode } from 'react'
-import { t, tx } from '../i18n'
+import { countryName, t, tx } from '../i18n'
 import { at, BookedCard, Between, dayIn, End, said, whenIn } from './Booked'
 import { length, useBooked } from './Flights'
-import type { Appointment, Booked, Journey, Message, Restaurant, Summary, Ticket } from '../../../server/api/mail.js'
+import type { Appointment, Booked, Journey, Message, Restaurant, Stop, Summary, Ticket } from '../../../server/api/mail.js'
 import { phrase } from '../../../server/text/i18n.ts'
+import { fold } from '../../../server/text/fold.ts'
 import type { EventDraft } from '../../../server/api/calendar.js'
-import { instantIn } from '../calendar/calendar'
+import { hereZone } from '../../../server/text/dates.ts'
+import { instantOf } from '../../../server/text/zones.ts'
 
 type Props = { message: Message; summary: Summary; version: number; onShowEvent?: (start: string, id: string) => void; onAddEvents?: (drafts: Partial<EventDraft>[]) => void }
 
-/** Duration between two times on the same clock, e.g. "3 h 16"; '' if either has no time of day. */
-function between(from: string, to?: string) {
+/** Duration between two times, each on the clock in its zone (this Mac's when unknown), e.g. "3 h 16"; '' if either has no time of day. */
+function between(from: string, to: string | undefined, fromZone = hereZone(), toZone = fromZone) {
   if (!to || from.length <= 10 || to.length <= 10) return ''
-  const minutes = Math.round((new Date(to).getTime() - new Date(from).getTime()) / 60_000)
+  const minutes = Math.round((instantOf(to, toZone) - instantOf(from, fromZone)) / 60_000)
   return minutes > 0 ? length(minutes) : ''
 }
 
@@ -28,15 +30,14 @@ type Clocks = { timeZone?: string; endTimeZone?: string }
  * the start to `end`, or for `hours` if there is no end time, each by the clock in its zone when known, else this Mac's.
  */
 const timed = (summary: string, start: string, end: string | undefined, hours: number, rest: Partial<EventDraft>, { timeZone, endTimeZone = timeZone }: Clocks = {}): Partial<EventDraft> => {
-  const at = (wall: string, zone?: string) => instantIn(wall.slice(0, 10), wall.slice(11, 16), zone)
-  const from = at(start, timeZone)
+  const from = instantOf(start, timeZone ?? hereZone())
   return {
     summary,
     location: '',
     description: '',
     ...rest,
-    start: from.toISOString(),
-    end: (end && end.length > 10 ? at(end, endTimeZone) : new Date(from.getTime() + hours * 3_600_000)).toISOString(),
+    start: new Date(from).toISOString(),
+    end: new Date(end && end.length > 10 ? instantOf(end, endTimeZone ?? hereZone()) : from + hours * 3_600_000).toISOString(),
     allDay: false,
     ...(timeZone && { timeZone }),
     ...(endTimeZone !== timeZone && { endTimeZone }),
@@ -44,6 +45,10 @@ const timed = (summary: string, start: string, end: string | undefined, hours: n
 }
 
 const platformOf = (p?: string) => (p ? t('Platform {platform}', { platform: p }) : '')
+
+/** Where a stop is, for a map to find: its name, its city unless the name holds it, and its country. */
+const stopLocation = ({ name, city, country }: Stop) =>
+  [name, city && !fold(name).includes(fold(city)) && city, country && countryName(country)].filter(Boolean).join(', ')
 
 /** The calendar event description for a train or bus: line, stops, times, platforms, coach and seat, booking reference. */
 export const journeyText = (journey: Journey) =>
@@ -90,11 +95,11 @@ function Leg({ kind, journey, ...props }: { kind: JourneyKind; journey: Journey;
       cancelled={journey.cancelled && t('Booking cancelled')}
       details={line(journey.coach && t('Coach {coach}', { coach: journey.coach }), journey.seat && t('Seat {seat}', { seat: journey.seat }), booking(journey.reference))}
       event={journey.event}
-      draft={() => timed(to, journey.departs, journey.arrives, 1, { location: journey.from.name, description: journeyText(journey) }, { timeZone: journey.from.timeZone, endTimeZone: journey.from.timeZone && journey.to.timeZone })}
+      draft={() => timed(to, journey.departs, journey.arrives, 1, { location: stopLocation(journey.from), description: journeyText(journey) }, { timeZone: journey.from.timeZone, endTimeZone: journey.from.timeZone && journey.to.timeZone })}
       {...props}
     >
       <End label={journey.from.name} main={at(journey.departs)} sub={platformOf(journey.from.platform)} />
-      <Between>{between(journey.departs, journey.arrives)}</Between>
+      <Between>{between(journey.departs, journey.arrives, journey.from.timeZone, journey.to.timeZone)}</Between>
       <End label={journey.to.name} main={at(journey.arrives) || '–'} sub={platformOf(journey.to.platform)} out />
     </BookedCard>
   )
@@ -103,7 +108,7 @@ function Leg({ kind, journey, ...props }: { kind: JourneyKind; journey: Journey;
 /** Layover between one leg's arrival and the next one's departure; null if they aren't at the same stop or the time is unknown. */
 function change(journey: Journey, next: Journey) {
   if (journey.to.name !== next.from.name || !journey.arrives) return null
-  return between(journey.arrives, next.departs) || null
+  return between(journey.arrives, next.departs, journey.to.timeZone, next.from.timeZone) || null
 }
 
 /** A card for each train or bus a message books, with the layover shown between connecting legs. */

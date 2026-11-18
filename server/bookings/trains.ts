@@ -1,5 +1,5 @@
 import { A_REFERENCE, bookingsIn, linked, sameName, valueAfter, withCancelled, type EventsFor, type Mail } from './bookings.ts'
-import { clean, matchesJourney, reservation, type Found } from './journeys.ts'
+import { clean, connected, matchesJourney, reservation, type Found } from './journeys.ts'
 import { datesIn, nextDay, timesOn } from '../text/dates.ts'
 import { wall } from '../text/markup.ts'
 import { patternsFor, wordsFor } from '../text/languages.ts'
@@ -35,7 +35,7 @@ export type DayOn = { iso: string; index: number; length: number }
 
 /** The journeys the mail books (`booked`) and cancels (`cancelled`), from its html, text and subject (see bookingsIn). */
 const journeysIn = (mail: Mail) =>
-  bookingsIn<Found, Journey>(mail, {
+  connected(bookingsIn<Found, Journey>(mail, {
     type: 'TrainReservation',
     marked: (item) => reservation(item, TRAIN_TRIP),
     fromText: (lines, languages, sent) => fromText(lines, sent, languages),
@@ -45,7 +45,7 @@ const journeysIn = (mail: Mail) =>
       const textLeg = read.find((r) => r.departs === wall(marked.departs ?? '') && sameName(r.from?.name, marked.from?.name))
       return textLeg ? fill(marked, textLeg) : marked
     },
-  })
+  }))
 
 /** The journeys the mail books; [] when none. */
 export const trainsOf = (mail: Mail): Journey[] => journeysIn(mail).booked
