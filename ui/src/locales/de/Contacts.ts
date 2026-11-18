@@ -92,4 +92,5 @@ export default {
   'Write to {address}': 'An {address} schreiben',
   'used {when}': 'genutzt {when}',
   'It needs no answer: mark it done': 'Braucht keine Antwort: als erledigt markieren',
+  'New group…': 'Neue Gruppe …',
 } satisfies Record<string, string>

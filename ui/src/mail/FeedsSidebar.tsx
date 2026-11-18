@@ -1,7 +1,7 @@
 import { CircleAlert, CircleDot, Folder as FolderIcon, FolderOpen, Plus, Rss, Settings2, Star, Sun, type LucideIcon } from 'lucide-react'
 import { useState, type DragEvent, type MouseEvent, type ReactElement } from 'react'
 import { FEEDS } from '../api'
-import { ContextMenu } from '../components/ContextMenu'
+import { useContextMenu } from '../components/ContextMenu'
 import type { Command } from '../components/Palette'
 import { NavFolder, NavItem, SideNav } from '../components/SideNav'
 import { t } from '../i18n'
@@ -64,7 +64,7 @@ export function FeedsSidebar({
 }) {
   const key = useKey()
   const all = folders ?? []
-  const [menu, setMenu] = useState<{ x: number; y: number; items: Command[] } | null>(null)
+  const { open, menu } = useContextMenu()
   // Folders, and feeds among those beside them, in the order dragged into.
   const ordered = inOrder(all, (f) => f.path, order)
   const feedFolders = ordered.filter((f) => f.role === 'folder')
@@ -75,13 +75,7 @@ export function FeedsSidebar({
   const moving = () => reorder.dragging.current?.feed
   // The folder a feed dragged out of its own is over ('' for none).
   const [over, setOver] = useState<string | null>(null)
-  const openMenu = (e: MouseEvent, path?: string) => {
-    const items = feedMenu?.(path) ?? []
-    if (!items.length) return
-    e.preventDefault()
-    e.stopPropagation()
-    setMenu({ x: e.clientX, y: e.clientY, items })
-  }
+  const openMenu = (e: MouseEvent, path?: string) => open(e, feedMenu?.(path) ?? [])
   const item = (folder: string | undefined, label: string, icon: LucideIcon | ReactElement, count = 0, depth = 0, title?: string, alert?: boolean, spot?: FeedSpot) => (
     <NavItem
       key={folder ?? 'inbox'}
@@ -167,7 +161,7 @@ export function FeedsSidebar({
             })}
           {feedsIn('').map((f) => feed(f, 0))}
         </div>
-      {menu && <ContextMenu {...menu} onClose={() => setMenu(null)} />}
+      {menu}
     </SideNav>
   )
 }

@@ -73,6 +73,7 @@ export function sectionSidebar(scope: SidebarScope) {
           onRename={tasks.renameTaskListTo}
           onNewList={tasks.newTaskList}
           listMenu={tasks.taskListMenu}
+          newWindow={desktop.windows ? (mode) => () => newWindow(linkOf({ tasks: mode })) : undefined}
           onManage={() => openSettings('tasks')}
           onHide={toggleSidebar}
         />

@@ -1,5 +1,5 @@
 import { Check } from 'lucide-react'
-import { Fragment, useEffect, useLayoutEffect, useRef } from 'react'
+import { Fragment, useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from 'react'
 import { createPortal } from 'react-dom'
 import { commandRan } from '../focusBack'
 import { ariaKey, shown } from '../keys'
@@ -80,6 +80,21 @@ export function ContextMenu({ x, y, items, withKeys = false, onClose }: { x: num
     </div>,
     document.body,
   )
+}
+
+/**
+ * A right-click menu for what is under the pointer: `open` shows `items` there, and keeps the right-click from opening
+ * the menu of what holds it as well; with no items it lets the right-click go on. `menu` renders it while open.
+ */
+export function useContextMenu() {
+  const [at, setAt] = useState<{ x: number; y: number; items: Command[] } | null>(null)
+  const open = (e: MouseEvent, items: Command[]) => {
+    if (!items.length) return
+    e.preventDefault()
+    e.stopPropagation()
+    setAt({ x: e.clientX, y: e.clientY, items })
+  }
+  return { open, menu: at && <ContextMenu {...at} onClose={() => setAt(null)} /> }
 }
 
 /** Fades out a non-interactive copy of the closed menu, the picked item still lit. Skipped unless the browser reports no reduced-motion preference (so also in tests). */

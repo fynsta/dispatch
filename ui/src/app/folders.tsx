@@ -241,7 +241,9 @@ export function folderActions({
   }
 
   /** Sidebar context menu for a folder, or for the account when `path` is omitted. */
-  function folderMenu(accountId: string, path?: string): Command[] {
+  /** A folder's or an account's menu; with no account (All accounts), New folder… asks which. */
+  function folderMenu(accountId: string | undefined, path?: string): Command[] {
+    if (accountId === undefined) return [{ id: 'menu:new', label: t('New folder…'), group: '', run: () => newFolder() }]
     const account = accounts?.find((a) => a.id === accountId)
     if (!account) return []
     const folder = path ? folders[accountId]?.find((f) => f.path === path) : undefined

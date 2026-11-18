@@ -1,7 +1,7 @@
 import { CalendarClock, Settings2 } from 'lucide-react'
 import { useEffect, useState, type MouseEvent, type ReactNode } from 'react'
 import { accountName } from '../api'
-import { ContextMenu } from '../components/ContextMenu'
+import { useContextMenu } from '../components/ContextMenu'
 import { MonthGrid } from '../components/DatePicker'
 import { CheckDot, NavGroup, NavItem, SideNav } from '../components/SideNav'
 import { t } from '../i18n'
@@ -68,14 +68,8 @@ export function CalendarSidebar({
   const key = useKey()
   const [focus, setFocus] = useState(day)
   useEffect(() => setFocus(day), [day.getTime()])
-  const [menu, setMenu] = useState<{ x: number; y: number; items: Command[] } | null>(null)
-  const openMenu = (e: MouseEvent, spot: CalendarSpot) => {
-    e.stopPropagation()
-    const items = menuOf(spot)
-    if (!items.length) return
-    e.preventDefault()
-    setMenu({ x: e.clientX, y: e.clientY, items })
-  }
+  const { open, menu } = useContextMenu()
+  const openMenu = (e: MouseEvent, spot: CalendarSpot) => (e.stopPropagation(), open(e, menuOf(spot)))
   const shownAccounts = inOrder(accounts, (a) => a.id, accountOrder)
   const reorder = useOrders<'calendarAccounts' | 'calendars' | 'taskLists'>(
     (name) => (name === 'calendarAccounts' ? shownAccounts : name === 'calendars' ? calendars : taskLists).map((item) => item.id),
@@ -160,7 +154,7 @@ export function CalendarSidebar({
       {listGroups(shownLists, accounts)
         .filter((g) => !g.account)
         .map((g) => group(g.id, g.name, [], {}, undefined, g.lists))}
-      {menu && <ContextMenu {...menu} onClose={() => setMenu(null)} />}
+      {menu}
     </SideNav>
   )
 }

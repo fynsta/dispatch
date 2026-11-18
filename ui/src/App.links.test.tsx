@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { account, day, emit, mail, type FakeServer } from '../../test/fake-backend'
 import { App } from './App'
@@ -438,6 +438,16 @@ describe('new windows, in the app', () => {
     await waitFor(() => expect(server.mainWindows.slice(2)).toEqual(['dispatch://tasks', 'dispatch://calendar']))
     // A ⌘-click opens it there, and leaves this window where it was.
     expect(firstShown('.calendar')).toBeNull()
+  })
+
+  it('opens a Tasks view in a new window from its right-click in the sidebar', async () => {
+    const server = await start(windowed())
+    await waitFor(() => expect(server.requests('GET desktop')[0]?.result).toBeDefined())
+    fireEvent.click(railItem(/^Tasks/))
+    const tasks = await screen.findByRole('navigation', { name: 'Tasks' })
+    fireEvent.contextMenu(within(tasks).getByRole('button', { name: /^Starred/ }))
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Open in a new window' }))
+    await waitFor(() => expect(server.mainWindows).toEqual(['dispatch://tasks?view=starred']))
   })
 
   it('opens the conversation a dispatch: link names by its Message-ID, as a window opened for it is told', async () => {

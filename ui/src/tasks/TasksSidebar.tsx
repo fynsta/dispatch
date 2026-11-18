@@ -1,6 +1,6 @@
 import { CalendarDays, Check, Layers, ListTodo, Plus, Settings2, Star, Sun, type LucideIcon } from 'lucide-react'
-import { useState } from 'react'
-import { ContextMenu } from '../components/ContextMenu'
+import { useState, type MouseEvent } from 'react'
+import { useContextMenu } from '../components/ContextMenu'
 import type { Command } from '../components/Palette'
 import { ColorDot, NavGroup, NavItem, SideNav } from '../components/SideNav'
 import { t } from '../i18n'
@@ -18,9 +18,9 @@ const ICONS: Partial<Record<TaskMode, LucideIcon>> = { today: Sun, upcoming: Cal
 /**
  * Tasks sidebar: the view modes (Today with its due and overdue count, starred with its count), all lists, then lists
  * under their accounts with open-task counts; clicking one shows it alone. Hidden lists appear faint. Double-click
- * renames a local list, right-click opens its menu, and dropping tasks on a list moves them there; lists and their
- * groups are dragged into another order. The foot has New list
- * and list settings.
+ * renames a local list, right-click opens its menu (a mode's opens it in a new window; elsewhere New list and list
+ * settings), and dropping tasks on a list moves them there; lists and their groups are dragged into another order. The
+ * foot has New list and list settings.
  */
 export function TasksSidebar({
   data,
@@ -38,6 +38,7 @@ export function TasksSidebar({
   onRename,
   onNewList,
   listMenu,
+  newWindow,
   onManage,
   onHide,
 }: {
@@ -59,13 +60,19 @@ export function TasksSidebar({
   onRename: (list: TaskList, name: string) => void
   onNewList: () => void
   listMenu: (list: TaskList) => Command[]
+  /** Opening a mode, or all lists, in a new window; undefined where there are no windows. */
+  newWindow?: (mode: TaskMode) => (() => void) | undefined
   onManage: () => void
   onHide: () => void
 }) {
   const key = useKey()
   const [renaming, setRenaming] = useState<string | null>(null)
   const [over, setOver] = useState<string | null>(null)
-  const [menu, setMenu] = useState<{ x: number; y: number; items: Command[] } | null>(null)
+  const { open: openMenu, menu } = useContextMenu()
+  const inWindow = (to: TaskMode) => (e: MouseEvent) => {
+    const opening = newWindow?.(to)
+    openMenu(e, opening ? [{ id: 'menu:window', label: t('Open in a new window'), group: '', run: opening }] : [])
+  }
   const all = data?.tasks ?? []
   const lists = data?.lists ?? []
   const now = new Date()
@@ -84,6 +91,12 @@ export function TasksSidebar({
       hideKey={key('sidebar')}
       onHide={onHide}
       {...reorder.nowhere}
+      onContextMenu={(e) =>
+        openMenu(e, [
+          { id: 'menu:new', label: t('New list…'), group: '', run: onNewList },
+          { id: 'menu:manage', label: t('Manage task lists'), group: '', run: onManage },
+        ])
+      }
       foot={
         <>
           <NavItem icon={Plus} label={t('New list')} onClick={onNewList} />
@@ -100,9 +113,10 @@ export function TasksSidebar({
           current={mode === m.mode}
           title={titled(t(m.label), key(`tasks-${m.mode}`))}
           onClick={() => onMode(m.mode)}
+          onContextMenu={inWindow(m.mode)}
         />
       ))}
-      <NavItem icon={ListTodo} label={t('All lists')} count={open.length} current={mode === 'lists' && focus === null} title={titled(t('All lists'), key('tasks-lists'))} onClick={() => onList(null)} />
+      <NavItem icon={ListTodo} label={t('All lists')} count={open.length} current={mode === 'lists' && focus === null} title={titled(t('All lists'), key('tasks-lists'))} onClick={() => onList(null)} onContextMenu={inWindow('lists')} />
       {groups.map((g) => (
         <NavGroup
           key={g.id}
@@ -149,7 +163,7 @@ export function TasksSidebar({
                 title={list.hidden ? t('{name}, hidden', { name: listName(list, accounts) }) : listName(list, accounts)}
                 onClick={() => onList(list.id)}
                 onDoubleClick={() => list.source === 'local' && setRenaming(list.id)}
-                onContextMenu={(e) => (e.preventDefault(), setMenu({ x: e.clientX, y: e.clientY, items: listMenu(list) }))}
+                onContextMenu={(e) => openMenu(e, listMenu(list))}
                 {...moving}
                 onDragOver={(e) => (moving.onDragOver(e), takes(list) && (e.preventDefault(), (e.dataTransfer.dropEffect = 'move'), setOver(list.id)))}
                 onDragLeave={() => setOver((o) => (o === list.id ? null : o))}
@@ -159,7 +173,7 @@ export function TasksSidebar({
           })}
         </NavGroup>
       ))}
-      {menu && <ContextMenu {...menu} onClose={() => setMenu(null)} />}
+      {menu}
     </SideNav>
   )
 }

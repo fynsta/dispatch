@@ -288,6 +288,18 @@ describe('the Tasks view', () => {
   })
 })
 
+describe('the Tasks sidebar', () => {
+  it('offers a new list around the lists', async () => {
+    await openTasks()
+    const sidebar = screen.getByRole('navigation', { name: 'Tasks' })
+    fireEvent.contextMenu(sidebar, { clientX: 40, clientY: 80 })
+    expect(screen.getAllByRole('menuitem').map((b) => b.textContent)).toEqual(['New list…', 'Manage task lists'])
+    press('Escape')
+    fireEvent.contextMenu(within(sidebar).getByRole('button', { name: /^On this Mac/ }), { clientX: 40, clientY: 80 })
+    expect(screen.getAllByRole('menuitem').map((b) => b.textContent)).not.toContain('Manage task lists')
+  })
+})
+
 describe('a task made in an account’s list', () => {
   it('stays picked once its server made it, under the ID it has there', async () => {
     const server = withTasks()

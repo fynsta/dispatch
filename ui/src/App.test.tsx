@@ -1178,6 +1178,23 @@ describe('settings', () => {
     await waitFor(() => expect(folderItems('All accounts')[0]).toHaveTextContent('Inbox'))
   })
 
+  it('makes a folder from All accounts’ head, in the account picked', async () => {
+    await start(twoAccounts())
+    await waitFor(() => expect(folderItems('All accounts')[0]).toHaveTextContent('Inbox'))
+    fireEvent.contextMenu(document.querySelector('.sidebar-together .account-head')!, { clientX: 40, clientY: 80 })
+    expect(screen.getAllByRole('menuitem').map((b) => b.textContent)).toEqual(['New folder…'])
+    fireEvent.click(screen.getByRole('menuitem', { name: 'New folder…' }))
+    expect(screen.getByPlaceholderText('New folder in…')).toBeInTheDocument()
+  })
+
+  it('offers a new group around People’s lists', async () => {
+    await start()
+    fireEvent.click(railItem(/^People/))
+    const people = await screen.findByRole('navigation', { name: 'People' })
+    fireEvent.contextMenu(within(people).getByRole('button', { name: /^Everyone/ }), { clientX: 40, clientY: 80 })
+    expect(screen.getAllByRole('menuitem').map((b) => b.textContent)).toEqual(['New group…', 'Manage address books'])
+  })
+
   it('greys out All accounts with one account', async () => {
     await start()
     press(',', { metaKey: true })

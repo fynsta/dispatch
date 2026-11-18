@@ -8,6 +8,7 @@ import { placeOf, type Section } from './sections'
 import type { SectionId } from '../../../server/sections.ts'
 import type { Shared } from './shared'
 import { mailOf } from './useTasks'
+import type { TaskMode } from '../tasks/tasks'
 
 /** Opens extra main windows at a dispatch: link, and builds the links for what is shown (⇧⌘O, sidebar). */
 export function windowLinks({
@@ -35,9 +36,10 @@ export function windowLinks({
 
   const addressOf = (accountId: string) => accounts?.find((a) => a.id === accountId)?.email
 
-  /** Link to a sidebar view, the calendar or Tasks. */
-  function linkOf(to: View | 'calendar' | 'tasks'): string | undefined {
+  /** Link to a sidebar view, the calendar, or Tasks (in one of its modes). */
+  function linkOf(to: View | 'calendar' | 'tasks' | { tasks: TaskMode }): string | undefined {
     if (to === 'calendar' || to === 'tasks') return `dispatch://${to}`
+    if ('tasks' in to) return `dispatch://tasks?${query({ view: to.tasks })}`
     if (to.account === CONTACTS) return 'dispatch://people'
     if (to.account === FEEDS) return 'dispatch://feeds'
     if (to.role) return `dispatch://open?${query({ folder: to.role })}`

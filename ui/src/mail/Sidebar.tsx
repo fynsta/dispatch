@@ -2,7 +2,7 @@ import { Bookmark, Check, CircleAlert, Clock, CloudOff, FileText, Folder as Fold
 import { Fragment, useState, type CSSProperties, type DragEvent, type MouseEvent, type ReactElement } from 'react'
 import { hueOf } from '../../../server/colors.ts'
 import { accountName, shownColor } from '../api'
-import { ContextMenu } from '../components/ContextMenu'
+import { useContextMenu } from '../components/ContextMenu'
 import { NavFolder, NavGroup, NavItem, SideNav } from '../components/SideNav'
 import { folderName, hasRole, mayIn, roleName, sidebarFolders, unfoldedFolders } from './folders'
 import { moved, useReorder, type Spot } from '../order'
@@ -78,7 +78,7 @@ type Props = {
   onMoveSplit: (from: string, to: string, after: boolean) => void
   onSettings: (accountId: string) => void
   /** Commands for the right-click menu of an account's folder (or of the account when there is no path). */
-  folderMenu?: (accountId: string, path?: string) => Command[]
+  folderMenu?: (accountId: string | undefined, path?: string) => Command[]
   onAdd: () => void
   /** Opens the accounts' settings, from the sidebar's foot. */
   onManage: () => void
@@ -126,18 +126,11 @@ export function Sidebar({
   inboxUnread,
 }: Props) {
   const key = useKey()
-  const [menu, setMenu] = useState<{ x: number; y: number; items: Command[] } | null>(null)
-  /** Opens a row's right-click menu: `folderMenu`'s commands for the account or folder plus Open in a new window. */
+  const { open, menu } = useContextMenu()
+  /** Opens a row's right-click menu: `folderMenu`'s commands for the account or folder (for every account with none) plus Open in a new window. */
   const openMenu = (e: MouseEvent, accountId: string | undefined, path?: string, to?: View) => {
     const opening = to && newWindow?.(to)
-    const items = [
-      ...((accountId !== undefined && folderMenu?.(accountId, path)) || []),
-      ...(opening ? [{ id: 'menu:window', label: t('Open in a new window'), group: '', run: opening }] : []),
-    ]
-    if (!items.length) return
-    e.preventDefault()
-    e.stopPropagation()
-    setMenu({ x: e.clientX, y: e.clientY, items })
+    open(e, [...(folderMenu?.(accountId, path) ?? []), ...(opening ? [{ id: 'menu:window', label: t('Open in a new window'), group: '', run: opening }] : [])])
   }
   const listed = (a: Account) => sidebarFolders(folders[a.id] ?? INBOX_ONLY, folderOrder[a.id])
   const reorder = useReorder<Dragged>((from, to, after) => {
@@ -244,6 +237,7 @@ export function Sidebar({
             }
             open={!collapsed.includes(ALL_ACCOUNTS)}
             onToggle={() => onCollapse(ALL_ACCOUNTS)}
+            head={{ onContextMenu: (e) => openMenu(e, undefined) }}
             count={total}
           >
             {TOGETHER.filter((role) => role === 'inbox' || accounts.some((a) => hasRole(a, folders[a.id], role))).map((role) =>
@@ -306,7 +300,7 @@ export function Sidebar({
             </NavGroup>
           )
         })}
-      {menu && <ContextMenu {...menu} onClose={() => setMenu(null)} />}
+      {menu}
     </SideNav>
   )
 }

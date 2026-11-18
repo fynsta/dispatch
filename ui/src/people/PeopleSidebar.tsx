@@ -1,5 +1,6 @@
 import { Bookmark, Cake, Hash, Plus, Reply, Settings2, Users, type LucideIcon } from 'lucide-react'
 import type { MouseEvent } from 'react'
+import { useContextMenu } from '../components/ContextMenu'
 import { NavGroup, NavItem, SideNav } from '../components/SideNav'
 import { t } from '../i18n'
 import { titled, useKey } from '../keys'
@@ -52,12 +53,19 @@ export function PeopleSidebar({
 }) {
   const key = useKey()
   const reorder = useReorder((from, to, after) => onOrder(moved(groups.map((g) => g.id), from.key, to.key, after)))
+  const { open, menu } = useContextMenu()
   return (
     <SideNav
       label={t('People')}
       hideKey={key('sidebar')}
       onHide={onHide}
       {...reorder.nowhere}
+      onContextMenu={(e) =>
+        open(e, [
+          { id: 'menu:new', label: t('New group…'), group: '', run: onNewGroup },
+          { id: 'menu:manage', label: t('Manage address books'), group: '', run: onManage },
+        ])
+      }
       foot={
         <>
           <NavItem icon={Plus} label={t('New group')} onClick={onNewGroup} />
@@ -88,11 +96,12 @@ export function PeopleSidebar({
               current={shown === 'groups' && groupShown === g.id}
               title={g.where}
               onClick={() => onShow('groups', g.id)}
-              onContextMenu={(e: MouseEvent) => (e.preventDefault(), onGroupMenu(g, { x: e.clientX, y: e.clientY }))}
+              onContextMenu={(e: MouseEvent) => (e.preventDefault(), e.stopPropagation(), onGroupMenu(g, { x: e.clientX, y: e.clientY }))}
             />
           ))}
         </NavGroup>
       )}
+      {menu}
     </SideNav>
   )
 }
