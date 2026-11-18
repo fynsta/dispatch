@@ -135,6 +135,7 @@ doesn't name it again: "Block", not "Block Anna".
   `vi.resetAllMocks` and `vi.restoreAllMocks` put every spy back to the real thing, so stand-ins go in `beforeEach`,
   after any reset (`standInMocks` in `test/backend-mocks.ts`). Only a package that can't load in Node, as `electron`,
   keeps a factory.
+- A test's name says the behaviour in a few words ("does not show any while a menu is open"), not each case its body checks.
 - Run only the test files relevant to the change, such as
   `npm test -- ui/src/settings/Settings.test.tsx server/mail/sync.test.ts` (these start at once). Several agents share
   this Mac; don't `pkill` vitest, as it kills other agents' runs, or switch off per-file isolation (`isolate: false`).
