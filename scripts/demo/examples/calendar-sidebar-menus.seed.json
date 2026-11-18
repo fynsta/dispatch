@@ -1,0 +1,61 @@
+{
+  "account": {
+    "kind": "google",
+    "name": "Mila Krause",
+    "email": "mila@gmail.test"
+  },
+  "signature": "Mila Krause",
+  "midweek": true,
+  "calendars": {
+    "mila@gmail.test": [
+      {
+        "name": "Work",
+        "color": "#1BADF8",
+        "events": [
+          {
+            "summary": "Weekly sync",
+            "day": -2,
+            "at": "10:00",
+            "minutes": 60
+          },
+          {
+            "summary": "Design review",
+            "day": 1,
+            "at": "14:00",
+            "minutes": 60
+          }
+        ]
+      },
+      {
+        "name": "Personal",
+        "color": "#34C759",
+        "events": [
+          {
+            "summary": "Dentist",
+            "day": 0,
+            "at": "09:00",
+            "minutes": 45
+          },
+          {
+            "summary": "Climbing",
+            "day": 2,
+            "at": "18:00",
+            "minutes": 90
+          }
+        ]
+      },
+      {
+        "name": "Family",
+        "color": "#FF9500",
+        "events": [
+          {
+            "summary": "Dinner at Oma’s",
+            "day": -1,
+            "at": "19:00",
+            "minutes": 120
+          }
+        ]
+      }
+    ]
+  }
+}

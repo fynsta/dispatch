@@ -788,6 +788,21 @@ describe('tasks in the calendar', () => {
     expect(document.querySelector('.day-task')).toBeNull()
   })
 
+  it('hides a list from the calendar from its menu', async () => {
+    const server = await start(withTasks())
+    go('c')
+    const sidebar = await screen.findByRole('navigation', { name: 'Calendar' })
+    const list = () => within(sidebar).getByRole('button', { name: 'On this Mac' })
+    fireEvent.contextMenu(list(), { clientX: 40, clientY: 80 })
+    expect(screen.getAllByRole('menuitem').map((b) => b.textContent)).toEqual(['New task in it…', 'Rename…', 'Color…', 'Hide from calendar', 'Show in Tasks'])
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Hide from calendar' }))
+    expect(server.requests('POST settings').at(-1)!.body).toEqual({ calendarTasksHidden: ['local'] })
+    await waitFor(() => expect(list()).toHaveAttribute('aria-pressed', 'false'))
+    fireEvent.contextMenu(list(), { clientX: 40, clientY: 80 })
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Show in Tasks' }))
+    await waitFor(() => expect(screen.getByRole('button', { name: /^Tasks/ })).toHaveAttribute('aria-current', 'true'))
+  })
+
   it('opens a task from its reminder, and Today from the morning’s', async () => {
     await start()
     emit({ type: 'task', id: 't333' })

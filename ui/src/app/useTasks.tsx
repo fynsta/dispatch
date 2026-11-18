@@ -193,19 +193,26 @@ export function useTasks({ openMail }: { openMail: (messageId: string, accountId
 
   /** A list's context menu in Tasks: new task, new list, hide, and for local lists rename, color and delete. */
   function taskListMenu(list: TaskList): Command[] {
-    const own = list.source === 'local'
-    const more = ownLists().length > 1
+    const [adding, changing] = listCommands(list)
     return [
-      ...(list.writable ? [{ id: 'menu:task', label: t('New task in it…'), group: '', run: () => taskActions.create({ list: list.id }) }] : []),
+      ...adding,
       { id: 'menu:new', label: t('New list…'), group: '', run: newTaskList },
-      ...(own
+      ...changing,
+      { id: 'menu:hide', label: list.hidden ? t('Show') : t('Hide'), group: '', run: () => hideTaskList(list, !list.hidden) },
+      ...(list.source === 'local' && ownLists().length > 1 ? [{ id: 'menu:delete', label: t('Delete…'), group: '', run: () => deleteTaskList(list) }] : []),
+    ]
+  }
+
+  /** What a list's menus share, wherever the list is shown: a new task in it, and for a local list rename and color. */
+  function listCommands(list: TaskList): [Command[], Command[]] {
+    return [
+      list.writable ? [{ id: 'menu:task', label: t('New task in it…'), group: '', run: () => taskActions.create({ list: list.id }) }] : [],
+      list.source === 'local'
         ? [
             { id: 'menu:rename', label: t('Rename…'), group: '', run: () => renameTaskList(list) },
             { id: 'menu:color', label: t('Color…'), group: '', run: () => colorTaskList(list) },
           ]
-        : []),
-      { id: 'menu:hide', label: list.hidden ? t('Show') : t('Hide'), group: '', run: () => hideTaskList(list, !list.hidden) },
-      ...(own && more ? [{ id: 'menu:delete', label: t('Delete…'), group: '', run: () => deleteTaskList(list) }] : []),
+        : [],
     ]
   }
 
@@ -307,6 +314,7 @@ export function useTasks({ openMail }: { openMail: (messageId: string, accountId
     showList,
     showTask,
     taskListMenu,
+    listCommands,
     newTaskList,
     deleteListDialog,
     openTaskMail,

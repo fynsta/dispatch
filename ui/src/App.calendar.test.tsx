@@ -120,7 +120,7 @@ describe('the calendar’s sidebar', () => {
     go('c')
     const sidebar = await screen.findByRole('navigation', { name: 'Calendar' })
     fireEvent.contextMenu(within(sidebar).getByRole('button', { name: 'Team' }), { clientX: 40, clientY: 80 })
-    expect(screen.getAllByRole('menuitem').map((b) => b.textContent)).toEqual(['Rename…', 'Color…', 'Hide'])
+    expect(screen.getAllByRole('menuitem').map((b) => b.textContent)).toEqual(['Show only this', 'Rename…', 'Color…', 'Hide', 'Fetch now', 'Unsubscribe…'])
     fireEvent.click(screen.getByRole('menuitem', { name: 'Rename…' }))
     const field = screen.getByPlaceholderText('New name for Team…')
     fireEvent.change(field, { target: { value: 'Crew' } })
@@ -130,6 +130,66 @@ describe('the calendar’s sidebar', () => {
     fireEvent.click(screen.getByRole('menuitem', { name: 'Color…' }))
     fireEvent.click(screen.getByText('Green'))
     await waitFor(() => expect(server.requests('PATCH calendars/c1')[1]?.body).toEqual({ color: '#0f9d58' }))
+  })
+
+  it('shows only one calendar, or hides an account’s', async () => {
+    const server = withCalendar()
+    server.calendars.push({ ...server.calendars[0], id: 'k1', source: 'a1', name: 'Home', writable: true, url: undefined }, { ...server.calendars[0], id: 'k2', source: 'a1', name: 'Family', url: undefined })
+    await start(server)
+    go('c')
+    const sidebar = await screen.findByRole('navigation', { name: 'Calendar' })
+    const shown = () => within(sidebar).getAllByRole('button', { pressed: true }).map((b) => b.textContent)
+    const menuOf = (target: HTMLElement) => (fireEvent.contextMenu(target, { clientX: 40, clientY: 80 }), screen.getAllByRole('menuitem').map((b) => b.textContent))
+
+    expect(menuOf(within(sidebar).getByRole('button', { name: 'Home' }))).toEqual(['New event in it…', 'Show only this', 'Rename…', 'Color…', 'Hide', 'Fetch now'])
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Show only this' }))
+    await waitFor(() => expect(shown()).toEqual(['Home']))
+    expect(menuOf(within(sidebar).getByRole('button', { name: 'Home' }))).toContain('Show all')
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Show all' }))
+    await waitFor(() => expect(shown()).toEqual(['Home', 'Family', 'Team', 'On this Mac']))
+
+    const head = [...sidebar.querySelectorAll<HTMLElement>('.account-head')].find((h) => h.textContent?.includes('me@example.com'))!
+    expect(menuOf(head)).toEqual(['Hide all', 'Fetch now'])
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Fetch now' }))
+    await waitFor(() => expect(server.requests('POST calendars/refresh').map((r) => r.body)).toEqual([{ id: 'k1' }, { id: 'k2' }]))
+    menuOf(head)
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Hide all' }))
+    await waitFor(() => expect(shown()).toEqual(['Team', 'On this Mac']))
+  })
+
+  it('starts an event in the calendar right-clicked', async () => {
+    const server = withCalendar()
+    server.calendars.push({ ...server.calendars[0], id: 'k1', source: 'a1', name: 'Home', writable: true, url: undefined })
+    await start(server)
+    go('c')
+    const sidebar = await screen.findByRole('navigation', { name: 'Calendar' })
+    fireEvent.contextMenu(within(sidebar).getByRole('button', { name: 'Home' }), { clientX: 40, clientY: 80 })
+    fireEvent.click(screen.getByRole('menuitem', { name: 'New event in it…' }))
+    const editor = await screen.findByRole('dialog', { name: 'New event' })
+    expect(within(editor).getByRole('combobox', { name: 'Calendar' })).toHaveValue('k1')
+  })
+
+  it('subscribes and unsubscribes', async () => {
+    const server = await start()
+    go('c')
+    const sidebar = await screen.findByRole('navigation', { name: 'Calendar' })
+    fireEvent.contextMenu(sidebar.querySelector('.sidebar-month')!, { clientX: 40, clientY: 80 })
+    expect(screen.getAllByRole('menuitem').map((b) => b.textContent)).toEqual(['Subscribe to a calendar…', 'Manage calendars'])
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Subscribe to a calendar…' }))
+    expect(await screen.findByPlaceholderText(/Subscribe to a calendar/)).toBeInTheDocument()
+    press('Escape')
+
+    const subscriptions = [...sidebar.querySelectorAll<HTMLElement>('.account-head')].find((h) => h.textContent?.includes('Subscriptions'))!
+    fireEvent.contextMenu(subscriptions, { clientX: 40, clientY: 80 })
+    expect(screen.getAllByRole('menuitem').map((b) => b.textContent)).toEqual(['Subscribe to a calendar…', 'Hide all', 'Fetch now'])
+    press('Escape')
+
+    fireEvent.contextMenu(within(sidebar).getByRole('button', { name: 'Team' }), { clientX: 40, clientY: 80 })
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Unsubscribe…' }))
+    expect(server.requests('DELETE calendars/c1')).toEqual([])
+    fireEvent.click(palette().getByText('Unsubscribe'))
+    await waitFor(() => expect(within(sidebar).queryByRole('button', { name: 'Team' })).toBeNull())
+    expect(server.requests('DELETE calendars/c1')).toHaveLength(1)
   })
 })
 

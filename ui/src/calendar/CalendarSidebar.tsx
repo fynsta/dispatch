@@ -1,5 +1,5 @@
 import { CalendarClock, Settings2 } from 'lucide-react'
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useState, type MouseEvent, type ReactNode } from 'react'
 import { accountName } from '../api'
 import { ContextMenu } from '../components/ContextMenu'
 import { MonthGrid } from '../components/DatePicker'
@@ -11,6 +11,7 @@ import { inOrder, spotIn, useOrders, type Named } from '../order'
 import { listColor, listGroups, ownName, soleList } from '../tasks/tasks'
 import { colorOf } from './Calendars'
 import type { Command } from '../components/Palette'
+import type { CalendarSpot } from '../app/calendarMenus'
 import type { Account } from '../../../server/api/accounts.js'
 import type { CalendarInfo } from '../../../server/api/calendar.js'
 import type { SidebarOrder } from '../../../server/api/settings.js'
@@ -21,8 +22,8 @@ const SUBSCRIPTIONS = 'calendar:subscriptions'
 
 /**
  * Calendar sidebar: a month picker, then calendars by account, subscriptions and task lists (drawn round, as calendars
- * of their tasks), each toggled by a click and dragged among those beside it, as the accounts are; right-click opens a
- * calendar's menu. The foot has booking links and calendar settings.
+ * of their tasks), each toggled by a click and dragged among those beside it, as the accounts are; right-click opens the
+ * menu of what is under it. The foot has booking links and calendar settings.
  */
 export function CalendarSidebar({
   calendars,
@@ -34,7 +35,7 @@ export function CalendarSidebar({
   day,
   onDay,
   onShown,
-  calendarMenu,
+  menu: menuOf,
   onBookingLink,
   onManage,
   onHide,
@@ -58,7 +59,8 @@ export function CalendarSidebar({
   day: Date
   onDay: (day: Date) => void
   onShown: (calendar: CalendarInfo, shown: boolean) => void
-  calendarMenu: (calendar: CalendarInfo) => Command[]
+  /** The right-click menu of a calendar, a task list, an account's or the subscriptions' head, or the space around them. */
+  menu: (spot: CalendarSpot) => Command[]
   onBookingLink?: () => void
   onManage: () => void
   onHide: () => void
@@ -67,6 +69,13 @@ export function CalendarSidebar({
   const [focus, setFocus] = useState(day)
   useEffect(() => setFocus(day), [day.getTime()])
   const [menu, setMenu] = useState<{ x: number; y: number; items: Command[] } | null>(null)
+  const openMenu = (e: MouseEvent, spot: CalendarSpot) => {
+    e.stopPropagation()
+    const items = menuOf(spot)
+    if (!items.length) return
+    e.preventDefault()
+    setMenu({ x: e.clientX, y: e.clientY, items })
+  }
   const shownAccounts = inOrder(accounts, (a) => a.id, accountOrder)
   const reorder = useOrders<'calendarAccounts' | 'calendars' | 'taskLists'>(
     (name) => (name === 'calendarAccounts' ? shownAccounts : name === 'calendars' ? calendars : taskLists).map((item) => item.id),
@@ -81,7 +90,7 @@ export function CalendarSidebar({
       aria-pressed={!calendar.hidden}
       title={calendar.error ?? (calendar.hidden ? t('Show {name}', { name: calendar.name }) : t('Hide {name}', { name: calendar.name }))}
       onClick={() => onShown(calendar, Boolean(calendar.hidden))}
-      onContextMenu={(e) => (e.preventDefault(), setMenu({ x: e.clientX, y: e.clientY, items: calendarMenu(calendar) }))}
+      onContextMenu={(e) => openMenu(e, { calendar })}
     />
   )
   const taskRow = (list: TaskList) => {
@@ -96,12 +105,15 @@ export function CalendarSidebar({
         aria-pressed={on}
         title={on ? t('Hide the tasks of {name}', { name }) : t('Show the tasks of {name}', { name })}
         onClick={() => onTasksShown(list, !on)}
+        onContextMenu={(e) => openMenu(e, { list })}
       />
     )
   }
   /** A group of calendars and task lists; an account's is dragged among the accounts by its head. */
-  const group = (id: string, name: string, list: CalendarInfo[], badge?: ReactNode, lists: TaskList[] = [], account?: Named<'calendarAccounts'>) =>
-    list.length + lists.length > 0 && (
+  const group = (id: string, name: string, list: CalendarInfo[], spot: CalendarSpot, badge?: ReactNode, lists: TaskList[] = [], account?: Named<'calendarAccounts'>) => {
+    if (!list.length && !lists.length) return null
+    const headed = account && reorder.headed(account)
+    return (
       <NavGroup
         key={id}
         name={name}
@@ -109,12 +121,14 @@ export function CalendarSidebar({
         open={!collapsed.includes(id)}
         flat={!list.length && soleList({ name, lists })}
         onToggle={() => onCollapse(id)}
-        {...(account && reorder.headed(account))}
+        {...headed}
+        head={{ ...headed?.head, onContextMenu: (e) => openMenu(e, spot) }}
       >
         {list.map(row)}
         {lists.map(taskRow)}
       </NavGroup>
     )
+  }
   const shownLists = taskLists.filter((l) => !l.hidden)
   return (
     <SideNav
@@ -122,6 +136,7 @@ export function CalendarSidebar({
       hideKey={key('sidebar')}
       onHide={onHide}
       {...reorder.nowhere}
+      onContextMenu={(e) => openMenu(e, {})}
       foot={
         <>
           {onBookingLink && <NavItem icon={CalendarClock} label={t('Get a booking link')} onClick={onBookingLink} />}
@@ -131,9 +146,9 @@ export function CalendarSidebar({
     >
       <MonthGrid className="sidebar-month" chosen={day} focus={focus} onFocus={setFocus} onPick={onDay} />
       {shownAccounts.map((a) =>
-        group(a.id, accountName(a), calendars.filter((c) => c.source === a.id), <AccountBadge account={a} />, shownLists.filter((l) => l.source === a.id), spotIn('calendarAccounts', '', a.id)),
+        group(a.id, accountName(a), calendars.filter((c) => c.source === a.id), { account: a.id }, <AccountBadge account={a} />, shownLists.filter((l) => l.source === a.id), spotIn('calendarAccounts', '', a.id)),
       )}
-      {group(SUBSCRIPTIONS, t('Subscriptions'), calendars.filter((c) => c.source === 'subscription'))}
+      {group(SUBSCRIPTIONS, t('Subscriptions'), calendars.filter((c) => c.source === 'subscription'), { subscriptions: true })}
       {/* Birthdays from every account's contacts, in their own section. */}
       {calendars
         .filter((c) => c.source === 'birthdays')
@@ -144,7 +159,7 @@ export function CalendarSidebar({
         ))}
       {listGroups(shownLists, accounts)
         .filter((g) => !g.account)
-        .map((g) => group(g.id, g.name, [], undefined, g.lists))}
+        .map((g) => group(g.id, g.name, [], {}, undefined, g.lists))}
       {menu && <ContextMenu {...menu} onClose={() => setMenu(null)} />}
     </SideNav>
   )

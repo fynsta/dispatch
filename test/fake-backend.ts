@@ -587,6 +587,11 @@ export class FakeServer {
       this.calendars.push(calendar)
       return calendar
     },
+    'DELETE calendars/:id': ({ path }) => {
+      this.calendars = this.calendars.filter((c) => c.id !== path.split('/')[1])
+      return {}
+    },
+    'POST calendars/refresh': () => ({ changed: false }),
     'GET occurrences': ({ params }) => {
       const [from, to] = [Date.parse(params.get('from')!), Date.parse(params.get('to')!)]
       const hidden = new Set(this.calendars.filter((c) => c.hidden).map((c) => c.id))

@@ -5,6 +5,7 @@ import { splitsIn, unreadIn } from '../mail/searches'
 import { Sidebar } from '../mail/Sidebar'
 import { PeopleSidebar } from '../people/PeopleSidebar'
 import { TasksSidebar } from '../tasks/TasksSidebar'
+import { calendarSidebar } from './calendarMenus'
 import type { AppScope } from './scope'
 import type { SidebarOrder } from '../../../server/api/settings.js'
 
@@ -31,7 +32,8 @@ export function sectionSidebar(scope: SidebarScope) {
   const order = sidebar.order ?? {}
   const onOrder = (name: keyof SidebarOrder, keys: string[]) => saveSidebar({ order: { ...order, [name]: keys } })
   switch (section) {
-    case 'calendar':
+    case 'calendar': {
+      const { menu, showTasks } = calendarSidebar(scope)
       return (
         <CalendarSidebar
           calendars={calendar.calendars}
@@ -43,18 +45,16 @@ export function sectionSidebar(scope: SidebarScope) {
           day={calendar.viewDay}
           onDay={(day) => calendar.calendarView.current?.show(day)}
           onShown={calendar.showCalendar}
-          calendarMenu={calendar.calendarMenu}
+          menu={menu}
           onBookingLink={bookable ? () => setOverlay({ name: 'booking-link' }) : undefined}
           onManage={() => openSettings('calendars')}
           onHide={toggleSidebar}
           taskLists={tasks.tasksOn ? tasks.taskData?.lists : undefined}
           tasksHidden={settings.calendarTasksHidden}
-          onTasksShown={(list, shown) => {
-            const hidden = (settings.calendarTasksHidden ?? []).filter((id) => id !== list.id)
-            saveSettings({ calendarTasksHidden: shown ? hidden : [...hidden, list.id] })
-          }}
+          onTasksShown={showTasks}
         />
       )
+    }
     case 'tasks':
       return (
         <TasksSidebar

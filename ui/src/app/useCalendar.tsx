@@ -1,9 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { inOrder } from '../order'
 import { call } from '../api'
-import { askColor, askName } from './shared'
-import { named, type Command } from '../components/Palette'
-import { computer } from '../platform'
+import type { Command } from '../components/Palette'
 import { startOfDay, type Mode } from '../calendar/calendar'
 import type { CalendarHandle } from '../calendar/CalendarView'
 import { useEventActions } from '../calendar/Events'
@@ -116,27 +114,12 @@ export function useCalendar() {
       .then(() => done && notify(done))
       .catch((e) => notify((e as Error).message))
 
-  const showCalendar = (calendar: CalendarInfo, shown: boolean) => changeCalendar(calendar, { hidden: !shown })
-
-  const renameCalendar = (calendar: CalendarInfo) =>
-    askName(setOverlay, {
-      placeholder: t('New name for {list}…', { list: calendar.name }),
-      group: computer(t('On this Mac')),
-      initial: calendar.name,
-      label: (to) => named('Rename {list} to {name}', { list: calendar.name, name: to }),
-      onName: (to) => changeCalendar(calendar, { name: to }, t('Renamed {list} to {name}', { list: calendar.name, name: to })),
-    })
-
-  const colorCalendar = (calendar: CalendarInfo) =>
-    askColor(setOverlay, t('Color for {list}…', { list: calendar.name }), computer(t('On this Mac')), (c) =>
-      changeCalendar(calendar, { color: c && c.shown }, c ? t('Colored {list}', { list: calendar.name }) : t('Took the color off {list}', { list: calendar.name })),
-    )
-
-  const calendarMenu = (calendar: CalendarInfo): Command[] => [
-    { id: 'menu:rename', label: t('Rename…'), group: '', run: () => renameCalendar(calendar) },
-    { id: 'menu:color', label: t('Color…'), group: '', run: () => colorCalendar(calendar) },
-    { id: 'menu:hide', label: calendar.hidden ? t('Show') : t('Hide'), group: '', run: () => showCalendar(calendar, Boolean(calendar.hidden)) },
-  ]
+  /** Shows or hides several calendars at once, reloading them once. */
+  const showCalendars = (among: CalendarInfo[], shown: boolean) =>
+    Promise.all(among.filter((c) => c.hidden === shown).map((c) => call('PATCH /api/calendars/:id', { id: c.id }, { hidden: !shown })))
+      .then(() => refreshCalendars())
+      .catch((e) => notify((e as Error).message))
+  const showCalendar = (calendar: CalendarInfo, shown: boolean) => showCalendars([calendar], shown)
 
   /**
    * Palette commands without a shortcut (those with one are in `actions.ts`). `doneHidden` (passed while Tasks are on)
@@ -160,8 +143,9 @@ export function useCalendar() {
     viewDay,
     setViewDay,
     refreshCalendars,
+    changeCalendar,
     showCalendar,
-    calendarMenu,
+    showCalendars,
     renamed,
     dayShown,
     setDayShown,
