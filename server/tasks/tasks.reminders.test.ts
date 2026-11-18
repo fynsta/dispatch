@@ -103,7 +103,8 @@ describe('Apple’s Reminders', () => {
 
   it('keeps the whole rule of a reminder ticked off: its days and when it ends', async () => {
     const lists = structuredClone(LISTS)
-    lists[0].reminders[0].repeat = 'FREQ=WEEKLY;BYDAY=MO,WE,FR;COUNT=10'
+    // Due today, as ten occurrences from a fixed day run out within weeks.
+    Object.assign(lists[0].reminders[0], { due: new Date().toLocaleDateString('sv'), repeat: 'FREQ=WEEKLY;BYDAY=MO,WE,FR;COUNT=10' })
     remindersFile(file, { lists })
     await syncing.showReminders(true)
     expect(named('Water the plants').repeat).toBe('FREQ=WEEKLY;BYDAY=MO,WE,FR;COUNT=10')

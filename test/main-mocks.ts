@@ -171,7 +171,7 @@ vi.mock('electron', () => {
   const nativeImage = { createFromPath: (path) => image(path), createFromBitmap: (pixels, size) => ({ pixels, ...size }) }
   // Where Linux keeps the key secrets are encrypted with: a keyring, or none ('basic_text').
   const safeStorage = { getSelectedStorageBackend: () => fake.keyring, setUsePlainTextEncryption: (on) => (fake.plainText = on) }
-  const screen = { getDisplayNearestPoint: () => ({ workArea: { x: 0, y: 25, width: 1440, height: 875 } }) }
+  const screen = { getCursorScreenPoint: () => ({ x: 0, y: 0 }), getDisplayNearestPoint:() => ({ workArea: { x: 0, y: 25, width: 1440, height: 875 } }) }
   return { app: fake.app, BrowserWindow, Menu: fake.Menu, nativeImage, Notification, dialog: fake.dialog, nativeTheme: fake.nativeTheme, powerMonitor, safeStorage, screen, session: fake.session, shell: fake.shell, systemPreferences: fake.systemPreferences, Tray }
 })
 vi.mock('../desktop/server.ts', { spy: true })

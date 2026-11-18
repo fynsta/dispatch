@@ -840,7 +840,7 @@ describe('the menu bar', () => {
     expect(fake.tell).toHaveBeenLastCalledWith({ type: 'link', url: 'dispatch://tasks' })
     expect(fake.toldTo).toBe(idOf(tasks))
     // Each a little lower and to the right of the one before, as large.
-    expect(plain.options).toMatchObject({ x: 128, y: 108, width: 1200, height: 800 })
+    expect(plain.options).toMatchObject({ x: 28, y: 53, width: 1440, height: 875 })
     plain.events.focus()
     items().Compose.click(null, plain, { triggeredByAccelerator: false })
     expect(fake.tell).toHaveBeenLastCalledWith({ type: 'command', id: 'compose' })
@@ -1018,8 +1018,8 @@ describe('drafts in windows of their own', () => {
     fake.options.desktop.windows.open('d2')
     const [, one, two] = fake.windows
     expect(one.loadURL).toHaveBeenCalledWith('http://127.0.0.1:5555/?token=t&window=d1')
-    expect(one.options).toMatchObject({ x: 128, y: 108, title: 'New message' })
-    expect(two.options).toMatchObject({ x: 156, y: 136 })
+    expect(one.options).toMatchObject({ x: 28, y: 53, title: 'New message' })
+    expect(two.options).toMatchObject({ x: 56, y: 81 })
     expect(two.loadURL).toHaveBeenCalledWith('http://127.0.0.1:5555/?token=t&window=d2')
   })
 
