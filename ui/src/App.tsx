@@ -93,7 +93,7 @@ function Main() {
     refreshScheduled, outbox, refreshOutbox, setDesktop, notify,
   } = data
   const { setOverlay } = screen
-  const { section, view, setView, showSection, search, setSearch, searchText, setSearchText, viewRole } = looking
+  const { section, view, setView, setListView, showSection, search, setSearch, searchText, setSearchText, viewRole } = looking
   const shared = useShared()
   // With a reading pane, mail opens beside the list (right or below) instead of replacing it.
   const pane = settings.appearance?.readingPane ?? 'off'
@@ -470,8 +470,10 @@ function Main() {
     const located = await call('GET /api/where', { messageId, ...(accountId && { account: accountId }) }).catch(() => null)
     if (!located) return findMail(messageId, accountId, split)
     const where = located.inbox ? { ...inboxFor(located.accountId), ...(split && { split }) } : { account: located.accountId, folder: located.folder }
-    lists.mail.pendingOpen.current = { id: '', accountId: located.accountId, messageId, where: listKey(where, ''), date: located.date, otherwise: () => findMail(messageId, located.accountId, split) }
-    show(where)
+    // The list loads out of sight, and Mail shows once the conversation is open in it.
+    const reveal = () => (showSection('mail'), setSearchText(null))
+    lists.mail.pendingOpen.current = { id: '', accountId: located.accountId, messageId, where: listKey(where, ''), date: located.date, otherwise: () => findMail(messageId, located.accountId, split), reveal }
+    setListView(where)
   }
 
   function findMail(messageId: string, accountId?: string, split?: string) {

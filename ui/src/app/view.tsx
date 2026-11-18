@@ -20,6 +20,8 @@ export type Looking = {
   view: View
   /** Shows the section the view belongs to, at that view. */
   setView: Dispatch<SetStateAction<View>>
+  /** Sets the view of the list it belongs to, ending its search, without showing that list. */
+  setListView: (view: View) => void
   /** Each list's view and search, shown or not. */
   lists: Record<ListId, { view: View; search: string }>
   /** Contents of the search box; null while it is closed. */
@@ -65,12 +67,19 @@ export function ViewProvider({ children }: { children: ReactNode }) {
     now.current = { ...now.current, list: listOf(id), section: id }
     setSection(id)
   }, [])
+  const setListOnly = (next: View) => {
+    const section = sectionOf(next)
+    if (section === 'mail') setMail(next)
+    if (section === 'feeds') setFeeds(next)
+  }
+  const setListView = useCallback((next: View) => {
+    setListOnly(next)
+    setSearches((all) => ({ ...all, [listOf(sectionOf(next))]: '' }))
+  }, [])
   const setView = useCallback((to: SetStateAction<View>) => {
     const next = typeof to === 'function' ? to(now.current.view) : to
-    const shown = sectionOf(next)
-    showSection(shown)
-    if (shown === 'mail') setMail(next)
-    if (shown === 'feeds') setFeeds(next)
+    showSection(sectionOf(next))
+    setListOnly(next)
   }, [])
   /** Sets the entry of something kept per list or per section that `at` names when it is called. */
   function entryOf<K extends string, T>(set: Dispatch<SetStateAction<Record<K, T>>>, at: () => K): Dispatch<SetStateAction<T>> {
@@ -99,7 +108,7 @@ export function ViewProvider({ children }: { children: ReactNode }) {
   latestView.current = viewKey
   const lists = useMemo(() => ({ mail: { view: mail, search: searches.mail }, feeds: { view: feeds, search: searches.feeds } }), [mail, feeds, searches])
   const looking = useMemo(
-    () => ({ section, showSection, view, setView, lists, searchText, setSearchText, search, setSearch, viewRole, viewKey, latestView }),
+    () => ({ section, showSection, view, setView, setListView, lists, searchText, setSearchText, search, setSearch, viewRole, viewKey, latestView }),
     [section, view, lists, searchText, search, viewRole, viewKey],
   )
   return <ViewContext.Provider value={looking}>{children}</ViewContext.Provider>

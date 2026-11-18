@@ -81,8 +81,9 @@ export function useMailList(view: View, search: string, shown: boolean) {
   const anchor = useRef<number | null>(null)
   // A message to open once the list has it, found by ID or by Message-ID in an account (a search may find it in another
   // folder). `where` is the list it is looked for in (see `listKey`); it is forgotten when another list shows. With
-  // `date`, older pages load until the list passes it, and `otherwise` runs if it still isn't there.
-  const pendingOpen = useRef<{ id: string; accountId?: string; messageId?: string | null; where: string; date?: string; otherwise?: () => void } | null>(null)
+  // `date`, older pages load until the list passes it, and `otherwise` runs if it still isn't there. It opens once its
+  // conversation is fetched, and then `reveal` shows a list looked in while hidden.
+  const pendingOpen = useRef<{ id: string; accountId?: string; messageId?: string | null; where: string; date?: string; otherwise?: () => void; reveal?: () => void } | null>(null)
   const where = listKey(view, search)
   // The list (`listKey`) whose first page has arrived.
   const loadedFor = useRef<string | null>(null)
@@ -313,9 +314,12 @@ export function useMailList(view: View, search: string, shown: boolean) {
       return otherwise?.()
     }
     pendingOpen.current = null
-    setStartAt({ thread: thread.id, message: message.id })
-    setSelectedId(message.id)
-    setReading(true)
+    conversations.get(thread).then(() => {
+      setStartAt({ thread: thread.id, message: message.id })
+      setSelectedId(message.id)
+      setReading(true)
+      pending.reveal?.()
+    })
   }, [threads, loading])
 
   // Fetches the whole conversation again, including replies kept in other folders, for the reader, which shows what was
