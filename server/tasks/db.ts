@@ -73,7 +73,7 @@ const TYPED = `
 // Marks a Google task assigned to the account in Docs or Chat; it is also deleted remotely and has no steps.
 const ASSIGNED = 'ALTER TABLE tasks ADD COLUMN assigned INTEGER NOT NULL DEFAULT 0'
 // Migrations keyed by the version each produces (see store.ts).
-const MIGRATIONS: Record<number, string | ((db: Database) => void)> = {
+const MIGRATIONS: Record<number, string | ((db: DatabaseSync) => void)> = {
   // 2: adds what version 1 created while opening, some of which an existing file may already have.
   2: (db) => {
     db.exec(`${FILES}${WAITING}${POSITIONS}${TYPED}`)
@@ -86,7 +86,6 @@ const MIGRATIONS: Record<number, string | ((db: Database) => void)> = {
 export const LOCAL = 'local'
 export const LISTS: Kind = { area: 'tasks', table: 'lists', one: 'list', many: 'task lists' }
 
-export type Database = DatabaseSync
 export type ListRow = { id: string; source: string; remote: string | null; name: string; color: string | null; writable: number; cursor: string | null; checked: string | null; failures: number; error: string | null; hidden: number; stamp: string | null }
 export type ResourceRow = { list: string; href: string; etag: string | null; ics: string | null }
 export type TaskRow = { id: string; list: string; remote: string | null; parent: string | null; title: string; notes: string; due: string | null; important: number; done: string | null; created: string; remind: string | null; repeat: string | null; assigned: number }
@@ -99,7 +98,7 @@ export type TypedRow = { task: string; due: string | null; remind: string | null
 /** Opens tasks.db in `dir` (default: the app data folder) and ensures the local list exists. */
 export const { open, close, data, inTransaction } = lazyStore((dir: string = dataDir()) => {
   // Holds local tasks and queued server changes, so the store is never recreated.
-  const opened: Database = openStore(join(dir, 'tasks.db'), { version: VERSION, schema: `${SCHEMA}${FILES}${WAITING}${POSITIONS}${TYPED}${ASSIGNED};`, migrations: MIGRATIONS, newer: t('The tasks were saved by a newer Dispatch.') })
+  const opened: DatabaseSync = openStore(join(dir, 'tasks.db'), { version: VERSION, schema: `${SCHEMA}${FILES}${WAITING}${POSITIONS}${TYPED}${ASSIGNED};`, migrations: MIGRATIONS, newer: t('The tasks were saved by a newer Dispatch.') })
   opened.exec('DELETE FROM positions WHERE task NOT IN (SELECT id FROM tasks)')
   opened.exec('DELETE FROM typed WHERE task NOT IN (SELECT id FROM tasks)')
   // Creates the first local list only when none exists, so a deleted one stays deleted.

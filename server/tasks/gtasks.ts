@@ -1,9 +1,10 @@
 import { askGoogle, gmail, googlePages, needsAccess } from '../accounts/apis.ts'
 import type { Call } from '../accounts/apis.ts'
 import { GOOGLE_TASKS_SCOPE, hasScope } from '../accounts/oauth.ts'
-import type { Account, Changes, FoundList, FoundTask, SourceFields, SourceTask } from './sources.ts'
+import type { Changes, FoundList, FoundTask, SourceFields, SourceTask } from './sources.ts'
 import type { ListRow } from './db.ts'
 import { phrase } from '../text/i18n.ts'
+import type { CalendarAccount } from '../calendar/caldav.ts'
 
 /*
  * Google accounts' tasks through the Google Tasks API, using the account's sign-in token once it grants
@@ -32,24 +33,24 @@ export const KEEPS = { time: false, important: false, steps: true, reminder: fal
 export const of = (account: { kind: string; tasks?: boolean } | null) => account?.kind === 'google' && account.tasks === true
 
 /** Throws unless the account granted the tasks scope; the UI then offers to sign in again. */
-export async function checkAccess(account: Account) {
+export async function checkAccess(account: CalendarAccount) {
   if (!(await hasScope(account, GOOGLE_TASKS_SCOPE))) throw needsAccess('google', NO_ACCESS, 'tasks')
 }
 
-const google = (account: Account, path: string, params: Record<string, unknown> = {}, call: Call = {}): Promise<any> =>
+const google = (account: CalendarAccount, path: string, params: Record<string, unknown> = {}, call: Call = {}): Promise<any> =>
   askGoogle(account, `${API}/${path}`, { ...call, params, name: 'Google Tasks', refused: () => needsAccess('google', NO_ACCESS, 'tasks') })
 
 /** Collects the items of every page of a listing. */
-const every = async (account: Account, path: string, params: Record<string, unknown>) => (await googlePages((pageToken) => google(account, path, { ...params, pageToken }))).items
+const every = async (account: CalendarAccount, path: string, params: Record<string, unknown>) => (await googlePages((pageToken) => google(account, path, { ...params, pageToken }))).items
 
-export async function lists(account: Account): Promise<FoundList[]> {
+export async function lists(account: CalendarAccount): Promise<FoundList[]> {
   return (await every(account, 'users/@me/lists', { maxResults: 100 })).map((l) => ({ remote: l.id, name: l.title || 'Tasks', color: null, writable: true, stamp: l.etag ?? null }))
 }
 
 const threads: Map<string, string | null> = new Map()
 
 /** The Message-ID of the last message in the Gmail thread a task link points to; null when it can't be fetched. */
-async function messageIdOf(account: Account, link: string) {
+async function messageIdOf(account: CalendarAccount, link: string) {
   const thread = String(link).match(/[#/]([0-9a-f]{12,})(?:[?#]|$)/i)?.[1]
   if (!thread) return null
   const key = `${account.id} ${thread}`
@@ -62,7 +63,7 @@ async function messageIdOf(account: Account, link: string) {
 }
 
 /** Converts a Google task to a FoundTask. */
-async function taskOf(account: Account, task: any): Promise<FoundTask> {
+async function taskOf(account: CalendarAccount, task: any): Promise<FoundTask> {
   const mail = (task.links ?? []).find((l: { type: string }) => l.type === 'email')
   return {
     remote: task.id,
@@ -85,7 +86,7 @@ async function taskOf(account: Account, task: any): Promise<FoundTask> {
  * of deleted ones. Google leaves a task's `updated` as it was when it moves, but changes its list's stamp, so the open
  * tasks are read whole again, for where they are, once the stamp has changed.
  */
-export async function changes(account: Account, list: ListRow): Promise<Changes> {
+export async function changes(account: CalendarAccount, list: ListRow): Promise<Changes> {
   const path = `lists/${encodeURIComponent(list.remote as string)}/tasks`
   // Tasks assigned in Docs or Chat are omitted unless showAssigned is set.
   const params = { maxResults: 100, showAssigned: true }
@@ -115,19 +116,19 @@ function bodyOf(fields: SourceFields) {
 }
 
 /** Creates a task, or a step of `fields.parent` (a Google task ID) when given; returns its ID. Mail links are not sent to Google. */
-export async function create(account: Account, list: ListRow, fields: SourceFields): Promise<string> {
+export async function create(account: CalendarAccount, list: ListRow, fields: SourceFields): Promise<string> {
   const made = await google(account, `lists/${encodeURIComponent((list.remote as string))}/tasks`, { parent: fields.parent ?? undefined }, { method: 'POST', body: bodyOf({ title: '', ...fields }) })
   return made.id
 }
 
 /** Updates a task; a `parent` in the patch (a Google task ID, or null) moves it under that task or to the top level. */
-export async function update(account: Account, list: ListRow, task: SourceTask, patch: SourceFields) {
+export async function update(account: CalendarAccount, list: ListRow, task: SourceTask, patch: SourceFields) {
   const path = `lists/${encodeURIComponent((list.remote as string))}/tasks/${encodeURIComponent(task.remote)}`
   const body = bodyOf(patch)
   if (Object.keys(body).length) await google(account, path, {}, { method: 'PATCH', body })
   if ('parent' in patch) await google(account, `${path}/move`, { parent: patch.parent ?? undefined }, { method: 'POST' })
 }
 
-export async function remove(account: Account, list: ListRow, task: SourceTask) {
+export async function remove(account: CalendarAccount, list: ListRow, task: SourceTask) {
   await google(account, `lists/${encodeURIComponent((list.remote as string))}/tasks/${encodeURIComponent(task.remote)}`, {}, { method: 'DELETE' })
 }

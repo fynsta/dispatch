@@ -4,8 +4,9 @@ import { hookable, queue, REFUSED, SAID, standIns, type Ran } from '../queue.ts'
 import { t } from '../text/words.ts'
 import { data, deleteRow, inTransaction, listRow, waiting, waitsFor, type FileRow, type ListRow, type TaskRow, type WaitingRow } from './db.ts'
 import { refresh, setFiles, taskIdFor } from './fetching.ts'
-import { REMINDERS, accountOf, sourceOf, type Account, type Source, type SourceFields, type TaskAccount } from './sources.ts'
+import { REMINDERS, accountOf, sourceOf, type Source, type SourceFields, type TaskAccount } from './sources.ts'
 import { phrase } from '../text/i18n.ts'
+import type { CalendarAccount } from '../calendar/caldav.ts'
 
 /** A queued change (see WAITING in db.ts) with its task's `title`. The optional fields let callers read them from any action. */
 export type Action = ({ kind: 'create'; task: string; fields: SourceFields; parent: string|null; mail: { messageId: string; subject: string|null} |null} |
@@ -56,7 +57,7 @@ export function making(source: string, id: string) {
 export const remoteOf = (id: string) => (data().prepare('SELECT remote FROM tasks WHERE id = ?').get(id) as Pick<TaskRow, 'remote'> | undefined)?.remote ?? null
 
 /** The account's display name for notices. */
-const ownerOf = (source: string) => (source === REMINDERS ? t('Reminders') : ((accountOf(source) as Account | null)?.email ?? t('An account')))
+const ownerOf = (source: string) => (source === REMINDERS ? t('Reminders') : ((accountOf(source) as CalendarAccount | null)?.email ?? t('An account')))
 
 /** Queues a change for the list's account server, after those already queued. */
 export function wait(list: Pick<ListRow, 'id' | 'source'>, action: Action) {

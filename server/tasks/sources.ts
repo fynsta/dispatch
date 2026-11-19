@@ -13,9 +13,8 @@ import type { TaskList } from '../api/tasks.js'
 /** Source ID of Reminders' lists; tasks treat it like an account ID. */
 export const REMINDERS = 'reminders'
 
-export type Account = CalendarAccount
 export type RemindersAccount = { id: string; kind: 'reminders'; tasks: boolean }
-export type TaskAccount = Account | RemindersAccount
+export type TaskAccount = CalendarAccount | RemindersAccount
 /** `stamp` is the source's mark of the list that changes when a task in it is added, moved, ticked off or deleted. */
 export type FoundList = { remote: string; name: string; color: string | null; writable: boolean; stamp?: string | null }
 /** A file as a source lists it; `content` is base64 when the source includes the bytes. */
@@ -61,7 +60,7 @@ let remindersShown = false
 export const setRemindersShown = (shown: unknown) => (remindersShown = Boolean(shown))
 /** Reminders as a stand-in account; it shows tasks while Settings enables it. */
 export const remindersAccount = (): RemindersAccount => ({ id: REMINDERS, kind: 'reminders', tasks: remindersShown })
-export const accountOf = (source: string): TaskAccount | null => (source === REMINDERS ? remindersAccount() : (listAccounts().find((a: Account) => a.id === source) ?? null))
+export const accountOf = (source: string): TaskAccount | null => (source === REMINDERS ? remindersAccount() : (listAccounts().find((a: CalendarAccount) => a.id === source) ?? null))
 
 /** A list's kind: 'local', 'caldav', 'google', 'microsoft' or 'reminders'; null when its account no longer shows tasks. */
 export const kindOf = (list: Pick<ListRow, 'source'>): TaskList['kind'] | null => (list.source === LOCAL ? LOCAL : (sourceOf(accountOf(list.source))?.kind ?? null))

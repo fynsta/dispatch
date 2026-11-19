@@ -3,9 +3,10 @@ import type { Call } from '../accounts/apis.ts'
 import { TASKS_SCOPE } from '../accounts/graph.ts'
 import { repeatOf } from '../calendar/ical.ts'
 import { recurrenceOf, ruleFrom } from '../calendar/graphRepeats.ts'
-import type { Account, Changes, FoundFile, FoundList, FoundTask, SourceFields, SourceTask } from './sources.ts'
+import type { Changes, FoundFile, FoundList, FoundTask, SourceFields, SourceTask } from './sources.ts'
 import type { ListRow } from './db.ts'
 import { phrase } from '../text/i18n.ts'
+import type { CalendarAccount } from '../calendar/caldav.ts'
 
 /*
  * Microsoft To Do tasks through Graph, using a separate token for TASKS_SCOPE (like calendars, see mscal.ts). The
@@ -37,18 +38,18 @@ export const of = (account: { kind: string; tasks?: boolean } | null) => account
 const refused = () => needsAccess('microsoft', NO_ACCESS, 'tasks')
 
 /** Throws unless Microsoft issues a tasks token; the UI then offers to sign in again. */
-export async function checkAccess(account: Account) {
+export async function checkAccess(account: CalendarAccount) {
   await graphToken(account, TASKS_SCOPE, refused)
 }
 
 /** Calls Graph at `url` (a path or a link Graph returned), requesting UTC so times are instants. */
-const graph = (account: Account, url: string, call: Call = {}): Promise<any> =>
+const graph = (account: CalendarAccount, url: string, call: Call = {}): Promise<any> =>
   askGraph(account, url, { ...call, scope: TASKS_SCOPE, refused, headers: { prefer: 'outlook.timezone="UTC"' } })
 
 /** Collects the items of every page of a listing (`params` on the first), plus the delta link the last page gives. */
-const every = (account: Account, url: string, params?: Record<string, string>) => graphPages((next) => graph(account, next), params ? `${url}?${new URLSearchParams(params)}` : url)
+const every = (account: CalendarAccount, url: string, params?: Record<string, string>) => graphPages((next) => graph(account, next), params ? `${url}?${new URLSearchParams(params)}` : url)
 
-export async function lists(account: Account): Promise<FoundList[]> {
+export async function lists(account: CalendarAccount): Promise<FoundList[]> {
   const { items } = await every(account, 'me/todo/lists')
   return items.filter((l) => l.wellknownListName !== 'flaggedEmails').map((l) => ({ remote: l.id, name: l.displayName || 'Tasks', color: null, writable: l.isOwner !== false }))
 }
@@ -95,7 +96,7 @@ const tasksOf = (list: ListRow) => `me/todo/lists/${encodeURIComponent((list.rem
  * Fetches what changed in a list since its cursor (a delta link). Returns every task, with a fresh delta link, on the
  * first fetch or when Graph no longer recognises the link; otherwise each task the delta lists, fetched with its checklist.
  */
-export async function changes(account: Account, list: ListRow): Promise<Changes> {
+export async function changes(account: CalendarAccount, list: ListRow): Promise<Changes> {
   if (list.cursor) {
     try {
       const { items, deltaLink } = await every(account, list.cursor)
@@ -121,20 +122,20 @@ export async function changes(account: Account, list: ListRow): Promise<Changes>
 }
 
 /** Adds the task's file list, without bytes; those are fetched when a file is opened. */
-async function withFiles(account: Account, list: ListRow, task: ReturnType<typeof taskOf>): Promise<FoundTask> {
+async function withFiles(account: CalendarAccount, list: ListRow, task: ReturnType<typeof taskOf>): Promise<FoundTask> {
   const { hasFiles, ...rest } = task
   return { ...rest, attachments: hasFiles ? await files(account, list, task) : [] }
 }
 
 const filesOf = (list: ListRow, remote: string) => `${tasksOf(list)}/${encodeURIComponent(remote)}/attachments`
 
-export async function files(account: Account, list: ListRow, task: SourceTask): Promise<FoundFile[]> {
+export async function files(account: CalendarAccount, list: ListRow, task: SourceTask): Promise<FoundFile[]> {
   const { value = [] } = await graph(account, filesOf(list, task.remote))
   return value.map((f: any) => ({ remote: f.id, name: f.name || 'file', type: f.contentType || 'application/octet-stream', size: f.size ?? 0 }))
 }
 
 /** Adds a file (`content` base64) to a task; returns its Graph ID. */
-export async function attach(account: Account, list: ListRow, task: SourceTask, file: { name: string; type: string; content: string }): Promise<string> {
+export async function attach(account: CalendarAccount, list: ListRow, task: SourceTask, file: { name: string; type: string; content: string }): Promise<string> {
   const added = await graph(account, filesOf(list, task.remote), {
     method: 'POST',
     body: { '@odata.type': '#microsoft.graph.taskFileAttachment', name: file.name, contentType: file.type, contentBytes: file.content },
@@ -142,12 +143,12 @@ export async function attach(account: Account, list: ListRow, task: SourceTask, 
   return added.id
 }
 
-export async function detach(account: Account, list: ListRow, task: SourceTask, remote: string) {
+export async function detach(account: CalendarAccount, list: ListRow, task: SourceTask, remote: string) {
   await graph(account, `${filesOf(list, task.remote)}/${encodeURIComponent(remote)}`, { method: 'DELETE' })
 }
 
 /** A file's bytes as base64. */
-export async function download(account: Account, list: ListRow, task: SourceTask, remote: string): Promise<string> {
+export async function download(account: CalendarAccount, list: ListRow, task: SourceTask, remote: string): Promise<string> {
   const file = await graph(account, `${filesOf(list, task.remote)}/${encodeURIComponent(remote)}`)
   return file.contentBytes ?? ''
 }
@@ -179,7 +180,7 @@ const stepPath = (list: ListRow, remote: string) => {
 }
 
 /** Creates a task, or a checklist item when `fields.parent` (a Graph task ID) is given; returns its remote ID. */
-export async function create(account: Account, list: ListRow, fields: SourceFields): Promise<string> {
+export async function create(account: CalendarAccount, list: ListRow, fields: SourceFields): Promise<string> {
   if (fields.parent) {
     const item = await graph(account, stepPath(list, fields.parent), { method: 'POST', body: { displayName: fields.title ?? '', isChecked: Boolean(fields.done) } })
     return `${fields.parent}/${item.id}`
@@ -195,7 +196,7 @@ export const reparents = false
 export const repeatsItself = true
 
 /** Updates a task, or a step's title and checked state. */
-export async function update(account: Account, list: ListRow, task: SourceTask, patch: SourceFields) {
+export async function update(account: CalendarAccount, list: ListRow, task: SourceTask, patch: SourceFields) {
   if (task.parent) {
     const body: { displayName?: string; isChecked?: boolean } = {}
     if (typeof patch.title === 'string') body.displayName = patch.title
@@ -207,6 +208,6 @@ export async function update(account: Account, list: ListRow, task: SourceTask, 
   if (Object.keys(body).length) await graph(account, `${tasksOf(list)}/${encodeURIComponent(task.remote)}`, { method: 'PATCH', body })
 }
 
-export async function remove(account: Account, list: ListRow, task: SourceTask) {
+export async function remove(account: CalendarAccount, list: ListRow, task: SourceTask) {
   await graph(account, task.parent ? stepPath(list, task.remote) : `${tasksOf(list)}/${encodeURIComponent(task.remote)}`, { method: 'DELETE' })
 }

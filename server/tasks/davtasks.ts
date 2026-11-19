@@ -4,7 +4,8 @@ import { t } from '../text/words.ts'
 import { data, type ListRow, type ResourceRow } from './db.ts'
 import { changeTodo, newTodo, readTodo, type Patch } from './todos.ts'
 import type { Resource } from '../calendar/copy.ts'
-import type { Account, Changes, FoundFile, FoundList, FoundTask, SourceFields, SourceTask } from './sources.ts'
+import type { Changes, FoundFile, FoundList, FoundTask, SourceFields, SourceTask } from './sources.ts'
+import type { CalendarAccount } from '../calendar/caldav.ts'
 
 /*
  * Task lists on an IMAP account's CalDAV server: each task a VTODO, its UID its remote ID, in a resource of the list's
@@ -14,9 +15,9 @@ import type { Account, Changes, FoundFile, FoundList, FoundTask, SourceFields, S
 
 export const KEEPS = { time: true, important: true, steps: true, reminder: true, repeat: true, files: true }
 
-export const of = (account: { kind: string } | null) => caldav.of(account as Account | null)
+export const of = (account: { kind: string } | null) => caldav.of(account as CalendarAccount | null)
 
-export const lists = (account: Account): Promise<FoundList[]> => caldav.taskLists(account)
+export const lists = (account: CalendarAccount): Promise<FoundList[]> => caldav.taskLists(account)
 
 const resourcesOf = (list: Pick<ListRow, 'id'>) => data().prepare('SELECT * FROM resources WHERE list = ?').all(list.id) as ResourceRow[]
 
@@ -32,7 +33,7 @@ function tasksIn(ics: string | null): FoundTask[] {
 const remotesIn = (resources: (ResourceRow | undefined)[]) => resources.flatMap((r) => tasksIn(r?.ics ?? null).map((task) => task.remote))
 
 /** What changed in a list since its cursor, with its resources stored beside the tasks. */
-export async function changes(account: Account, list: ListRow): Promise<Changes> {
+export async function changes(account: CalendarAccount, list: ListRow): Promise<Changes> {
   const had = new Map(resourcesOf(list).map((r) => [r.href, r]))
   const { cursor, all, changed = [], removed = [] } = await caldav.changes(account, { ...list, etags: Object.fromEntries([...had].map(([href, r]) => [href, r.etag])) } as caldav.Synced)
   const given = all ?? changed
@@ -65,14 +66,14 @@ function holding(list: Pick<ListRow, 'id'>, remote: string) {
 const urlOf = (list: ListRow, href: string) => new URL(href, list.remote as string).href
 
 /** Writes `patch` into the task's resource where the server has it, unless another app changed it since. */
-async function write(account: Account, list: ListRow, task: SourceTask, patch: Patch) {
+async function write(account: CalendarAccount, list: ListRow, task: SourceTask, patch: Patch) {
   const { href, etag, ics } = holding(list, task.remote)
   const changed = changeTodo(ics, task.remote, patch)
   const put = await caldav.put(account, urlOf(list, href), changed, { etag, create: false })
   keep(list, { href, etag: put.etag, ics: changed })
 }
 
-export async function create(account: Account, list: ListRow, fields: SourceFields) {
+export async function create(account: CalendarAccount, list: ListRow, fields: SourceFields) {
   const { uid, ics } = newTodo(fields)
   const href = new URL(caldav.hrefFor(list.remote as string, uid)).pathname
   const { etag } = await caldav.put(account, urlOf(list, href), ics, { create: true })
@@ -80,21 +81,21 @@ export async function create(account: Account, list: ListRow, fields: SourceFiel
   return uid
 }
 
-export const update = (account: Account, list: ListRow, task: SourceTask, patch: SourceFields) => write(account, list, task, patch)
+export const update = (account: CalendarAccount, list: ListRow, task: SourceTask, patch: SourceFields) => write(account, list, task, patch)
 
-export async function remove(account: Account, list: ListRow, task: SourceTask) {
+export async function remove(account: CalendarAccount, list: ListRow, task: SourceTask) {
   const found = holder(list, task.remote)
   if (!found) return
   await caldav.remove(account, urlOf(list, found.href), { etag: found.etag })
   data().prepare('DELETE FROM resources WHERE list = ? AND href = ?').run(list.id, found.href)
 }
 
-export const files = async (_account: Account, list: ListRow, task: SourceTask): Promise<FoundFile[]> =>
+export const files = async (_account: CalendarAccount, list: ListRow, task: SourceTask): Promise<FoundFile[]> =>
   tasksIn(holding(list, task.remote).ics).find((one) => one.remote === task.remote)?.attachments ?? []
 
-export async function attach(account: Account, list: ListRow, task: SourceTask, file: FoundFile & { content: string }) {
+export async function attach(account: CalendarAccount, list: ListRow, task: SourceTask, file: FoundFile & { content: string }) {
   await write(account, list, task, { attach: file })
   return fileId(file.name, file.content)
 }
 
-export const detach = (account: Account, list: ListRow, task: SourceTask, remote: string) => write(account, list, task, { detach: remote })
+export const detach = (account: CalendarAccount, list: ListRow, task: SourceTask, remote: string) => write(account, list, task, { detach: remote })
