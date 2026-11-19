@@ -107,6 +107,10 @@
   font-variant-numeric: tabular-nums;
 }
 
+.section-rail-badge.bumping {
+  animation: bump 360ms var(--ease-out);
+}
+
 .section-rail-badge.alert {
   background: var(--danger);
   color: var(--bg);

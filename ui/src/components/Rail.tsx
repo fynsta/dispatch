@@ -2,6 +2,7 @@ import type { LucideIcon } from 'lucide-react'
 import { useState, type DragEvent, type MouseEvent } from 'react'
 import { t } from '../i18n'
 import { titled } from '../keys'
+import { useRising } from '../useRising'
 import type { Badge } from '../app/sections'
 import { mac } from '../platform'
 import { useReorder, type Spot } from '../order'
@@ -82,11 +83,7 @@ export function Rail<Id extends string>({
           <Icon size={19} />
         </span>
         <span className="section-rail-label">{label}</span>
-        {badge?.count ? (
-          <span className={badge.alert ? 'section-rail-badge alert' : 'section-rail-badge'} aria-hidden>
-            {badge.count}
-          </span>
-        ) : null}
+        <RailBadge count={badge?.count ?? 0} alert={badge?.alert} />
         {badge?.trouble && <badge.trouble className="section-rail-trouble" size={14} aria-hidden />}
       </button>
     )
@@ -98,5 +95,16 @@ export function Rail<Id extends string>({
       {button({ ...settings, id: 'settings', label: t('Settings') })}
       {menu && <ContextMenu {...menu} onClose={() => setMenu(null)} />}
     </nav>
+  )
+}
+
+/** A section's count, which bumps as it goes up. */
+function RailBadge({ count, alert }: { count: number; alert?: boolean }) {
+  const { rising, settled } = useRising(count)
+  if (!count) return null
+  return (
+    <span className={['section-rail-badge', alert && 'alert', rising && 'bumping'].filter(Boolean).join(' ')} onAnimationEnd={settled} aria-hidden>
+      {count}
+    </span>
   )
 }
