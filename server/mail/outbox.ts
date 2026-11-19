@@ -166,8 +166,11 @@ export async function markOriginal(account: Account, messageId: string, mark: Fl
  * hold meanwhile and the queued action (`queued`) that can be cancelled while it waits.
  */
 export async function move(account: Account, path: string, messages: { uid: number; messageId?: string | null }[], to: To): Promise<Moved | null> {
-  // On Gmail, Done from a label, Starred or Important also removes the inbox copies (as mail.move does), found here in the cache.
-  if (changes.isGmailDone(account, path, to) && path !== (await mailFolders.folderFor(account, 'snoozed'))) {
+  // On Gmail, Done removes the Inbox label wherever it is done from: moving out of a label's folder would remove that
+  // label instead (and out of Starred the star), leaving the mail in the inbox. So the inbox copies are the ones moved,
+  // found in the copy; if there are none, the mail is already done. Snoozed mail is done by leaving Snoozed.
+  const gmailDone = providerOf(account).labels && to.role === 'archive' && !to.path && path !== 'INBOX'
+  if (gmailDone && path !== (await mailFolders.folderFor(account, 'snoozed'))) {
     const inInbox = messages.flatMap((m) => {
       const uid = m.messageId ? cached.uidWith(account.id, 'INBOX', m.messageId) : null
       return uid != null ? [{ uid, messageId: m.messageId }] : []

@@ -601,13 +601,10 @@ describe('restore', () => {
   }
   const where = () => ['INBOX', 'Work', '[Gmail]/Starred', '[Gmail]/All Mail'].filter((path) => gmail.messages(path).length)
 
-  it.each([
-    ['Work', 'work'],
-    ['[Gmail]/Starred', 'starred'],
-  ])('marks Gmail mail done from %s by taking it out of the inbox, keeping its label and star, and Z puts it back', async (path, copy) => {
+  it('marks Gmail mail done by taking it out of the inbox, keeping its label and star, and Z puts it back', async () => {
     const account = gmailAccount()
-    const copies = starredAtWork()
-    const undo = await changes.move(account, path, items([copies[copy]]), { role: 'archive' })
+    starredAtWork()
+    const undo = await changes.move(account, 'INBOX', items(gmail.messages('INBOX')), { role: 'archive' })
     expect(where()).toEqual(['Work', '[Gmail]/Starred', '[Gmail]/All Mail'])
     expect([...gmail.messages('[Gmail]/All Mail')[0].labels]).toEqual(['Work'])
     expect(gmail.messages('[Gmail]/All Mail')[0].flags.has('\\Flagged')).toBe(true)
@@ -615,49 +612,20 @@ describe('restore', () => {
     expect(where()).toEqual(['INBOX', 'Work', '[Gmail]/Starred', '[Gmail]/All Mail'])
   })
 
-  /** Keeps what the copy has of Gmail mail just stored, with the IDs the server gave it, as the sync does as it arrives. */
-  const keepIds = (account, copies) => {
-    for (const [path, message] of Object.entries(copies)) {
-      cache.put(account.id, path, [{ uid: message.uid, messageId: message.envelope.messageId, emailId: message.emailId, from: {}, date: new Date().toISOString() }])
-    }
-  }
-
-  it('marks Gmail mail that has just come done by its Gmail ID', async () => {
+  it('brings Gmail mail that has just come back to the inbox by its Gmail ID', async () => {
     const account = gmailAccount()
     cache.open(mkdtempSync(join(tmpdir(), 'dispatch-mail-')))
     try {
       gmail.slowIndex = true
-      const copies = starredAtWork()
-      keepIds(account, { INBOX: gmail.messages('INBOX')[0], Work: copies.work })
-      const undo = await changes.move(account, 'Work', items([copies.work]), { role: 'archive' })
-      expect(where()).toEqual(['Work', '[Gmail]/Starred', '[Gmail]/All Mail'])
-      expect(undo).not.toBeNull()
-    } finally {
-      cache.close()
-    }
-  })
-
-  it('brings Gmail mail that has just come back to the inbox', async () => {
-    const account = gmailAccount()
-    cache.open(mkdtempSync(join(tmpdir(), 'dispatch-mail-')))
-    try {
-      gmail.slowIndex = true
-      const copies = starredAtWork()
-      keepIds(account, { INBOX: gmail.messages('INBOX')[0] })
-      const undo = await changes.move(account, 'Work', items([copies.work]), { role: 'archive' })
+      starredAtWork()
+      const [message] = gmail.messages('INBOX')
+      cache.put(account.id, 'INBOX', [{ uid: message.uid, messageId: message.envelope.messageId, emailId: message.emailId, from: {}, date: new Date().toISOString() }])
+      const undo = await changes.move(account, 'INBOX', items([message]), { role: 'archive' })
       await changes.restore(account, { ...undo, messages: undo.messages.map((m) => ({ ...m, uid: undefined })) })
       expect(where()).toEqual(['INBOX', 'Work', '[Gmail]/Starred', '[Gmail]/All Mail'])
     } finally {
       cache.close()
     }
-  })
-
-  it('marks nothing done on Gmail from a label of mail not in the inbox', async () => {
-    const account = gmailAccount()
-    const copies = starredAtWork()
-    await changes.move(account, 'INBOX', items(gmail.messages('INBOX')), { role: 'archive' })
-    expect(await changes.move(account, 'Work', items([copies.work]), { role: 'archive' })).toBeNull()
-    expect(where()).toEqual(['Work', '[Gmail]/Starred', '[Gmail]/All Mail'])
   })
 
   it('marks snoozed Gmail mail done by taking it out of Snoozed', async () => {

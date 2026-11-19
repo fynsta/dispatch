@@ -348,6 +348,15 @@ describe('while it cannot be reached', () => {
     removeAccount(gmail.id)
   })
 
+  it('marks nothing done on Gmail from a label of mail not in the inbox', async () => {
+    const gmail = saveAccount({ kind: 'google', name: 'Me', email: 'me@gmail.com' })
+    cache.put(gmail.id, 'Work', [record(9, 'Lunch on Friday', { messageId: '<m1@example.com>' })])
+    standIn(folders, { folderFor: async (a, role) => (role === 'all' ? 'All Mail' : null) })
+    expect(await outbox.move(gmail, 'Work', [{ uid: 9, messageId: '<m1@example.com>' }], { role: 'archive' })).toBeNull()
+    expect(outbox.list().waiting.filter((w) => w.accountId === gmail.id)).toEqual([])
+    removeAccount(gmail.id)
+  })
+
   it('uses the UID a folder’s copy already has for the message', async () => {
     cache.put(account.id, 'All Mail', [record(500, 'Lunch on Friday', { messageId: '<m1@example.com>' })])
     standIn(folders, { folderFor: async (a, role) => (role === 'all' ? 'All Mail' : null) })
