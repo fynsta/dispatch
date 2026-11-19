@@ -20,7 +20,7 @@ import type { Roles, State, Taken } from './gmail-copy.ts'
 import type { Folder } from '../api/mail.js'
 import type { ServerEvent } from '../events.js'
 import type { ImapFlow } from 'imapflow'
-import { changesFolderList, changesFolders, delimiterOf, describe, nameIn, pathsOf, takenOut, uidFolder, uidsIn, within, type Action, type Back, type Flag, type FlagAction, type Moved, type MoveAction, type Thread, type To, type Unkept } from './outboxActions.ts'
+import { changesFolderList, changesFolders, delimiterOf, describe, nameIn, pathsOf, takenOut, uidFolder, uidsIn, type Action, type Back, type Flag, type FlagAction, type Moved, type MoveAction, type Thread, type To, type Unkept } from './outboxActions.ts'
 import * as cacheGmail from './cacheGmail.ts'
 import * as changes from './changes.ts'
 import * as mailFolders from './folders.ts'
@@ -476,7 +476,7 @@ const accounts = queue({
     return { account, check: validities(account), missing: [] }
   },
   async apply({ action }: Entry, { account, check, missing }: Run) {
-    const without = missing.find((path) => pathsOf(action).some((p) => within(account.id, p, path)))
+    const without = missing.find((path) => pathsOf(action).some((p) => mailFolders.within(p, path, delimiterOf(account.id))))
     if (without) throw new Error(t('the server did not make the folder “{name}”', { name: nameIn(without, account.id) }))
     await unchanged(check, action)
     await replay(account, action)

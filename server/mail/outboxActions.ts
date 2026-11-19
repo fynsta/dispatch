@@ -108,9 +108,6 @@ export const delimiterOf = (accountId: string) => cache.folderDelimiter(accountI
 /** A folder's name: the last path segment, split on the account's delimiter (a dot in a name is part of it). */
 export const nameIn = (path: string, accountId: string) => path.split(delimiterOf(accountId)).at(-1) as string
 
-/** Whether `path` is `folder` or inside it. */
-export const within = (accountId: string, path: string, folder: string) => path === folder || path.startsWith(folder + delimiterOf(accountId))
-
 const FLAG_NAMES: Record<Flag, [string, string]> = {
   '\\Seen': [phrase('Mark {which} read'), phrase('Mark {which} unread')],
   '\\Flagged': [phrase('Star {which}'), phrase('Unstar {which}')],
