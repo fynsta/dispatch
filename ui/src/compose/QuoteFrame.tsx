@@ -1,5 +1,5 @@
 import { useFramePictures } from '../mail/images'
-import { MailFrame } from '../mail/MessageBody'
+import { MailFrame } from '../mail/MailFrame'
 
 /** The quoted mail of a reply or forward. `images` loads all remote images; otherwise each shows as a box until clicked. */
 export function QuoteFrame({ html, images, dark }: { html: string; images: boolean; dark: boolean }) {

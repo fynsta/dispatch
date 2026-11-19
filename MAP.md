@@ -50,8 +50,9 @@ name, as `'PATCH /api/tasks/:id'`, is written the same in all three: grep for it
 
 Server and UI have a folder per area, under `server/` and `ui/src/`:
 
-- `mail/`: IMAP, sending, sync, search, the outbox, later, filters, splits, templates; in the UI the list, the reader,
-  the sidebar and toolbar. On the server, `imap.ts` holds the connections, `connections.ts` checks and forgets an
+- `mail/`: IMAP, sending, sync, search, the outbox, later, filters, splits, templates; in the UI the list, the reader
+  (`Reader.tsx` the conversation, `MessageBody.tsx` a message's notes and cards above its text, `MailFrame.tsx` the
+  sandboxed frame HTML mail shows in, which the composer's quote uses too), the sidebar and toolbar. On the server, `imap.ts` holds the connections, `connections.ts` checks and forgets an
   account's and closes them all, `watch.ts` idles in each inbox for new mail, `finding.ts` lists and searches folders on
   the server, with `criteria.ts` writing a search as IMAP and Gmail take it, `changes.ts` changes messages there (flags, moves, labels, emptying, importing), `drafts.ts` keeps drafts
   in Drafts and reads them back, `messages.ts` fetches and parses messages, `folders.ts` lists and changes folders, and
