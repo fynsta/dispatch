@@ -434,7 +434,7 @@ export function useTriage({
           : tn(done.length, 'Unsubscribed from {n} and marked it done', 'Unsubscribed from {n} and marked them done'),
       )
     }
-    if (one.how === 'failed') return notify(t('Could not unsubscribe: {error}', { error: one.error ?? '' }), false, 6000)
+    if (one.how === 'failed') return notify(t('Couldn’t unsubscribe: {error}', { error: one.error ?? '' }), false, 6000)
     if (one.how === 'none') return notify(t('{sender} offers no way to unsubscribe', { sender: one.sender }), false, 6000)
     const vars = { sender: one.sender }
     move(

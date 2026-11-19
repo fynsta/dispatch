@@ -152,7 +152,7 @@ describe('duplicate contacts in Google, Outlook and an iCloud address book', () 
     await mergeAll(0)
     await done()
     expect(requests.some((r) => r.method === 'DELETE')).toBe(false)
-    expect(notices).toEqual(['Could not merge Anna Weber in me@gmail.com: Contact changed meanwhile.'])
+    expect(notices).toEqual(['Couldn’t merge Anna Weber in me@gmail.com: Contact changed meanwhile.'])
   })
 
   it('merges without the picture when it can’t be fetched', async () => {

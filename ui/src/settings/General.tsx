@@ -139,6 +139,6 @@ function updateStatus(updates: Updates): string {
   if (updates.status === 'downloading') return t('Downloading {version}… {percent}%', { version: updates.next ?? '', percent: updates.percent ?? 0 })
   if (updates.status === 'ready') return t('{version} is downloaded and installs when you quit.', { version: updates.next ?? '' })
   if (updates.status === 'current') return t('Dispatch is up to date.')
-  if (updates.status === 'error') return t('Could not look for a new version: {error}', { error: updates.error ?? '' })
+  if (updates.status === 'error') return t('Couldn’t look for a new version: {error}', { error: updates.error ?? '' })
   return ''
 }

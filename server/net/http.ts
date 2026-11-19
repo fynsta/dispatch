@@ -46,7 +46,7 @@ export async function get(url: string, { etag, lastModified, accept = '*/*', age
       signal: AbortSignal.timeout(TIMEOUT),
     }).catch((error) => {
       if (error.code === 'PRIVATE') throw new Error(t('{host} is inside your own network, which another site may not send Dispatch to.', { host: shownHost(address) }))
-      const message = error.name === 'TimeoutError' ? t('{host} took too long to answer.', { host: shownHost(url) }) : t('Could not reach {host}.', { host: shownHost(url) })
+      const message = error.name === 'TimeoutError' ? t('{host} took too long to answer.', { host: shownHost(url) }) : t('Couldn’t reach {host}.', { host: shownHost(url) })
       // No response at all; a later attempt may succeed.
       throw Object.assign(new Error(message), { unreachable: true })
     })

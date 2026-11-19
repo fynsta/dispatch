@@ -35,7 +35,7 @@ const spotlight = helper(
   'dispatch-spotlight',
   'DISPATCH_SPOTLIGHT_HELPER',
   () => ({
-    unreachable: (error) => t('Could not reach Spotlight: {error}', { error }),
+    unreachable: (error) => t('Couldn’t reach Spotlight: {error}', { error }),
     slow: t('Spotlight took too long to answer.'),
     silent: t('Spotlight gave no answer.'),
     refused: t('Spotlight refused.'),

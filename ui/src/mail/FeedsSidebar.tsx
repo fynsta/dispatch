@@ -86,7 +86,7 @@ export function FeedsSidebar({
       depth={depth}
       current={view.account === FEEDS && view.folder === folder}
       title={title}
-      after={alert && <CircleAlert size={13} className="alert" aria-label={t('Could not be fetched')} />}
+      after={alert && <CircleAlert size={13} className="alert" aria-label={t('Couldn’t be fetched')} />}
       onClick={() => onView(folder ? { account: FEEDS, folder } : { account: FEEDS })}
       onContextMenu={(e) => openMenu(e, folder ?? all.find((f) => f.role === 'inbox')?.path)}
     />

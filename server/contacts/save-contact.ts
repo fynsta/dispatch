@@ -86,7 +86,7 @@ doer<SaveAction>('save', {
     forget(account.id)
     log.info('contacts: saved someone', { account: account.id })
   },
-  refused: (action, error) => say(t('Could not save {name} to {place}: {error}', { name: action.name || action.address, place: nameOf(action.place), error: error.message })),
+  refused: (action, error) => say(t('Couldn’t save {name} to {place}: {error}', { name: action.name || action.address, place: nameOf(action.place), error: error.message })),
 })
 
 /**
@@ -134,7 +134,7 @@ doer<EditAction>('edit', {
     for (const gone of remove) await deleteContact(gone, place)
   },
   refused: (action, error) =>
-    say(t(action.merge ? phrase('Could not merge {name} in {place}: {error}') : action.link ? phrase('Could not keep {name} in sync in {place}: {error}') : phrase('Could not change {name} in {place}: {error}'), { name: action.name || action.address, place: nameOf(action.place), error: error.message })),
+    say(t(action.merge ? phrase('Couldn’t merge {name} in {place}: {error}') : action.link ? phrase('Couldn’t keep {name} in sync in {place}: {error}') : phrase('Couldn’t change {name} in {place}: {error}'), { name: action.name || action.address, place: nameOf(action.place), error: error.message })),
 })
 
 /**

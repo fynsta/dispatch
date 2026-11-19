@@ -15,7 +15,7 @@ const keychain = helper(
   'dispatch-keychain',
   'DISPATCH_KEYCHAIN_HELPER',
   () => ({
-    unreachable: (error) => t('Could not ask the Keychain: {error}', { error }),
+    unreachable: (error) => t('Couldn’t ask the Keychain: {error}', { error }),
     slow: t('The Keychain took too long to answer.'),
     silent: t('The Keychain gave no answer.'),
     refused: t('The Keychain refused.'),

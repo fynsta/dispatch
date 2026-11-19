@@ -77,5 +77,5 @@ doer<CopyAction>('copy', {
     forget(account.id)
     log.info('contacts: kept a copy of a contact in another account', { account: account.id })
   },
-  refused: (action, error) => say(t('Could not keep a copy of {name} in {place}: {error}', { name: action.name || action.address, place: nameOf(action.place), error: error.message })),
+  refused: (action, error) => say(t('Couldn’t keep a copy of {name} in {place}: {error}', { name: action.name || action.address, place: nameOf(action.place), error: error.message })),
 })

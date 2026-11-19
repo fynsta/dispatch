@@ -11,7 +11,7 @@ const translator = helper(
   'dispatch-translate',
   'DISPATCH_TRANSLATE_HELPER',
   () => ({
-    unreachable: (error) => t('Could not ask Apple’s translation: {error}', { error }),
+    unreachable: (error) => t('Couldn’t ask Apple’s translation: {error}', { error }),
     slow: t('Apple’s translation took too long.'),
     silent: t('Apple’s translation gave no answer.'),
     refused: t('Apple’s translation refused.'),

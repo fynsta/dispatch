@@ -103,7 +103,7 @@ async function compare(given?: ContactRecord[]) {
         try {
           await mayChange(r.place, { addresses: next.addresses, details: next.details })
         } catch (error) {
-          say(t('Could not keep {name} in sync in {place}: {error}', { name: next.name || r.name, place: nameOf(r.place), error: (error as Error).message }))
+          say(t('Couldn’t keep {name} in sync in {place}: {error}', { name: next.name || r.name, place: nameOf(r.place), error: (error as Error).message }))
           continue
         }
         const { name, organization, title, addresses, labels, details } = next

@@ -31,7 +31,7 @@ const reminders = helper(
   'dispatch-reminders',
   'DISPATCH_REMINDERS_HELPER',
   () => ({
-    unreachable: (error) => t('Could not ask Reminders: {error}', { error }),
+    unreachable: (error) => t('Couldn’t ask Reminders: {error}', { error }),
     slow: t('Reminders took too long to answer.'),
     silent: t('Reminders gave no answer.'),
     refused: t('Reminders refused.'),

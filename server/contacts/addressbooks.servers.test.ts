@@ -230,7 +230,7 @@ describe('CardDAV', () => {
     expect(await books.refresh(book.id)).toMatchObject({ count: 1 })
     // The server moved away meanwhile.
     saveAddressBooks(addressBooks().map((b) => ({ ...b, url: 'http://localhost:1/' })))
-    expect(await books.refresh(book.id)).toMatchObject({ error: 'Could not reach localhost:1.' })
+    expect(await books.refresh(book.id)).toMatchObject({ error: 'Couldn’t reach localhost:1.' })
     // What it held when last read stands in meanwhile, as an account's contacts do.
     expect((await savedContacts()).has('dana@example.com')).toBe(true)
   })
@@ -289,6 +289,6 @@ describe('LDAP', () => {
   })
 
   it('says so when nothing answers there', async () => {
-    await expect(add({ url: 'ldap://localhost:1' })).rejects.toThrow('Could not reach localhost:1')
+    await expect(add({ url: 'ldap://localhost:1' })).rejects.toThrow('Couldn’t reach localhost:1')
   })
 })

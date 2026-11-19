@@ -329,7 +329,7 @@ describe('writing to Microsoft calendars', () => {
     await new Promise((resolve) => closed.close(resolve))
     try {
       const error = await mscal.create(account, calendar, { summary: 'Lunch', start: '2026-11-03T11:30:00.000Z', end: '2026-11-03T12:30:00.000Z' }).catch((e) => e)
-      expect(error.message).toBe('Could not reach Microsoft.')
+      expect(error.message).toBe('Couldn’t reach Microsoft.')
       expect(unreachable(error)).toBe(true)
     } finally {
       useGraph(`${base}/`)

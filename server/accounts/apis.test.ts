@@ -33,7 +33,7 @@ describe('askGraph', () => {
   it('says Microsoft couldn’t be reached, keeping why', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => Promise.reject(Object.assign(new TypeError('fetch failed'), { cause: { code: 'ECONNREFUSED' } }))))
     const error = await askGraph(account, 'me').catch((e) => e)
-    expect(error.message).toBe('Could not reach Microsoft.')
+    expect(error.message).toBe('Couldn’t reach Microsoft.')
     expect(unreachable(error)).toBe(true)
   })
 

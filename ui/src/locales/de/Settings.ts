@@ -45,7 +45,7 @@ export default {
   'Open unread mail from the tray': 'Ungelesene E-Mails aus dem Tray öffnen',
   'Show mail in Spotlight': 'E-Mails in Spotlight zeigen',
   'Dispatch is up to date.': 'Dispatch ist auf dem neuesten Stand.',
-  'Could not look for a new version: {error}': 'Die Suche nach einer neuen Version ist fehlgeschlagen: {error}',
+  'Couldn’t look for a new version: {error}': 'Die Suche nach einer neuen Version ist fehlgeschlagen: {error}',
   'Check for updates': 'Nach Updates suchen',
   'Update Dispatch automatically': 'Dispatch automatisch aktualisieren',
   'Version {version}': 'Version {version}',

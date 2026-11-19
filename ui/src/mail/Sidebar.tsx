@@ -188,7 +188,7 @@ export function Sidebar({
         current={on}
         depth={depth}
         color={color}
-        after={alert && <CircleAlert size={13} className="alert" aria-label={t('Could not be fetched')} />}
+        after={alert && <CircleAlert size={13} className="alert" aria-label={t('Couldn’t be fetched')} />}
         {...moving}
         className={moving?.className ?? (base || undefined)}
         onDragOver={(e) => (moving?.onDragOver(e), take.onDragOver(e))}

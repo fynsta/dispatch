@@ -115,14 +115,14 @@ describe('saving someone to Google contacts', () => {
     googleAllowed.add(google.id)
     answers['people.googleapis.com'] = [403, { error: { message: 'Request had insufficient authentication scopes.', details: [{ reason: 'ACCESS_TOKEN_SCOPE_INSUFFICIENT' }] } }]
     await save(google, { address: 'anna@acme.example' })
-    expect(notices).toEqual(['Could not save anna@acme.example to me@gmail.com: Google hasn’t allowed Dispatch to add to this account’s contacts.'])
+    expect(notices).toEqual(['Couldn’t save anna@acme.example to me@gmail.com: Google hasn’t allowed Dispatch to add to this account’s contacts.'])
   })
 
   it('says what else Google refused and does not try again', async () => {
     googleAllowed.add(google.id)
     answers['people.googleapis.com'] = [429, { error: { message: 'Quota exceeded.' } }]
     await save(google, { address: 'anna@acme.example', name: 'Anna' })
-    expect(notices).toEqual(['Could not save Anna to me@gmail.com: Quota exceeded.'])
+    expect(notices).toEqual(['Couldn’t save Anna to me@gmail.com: Quota exceeded.'])
     expect(waitingOf('save')).toEqual([])
     expect(told).toBe(2)
     expect(pictures.forget).not.toHaveBeenCalled()
@@ -162,7 +162,7 @@ describe('saving someone to Outlook contacts', () => {
     microsoftAllowed.add(microsoft.id)
     answers['graph.microsoft.com'] = [403, { error: { code: 'ErrorAccessDenied', message: 'Access is denied.' } }]
     await save(microsoft, { address: 'paul@acme.example' })
-    expect(notices).toEqual(['Could not save paul@acme.example to me@northwind.test: Access is denied.'])
+    expect(notices).toEqual(['Couldn’t save paul@acme.example to me@northwind.test: Access is denied.'])
   })
 })
 

@@ -128,7 +128,7 @@ describe('following feeds', () => {
     await expect(feedsFollowing.subscribe(`${base}/feed.xml`)).rejects.toThrow('You already follow Example.')
     await expect(feedsFollowing.subscribe('ftp://example.com/feed')).rejects.toThrow('Feeds come from http and https addresses only.')
     await expect(feedsFollowing.subscribe('hello')).rejects.toThrow('That is not a web address.')
-    await expect(feedsFollowing.subscribe('http://127.0.0.1:1/feed')).rejects.toThrow('Could not reach 127.0.0.1.')
+    await expect(feedsFollowing.subscribe('http://127.0.0.1:1/feed')).rejects.toThrow('Couldn’t reach 127.0.0.1.')
   })
 
   it('tries https first for an address without a scheme', async () => {

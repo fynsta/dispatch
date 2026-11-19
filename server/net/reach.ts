@@ -29,7 +29,7 @@ export function unreachable(error: unknown): boolean {
 
 /** For a fetch's `.catch`: throws "could not reach" or "took too long", keeping the original as `cause` for `unreachable`. */
 export const notReached = (host: string) => (error: Error) => {
-  throw new Error(error.name === 'TimeoutError' ? t('{host} took too long to answer.', { host }) : t('Could not reach {host}.', { host }), { cause: error })
+  throw new Error(error.name === 'TimeoutError' ? t('{host} took too long to answer.', { host }) : t('Couldn’t reach {host}.', { host }), { cause: error })
 }
 
 /** Whether `error` means the server answered but couldn't do it just now (e.g. too many connections); a retry later would succeed, unlike a refusal. */

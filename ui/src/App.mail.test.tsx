@@ -332,6 +332,7 @@ describe('picking several', () => {
     expect(server.requests('POST move')[0].body.items).toHaveLength(4)
     await toasted('3 marked done')
     expect(screen.getByText('All done. Inbox is empty.')).toBeInTheDocument()
+    expect(document.querySelector('.empty-art')).toHaveClass('emptied')
   })
 
   /** The inbox with 45 more unread notices, Notice 1 the oldest, paged 20 at a time, as the server pages it. */
@@ -603,7 +604,7 @@ describe('unsubscribing', () => {
     }
     await start(server)
     press('u', { metaKey: true })
-    await toasted('Could not unsubscribe: The sender refused the unsubscribe (500).')
+    await toasted('Couldn’t unsubscribe: The sender refused the unsubscribe (500).')
   })
 
   it('unsubscribes through the newest message that offers a way', async () => {

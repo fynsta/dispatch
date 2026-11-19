@@ -1,5 +1,5 @@
 export default {
-  'Could not be fetched': 'Konnte nicht geladen werden',
+  'Couldn’t be fetched': 'Konnte nicht geladen werden',
   Accounts: 'Konten',
   'Hide sidebar': 'Seitenleiste ausblenden',
   'Add account': 'Konto hinzufügen',

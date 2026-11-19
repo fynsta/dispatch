@@ -172,6 +172,6 @@ describe('keeping linked copies in sync', () => {
     })
     await sync([anna(gmail, { addresses: ['a@x.example', 'b@x.example', 'c@x.example', 'd@x.example'] }), anna(outlook), anna(icloud)])
     expect(waitingOf('edit').map((a) => a.place)).toEqual([icloud])
-    expect(notices).toEqual(['Could not keep Anna Weber in sync in outlook: Outlook keeps three addresses for a contact.'])
+    expect(notices).toEqual(['Couldn’t keep Anna Weber in sync in outlook: Outlook keeps three addresses for a contact.'])
   })
 })

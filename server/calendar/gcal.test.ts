@@ -378,7 +378,7 @@ describe('writing to Google calendars', () => {
     await new Promise((resolve) => closed.close(resolve))
     try {
       const error = await gcal.create(account, calendar, { summary: 'Lunch', start: iso(soon), end: iso(soon + HOUR) }).catch((e) => e)
-      expect(error.message).toBe('Could not reach Google Calendar.')
+      expect(error.message).toBe('Couldn’t reach Google Calendar.')
       expect(unreachable(error)).toBe(true)
     } finally {
       gcal.useApi(`http://127.0.0.1:${server.address().port}`)

@@ -114,7 +114,7 @@ doer<GroupAction>('group', {
   },
   refused({ place, name, made }, error) {
     callOff((a) => (a.kind === 'members' || a.kind === 'label') && a.group === made)
-    say(t('Could not make the group {group} in {place}: {error}', { group: name, place: nameOf(place), error: error.message }))
+    say(t('Couldn’t make the group {group} in {place}: {error}', { group: name, place: nameOf(place), error: error.message }))
   },
 })
 
@@ -125,7 +125,7 @@ doer<MembersAction>('members', {
     if (place.book) await addressBooks.changeGroup(place.book, group, { add, remove })
     else await changeGoogleGroup(googleAccount(place), group, { add, remove })
   },
-  refused: ({ place, add, remove }, error) => say(t('Could not change who is in a group in {place}: {error}', { place: nameOf(place), error: error.message }), Boolean(remove && !add)),
+  refused: ({ place, add, remove }, error) => say(t('Couldn’t change who is in a group in {place}: {error}', { place: nameOf(place), error: error.message }), Boolean(remove && !add)),
 })
 
 doer<LabelAction>('label', {
@@ -136,7 +136,7 @@ doer<LabelAction>('label', {
     else await changeGoogleLabel(googleAccount(place), group, { rename })
   },
   refused: ({ place, rename }, error) =>
-    say(rename ? t('Could not rename a group in {place}: {error}', { place: nameOf(place), error: error.message }) : t('Could not delete a group in {place}: {error}', { place: nameOf(place), error: error.message })),
+    say(rename ? t('Couldn’t rename a group in {place}: {error}', { place: nameOf(place), error: error.message }) : t('Couldn’t delete a group in {place}: {error}', { place: nameOf(place), error: error.message })),
 })
 
 /*

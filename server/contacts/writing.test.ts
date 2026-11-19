@@ -124,7 +124,7 @@ describe('contact groups', () => {
     letGo()
     await settled()
     expect(await shown()).toEqual([])
-    expect(notices).toEqual(['Could not make the group Club in me@gmail.com: Label name exists.'])
+    expect(notices).toEqual(['Couldn’t make the group Club in me@gmail.com: Label name exists.'])
     expect(waiting.all()).toEqual([])
   })
 
