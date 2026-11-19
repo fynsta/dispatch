@@ -124,6 +124,21 @@ describe('contacts', () => {
     await waitFor(() => expect(shown()).toBe('Zoë Quiet'))
   })
 
+  it('comes back to its search as Tasks does', async () => {
+    await start()
+    await openContacts()
+    press('/')
+    fireEvent.change(findField(), { target: { value: 'acme' } })
+    expect(rows()).toEqual(['Anna Schmidt'])
+    press('g')
+    press('m')
+    await waitFor(() => expect(rows()).toEqual([]))
+    press('g')
+    press('p')
+    await waitFor(() => expect(rows()).toEqual(['Anna Schmidt']))
+    expect(findField()).toHaveValue('acme')
+  })
+
   it('keeps the one picked when the list changes order', async () => {
     let list = people
     await start({}, [me], (server) => server.on('GET people', () => list))

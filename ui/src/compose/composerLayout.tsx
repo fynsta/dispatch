@@ -147,7 +147,7 @@ export function composerLayout(scope: ComposerLayoutScope) {
       <div className={['composer', windowed && 'windowed', filesOver && 'taking-files'].filter(Boolean).join(' ')} data-drop={t('Drop to attach')} onKeyDown={onKeyDown}>
         {!windowed && (
           <div className="composer-head">
-            <span>{draft.subject || t('New message')}</span>
+            <span className="composer-title">{draft.subject || t('New message')}</span>
             <span className="composer-head-actions">
               {onPopOut && (
                 <button className="icon" onClick={popOut} title={titled(t('Open in its own window'), shown('⇧⌘O'))} aria-label={t('Open in its own window')}>

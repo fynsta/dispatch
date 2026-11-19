@@ -125,6 +125,7 @@ describe('the Tasks view', () => {
     press('z')
     await waitFor(() => expect(rows()).toContain('Check the cost estimate'))
     expect(patches('t1').at(-1)!.body).toEqual({ done: false })
+    await waitFor(() => expect(picked()).toBe('Check the cost estimate'))
   })
 
   it('keeps a task just done in its place a moment, ticked, before it folds away', async () => {
@@ -1082,6 +1083,29 @@ describe('Lists’ column', () => {
     fireEvent.dragOver(item('Shopping'), { dataTransfer })
     fireEvent.drop(item('Shopping'), { dataTransfer })
     await waitFor(() => expect(patches('t4444')[0]?.body).toEqual({ list: 'local:2' }))
+  })
+
+  it('shows every list again on its key after one was shown alone', async () => {
+    const server = withTasks()
+    server.taskLists.push({ ...server.taskLists[0], id: 'local:2', name: 'Errands' })
+    server.tasks.push(task('e1', 'Buy stamps', { list: 'local:2' }))
+    await openTasks(server)
+    press('6', { metaKey: true, shiftKey: true, code: 'Digit6' })
+    fireEvent.click(await waitFor(() => item('Errands')))
+    await waitFor(() => expect(rows()).toEqual(['Buy stamps']))
+    press('1', { metaKey: true, shiftKey: true, code: 'Digit1' })
+    press('6', { metaKey: true, shiftKey: true, code: 'Digit6' })
+    await waitFor(() => expect(rows()).toHaveLength(5))
+  })
+
+  it('says once that an empty list shown alone is empty', async () => {
+    const server = withTasks()
+    server.taskLists.push({ ...server.taskLists[0], id: 'local:2', name: 'Errands' })
+    await openTasks(server)
+    press('6', { metaKey: true, shiftKey: true, code: 'Digit6' })
+    fireEvent.click(await waitFor(() => item('Errands')))
+    await screen.findByText('New task', { selector: '.tasks-list button' })
+    expect(screen.queryByText('Nothing to do here.')).toBeNull()
   })
 })
 

@@ -313,6 +313,7 @@ describe('moving an event to another calendar', () => {
   it('refuses one with guests where its server moves none', async () => {
     const workId = await into()
     const [lunch] = calendars.between(soon - HOUR, soon + 2 * HOUR)
+    expect(writing.moveRefusal(lunch.id, workId)).toMatch(/^An event with guests or repeats moves only between calendars of one Google account\./)
     await expect(writing.move(lunch.id, workId)).rejects.toThrow('An event with guests or repeats moves only between calendars of one Google account.')
     expect(asked).toEqual([])
     expect(shownIn()).toEqual([['Lunch', expect.not.stringMatching(workId)]])

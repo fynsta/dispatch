@@ -28,8 +28,8 @@ export function useKeyboard({ runShortcut, besideList, composing, cycleInbox, ca
   const { personThread } = people
   const calendarOpen = section === 'calendar'
   const tasksOpen = section === 'tasks'
-  // The first key of a pending sequence (such as G) while the second is awaited.
-  const sequence = useRef<string | null>(null)
+  // The first key of a pending sequence (such as G), and until when the second is awaited.
+  const sequence = useRef<{ key: string; until: number } | null>(null)
   // Layout effect, so the handler is replaced before paint and a key pressed as new mail appears acts on what is shown.
   useLayoutEffect(() => {
     function onKeyDown(e: KeyboardEvent) {
@@ -37,7 +37,7 @@ export function useKeyboard({ runShortcut, besideList, composing, cycleInbox, ca
       const pressed = keyOf(e)
       if (!pressed) return
       // The second key of a sequence (I after G) completes it, whatever it is.
-      const key = sequence.current ? `${sequence.current} ${pressed}` : pressed
+      const key = sequence.current && Date.now() < sequence.current.until ? `${sequence.current.key} ${pressed}` : pressed
       sequence.current = null
       const place = keyPlace(section, Boolean(openThread))
       const ctrl = asCommand(key)
@@ -59,7 +59,7 @@ export function useKeyboard({ runShortcut, besideList, composing, cycleInbox, ca
         return
       }
       if (overlay || calendar.dialogs.open || tasks.dialogs.open) {
-        if (e.key === 'Escape') setOverlay(null)
+        if (e.key === 'Escape' || (found === 'shortcuts' && overlay?.name === 'shortcuts')) setOverlay(null)
         return
       }
       // ⌘S saves the typed search, even from its field.
@@ -75,8 +75,7 @@ export function useKeyboard({ runShortcut, besideList, composing, cycleInbox, ca
       }
       if (found === 'sequence') {
         e.preventDefault()
-        sequence.current = key
-        setTimeout(() => sequence.current === key && (sequence.current = null), 1500)
+        sequence.current = { key, until: Date.now() + 1500 }
         return
       }
       if (key.includes(' ')) {

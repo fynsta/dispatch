@@ -876,6 +876,24 @@ describe('making and changing events', () => {
     expect(read).not.toContain(today)
   })
 
+  it('ends an event the next day at an end time before its start', async () => {
+    const server = await start(withHome())
+    press('b')
+    const input = await screen.findByRole('textbox', { name: 'New event' })
+    fireEvent.change(input, { target: { value: 'Party fri 10pm' } })
+    fireEvent.keyDown(input, { key: 'Tab' })
+    const editor = await screen.findByRole('dialog', { name: 'New event' })
+    const end = within(editor).getByRole('combobox', { name: 'End time' })
+    fireEvent.focus(end)
+    fireEvent.change(end, { target: { value: '0:30' } })
+    fireEvent.keyDown(end, { key: 'Enter' })
+    expect(within(editor).getByRole('combobox', { name: 'End time' })).toHaveAttribute('data-value', '00:30')
+    fireEvent.keyDown(editor, { key: 'Enter', metaKey: true })
+    await waitFor(() => expect(server.changed).toHaveLength(1))
+    const { start: from, end: to } = server.changed[0].made as { start: string; end: string }
+    expect(new Date(to).getTime() - new Date(from).getTime()).toBe(150 * 60_000)
+  })
+
   it('opens the editor from the line with Tab', async () => {
     const server = await start(withHome())
     press('b')
@@ -1110,6 +1128,22 @@ describe('making and changing events', () => {
     await waitFor(() => expect(server.changed[1]).toEqual({ changed: { id, which: 'all', calendar: 'c2' } }))
   })
 
+  it('moves all of a repeating event changed and put in another calendar, without asking which', async () => {
+    const server = withHome()
+    server.calendars.push({ id: 'c3', source: 'a1', name: 'Work', color: null, writable: true, hidden: false, error: null, checked: null })
+    server.occurrences.push(occurrence('Yoga', at(0, 7), at(0, 8), { calendar: 'c2', repeats: true }))
+    await start(server)
+    await openAgenda()
+    pick('Yoga')
+    press('e')
+    const editor = await screen.findByRole('dialog', { name: 'Edit event' })
+    fireEvent.change(within(editor).getByRole('textbox', { name: 'Title' }), { target: { value: 'Pilates' } })
+    fireEvent.change(within(editor).getByRole('combobox', { name: 'Calendar' }), { target: { value: 'c3' } })
+    fireEvent.click(within(editor).getByRole('button', { name: /Save/ }))
+    await waitFor(() => expect(server.changed).toEqual([{ changed: expect.objectContaining({ which: 'all', summary: 'Pilates', calendar: 'c3' }) }]))
+    expect(screen.queryByRole('alertdialog')).toBeNull()
+  })
+
   it('makes an event longer by dragging its bottom edge', async () => {
     const server = await start(withHome())
     go('c')
@@ -1125,6 +1159,17 @@ describe('making and changing events', () => {
     fireEvent.pointerUp(edge, { clientY: 564 })
     await waitFor(() => expect(server.changed).toEqual([{ changed: { id: 'Dentist@' + at(0, 16), which: 'all', start: at(0, 16), end: at(0, 18), allDay: false } }]))
     expect((await screen.findByText(/“Dentist” to/)).textContent).toMatch(/^Moved the end of “Dentist” to today, 6:00\sPM$/)
+  })
+
+  it('shows when a half-hour event starts', async () => {
+    const server = withHome()
+    server.occurrences.push(occurrence('Call', at(0, 11), at(0, 11, 30), { calendar: 'c2' }))
+    await start(server)
+    go('c')
+    press('d')
+    await waitFor(() => expect([...document.querySelectorAll('.day-column .event')].some((e) => e.textContent?.includes('Call'))).toBe(true))
+    const call = [...document.querySelectorAll('.day-column .event')].find((e) => e.textContent?.includes('Call'))!
+    expect(call.querySelector('.event-when')?.textContent).toMatch(/^11:00\sAM$/)
   })
 
   it('starts an event at the time right-clicked in empty time', async () => {

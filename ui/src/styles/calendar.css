@@ -90,19 +90,20 @@
   letter-spacing: 0.04em;
 }
 
+/* Every date is today's pill in size, so the all-day row lines up under them. */
 .week-day-date {
+  display: inline-grid;
+  place-items: center;
+  min-width: 24px;
+  height: 24px;
   margin-left: var(--s1);
+  padding: 0 4px;
+  border-radius: var(--pill);
   font-weight: 600;
   font-size: var(--text-lg);
 }
 
 .week-day.today .week-day-date {
-  display: inline-grid;
-  place-items: center;
-  min-width: 24px;
-  height: 24px;
-  padding: 0 4px;
-  border-radius: var(--pill);
   background: var(--accent);
   color: var(--accent-fg);
 }

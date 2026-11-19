@@ -525,6 +525,23 @@ describe('writing', () => {
     expect(server.requests('POST move')).toHaveLength(0)
   })
 
+  it.each([
+    ['Spam', '!', 'Junk'],
+    ['Trash', '#', 'Trash'],
+  ])('snoozes nothing in %s', async (name, key, folder) => {
+    const server = inbox()
+    server.mail.push(mail({ folder, subject: 'Old thing', from: shop, seen: true, date: day(9) }))
+    await start(server)
+    go(key)
+    await waitFor(() => expect(title()).toBe(name))
+    await waitFor(() => expect(subjects()).toContain('Old thing'))
+    fireEvent.contextMenu(rows()[0])
+    expect(screen.queryByRole('menuitem', { name: /^Snooze/ })).toBeNull()
+    press('Escape')
+    press('h')
+    await toasted('Mail in Spam or Trash isn’t snoozed.')
+  })
+
   it('says a conversation a search finds in Done is done already', async () => {
     const server = inbox()
     const done = mail({ folder: 'Archive', subject: 'Old thing', from: shop, seen: true, date: day(9) })

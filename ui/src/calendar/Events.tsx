@@ -345,7 +345,7 @@ export function useEventActions({ calendars, accounts, notify, choose }: { calen
           if (!Object.keys(changed).length) return
           const save = (w: Which) => call('PATCH /api/event', { id: event.id, which: w, ...changed }).then(() => notify(t('Saved {event}', { event: named({ summary: draft.summary }) })))
           // Ask after the editor closes (it closes on save). Moving takes the whole series, so needs no asking.
-          if (event.repeats && Object.keys(patch).length) setTimeout(() => which(event, 'repeat' in patch ? 'repeat' : 'change', (w) => save(w).catch(failed(t('The event was not saved')))))
+          if (event.repeats && Object.keys(patch).length && !changed.calendar) setTimeout(() => which(event, 'repeat' in patch ? 'repeat' : 'change', (w) => save(w).catch(failed(t('The event was not saved')))))
           else await save('all')
         }}
       />

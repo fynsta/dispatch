@@ -32,6 +32,7 @@
   font-weight: 600;
 }
 
+.list-row.contact .contact-who strong,
 .list-row.contact .contact-who span,
 .list-row.contact .place {
   min-width: 0;

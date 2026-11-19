@@ -17,6 +17,7 @@ import { useMailDrag } from './useMailDrag'
 import type { Answer } from '../../../server/api/routes.js'
 import type { DraftReply, MailingList, Summary } from '../../../server/api/mail.js'
 import { deletesForGood } from '../../../server/mail/foldernames.ts'
+import { folderRefuses } from './folders'
 
 /** Where `move` sends conversations: a folder by role or path, Snoozed until a time, or Done and muted. */
 export type Destination = 'archive' | 'trash' | 'spam' | 'inbox' | { path: string } | { until: Date } | { mute: true; list?: MailingList }
@@ -273,7 +274,7 @@ export function useTriage({
     if (asksFirst(list, on ? tn(list.length, 'Mark {n} conversation read?', 'Mark {n} conversations read?', { n }) : tn(list.length, 'Mark {n} conversation unread?', 'Mark {n} conversations unread?', { n }), on ? t('Mark read') : t('Mark unread'), () => toggleRead(list))) return
     // Marking unread marks the newest message and closes the reader, which would otherwise mark it read again.
     const affected = on ? list.flatMap((t) => t.messages.filter((m) => !m.seen)) : list.map((t) => t.latest)
-    if (!on) close()
+    if (!on && list.some((t) => t.id === openThread?.id)) close()
     setChecked(new Set())
     flag(affected, 'seen', on, on ? tn(list.length, 'Marked read', '{n} marked read') : tn(list.length, 'Marked unread', '{n} marked unread'))
   }
@@ -376,6 +377,7 @@ export function useTriage({
   /** H: snoozes conversations until a picked or typed time; in Snoozed it changes when they wake. */
   function snooze(list: Thread[]) {
     if (!list.length || feedsCannot(list, t('Feed items can’t be snoozed.'))) return
+    if (list.some(goesForGood)) return notify(t('Mail in Spam or Trash isn’t snoozed.'))
     if (isShared(list) && !snoozesHere(list)) return notify(t('Pick mail of one kind to snooze: yours, or what others read too.'))
     const pick = (at: Date) => {
       // If others read it too, it stays put for them and only leaves this user's list until then.
@@ -458,28 +460,32 @@ export function useTriage({
     if (accountIds.size > 1) return notify(t('Pick conversations from one account to move them to a folder.'))
     const [accountId] = accountIds
     const here = new Set(list.map((t) => t.folder))
+    const own = folders[accountId] ?? []
     // Snoozed is reserved for H: a conversation moved there by hand would have no wake time.
-    const commands = (folders[accountId] ?? [])
+    const commands = own
       .filter((f) => !here.has(f.path) && f.role !== 'drafts' && f.role !== 'starred' && f.role !== 'snoozed' && mayIn(f, 'insert'))
       .map((f) => ({ id: f.path, label: folderName(f), group: nameOf(accountId), run: () => move(list, { path: f.path }, tn(list.length, 'Moved to {folder}', '{n} moved to {folder}', { folder: folderName(f) })) }))
+    const account = accounts!.find((a) => a.id === accountId)!
     // An unused name creates that folder among the account's own and moves the conversations there.
-    const typed = (name: string) =>
-      (folders[accountId] ?? []).some((f) => [f.name, f.path, folderName(f)].some((n) => n.toLowerCase() === name.toLowerCase()))
-        ? null
-        : {
-            id: 'new-folder',
-            ...named('New folder {name}', { name }),
-            group: nameOf(accountId),
-            run: async () => {
-              try {
-                const { path } = await call('POST /api/folders', { accountId, name, parent: null })
-                await refreshFolders()
-                move(list, { path }, tn(list.length, 'Moved to the new folder {name}', '{n} moved to the new folder {name}', { name }))
-              } catch (e) {
-                notify((e as Error).message)
-              }
-            },
-          }
+    function typed(name: string) {
+      if (own.some((f) => [f.name, f.path, folderName(f)].some((n) => n.toLowerCase() === name.toLowerCase()))) return null
+      return (
+        folderRefuses(account, own, name, null) ?? {
+          id: 'new-folder',
+          ...named('New folder {name}', { name }),
+          group: nameOf(accountId),
+          run: async () => {
+            try {
+              const { path } = await call('POST /api/folders', { accountId, name, parent: null })
+              await refreshFolders()
+              move(list, { path }, tn(list.length, 'Moved to the new folder {name}', '{n} moved to the new folder {name}', { name }))
+            } catch (e) {
+              notify((e as Error).message)
+            }
+          },
+        }
+      )
+    }
     setOverlay({ name: 'palette', commands, placeholder: t('Move to folder…'), typed })
   }
 
@@ -523,7 +529,7 @@ export function useTriage({
         ? [
             { id: 'row-move', label: t('Move to folder…'), ...group('file'), keys: k('move'), run: () => chooseFolder(list) },
             ...(list.every((t) => isGmail(t.accountId)) ? [{ id: 'row-label', label: t('Label…'), ...group('file'), keys: k('label'), run: () => chooseLabels(list) }] : []),
-            { id: 'row-snooze', label: snoozesHere(list) ? t('Snooze for me…') : t('Snooze…'), ...group('file'), keys: k('snooze'), run: () => snooze(list) },
+            ...(list.some(goesForGood) ? [] : [{ id: 'row-snooze', label: snoozesHere(list) ? t('Snooze for me…') : t('Snooze…'), ...group('file'), keys: k('snooze'), run: () => snooze(list) }]),
             ...(isShared(list) ? [] : [{ id: 'row-mute', label: list.every(isMuted) ? t('Unmute') : t('Mute'), ...group('file'), keys: k('mute'), run: () => toggleMute(list) }]),
             ...(one && mailingListOf(list[0]) && !isShared(list)
               ? [{ id: 'row-mute-list', ...muteListLabel(list[0]), ...group('file'), run: () => toggleMuteList(list[0]) }]

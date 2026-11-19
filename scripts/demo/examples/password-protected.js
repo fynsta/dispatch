@@ -30,7 +30,7 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, button, row, top
   await sleep(900)
   await typeIn(top(), 'Hi Mira, the budget is attached, and the room code is 4711.', 36)
   pickFiles('Offsite budget.xlsx')
-  await click(button(/Attach/))
+  await click($('.composer button[aria-label="Attach"]'))
   await sleep(700)
   await press('⌘⇧L', () => keyHere('L', { metaKey: true, shiftKey: true }))
   await until(() => $('.composer .protected'), 20)

@@ -373,12 +373,13 @@ export function useMailList(view: View, search: string, shown: boolean) {
     setChecked(new Set(threads.map((t) => t.id)))
     if (!more || all || gathering) return
     const at = shownAt.current
+    const started = ++ticks.current
     setGathering(true)
     try {
       const found = await call('GET /api/every', { account: view.account, folder: view.folder, role: view.role, split: view.split, q: search || undefined })
       if (at !== shownAt.current) return
       covered.current = new Set(listed.current.map((t) => t.id))
-      setEverything(threadsOf(found.messages))
+      setEverything(threadsOf(asLeft(found.messages, started)))
       found.errors.forEach((e) => notify(`${e.email}: ${e.error}`))
       if (found.more) notify(t('Selected the newest {n} of each account', { n: (10000).toLocaleString() }))
     } catch (e) {

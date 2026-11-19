@@ -22,6 +22,18 @@ const whatGoes = (account: Account, { messages }: FolderSize) =>
       : tn(messages, '{n} message will be deleted.', '{n} messages will be deleted.')
 
 /**
+ * Why the server would refuse a folder called `name` in `parent` (a path, null for top level) among the account's
+ * folders `list`; null when it would accept. The delimiter comes from existing nested folders, is '/' for Gmail, and
+ * otherwise unknown (the server decides).
+ */
+export function folderRefuses(account: Account, list: Folder[], name: string, parent: string | null, itself?: string) {
+  const nested = list.find((f) => f.parent && f.path.startsWith(f.parent))
+  const delimiter = nested ? nested.path.charAt(nested.parent!.length) : providerOf(account).labels ? '/' : null
+  const refused = refusal({ kind: account.kind, list, delimiter, name, parent, itself })
+  return refused && t(refused.text, refused.values)
+}
+
+/**
  * The user's own folders (create, rename, move, color, delete) from ⌘K and the sidebar menu, Clear Trash, and the
  * account picker for commands that act on accounts.
  */
@@ -83,19 +95,6 @@ export function folderActions({
     setOverlay({ name: 'palette', commands, placeholder })
   }
 
-  /**
-   * Why the server would refuse a folder called `name` in `parent` (a path, null for top level), using the server's own
-   * rules (server/mail/foldernames.ts); null when it would accept. The delimiter comes from existing nested folders,
-   * is '/' for Gmail, and otherwise unknown (the server decides).
-   */
-  function folderRefuses(account: Account, name: string, parent: string | null, itself?: string) {
-    const list = folders[account.id] ?? []
-    const nested = list.find((f) => f.parent && f.path.startsWith(f.parent))
-    const delimiter = nested ? nested.path.charAt(nested.parent!.length) : providerOf(account).labels ? '/' : null
-    const refused = refusal({ kind: account.kind, list, delimiter, name, parent, itself })
-    return refused && t(refused.text, refused.values)
-  }
-
   /** ⌘K → New folder: asks for the account, then the name. From the sidebar the account and parent folder are already known. */
   function newFolder(account?: Account, parent: Folder | null = null) {
     if (!account) return chooseAccounts(t('New folder in…'), ([a]) => newFolder(a))
@@ -114,7 +113,7 @@ export function folderActions({
           notify((e as Error).message)
         }
       },
-      refused: (name) => folderRefuses(account, name, parent?.path ?? null),
+      refused: (name) => folderRefuses(account, folders[account.id] ?? [], name, parent?.path ?? null),
     })
   }
 
@@ -140,7 +139,7 @@ export function folderActions({
       initial: folder.name,
       label: (name) => named('Rename {folder} to {name}', { folder: folder.name, name }),
       onName: (name) => changeFolder(account, folder, { name }, t('Renamed {folder} to {name}', { folder: folder.name, name })),
-      refused: (name) => folderRefuses(account, name, folder.parent ?? null, folder.path),
+      refused: (name) => folderRefuses(account, folders[account.id] ?? [], name, folder.parent ?? null, folder.path),
     })
   }
 

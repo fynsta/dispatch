@@ -212,6 +212,20 @@ export async function remove(id: string, { which = 'all', untold = [] }: { which
   return { done: wait(calendar, { kind: 'remove', resource, which, untold, title: read.summary }) }
 }
 
+const movesItself = (from: ReturnType<typeof writerFor>, to: ReturnType<typeof writerFor>) => from.account.id === to.account.id && Boolean(from.writer.move)
+
+/** Why `move` would refuse to move the event into the calendar, checked before anything else of it is changed; null when it wouldn't. */
+export function moveRefusal(id: string, calendarId: string): string | null {
+  const read = event(id) as CalendarEvent
+  if (!movable(read)) return t('Only its organizer can move this event.')
+  const resource = resourceFor(id)
+  const from = writerFor(resource.calendar)
+  const to = writerFor(calendarId)
+  if (from.calendar.id === to.calendar.id || movesItself(from, to)) return null
+  if (eventDraft(read).guests.length || resource.repeats) return t('An event with guests or repeats moves only between calendars of one Google account. Move it in its own calendar app.')
+  return null
+}
+
 /**
  * Moves an event, all of it, into another calendar. A writer that moves events (Google's) does so within its account,
  * guests and repeats included. Elsewhere the event is made in the other calendar and deleted from its own once made,
@@ -219,13 +233,14 @@ export async function remove(id: string, { which = 'all', untold = [] }: { which
  * Resolves to { done } like `create`.
  */
 export async function move(id: string, calendarId: string) {
+  const refused = moveRefusal(id, calendarId)
+  if (refused) throw new Error(refused)
   const resource = resourceFor(id)
   const read = event(id) as CalendarEvent
-  if (!movable(read)) throw new Error(t('Only its organizer can move this event.'))
   const from = writerFor(resource.calendar)
   const to = writerFor(calendarId)
   if (from.calendar.id === to.calendar.id) return { done: Promise.resolve() }
-  if (from.account.id === to.account.id && from.writer.move) {
+  if (movesItself(from, to)) {
     guess(from.calendar.id, () => ({ dropped: [resource.href] }))
     guess(to.calendar.id, () => ({ set: [{ href: resource.href, ics: resource.ics }] }))
     follow(id, idOf({ ...resource, calendar: to.calendar.id }))
@@ -233,9 +248,7 @@ export async function move(id: string, calendarId: string) {
     // Fetched either way: refused, its guess in the other calendar goes again.
     return { done: done.finally(() => refresh(to.calendar.id, { queue: false }).then(() => hooks.changed({ type: 'calendar' }))) }
   }
-  const draft = eventDraft(read)
-  if (draft.guests.length || resource.repeats) throw new Error(t('An event with guests or repeats moves only between calendars of one Google account. Move it in its own calendar app.'))
-  const made = await create(calendarId, draft)
+  const made = await create(calendarId, eventDraft(read))
   // Left at its server until the other calendar has made it, but shown there alone.
   guess(from.calendar.id, () => ({ dropped: [resource.href] }))
   if (made.id) follow(id, made.id)

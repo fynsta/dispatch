@@ -19,7 +19,15 @@
   letter-spacing: -0.02em;
 }
 
+.composer-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .composer-head-actions {
+  flex: none;
   display: flex;
   gap: 2px;
 }
@@ -77,6 +85,13 @@
 /* Every line of chips as tall as the field's input, so the space above the first and below the last is the same. */
 .field > .address {
   padding: 9px 0;
+}
+
+/* Many recipients scroll in three lines while another field has focus, so they never push the text out of the composer.
+   The field being typed in grows, as its suggestions would be clipped in a scrolling box. */
+.field:not(:focus-within) > .address {
+  max-height: calc(3 * 24px + 2 * 6px + 18px);
+  overflow-y: auto;
 }
 
 .field > .address > input {

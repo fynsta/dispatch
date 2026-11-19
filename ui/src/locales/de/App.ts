@@ -78,6 +78,7 @@ export default {
   'Marked spam': 'Als Spam markiert',
   '{n} marked spam': '{n} als Spam markiert',
   'Feed items can’t be snoozed.': 'Feed-Beiträge können nicht zurückgestellt werden.',
+  'Mail in Spam or Trash isn’t snoozed.': 'Mail in „Spam“ oder „Papierkorb“ wird nicht zurückgestellt.',
   'Snoozed until {time}': 'Zurückgestellt bis {time}',
   '{n} snoozed until {time}': '{n} zurückgestellt bis {time}',
   'Snooze until': 'Zurückstellen bis',

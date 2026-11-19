@@ -19,7 +19,7 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, button, field, t
   await typeIn(field('Subject'), 'Partner packages for the Spring Cohort')
   await typeIn(top(), "Hi {first_name},\n\nthanks for your interest! Our partner packages are attached. Happy to talk them through.", 26)
   pickFiles('Partner packages 2027.pdf')
-  await click(button(/Attach/))
+  await click($('.composer button[aria-label="Attach"]'))
   await sleep(600)
   await say('Template saves it, without your signature')
   await click(button(/^\s*Template/))

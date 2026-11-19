@@ -69,13 +69,12 @@ export function usePeopleList({
   const following = useRef<string | null>(null)
   const pickFirst = () => ((following.current = null), setContactIndex(0))
 
-  // Contacts are refetched each time People is shown, since mail with someone new may have arrived; the filter resets,
-  // and the person picked last is picked again once listed. A layout effect, to run before the one that picks them.
+  // Contacts are refetched each time People is shown, since mail with someone new may have arrived; the person picked
+  // last is picked again once listed. A layout effect, to run before the one that picks them.
   useLayoutEffect(() => {
     if (!inContacts || !accountIds) return
-    setContactFilter(wanted.current ?? '')
-    setContactFinding(wanted.current !== null)
-    if (wanted.current === null) returnTo.current = place.person
+    if (wanted.current !== null) (setContactFilter(wanted.current), setContactFinding(true))
+    else returnTo.current = place.person
     wanted.current = null
     pickFirst()
   }, [inContacts, accountIds])

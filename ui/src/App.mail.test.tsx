@@ -395,6 +395,19 @@ describe('picking several', () => {
     expect(server.requests('POST move')).toHaveLength(1)
   })
 
+  it('picks with ⌘A none of a search’s conversations just marked done', async () => {
+    const server = await start(longInbox())
+    press('/')
+    await userEvent.type(searchField()!, 'notice{Enter}')
+    await waitFor(() => expect(subjects()[0]).toBe('Notice 45'))
+    server.on('POST move', () => new Promise(() => {}))
+    press('e')
+    await waitFor(() => expect(subjects()[0]).toBe('Notice 44'))
+    press('a', { metaKey: true })
+    await waitFor(() => expect(server.requests('GET every')).toHaveLength(1))
+    await waitFor(() => expect(picked()).toBe(44))
+  })
+
   it('picks all a search finds with the bar’s box', async () => {
     const server = await start(longInbox())
     press('/')
@@ -872,6 +885,15 @@ describe('folders', () => {
     expect(server.requests('POST move')[0].body.to).toEqual({ path: 'Projects' })
     await toasted('Moved to Projects')
     expect(subjects()).not.toContain('Quarterly numbers')
+  })
+
+  it('offers with V no new folder its server would refuse', async () => {
+    const server = inbox()
+    server.folders.a1 = [...server.foldersOf('a1'), { path: 'Projects/2026', name: '2026', role: null, parent: 'Projects' }]
+    await start(server)
+    press('v')
+    fireEvent.change(screen.getByPlaceholderText('Move to folder…'), { target: { value: 'Clients/Acme' } })
+    expect(paletteItems()).toEqual(['A folder’s name can’t have “/” in it.'])
   })
 
   it('makes a folder with ⌘K → New folder', async () => {

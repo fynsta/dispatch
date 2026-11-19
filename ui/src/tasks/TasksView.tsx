@@ -264,11 +264,18 @@ export const TasksView = forwardRef<
   useEffect(() => {
     if (renamed) setSelected((id) => (id && renamed[id]) ?? id)
   }, [renamed])
-  // When the selected task leaves the list (done or moved), select the one that takes its place.
+  // When the selected task leaves the list (done or moved), select the one that takes its place, and the task again if
+  // it comes back (undone) while that one is still selected.
   const lastAt = useRef(0)
+  const left = useRef<{ gone: string; instead: string } | null>(null)
   useEffect(() => {
-    if (at >= 0) lastAt.current = at
-    else if (rows.length) setSelected((id) => (rows.some((r) => r.id === id) ? id : rows[Math.min(lastAt.current, rows.length - 1)].id))
+    if (left.current && pickedId === left.current.instead && rows.some((r) => r.id === left.current!.gone)) setSelected(left.current.gone)
+    else if (at >= 0) lastAt.current = at
+    else if (rows.length) {
+      const instead = rows[Math.min(lastAt.current, rows.length - 1)].id
+      left.current = pickedId ? { gone: pickedId, instead } : null
+      setSelected(instead)
+    }
   }, [at, rows])
   useSelectedInView(list, selected)
   // The selected task's page was closed (Esc or Close); it stays closed until another task is selected or it is reopened.
@@ -282,7 +289,14 @@ export const TasksView = forwardRef<
   }, [rows, marked])
 
   const move = (by: number) => rows.length && setSelected(rows[Math.max(0, Math.min(rows.length - 1, (at < 0 ? 0 : at) + by))].id)
-  const switchTo = (next: TaskMode) => (onMode(next), setFinding(null), (lastAt.current = 0), setSelected(null), setMarked(new Set()))
+  function switchTo(next: TaskMode) {
+    onMode(next)
+    onFocus(null)
+    setFinding(null)
+    lastAt.current = 0
+    setSelected(null)
+    setMarked(new Set())
+  }
 
   /** Click on a row: selects it alone; with ⌘ toggles it in the selection; with ⇧ selects every row from the focused one to it. */
   function pick(id: string, how: 'one' | 'add' | 'range') {
@@ -549,7 +563,7 @@ export const TasksView = forwardRef<
                   </button>
                 )}
                 {unfolded.has(`${g.key}:later`) && g.later?.map((task) => row(g, task, true))}
-                {!g.tasks.length && mode === 'lists' && !finding && <div className="task-none muted">{t('Nothing to do here.')}</div>}
+                {!g.tasks.length && rows.length > 0 && mode === 'lists' && !finding && <div className="task-none muted">{t('Nothing to do here.')}</div>}
                 {g.done && g.done.length > 0 && !finding?.trim() && (
                   <button className="task-folded" aria-expanded={unfolded.has(g.key)} onClick={() => fold(g.key)}>
                     {unfolded.has(g.key) ? <ChevronDown size={13} /> : <ChevronRight size={13} />}

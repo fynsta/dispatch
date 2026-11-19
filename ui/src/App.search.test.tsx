@@ -291,13 +291,16 @@ describe('search and the palette', () => {
     expect(screen.getByText(item('Edit Plans to anna@example.com')).closest('.palette-item')).toHaveTextContent(`Scheduled for ${inSentence(new Date(day(30)))}`)
   })
 
-  it('shows the shortcuts with ?, and Escape closes them', async () => {
+  it('shows the shortcuts with ?, and Escape or ? closes them', async () => {
     await start()
     press('?')
     expect(screen.getByRole('heading', { name: 'Keyboard shortcuts' })).toBeInTheDocument()
     press('e')
     expect(screen.getByRole('heading', { name: 'Keyboard shortcuts' })).toBeInTheDocument()
     press('Escape')
+    expect(screen.queryByRole('heading', { name: 'Keyboard shortcuts' })).toBeNull()
+    press('?')
+    press('?')
     expect(screen.queryByRole('heading', { name: 'Keyboard shortcuts' })).toBeNull()
   })
 })

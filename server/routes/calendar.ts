@@ -273,6 +273,8 @@ export function calendarRoutes(app: App, { broadcast, openExternal }: Context) {
   app.patch('/api/event', async (req, res) => {
     const { id, which, calendar, ...fields } = req.body
     const draft = draftOf(fields)
+    const refused = typeof calendar === 'string' && writing.moveRefusal(id, calendar)
+    if (refused) throw new Error(refused)
     if (Object.keys(draft).length) await writing.change(id, draft, { which: which && WHICH.includes(which) ? which : 'all' })
     if (typeof calendar === 'string') await writing.move(id, calendar)
     res.json({})

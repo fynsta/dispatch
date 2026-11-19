@@ -270,6 +270,8 @@ export function DayColumn({
         const moving = drag?.id === o.id && drag.moved ? drag : null
         const draggable = Boolean(actions && movable?.(o))
         const shownHeight = moving?.resize ? Math.max(SNAP, height + moving.minutes) : height
+        // Under 45 minutes there is room for one line: the title, then when it starts.
+        const short = shownHeight < 45
         const box = {
           top: (top / 60) * HOUR,
           left: `${(column / columns) * 100}%`,
@@ -283,7 +285,7 @@ export function DayColumn({
                 'event',
                 o.id === selected && 'selected',
                 ...stateOf(o),
-                shownHeight < 30 && 'short',
+                short && 'short',
                 moving?.resize && 'dragging',
                 moving && !moving.resize && !moving.copy && 'dragged-from',
                 draggable && 'movable',
@@ -302,8 +304,8 @@ export function DayColumn({
               <span className="event-title">
                 <EventName o={o} />
               </span>
-              {shownHeight < 30 && !moving && <span className="event-when">{clock(new Date(msOf(o.start)))}</span>}
-              {shownHeight >= 45 && <span className="event-when">{when && moving?.resize ? `${clock(when[0])} – ${clock(when[1])}` : whenOf(o, day)}</span>}
+              {short && !moving && <span className="event-when">{clock(new Date(msOf(o.start)))}</span>}
+              {!short && <span className="event-when">{when && moving?.resize ? `${clock(when[0])} – ${clock(when[1])}` : whenOf(o, day)}</span>}
               {draggable && <span className="event-resize" aria-hidden />}
             </button>
             {moving && !moving.resize && when && (

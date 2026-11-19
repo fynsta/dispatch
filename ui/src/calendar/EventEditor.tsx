@@ -135,6 +135,15 @@ export function EventEditor({
     }))
   }
 
+  const shownAsOneDay = !otherDay && fields.endDate === fields.startDate
+
+  // On an event shown as one day, an end before the start is on the next day.
+  function setEndTime(time: string) {
+    const overnight = shownAsOneDay && time < fields.startTime
+    setFields((f) => ({ ...f, endTime: time, ...(overnight && { endDate: dayKey(addDays(new Date(`${f.startDate}T00:00:00`), 1)) }) }))
+    setError(null)
+  }
+
   const row = (icon: ReactNode, control: ReactNode, className = '') => (
     <div className={`event-row ${className}`.trim()}>
       <span className="event-row-icon" aria-hidden>
@@ -207,12 +216,12 @@ export function EventEditor({
               </span>
             )}
             <span className="event-when-to">–</span>
-            {(fields.allDay || otherDay || fields.endDate !== fields.startDate) && (
+            {(fields.allDay || !shownAsOneDay) && (
               <DatePicker label={t('End date')} value={fields.endDate} min={fields.startDate} onChange={(day) => set('endDate', day)} />
             )}
             {!fields.allDay && (
               <span className="event-when-time">
-                <TimePicker label={t('End time')} value={fields.endTime} onChange={(time) => set('endTime', time)} />
+                <TimePicker label={t('End time')} value={fields.endTime} onChange={setEndTime} />
                 {fields.endZone === fields.zone ? (
                   <ZonePicker label={t('Time zone')} value={fields.zone} onChange={(zone) => setFields((f) => rezoned(f, zone, zone))} />
                 ) : (
@@ -231,7 +240,7 @@ export function EventEditor({
             <input type="checkbox" role="switch" checked={fields.allDay} onChange={(e) => allDay(e.target.checked)} />
             <span>{t('All day')}</span>
           </label>
-          {!fields.allDay && !otherDay && fields.endDate === fields.startDate && (
+          {!fields.allDay && shownAsOneDay && (
             <button type="button" className="link" onClick={() => setOtherDay(true)}>
               {t('Ends another day')}
             </button>

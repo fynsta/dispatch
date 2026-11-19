@@ -345,6 +345,19 @@ describe('starting', () => {
 })
 
 describe('moving around', () => {
+  it('keeps a second G sequence typed soon after the first', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    await start()
+    go('s')
+    await waitFor(() => expect(title()).toBe('Starred'))
+    await act(() => vi.advanceTimersByTimeAsync(1000))
+    press('g')
+    await act(() => vi.advanceTimersByTimeAsync(600))
+    press('i')
+    await waitFor(() => expect(title()).toBe('Inbox'))
+    vi.useRealTimers()
+  })
+
   it('moves the selection with J and K and the arrows', async () => {
     await start()
     press('j')
@@ -465,6 +478,20 @@ describe('moving around', () => {
     await waitFor(() => expect(server.requests('POST move')).toHaveLength(1))
     expect(JSON.stringify(server.requests('POST move')[0].body)).toContain('sale@test')
     expect(JSON.stringify(server.requests('POST move')[0].body)).not.toContain('numbers@test')
+  })
+
+  it('keeps the conversation open beside the list when others ticked are marked unread', async () => {
+    const server = inbox()
+    server.settings = { appearance: { readingPane: 'right' } }
+    server.mail.forEach((m) => (m.seen = true))
+    await start(server)
+    press('Enter')
+    await screen.findByText('Text of Quarterly numbers')
+    const sale = [...document.querySelectorAll<HTMLElement>('.listed .list-row')].find((r) => r.textContent?.includes('Autumn sale'))!
+    fireEvent.click(sale.querySelector('button.pick')!)
+    press('U', { shiftKey: true })
+    await waitFor(() => expect(server.requests('POST flag')).toHaveLength(1))
+    expect(screen.getByText('Text of Quarterly numbers')).toBeInTheDocument()
   })
 
   it('picks with X, ⇧J and ⌘A while a conversation is open beside the list', async () => {
