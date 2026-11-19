@@ -1,7 +1,7 @@
-import { Check, Minus, X } from 'lucide-react'
+import { Check, Minus } from 'lucide-react'
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { DatePicker } from '../components/DatePicker'
-import { Dialog } from '../components/Dialog'
+import { CloseButton, Dialog } from '../components/Dialog'
 import { t } from '../i18n'
 import { composingKey, shown, titled } from '../keys'
 import { useListKeys } from '../listKeys'
@@ -24,14 +24,6 @@ export function ExtensionDialog({ asked, onClose }: { asked: Asked; onClose: () 
   if (asked.kind === 'form') return <ExtensionForm form={asked.form} onDone={(values) => (onClose(), asked.resolve(values))} />
   if (asked.kind === 'review') return <ExtensionReview review={asked.review} onDone={(ids) => (onClose(), asked.resolve(ids))} />
   return <ExtensionProgress label={asked.label} done={asked.done} total={asked.total} onStop={() => (asked.stop(), onClose())} />
-}
-
-function CloseButton({ onClick }: { onClick: () => void }) {
-  return (
-    <button type="button" className="icon close" onClick={onClick} title={titled(t('Close'), 'Esc')} aria-label={t('Close')}>
-      <X size={16} />
-    </button>
-  )
 }
 
 function ExtensionForm({ form, onDone }: { form: Form; onDone: (values: Values | null) => void }) {

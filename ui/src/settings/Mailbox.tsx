@@ -1,11 +1,10 @@
-import { Pencil, Plus, Trash2, X } from 'lucide-react'
+import { Pencil, Plus, Trash2 } from 'lucide-react'
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { accountName, call } from '../api'
 import { AllowAccess } from './Access'
-import { Dialog } from '../components/Dialog'
+import { CloseButton, Dialog } from '../components/Dialog'
 import { folderName } from '../mail/folders'
 import { t } from '../i18n'
-import { titled } from '../keys'
 import { filterOf } from '../mail/searches'
 import type { Account } from '../../../server/api/accounts.js'
 import type { Audience, AutoReply, Filter, FilterThen, FilterWhen, Filters, Folder } from '../../../server/api/mail.js'
@@ -29,9 +28,7 @@ const AUDIENCE: Record<Audience, string> = { all: phrase('Everyone'), contacts: 
 function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
   return (
     <Dialog className="sheet writing mailbox" label={title} onClose={onClose}>
-      <button className="icon close" onClick={onClose} title={titled(t('Close'), 'Esc')} aria-label={t('Close')}>
-        <X size={16} />
-      </button>
+      <CloseButton onClick={onClose} />
       <h2>{title}</h2>
       {children}
     </Dialog>

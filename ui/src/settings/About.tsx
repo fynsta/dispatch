@@ -1,13 +1,13 @@
-import { ArrowUpRight, Code2, X } from 'lucide-react'
+import { ArrowUpRight, Code2 } from 'lucide-react'
 import appIcon from '../../../assets/icon.svg'
 import { version } from '../../../package.json'
-import { Dialog } from '../components/Dialog'
+import { CloseButton, Dialog } from '../components/Dialog'
 import { t } from '../i18n'
 
 export function About({ onClose }: { onClose: () => void }) {
   return (
     <Dialog className="sheet about" label={t('About Dispatch')} onClose={onClose} onKeyDown={(e) => e.key === 'Escape' && (e.stopPropagation(), onClose())}>
-      <button className="icon close" aria-label={t('Close')} onClick={onClose} autoFocus><X size={18} /></button>
+      <CloseButton onClick={onClose} />
       <div className="about-brand">
         <img className="about-icon" src={appIcon} alt="" width={112} height={112} />
         <h2>Dispatch</h2>

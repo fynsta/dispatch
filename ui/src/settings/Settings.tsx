@@ -1,6 +1,6 @@
 import { Search, X } from 'lucide-react'
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
-import { Dialog } from '../components/Dialog'
+import { CloseButton, Dialog } from '../components/Dialog'
 import { t } from '../i18n'
 import { composingKey, titled } from '../keys'
 import { stepOf, stepped } from '../listKeys'
@@ -174,9 +174,7 @@ export function SettingsWindow({
           <SubpageSlot.Provider value={{ slot, setCovered }}>{children}</SubpageSlot.Provider>
         </div>
       </div>
-      <button className="icon close" onClick={onClose} title={titled(t('Close'), 'Esc')} aria-label={t('Close')}>
-        <X size={16} />
-      </button>
+      <CloseButton onClick={onClose} />
     </Dialog>
   )
 }

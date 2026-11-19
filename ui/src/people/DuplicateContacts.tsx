@@ -1,9 +1,9 @@
-import { Check, Mail, X } from 'lucide-react'
+import { Check, Mail } from 'lucide-react'
 import { useEffect, useState, type KeyboardEvent } from 'react'
 import { gains, mergedOf, planOf } from '../../../server/contacts/duplicates.ts'
 import { call } from '../api'
 import { Avatar } from '../components/Avatar'
-import { Dialog } from '../components/Dialog'
+import { CloseButton, Dialog } from '../components/Dialog'
 import { Empty } from '../components/EmptyArt'
 import { listed, t, tn } from '../i18n'
 import { titled } from '../keys'
@@ -99,9 +99,7 @@ export function DuplicateContacts({ accounts, version, onMerged, onClose }: {
 
   return (
     <Dialog className="sheet contact-merge" label={t('Duplicate contacts')} onClose={onClose} onKeyDown={onKey}>
-      <button type="button" className="icon close" onClick={onClose} title={titled(t('Close'), 'Esc')} aria-label={t('Close')}>
-        <X size={16} />
-      </button>
+      <CloseButton onClick={onClose} />
       <h2>{t('Duplicate contacts')}</h2>
       {!groups ? (
         failure ? (

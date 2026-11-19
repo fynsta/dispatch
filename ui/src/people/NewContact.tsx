@@ -1,9 +1,7 @@
-import { X } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { accountName } from '../api'
-import { Dialog } from '../components/Dialog'
+import { CloseButton, Dialog } from '../components/Dialog'
 import { t } from '../i18n'
-import { titled } from '../keys'
 import { useWork } from '../useWork'
 import type { Account } from '../../../server/api/accounts.js'
 import type { AddressBook } from '../../../server/api/people.js'
@@ -42,9 +40,7 @@ export function NewContactSheet({ places, start = '', onSave, onManage, onClose 
 
   return (
     <Dialog as="form" className="sheet new-contact" label={t('New contact')} onClose={onClose} onSubmit={submit}>
-      <button type="button" className="icon close" onClick={onClose} title={titled(t('Close'), 'Esc')} aria-label={t('Close')}>
-        <X size={16} />
-      </button>
+      <CloseButton onClick={onClose} />
       <h2>{t('New contact')}</h2>
       <label className="stacked">
         <span>{t('Name')}</span>
