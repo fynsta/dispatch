@@ -43,8 +43,7 @@
   display: none;
 }
 
-/* What is done to the thing picked, and the search field, stand in the head as Mail's own do. */
-.section-head-actions,
+/* The search field stands in the head as Mail's own does. */
 .section-head-search {
   display: contents;
 }

@@ -11,7 +11,7 @@ const byName = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base'
 export const SubpageSlot = createContext<{ slot: HTMLElement | null; setCovered: (covered: boolean) => void }>({ slot: null, setCovered: () => {} })
 
 /** A page in place of the section, such as a long list, with Back to the section. */
-export function Subpage({ title, onBack, children }: { title: string; onBack: () => void; children: ReactNode }) {
+function Subpage({ title, onBack, children }: { title: string; onBack: () => void; children: ReactNode }) {
   const { slot, setCovered } = useContext(SubpageSlot)
   useEffect(() => {
     setCovered(true)

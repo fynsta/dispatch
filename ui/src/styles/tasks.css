@@ -179,10 +179,6 @@
   opacity: 0.5;
 }
 
-.tasks-new-list {
-  margin: var(--s3) var(--s3) var(--s4);
-}
-
 .task > .tick {
   grid-row: 1 / 4;
   align-self: start;
@@ -487,19 +483,6 @@
 /* Whom it is from, in People, below the card. */
 .task-person {
   margin-top: var(--s2);
-}
-
-/* Where a task is kept, and deleting it, at the foot of its page. */
-.task-foot {
-  display: flex;
-  align-items: center;
-  gap: var(--s3);
-  margin-left: 34px;
-}
-
-.task-foot .task-source {
-  flex: 1;
-  margin: 0;
 }
 
 .task-source {

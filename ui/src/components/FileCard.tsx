@@ -5,7 +5,7 @@ import { size } from '../compose/largest'
 import { isPicture, kindOf, nameParts } from '../../../server/mail/filekinds.ts'
 import { safeName } from '../mail/mailfiles'
 
-export type CardFile = { filename: string; contentType: string; size: number; locked?: boolean; pages?: number }
+type CardFile = { filename: string; contentType: string; size: number; locked?: boolean; pages?: number }
 
 /** A file's size, after how many pages it has where that is known. */
 const sizeOf = (file: CardFile) => [file.pages && tn(file.pages, '{n} page', '{n} pages'), size(file.size)].filter(Boolean).join(' · ')

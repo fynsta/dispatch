@@ -15,7 +15,7 @@ import {
 import { locale, t } from '../i18n'
 
 /** Contact details as typed in the form: the birthday as day/month/year strings, year empty if unknown. */
-export type DetailsDraft = Omit<ContactDetails, 'birthday'> & { birthday: { day: string; month: string; year: string } }
+type DetailsDraft = Omit<ContactDetails, 'birthday'> & { birthday: { day: string; month: string; year: string } }
 
 export const draftOf = (details: ContactDetails | null): DetailsDraft => {
   const parts = details?.birthday ? birthdayParts(details.birthday) : null

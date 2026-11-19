@@ -277,7 +277,7 @@ export function EventDetail({ id, occurrence, renamed, color, calendar, version,
 }
 
 /** Right-click menu of an event: open, edit, duplicate, delete, join, and answer (for invitations). Items depend on the loaded event, which says whether it is the user's own. */
-export function EventMenu({
+function EventMenu({
   occurrence,
   x,
   y,

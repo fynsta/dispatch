@@ -9,7 +9,7 @@ import { useReorder, type Spot } from '../order'
 import { ContextMenu } from './ContextMenu'
 import type { Command } from './Palette'
 
-export type RailItem<Id extends string = string> = {
+type RailItem<Id extends string = string> = {
   id: Id
   label: string
   icon: LucideIcon
