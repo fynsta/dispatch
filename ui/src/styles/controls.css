@@ -200,6 +200,11 @@
   overflow: hidden;
 }
 
+/* A date's or time's picker opens past its card. */
+.settings-card:has(.date-picker-month, .time-picker-list) {
+  overflow: visible;
+}
+
 .settings-card > * {
   margin: 0;
   padding: var(--s3) var(--s4);

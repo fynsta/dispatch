@@ -1,0 +1,7 @@
+{
+  "account": { "name": "Mila Krause", "email": "mila@test.local" },
+  "signature": "Mila Krause",
+  "server": true,
+  "calendars": [{ "name": "Work", "color": "#1BADF8", "events": [{ "summary": "Q4 planning", "day": 1, "at": "10:00", "minutes": 90 }] }],
+  "messages": [{ "from": "Lena Vogel <lena@fieldwork.test>", "subject": "Offsite plan", "text": "Hi Mila,\n\nsee you on Thursday.\n\nLena", "minutesAgo": 90 }]
+}

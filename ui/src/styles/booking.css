@@ -45,8 +45,7 @@
   gap: var(--s3);
 }
 
-.settings-body .booking-range input[type='time'],
-.settings-body .booking-day-off-add input[type='date'] {
+.settings-body .booking-range .time-picker-value {
   width: auto;
 }
 
@@ -59,9 +58,5 @@
 .booking-day-off-add .settings-card-add {
   width: auto;
   margin-left: auto;
-}
-
-.booking-day-off-add .settings-card-add:disabled {
-  color: var(--muted);
 }
 

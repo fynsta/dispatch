@@ -4,9 +4,12 @@ import { call } from '../api'
 import { locale, t, tn } from '../i18n'
 import { useCalled } from '../useCalled'
 import { Choice, Group, Hint, Switch } from '../components/Controls'
+import { DatePicker } from '../components/DatePicker'
+import { TimePicker } from '../components/TimePicker'
 import { calendarName } from './Calendars'
 import type { SectionEntry } from '../settings/sections'
 import { phrase } from '../../../server/text/i18n.ts'
+import { dayKey } from '../../../server/text/dates.ts'
 import type { Account } from '../../../server/api/accounts.js'
 import type { BookingChanges, BookingState } from '../../../server/api/link.js'
 import type { CalendarInfo } from '../../../server/api/calendar.js'
@@ -21,6 +24,11 @@ export const bookingSection: SectionEntry = {
   ],
 }
 
+const today = () => {
+  const day = dayKey(new Date())
+  return { from: day, to: day }
+}
+
 /**
  * Settings → Booking, available once Dispatch is linked to a server with a public address (see AVAILABILITY.md):
  * the booking link, bookable hours and lengths, which calendars count as busy, the calendar bookings go into, and the
@@ -31,7 +39,7 @@ export function BookingSettings({ calendars, accounts, onCopy }: { calendars: Ca
   const [writable, setWritable] = useState<CalendarInfo[]>([])
   const [error, setError] = useState<string | null>(null)
   const [renewing, setRenewing] = useState(false)
-  const [dayOff, setDayOff] = useState({ from: '', to: '' })
+  const [dayOff, setDayOff] = useState(today)
 
   const reload = () =>
     call('GET /api/booking')
@@ -113,9 +121,9 @@ export function BookingSettings({ calendars, accounts, onCopy }: { calendars: Ca
                 {!ranges.length && <span className="muted small">{t('Not offered')}</span>}
                 {ranges.map(([from, to], i) => (
                   <span key={i} className="booking-range">
-                    <input type="time" aria-label={t('From')} value={from} onChange={(e) => setHours(day, ranges.map((r, j) => (j === i ? [e.target.value, r[1]] : r)))} />
+                    <TimePicker label={t('From')} value={from} onChange={(time) => setHours(day, ranges.map((r, j) => (j === i ? [time, r[1]] : r)))} />
                     –
-                    <input type="time" aria-label={t('Until')} value={to} onChange={(e) => setHours(day, ranges.map((r, j) => (j === i ? [r[0], e.target.value] : r)))} />
+                    <TimePicker label={t('Until')} value={to} onChange={(time) => setHours(day, ranges.map((r, j) => (j === i ? [r[0], time] : r)))} />
                     {ranges.length > 1 && (
                       <button className="icon small" aria-label={t('Remove')} onClick={() => setHours(day, ranges.filter((_, j) => j !== i))}>
                         <Trash2 size={13} />
@@ -163,14 +171,10 @@ export function BookingSettings({ calendars, accounts, onCopy }: { calendars: Ca
         ))}
         {!s.daysOff.length && <p className="settings-card-empty">{t('No days off yet.')}</p>}
         <div className="booking-day-off-add">
-          <input type="date" aria-label={t('First day off')} value={dayOff.from} onChange={(e) => setDayOff({ from: e.target.value, to: dayOff.to && dayOff.to >= e.target.value ? dayOff.to : e.target.value })} />
+          <DatePicker label={t('First day off')} value={dayOff.from} onChange={(from) => setDayOff({ from, to: dayOff.to >= from ? dayOff.to : from })} />
           –
-          <input type="date" aria-label={t('Last day off')} value={dayOff.to} min={dayOff.from} onChange={(e) => setDayOff({ ...dayOff, to: e.target.value })} />
-          <button
-            className="settings-card-add"
-            disabled={!dayOff.from}
-            onClick={() => (save({ daysOff: [...s.daysOff, { from: dayOff.from, to: dayOff.to || dayOff.from }].sort((a, b) => a.from.localeCompare(b.from)) }), setDayOff({ from: '', to: '' }))}
-          >
+          <DatePicker label={t('Last day off')} value={dayOff.to} min={dayOff.from} onChange={(to) => setDayOff({ ...dayOff, to })} />
+          <button className="settings-card-add" onClick={() => (save({ daysOff: [...s.daysOff, dayOff].sort((a, b) => a.from.localeCompare(b.from)) }), setDayOff(today()))}>
             <Plus size={15} /> {t('Add days off')}
           </button>
         </div>
