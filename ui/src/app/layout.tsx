@@ -248,11 +248,11 @@ function headerTools(scope: AppLayoutScope) {
   const { view, search, searchText, setSearchText } = scope.looking
   const { openThread, alone, index, threads, unloaded, step, hasMore } = scope.list
   const { searches, shownSaved, openSaved, saveSearch, splitOff } = scope.saved
-  const { searchAsSaid, searchTyped, closeSearch, openSearch } = scope.nav
+  const { asking, searchAsSaid, searchTyped, closeSearch, openSearch } = scope.nav
   const { linkHere, openHereInWindow } = scope.windows
   const { setOverlay } = scope.screen
   const { personThread, personVisible } = people
-  const { elsewhere, lone, asking, inFeeds, inContacts, fresh, section } = scope
+  const { elsewhere, lone, inFeeds, inContacts, fresh, section } = scope
   // Tasks and People filter their own lists with a search field of their own, in the same place.
   const ownSearch = section === 'tasks' || (section === 'people' && !openThread)
   const placeholder = section === 'calendar' ? t('Search events and mail') : inFeeds ? t('Search feeds') : t('Search mail, as in Gmail: from:, is:unread… or ? and words')
@@ -669,7 +669,7 @@ type AppLayoutScope = SidebarScope &
     AppScope,
     | 'composer' | 'files' | 'fileDrop' | 'list' | 'nav' | 'settingsOps' | 'space' | 'sections'
     | 'title' | 'subtitle' | 'lone' | 'arrived' | 'mailOnly' | 'spamLabel' | 'answering'
-    | 'picked' | 'listed' | 'marksRead' | 'labelling' | 'elsewhere' | 'asking' | 'inFeeds' | 'inContacts' | 'fresh' | 'besideList'
+    | 'picked' | 'listed' | 'marksRead' | 'labelling' | 'elsewhere' | 'inFeeds' | 'inContacts' | 'fresh' | 'besideList'
     | 'pane' | 'feedIcons' | 'kb' | 'startAt' | 'safetyVersion'
     | 'isFeed' | 'reader' | 'readOnOpen' | 'images' | 'removeInvite' | 'answeredInvite' | 'openMail'
   > & { messageList: React.JSX.Element; overlays: React.JSX.Element }

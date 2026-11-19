@@ -4,7 +4,7 @@ import type { ReaderControl } from '../mail/Reader'
 import type { Images } from '../mail/reading'
 import type { View } from '../mail/Sidebar'
 import type { Thread } from '../mail/threads'
-import { appNavigation } from './navigation'
+import { useNavigation } from './useNavigation'
 import { outboxActions } from './outbox'
 import type { Section } from './sections'
 import type { SectionId } from '../../../server/sections.ts'
@@ -49,7 +49,7 @@ export type AppScope = {
   triage: ReturnType<typeof useTriage>
   files: ReturnType<typeof useMailFiles>
   saved: ReturnType<typeof useSearches>
-  nav: ReturnType<typeof appNavigation>
+  nav: ReturnType<typeof useNavigation>
   windows: ReturnType<typeof windowLinks>
   outboxOps: ReturnType<typeof outboxActions>
   settingsOps: ReturnType<typeof settingsActions>
@@ -71,7 +71,6 @@ export type AppScope = {
   accountsOf: (ids: string[]) => Account[]
   answering: () => Answering | undefined
   arrived: boolean
-  asking: boolean
   besideList: boolean
   dictating: boolean
   dismissWarning: (how: { messageId: string } | { sender: string }) => void

@@ -54,7 +54,7 @@ import { AppOverlays } from './app/overlays'
 import { AppLayout } from './app/layout'
 import type { AppScope } from './app/scope'
 import { settingsActions } from './app/settings'
-import { appNavigation } from './app/navigation'
+import { useNavigation } from './app/useNavigation'
 import { useServerEvents } from './app/useServerEvents'
 import { useKeyboard } from './app/useKeyboard'
 import { MailList } from './app/list'
@@ -93,16 +93,12 @@ function Main() {
     refreshScheduled, outbox, refreshOutbox, setDesktop, notify,
   } = data
   const { setOverlay } = screen
-  const { section, view, setView, show, showSection, search, setSearch, setSearchText, viewRole } = looking
+  const { section, view, setView, show, showSection, search, viewRole } = looking
   const shared = useShared()
   // With a reading pane, mail opens beside the list (right or below) instead of replacing it.
   const pane = settings.appearance?.readingPane ?? 'off'
   const listKept = pane !== 'off'
   const room = useRoom({ pane, settings, saveSettings })
-  // Whether AI is turning words typed after ? into a search.
-  const [asking, setAsking] = useState(false)
-  // The search was closed while reading one of its results; it ends once that conversation is left, and stays open until then.
-  const [leavingSearch, setLeavingSearch] = useState(false)
   // A window opened at one thing shows only that (see focusedWindow): nothing until its link arrives. `lone` means a
   // single conversation, and its window closes when the user goes back or the conversation leaves.
   const [arrived, setArrived] = useState(!focusedWindow)
@@ -133,7 +129,6 @@ function Main() {
     setStartAt,
     checked,
     all,
-    keepOpen,
     threads,
     sizes,
     index,
@@ -192,6 +187,9 @@ function Main() {
   /** The account new mail is written from: the account shown, else the first. */
   const writingAccount = () => (view.account && !inFeeds && !inContacts ? view.account : accounts?.[0]?.id)
 
+  const nav = useNavigation({ together, calendar, sections, openAlone, besideList, recheckSafety })
+  const { searching, searchFor, showLabel, dismissWarning, openEvent, closeSearch, short, cycleInbox } = nav
+
   // Composing and sending.
   const composer = useCompose({ images, writingAccount })
   const {
@@ -219,7 +217,7 @@ function Main() {
   // a feed item has nobody to show.
   const listThread = !openThread && !elsewhere && !inContacts && !besideList && threads[index] && !isFeed(threads[index]) ? threads[index] : null
   // What a search finds besides mail (not in feeds or People).
-  const searchedElsewhere = search && !leavingSearch && !inFeeds && !inContacts ? search : ''
+  const searchedElsewhere = searching && !inFeeds && !inContacts ? search : ''
   const people = usePeople({
     inContacts,
     everyoneWanted: peopleOn && Boolean(plainWords(searchedElsewhere)),
@@ -287,10 +285,6 @@ function Main() {
     if (!focusedWindow || !arrived) return
     document.title = lone ? openThread?.subject || t('(no subject)') : windowTitle(section, placeShown)
   })
-
-  useEffect(() => {
-    if (leavingSearch && !openThread) (setLeavingSearch(false), setSearch(''))
-  }, [leavingSearch, openThread])
 
   /**
    * Prefetches the conversations likely to open next so they show instantly: the one under the pointer, the selected or
@@ -494,22 +488,9 @@ function Main() {
     notify(t('Images from {sender} will show', { sender: address.replace(/^@/, '') }))
   }
 
-  function searchFor(text: string) {
-    setLeavingSearch(false)
-    setSearchText(text)
-    setSearch(text)
-  }
-
   // Saved searches and the inbox splits made from them.
   const saved = useSearches({ searchFor, markDone })
   const { searches, inboxView, splits, splitShown, splitsShown, showSplit, splitOff, doneWithAll, saveSearch, moveSearch } = saved
-
-  const nav = appNavigation({
-    together, setReading, show, settings, setSettings, notify, calendar, section, sections, view, showSection, inContacts, inFeeds,
-    accounts, folders, setOverlay, setLeavingSearch, setSearchText, search, openAlone, setAsking, searchFor,
-    openThread, besideList, keepOpen, setSearch, setView, saveSettings, recheckSafety,
-  })
-  const { showLabel, dismissWarning, openEvent, closeSearch, short, cycleInbox } = nav
 
   const runShortcut = (id: string): boolean => shortcut(id, scope)
 
@@ -542,7 +523,6 @@ function Main() {
       : accountOfView && folderOfView?.role === 'trash'
         ? [{ account: accountOfView, folder: folderOfView }]
         : []
-  const searching = search && !leavingSearch
   const title = searching
     ? t('Search')
     : inContacts
@@ -599,7 +579,7 @@ function Main() {
   const scope: AppScope = {
     data, screen, looking, list, composer, triage, files, saved, nav, windows, outboxOps, settingsOps, calendar, tasks,
     people, booking, extensions, feedOps, folderOps, tour, fileDrop, space, side,
-    accounts: accounts ?? [], accountsOf, answering, arrived, asking, besideList, dictating,
+    accounts: accounts ?? [], accountsOf, answering, arrived, besideList, dictating,
     dismissWarning, elsewhere, feedOfView, feedIcons, fresh, inContacts, inFeeds, isFeed, kb,
     labelling, listCommands, listed, lone, mailOnly, marksRead,
     open, openedOut, openConversationLength, openMail, pane, peopleOn, picked, readOnOpen, reader, refresh,

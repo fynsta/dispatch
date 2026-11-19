@@ -1,30 +1,54 @@
+import { useEffect, useState } from 'react'
 import { t } from '../i18n'
-import { call, FEEDS, shortName } from '../api'
+import { call, CONTACTS, FEEDS, shortName } from '../api'
 import { withRecent } from '../mail/searches'
 import { roleName } from '../mail/folders'
 import { roleSearch } from '../../../server/mail/foldernames.ts'
 import { msOf } from '../calendar/calendar'
 import { TOGETHER, type View } from '../mail/Sidebar'
 import { listOf, SECTIONS, type Section } from './sections'
-import type { SectionId } from '../../../server/sections.ts'
-import type { Overlay } from './shared'
-import type { Looking } from './view'
+import { useData } from './data'
+import { useList } from './listing'
+import { useScreen } from './screen'
+import { useView } from './view'
 import { useCalendar } from './useCalendar'
-import { useMailList } from './useMailList'
-import type * as React from 'react'
 import type { Account } from '../../../server/api/accounts.js'
-import type { Folder, Summary } from '../../../server/api/mail.js'
+import type { Summary } from '../../../server/api/mail.js'
 import type { Found } from '../../../server/api/ai.js'
-import type { Settings } from '../../../server/api/settings.js'
 import type { Occurrence } from '../../../server/api/calendar.js'
 
 /** Navigation: Go to, cycling inboxes, labels, and search (typed, asked in words, or found by Ask) and leaving it. */
-export function appNavigation(scope: AppNavigationScope) {
-  const {
-    together, setReading, show, settings, setSettings, notify, calendar, section, sections, view, showSection, inContacts, inFeeds,
-    accounts, folders, setOverlay, setLeavingSearch, setSearchText, search, openAlone, setAsking, searchFor,
-    openThread, besideList, keepOpen, setSearch, setView, saveSettings, recheckSafety
-  } = scope
+export function useNavigation({ together, calendar, sections, openAlone, besideList, recheckSafety }: {
+  together: boolean
+  calendar: Pick<ReturnType<typeof useCalendar>, 'showEvent'>
+  sections: Section[]
+  openAlone: (message: Summary) => void
+  besideList: boolean
+  recheckSafety: () => void
+}) {
+  const { settings, setSettings, saveSettings, notify, accounts, folders } = useData()
+  const { section, view, setView, show, showSection, search, setSearch, setSearchText } = useView()
+  const { setOverlay } = useScreen()
+  const { setReading, openThread, keepOpen } = useList()
+  const inFeeds = view.account === FEEDS
+  const inContacts = view.account === CONTACTS
+  // Whether AI is turning words typed after ? into a search.
+  const [asking, setAsking] = useState(false)
+  // The search was closed while reading one of its results; it ends once that conversation is left, and stays open until then.
+  const [leavingSearch, setLeavingSearch] = useState(false)
+  const searching = Boolean(search) && !leavingSearch
+
+  useEffect(() => {
+    if (leavingSearch && !openThread) (setLeavingSearch(false), setSearch(''))
+  }, [leavingSearch, openThread])
+
+  /** Searches the shown list for `text`, shown in the search field. */
+  function searchFor(text: string) {
+    setLeavingSearch(false)
+    setSearchText(text)
+    setSearch(text)
+  }
+
   /** Shows a label's list, as when it is picked in the sidebar. */
   function showLabel(accountId: string, path: string) {
     setReading(false)
@@ -139,37 +163,8 @@ export function appNavigation(scope: AppNavigationScope) {
     setView(inboxes[(at + delta + inboxes.length) % inboxes.length])
     return true
   }
-  return { showLabel, dismissWarning, goTo, openSearch, openFound, openEvent, searchAsSaid, closeSearch, searchTyped, searchAll, short, cycleInbox }
-}
-
-export type AppNavigationScope = {
-  together: boolean
-  setReading: ReturnType<typeof useMailList>['setReading']
-  show: (next: View) => void
-  settings: Settings
-  setSettings: React.Dispatch<React.SetStateAction<Settings>>
-  notify: (text: string, undo?: boolean, duration?: number) => void
-  calendar: Pick<ReturnType<typeof useCalendar>, 'showEvent'>
-  section: SectionId
-  sections: Section[]
-  view: View
-  showSection: Looking['showSection']
-  inContacts: boolean
-  inFeeds: boolean
-  accounts: Account[] | null
-  folders: Record<string, Folder[]>
-  setOverlay: React.Dispatch<React.SetStateAction<Overlay>>
-  setLeavingSearch: React.Dispatch<React.SetStateAction<boolean>>
-  setSearchText: React.Dispatch<React.SetStateAction<string | null>>
-  search: string
-  openAlone: (message: Summary) => void
-  setAsking: React.Dispatch<React.SetStateAction<boolean>>
-  searchFor: (text: string) => void
-  openThread: ReturnType<typeof useMailList>['openThread']
-  besideList: boolean
-  keepOpen: ReturnType<typeof useMailList>['keepOpen']
-  setSearch: React.Dispatch<React.SetStateAction<string>>
-  setView: React.Dispatch<React.SetStateAction<View>>
-  saveSettings: (changes: Partial<Settings>) => void
-  recheckSafety: () => void
+  return {
+    asking, searching, searchFor, showLabel, dismissWarning, goTo, openSearch, openFound, openEvent, searchAsSaid, closeSearch, searchTyped,
+    searchAll, short, cycleInbox,
+  }
 }
