@@ -2,6 +2,7 @@ import { KeyRound } from 'lucide-react'
 import { useRef, useState, type FormEvent } from 'react'
 import { call } from '../api'
 import { useCalled } from '../useCalled'
+import { useWork } from '../useWork'
 import { either, t } from '../i18n'
 import { longDay } from '../times'
 import { Switch } from '../components/Controls'
@@ -21,23 +22,10 @@ export function PgpSettings({ account, onChanged }: { account: Account; onChange
   const [passphrase, setPassphrase] = useState('')
   const [removing, setRemoving] = useState(false)
   const [copied, setCopied] = useState(false)
-  const [error, setError] = useState('')
-  const [busy, setBusy] = useState(false)
+  const { busy, error, setError, run } = useWork()
   const file = useRef<HTMLInputElement>(null)
 
   useCalled('GET /api/accounts/:id/pgp', [{ id: account.id }], [account.id], (k) => setKey(k?.fingerprint ? k : null), { failed: (e) => setError(e.message) })
-
-  async function run(work: () => Promise<void>) {
-    setBusy(true)
-    setError('')
-    try {
-      await work()
-    } catch (e) {
-      setError((e as Error).message)
-    } finally {
-      setBusy(false)
-    }
-  }
 
   const added = (k: PgpKey) => (setKey(k), setChosen(null), setPassphrase(''), onChanged?.())
   const make = () => run(async () => added(await call('POST /api/accounts/:id/pgp', { id: account.id }, { generate: true })))

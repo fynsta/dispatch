@@ -1,5 +1,6 @@
-import { useState, type KeyboardEvent, type ReactNode } from 'react'
+import type { KeyboardEvent, ReactNode } from 'react'
 import { composingKey } from '../keys'
+import { useWork } from '../useWork'
 import { Dialog } from './Dialog'
 
 /** How a quick line was sent: ↵, ⌘↵ or Tab. */
@@ -37,20 +38,11 @@ export function QuickLine({
   onClose: () => void
   children: ReactNode
 }) {
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const { busy, error, setError, run } = useWork()
 
-  async function send(how: Sent) {
+  function send(how: Sent) {
     if (busy || !hint) return
-    setBusy(true)
-    setError(null)
-    try {
-      await onSend(how)
-    } catch (e) {
-      setError((e as Error).message)
-    } finally {
-      setBusy(false)
-    }
+    run(async () => onSend(how))
   }
 
   function onKeyDown(e: KeyboardEvent) {

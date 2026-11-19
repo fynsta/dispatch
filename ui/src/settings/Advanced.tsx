@@ -4,6 +4,7 @@ import { call, settingsFileUrl } from '../api'
 import { Choice, Group } from '../components/Controls'
 import { t, tn } from '../i18n'
 import { ExportMail } from './ExportMail'
+import { useWork } from '../useWork'
 import type { SectionEntry } from './sections'
 import type { Account } from '../../../server/api/accounts.js'
 import type { Settings, SettingsImported } from '../../../server/api/settings.js'
@@ -90,27 +91,20 @@ export function AdvancedSettings({
  * accounts it names that aren't here; their part is skipped until they are added and the file is imported again.
  */
 function SettingsFile({ onImported }: { onImported?: (shown: Settings) => void }) {
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const { busy, error, run } = useWork()
   const [imported, setImported] = useState<SettingsImported | null>(null)
   const file = useRef<HTMLInputElement>(null)
 
-  async function importFile(e: ChangeEvent<HTMLInputElement>) {
+  function importFile(e: ChangeEvent<HTMLInputElement>) {
     const chosen = e.target.files?.[0]
     e.target.value = ''
     if (!chosen) return
     setImported(null)
-    setError(null)
-    setBusy(true)
-    try {
+    run(async () => {
       const result = await call('POST /api/settings/file', { text: await chosen.text() })
       setImported(result)
       onImported?.(result.shown)
-    } catch (e) {
-      setError((e as Error).message)
-    } finally {
-      setBusy(false)
-    }
+    })
   }
 
   return (

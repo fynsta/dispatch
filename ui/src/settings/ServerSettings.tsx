@@ -3,6 +3,7 @@ import { useEffect, useState, type KeyboardEvent } from 'react'
 import { call } from '../api'
 import { t, tn } from '../i18n'
 import { computer } from '../platform'
+import { useWork } from '../useWork'
 import { Group, Hint } from '../components/Controls'
 import type { SectionEntry } from './sections'
 import { hostOf } from '../../../server/net/hosts.ts'
@@ -27,8 +28,7 @@ export function ServerSettings() {
   const [state, setState] = useState<ServerState | null>(null)
   const [url, setUrl] = useState('')
   const [token, setToken] = useState('')
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const { busy, error, run } = useWork()
   const [stuck, setStuck] = useState(false) // unlinking could not reach the server to take back its jobs
   // The public address as typed, and whether a Dispatch server answered at the saved one.
   const [address, setAddress] = useState<string | null>(null)
@@ -43,51 +43,26 @@ export function ServerSettings() {
     return () => clearInterval(timer)
   }, [])
 
-  async function link() {
+  function link() {
     if (!url.trim() || !token.trim()) return
-    setBusy(true)
-    setError(null)
-    try {
+    run(async () => {
       setState(await call('POST /api/server', { url, token }))
       setUrl('')
       setToken('')
-    } catch (e) {
-      setError((e as Error).message)
-    } finally {
-      setBusy(false)
-    }
+    })
   }
 
-  async function unlink(anyway = false) {
-    setBusy(true)
-    setError(null)
-    try {
-      setState(await call('DELETE /api/server', { anyway }))
-      setStuck(false)
-    } catch (e) {
-      setError((e as Error).message)
-      setStuck(true)
-    } finally {
-      setBusy(false)
-    }
-  }
+  const unlink = (anyway = false) => run(async () => setState(await call('DELETE /api/server', { anyway }))).then((done) => setStuck(!done))
 
   /** Saves the public address of the server (used by booking links); '' removes it. */
-  async function savePublic(value: string) {
-    setBusy(true)
-    setError(null)
-    try {
+  const savePublic = (value: string) =>
+    run(async () => {
       const saved = await call('PUT /api/server/public', { address: value })
       setState((s) => (s?.linked ? { ...s, public: saved.public } : s))
       setAnswers(saved.answers)
       setAddress(null)
       setChanging(false)
-    } catch (e) {
-      setError((e as Error).message)
-    } finally {
-      setBusy(false)
-    }
-  }
+    })
 
   const onField = (e: KeyboardEvent) => e.key === 'Enter' && (e.preventDefault(), link())
 

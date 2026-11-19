@@ -2,6 +2,7 @@ import { ShieldCheck } from 'lucide-react'
 import { useRef, useState, type FormEvent } from 'react'
 import { call } from '../api'
 import { useCalled } from '../useCalled'
+import { useWork } from '../useWork'
 import { either, t } from '../i18n'
 import { longDay } from '../times'
 import { shown } from '../keys'
@@ -19,8 +20,7 @@ export function CertificateSettings({ account, onChanged }: { account: Account; 
   const [certificate, setCertificate] = useState<Certificate | null | undefined>(undefined)
   const [chosen, setChosen] = useState<File | null>(null)
   const [password, setPassword] = useState('')
-  const [error, setError] = useState('')
-  const [busy, setBusy] = useState(false)
+  const { busy, error, setError, run } = useWork()
   const [identities, setIdentities] = useState<KeychainIdentity[]>([])
   const file = useRef<HTMLInputElement>(null)
 
@@ -34,18 +34,6 @@ export function CertificateSettings({ account, onChanged }: { account: Account; 
     { failed: () => setIdentities([]) },
   )
   useCalled('GET /api/accounts/:id/smime', [{ id: account.id }], [account.id], (c) => setCertificate(c?.addresses ? c : null), { failed: (e) => setError(e.message) })
-
-  async function run(work: () => Promise<void>) {
-    setBusy(true)
-    setError('')
-    try {
-      await work()
-    } catch (e) {
-      setError((e as Error).message)
-    } finally {
-      setBusy(false)
-    }
-  }
 
   const add = (e: FormEvent) => {
     e.preventDefault()

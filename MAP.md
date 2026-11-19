@@ -183,6 +183,7 @@ Server and UI have a folder per area, under `server/` and `ui/src/`:
   its text is `mail/MessageFiles.tsx`, and a file shown in the window `mail/FileViewer.tsx`), `VideoPlayer.tsx` the
   video player of both the file viewer and mail frames (`playersIn`), and the switches and choices settings are made of (`Controls.tsx`).
   At the top of `ui/src/`: `useCalled.ts` calls a route from an effect, dropping answers that come too late;
+  `useWork.ts` runs a form's or pane's work one at a time, with its spinner and the error it failed with;
   `listKeys.ts` moves ↑ and ↓ through a list; `order.ts` keeps the order things are dragged into; `stored.ts` keeps a window's conveniences in the browser;
   `useRowMotion.ts` slides away rows that leave a list and glides the rest into place, `useEmptied.ts` says a list was
   just emptied, which `Empty` marks, and `useRising.ts` that a value just went up, for something to bump once.

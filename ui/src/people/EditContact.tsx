@@ -7,6 +7,7 @@ import type { ContactDetails } from '../../../server/contacts/details.ts'
 import { detailsOf, draftOf, EditDetails } from './EditDetails'
 import { Avatar } from '../components/Avatar'
 import { t } from '../i18n'
+import { useWork } from '../useWork'
 import { composingKey, shown as keyShown } from '../keys'
 import type { PersonInfo } from '../../../server/api/people.js'
 
@@ -24,8 +25,7 @@ export function EditContact({ info, onSave, onCancel }: { info: PersonInfo; onSa
   })
   const [draft, setDraft] = useState(() => draftOf(info.details))
   const [adding, setAdding] = useState('')
-  const [error, setError] = useState<string | null>(null)
-  const [busy, setBusy] = useState(false)
+  const { busy, error, setError, run } = useWork()
   const set = (change: Partial<typeof fields>) => (setFields((f) => ({ ...f, ...change })), setError(null))
   const typed = adding.trim().toLowerCase()
 
@@ -36,20 +36,13 @@ export function EditContact({ info, onSave, onCancel }: { info: PersonInfo; onSa
     setAdding('')
   }
 
-  async function submit(e?: FormEvent) {
+  function submit(e?: FormEvent) {
     e?.preventDefault()
     if (busy) return
     if (typed) return add()
     const made = detailsOf(draft)
     if ('refusal' in made) return setError(made.refusal)
-    setBusy(true)
-    try {
-      await onSave({ ...fields, name: fields.name.trim(), organization: fields.organization.trim(), title: fields.title.trim(), labels: cleanLabels(fields.labels, fields.addresses), details: made.details })
-    } catch (err) {
-      setError((err as Error).message)
-    } finally {
-      setBusy(false)
-    }
+    run(() => onSave({ ...fields, name: fields.name.trim(), organization: fields.organization.trim(), title: fields.title.trim(), labels: cleanLabels(fields.labels, fields.addresses), details: made.details }))
   }
 
   // ⌘↵ saves from any field, Esc cancels; ↵ in the address field adds the typed address.

@@ -3,6 +3,7 @@ import { useRef, useState, type ChangeEvent } from 'react'
 import { call, opmlUrl } from '../api'
 import { t, tn } from '../i18n'
 import { shown } from '../keys'
+import { useWork } from '../useWork'
 import { Choice, Group, Hint, Switch } from '../components/Controls'
 import type { SectionEntry } from './sections'
 import { sectionOn } from '../../../server/sections.ts'
@@ -93,26 +94,16 @@ export function FeedSettings({
 
 /** Subscribing to a feed or importing an OPML file, and exporting the subscriptions. `onChanged` runs after an import. */
 function Following({ onSubscribe, onChanged }: { onSubscribe: () => void; onChanged: () => void }) {
-  const [error, setError] = useState<string | null>(null)
-  const [busy, setBusy] = useState(false)
+  const { busy, error, run } = useWork(onChanged)
   const [imported, setImported] = useState<Imported | null>(null)
   const file = useRef<HTMLInputElement>(null)
 
-  async function importFile(e: ChangeEvent<HTMLInputElement>) {
+  function importFile(e: ChangeEvent<HTMLInputElement>) {
     const chosen = e.target.files?.[0]
     e.target.value = ''
     if (!chosen) return
     setImported(null)
-    setError(null)
-    setBusy(true)
-    try {
-      setImported(await call('POST /api/feeds/opml', { text: await chosen.text() }))
-      onChanged()
-    } catch (e) {
-      setError((e as Error).message)
-    } finally {
-      setBusy(false)
-    }
+    run(async () => setImported(await call('POST /api/feeds/opml', { text: await chosen.text() })))
   }
 
   return (

@@ -8,6 +8,7 @@ import { accountName, call } from '../api'
 import { ServiceIcon, SERVICE_NAMES, type Service } from './Services'
 import { AccountBadge } from '../mail/Sidebar'
 import { WelcomeArt } from './Welcome'
+import { useWork } from '../useWork'
 import { phrase } from '../../../server/text/i18n.ts'
 import type { Account, Discovery, NewAccount, Server } from '../../../server/api/accounts.js'
 
@@ -72,23 +73,19 @@ type Props = {
  */
 export function Accounts({ accounts, start, signatures = {}, onSave = () => {}, onMailbox, onChanged, onCertificate }: Props) {
   const [step, setStep] = useState<Step>(start ?? (accounts.length ? { name: 'list' } : { name: 'email' }))
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
+  const work = useWork()
+  const { busy, error } = work
   // When the server is missing or doesn't answer, the server settings open so they can be checked.
   const [serversWrong, setServersWrong] = useState(false)
 
-  async function run(work: () => Promise<void>) {
-    setBusy(true)
-    setError('')
+  const run = (task: () => Promise<void>) => {
     setServersWrong(false)
-    try {
-      await work()
-    } catch (e) {
-      setError((e as Error).message)
-      if ((e as { servers?: boolean }).servers) setServersWrong(true)
-    } finally {
-      setBusy(false)
-    }
+    work.run(() =>
+      task().catch((e) => {
+        if ((e as { servers?: boolean }).servers) setServersWrong(true)
+        throw e
+      }),
+    )
   }
 
   // Polls until the browser sign-in completes.

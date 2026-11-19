@@ -4,6 +4,7 @@ import { accountName } from '../api'
 import { Dialog } from '../components/Dialog'
 import { t } from '../i18n'
 import { titled } from '../keys'
+import { useWork } from '../useWork'
 import type { Account } from '../../../server/api/accounts.js'
 import type { AddressBook } from '../../../server/api/people.js'
 
@@ -29,22 +30,14 @@ export function NewContactSheet({ places, start = '', onSave, onManage, onClose 
   const typed = start.trim()
   const [fields, setFields] = useState<NewContactFields>({ name: typed.includes('@') ? '' : typed, address: typed.includes('@') ? typed : '', organization: '' })
   const [where, setWhere] = useState(places[0] ? placeKey(places[0]) : '')
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const { busy, error, setError, run } = useWork()
   const place = places.find((p) => placeKey(p) === where)
   const set = (change: Partial<NewContactFields>) => (setFields((f) => ({ ...f, ...change })), setError(null))
 
-  async function submit(e: FormEvent) {
+  function submit(e: FormEvent) {
     e.preventDefault()
     if (!place || !fields.address.trim() || busy) return
-    setBusy(true)
-    try {
-      await onSave({ name: fields.name.trim(), address: fields.address.trim(), organization: fields.organization.trim() }, place)
-    } catch (e) {
-      setError((e as Error).message)
-    } finally {
-      setBusy(false)
-    }
+    run(() => onSave({ name: fields.name.trim(), address: fields.address.trim(), organization: fields.organization.trim() }, place))
   }
 
   return (

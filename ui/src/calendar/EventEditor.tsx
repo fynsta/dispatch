@@ -20,6 +20,7 @@ import { ZonePicker } from './ZonePicker'
 import { keptBy } from '../../../server/calendar/reminders.ts'
 import type { Account } from '../../../server/api/accounts.js'
 import type { CalendarEvent, CalendarInfo, EventDraft } from '../../../server/api/calendar.js'
+import { useWork } from '../useWork'
 import { phrase } from '../../../server/text/i18n.ts'
 import { dayKey } from '../../../server/text/dates.ts'
 import { mayChange, movable } from '../../../server/calendar/drafted.ts'
@@ -70,8 +71,7 @@ export function EventEditor({
   const invites = !event || mayChange(event, 'guests')
   const initial = useMemo(() => fieldsOf(event, draft, defaultCalendar(calendars)), [event?.id])
   const [fields, setFields] = useState<Fields>(initial)
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const { busy, error, setError, run } = useWork()
   // A one-day timed event shows its end date only after the user asks for it.
   const [otherDay, setOtherDay] = useState(false)
   const title = useRef<HTMLInputElement>(null)
@@ -87,7 +87,7 @@ export function EventEditor({
   const made = event?.meeting && !initial.link && !(event.location ?? '').includes(event.meeting) ? event.meeting : null
   const files = useEventFiles(account, fields.files, (changed) => set('files', changed))
 
-  async function save(e?: FormEvent) {
+  function save(e?: FormEvent) {
     e?.preventDefault()
     if (busy || files.uploading) return
     if (!fields.calendar) return setError(t('Pick a calendar for the event.'))
@@ -95,17 +95,12 @@ export function EventEditor({
     const after = draftFrom(fields)
     if (msOf(after.end) < msOf(after.start)) return setError(t('The event ends before it starts.'))
     if (fields.repeat && fields.repeat !== KEPT && fields.ends === 'on' && fields.until < fields.startDate) return setError(t('It stops repeating before it starts.'))
-    setBusy(true)
-    setError(null)
-    try {
-      await onSave(fields.calendar, after, changes(draftFrom(initial), after))
-      remember(fields.calendar)
+    const calendar = fields.calendar
+    run(async () => {
+      await onSave(calendar, after, changes(draftFrom(initial), after))
+      remember(calendar)
       onClose()
-    } catch (e) {
-      setError((e as Error).message)
-    } finally {
-      setBusy(false)
-    }
+    })
   }
 
   function onKeyDown(e: KeyboardEvent) {
