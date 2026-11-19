@@ -283,7 +283,7 @@ export async function piecesOf({ source, bodyStructure }: { source: Buffer; body
   const parsed = await simpleParser(source, { ...PARSING, keepCidLinks: true }).catch(() => null)
   const part = htmlPart(bodyStructure)
   const html = part && (part.size ?? 0) <= HTML_MOST ? parsed?.html || '' : ''
-  const byCid = new Map<string, ParsedAttachment>((parsed?.attachments ?? []).filter((a) => a.cid).map((a) => [(a.cid as string).replace(/^<|>$/g, '').trim().toLowerCase(), a]))
+  const byCid = new Map((parsed?.attachments ?? []).map((a) => [contentId({ id: a.cid }), a]))
   const images = imageParts(bodyStructure, html).flatMap((p) => {
     const found = byCid.get(p.cid)
     return found ? [{ cid: p.cid, type: p.type, data: found.content }] : []
@@ -418,14 +418,10 @@ export async function withKeys<P extends Pick<ParsedMail, 'from' | 'attachments'
 }
 
 /** The raw message including headers, without marking it read. */
-export function source(account: MailAccount, path: string, uid: number | string) {
-  return keptFirst(account, path, uid, sourceText, () =>
-    inMailbox(account, path, async (client) => {
-      const fetched = await client.fetchOne(String(uid), { source: true }, { uid: true })
-      if (!fetched || !fetched.source) throw new Error(t('This message is gone; it may have been moved.'))
-      return sourceText(fetched.source)
-    }),
-  )
+export async function source(account: MailAccount, path: string, uid: number | string) {
+  const bytes = await original(account, path, uid)
+  if (!bytes) throw new Error(t('This message is gone; it may have been moved.'))
+  return sourceText(bytes)
 }
 
 /**
