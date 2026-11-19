@@ -88,10 +88,8 @@ export type AppScope = {
   kb: (id: string) => '' | JSX.Element
   labelling: boolean
   listCommands: () => Command[]
-  listed: Thread[]
   lone: boolean
   mailOnly: boolean
-  marksRead: boolean
   open: (i: number, messageId?: string) => void
   openedOut: ReturnType<typeof useOpenedOut>
   openConversationLength: number
@@ -107,7 +105,6 @@ export type AppScope = {
   safetyVersion: number
   sendAndDone: (draft: Draft, saved: Promise<Saved | undefined>, thread: Thread) => void
   showOriginal: () => void
-  spamLabel: string
   startAt: { thread: string; message: string } | undefined
   subtitle: string
   title: string

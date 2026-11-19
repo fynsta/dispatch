@@ -88,7 +88,7 @@ function Main() {
     saveSettings, k, desktop, identities, refreshUnread, scheduled, refreshScheduled, outbox, refreshOutbox, notify,
   } = data
   const { setOverlay } = screen
-  const { section, view, setView, show, showSection, search, viewRole } = looking
+  const { section, view, setView, show, showSection, search } = looking
   const shared = useShared()
   // With a reading pane, mail opens beside the list (right or below) instead of replacing it.
   const pane = settings.appearance?.readingPane ?? 'off'
@@ -116,7 +116,7 @@ function Main() {
   const list = lists[listOf(section)]
   const {
     setSelectedId, reading, setReading, startAt, setStartAt, checked, all, threads, sizes, index, openThread, openConversation,
-    current, listBeside, load, targets,
+    current, listBeside, load,
   } = list
   const appearance = settings.appearance ?? {}
   // Conversations expanded in the list to show their messages (Settings → Appearance → Conversations in the list).
@@ -478,10 +478,6 @@ function Main() {
   // What of the section a window's title names: the search, or the list, but nothing where the section shows all of itself.
   const placeShown = elsewhere || (inFeeds && !folderOfView && !searching) ? '' : searching ? subtitle : title
   const picked = openThread ? 0 : all ? all.length : threads.filter((t) => checked.has(t.id)).length
-  // What the toolbar actions apply to in the list.
-  const listed = openThread ? [] : targets()
-  const marksRead = listed.some((t) => !t.seen)
-  const spamLabel = viewRole === 'spam' ? t('Not spam') : t('Spam')
   // Mail-only actions are hidden from the toolbar and palette for feed items, and where the list isn't shown.
   const mailOnly = !elsewhere && (openThread ? !isFeed(openThread) : !inFeeds && !inContacts)
   // L labels Gmail conversations: the open one, else the account shown, or in All accounts any Gmail account.
@@ -518,10 +514,10 @@ function Main() {
     people, booking, extensions, feedOps, folderOps, tour, fileDrop, space, side,
     accounts: accounts ?? [], accountsOf, answering, arrived, besideList, dictating,
     dismissWarning, elsewhere, folderOfView, feedOfView, feedIcons, fresh, inContacts, inFeeds, isFeed, kb,
-    labelling, listCommands, listed, lone, mailOnly, marksRead,
+    labelling, listCommands, lone, mailOnly,
     open, openedOut, openConversationLength, openMail, pane, peopleOn, picked, readOnOpen, reader, refresh,
     removeInvite, answeredInvite, safetyVersion, section, sections, sendAndDone,
-    showOriginal, spamLabel, startAt, subtitle, title, together, images,
+    showOriginal, startAt, subtitle, title, together, images,
   }
 
   if (!accounts) return <div className="app"><div className="empty app-loading"><span className="spinner" /></div></div>

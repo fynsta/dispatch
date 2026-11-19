@@ -21,7 +21,7 @@ import { Sash } from '../components/Sash'
 import { HeadSlot, SectionHead, SectionHeads } from '../components/SectionHead'
 import { Keys, titled } from '../keys'
 import { mac } from '../platform'
-import { labelsOn, type Thread } from '../mail/threads'
+import { labelsOn } from '../mail/threads'
 import { Action, fitting, HeadMore, PickAll } from '../mail/Toolbar'
 import { TaskStrip, TasksView } from '../tasks/TasksView'
 import { sectionBadges } from './badges'
@@ -137,7 +137,6 @@ function sidebarPane(scope: AppLayoutScope) {
 /** The header: title, actions for the open conversation or the list, search and compose. */
 function headerBar(scope: AppLayoutScope) {
   const { k } = scope.data
-  const { openThread } = scope.list
   const { sidebar, toggleSidebar } = scope.side
   const { title, subtitle, section, lone, arrived } = scope
   const listed = section === 'mail' || section === 'feeds'
@@ -146,95 +145,88 @@ function headerBar(scope: AppLayoutScope) {
           {sidebar.hidden && arrived && !lone && <Action icon={<PanelLeftOpen size={18} />} label={t('Show sidebar')} keys={k('sidebar')} onClick={toggleSidebar} />}
           <HeadSlot place="title" />
           {listed && !lone && <SectionHead title={title} subtitle={subtitle} />}
-          {!listed ? <HeadSlot place="actions" /> : openThread ? threadActions(scope, openThread) : listActions(scope)}
+          {listed ? conversationActions(scope) : <HeadSlot place="actions" />}
           {headerTools(scope)}
         </header>
   )
 }
 
-/** Header actions for the open conversation. */
-function threadActions(scope: AppLayoutScope, openThread: Thread) {
-  const { tasks } = scope
+/** Header actions for the open conversation, else for the conversations picked in the list or under the cursor. */
+function conversationActions(scope: AppLayoutScope) {
   const { k } = scope.data
-  const { close, alone } = scope.list
-  const { isDoneless, markDone, mayMove, remove, snoozesHere, snooze, mayMark, star, toggleRead, chooseFolder, isGmail, chooseLabels, isMuted, isShared, toggleMute, spam } = scope.triage
+  const { viewRole } = scope.looking
+  const { openThread, current, close, alone, all, threads, pickAll, setChecked, gathering, targets: picks } = scope.list
+  const { isDoneless, markDone, mayMove, remove, snoozesHere, snooze, mayMark, star, toggleRead, chooseFolder, chooseLabels, isMuted, isShared, toggleMute, spam } = scope.triage
   const { reply } = scope.composer
-  const { tasksOn } = tasks
-  const { lone, title, mailOnly, spamLabel, answering } = scope
+  const { tasks, lone, title, picked, mailOnly, labelling, answering } = scope
+  const targets = openThread ? [openThread] : picks()
+  const none = !current
+  const movable = !none && mayMove(targets)
+  // The open conversation offers Mark unread, read or not.
+  const marksRead = !openThread && targets.some((t) => !t.seen)
   return (
             <div className="actions">
-              {!lone && (
+              {openThread ? (
+                !lone && (
+                  <>
+                    <Action icon={<ArrowLeft size={18} />} label={alone ? t('Back') : t('Back to {folder}', { folder: title })} keys={k('back')} onClick={close} />
+                    <span className="divider" />
+                  </>
+                )
+              ) : (
                 <>
-                  <Action icon={<ArrowLeft size={18} />} label={alone ? t('Back') : t('Back to {folder}', { folder: title })} keys={k('back')} onClick={close} />
+                  <PickAll picked={picked} total={all ? all.length : threads.length} onPick={() => pickAll()} onClear={() => setChecked(new Set())} />
+                  {/* Until every conversation of the folder or search has come, ⌘A's count would be only the loaded ones. */}
+                  {picked > 0 && <span className="picked">{gathering ? t('Selecting all…') : t('{n} selected', { n: picked })}</span>}
                   <span className="divider" />
                 </>
               )}
-              {/* What's done most comes first; after the divider, what's done now and then. */}
-              {mailOnly && <Action icon={<Check size={18} />} label={t('Done')} keys={k('done')} disabled={isDoneless(openThread)} onClick={() => markDone([openThread])} />}
-              <Action icon={<Trash2 size={18} />} label={t('Delete')} keys={k('delete')} disabled={!mayMove([openThread])} onClick={() => remove([openThread], t('Deleted'))} />
-              {mailOnly && <Action icon={<Clock size={18} />} label={t('Snooze')} keys={k('snooze')} disabled={!mayMove([openThread]) && !snoozesHere([openThread])} onClick={() => snooze([openThread])} />}
-              <Action icon={<Star size={18} className={openThread.starred ? 'star' : undefined} />} label={t('Star')} keys={k('star')} disabled={!mayMark([openThread], 'starred')} onClick={() => star([openThread])} />
-              {mailOnly && tasksOn && <Action icon={<CircleCheck size={18} />} label={t('Task')} keys={k('task')} onClick={() => tasks.taskFrom(openThread, markDone)} />}
-              <Action icon={<Mail size={18} />} label={t('Mark unread')} keys={k('read')} disabled={!mayMark([openThread], 'seen')} onClick={() => toggleRead([{ ...openThread, seen: true }])} />
+              {/* What's done most comes first; after the divider, what's done now and then. In Drafts, Sent, Done, Spam
+                  or Trash, or with only such mail picked, there is nothing to mark done. */}
+              {mailOnly && (
+                <Action
+                  icon={<Check size={18} />}
+                  label={t('Done')}
+                  keys={k('done')}
+                  disabled={none || (!openThread && ['drafts', 'sent', 'all', 'archive', 'spam', 'trash'].includes(viewRole ?? '')) || targets.every(isDoneless)}
+                  onClick={() => markDone(targets)}
+                />
+              )}
+              <Action icon={<Trash2 size={18} />} label={t('Delete')} keys={k('delete')} disabled={!movable} onClick={() => remove(targets, tn(targets.length, 'Deleted', '{n} deleted'))} />
+              {mailOnly && <Action icon={<Clock size={18} />} label={t('Snooze')} keys={k('snooze')} disabled={none || (!mayMove(targets) && !snoozesHere(targets))} onClick={() => snooze(targets)} />}
+              <Action icon={<Star size={18} className={targets.length && targets.every((t) => t.starred) ? 'star' : undefined} />} label={t('Star')} keys={k('star')} disabled={none || !mayMark(targets, 'starred')} onClick={() => star(targets)} />
+              {openThread && mailOnly && tasks.tasksOn && <Action icon={<CircleCheck size={18} />} label={t('Task')} keys={k('task')} onClick={() => tasks.taskFrom(openThread, markDone)} />}
+              <Action
+                icon={marksRead ? <MailOpen size={18} /> : <Mail size={18} />}
+                label={marksRead ? t('Mark read') : t('Mark unread')}
+                keys={k('read')}
+                disabled={none || !mayMark(targets, 'seen')}
+                onClick={() => toggleRead(openThread ? [{ ...openThread, seen: true }] : targets)}
+              />
               {mailOnly && (
                 <span className="group occasional">
                   <span className="divider" />
-                  <Action icon={<FolderInput size={18} />} label={t('Move to folder')} keys={k('move')} disabled={!mayMove([openThread])} onClick={() => chooseFolder([openThread])} />
-                  {isGmail(openThread.accountId) && <Action icon={<Tag size={18} />} label={t('Label')} keys={k('label')} onClick={() => chooseLabels([openThread])} />}
-                  <Action
-                    icon={isMuted(openThread) ? <Bell size={18} /> : <BellOff size={18} />}
-                    label={isMuted(openThread) ? t('Unmute') : t('Mute')}
-                    keys={k('mute')}
-                    disabled={!mayMove([openThread]) || isShared([openThread])}
-                    onClick={() => toggleMute([openThread])}
-                  />
-                  <Action icon={<ShieldAlert size={18} />} label={spamLabel} keys={k('spam')} disabled={!mayMove([openThread])} onClick={() => spam([openThread])} />
+                  <Action icon={<FolderInput size={18} />} label={t('Move to folder')} keys={k('move')} disabled={!movable} onClick={() => chooseFolder(targets)} />
+                  {labelling && <Action icon={<Tag size={18} />} label={t('Label')} keys={k('label')} disabled={none} onClick={() => chooseLabels(targets)} />}
+                  {openThread && (
+                    <Action
+                      icon={isMuted(openThread) ? <Bell size={18} /> : <BellOff size={18} />}
+                      label={isMuted(openThread) ? t('Unmute') : t('Mute')}
+                      keys={k('mute')}
+                      disabled={!movable || isShared(targets)}
+                      onClick={() => toggleMute(targets)}
+                    />
+                  )}
+                  <Action icon={<ShieldAlert size={18} />} label={viewRole === 'spam' ? t('Not spam') : t('Spam')} keys={k('spam')} disabled={!movable} onClick={() => spam(targets)} />
                 </span>
               )}
               {/* A narrow window keeps R, A and F, and the reply below the conversation. */}
-              {mailOnly && (
+              {openThread && mailOnly && (
                 <span className="group optional">
                   <span className="divider" />
                   <Action icon={<Reply size={18} />} label={t('Reply')} keys={k('reply')} onClick={() => reply('reply', false, answering())} />
                   <Action icon={<ReplyAll size={18} />} label={t('Reply all')} keys={k('reply-all')} onClick={() => reply('all', false, answering())} />
                   <Action icon={<Forward size={18} />} label={t('Forward')} keys={k('forward')} onClick={() => reply('forward', false, answering())} />
-                </span>
-              )}
-            </div>
-  )
-}
-
-/** Header actions for the conversations in the list: selected, or under the cursor. */
-function listActions(scope: AppLayoutScope) {
-  const { k } = scope.data
-  const { viewRole } = scope.looking
-  const { all, threads, pickAll, setChecked, gathering, current } = scope.list
-  const { isDoneless, markDone, mayMove, remove, snoozesHere, snooze, mayMark, star, toggleRead, chooseFolder, chooseLabels, spam } = scope.triage
-  const { picked, mailOnly, listed, marksRead, labelling, spamLabel } = scope
-  return (
-            <div className="actions">
-              <PickAll picked={picked} total={all ? all.length : threads.length} onPick={() => pickAll()} onClear={() => setChecked(new Set())} />
-              {/* Until every conversation of the folder or search has come, ⌘A's count would be only the loaded ones. */}
-              {picked > 0 && <span className="picked">{gathering ? t('Selecting all…') : t('{n} selected', { n: picked })}</span>}
-              <span className="divider" />
-              {/* In Drafts, Sent, Done, Spam or Trash, or with only such mail picked, there is nothing to mark done. */}
-              {mailOnly && <Action icon={<Check size={18} />} label={t('Done')} keys={k('done')} disabled={!current || ['drafts', 'sent', 'all', 'archive', 'spam', 'trash'].includes(viewRole ?? '') || listed.every(isDoneless)} onClick={() => markDone(listed)} />}
-              <Action icon={<Trash2 size={18} />} label={t('Delete')} keys={k('delete')} disabled={!current || !mayMove(listed)} onClick={() => remove(listed, tn(listed.length, 'Deleted', '{n} deleted'))} />
-              {mailOnly && <Action icon={<Clock size={18} />} label={t('Snooze')} keys={k('snooze')} disabled={!current || (!mayMove(listed) && !snoozesHere(listed))} onClick={() => snooze(listed)} />}
-              <Action icon={<Star size={18} className={listed.length && listed.every((t) => t.starred) ? 'star' : undefined} />} label={t('Star')} keys={k('star')} disabled={!current || !mayMark(listed, 'starred')} onClick={() => star(listed)} />
-              <Action
-                icon={marksRead ? <MailOpen size={18} /> : <Mail size={18} />}
-                label={marksRead ? t('Mark read') : t('Mark unread')}
-                keys={k('read')}
-                disabled={!current || !mayMark(listed, 'seen')}
-                onClick={() => toggleRead(listed)}
-              />
-              {mailOnly && (
-                <span className="group occasional">
-                  <span className="divider" />
-                  <Action icon={<FolderInput size={18} />} label={t('Move to folder')} keys={k('move')} disabled={!current || !mayMove(listed)} onClick={() => chooseFolder(listed)} />
-                  {labelling && <Action icon={<Tag size={18} />} label={t('Label')} keys={k('label')} disabled={!current} onClick={() => chooseLabels(listed)} />}
-                  <Action icon={<ShieldAlert size={18} />} label={spamLabel} keys={k('spam')} disabled={!current || !mayMove(listed)} onClick={() => spam(listed)} />
                 </span>
               )}
             </div>
@@ -667,8 +659,8 @@ type AppLayoutScope = SidebarScope &
   Pick<
     AppScope,
     | 'composer' | 'files' | 'fileDrop' | 'list' | 'nav' | 'settingsOps' | 'space' | 'sections'
-    | 'title' | 'subtitle' | 'lone' | 'arrived' | 'mailOnly' | 'spamLabel' | 'answering'
-    | 'picked' | 'listed' | 'marksRead' | 'labelling' | 'elsewhere' | 'inFeeds' | 'inContacts' | 'fresh' | 'besideList'
+    | 'title' | 'subtitle' | 'lone' | 'arrived' | 'mailOnly' | 'answering'
+    | 'picked' | 'labelling' | 'elsewhere' | 'inFeeds' | 'inContacts' | 'fresh' | 'besideList'
     | 'pane' | 'feedIcons' | 'kb' | 'startAt' | 'safetyVersion'
     | 'isFeed' | 'reader' | 'readOnOpen' | 'images' | 'removeInvite' | 'answeredInvite' | 'openMail'
   > & { messageList: React.JSX.Element; overlays: React.JSX.Element }
