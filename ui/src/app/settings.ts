@@ -1,4 +1,3 @@
-import type * as React from 'react'
 import { call } from '../api'
 import { t } from '../i18n'
 import { system } from '../platform'
@@ -6,10 +5,9 @@ import { moved } from '../order'
 import { sectionOrder } from './sections'
 import type { SectionId, Switched } from '../../../server/sections.ts'
 import type { AccountChanges } from '../settings/AccountSettings'
-import type { Account } from '../../../server/api/accounts.js'
 import type { Settings } from '../../../server/api/settings.js'
 import { phrase } from '../../../server/text/i18n.ts'
-import type { Desktop } from '../../../server/api/desktop.js'
+import { useData } from './data'
 
 /** Notice shown when asking to become the default mail app didn't finish: the system prompts, or the user must pick Dispatch. */
 const NOT_YET = {
@@ -19,10 +17,8 @@ const NOT_YET = {
 }
 
 /** Settings actions: open at login, updates, default mail app, signatures, identities, account changes. */
-export function settingsActions(scope: SettingsActionsScope) {
-  const {
-    setDesktop, notify, saveSettings, setSettings, refreshIdentities, settings, setAccounts, refreshAccounts
-  } = scope
+export function useSettingsActions() {
+  const { setDesktop, notify, saveSettings, setSettings, refreshIdentities, settings, setAccounts, refreshAccounts } = useData()
   async function openAtLogin(on: boolean) {
     try {
       const { login } = await call('POST /api/desktop/login', { on })
@@ -84,15 +80,4 @@ export function settingsActions(scope: SettingsActionsScope) {
     saveSettings({ sectionOrder: moved(sectionOrder(settings), from, to, after) })
   }
   return { openAtLogin, updateDispatch, makeDefaultMailApp, saveIdentities, saveAccount, turnSection, moveSection }
-}
-
-export type SettingsActionsScope = {
-  setDesktop: React.Dispatch<React.SetStateAction<Desktop>>
-  notify: (text: string, undo?: boolean, duration?: number) => void
-  saveSettings: (changes: Partial<Settings>) => void
-  setSettings: React.Dispatch<React.SetStateAction<Settings>>
-  refreshIdentities: () => void
-  settings: Settings
-  setAccounts: React.Dispatch<React.SetStateAction<Account[] | null>>
-  refreshAccounts: () => Promise<void>
 }

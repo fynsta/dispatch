@@ -8,7 +8,7 @@ import { useNavigation } from './useNavigation'
 import { outboxActions } from './outbox'
 import type { Section } from './sections'
 import type { SectionId } from '../../../server/sections.ts'
-import { settingsActions } from './settings'
+import { useSettingsActions } from './settings'
 import { windowLinks } from './windows'
 import { feedActions } from './feeds'
 import { folderActions } from './folders'
@@ -52,7 +52,7 @@ export type AppScope = {
   nav: ReturnType<typeof useNavigation>
   windows: ReturnType<typeof windowLinks>
   outboxOps: ReturnType<typeof outboxActions>
-  settingsOps: ReturnType<typeof settingsActions>
+  settingsOps: ReturnType<typeof useSettingsActions>
   calendar: ReturnType<typeof useCalendar>
   tasks: ReturnType<typeof useTasks>
   people: ReturnType<typeof usePeople>

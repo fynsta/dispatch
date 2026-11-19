@@ -53,7 +53,7 @@ import { sectionOn } from '../../server/sections.ts'
 import { AppOverlays } from './app/overlays'
 import { AppLayout } from './app/layout'
 import type { AppScope } from './app/scope'
-import { settingsActions } from './app/settings'
+import { useSettingsActions } from './app/settings'
 import { useNavigation } from './app/useNavigation'
 import { useServerEvents } from './app/useServerEvents'
 import { useKeyboard } from './app/useKeyboard'
@@ -87,10 +87,9 @@ function Main() {
   const screen = useScreen()
   const looking = useView()
   const {
-    accounts, setAccounts, refreshAccounts, folders, refreshFolders, nameOf, roleOf, folderLabelOf, isOwn, bodies, conversations,
-    settings, setSettings, saveSettings, k, desktop, identities, refreshIdentities,
-    unread, splitUnread, refreshUnread, scheduled,
-    refreshScheduled, outbox, refreshOutbox, setDesktop, notify,
+    accounts, refreshAccounts, folders, refreshFolders, nameOf, roleOf, folderLabelOf, isOwn, bodies, conversations,
+    settings, setSettings, saveSettings, k, desktop, identities, unread, splitUnread, refreshUnread, scheduled,
+    refreshScheduled, outbox, refreshOutbox, notify,
   } = data
   const { setOverlay } = screen
   const { section, view, setView, show, showSection, search, viewRole } = looking
@@ -390,9 +389,7 @@ function Main() {
     else if (when === 'later') readLater.current.push(setTimeout(() => flag([summary], 'seen', true), 3000))
   }
 
-  const settingsOps = settingsActions({
-    setDesktop, notify, saveSettings, setSettings, refreshIdentities, settings, setAccounts, refreshAccounts,
-  })
+  const settingsOps = useSettingsActions()
 
   const side = useSidebar({ alone: focusedWindow, absent: lone || !arrived })
 
