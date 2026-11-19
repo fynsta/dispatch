@@ -4,6 +4,7 @@ import { promisify } from 'node:util'
 import { readData, writeData } from '../files.ts'
 import * as log from '../log.ts'
 import { fetchPublic } from '../net/public-only.ts'
+import { followed } from '../net/http.ts'
 import { readPublicKey, readPublicKeys, unusable as unusableKey } from './pgp.ts'
 import { addressesOf, unusable } from './smime.ts'
 import { t } from '../text/words.ts'
@@ -208,16 +209,8 @@ export function directoryUrls(address: string) {
 
 /** Fetches `url`, following up to 5 redirects. The URL derives from an address in mail, so it and each redirect target must be public (`fetchPublic`). Returns the body, or null on failure. */
 async function fetched(url: string) {
-  for (let hops = 0; hops < 5; hops++) {
-    const response = await fetchPublic(url, { signal: AbortSignal.timeout(8000) }).catch(() => null)
-    const location = response?.headers.get('location')
-    if (response && [301, 302, 303, 307, 308].includes(response.status) && location && URL.canParse(location, url)) {
-      url = new URL(location, url).href
-      continue
-    }
-    return response?.ok ? Buffer.from(await response.arrayBuffer()) : null
-  }
-  return null
+  const response = (await followed(url, 4, (address) => fetchPublic(address, { signal: AbortSignal.timeout(8000) })).catch(() => null))?.res
+  return response?.ok ? Buffer.from(await response.arrayBuffer()) : null
 }
 
 /** Looks up and stores the PGP key of `address`; returns whether one was found. */

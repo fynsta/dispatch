@@ -36,27 +36,17 @@ export type Failure = Error & { status?: number; wait?: number; unreachable?: bo
 export function get(url: string, options?: Omit<Options, 'etag' | 'lastModified'>): Promise<Fetched>
 export function get(url: string, options?: Options): Promise<Fetched | Unchanged>
 export async function get(url: string, { etag, lastModified, accept = '*/*', agent = AGENT, largest = LARGEST, own }: Options = {}): Promise<Fetched | Unchanged> {
-  let address = url
-  let res
-  let lasting = true
-  for (let hops = 0; ; hops++) {
-    res = await fetchFor(own)(address, {
-      headers: { 'user-agent': agent, accept, ...(etag && { 'if-none-match': etag }), ...(lastModified && { 'if-modified-since': lastModified }) },
-      redirect: 'manual',
-      signal: AbortSignal.timeout(TIMEOUT),
-    }).catch((error) => {
+  const headers = { 'user-agent': agent, accept, ...(etag && { 'if-none-match': etag }), ...(lastModified && { 'if-modified-since': lastModified }) }
+  const end = await followed(url, 10, (address) =>
+    fetchFor(own)(address, { headers, redirect: 'manual', signal: AbortSignal.timeout(TIMEOUT) }).catch((error) => {
       if (error.code === 'PRIVATE') throw new Error(t('{host} is inside your own network, which another site may not send Dispatch to.', { host: shownHost(address) }))
       const message = error.name === 'TimeoutError' ? t('{host} took too long to answer.', { host: shownHost(url) }) : t('Couldn’t reach {host}.', { host: shownHost(url) })
       // No response at all; a later attempt may succeed.
       throw Object.assign(new Error(message), { unreachable: true })
-    })
-    const location = res.headers.get('location')
-    if (![301, 302, 303, 307, 308].includes(res.status) || !location) break
-    await res.body?.cancel()
-    if (hops === 10) throw new Error(t('{host} sends it on too many times.', { host: shownHost(url) }))
-    lasting &&= res.status === 301 || res.status === 308
-    address = new URL(location, address).href
-  }
+    }),
+  )
+  if (!end) throw new Error(t('{host} sends it on too many times.', { host: shownHost(url) }))
+  const { res, address, lasting } = end
   const moved = lasting && address !== url ? address : null
   const keep = keepFor(res)
   if (res.status === 304) return { unchanged: true, url: address, moved, keep, etag, lastModified }
@@ -66,6 +56,24 @@ export async function get(url: string, { etag, lastModified, accept = '*/*', age
   }
   const bytes = await capped(res, largest)
   return { body: decode(bytes, res.headers.get('content-type')), url: address, moved, keep, etag: res.headers.get('etag'), lastModified: res.headers.get('last-modified') }
+}
+
+/**
+ * The response at the end of the redirects from `url`, fetching each address with `fetchOne` (which mustn't follow
+ * them itself), with the address it came from and whether every redirect was permanent; null past `most` redirects.
+ */
+export async function followed<R extends Answer>(url: string, most: number, fetchOne: (address: string) => Promise<R>) {
+  let address = url
+  let lasting = true
+  for (let hops = 0; ; hops++) {
+    const res = await fetchOne(address)
+    const location = res.headers.get('location')
+    if (![301, 302, 303, 307, 308].includes(res.status) || !location) return { res, address, lasting }
+    await res.body?.cancel()
+    if (hops === most) return null
+    lasting &&= res.status === 301 || res.status === 308
+    address = new URL(location, address).href
+  }
 }
 
 /** How long a response may be cached in ms, from Cache-Control or Expires; 0 when unknown or not cacheable. */
@@ -114,17 +122,8 @@ const fetchFor = (own: string | undefined): (address: string, init: { headers: R
 
 /** Fetches an icon as { type, data }; null when it is not a known image type or is too large. */
 export async function getImage(url: string, { own, agent = AGENT }: { own: string; agent?: string }) {
-  let address = url
-  let res
-  for (let hops = 0; ; hops++) {
-    res = await fetchFor(own)(address, { headers: { 'user-agent': agent, accept: 'image/*' }, redirect: 'manual', signal: AbortSignal.timeout(TIMEOUT) })
-    const location = res.headers.get('location')
-    if (![301, 302, 303, 307, 308].includes(res.status) || !location) break
-    await res.body?.cancel()
-    if (hops === 5) return null
-    address = new URL(location, address).href
-  }
-  if (!res.ok) return null
+  const res = (await followed(url, 5, (address) => fetchFor(own)(address, { headers: { 'user-agent': agent, accept: 'image/*' }, redirect: 'manual', signal: AbortSignal.timeout(TIMEOUT) })))?.res
+  if (!res?.ok) return null
   const data = await capped(res, ICON_LARGEST)
   const type = IMAGES.find((image) => image.is(data))?.type
   return type ? { type, data } : null
