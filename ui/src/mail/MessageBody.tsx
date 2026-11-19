@@ -1,9 +1,8 @@
 import { ArrowUpRight, BadgeCheck, Ellipsis, Globe, ImageOff, Lock, Moon, ShieldAlert, Sun } from 'lucide-react'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState, type MouseEvent } from 'react'
 import { attachmentUrl, feedPageIconUrl } from '../api'
 import { foreign, SelectionTranslation, TranslateOffer, TranslationNote, useTranslated, type Translating } from '../ai/Translation'
 import { useAppearance, useDarkScheme } from './appearance'
-import type { Bodies } from './bodies'
 import { Ask } from '../components/Confirm'
 import { ContextMenu } from '../components/ContextMenu'
 import { paintsItself } from './dark'
@@ -25,7 +24,7 @@ import { siteOfPage, useFramePictures } from './images'
 import { Trackers } from './Trackers'
 import { LinkAddress, LinkTip } from './LinkTip'
 import type { Props } from './Reader'
-import { senderDomain, linkCommands, type Images } from './reading'
+import { senderDomain, linkCommands } from './reading'
 import { shownHost } from '../../../server/net/hosts.ts'
 import { MessageFiles } from './MessageFiles'
 import { Strip } from '../components/Strip'
@@ -101,35 +100,18 @@ export function MessageBody({
   onShown,
 }: {
   summary: Summary
-  bodies: Bodies
-  safetyVersion: Props['safetyVersion']
-  images: Images
   dismissed: string[]
   trustedSenders: string[]
-  onDismiss: Props['onDismiss']
   translating: Translating
   isOwn: (p: Person) => boolean
-  onLoaded: Props['onLoaded']
-  quickLook: Props['quickLook']
-  thumbnails: Props['thumbnails']
-  onSaveAll: Props['onSaveAll']
-  onOpenLink: Props['onOpenLink']
-  onOpenAs: Props['onOpenAs']
-  opensBehind: Props['opensBehind']
-  onShowInvite: Props['onShowInvite']
-  onInvite: Props['onInvite']
-  onRemoveInvite: Props['onRemoveInvite']
-  onAnsweredInvite: Props['onAnsweredInvite']
-  calendarVersion: Props['calendarVersion']
-  onFindMail: Props['onFindMail']
-  onShowEvent: Props['onShowEvent']
-  onAddEvents: Props['onAddEvents']
-  /** The original sender of a forwarded mail was clicked (`onPerson`) or right-clicked (`onPersonMenu`). */
-  onPerson?: Props['onPerson']
-  onPersonMenu?: Props['onPersonMenu']
   /** The frame's mail has loaded, so find can search it. */
   onShown?: () => void
-}) {
+} & Pick<
+  Props,
+  | 'bodies' | 'images' | 'safetyVersion' | 'onDismiss' | 'onLoaded' | 'quickLook' | 'thumbnails' | 'onSaveAll' | 'onOpenLink' | 'onOpenAs'
+  | 'opensBehind' | 'onShowInvite' | 'onInvite' | 'onRemoveInvite' | 'onAnsweredInvite' | 'calendarVersion' | 'onFindMail'
+  | 'onShowEvent' | 'onAddEvents' | 'onPerson' | 'onPersonMenu'
+>) {
   const key = useKey()
   const [message, setMessage] = useState<Message | null>(() => bodies.ready(summary) ?? null)
   const [error, setError] = useState<string | null>(null)
@@ -201,7 +183,7 @@ export function MessageBody({
   function askFirst(url: string, onOpen?: () => void) {
     if (!message || !/^https?:/i.test(url)) return false
     const deceptiveLink = deceptive.find((d) => sameUrl(d.href, url))
-    const listed = unsafeLinks.filter((link) => link.expires > Date.now() && sameUrl(link.href, url)).map(reputationReason)
+    const listed = unsafeLinks.filter((link) => sameUrl(link.href, url)).map(reputationReason)
     const reasons = [...listed, ...(deceptiveLink ? [t('The link says {says}, but goes to {goes}.', { says: deceptiveLink.says, goes: deceptiveLink.goes })] : []), ...hints]
     if (!reasons.length) return false
     setAsking({ url, reasons, onOpen })
@@ -298,18 +280,18 @@ export function MessageBody({
   // title links to the post.
   const page = message.external ?? message.link
   const externalAddress = message.external ? message.external.replace(/^https?:\/\/(?:www\.)?/i, '').replace(/\/$/, '') : ''
+  const pageLink = (url: string) => ({
+    href: url,
+    target: '_blank',
+    rel: 'noopener noreferrer',
+    title: titled(t('Open in the browser'), key('browser')),
+    onClick: (e: MouseEvent) => onOpenLink && (e.preventDefault(), onOpenLink(url)),
+    onContextMenu: (e: MouseEvent) => (e.preventDefault(), linkMenu(url, e.clientX, e.clientY)),
+  })
   return (
     <>
       {message.external ? (
-        <a
-          className="linked-page"
-          href={message.external}
-          target="_blank"
-          rel="noopener noreferrer"
-          title={titled(t('Open in the browser'), key('browser'))}
-          onClick={(e) => onOpenLink && (e.preventDefault(), onOpenLink(message.external!))}
-          onContextMenu={(e) => (e.preventDefault(), linkMenu(message.external!, e.clientX, e.clientY))}
-        >
+        <a className="linked-page" {...pageLink(message.external)}>
           <PageIcon uid={summary.uid} fallback />
           <span className="linked-page-text">
             <span className="host">{shownHost(message.external)}</span>
@@ -319,15 +301,7 @@ export function MessageBody({
         </a>
       ) : (
         page && (
-          <a
-            className="item-link"
-            href={page}
-            target="_blank"
-            rel="noopener noreferrer"
-            title={titled(t('Open in the browser'), key('browser'))}
-            onClick={(e) => onOpenLink && (e.preventDefault(), onOpenLink(page))}
-            onContextMenu={(e) => (e.preventDefault(), linkMenu(page, e.clientX, e.clientY))}
-          >
+          <a className="item-link" {...pageLink(page)}>
             <PageIcon uid={summary.uid} />
             {tx('Read on {site}', {
               site: (
