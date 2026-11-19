@@ -1,5 +1,5 @@
 import { BellRing, CalendarClock, CheckCheck, Clock, FileLock, KeyRound, LayoutTemplate, Link2, Lock, LockOpen, MailCheck, MailX, Mic, Paperclip, Quote, ShieldCheck, ShieldOff, Sparkles, SquareArrowOutUpRight, TextCursorInput, Trash2, X } from 'lucide-react'
-import type { ButtonHTMLAttributes, DragEvent, KeyboardEvent, ReactNode } from 'react'
+import type { ButtonHTMLAttributes, KeyboardEvent, ReactNode } from 'react'
 import { AllowAccess } from '../settings/Access'
 import { AddressInput } from './AddressInput'
 import { Availability } from '../calendar/Availability'
@@ -26,12 +26,15 @@ import type * as React from 'react'
 import { FindBar } from '../components/FindBar'
 import type { useFind } from './useFind'
 import type { Queued } from './Composer'
-import type { Offer, Typing } from './snippets'
-import type { Asking } from './usePreSendQuestions'
-import type { Writing } from './useWriteWithAi'
+import type { Offer, useSnippets } from './snippets'
+import type { Asking, usePreSendQuestions } from './usePreSendQuestions'
+import type { useWriteWithAi } from './useWriteWithAi'
+import type { useComposerFiles } from './useComposerFiles'
+import type { useMessageSecurity } from './useMessageSecurity'
+import type { useGroupExposure } from './useGroupExposure'
+import type { useClosedLinks } from './useClosedLinks'
 import type { Account } from '../../../server/api/accounts.js'
-import type { Attachment, ClosedLink, Draft, Saved, TemplateInfo } from '../../../server/api/compose.js'
-import type { ContactGroup } from '../../../server/api/people.js'
+import type { Draft, Saved, TemplateInfo } from '../../../server/api/compose.js'
 import type { Snippet } from '../../../server/api/settings.js'
 import type { VoiceState } from '../../../server/api/voice.js'
 
@@ -585,130 +588,68 @@ export function composerLayout(scope: ComposerLayoutScope) {
   )
 }
 
-export type ComposerLayoutScope = {
-  noReply: string[]
-  removeNoReply: () => void
-  windowed: boolean
-  dropping: { onDragOver: (e: DragEvent) => void; onDragLeave: (e: DragEvent) => void | false; onDrop: (e: DragEvent) => void; }
-  filesOver: boolean
-  onKeyDown: (e: KeyboardEvent) => void
-  draft: Draft
-  onPopOut: ((draft: Draft) => void) | undefined
-  popOut: () => Promise<void>
-  close: () => Promise<void>
-  senders: ({ name: string; email: string; source: 'account' | 'google' | 'manual' | 'shared'; account: Account; } | { name: string; email: string; account: Account; })[]
-  senderKey: (accountId: string, email?: string) => string
-  setSender: (e: React.ChangeEvent<HTMLSelectElement>) => void
-  setAddress: (field: 'to' | 'cc' | 'bcc') => (value: string) => void
-  initial: Draft
-  copies: boolean
-  setCopies: React.Dispatch<React.SetStateAction<boolean>>
-  subject: React.RefObject<HTMLInputElement | null>
-  set: (field: keyof Draft) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => void
-  spellcheck: boolean
-  writing: Writing | null
-  running: boolean
-  writeError: string | null
-  write: (instruction: string, given?: Writing | null, tidy?: boolean) => Promise<void>
-  closeWriting: () => void
-  voice: VoiceState | undefined
-  find: ReturnType<typeof useFind>
-  body: React.RefObject<RichText | null>
-  setDraft: React.Dispatch<React.SetStateAction<Draft>>
-  d: ReturnType<typeof useDictation>
-  notice: (area: RichText) => void
-  onBodyKey: (e: globalThis.KeyboardEvent, area: RichText) => void
-  imageSrc: (src: string) => string | undefined
-  documentName: (url: string) => Promise<string | null>
-  files: React.RefObject<HTMLInputElement | null>
-  setFilesOver: React.Dispatch<React.SetStateAction<boolean>>
-  putIn: (list: FileList | File[], area: RichText) => Promise<void>
-  setTyping: React.Dispatch<React.SetStateAction<Typing | null>>
-  placed: React.RefObject<boolean>
-  snippets: Snippet[]
-  templates: TemplateInfo[]
-  ai: boolean
-  setShowQuote: React.Dispatch<React.SetStateAction<boolean>>
-  showQuote: boolean
-  /** The forwarded mail's HTML, shown open instead of the collapsed quote. */
-  forwarded: string | null
-  dark: ReturnType<typeof useDarkScheme>
-  offered: Offer[]
-  choice: number
-  insert: (offer: Offer) => Promise<void> | undefined
-  setChoice: React.Dispatch<React.SetStateAction<number>>
-  arriving: string[]
-  uploading: Attachment[]
-  cloud: string | null
-  setFileMenu: React.Dispatch<React.SetStateAction<{ x: number; y: number; at: number; } | null>>
-  total: number
-  tooLarge: boolean
-  serverSaid: number | null | undefined
-  fromAddress: string
-  limit: number
-  canShare: boolean
-  shareAsLinks: (files?: Attachment[]) => Promise<void>
-  overLimit: () => Attachment[]
-  unshared: { error: string; access: boolean; files: Attachment[]; } | null
-  own: Account | undefined
-  closed: ClosedLink[]
-  notShared: ClosedLink[]
-  closedText: (c: ClosedLink) => string
-  exposed: { group: ContactGroup; addresses: Set<string>; } | undefined
-  moveToBcc: () => void
-  setExposureSettled: React.Dispatch<React.SetStateAction<boolean>>
-  inside: boolean
-  fileMenu: { x: number; y: number; at: number; } | null
-  addressError: string
-  error: string
-  encrypting: boolean
-  unencryptable: { problem: string; missing: string[]; } | null
-  lookForKeys: () => Promise<void>
-  toggleProtect: () => void
-  canSign: boolean
-  protecting: boolean
-  copyPassword: () => Promise<void> | undefined
-  copied: boolean
-  looked: number | "looking"
-  naming: string | null
-  saveTemplate: (name: string) => Promise<void>
-  setNaming: React.Dispatch<React.SetStateAction<string | null>>
-  asking: Asking | null
-  refused: Account | undefined
-  removeLargest: () => void
-  backTo: (where: 'body' | 'subject' | 'files') => void
-  anyway: () => void
-  /** Applies the current nudge's fix; undefined when it has none. */
-  fixNudge?: () => void
-  afterword: { words: number; start: number; end: number; } | null
-  tidy: (done?: { start: number; end: number; } | null) => void
-  onVoice: (voice: VoiceState) => void
-  onVoiceSettings: (() => void) | undefined
-  send: (done?: boolean) => void
-  onSendAndDone: ((draft: Draft, saved: Promise<Saved | undefined>) => void) | undefined
-  later: () => void
-  setPicking: React.Dispatch<React.SetStateAction<"later" | "remind" | null>>
-  toggleReceipt: () => void
-  attach: (list: FileList | File[] | null) => Promise<void>
-  bookingLink: string | null
-  setSharing: React.Dispatch<React.SetStateAction<boolean>>
-  keyHere: boolean
-  attachedKey: Attachment | undefined
-  toggleKey: () => Promise<void>
-  onSaveTemplate: ((name: string, draft: Draft) => Promise<void>) | undefined
-  setAsking: React.Dispatch<React.SetStateAction<Asking | null>>
-  openWriting: () => void
-  signing: boolean
-  toggleSign: () => void | false
-  toggleEncrypt: () => void | false
-  queued: Queued | null
-  status: string
-  discard: () => Promise<void> | undefined
-  picking: "later" | "remind" | null
-  sendLater: (at: Date) => void
-  sharing: boolean
-  shareIn: (text: string, id: string) => void
-  discarding: boolean
-  discarded: () => Promise<void>
-  setDiscarding: React.Dispatch<React.SetStateAction<boolean>>
-}
+export type ComposerLayoutScope = ReturnType<typeof useComposerFiles> &
+  ReturnType<typeof useMessageSecurity> &
+  ReturnType<typeof useWriteWithAi> &
+  ReturnType<typeof useSnippets> &
+  ReturnType<typeof useGroupExposure> &
+  ReturnType<typeof useClosedLinks> &
+  ReturnType<typeof usePreSendQuestions> & {
+    windowed: boolean
+    onKeyDown: (e: KeyboardEvent) => void
+    draft: Draft
+    onPopOut: ((draft: Draft) => void) | undefined
+    popOut: () => Promise<void>
+    close: () => Promise<void>
+    senders: { name: string; email: string; account: Account }[]
+    senderKey: (accountId: string, email?: string) => string
+    setSender: (e: React.ChangeEvent<HTMLSelectElement>) => void
+    setAddress: (field: 'to' | 'cc' | 'bcc') => (value: string) => void
+    initial: Draft
+    copies: boolean
+    setCopies: React.Dispatch<React.SetStateAction<boolean>>
+    subject: React.RefObject<HTMLInputElement | null>
+    set: (field: keyof Draft) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => void
+    spellcheck: boolean
+    voice: VoiceState | undefined
+    find: ReturnType<typeof useFind>
+    body: React.RefObject<RichText | null>
+    setDraft: React.Dispatch<React.SetStateAction<Draft>>
+    d: ReturnType<typeof useDictation>
+    onBodyKey: (e: globalThis.KeyboardEvent, area: RichText) => void
+    placed: React.RefObject<boolean>
+    snippets: Snippet[]
+    templates: TemplateInfo[]
+    ai: boolean
+    setShowQuote: React.Dispatch<React.SetStateAction<boolean>>
+    showQuote: boolean
+    /** The forwarded mail's HTML, shown open instead of the collapsed quote. */
+    forwarded: string | null
+    dark: ReturnType<typeof useDarkScheme>
+    error: string
+    asking: Asking | null
+    anyway: () => void
+    afterword: { words: number; start: number; end: number } | null
+    tidy: (done?: { start: number; end: number } | null) => void
+    onVoice: (voice: VoiceState) => void
+    onVoiceSettings: (() => void) | undefined
+    send: (done?: boolean) => void
+    onSendAndDone: ((draft: Draft, saved: Promise<Saved | undefined>) => void) | undefined
+    later: () => void
+    setPicking: React.Dispatch<React.SetStateAction<'later' | 'remind' | null>>
+    toggleReceipt: () => void
+    bookingLink: string | null
+    setSharing: React.Dispatch<React.SetStateAction<boolean>>
+    onSaveTemplate: ((name: string, draft: Draft) => Promise<void>) | undefined
+    setAsking: React.Dispatch<React.SetStateAction<Asking | null>>
+    queued: Queued | null
+    status: string
+    discard: () => Promise<void> | undefined
+    picking: 'later' | 'remind' | null
+    sendLater: (at: Date) => void
+    sharing: boolean
+    shareIn: (text: string, id: string) => void
+    discarding: boolean
+    discarded: () => Promise<void>
+    setDiscarding: React.Dispatch<React.SetStateAction<boolean>>
+  }
