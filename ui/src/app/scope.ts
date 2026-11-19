@@ -78,7 +78,6 @@ export type AppScope = {
   folderOfView: Folder | undefined
   feedOfView: Folder | undefined
   feedIcons: Map<string, string | null | undefined>
-  fresh: { label: string; key: string; icon: JSX.Element; run: () => void }
   inContacts: boolean
   inFeeds: boolean
   /** The section shown, and all enabled sections in rail order. */

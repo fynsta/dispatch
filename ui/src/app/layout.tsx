@@ -1,4 +1,4 @@
-import { ArrowLeft, Bell, BellOff, Check, CircleCheck, ChevronDown, ChevronUp, Clock, Command as CommandIcon, FolderInput, Forward, Mail, MailOpen, PanelLeftOpen, PanelRight, Reply, ReplyAll, Search, Settings, ShieldAlert, SquareArrowOutUpRight, Star, Tag, Trash2 } from 'lucide-react'
+import { ArrowLeft, Bell, BellOff, CalendarPlus, Check, CircleCheck, CirclePlus, ChevronDown, ChevronUp, Clock, Command as CommandIcon, FolderInput, Forward, Mail, MailOpen, PanelLeftOpen, PanelRight, Reply, ReplyAll, Rss, Search, Settings, ShieldAlert, SquareArrowOutUpRight, SquarePen, Star, Tag, Trash2, UserPlus } from 'lucide-react'
 import type { CSSProperties } from 'react'
 import { t, tn } from '../i18n'
 import { CalendarView } from '../calendar/CalendarView'
@@ -244,7 +244,18 @@ function headerTools(scope: AppLayoutScope) {
   const { linkHere, openHereInWindow } = scope.windows
   const { setOverlay } = scope.screen
   const { personThread, personVisible } = people
-  const { elsewhere, lone, inFeeds, inContacts, fresh, section } = scope
+  const { calendar, tasks, composer, elsewhere, lone, inFeeds, inContacts, section } = scope
+  // The last button does what C does here: new event in the calendar, new task in Tasks, new contact in People,
+  // subscribe in Feeds, and a new message elsewhere.
+  const fresh = section === 'calendar'
+    ? { label: t('New event'), key: 'calendar-new', icon: <CalendarPlus size={17} />, run: () => calendar.calendarView.current?.act('calendar-new') }
+    : section === 'tasks'
+      ? { label: t('New task'), key: 'task-new', icon: <CirclePlus size={17} />, run: () => tasks.tasksView.current?.act('task-new') }
+      : section === 'people' && !openThread
+        ? { label: t('New contact'), key: 'people-new', icon: <UserPlus size={17} />, run: people.newContact }
+        : section === 'feeds' && !openThread
+          ? { label: t('Subscribe'), key: 'compose', icon: <Rss size={17} />, run: () => setOverlay({ name: 'subscribe' }) }
+          : { label: t('Compose'), key: 'compose', icon: <SquarePen size={17} />, run: () => composer.compose() }
   // Tasks and People filter their own lists with a search field of their own, in the same place.
   const ownSearch = section === 'tasks' || (section === 'people' && !openThread)
   const placeholder = section === 'calendar' ? t('Search events and mail') : inFeeds ? t('Search feeds') : t('Search mail, as in Gmail: from:, is:unread… or ? and words')
@@ -660,7 +671,7 @@ type AppLayoutScope = SidebarScope &
     AppScope,
     | 'composer' | 'files' | 'fileDrop' | 'list' | 'nav' | 'settingsOps' | 'space' | 'sections'
     | 'title' | 'subtitle' | 'lone' | 'arrived' | 'mailOnly' | 'answering'
-    | 'picked' | 'labelling' | 'elsewhere' | 'inFeeds' | 'inContacts' | 'fresh' | 'besideList'
+    | 'picked' | 'labelling' | 'elsewhere' | 'inFeeds' | 'inContacts' | 'besideList'
     | 'pane' | 'feedIcons' | 'kb' | 'startAt' | 'safetyVersion'
     | 'isFeed' | 'reader' | 'images' | 'removeInvite' | 'answeredInvite' | 'openMail'
   > & { messageList: React.JSX.Element; overlays: React.JSX.Element }

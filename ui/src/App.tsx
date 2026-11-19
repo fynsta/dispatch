@@ -1,10 +1,3 @@
-import {
-  CalendarPlus,
-  CirclePlus,
-  Rss,
-  SquarePen,
-  UserPlus,
-} from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Accounts } from './settings/Accounts'
 import { t } from './i18n'
@@ -160,20 +153,8 @@ function Main() {
   // Composing and sending.
   const composer = useCompose({ images, writingAccount })
   const {
-    composing,
-    closed,
-    shownConversation,
-    refreshTemplates,
-    editDraft,
-    compose,
-    showDraft,
-    openWindow,
-    writeTo,
-    writeLink,
-    replyFromNotification,
-    send,
-    sendLater,
-    editScheduled,
+    composing, closed, shownConversation, refreshTemplates, editDraft, showDraft, openWindow, writeTo, writeLink, replyFromNotification,
+    send, sendLater, editScheduled,
   } = composer
 
   // Mail as files: print, save and import.
@@ -461,18 +442,6 @@ function Main() {
   const openConversationLength = openThread ? (openConversation ?? openThread.messages).length : 0
   const feedOfView = inFeeds && folderOfView && !folderOfView.role ? folderOfView : undefined
 
-  // The header's last button does what C does here: new event in the calendar, new task in Tasks, new contact in
-  // People, subscribe in Feeds, and a new message elsewhere.
-  const fresh = section === 'calendar'
-    ? { label: t('New event'), key: 'calendar-new', icon: <CalendarPlus size={17} />, run: () => runShortcut('calendar-new') }
-    : section === 'tasks'
-      ? { label: t('New task'), key: 'task-new', icon: <CirclePlus size={17} />, run: () => runShortcut('task-new') }
-      : section === 'people' && !openThread
-        ? { label: t('New contact'), key: 'people-new', icon: <UserPlus size={17} />, run: people.newContact }
-        : section === 'feeds' && !openThread
-          ? { label: t('Subscribe'), key: 'compose', icon: <Rss size={17} />, run: () => setOverlay({ name: 'subscribe' }) }
-          : { label: t('Compose'), key: 'compose', icon: <SquarePen size={17} />, run: () => compose() }
-
   // A shortcut's first key formatted for hints and tours.
   const kb = (id: string) => k(id) && <kbd key={id}>{shown(k(id)!)}</kbd>
 
@@ -489,7 +458,7 @@ function Main() {
     data, screen, looking, list, composer, triage, files, saved, nav, windows, outboxOps, settingsOps, calendar, tasks,
     people, booking, extensions, feedOps, folderOps, tour, fileDrop, space, side,
     accounts: accounts ?? [], accountsOf, answering, arrived, besideList, dictating,
-    dismissWarning, elsewhere, folderOfView, feedOfView, feedIcons, fresh, inContacts, inFeeds, isFeed, kb,
+    dismissWarning, elsewhere, folderOfView, feedOfView, feedIcons, inContacts, inFeeds, isFeed, kb,
     labelling, listCommands, lone, mailOnly,
     open, openedOut, openConversationLength, openMail, pane, peopleOn, picked, reader, refresh,
     removeInvite, answeredInvite, safetyVersion, section, sections, sendAndDone,
