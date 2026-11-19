@@ -117,7 +117,7 @@ export function shortcut(id: string, scope: ShortcutScope): boolean {
 }
 
 /** What `shortcut` reads of App's scope: what the actions read, and what only keys do. */
-export type ShortcutScope = ActionScope &
+type ShortcutScope = ActionScope &
   Pick<AppScope, 'open' | 'openedOut'> & {
     list: Pick<AppScope['list'], 'step' | 'extend' | 'check' | 'index' | 'close' | 'threads'>
     triage: Pick<AppScope['triage'], 'openRowMenu'>

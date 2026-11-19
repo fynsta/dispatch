@@ -432,7 +432,7 @@ function writingOverlays(scope: AppOverlaysScope) {
 }
 
 /** What the overlays read of App's scope, plus the palette's commands, built when the palette shows. */
-export type AppOverlaysScope = Pick<
+type AppOverlaysScope =Pick<
   AppScope,
   | 'composer' | 'data' | 'files' | 'list' | 'nav' | 'saved' | 'screen' | 'settingsOps' | 'triage' | 'folderOps' | 'feedOps'
   | 'calendar' | 'tasks' | 'people' | 'booking' | 'extensions' | 'tour' | 'kb' | 'peopleOn' | 'pane' | 'accounts'

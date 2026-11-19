@@ -4,7 +4,7 @@ import { useEffect, type KeyboardEvent, type RefObject } from 'react'
  * How ↑ and ↓ move through a list. Pickers (the palette, `Choose`, People, Ask's sources) stop at the ends; suggestions
  * under a field wrap around. `field` adds −1 as a stop: the field itself, with nothing picked, for lists that start so.
  */
-export type ListEnds = { wrap?: boolean; field?: boolean }
+type ListEnds ={ wrap?: boolean; field?: boolean }
 
 /** Where ↑ (`by` −1) or ↓ goes from `index` in a list of `count`. */
 export function stepped(index: number, by: number, count: number, { wrap = false, field = false }: ListEnds = {}) {

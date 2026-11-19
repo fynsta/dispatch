@@ -6,7 +6,7 @@ import type { ReactNode } from 'react'
  */
 export type System = 'mac' | 'windows' | 'linux'
 
-export function systemOf(platform: string): System {
+function systemOf(platform: string): System {
   if (/^Mac|iPhone|iPad/i.test(platform)) return 'mac'
   if (/^Win/i.test(platform)) return 'windows'
   return 'linux'

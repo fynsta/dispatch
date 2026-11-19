@@ -17,7 +17,7 @@ import { sectionOn } from '../../../server/sections.ts'
 import type { ListOrder, Summary } from '../../../server/api/mail.js'
 
 /** What the palette's commands read of App's scope: what the actions read, and what the commands of their own do. */
-export type CommandsScope = ActionScope &
+type CommandsScope =ActionScope &
   Pick<
     AppScope,
     | 'listCommands' | 'feedOfView' | 'pane' | 'tour' | 'accounts' | 'together' | 'show'

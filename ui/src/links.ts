@@ -39,7 +39,7 @@ export type AppLink =
   | { action: 'task'; title: string; due: string | null; notes: string; list: string }
 
 /** Where a link takes the window, or why it cannot. */
-export type LinkTarget =
+type LinkTarget =
   | { compose: { accountId: string; from?: string; mail: MailLink } }
   | { view: View; search?: string }
   // A conversation by Message-ID, in its account when that is known.

@@ -664,7 +664,7 @@ function hintsFooter(scope: AppLayoutScope) {
 }
 
 /** What the layout reads of App's scope, plus the rendered message list and overlays. */
-export type AppLayoutScope = SidebarScope &
+type AppLayoutScope = SidebarScope &
   Pick<
     AppScope,
     | 'composer' | 'files' | 'fileDrop' | 'list' | 'nav' | 'settingsOps' | 'space' | 'sections'

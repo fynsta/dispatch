@@ -120,7 +120,7 @@ export function useKeyboard({ runShortcut, besideList, composing, cycleInbox, ca
   })
 }
 
-export type UseKeyboardScope = {
+type UseKeyboardScope = {
   runShortcut: (id: string) => boolean
   besideList: boolean
   composing: ReturnType<typeof useCompose>['composing']

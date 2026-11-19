@@ -158,7 +158,7 @@ export function useServerEvents(scope: UseServerEventsScope) {
 /** Links, replies, commands and sends from the Mac app, which wait until the window can act on them. */
 const fromTheMac = (event: ServerEvent) => event.type === 'mailto' || event.type === 'link' || event.type === 'reply' || event.type === 'command' || event.type === 'send'
 
-export type UseServerEventsScope = {
+type UseServerEventsScope = {
   writeTo: ReturnType<typeof useCompose>['writeTo']
   openLink: (url: string) => void
   replyFromNotification: ReturnType<typeof useCompose>['replyFromNotification']

@@ -19,7 +19,7 @@ export const draftWindow = new URLSearchParams(location.search).get('window')
 /** True in the menu bar icon's popover, which lists the newest unread mail (kept in the address). See MenuBar. */
 export const menubarWindow = new URLSearchParams(location.search).get('menubar') === '1'
 /** Set in the main windows: the ID the server knows each by, to address one window (kept in the address). */
-export const mainWindow = new URLSearchParams(location.search).get('main')
+const mainWindow =new URLSearchParams(location.search).get('main')
 /**
  * True in a window opened at one thing (a conversation, the calendar, Tasks, People or a folder): it shows only that,
  * without the sidebar (kept in the address).
