@@ -131,6 +131,35 @@
   .empty-art .spark.s2 {
     animation-delay: 1.7s;
   }
+
+  /* A list the user just emptied: the stamp lands on the envelope and its tick is drawn. */
+  .empty-art.emptied .stamp {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: empty-stamp 520ms 200ms var(--ease-out) backwards;
+  }
+
+  .empty-art.emptied .check {
+    stroke-dasharray: 1;
+    animation: empty-tick 300ms 620ms ease-out backwards;
+  }
+}
+
+@keyframes empty-stamp {
+  from {
+    opacity: 0;
+    transform: translate(12px, -20px) rotate(-14deg) scale(1.7);
+  }
+  60% {
+    opacity: 1;
+    transform: scale(0.92);
+  }
+}
+
+@keyframes empty-tick {
+  from {
+    stroke-dashoffset: 1;
+  }
 }
 
 @keyframes empty-in {

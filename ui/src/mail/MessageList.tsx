@@ -13,6 +13,7 @@ import { mac } from '../platform'
 import { useAppearance } from './appearance'
 import { SenderAvatar } from '../components/Avatar'
 import { Empty, type EmptyKind } from '../components/EmptyArt'
+import { useRowMotion } from './useRowMotion'
 import type { GroupAddress } from '../../../server/api/people.js'
 import type { Person, Summary } from '../../../server/api/mail.js'
 
@@ -59,6 +60,8 @@ type Props = {
   empty: string
   /** What the list is empty of; picks the illustration above the message (a folder's by default). */
   emptyKind?: EmptyKind
+  /** Whether the list was just emptied by acting on it, which its drawing marks. */
+  emptied?: boolean
   /** A line above the rows, such as Trash's Clear Trash. */
   banner?: ReactNode
   /** Non-mail search results (such as events), shown above the rows and above the "nothing found" message. */
@@ -85,7 +88,7 @@ type Props = {
 /** The action (page link) named by the newest message that has one; shown beside the row like Gmail's. */
 export const actionOf = (thread: Thread) => [...thread.messages].reverse().find((m) => m.action)?.action ?? null
 
-export function MessageList({ threads, index, checked, selecting, isOwn, accountTag, folderLabel, labels, onLabel, feedIcon, wake, drafted, answered, forwarded, size, task, openedOut, loading, hasMore, empty, emptyKind = 'folder', banner, found, onOpen, onMenu, onHover, onCheck, onDrag, onDragEnd, onMore, onDone, doneless, sent, onStar, onDelete }: Props) {
+export function MessageList({ threads, index, checked, selecting, isOwn, accountTag, folderLabel, labels, onLabel, feedIcon, wake, drafted, answered, forwarded, size, task, openedOut, loading, hasMore, empty, emptyKind = 'folder', emptied, banner, found, onOpen, onMenu, onHover, onCheck, onDrag, onDragEnd, onMore, onDone, doneless, sent, onStar, onDelete }: Props) {
   const key = useKey()
   const groups = useGroupAddresses()
   // Comfortable rows show the sender's picture, with the subject and snippet of the newest message.
@@ -93,8 +96,11 @@ export function MessageList({ threads, index, checked, selecting, isOwn, account
   const roomy = density === 'comfortable'
   const list = useRef<HTMLDivElement>(null)
   const end = useRef<HTMLDivElement>(null)
+  const rows = useRef<HTMLDivElement>(null)
+  const ghosts = useRef<HTMLDivElement>(null)
 
   useSelectedInView(list, index)
+  useRowMotion(rows, ghosts, threads)
 
   // Loads the next older page while the end is still three screens away, so scrolling never waits. The root is the
   // scrolling element (`main`): a margin on the window would stop at main's edge.
@@ -111,10 +117,10 @@ export function MessageList({ threads, index, checked, selecting, isOwn, account
     return found ? (
       <div className="list">
         {found}
-        <Empty kind={emptyKind}>{empty}</Empty>
+        <Empty kind={emptyKind} emptied={emptied}>{empty}</Empty>
       </div>
     ) : (
-      <Empty kind={emptyKind}>{empty}</Empty>
+      <Empty kind={emptyKind} emptied={emptied}>{empty}</Empty>
     )
 
   // What a screen reader says for a row, in display order; focus stays on the page, never on the row.
@@ -135,7 +141,8 @@ export function MessageList({ threads, index, checked, selecting, isOwn, account
     <div className={['list', roomy && 'roomy', selecting && 'selecting'].filter(Boolean).join(' ')} ref={list}>
       {banner}
       {found}
-      <div className="rows" role="listbox" aria-label={t('Conversations')} aria-multiselectable={selecting || undefined}>
+      <div className="rows" ref={rows} role="listbox" aria-label={t('Conversations')} aria-multiselectable={selecting || undefined}>
+        <div className="row-ghosts" ref={ghosts} aria-hidden />
         {threads.map((thread, i) => {
           const wakes = wake?.(thread)
           const tag = accountTag?.(thread.accountId)
@@ -153,6 +160,7 @@ export function MessageList({ threads, index, checked, selecting, isOwn, account
             <Fragment key={thread.id}>
             <div
               className={`list-row${thread.seen ? '' : ' unread'}`}
+              data-id={thread.id}
               role="option"
               aria-label={spokenOf(thread)}
               aria-selected={i === index}

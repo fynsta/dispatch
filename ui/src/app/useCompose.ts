@@ -51,7 +51,7 @@ export function useCompose({
   const { current, openThread, openConversation, latestLoad, load, setMessages, setConversationAsked, askSizes } = useList()
   /** Refetches the open conversation, e.g. after a draft in it was sent. */
   const askConversation = () => setConversationAsked((n) => n + 1)
-  const { accounts, folders, settings, notify, identities, desktop, bodies, refreshScheduled, refreshUnread } = useData()
+  const { accounts, folders, settings, notify, notifySent, identities, desktop, bodies, refreshScheduled, refreshUnread } = useData()
   const { setOverlay, remember, forget } = useScreen()
   const { viewRole } = useView()
   /** Whether the desktop app can open a draft in its own window. */
@@ -394,7 +394,7 @@ export function useCompose({
           notify(email ? t('Not sent yet: {email} can’t be reached. It goes once it can.', { email }) : t('Not sent yet: its account can’t be reached. It goes once it can.'), false, 6000)
         }
         else if (warning) notify(warning, false, 6000)
-        else notify(draft.remind ? t('Sent. It comes back {time} if nobody answers.', { time: timeInSentence(new Date(draft.remind)) }) : t('Sent'))
+        else notifySent(draft.remind ? t('Sent. It comes back {time} if nobody answers.', { time: timeInSentence(new Date(draft.remind)) }) : t('Sent'))
         if (draft.remind || queued) refreshScheduled()
         // The server marks the replied-to or forwarded message; mirror that in the list at once (the conversation also gains a message).
         const marks = [draft.inReplyTo && ([draft.inReplyTo, 'answered'] as const), draft.forwarding && ([draft.forwarding, 'forwarded'] as const)].filter((x) => !!x)

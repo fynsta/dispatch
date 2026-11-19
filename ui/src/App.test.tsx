@@ -304,11 +304,12 @@ describe('starting', () => {
 
   it('says when the inbox is empty', async () => {
     await start(new FakeServer({ accounts: [me] }))
-    expect(screen.getByText('All done. Inbox is empty.')).toBeInTheDocument()
+    expect(screen.getByText('Inbox is empty.')).toBeInTheDocument()
     expect(document.querySelector('.empty-art')).toHaveAttribute('data-kind', 'inbox')
+    expect(document.querySelector('.empty-art')).not.toHaveClass('emptied')
   })
 
-  it('says all is done of the inbox, and empty of another folder', async () => {
+  it('says when another folder is empty', async () => {
     await start(new FakeServer({ accounts: [me] }))
     go('t')
     await waitFor(() => expect(title()).toBe('Sent'))
@@ -320,7 +321,7 @@ describe('starting', () => {
   it('says a folder is empty only once it has loaded', async () => {
     const server = new FakeServer({ accounts: [me] })
     await start(server)
-    expect(screen.getByText('All done. Inbox is empty.')).toBeInTheDocument()
+    expect(screen.getByText('Inbox is empty.')).toBeInTheDocument()
     let answer = (_: unknown) => {}
     server.on('GET messages', () => new Promise((resolve) => (answer = resolve)))
     // Chromium paints between a render and its effects, so what any render showed counts, not only where it settles.

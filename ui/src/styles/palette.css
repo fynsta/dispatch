@@ -161,6 +161,25 @@
   gap: var(--s4);
 }
 
+.toast-plane {
+  flex: none;
+  margin-inline-end: calc(var(--s2) - var(--s4));
+  animation: toast-plane 640ms var(--ease-out) backwards;
+}
+
+/* It darts in from below left, as if just thrown. */
+@keyframes toast-plane {
+  from {
+    opacity: 0;
+    transform: translate(-28px, 14px) rotate(-18deg) scale(0.6);
+  }
+}
+
+.toast.leaving {
+  pointer-events: none;
+  animation: fade-out 180ms ease-in forwards;
+}
+
 .toast button {
   display: inline-flex;
   align-items: center;

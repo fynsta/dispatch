@@ -12,7 +12,8 @@ import { folderActions } from './folders'
 import type { Overlay, Trash } from './shared'
 import { useOpenedOut } from './useOpenedOut'
 import { useCalendar } from './useCalendar'
-import { useMailList } from './useMailList'
+import { listKey, useMailList } from './useMailList'
+import { useLayoutEffect, useRef, useState } from 'react'
 import { usePeople } from './usePeople'
 import { useSearches } from './useSearches'
 import { useTasks } from './useTasks'
@@ -32,6 +33,7 @@ export function MailList(scope: AppListScope) {
     trashesOfView, folderOps, clickRow, openRowMenu, hovered, fetchAhead, onCheck, dragRows, dragEnd, loadMore,
     markDone, star, remove
   } = scope
+  const cleared = useEmptied(listKey(view, search), threads.length, loading) && viewRole === 'inbox' && !inFeeds && !search
   return (
     <>
     {splits.length > 0 && splitsShown === 'tabs' && !search && (
@@ -79,8 +81,8 @@ export function MailList(scope: AppListScope) {
       }}
       loading={loading}
       hasMore={hasMore}
-      // “All done.” is only for an inbox emptied by acting on it; an empty Sent or Spam gets the plain text.
-      empty={search ? t('Nothing matches.') : viewRole === 'inbox' && !inFeeds ? t('All done. {folder} is empty.', { folder: title }) : t('{folder} is empty.', { folder: title })}
+      empty={search ? t('Nothing matches.') : cleared ? t('All done. {folder} is empty.', { folder: title }) : t('{folder} is empty.', { folder: title })}
+      emptied={cleared}
       emptyKind={search ? 'search' : inFeeds ? 'folder' : emptyKindOf(viewRole)}
       found={
         searching &&
@@ -128,6 +130,19 @@ export function MailList(scope: AppListScope) {
     />
     </>
   )
+}
+
+/** Whether the list `key` names was emptied while it showed, rather than loaded empty. */
+function useEmptied(key: string, count: number, loading: boolean) {
+  const [emptied, setEmptied] = useState(false)
+  const last = useRef({ key, count, loading })
+  useLayoutEffect(() => {
+    const was = last.current
+    last.current = { key, count, loading }
+    if (was.key !== key || count) setEmptied(false)
+    else if (was.count && !was.loading && !loading) setEmptied(true)
+  }, [key, count, loading])
+  return emptied
 }
 
 export type AppListScope = {

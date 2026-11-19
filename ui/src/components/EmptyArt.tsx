@@ -41,9 +41,11 @@ const ART: Record<EmptyKind, ReactNode> = {
           <path d="M42 48 80 76 118 48" />
           <path className="soft" d="M42 92 68 70M118 92 92 70" />
           <g transform="rotate(7 109 41)">
-            <rect className="perf" x="95" y="27" width="28" height="28" rx="3" />
-            <rect className="solid" x="99" y="31" width="20" height="20" rx="2" />
-            <path className="check" d="M103.5 41.5 107.5 45.5 114.5 36.5" />
+            <g className="stamp">
+              <rect className="perf" x="95" y="27" width="28" height="28" rx="3" />
+              <rect className="solid" x="99" y="31" width="20" height="20" rx="2" />
+              <path className="check" pathLength="1" d="M103.5 41.5 107.5 45.5 114.5 36.5" />
+            </g>
           </g>
         </g>
       </g>
@@ -219,20 +221,23 @@ const ART: Record<EmptyKind, ReactNode> = {
   ),
 }
 
-export function EmptyArt({ kind }: { kind: EmptyKind }) {
+export function EmptyArt({ kind, emptied }: { kind: EmptyKind; emptied?: boolean }) {
   return (
-    <svg className="empty-art" viewBox="0 0 160 120" aria-hidden="true" data-kind={kind}>
+    <svg className={emptied ? 'empty-art emptied' : 'empty-art'} viewBox="0 0 160 120" aria-hidden="true" data-kind={kind}>
       {ART[kind]}
     </svg>
   )
 }
 
-/** An empty list or view: the drawing with a line of text under it, then an optional `detail` line and `action` button. */
-export function Empty({ kind, children, detail, action, className }: { kind: EmptyKind; children: ReactNode; detail?: ReactNode; action?: ReactNode; className?: string }) {
+/**
+ * An empty list or view: the drawing with a line of text under it, then an optional `detail` line and `action` button.
+ * `emptied` marks a list the user just emptied.
+ */
+export function Empty({ kind, emptied, children, detail, action, className }: { kind: EmptyKind; emptied?: boolean; children: ReactNode; detail?: ReactNode; action?: ReactNode; className?: string }) {
   return (
     <div className={className ? `empty ${className}` : 'empty'}>
       <div className="empty-body">
-        <EmptyArt kind={kind} />
+        <EmptyArt kind={kind} emptied={emptied} />
         <p>{children}</p>
         {detail && <p className="empty-detail">{detail}</p>}
         {action}

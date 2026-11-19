@@ -5,6 +5,21 @@
   padding: var(--s1) var(--s3) var(--s6);
 }
 
+.rows {
+  position: relative;
+}
+
+.row-ghosts {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.row-ghosts > .list-row {
+  position: absolute;
+  inset-inline: 0;
+}
+
 .list-row {
   position: relative;
   display: grid;

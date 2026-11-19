@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { Send } from 'lucide-react'
 import { t } from '../i18n'
 
 /*
@@ -6,10 +7,14 @@ import { t } from '../i18n'
  * coming and going renders nothing else; `notify` and `clearToast` never change.
  */
 
-type Shown = { text: string; undo?: boolean } | null
+type Shown = { text: string; undo?: boolean; sent?: boolean; leaving?: boolean } | null
+
+const FADING = 180
 export type Toasting = {
   /** Shows `text` for `duration` ms, with Undo when `undo` is set. */
   notify: (text: string, undo?: boolean, duration?: number) => void
+  /** Shows `text` with a paper plane flying in, for mail that has just gone. */
+  notifySent: (text: string) => void
   clearToast: () => void
 }
 
@@ -25,14 +30,23 @@ export function useToasting(): Toasting {
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [shown, setShown] = useState<Shown>(null)
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
-  const notify = useCallback((text: string, undo = false, duration = 3500) => {
-    setShown({ text, undo })
+  const show = useCallback((toast: NonNullable<Shown>, duration = 3500) => {
+    setShown(toast)
     clearTimeout(timer.current)
-    timer.current = setTimeout(() => setShown(null), duration)
+    timer.current = setTimeout(() => {
+      setShown((s) => s && { ...s, leaving: true })
+      timer.current = setTimeout(() => setShown(null), FADING)
+    }, duration)
   }, [])
-  const clearToast = useCallback(() => setShown(null), [])
+  const toasting = useMemo(
+    () => ({
+      notify: (text: string, undo = false, duration?: number) => show({ text, undo }, duration),
+      notifySent: (text: string) => show({ text, sent: true }),
+      clearToast: () => setShown(null),
+    }),
+    [show],
+  )
   useEffect(() => () => clearTimeout(timer.current), [])
-  const toasting = useMemo(() => ({ notify, clearToast }), [notify, clearToast])
   return (
     <ToastingContext.Provider value={toasting}>
       <ShownContext.Provider value={shown}>{children}</ShownContext.Provider>
@@ -46,7 +60,8 @@ export function ToastLine({ undo, undoKey }: { undo: () => void; undoKey: ReactN
   const { clearToast } = useToasting()
   if (!shown) return null
   return (
-    <div className="toast" role="status">
+    <div className={shown.leaving ? 'toast leaving' : 'toast'} role="status">
+      {shown.sent && <Send className="toast-plane" size={15} aria-hidden />}
       {shown.text}
       {shown.undo && (
         <button onClick={() => (clearToast(), undo())}>
