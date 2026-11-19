@@ -67,7 +67,6 @@ export const mocks = (() => {
       deleteFolder: fn(),
       // What outbox.js changes the copy and the folder list by, before the server: as folders.ts says it for folders of
       // the user's own, with no Gmail and no folders shared.
-      isGmailDone: fn(() => false),
       destinationFor: fn(async (account, path, role) => ({ archive: 'Archive', trash: 'Trash', inbox: 'INBOX', spam: 'Spam' })[role]),
       noFolder: fn((account, role) => new Error(`${account.email} has no ${role} folder.`)),
       uidFor: fn(async () => null),
@@ -175,7 +174,7 @@ export function standInMocks() {
   )
   standIn(finding, some(mocks.mail, ['page', 'search', 'searchPage', 'conversation', 'conversationFolders', 'inConversation', 'listHeaders']))
   standIn(drafts, some(mocks.mail, ['discardDraft', 'saveDraft', 'draftCount', 'draftReplies']))
-  standIn(changes, some(mocks.mail, ['refresh', 'setFlag', 'move', 'restore', 'unread', 'emptyFolder', 'isGmailDone', 'uidFor']))
+  standIn(changes, some(mocks.mail, ['refresh', 'setFlag', 'move', 'restore', 'unread', 'emptyFolder', 'uidFor']))
   standIn(correspondents, some(mocks.mail, ['contacts']))
   standIn(watch, some(mocks.mail, ['watch']))
   standIn(connections, some(mocks.mail, ['forget', 'reconnect', 'closeAll']))
