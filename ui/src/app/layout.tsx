@@ -531,7 +531,6 @@ function listPage(scope: AppLayoutScope) {
 /** The person panel and the day panel, each with its resize sash. */
 function sidePanels(scope: AppLayoutScope) {
   const { calendar, tasks, people } = scope
-  const { desktop } = scope.data
   const { openThread } = scope.list
   const { dayShown, setDayShown } = calendar
   const { personVisible, isOwn, shownPerson } = people

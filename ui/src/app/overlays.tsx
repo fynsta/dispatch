@@ -249,7 +249,7 @@ function sheetOverlays(scope: AppOverlaysScope) {
 
 /** The Settings window and its sections. */
 function settingsOverlay(scope: AppOverlaysScope) {
-  const { feedOps, tasks, people, calendar, booking } = scope
+  const { tasks, people, calendar, booking } = scope
   const { templates, refreshTemplates, setTemplates } = scope.composer
   const { searches, whereOf, saveSearches, filterIn, splitsShown } = scope.saved
   const { settings, desktop, setSettings, saveSettings, identities, bodies, refreshAccounts, refreshFolders, refreshUnread } = scope.data

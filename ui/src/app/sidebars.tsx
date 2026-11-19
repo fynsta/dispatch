@@ -18,7 +18,7 @@ export type SidebarScope = Pick<
 /** Sidebar of the shown section: mail accounts and folders, calendars, task lists, people, or feeds. */
 export function sectionSidebar(scope: SidebarScope) {
   const { folderOps, feedOps, calendar, tasks, people, section } = scope
-  const { folders, unread, outbox, feedUnread, draftCounts, splitUnread, sharedUnread, desktop, settings, saveSettings } = scope.data
+  const { folders, unread, outbox, feedUnread, draftCounts, splitUnread, sharedUnread, desktop, settings } = scope.data
   const { setOverlay, openSettings } = scope.screen
   const { view, show } = scope.looking
   const { takesThreads, dropThreads } = scope.triage
