@@ -13,7 +13,7 @@ import { originOf } from './forwarded.ts'
 import { previewOf } from './preview.ts'
 import { share } from './cacheGmail.ts'
 import { openStore } from '../store.ts'
-import type { DatabaseSync } from 'node:sqlite'
+import type { DatabaseSync, SQLInputValue } from 'node:sqlite'
 import type { Folder, Person } from '../api/mail.js'
 
 /*
@@ -350,37 +350,28 @@ export function put(accountId: string, path: string, records: Summarised[]) {
   })
 }
 
-/** UIDs of recent messages in a folder that have no stored plain text or headers yet, newest first. */
-export function wantingBodies(accountId: string, path: string, since: string, limit: number) {
-  if (!db) return []
-  return uidsOf(db.prepare('SELECT uid FROM messages WHERE account = ? AND folder = ? AND (body IS NULL OR headers IS NULL) AND date >= ? ORDER BY date DESC LIMIT ?').all(accountId, path, since, limit))
-}
+/** The UIDs of up to `limit` of a folder's messages since `since` that lack what `missing` says, newest first. */
+const lacking = (missing: string) => (accountId: string, path: string, since: string, limit: number) =>
+  db ? uidsOf(db.prepare(`SELECT uid FROM messages WHERE account = ? AND folder = ? AND ${missing} AND date >= ? ORDER BY date DESC LIMIT ?`).all(accountId, path, since, limit)) : []
 
-/** Stores messages' headers as they came (`headers` maps UID to them). */
-export function putHeaders(accountId: string, path: string, headers: Map<number, string>) {
-  if (!db || !headers.size) return
-  const set = db.prepare('UPDATE messages SET headers = ? WHERE account = ? AND folder = ? AND uid = ?')
-  inTransaction(() => {
-    headers.forEach((lines, uid) => set.run(gzipSync(lines), accountId, path, uid))
-    share(accountId, path, [...headers.keys()])
-  })
-}
+/** Stores a column of messages by UID, as `stored` gives each value, in their Gmail copies too. */
+const putting =
+  <V>(column: string, stored: (value: V) => SQLInputValue) =>
+  (accountId: string, path: string, values: Map<number, V>) => {
+    if (!db || !values.size) return
+    const set = db.prepare(`UPDATE messages SET ${column} = ? WHERE account = ? AND folder = ? AND uid = ?`)
+    inTransaction(() => {
+      values.forEach((value, uid) => set.run(stored(value), accountId, path, uid))
+      share(accountId, path, [...values.keys()])
+    })
+  }
 
-/** Stores plain text for messages (`bodies` maps UID to text); a message with none gets ''. */
-export function putBodies(accountId: string, path: string, bodies: Map<number, string>) {
-  if (!db || !bodies.size) return
-  const set = db.prepare('UPDATE messages SET body = ? WHERE account = ? AND folder = ? AND uid = ?')
-  inTransaction(() => {
-    bodies.forEach((body, uid) => set.run(body, accountId, path, uid))
-    share(accountId, path, [...bodies.keys()])
-  })
-}
-
-/** UIDs of a folder's messages since `since` that have no stored HTML yet, newest first. */
-export function wantingHtml(accountId: string, path: string, since: string, limit: number) {
-  if (!db) return []
-  return uidsOf(db.prepare('SELECT uid FROM messages WHERE account = ? AND folder = ? AND html IS NULL AND date >= ? ORDER BY date DESC LIMIT ?').all(accountId, path, since, limit))
-}
+export const wantingBodies = lacking('(body IS NULL OR headers IS NULL)')
+/** Stores messages' headers as they came. */
+export const putHeaders = putting('headers', (lines: string) => gzipSync(lines))
+/** Stores messages' plain text; a message with none gets ''. */
+export const putBodies = putting('body', (body: string) => body)
+export const wantingHtml = lacking('html IS NULL')
 
 /** Deletes the text, HTML and images of messages older than `since` and marks them as not to be fetched again. List fields and the action link stay. */
 export function dropOld(since: string) {
@@ -439,11 +430,7 @@ export function putImages(accountId: string, path: string, images: Map<number, I
   })
 }
 
-/** UIDs of up to `limit` messages in a folder since `since` that have no stored raw source yet, newest first. */
-export function wantingSources(accountId: string, path: string, since: string, limit: number) {
-  if (!db) return []
-  return uidsOf(db.prepare('SELECT uid FROM messages WHERE account = ? AND folder = ? AND source IS NULL AND date >= ? ORDER BY date DESC LIMIT ?').all(accountId, path, since, limit))
-}
+export const wantingSources = lacking('source IS NULL')
 
 /** Stores raw message sources (`sources` maps UID to bytes, or null for one not to be stored, which won't be requested again). */
 export function putSources(accountId: string, path: string, sources: Map<number, Buffer | null>) {
@@ -510,53 +497,15 @@ const actionText: (html: string, sender: string) => string = (html, sender): str
   return action ? JSON.stringify(action) : ''
 }
 
-/** UIDs of up to `limit` messages in a folder that have attachments but no stored names yet, newest first. */
-export function wantingFiles(accountId: string, path: string, limit: number) {
-  if (!db) return []
-  return uidsOf(db.prepare('SELECT uid FROM messages WHERE account = ? AND folder = ? AND attachment = 1 AND files IS NULL ORDER BY date DESC LIMIT ?').all(accountId, path, limit))
-}
-
-/** UIDs of up to `limit` messages in a folder since `since` that have no stored sender UTC offset yet, newest first. */
-export function wantingZones(accountId: string, path: string, since: string, limit: number) {
-  if (!db) return []
-  return uidsOf(db.prepare('SELECT uid FROM messages WHERE account = ? AND folder = ? AND zone IS NULL AND date >= ? ORDER BY date DESC LIMIT ?').all(accountId, path, since, limit))
-}
-
-/** Stores senders' UTC offsets (`zones` maps UID to "+0200" or ''). */
-export function putZones(accountId: string, path: string, zones: Map<number, string>) {
-  if (!db || !zones.size) return
-  const set = db.prepare('UPDATE messages SET zone = ? WHERE account = ? AND folder = ? AND uid = ?')
-  inTransaction(() => {
-    zones.forEach((zone, uid) => set.run(zone, accountId, path, uid))
-    share(accountId, path, [...zones.keys()])
-  })
-}
-
-/** UIDs of up to `limit` messages in a folder cached before the meeting flag existed, newest first. */
-export function wantingMeetings(accountId: string, path: string, limit: number) {
-  if (!db) return []
-  return uidsOf(db.prepare('SELECT uid FROM messages WHERE account = ? AND folder = ? AND meeting IS NULL ORDER BY date DESC LIMIT ?').all(accountId, path, limit))
-}
-
-/** Stores whether messages concern a meeting (`meetings` maps UID to a boolean). */
-export function putMeetings(accountId: string, path: string, meetings: Map<number, boolean>) {
-  if (!db || !meetings.size) return
-  const set = db.prepare('UPDATE messages SET meeting = ? WHERE account = ? AND folder = ? AND uid = ?')
-  inTransaction(() => {
-    meetings.forEach((meeting, uid) => set.run(meeting ? 1 : 0, accountId, path, uid))
-    share(accountId, path, [...meetings.keys()])
-  })
-}
-
-/** Stores attachment lists (`files` maps UID to [{ name, size, type }]). */
-export function putFiles(accountId: string, path: string, files: Map<number, File[]>) {
-  if (!db || !files.size) return
-  const set = db.prepare('UPDATE messages SET files = ? WHERE account = ? AND folder = ? AND uid = ?')
-  inTransaction(() => {
-    files.forEach((list, uid) => set.run(JSON.stringify(list), accountId, path, uid))
-    share(accountId, path, [...files.keys()])
-  })
-}
+/** Messages with attachments whose names aren't stored yet, of any date. */
+export const wantingFiles = (accountId: string, path: string, limit: number) => lacking('attachment = 1 AND files IS NULL')(accountId, path, '', limit)
+export const putFiles = putting('files', (list: File[]) => JSON.stringify(list))
+export const wantingZones = lacking('zone IS NULL')
+/** Stores senders' UTC offsets, "+0200", or '' where the Date header gives none. */
+export const putZones = putting('zone', (zone: string) => zone)
+/** Messages, of any date, cached before whether they concern a meeting was stored. */
+export const wantingMeetings = (accountId: string, path: string, limit: number) => lacking('meeting IS NULL')(accountId, path, '', limit)
+export const putMeetings = putting('meeting', (meeting: boolean) => (meeting ? 1 : 0))
 
 const FLAGS: Record<string, string> = { '\\Seen': 'seen', '\\Flagged': 'starred', '\\Draft': 'draft', '\\Answered': 'answered', $Forwarded: 'forwarded' }
 
