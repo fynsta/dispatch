@@ -8,7 +8,7 @@ import { bodyStore, type Bodies } from './bodies'
 import { Reader, SignedMark, type ReaderControl } from './Reader'
 import { useImages } from './reading'
 import { threadsOf } from './threads'
-import { SecurityNote, dropTrailingBlanks, frameStyle, hasRemoteContent, keepSizes, opensOutside, readOnly } from './MessageBody'
+import { SecurityNote, frameStyle, hasRemoteContent, keepSizes, opensOutside, readOnly } from './MessageBody'
 import { linkText } from './links'
 import { keyOf } from '../keys'
 import type { Message, Summary } from '../../../server/api/mail.js'
@@ -1323,19 +1323,6 @@ describe('HTML mail', () => {
     const doc = new DOMParser().parseFromString('<body contenteditable="true"><a href="https://example.com/">a</a><div contenteditable>b</div></body>', 'text/html')
     readOnly(doc)
     expect(doc.querySelector('[contenteditable]')).toBeNull()
-  })
-
-  it('drops the empty lines a mail ends with, but keeps an image, a rule or a background there', () => {
-    const doc = new DOMParser().parseFromString(`<div>Have a pleasant trip</div><p><br></p><div><img src="cid:qr"></div><div><br></div>${'<div style="line-height: 1.43;"><br></div>'.repeat(5)}<div><span> </span><br></div>`, 'text/html')
-    dropTrailingBlanks(doc)
-    expect(doc.body.innerHTML).toBe('<div>Have a pleasant trip</div><p><br></p><div><img src="cid:qr"></div>')
-    const kept = '<div>Hi</div><hr><div style="background: url(cid:a)"></div>'
-    const other = new DOMParser().parseFromString(`${kept}<div><br></div>`, 'text/html')
-    dropTrailingBlanks(other)
-    expect(other.body.innerHTML).toBe(kept)
-    const wrapped = new DOMParser().parseFromString('<div><p>Hi</p><p><br></p><p><br></p></div>', 'text/html')
-    dropTrailingBlanks(wrapped)
-    expect(wrapped.body.innerHTML).toBe('<div><p>Hi</p></div>')
   })
 
   it('makes a web address written as text a link, but not one in a link, a style or a field', () => {

@@ -700,7 +700,6 @@ export function MailFrame({
 
   function fit(doc: Document) {
     readOnly(doc)
-    dropTrailingBlanks(doc)
     keepSizes(doc)
     backArrows(doc)
     linkText(doc)
@@ -813,18 +812,6 @@ export function opensOutside(doc: Document) {
 /** Takes away the editing some mail asks for (a builder's leftover `contenteditable`), under which a click on a link places a caret. */
 export function readOnly(doc: Document) {
   for (const editable of doc.querySelectorAll('[contenteditable]')) editable.removeAttribute('contenteditable')
-}
-
-const SHOWS = 'img, video, iframe, svg, canvas, picture, object, embed, hr, input, textarea, select, button, [style*="background"], [background]'
-const isBlank = (node: ChildNode): boolean =>
-  node.nodeType === 8 || (!node.textContent?.trim() && !(node.nodeType === 1 && ((node as Element).matches(SHOWS) || (node as Element).querySelector(SHOWS))))
-
-/** Removes the empty lines and blocks a mail ends with, which some senders leave by the hundred. */
-export function dropTrailingBlanks(doc: Document) {
-  for (let parent: ChildNode | null = doc.body; parent; parent = parent.lastChild) {
-    while (parent.lastChild && isBlank(parent.lastChild)) parent.lastChild.remove()
-    if (parent.lastChild?.nodeType !== 1) return
-  }
 }
 
 /** Substack footnotes only link back from their numbers; adds a ↩ link at the end of each note, like Markdown footnotes have. */
