@@ -16,26 +16,19 @@ import { appointmentsIn, restaurantsIn, ticketsIn } from './reservations.ts'
 import { withStayChanges } from './stayChanges.ts'
 import { trainsIn } from './trains.ts'
 
-// Readers for each kind of booking besides flights and stays, keyed by the name used in the message's `booked` data.
 const READERS = { trains: trainsIn, buses: busesIn, restaurants: restaurantsIn, tickets: ticketsIn, appointments: appointmentsIn }
 
-/** The kinds of booking a message may contain (see Booked in api/mail.d.ts). */
 export const BOOKED = ['flights', 'hotels', ...(Object.keys(READERS) as (keyof typeof READERS)[])] as const
 
-/**
- * ISO time until which Gmail may still add this message's booking to the calendar: for mail of a Google account whose
- * calendars contain Gmail-created events, that arrived in the last few minutes and books something with no event yet;
- * null otherwise. Calendars are to be fetched more often until then so the event shows as soon as Gmail creates it.
- */
+/** Until when Gmail may still add this mail's booking to the calendar, so we fetch calendars more often; null if it won't. */
 export function gmailAddsUntil(account: MailAccount, date: string | Date | undefined, bookings: { event?: unknown }[]) {
   const until = new Date(date ?? NaN).getTime() + GMAIL_ADDS
   if (!providerOf(account).addsBookings || !(until > Date.now()) || !bookings.some((b) => !b.event)) return null
-  // If Gmail has created no events, "Events from Gmail" is off in Google Calendar or the mail books nothing Gmail reads.
+  // No Gmail events at all means "Events from Gmail" is off.
   if (!calendars.gmailMakesEvents(account.id)) return null
   return new Date(until).toISOString()
 }
 
-/** The flights, stays and other bookings (trains, buses, tables, tickets and appointments, kinds with none left out) a message makes. */
 export async function bookedIn(parsed: Parsed, account: MailAccount, from: Person | undefined) {
   const sender = from?.address?.toLowerCase()
   const said = { html: parsed.html, text: parsed.text, subject: parsed.subject, date: parsed.date }

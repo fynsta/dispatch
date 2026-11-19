@@ -5,17 +5,13 @@ import { airports } from './itineraries.ts'
 import type { Found } from './flights.ts'
 
 /*
- * Finds the flights that boarding passes attached to a message are for. These are Apple Wallet .pkpass files, ZIPs whose
- * pass.json describes the flight. Newer passes name it directly in `semantics` (airline, number, airports, departure and
- * arrival). The others carry a boarding pass barcode, which every airline writes the same way (IATA BCBP, resolution
- * 792), holding the airports, flight, day, booking code and seat. A pass with neither isn't a flight's.
+ * Reads flights from attached Apple Wallet passes: from the pass's `semantics` if it has them, else from its
+ * boarding pass barcode (IATA BCBP).
  */
 
-// Limits when reading a message: at most MOST passes, each file at most LARGEST bytes (a pass is a few dozen kB).
 const MOST = 8
 const LARGEST = 2_000_000
 
-/** The parsed pass.json of each Wallet pass among a message's `attachments`; [] when there are none. */
 export async function passesOf(attachments: { content?: Uint8Array; contentType: string; filename?: string }[] = []): Promise<any[]> {
   const files = attachments.filter((a) => a.content && a.content.length <= LARGEST && (/^application\/vnd\.apple\.pkpass$/i.test(a.contentType) || /\.pkpass$/i.test(a.filename ?? ''))).slice(0, MOST)
   const read = await Promise.all(files.map((a) => passJson((a.content as Uint8Array)).catch(() => null)))
@@ -27,14 +23,13 @@ async function passJson(content: Uint8Array) {
   try {
     const entry = (await zip.getEntries()).find((e) => e.filename === 'pass.json')
     if (!entry || entry.directory === true || entry.uncompressedSize > LARGEST) return null
-    // Some airlines prefix it with a byte-order mark, which JSON.parse rejects.
+    // Some airlines start it with a byte-order mark, which JSON.parse rejects.
     return JSON.parse((await entry.getData(new TextWriter())).replace(/^\uFEFF/, ''))
   } finally {
     await zip.close()
   }
 }
 
-/** The flights a pass.json is for, in the form flights.ts reads them, for a message sent at `sent`; [] when none. */
 export function fromPass(pass: any, sent: Date | string | number): Found[] {
   if (!pass || typeof pass !== 'object' || !pass.boardingPass) return []
   const tagged = fromSemantics(pass.semantics ?? {})
@@ -47,7 +42,6 @@ export function fromPass(pass: any, sent: Date | string | number): Found[] {
   return []
 }
 
-/** A flight from Apple's pass `semantics` tags; null unless it has airline, number, airports and a departure day. */
 function fromSemantics(semantics: any) {
   const from = String(semantics.departureAirportCode ?? '').toUpperCase()
   const to = String(semantics.destinationAirportCode ?? '').toUpperCase()
@@ -66,10 +60,7 @@ function fromSemantics(semantics: any) {
   }
 }
 
-/**
- * A time on the airport's local clock. A time with the airport's own offset (as passes usually give) is used as written;
- * one in UTC is converted to the airport's zone.
- */
+/** A time in UTC is converted to the airport's clock; any other is taken as the airport's own. */
 function local(value: unknown, code: string) {
   const text = String(value ?? '')
   if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(text)) return null
@@ -79,11 +70,7 @@ function local(value: unknown, code: string) {
   return wall && `${wall.slice(0, 4)}-${wall.slice(4, 6)}-${wall.slice(6, 8)}T${wall.slice(9, 11)}:${wall.slice(11, 13)}`
 }
 
-/**
- * The legs of a boarding pass barcode (BCBP), e.g. "M1MORGAN/ALEX        EABC123 ZRHDOHQR 0096 123Y012A0045 100". Each
- * leg's fields sit at fixed offsets. The day is a day of the year, resolved to the year that puts it nearest after the
- * mail was sent. A variable-size field, whose size the leg states, follows each leg.
- */
+/** Reads "M1MORGAN/ALEX        EABC123 ZRHDOHQR 0096 123Y012A0045 100": fixed-width legs, each followed by a field whose size it states. */
 export function fromBcbp(message: string, sent: Date | string | number) {
   const header = /^M([1-4])/.exec(message)
   if (!header) return []
@@ -110,7 +97,7 @@ export function fromBcbp(message: string, sent: Date | string | number) {
   return legs
 }
 
-/** Day `n` of the year as '2026-04-03', in the first year where it falls no earlier than three days before `sent`. */
+/** The barcode gives only the day of the year, so take the first year that puts it no earlier than just before `sent`. */
 function dayOfYear(n: number, sent: Date | string | number) {
   const from = new Date(sent).getTime() - BEFORE
   for (let y = new Date(sent).getUTCFullYear() - 1; ; y++) {

@@ -5,86 +5,69 @@ import { datesIn, nextDay, timesOn, type Day } from '../text/dates.ts'
 import { laidOutLines, linesIn, linesOf } from './text.ts'
 
 export type Airport = [ name: string, city: string, country: string, timeZone: string, size: number, served: number, also: string ]
-/** Airports by IATA code, and airline names by IATA code (data/flight-data.js). */
 export const airports = flightData.airports as unknown as Record<string, Airport>
 export const airlines = (flightData.airlines as Record<string, string>)
 
 export type Token = { i: number; key: string; airline: string; number: string }
 export type Near = { i: number; line: string }
 export type Arrival = { time: string; day?: string }
-/**
- * A flight as read from text. `layout` records where its day and airports sit relative to its flight number; for one
- * read astride its number, `dayAt` is the line of its day.
- */
+/** `layout` is where its day and airports sit around its number; `dayAt` is the line of its day, for "astride" only. */
 export type TextFlight = { airline: string; number: string; name: string; from: { code: string; name: string }; to: { code: string; name: string }; departs: string; arrives?: string; layout: string; dayAt?: number }
 
 /*
- * Reads the flights a mail's text books, for mail without schema.org markup (see flights.ts). All senders are read the
- * same way, not by airline template. A flight is the number of an airline that flies (data/flight-data.js) with two
- * airports and a day close to it, before the next flight's number; all three or nothing. Times are included only when clear.
- *
- * Table cells are read one per line, as airlines lay out itineraries in tables, so "ZRH", "12:45" and "LX 1902" each
- * stand alone.
+ * Reads flights from a mail's text, for mail without schema.org markup. No per-airline templates: a flight is a known
+ * airline's number with two airports and a day near it. Table cells are read one per line.
  */
 
-// How many lines either side of a flight number its airports, day and times may be.
+// Lines either side of a flight number that its details may be on.
 const NEAR = 14
-// A flight number: an airline code and two to four digits ("LX 1902", "UA415", "CX0288"), not inside a longer word or
-// number, nor a measurement. One digit is more often something else ("CO2") than a flight.
+// "LX 1902", "UA415". Not inside a longer word or before a unit; one digit is mostly something else ("CO2").
 const FLIGHT =
   /(?<![\p{L}\p{N}])([A-Z]{2}|[A-Z]\d|\d[A-Z]) ?(\d{2,4})(?![\p{L}\p{N}]|[.,:/]\d| ?(?:kg|cm|mm|km|min|%))/gu
-// Aircraft types such as "A380" or "B787", which look like flight numbers of Aegean or Uni Air.
+// "A380" and "B787" look like Aegean or Uni Air flight numbers.
 const AIRCRAFT =
   /^(?:A3(?:18|19|20|21|30|32|33|38|39|40|43|45|46|50|51|59|80|88)|B7(?:07|17|27|37|38|39|47|48|57|67|77|78|79|87|89))$/
-// Words in travel mail that look like airport codes: fare and ticket terms, currencies, time zones, ordinary words.
+// Words in travel mail that look like airport codes.
 const STOP = new Set(
   'NVA NVB NVD ADT CHD INF PNR CHF GBP HKD EUR USD VAT TAX API ETD ETA STD STA OUT INT DOM MIN MAX PAX NEW OLD ARR DEP BAG CAB BUS VIA AND THE FOR ARE NOT OKY OK RES SSR OSI TKT FLY AIR PDF FAQ CEO VIP GMT UTC CET CEST EST MEZ HRS PER BIS UND DER DIE DAS MIT AUF SIE TEL REQ NON PCS LBS EMD MCO ONE ALL CAN HAS WAS'.split(
     ' ',
   ),
 )
-// Codes airlines write for all of a city's airports ("CHI to SFO"); a flight from one is from the city.
+// What airlines write for all of a city's airports: "CHI to SFO".
 const CITY_CODES: Record<string, string> = {
   BJS: 'Beijing', BUE: 'Buenos Aires', BUH: 'Bucharest', CHI: 'Chicago', DTT: 'Detroit', JKT: 'Jakarta', LON: 'London',
   MIL: 'Milan', MOW: 'Moscow', NYC: 'New York', OSA: 'Osaka', PAR: 'Paris', REK: 'Reykjavik', RIO: 'Rio de Janeiro',
   ROM: 'Rome', SAO: 'São Paulo', SEL: 'Seoul', STO: 'Stockholm', TYO: 'Tokyo', YMQ: 'Montreal', YTO: 'Toronto',
 }
 
-/** The airport a code names, or the city a city code names ("Chicago"); null for a code that names neither, or a word. */
 const placeOf = (code: string | undefined) =>
   !code || STOP.has(code) ? null : airports[code] ? code : (CITY_CODES[code] ?? null)
 
-/** A flight's end at `place`, an airport's code or a city's name. */
 const endOf = (place: string) => (airports[place] ? { code: place, name: airports[place][0] } : { code: '', name: place })
 
-// Lines longer than this are prose; bracketed words in them aren't itinerary airports.
+// Longer lines are prose; bracketed words in them aren't airports.
 const LONGEST_LINE = 160
-// Ways itineraries write airport codes: alone on a line, in brackets, before a dot or bar, or two joined by a separator.
 const ALONE = /^([A-Z]{3})$/
 const BRACKETED = /\(([A-Z]{3})(?=\s*[)\-–—·,])/g
 const LEADING = /^([A-Z]{3}) ?[·•|]/
-// An airport with the departure or arrival time, as Cathay writes it ("HKG 13:45"), and Delta with the flight leaving it
-// ("DTW 8:30 AM DL650").
+// Cathay: "HKG 13:45". Delta: "DTW 8:30 AM DL650".
 const TIMED = /^([A-Z]{3}) (?:[01]?\d|2[0-3]):[0-5]\d(?: ?[AaPp]\.? ?[Mm]\.?)?(?:$| )/
-// An airport after its city name, as ITA writes it: "Zurich ZRH".
+// ITA: "Zurich ZRH".
 const AFTER_CITY = /^\p{Lu}[\p{L} .'’/-]{1,30} ([A-Z]{3})$/u
 const PAIR = /(?<![\p{L}\p{N}])([A-Z]{3}) ?(?:-|–|—|→|>|to|nach|naar|vers|a) ?([A-Z]{3})(?![\p{L}\p{N}])/gu
 
-/** The flights in a mail's `html` (or its `text` when there is no html), for a mail sent at `date`; [] when none. */
 export function fromText({ html, text, date, sender }: Pick<Mail, 'html' | 'text' | 'sender'> & { date: Date }): TextFlight[] {
   const lines = linesOf(html, text)
   const languages = languagesOf({ html, text: lines.join('\n') })
   const airline = airlineSending(sender)
   const numbered = (part: readonly string[]) => numbersOn(part, languages, airline)
   const all = numbered(lines)
-  // Two flights on one line ("QR124, QR 306") share the nearby details, which don't say which belongs to which, so both are dropped.
+  // Two flights on one line ("QR124, QR 306") can't be told apart by the details near them, so both are dropped.
   const at = all.filter((a, k) => !all.some((b, j) => j !== k && b.i === a.i && b.key !== a.key))
   const firsts = [...new Map(at.map((a) => [a.key, a])).values()].map((token) => (at.find((a) => a.key === token.key) as Token))
-  // Airlines place a flight's details around its number, either after or before it, consistently through a mail. In the
-  // "block" way, each flight's details are in a table or row of its own, however long (as the Lufthansa Group lays them
-  // out); it comes first, so that it wins over a way reading as many. In the "around" way, a line belongs to the flight
-  // whose number is nearest. In the "astride" way, the departure airport is above the number and the arrival airport
-  // below, up to the next flight, with the day above (as Opodo lays it out); "beneath" has them below the arrival (as ITA
-  // does).
+  // Each airline lays a flight's details out around its number in one of these ways, the same for every flight.
+  // "block": a table or row per flight (Lufthansa Group); first, so it wins a tie. "around": the nearest number owns the
+  // line. "astride": departure above the number, arrival below, day above (Opodo). "beneath": all below the arrival (ITA).
   const ways = ['block', 'around', 'after', 'before', 'beneath', 'astride'].map((way) =>
     firsts.flatMap((token) => {
       if (way === 'block') {
@@ -122,10 +105,8 @@ export function fromText({ html, text, date, sender }: Pick<Mail, 'html' | 'text
     }),
   )
   ways[5] = onTheirDays(ways[5])
-  // The right way reads every flight from the same places relative to its number, since an itinerary lays each flight
-  // out alike; a way that takes one flight's day from before its number and the next one's from after has picked up
-  // another flight's. Among the ways that read all flights alike, take the one reading the most flights, then the most
-  // times. If none reads them all alike, keep only the flights that every way reading them reads the same.
+  // A way that finds one flight's day above its number and the next one's below has mixed flights up. Take the way that
+  // reads all flights alike and finds the most flights, then the most times. If none does, keep the flights every way reads the same.
   const alike = ways.filter((flights) => flights.length && new Set(flights.map((f) => f.layout)).size === 1)
   const size = (flights: TextFlight[]) => [flights.length, flights.filter((f) => f.departs.length > 10).length + flights.filter((f) => f.arrives).length]
   const more = (a: TextFlight[], b: TextFlight[]) => size(a)[0] > size(b)[0] || (size(a)[0] === size(b)[0] && size(a)[1] > size(b)[1])
@@ -136,19 +117,14 @@ export function fromText({ html, text, date, sender }: Pick<Mail, 'html' | 'text
     : most(ways).filter((f) =>
         ways.flat().every((g) => g.airline + g.number !== f.airline + f.number || routeKey(g) === routeKey(f)),
       )
-  // Several flights between the same airports on one day are alternatives, as a travel desk lists them, so the mail is
-  // no booking: an itinerary never flies the same route twice in a day.
+  // The same route twice in a day is a list of alternatives from a travel desk, not a booking.
   const routes = read.map((f) => `${f.from.code || f.from.name} ${f.to.code || f.to.name} ${f.departs.slice(0, 10)}`)
   return new Set(routes).size === routes.length ? read : []
 }
 
-/** The flight numbers (such as "QR124") a mail's html or text and subject mention, however little else they say about them. */
 export const numbersIn = (mail: Mail) => flightsNamed(mail).map((f) => `${f.airline}${f.number}`)
 
-/**
- * The flights a mail's html or text and subject mention by number, each with the day on its line when there is one, as
- * in a cancellation: "Your flight LH692 on 26.07.2021 from Stavanger to Reykjavik is cancelled."
- */
+/** For mail that only names a flight, as a cancellation does: "Your flight LH692 on 26.07.2021 from Stavanger to Reykjavik is cancelled." */
 export function flightsNamed({ html, text, subject, date, sender }: Mail) {
   const lines = [subject ?? '', ...linesOf(html, text)]
   const languages = languagesOf({ html, text: lines.join('\n') })
@@ -161,10 +137,7 @@ export function flightsNamed({ html, text, subject, date, sender }: Mail) {
   return [...named.values()]
 }
 
-/**
- * When the trip leaves and lands, from a line giving both days and times, as Booking.com sums up its flights ("Mi., 11.
- * Nov. · 15:10 - Do., 12. Nov. · 14:50"): '2026-11-11T15:10' and '2026-11-12T14:50'. Null when there is none.
- */
+/** Booking.com sums a trip up in one line: "Mi., 11. Nov. · 15:10 - Do., 12. Nov. · 14:50". */
 export function tripIn({ html, text, date }: Pick<Mail, 'html' | 'text' | 'date'>) {
   const lines = linesOf(html, text)
   const languages = languagesOf({ html, text: lines.join('\n') })
@@ -176,10 +149,7 @@ export function tripIn({ html, text, date }: Pick<Mail, 'html' | 'text' | 'date'
   return spans[0] ?? null
 }
 
-/**
- * Each flight number on `lines`, with the line it is on. Where the mail comes from an airline (`airline`, its code), a
- * number it labels without that code is its own: "Flight Nr. 238".
- */
+/** Mail from an airline may give its own number without the code: "Flight Nr. 238". */
 function numbersOn(lines: readonly string[], languages: string[], airline: string | null) {
   const found: Token[] = []
   const add = (i: number, code: string, digits: string) => {
@@ -192,7 +162,7 @@ function numbersOn(lines: readonly string[], languages: string[], airline: strin
       const year = m[0].includes(' ') && YEAR.test(m[2])
       if (airlines[m[1]] !== undefined && !year && !AIRCRAFT.test(`${m[1]}${m[2]}`)) add(i, m[1], m[2])
     }
-    // A number after the airline's name, as Expedia writes it: "ITA Airways 571 10:40 Uhr".
+    // Expedia: "ITA Airways 571 10:40 Uhr".
     for (const m of line.matchAll(byAirlineName())) if (!YEAR.test(m[2])) add(i, (byName as Map<string, string>).get(m[1]) as string, m[2])
     for (const pattern of labelled) {
       const digits = line.match(pattern)?.[1]
@@ -204,7 +174,7 @@ function numbersOn(lines: readonly string[], languages: string[], airline: strin
 
 const YEAR = /^(?:199\d|20[0-3]\d)$/
 
-/** The airline whose name the sender's begins with ("TAP Air Portugal Flight Info"); null when none does. */
+/** The sender's name may start with the airline's: "TAP Air Portugal Flight Info". */
 function airlineSending(sender: string | null | undefined): string | null {
   const name = sender?.trim()
   if (!name) return null
@@ -212,8 +182,7 @@ function airlineSending(sender: string | null | undefined): string | null {
   return [...(byName as Map<string, string>)].find(([airline]) => name === airline || name.startsWith(`${airline} `))?.[1] ?? null
 }
 
-// Airline codes by name, and a regex finding a name followed by a flight number; both built on first use. A name shared
-// by several airlines is dropped.
+// Built on first use. A name shared by several airlines is dropped.
 let byName: Map<string, string> | null = null
 let byNameFound: RegExp | null = null
 function byAirlineName(): RegExp {
@@ -226,27 +195,22 @@ function byAirlineName(): RegExp {
   return byNameFound
 }
 
-/**
- * The flight `token` names, read from lines `lo` to `hi` around it: airports, day and times, plus its `layout` (where
- * they sit relative to the number). Null without airports and a day.
- */
 function segment(lines: readonly string[], token: Token, lo: number, hi: number, sent: Date, languages: string[]): TextFlight | null {
   const near: Near[] = []
   for (let i = lo; i <= hi; i++) near.push({ i, line: lines[i] })
   const found = airportsIn(near, token.i)
   if (!found) return null
   const [from, to] = found.pair
-  // The first date nearby, since the departure date comes before the arrival date; never a fare's, purchase's or prose's date.
+  // The first date near: departure comes before arrival. Purchase dates and prose are skipped.
   const datesOn = ({ i, line }: Near) =>
     line.length <= LONGEST_LINE && !wordsFor('issued', languages).test(line) ? datesIn(line, sent, languages).map((d) => ({ i, ...d })) : []
   const days = near.flatMap(datesOn)
-  // Without one, the date heading the flights above, as American gives a day once for all its flights.
+  // American gives a day once, as a heading over its flights.
   const heading = days.length ? null : headingAbove(lines, lo, datesOn)
   const explicit = days.find((d) => wordsFor('departure', languages).test(lines[d.i]))
   const day = explicit ?? days[0] ?? heading
   if (!day) return null
-  // A date under an unfamiliar prose label could be the purchase date. With conflicting dates and no departure label,
-  // layout alone can't tell; return nothing rather than take the first labelled date.
+  // Dates that differ, under a label that isn't "departure", may include the purchase date; guessing is worse than nothing.
   if (
     !explicit &&
     new Set(days.map((d) => d.iso)).size > 1 &&
@@ -254,7 +218,7 @@ function segment(lines: readonly string[], token: Token, lo: number, hi: number,
   )
     return null
   const [departs, arrives] = timesIn(heading ? [{ i: heading.i, line: lines[heading.i] }, ...near] : near, day, languages)
-  // The first flight under a day heading finds it among its own lines, the next ones above them; both lie alike.
+  // The first flight under a heading finds it in its own lines, the next ones above; both count as "heading".
   const headed = heading || (day.i < token.i && isHeading(lines[day.i]) && !days.some((d) => d.i > day.i && d.i < token.i))
   return {
     airline: token.airline,
@@ -268,11 +232,9 @@ function segment(lines: readonly string[], token: Token, lo: number, hi: number,
   }
 }
 
-// A line heading the day's flights is short and gives the day alone.
 const HEADING_LONGEST = 40
 const isHeading = (line: string) => line.length <= HEADING_LONGEST && !timesOn(line).length
 
-/** The date heading line `lo`: on the nearest line above that gives one (by `datesOn`), when it gives it alone; else null. */
 function headingAbove<D>(lines: readonly string[], lo: number, datesOn: (near: Near) => D[]) {
   for (let i = lo - 1; i >= 0; i--) {
     const [day] = datesOn({ i, line: lines[i] })
@@ -282,12 +244,9 @@ function headingAbove<D>(lines: readonly string[], lo: number, datesOn: (near: N
 }
 
 /**
- * The flight `token` names when its details are laid out astride its number, read from lines `lo` to `hi`: the nearest
- * airport (or city) on or above its number's line and below it (codes where the mail gives any); the last date on or
- * above that line, under which an itinerary lists that day's flights; the last time between that date and the number,
- * and the first time below it near its airport, with a date of its own when one comes first. Null without both airports
- * and a date. With `beneath`, the date is the first one below the arrival airport and the departure and arrival times
- * are the first two times after it.
+ * Departure is the nearest airport on or above the number, arrival the nearest below; the day is the last date above
+ * the number, with the last time before the number and the first after it. With `beneath`, the day is the first date
+ * below the arrival airport, and the times are the first two after it.
  */
 function astride(lines: readonly string[], token: Token, lo: number, hi: number, sent: Date, languages: string[], beneath = false): TextFlight | null {
   const codeOn = (line: string) => [ALONE, LEADING, TIMED, AFTER_CITY].map((p) => placeOf(line.trim().match(p)?.[1])).find(Boolean)
@@ -298,7 +257,7 @@ function astride(lines: readonly string[], token: Token, lo: number, hi: number,
     }
     return null
   }
-  // The airport it leaves may stand on its number's line, and the one it lands at on the next flight's ("BOS 9:41 PM DL124").
+  // The departure airport may share the number's line, the arrival the next flight's: "BOS 9:41 PM DL124".
   let [from, to] = [nearest(token.i, lo, -1, codeOn), nearest(token.i + 1, Math.min(hi + 1, lines.length - 1), 1, codeOn)]
   if (!from && !to) [from, to] = [nearest(token.i - 1, lo, -1, placeNamed), nearest(token.i + 1, hi, 1, placeNamed)]
   if (!from || !to || from.code === to.code) return null
@@ -332,7 +291,7 @@ function astride(lines: readonly string[], token: Token, lo: number, hi: number,
   let departs: string | null = null
   for (let i = Math.max(dayAt, lo); i <= token.i; i++) departs = timesAt(i).at(-1) ?? departs
   let arrives: { day: string; time?: string } | null = null
-  // The landing time comes before its airport, or just after it.
+  // The landing time is before its airport or just after.
   const landingBy = Math.min(to.i <= hi ? to.i + 2 : to.i, hi)
   for (let i = token.i + 1; i <= landingBy && !arrives?.time; i++) {
     const landing = dayOn(i)
@@ -353,10 +312,7 @@ function astride(lines: readonly string[], token: Token, lo: number, hi: number,
   }
 }
 
-/**
- * Moves flights read astride their numbers to the next day when they leave under the same date as the previous flight
- * but earlier: an itinerary lists a night flight under the day its journey began (Opodo does this for a 00:05 connection).
- */
+/** Opodo lists a 00:05 connection under the day the journey began, so a flight earlier than the one before it is a day later. */
 function onTheirDays(flights: TextFlight[]) {
   const next = (at: string) => nextDay(at.slice(0, 10)) + at.slice(10)
   return flights.map((flight, k) => {
@@ -372,11 +328,7 @@ function onTheirDays(flights: TextFlight[]) {
   })
 }
 
-/**
- * The departure and arrival airports as `pair`, with the lines they are on as `at`: either a pair written together with
- * a joining separator, or exactly two airports written apart, in order of appearance. Either may be a city with several
- * airports ("Paris", "CHI"), given by its name (see placeOf). Null for neither.
- */
+/** A pair written together ("ZRH-JFK") or exactly two airports written apart; `at` are their lines. */
 function airportsIn(near: Near[], at: number) {
   const short = near.filter(({ line }) => line.length <= LONGEST_LINE)
   const pairs = short.flatMap(({ i, line }) =>
@@ -385,7 +337,7 @@ function airportsIn(near: Near[], at: number) {
       .filter((pair): pair is string[] => Boolean(pair[0] && pair[1]) && pair[0] !== pair[1])
       .map((pair) => ({ i, pair, at: [i, i] })),
   )
-  // Two bracketed airports on one line are also a route, as Expedia writes it: "von Rome, Italy (FCO-…) nach Palermo, Italy (PMO-…)".
+  // Expedia: "von Rome, Italy (FCO-…) nach Palermo, Italy (PMO-…)".
   for (const { i, line } of short) {
     const both = [...new Set([...line.matchAll(BRACKETED)].map((m) => placeOf(m[1])).filter((p): p is string => p !== null))]
     if (both.length === 2) pairs.push({ i, pair: both, at: [i, i] })
@@ -402,29 +354,27 @@ function airportsIn(near: Near[], at: number) {
     ]
       .map(placeOf)
       .filter((p): p is string => p !== null)
-    // An airport or city written out ("SAN FRANCISCO INTL", "Frankfurt/Main", "Paris") when the line has no code.
+    // No code, but a name: "SAN FRANCISCO INTL", "Paris".
     if (!found.length) found.push(...[placeNamed(trimmed)].filter((c) => c !== null))
     for (const code of found) if (codes.at(-1)?.code !== code) codes.push({ i, code })
   }
-  // A city whose airport the lines name too ("Milan" beside LIN) is that airport's.
+  // "Milan" beside LIN is LIN.
   const towns = new Set(codes.flatMap((c) => (airports[c.code] ? [airports[c.code][1]] : [])))
   const places = codes.filter((c) => airports[c.code] || !towns.has(c.code))
   const apart =
     new Set(places.map((c) => c.code)).size === 2
       ? [{ i: places[0].i, pair: [places[0].code, places[1].code], at: [places[0].i, places[1].i] }]
       : []
-  // Of a pair written together and two written apart, take the nearer: "TPE-SFO" in a list of seats is no flight's.
+  // Take the nearer: "TPE-SFO" in a seat list is no flight's.
   return closest([...pairs, ...apart], at)
 }
 
-/** Words for an airport, and for a part of one, in the languages airlines and railways write in. */
 export const AIRPORT_WORDS = new Set('airport airports arpt aeroporto aeropuerto aeroport aeroporti flughafen luchthaven lotnisko havalimani terminal'.split(' '))
-/** Words in airport names that don't distinguish one airport from another: "Airport", "International", "Flughafen" and the like. */
+/** Words that don't tell airports apart: "International", "Flughafen". */
 export const GENERIC = new Set([
   ...AIRPORT_WORDS,
   ...'international internacional internazionale internationale intl int intern regional municipal airfield field the of de del di da la le el am an der des do dos du'.split(' '),
 ])
-// A line naming an airport is short and contains only the name.
 const NAME_LONGEST = 50
 const NAME_WORDS = 4
 const allWordsOf = (text: string) =>
@@ -436,7 +386,7 @@ const allWordsOf = (text: string) =>
     .filter((w) => w.length > 1)
 const wordsOf = (text: string) => allWordsOf(text).filter((w) => !GENERIC.has(w))
 
-// Country names in the languages airlines write in (some are also airport names, like "China Bay"); built on first use.
+// Some country names are also airports ("China Bay"). Built on first use.
 let countryNames: Set<string> | null = null
 function countries() {
   if (countryNames) return countryNames
@@ -450,7 +400,7 @@ function countries() {
   return countryNames
 }
 
-// Airports airlines fly to, indexed by each word of their names and towns; built on first use.
+// Built on first use.
 let byWords: Map<string, string[]> | null = null
 function byWord() {
   if (byWords) return byWords
@@ -463,32 +413,23 @@ function byWord() {
   return byWords
 }
 
-/**
- * The IATA code of the airport a line names in words, such as "LISBON AIRPORT", "Frankfurt/Main" or "TOKYO TOKYO INTL
- * HANEDA" (see airportsNamed); null unless it names exactly one.
- */
+/** "LISBON AIRPORT", "Frankfurt/Main", "TOKYO TOKYO INTL HANEDA": null unless exactly one airport fits. */
 export function airportNamed(text: string): string | null {
   const found = airportsNamed(text)
   return found.length === 1 ? found[0] : null
 }
 
-/** The city a line names when it names several of its airports alike, as "Paris" or "London"; null otherwise. */
 function cityNamed(text: string): string | null {
   const found = airportsNamed(text)
   const towns = new Set(found.map((c) => airports[c][1]))
   return found.length > 1 && towns.size === 1 ? [...towns][0] : null
 }
 
-/** The airport a line names in words, else the city when it names several of a city's airports (see placeOf). */
 const placeNamed = (text: string) => airportNamed(text) ?? cityNamed(text)
 
-/**
- * The served airports whose name and town contain every word of a line, or of what comes before its comma ("Salt Lake
- * City, Utah"). When several match, those in the town the line names ("Frankfurt", not Frankfurt-Hahn, whose town is
- * Hahn), then the largest.
- */
+/** Of several matches, those in the town the line names ("Frankfurt", not Frankfurt-Hahn), then the largest. */
 function airportsNamed(text: string): string[] {
-  // A terminal ("Frankfurt T2") doesn't identify the airport.
+  // "Frankfurt T2" is still Frankfurt.
   const line = text.replace(/[,·]?\s*(?:\bT\d\b|\bTerminal\s*\w{1,2}\b)/gi, '').trim()
   const found = wholeNamed(line)
   const [city, region, ...more] = line.split(',')
@@ -496,14 +437,14 @@ function airportsNamed(text: string): string[] {
 }
 
 function wholeNamed(line: string): string[] {
-  // A bracketed aside such as "(China)" after "Shanghai" names no airport.
+  // "(China)" after "Shanghai" names no airport.
   if (line.length > NAME_LONGEST || /\d/.test(line) || line.startsWith('(')) return []
   const said = [...new Set(wordsOf(line))]
-  // "Hong Kong International Airport" names an airport, though "Hong Kong" alone may name a region.
+  // "Hong Kong" alone may be a region; "Hong Kong International Airport" is an airport.
   if (!said.length || said.length > NAME_WORDS || said.join('').length < 4 || countries().has(allWordsOf(line).join(' ')))
     return []
   let found = said.map((w) => byWord().get(w) ?? []).reduce((a, b) => a.filter((c) => b.includes(c)))
-  // The whole town before part of one: London's airports, not East London's.
+  // London's airports, not East London's.
   for (const inTown of [(w: string[]) => w.every((x) => said.includes(x)), (w: string[]) => w.some((x) => said.includes(x))]) {
     const kept = found.filter((c) => inTown(wordsOf(airports[c][1])))
     if (found.length > 1 && kept.length) found = kept
@@ -515,7 +456,6 @@ function wholeNamed(line: string): string[] {
   return found
 }
 
-/** The found item whose line is nearest line `at`; the earlier one when two are equally near. */
 function closest<T extends { i: number }>(found: T[], at: number) {
   return found.reduce(
     (best, f) =>
@@ -528,17 +468,14 @@ function closest<T extends { i: number }>(found: T[], at: number) {
   )
 }
 
-/**
- * When a flight leaves and lands on the airports' clocks: the times on its date's line, else the first two nearby that
- * aren't boarding times or the like. A landing on another day includes that day when a line gives it.
- */
+/** The times on the day's line, else the first two nearby that aren't boarding times or the like. */
 function timesIn(near: Near[], day: Day & { i: number }, languages: string[]): [ departs?: string, arrives?: Arrival | false | '' ] {
   const on = timesOn
   const dayLine = (near.find((n) => n.i === day.i) as Near)
   const inDayLine = on(dayLine.line)
   if (inDayLine.length >= 2) return [inDayLine[0], { time: inDayLine[1] }]
   if (inDayLine.length === 1) {
-    // The landing on a line of its own with its date, as ITA writes it.
+    // ITA: the landing on a line of its own, with its date.
     const next = near.find(
       (n) =>
         n.i > day.i &&
@@ -547,8 +484,7 @@ function timesIn(near: Near[], day: Day & { i: number }, languages: string[]): [
         datesIn(n.line, new Date(day.iso), languages).length,
     )
     if (next) return [inDayLine[0], { time: on(next.line)[0], day: datesIn(next.line, new Date(day.iso), languages)[0].iso }]
-    // Else on a line labelled as the landing, as Expedia writes it ("Ankunft: 14:15"), with the day when it gives one, as
-    // the Lufthansa Group does ("Arrival Date 11.12.2026 Arrival Time 12:15").
+    // Expedia: "Ankunft: 14:15". Lufthansa Group adds the day: "Arrival Date 11.12.2026 Arrival Time 12:15".
     const landing = near.find((n) => n.i > day.i && wordsFor('arrival', languages).test(n.line) && on(n.line).length === 1)
     if (!landing) return [inDayLine[0]]
     const time = on(landing.line)[0]
@@ -557,41 +493,37 @@ function timesIn(near: Near[], day: Day & { i: number }, languages: string[]): [
   }
   const times: { i: number; time: string; k: number }[] = []
   const other = (line: string) => wordsFor('otherTime', languages).test(line)
-  // A time under a label such as "Boarding" is that label's, unless the label's line gives its own ("Boarding Closes 6:05 AM").
+  // A time under "Boarding" is the boarding time, unless that line has its own: "Boarding Closes 6:05 AM".
   const labelled = (above = '') => other(above) && !on(above).length
   near.forEach(({ i, line }, k) => {
     if (other(line) || labelled(near[k - 1]?.line)) return
     for (const time of on(line)) times.push({ i, time, k })
   })
-  // Times each with a date line beside them, below as TAP's tickets write them ("16:35", "09Dec2026", "11:30",
-  // "10Dec2026") or above as its notices do ("Mon 07 December 2026", "16:35"). Two such pairs give the departure and
-  // arrival, whatever other times there are.
+  // TAP puts a date line below each time on tickets ("16:35", "09Dec2026") and above it in notices ("Mon 07 December
+  // 2026", "16:35"). Two such pairs are the departure and arrival, whatever other times there are.
   const datedBy = (step: 1 | -1) =>
     times.flatMap(({ time, k }) => {
       const beside = near[k + step] && !on(near[k + step].line).length && datesIn(near[k + step].line, new Date(day.iso), languages)[0]
       return beside ? [{ time, day: beside.iso }] : []
     })
   for (const stamped of [datedBy(1), datedBy(-1)]) if (stamped.length >= 2 && stamped[0].day === day.iso) return [stamped[0].time, stamped[1]]
-  // With more than two times, which is which can't be told.
+  // Which of more than two times is which is unknown.
   if (times.length > 2) return []
   const [departs, arrives] = times
   if (!departs) return []
-  // An arrival time before the departure is on another day: the date on the line after the flight's, as Cathay lists the
-  // two dates one above the other ("Do 1 Mai 2025", "Fr 2 Mai 2025"); otherwise unknown.
+  // An arrival before the departure is on another day. Cathay lists both dates one above the other: "Do 1 Mai 2025", "Fr 2 Mai 2025".
   if (!arrives || arrives.time > departs.time) return [departs.time, arrives && { time: arrives.time }]
   const after = near.find((n) => n.i === day.i + 1)
   const lands = after && !on(after.line).length && datesIn(after.line, new Date(day.iso), languages)[0]?.iso
   return [departs.time, lands && lands > day.iso && { time: arrives.time, day: lands }]
 }
 
-// Lines in a flight's block at most: a block as long as a whole mail is no flight's own.
+// A longer block is the whole mail, not one flight's.
 const BLOCK = 40
 
 /**
- * The lines from and to which the flight `token` names has a block of its own: the largest element around its number
- * that names no other flight, as an itinerary gives each flight a table or row, by the flight numbers `numbered` finds.
- * In mail of one flight that is its card, not the mail: the block stops short of the mail's other tables (a fare's,
- * whose labels may read as towns) and of another time's label (a boarding pass's "Boarding"). Null in mail without HTML.
+ * The largest HTML element around the flight's number that names no other flight: its table or row. It stops short of
+ * other tables (a fare's labels can read as towns) and of "Boarding" labels. Null without HTML.
  */
 function blockOf(html: Mail['html'], text: Mail['text'], token: Token, numbered: (lines: readonly string[]) => Token[], languages: string[]): [ number, number ] | null {
   const { body, lines } = laidOutLines(html, text)

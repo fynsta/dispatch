@@ -583,6 +583,12 @@ describe('flightsIn', () => {
     expect(flightsIn({ html, date: sent }, eventsFor)[0].event).toBeUndefined()
     expect(flightsIn({ html: cells('Your trip to Lisbon'), date: sent }, eventsFor)).toEqual([])
   })
+
+  it('takes no flight from an event that landed before the mail', () => {
+    const html = cells('Thanks for flying with us on flight QR124 from Zürich to Doha. How was it?')
+    expect(flightsIn({ html, subject: 'How was your flight?', date: '2026-11-12T08:00:00Z' }, eventsFor)).toEqual([])
+    expect(flightsIn({ html, subject: 'Your flight is delayed', date: '2026-11-11T14:00:00Z' }, eventsFor)).toMatchObject([{ number: '124' }])
+  })
 })
 
 describe('spanned', () => {
