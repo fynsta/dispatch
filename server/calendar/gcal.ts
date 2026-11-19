@@ -250,11 +250,27 @@ function zonedHere(body: Json) {
 }
 
 const eventsOf = (calendar: Calendar) => `calendars/${encodeURIComponent(calendar.remote)}/events`
+const eventOf = (calendar: Calendar, id: string) => `${eventsOf(calendar)}/${encodeURIComponent(id)}`
 // Request params: notify guests of changes, allow creating a Meet link, and keep attachments.
 const TELL = { sendUpdates: 'all', conferenceDataVersion: 1, supportsAttachments: true }
 
 /** Google's ID for an occurrence of a repeating event: the event's ID plus the occurrence's original start. */
 const instanceId = (href: string, key: string) => `${href}_${key.length === 10 ? key.replace(/-/g, '') : stamp(new Date(key))}`
+
+const isRule = (line: string) => /^RRULE:/i.test(line)
+/** The lines of a `recurrence` besides its rule: its EXDATEs and RDATEs. */
+const besidesRule = (recurrence: string[] = []) => recurrence.filter((l) => !isRule(l))
+
+/** Where the rule of the stored event `ics` splits at occurrence `key` (see splitRule); null at its first occurrence. */
+function splitAt(ics: string, key: string) {
+  const read = calendarOf(ics)
+  const master = read?.events.find((e) => !first(e, 'RECURRENCE-ID'))
+  return (read && master && splitRule(master, read.zones, key)) || null
+}
+
+/** Ends event `path`'s rule where `split` says, keeping the rest of its recurrence (`others`), if it still has `etag`. */
+const endBefore = (account: CalendarAccount, path: string, split: { before: string }, others: string[], etag: string | null | undefined) =>
+  google(account, path, TELL, ifMatch(etag, { method: 'PATCH', body: { recurrence: [`RRULE:${split.before}`, ...others] } }))
 
 /** Creates an event from a draft; returns its ID, which is the resource's href. */
 export async function create(account: CalendarAccount, calendar: Calendar, draft: Draft): Promise<Written> {
@@ -265,7 +281,7 @@ export async function create(account: CalendarAccount, calendar: Calendar, draft
 
 /** Moves event `href`, all of it, into another of the account's calendars, where it keeps its ID; its guests aren't told. */
 export async function move(account: CalendarAccount, calendar: Calendar, { href }: Pick<Target, 'href'>, to: Calendar): Promise<void> {
-  await google(account, `${eventsOf(calendar)}/${encodeURIComponent(href)}/move`, { destination: to.remote, sendUpdates: 'none' }, { method: 'POST' })
+  await google(account, `${eventOf(calendar, href)}/move`,{ destination: to.remote, sendUpdates: 'none' }, { method: 'POST' })
 }
 
 const wallText = (ms: number) => new Date(ms).toISOString().replace(/[-:]/g, '').slice(0, 15)
@@ -320,9 +336,9 @@ export async function update(account: CalendarAccount, calendar: Calendar, resou
   // The repeat rule belongs to the event, not to one occurrence.
   const { repeat: _, ...alone } = draft
   const body = bodyOf(one ? alone : draft, account)
-  const master = repeats && !one && ((draft.start && was) || 'repeat' in draft) ? await google(account, `${eventsOf(calendar)}/${encodeURIComponent(href)}`) : null
+  const master = repeats && !one && ((draft.start && was) || 'repeat' in draft) ? await google(account, eventOf(calendar, href)) : null
   // A new rule keeps the event's excluded dates; an event made to repeat gets its times in a zone.
-  if (master && draft.repeat) body.recurrence.push(...(master.recurrence ?? []).filter((l: string) => !/^RRULE:/i.test(l)))
+  if (master && draft.repeat) body.recurrence.push(...besidesRule(master.recurrence))
   if (!repeats && draft.repeat && !draft.start && was) {
     const allDay = was.start.length === 10
     Object.assign(body, { start: timeOf(was.start, allDay, hereZone()), end: timeOf(was.end, allDay, hereZone()) })
@@ -346,13 +362,13 @@ export async function update(account: CalendarAccount, calendar: Calendar, resou
     const exdates = (master.recurrence ?? []).some((r: string) => /^EXDATE[;:]/i.test(r))
     if (master.recurrence && (before !== after || (exdates && by !== 0))) {
       const moved: string[] = master.recurrence.map((r: string) =>
-        /^RRULE:/i.test(r) ? r.replace(/^RRULE:(.*)$/i, (_, rule: string) =>`RRULE:${before === after ? rule : movedRule(rule, before, after)}`) : /^EXDATE[;:]/i.test(r) ? movedExdate(r, { ...timed, by, wallShift, days: Math.round((after - before) / DAY), wasAllDay: !master.start?.dateTime }) : r,
+        isRule(r) ? r.replace(/^RRULE:(.*)$/i, (_, rule: string) =>`RRULE:${before === after ? rule : movedRule(rule, before, after)}`) : /^EXDATE[;:]/i.test(r) ? movedExdate(r, { ...timed, by, wallShift, days: Math.round((after - before) / DAY), wasAllDay: !master.start?.dateTime }) : r,
       )
       // A rule given with the move replaces the old one; the moved excluded dates are kept.
-      body.recurrence = !('repeat' in draft) ? moved : draft.repeat ? [`RRULE:${draft.repeat}`, ...moved.filter((l) => !/^RRULE:/i.test(l))] : []
+      body.recurrence = !('repeat' in draft) ? moved : draft.repeat ? [`RRULE:${draft.repeat}`, ...besidesRule(moved)] : []
     }
   }
-  const path = `${eventsOf(calendar)}/${encodeURIComponent(one ? instanceId(href, key) : href)}`
+  const path = eventOf(calendar, one ? instanceId(href, key) : href)
   if (body.attendees?.length) body.attendees = keepingAnswers(body.attendees, (await google(account, path)).attendees ?? [], account)
   if (one) return void (await google(account, path, TELL, { method: 'PATCH', body }))
   const patched = await google(account, path, TELL, ifMatch(etag, { method: 'PATCH', body }))
@@ -386,13 +402,11 @@ function keepingAnswers(attendees: Json[], before: Json[], account: CalendarAcco
  * for the first occurrence, where changing all occurrences is equivalent.
  */
 async function following(account: CalendarAccount, calendar: Calendar, { href, key, was, ics, etag }: Target, draft: Draft) {
-  const read = calendarOf(ics)
-  const master = read?.events.find((e) => !first(e, 'RECURRENCE-ID'))
-  const split = read && master && splitRule(master, read.zones, key)
+  const split = splitAt(ics, key)
   if (!split) return false
-  const path = `${eventsOf(calendar)}/${encodeURIComponent(href)}`
+  const path = eventOf(calendar, href)
   const series = await google(account, path)
-  const others = (series.recurrence ?? []).filter((l: string) => !/^RRULE:/i.test(l))
+  const others = besidesRule(series.recurrence)
   const allDay = draft.allDay ?? was.start.length === 10
   const zone = draft.timeZone ?? series.start?.timeZone ?? hereZone()
   const body = { ...carried(series), ...bodyOf(draft, account) }
@@ -403,9 +417,9 @@ async function following(account: CalendarAccount, calendar: Calendar, { href, k
   // Create the new event before ending the old rule, and delete it if that fails, so a failure never loses an occurrence.
   const made = await google(account, eventsOf(calendar), TELL, { method: 'POST', body })
   try {
-    await google(account, path, TELL, ifMatch(etag, { method: 'PATCH', body: { recurrence: [`RRULE:${split.before}`, ...others] } }))
+    await endBefore(account, path, split, others, etag)
   } catch (error) {
-    if (made?.id) await google(account, `${eventsOf(calendar)}/${encodeURIComponent(made.id)}`, TELL, { method: 'DELETE' }).catch(() => {})
+    if (made?.id) await google(account, eventOf(calendar, made.id), TELL, { method: 'DELETE' }).catch(() => {})
     throw error
   }
   return { href: made.id }
@@ -417,19 +431,13 @@ async function following(account: CalendarAccount, calendar: Calendar, { href, k
  * else is left.
  */
 export async function remove(account: CalendarAccount, calendar: Calendar, { href, key, repeats, ics, etag }: Target, { which = 'all', untold = [] }: { which?: Which; untold?: string[] } = {}): Promise<void> {
-  if (repeats && which === 'following') {
-    // "This and following": end the event's rule before the occurrence.
-    const read = calendarOf(ics)
-    const master = read?.events.find((e) => !first(e, 'RECURRENCE-ID'))
-    const split = read && master && splitRule(master, read.zones, key)
-    if (split) {
-      const path = `${eventsOf(calendar)}/${encodeURIComponent(href)}`
-      const others = ((await google(account, path)).recurrence ?? []).filter((l: string) => !/^RRULE:/i.test(l))
-      return void (await google(account, path, TELL, ifMatch(etag, { method: 'PATCH', body: { recurrence: [`RRULE:${split.before}`, ...others] } })))
-    }
+  const split = repeats && which === 'following' && splitAt(ics, key)
+  if (split) {
+    const path = eventOf(calendar, href)
+    return void (await endBefore(account, path, split, besidesRule((await google(account, path)).recurrence), etag))
   }
   const one = repeats && which === 'one'
-  const path = `${eventsOf(calendar)}/${encodeURIComponent(one ? instanceId(href, key) : href)}`
+  const path = eventOf(calendar, one ? instanceId(href, key) : href)
   let expected = one ? null : etag
   let tell = true
   if (untold.length) {
@@ -446,13 +454,12 @@ export async function remove(account: CalendarAccount, calendar: Calendar, { hre
  * 'one'; Google notifies the organizer if `tell`.
  */
 export async function respond(account: CalendarAccount, calendar: Calendar, { href, key, repeats }: Pick<Target, 'href' | 'key' | 'repeats'>, answer: Rsvp, { tell = true, which = 'all' }: { tell?: boolean; which?: Answering } = {}): Promise<void> {
-  const path = `${eventsOf(calendar)}/${encodeURIComponent(repeats && which === 'one' ? instanceId(href, key) : href)}`
+  const path = eventOf(calendar, repeats && which === 'one' ? instanceId(href, key) : href)
   const event = await google(account, path)
   // When invited at another of the account's addresses, Google may not flag the attendee as `self`.
   const ownAddresses = addressesOf(account)
   const isOwn = (a: Json) => a.self || ownAddresses.includes(a.email?.toLowerCase())
-  const status = { accepted: 'accepted', tentative: 'tentative', declined: 'declined' }[answer]
-  const attendees: Json[] = (event.attendees ?? []).map((a: Json) => (isOwn(a) ? { ...a, responseStatus: status } : a))
-  if (!attendees.some((a) => a.responseStatus === status && isOwn(a))) throw new Error(t('You are not invited to that event.'))
+  const attendees: Json[] = (event.attendees ?? []).map((a: Json) => (isOwn(a) ? { ...a, responseStatus: answer } : a))
+  if (!attendees.some((a) => a.responseStatus === answer && isOwn(a))) throw new Error(t('You are not invited to that event.'))
   await google(account, path, { sendUpdates: tell ? 'all' : 'none' }, ifMatch(event.etag, { method: 'PATCH', body: { attendees } }))
 }
