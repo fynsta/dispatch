@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { movedRule } from './recur.ts'
-import { attachLine, block, calendarOf, cn, DAY, day, first, linksFile, midOf, stamp, text, time, wallTime, zoneBlock, type Wall } from './ical.ts'
-import { instantOf, knownZone, wallIn, wallMs } from '../text/zones.ts'
+import { attachLine, block, calendarOf, clockMs, cn, DAY, day, first, linksFile, midOf, stamp, text, time, wallTime, zoneBlock, type Wall } from './ical.ts'
+import { instantOf, knownZone, wallIn } from '../text/zones.ts'
 import { components, contentLine, escapeText, fold, type Component, type Line } from '../text/contentlines.ts'
 import { occurrencesOf } from './recur.ts'
 import { ruleOfParts, ruleParts } from './rrule.ts'
@@ -43,11 +43,20 @@ export const BIRTHDAY_OF = 'X-DISPATCH-BIRTHDAY-OF'
 const line: (raw: string) => Line = (raw): Line => ({ ...contentLine(raw), raw })
 const write = (calendar: Component) => block(calendar).map(fold).join('\r\n') + '\r\n'
 const ms = (at: string) => (at.length === 10 ? Date.parse(`${at}T00:00:00Z`) : Date.parse(at))
-/** An instant's YYYYMMDDTHHMMSS wall time in a zone known to the runtime. */
-const wallInKnown = (instant: number | string, zone: string) => (wallIn(instant, zone) as string)
 
 /** Whether the instant is the second time the zone's clock shows that wall time when clocks go back, which a TZID can't express. */
-const isSecond = (instant: number, zone: string | null | undefined) => knownZone(zone) && instantOf(wallMs(wallInKnown(instant, (zone as string))), (zone as string)) !== Math.floor(instant / 1000) * 1000
+const isSecond = (instant: number, zone: string | null | undefined) => knownZone(zone) && instantOf(clockMs(instant, zone as string), zone as string) !== Math.floor(instant / 1000) * 1000
+
+/**
+ * Where a series that starts at `from` begins once one of its occurrences moves from `was` to `now` (all ms): as far
+ * on the clock in `zone` as that occurrence moved, which across a daylight saving change isn't the time elapsed, or by
+ * the time elapsed without a known zone. `wall` is that shift on the clock.
+ */
+export function movedSeries(from: number, was: number, now: number, zone: string | false | null | undefined) {
+  if (!zone || !knownZone(zone)) return { begins: from + now - was, wall: now - was }
+  const wall = clockMs(now, zone) - clockMs(was, zone)
+  return { begins: instantOf(clockMs(from, zone) + wall, zone), wall }
+}
 
 /**
  * A start or end as an iCalendar line: a date, a wall time in an IANA zone, or else a UTC instant. UTC is also used for
@@ -207,7 +216,7 @@ function pinned(calendar: Component, master: Component, zone: string | null | un
   if (!start?.value.endsWith('Z') || !(first(master, 'RRULE') || first(master, 'RDATE')) || !from || !zone || !isSecond(Date.parse(from.at), zone)) return
   const at = Date.parse(from.at)
   const end = time(first(master, 'DTEND'))
-  const earlier = instantOf(wallMs(wallInKnown(at, zone)), zone)
+  const earlier = instantOf(clockMs(at, zone), zone)
   const key = new Date(earlier).toISOString()
   const occurrence: Component = { name: 'VEVENT', lines: master.lines.filter((l) => !SERIES.includes(l.name)), children: master.children.map((c) => ({ ...c })) }
   master.lines = master.lines.map((l) =>
@@ -271,7 +280,7 @@ function shifted(l: Line, zones: Component[], by: number, { wall = by, zone } = 
     if (!read) return value
     if (read.allDay) return day(read.wall + Math.round(by / DAY) * DAY).replace(/-/g, '')
     // Moved by `wall` ms on the event's zone clock, so a daylight saving change in between doesn't shift the time.
-    const instant = value.endsWith('Z') ? (zone ? instantOf(wallMs(wallInKnown(read.wall, zone)) + wall, zone) : read.wall + by) : read.instant(read.wall + wall)
+    const instant = value.endsWith('Z') ? (zone ? instantOf(clockMs(read.wall, zone) + wall, zone) : read.wall + by) : read.instant(read.wall + wall)
     const tzid = l.params.TZID?.replace(/^\//, '')
     if (value.endsWith('Z') || !tzid) return value.endsWith('Z') ? stamp(new Date(instant)) : wallIn(instant, hereZone())
     return knownZone(tzid) ? wallIn(instant, tzid) : stamp(new Date(instant))
@@ -287,9 +296,9 @@ const dayOf = (l: Line, zones: Component[], value = l.value) => Math.floor((wall
 /** An instant as a wall time (ms) in the zone of time line `l`: its TZID, UTC, or else the local zone. */
 function wallOf(instant: number, l: Line) {
   const tzid = l.params.TZID?.replace(/^\//, '')
-  if (tzid && knownZone(tzid)) return wallMs(wallInKnown(instant, tzid))
+  if (tzid && knownZone(tzid)) return clockMs(instant, tzid)
   if (l.value.endsWith('Z')) return instant
-  return wallMs(wallInKnown(instant, hereZone()))
+  return clockMs(instant, hereZone())
 }
 
 const digits = (wall: number) => day(wall).replace(/-/g, '')
@@ -357,8 +366,8 @@ export function changeEvent(ics: string, { uid, key, was }: { uid: string; key?:
       // daylight saving change.
       const before = (first(master, 'DTSTART') as Line)
       const zone = [patch.timeZone, before.params.TZID?.replace(/^\//, '')].find((z) => !allDay && knownZone(z))
-      const wall = zone ? wallMs(wallInKnown(ms(patch.start), zone)) - wallMs(wallInKnown(ms(was.start), zone)) : by
-      let begins = allDay ? day(ms(start.at) + Math.round(by / DAY) * DAY) : new Date(zone ? instantOf(wallMs(wallInKnown(ms(start.at), zone)) + wall, zone) : ms(start.at) + by).toISOString()
+      const { begins: starts, wall } = movedSeries(ms(start.at), ms(was.start), ms(patch.start), zone)
+      let begins = allDay ? day(ms(start.at) + Math.round(by / DAY) * DAY) : new Date(starts).toISOString()
       // When moved to the second occurrence of a repeated wall time, the first occurrence is that one, not the earlier one.
       if (zone && !allDay && wallIn(ms(begins), zone) === wallIn(ms(patch.start), zone)) begins = patch.start
       const ends = allDay ? day(ms(begins) + Math.max(DAY, Math.round(length / DAY) * DAY)) : new Date(ms(begins) + length).toISOString()
@@ -476,7 +485,7 @@ export function splitRule(master: Component, zones: Component[], key: string) {
   // A timed series ends on the previous day in its zone, as the editor's "last day" does (not one second before the
   // occurrence, which would name the occurrence's own day).
   const zone = seriesZone(master) ?? hereZone()
-  const before = day(wallMs(wallInKnown(ms(key), zone)) - DAY).replace(/-/g, '')
+  const before = day(clockMs(ms(key), zone) - DAY).replace(/-/g, '')
   const until = start.allDay ? day(ms(key) - DAY).replace(/-/g, '') : (untilFor(`FREQ=DAILY;UNTIL=${before}`, { allDay: false, zone }).match(/UNTIL=(\w+)/) as RegExpMatchArray)[1]
   return {
     before: ruleOfParts({ ...rest, UNTIL: until }),

@@ -2,10 +2,10 @@ import { askGoogle, googlePages, needsAccess } from '../accounts/apis.ts'
 import type { Call, Refusal } from '../accounts/apis.ts'
 import { EVENT_CHANGED } from '../net/dav.ts'
 import { refusal } from '../refusal.ts'
-import { attachLine, block, calendarOf, cn, DAY, first, midOf, stamp } from './ical.ts'
-import { instantOf, knownZone, wallIn, wallMs } from '../text/zones.ts'
+import { attachLine, block, calendarOf, clockMs, cn, DAY, first, midOf, stamp } from './ical.ts'
+import { instantOf, knownZone, wallIn } from '../text/zones.ts'
 import { components, escapeText, fold } from '../text/contentlines.ts'
-import { FROM_GMAIL, GUESTS_MODIFY, NO_ALARM, splitRule, timeLine as zonedLine } from './events.ts'
+import { FROM_GMAIL, GUESTS_MODIFY, movedSeries, NO_ALARM, splitRule, timeLine as zonedLine } from './events.ts'
 import { addressesOf } from '../mail/identities.ts'
 import { GOOGLE_CALENDAR_SCOPES, GOOGLE_FREE_BUSY_SCOPE, hasScope } from '../accounts/oauth.ts'
 import { movedRule } from './recur.ts'
@@ -33,11 +33,11 @@ const NO_ACCESS = phrase('Dispatch may not read this account’s calendars yet. 
 const NO_FREE_BUSY = phrase('Dispatch may not see when guests are free yet. Sign in again to allow it.')
 
 /** Google Calendar API JSON, untyped. */
-export type Json = any
+type Json = any
 
-export type Calendar = Pick<CalendarRow, 'remote'>
+type Calendar = Pick<CalendarRow, 'remote'>
 
-export type Draft = Partial<EventDraft>
+type Draft = Partial<EventDraft>
 
 /** Points the API base URL at a stand-in server (tests and demos). */
 export const useApi = (url: string) => (API = url)
@@ -270,8 +270,11 @@ export async function move(account: CalendarAccount, calendar: Calendar, { href 
 
 const wallText = (ms: number) => new Date(ms).toISOString().replace(/[-:]/g, '').slice(0, 15)
 
-/** An instant's wall time in `zone` (a zone from knownZone), read as UTC, in ms. */
-const wallAt = (at: number, zone: string) => wallMs((wallIn(at, zone) as string))
+/** An EXDATE value as ms with its digits read as UTC, saying whether it has a time and whether that is in UTC; null for anything else. */
+function exdateOf(value: string) {
+  const m = value.match(/^(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})(\d{2})(Z)?)?$/)
+  return m && { at: Date.UTC(+m[1], +m[2] - 1, +m[3], +(m[4] ?? 0), +(m[5] ?? 0), +(m[6] ?? 0)), timed: Boolean(m[4]), utc: Boolean(m[7]) }
+}
 
 /**
  * An EXDATE line of Google's `recurrence` rewritten for a series whose start moved: a skipped day moves `days` later,
@@ -285,26 +288,18 @@ function movedExdate(line: string, { allDay, zone, begins, by, wallShift, days, 
   const values = list.split(',').map((v) => v.trim()).filter(Boolean)
   if (allDay !== wasAllDay) {
     // Each skipped day moves `days` later, at the series' new time of day.
-    const dayOfValue = (v: string) => {
-      const m = v.match(/^(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})(\d{2})(Z)?)?$/)
-      if (!m) return null
-      const at = Date.UTC(+m[1], +m[2] - 1, +m[3], +(m[4] ?? 0), +(m[5] ?? 0), +(m[6] ?? 0))
-      const wall = m[7] && zone ? wallAt(at, zone) : at
-      return Math.floor(wall / DAY) * DAY + days * DAY
-    }
-    const shifted = (values.map(dayOfValue).filter((d) => d != null) as number[])
+    const shifted = values.map(exdateOf).filter((read) => read != null).map(({ at, utc }) => Math.floor((utc && zone ? clockMs(at, zone) : at) / DAY) * DAY + days * DAY)
     if (allDay) return `EXDATE;VALUE=DATE:${shifted.map((d) => wallText(d).slice(0, 8)).join(',')}`
-    const clock = (zone ? wallAt(begins, zone) : begins) % DAY
+    const clock = (zone ? clockMs(begins, zone) : begins) % DAY
     return zone ? `EXDATE;TZID=${zone}:${shifted.map((d) => wallText(d + clock)).join(',')}` : `EXDATE:${shifted.map((d) => `${wallText(d + clock)}Z`).join(',')}`
   }
   const moved = values.map((v) => {
-    const m = v.match(/^(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})(\d{2})(Z)?)?$/)
-    if (!m) return v
-    const at = Date.UTC(+m[1], +m[2] - 1, +m[3], +(m[4] ?? 0), +(m[5] ?? 0), +(m[6] ?? 0))
-    if (!m[4]) return wallText(at + days * DAY).slice(0, 8)
-    if (!m[7]) return wallText(at + wallShift)
+    const read = exdateOf(v)
+    if (!read) return v
+    if (!read.timed) return wallText(read.at + days * DAY).slice(0, 8)
+    if (!read.utc) return wallText(read.at + wallShift)
     // A UTC time moves by the same amount on the series' clock, which may cross a daylight saving change.
-    return `${wallText(zone ? instantOf(wallAt(at, zone) + wallShift, zone) : at + by)}Z`
+    return `${wallText(zone ? instantOf(clockMs(read.at, zone) + wallShift, zone) : read.at + by)}Z`
   })
   return `EXDATE${params}:${moved.join(',')}`
 }
@@ -338,21 +333,16 @@ export async function update(account: CalendarAccount, calendar: Calendar, resou
     const length = Date.parse(draft.end ?? draft.start) - Date.parse(draft.start)
     const from = master.start?.dateTime ?? master.start?.date
     const zone = master.start?.timeZone ?? draft.timeZone
-    // Shift by wall-clock difference in the zone, not by elapsed hours, which differ by one across a daylight saving change.
-    const clock = !draft.allDay && knownZone(zone)
-    const wall = clock ? wallAt(Date.parse(draft.start), zone) - wallAt(Date.parse(was.start), zone) : by
-    const begins = new Date(clock ? instantOf(wallAt(Date.parse(from), zone) + wall, zone) : Date.parse(from) + by)
+    const clock = !draft.allDay && knownZone(zone) ? (zone as string) : null
+    const begins = new Date(movedSeries(Date.parse(from), Date.parse(was.start), Date.parse(draft.start), clock).begins)
     body.start = draft.allDay ? { date: begins.toISOString().slice(0, 10) } : { dateTime: begins.toISOString(), ...(zone && { timeZone: zone }) }
     body.end = draft.allDay ? { date: new Date(begins.getTime() + Math.max(length, DAY)).toISOString().slice(0, 10) } : { dateTime: new Date(begins.getTime() + length).toISOString(), ...(zone && { timeZone: zone }) }
     // The days the rule picks move by as many days as the start does, measured on the start's own clock.
-    const dayOf = (instant: number) => {
-      const wall = !draft.allDay && knownZone(zone) && wallIn(instant, zone)
-      return Math.floor((wall ? wallMs(wall) : instant) / DAY) * DAY
-    }
+    const dayOf = (instant: number) => Math.floor((clock ? clockMs(instant, clock) : instant) / DAY) * DAY
     const [before, after] = [dayOf(Date.parse(from)), dayOf(begins.getTime())]
     // EXDATEs move with the occurrences, or a skipped occurrence would reappear.
-    const timed = { allDay: Boolean(draft.allDay), zone: !draft.allDay && knownZone(zone) ? zone : null, begins: begins.getTime() }
-    const wallShift = timed.zone ? wallAt(begins.getTime(), zone) - wallAt(Date.parse(from), zone) : by
+    const timed = { allDay: Boolean(draft.allDay), zone: clock, begins: begins.getTime() }
+    const wallShift = clock ? clockMs(begins.getTime(), clock) - clockMs(Date.parse(from), clock) : by
     const exdates = (master.recurrence ?? []).some((r: string) => /^EXDATE[;:]/i.test(r))
     if (master.recurrence && (before !== after || (exdates && by !== 0))) {
       const moved: string[] = master.recurrence.map((r: string) =>

@@ -232,6 +232,9 @@ function onsetIn(part: Component, year: number): number | null {
 /** A component's original lines with its children, nested between BEGIN and END. */
 export const block: (c: Component) => string[] = (c): string[] => [`BEGIN:${c.name}`, ...c.lines.map((l) => l.raw), ...c.children.flatMap(block), `END:${c.name}`]
 
+/** An instant's time on the clock in a zone the runtime knows (see knownZone), as ms with its digits read as UTC. */
+export const clockMs = (instant: number | string, zone: string) => wallMs(wallIn(instant, zone) as string)
+
 export const stamp = (date: Date) => date.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '')
 
 /** A `;CN="…"` parameter for a person's name, or an empty string without one. */
@@ -251,7 +254,7 @@ const offsetText = (ms: number) => {
  */
 export function zoneBlock(zone: string, around: number | string | Date) {
   const year = new Date(around).getUTCFullYear()
-  const offset = (ms: number) => wallMs((wallIn(ms, zone) as string)) - ms
+  const offset = (ms: number) => clockMs(ms, zone) - ms
   const from = Date.UTC(year, 0, 1)
   const to = Date.UTC(year + 2, 0, 1)
   const parts: ZoneChange[] = []

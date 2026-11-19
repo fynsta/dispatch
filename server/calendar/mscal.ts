@@ -1,7 +1,7 @@
 import { asMailbox, askGraph, graphPages, graphToken, needsAccess } from '../accounts/apis.ts'
 import type { Call } from '../accounts/apis.ts'
 import { betaOf, CALENDAR_SCOPE, GRAPH, SHARED_CALENDAR_SCOPE } from '../accounts/graph.ts'
-import { NO_ALARM, timeLine as zonedLine } from './events.ts'
+import { movedSeries, NO_ALARM, timeLine as zonedLine } from './events.ts'
 import { addressesOf } from '../mail/identities.ts'
 import * as log from '../log.ts'
 import { hereZone } from '../text/dates.ts'
@@ -9,7 +9,7 @@ import { DomUtils, parseDocument } from 'htmlparser2'
 import { notesMarkdown } from '../text/html.ts'
 import { formattedHtml, markdownToHtml } from '../mail/markdown.ts'
 import { attachLine, calendarOf, cn, DAY, ianaZone, stamp, text } from './ical.ts'
-import { instantOf, knownZone, wallIn, wallMs } from '../text/zones.ts'
+import { knownZone, wallIn } from '../text/zones.ts'
 import { escapeText, fold } from '../text/contentlines.ts'
 import { isPersonalMicrosoft } from '../accounts/discover.ts'
 import { movedPattern, recurrenceOf, ruleFrom } from './graphRepeats.ts'
@@ -43,20 +43,13 @@ const APART = 'X-DISPATCH-APART'
 const NO_ACCESS = phrase('Dispatch may not read this account’s calendars yet. Sign in again to allow it; at work or school, your organisation’s admin may have to approve it first.')
 const NO_SHARED = phrase('Dispatch may not read shared mailboxes’ calendars yet. Signing in to the account it opens through again allows it.')
 /** Microsoft Graph API JSON, untyped. */
-export type Json = any
+type Json = any
 
+type Calendar = Pick<CalendarRow, 'remote'>
 
+type Draft = Partial<EventDraft>
 
-
-
-
-
-export type Calendar = Pick<CalendarRow, 'remote'>
-
-export type Draft = Partial<EventDraft>
-
-
-export type LinkedFile = EventFile & { id: string }
+type LinkedFile = EventFile & { id: string }
 
 // The access error to raise: for a shared mailbox, the account it is opened through must grant the shared-calendar permission.
 const refused = (account: CalendarAccount) => (account.via ? needsAccess('microsoft', NO_SHARED, 'shared-calendars') : needsAccess('microsoft', NO_ACCESS, 'calendars'))
@@ -314,11 +307,8 @@ const dateOf = (digits: string) => `${digits.slice(0, 4)}-${digits.slice(4, 6)}-
 
 const dayBefore = (date: string) => new Date(Date.parse(`${date}T00:00:00Z`) - DAY).toISOString().slice(0, 10)
 
-/** An instant's YYYYMMDDTHHMMSS wall time in a zone known to the runtime (see knownZone). */
-const wallOf = (at: number, zone: string) => (wallIn(at, zone) as string)
-
-/** The day (YYYY-MM-DD) an occurrence of a series would start on, from its key (see recur.ts), in the series' zone. */
-const dayOfKey = (key: string, zone: string | null | undefined) => (key.length === 10 ? key : dateOf(wallOf(Date.parse(key), knownZone(zone) ? (zone as string) : hereZone())))
+/** The YYYY-MM-DD day of an instant, such as an occurrence's key (see recur.ts), in `zone` or else here; a date as it is. */
+const dayIn = (at: string, zone: string | null | undefined) => (at.length === 10 ? at : dateOf(wallIn(at, knownZone(zone) ? (zone as string) : hereZone()) as string))
 
 /** How many occurrences a series has before occurrence `key`, counted as a numbered range counts them. */
 async function countBefore(account: CalendarAccount, series: string, startDate: string, key: string) {
@@ -405,9 +395,6 @@ export async function create(account: CalendarAccount, calendar: Calendar, draft
   return { href: made.id, resource }
 }
 
-/** The YYYY-MM-DD day of an instant (or of a date, unchanged) in `zone`. */
-const dayIn = (at: string, zone: string | undefined) => (at.length === 10 ? at : dateOf(wallOf(Date.parse(at), knownZone(zone) ? (zone as string) : hereZone())))
-
 const SEPARATOR = /_{10,}/
 
 /**
@@ -464,13 +451,9 @@ export async function update(account: CalendarAccount, calendar: Calendar, resou
   const master = (draft.start && was) || 'repeat' in draft ? await graph(account, `me/events/${encodeURIComponent(series)}`) : null
   const range = master?.recurrence?.range
   if (draft.start && was) {
-    const by = Date.parse(draft.start) - Date.parse(was.start)
     const length = Date.parse(draft.end ?? draft.start) - Date.parse(draft.start)
-    const from = Date.parse(fromGraph(master.start))
-    // Shift by wall-clock difference in the zone, not by elapsed hours, which differ by one across a daylight saving change.
-    const zone: string | false | undefined = !draft.allDay && [draft.timeZone, range?.recurrenceTimeZone, master.originalStartTimeZone].find(knownZone)
-    const wall = zone ? wallMs(wallOf(Date.parse(draft.start), zone)) - wallMs(wallOf(Date.parse(was.start), zone)) : by
-    const begins = zone ? instantOf(wallMs(wallOf(from, zone)) + wall, zone) : from + by
+    const zone = !draft.allDay && [draft.timeZone, range?.recurrenceTimeZone, master.originalStartTimeZone].find(knownZone)
+    const { begins } = movedSeries(Date.parse(fromGraph(master.start)), Date.parse(was.start), Date.parse(draft.start), zone)
     body.start = timeOf(new Date(begins).toISOString(), draft.allDay, draft.timeZone)
     body.end = timeOf(new Date(begins + length).toISOString(), draft.allDay, draft.timeZone)
     // The series starts on the date of its first occurrence's new start (in the start's zone), and the days its pattern
@@ -494,7 +477,7 @@ async function following(account: CalendarAccount, calendar: Calendar, resource:
   const { pattern, range } = master.recurrence ?? {}
   const zone = range?.recurrenceTimeZone || master.originalStartTimeZone
   if (!range) return false
-  const from = dayOfKey(key, zone)
+  const from = dayIn(key, zone)
   if (from <= range.startDate) return false
   const left = range.type === 'numbered' ? range.numberOfOccurrences - (await countBefore(account, series, range.startDate, key)) : null
   const allDay = draft.allDay ?? was.start.length === 10
@@ -524,7 +507,7 @@ export async function remove(account: CalendarAccount, calendar: Calendar, resou
   if (resource.repeats && which === 'following') {
     const series = seriesOf(resource)
     const { recurrence } = await graph(account, `me/events/${encodeURIComponent(series)}`)
-    const from = recurrence?.range && dayOfKey(resource.key, recurrence.range.recurrenceTimeZone)
+    const from = recurrence?.range && dayIn(resource.key, recurrence.range.recurrenceTimeZone)
     if (from && from > recurrence.range.startDate) {
       const range = { ...recurrence.range, type: 'endDate', endDate: dayBefore(from) }
       return void (await graph(account, `me/events/${encodeURIComponent(series)}`, { method: 'PATCH', body: { recurrence: { ...recurrence, range } } }))
