@@ -15,9 +15,9 @@ import { isPersonalMicrosoft } from '../accounts/discover.ts'
 import { movedPattern, recurrenceOf, ruleFrom } from './graphRepeats.ts'
 import { learnZone } from '../contacts/learnt-zones.ts'
 import type { CalendarAccount, Changes, RemoteCalendar, Synced, Target } from './caldav.ts'
-import type { CalendarRow, Resource } from './copy.ts'
-import type { Answering, EventDraft, EventFile, Rsvp, Span, Which } from '../api/calendar.js'
-import type { Written } from './sources.ts'
+import type { Resource } from './copy.ts'
+import type { Answering, EventFile, Rsvp, Span, Which } from '../api/calendar.js'
+import type { Calendar, Draft, Written } from './sources.ts'
 import { joinedNotes, splitNotes } from './notes.ts'
 import { phrase } from '../text/i18n.ts'
 
@@ -44,10 +44,6 @@ const NO_ACCESS = phrase('Dispatch may not read this account’s calendars yet. 
 const NO_SHARED = phrase('Dispatch may not read shared mailboxes’ calendars yet. Signing in to the account it opens through again allows it.')
 /** Microsoft Graph API JSON, untyped. */
 type Json = any
-
-type Calendar = Pick<CalendarRow, 'remote'>
-
-type Draft = Partial<EventDraft>
 
 type LinkedFile = EventFile & { id: string }
 

@@ -12,9 +12,9 @@ import { movedRule } from './recur.ts'
 import { hereZone } from '../text/dates.ts'
 import { t } from '../text/words.ts'
 import type { CalendarAccount, Changes, RemoteCalendar, Synced, Target } from './caldav.ts'
-import type { CalendarRow, Resource } from './copy.ts'
-import type { Answering, EventDraft, Rsvp, Span, Which } from '../api/calendar.js'
-import type { Written } from './sources.ts'
+import type { Resource } from './copy.ts'
+import type { Answering, Rsvp, Span, Which } from '../api/calendar.js'
+import type { Calendar, Draft, Written } from './sources.ts'
 import { phrase } from '../text/i18n.ts'
 import { formattedHtml } from '../mail/markdown.ts'
 
@@ -34,10 +34,6 @@ const NO_FREE_BUSY = phrase('Dispatch may not see when guests are free yet. Sign
 
 /** Google Calendar API JSON, untyped. */
 type Json = any
-
-type Calendar = Pick<CalendarRow, 'remote'>
-
-type Draft = Partial<EventDraft>
 
 /** Points the API base URL at a stand-in server (tests and demos). */
 export const useApi = (url: string) => (API = url)

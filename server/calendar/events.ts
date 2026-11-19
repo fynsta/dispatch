@@ -8,7 +8,7 @@ import { ruleOfParts, ruleParts } from './rrule.ts'
 import { isAddress } from '../text/addresses.ts'
 import { hereZone } from '../text/dates.ts'
 import { t } from '../text/words.ts'
-import type { EventDraft } from '../api/calendar.js'
+import type { Draft } from './sources.ts'
 
 /*
  * Writes events as iCalendar, for calendars stored that way (CalDAV, see caldav.ts): creating an event, changing it,
@@ -24,8 +24,6 @@ import type { EventDraft } from '../api/calendar.js'
  */
 
 export type Organizer = { name: string; address: string }
-
-export type Patch = Partial<EventDraft>
 
 const PRODID = 'PRODID:-//Dispatch//Dispatch//EN'
 // Properties that belong to the series and are not copied onto a changed occurrence.
@@ -48,7 +46,7 @@ const tzidOf = (l: Line | undefined) => l?.params.TZID?.replace(/^\//, '')
 const write = (calendar: Component) => block(calendar).map(fold).join('\r\n') + '\r\n'
 const ms = (at: string) => (at.length === 10 ? Date.parse(`${at}T00:00:00Z`) : Date.parse(at))
 /** What a patch says of an event besides its time, which an event's other occurrences take too. */
-const contentPart = ({ start: _s, end: _e, allDay: _a, timeZone: _t, ...content }: Patch) => content
+const contentPart = ({ start: _s, end: _e, allDay: _a, timeZone: _t, ...content }: Draft) => content
 /** A copy of a repeating event to stand for one of its occurrences, without what belongs to the series. */
 const occurrenceOf = (master: Component): Component => ({ name: 'VEVENT', lines: master.lines.filter((l) => !SERIES.includes(l.name)), children: master.children.map((c) => ({ ...c })) })
 
@@ -108,7 +106,7 @@ export const seriesZone = (master: Component) => zoneOf(master) ?? (first(master
  * Applies a draft's fields to a VEVENT: text, time, guests and reminders. `organizer` ({ name, address }) becomes the
  * ORGANIZER once there are guests. Returns whether the time or location changed, which guests are notified about.
  */
-function apply(event: Component, calendar: Component, patch: Patch, { organizer } = ({} as { organizer?: Organizer })) {
+function apply(event: Component, calendar: Component, patch: Draft, { organizer } = ({} as { organizer?: Organizer })) {
   const set = (name: string, raw: string | null) => {
     const at = event.lines.findIndex((l) => l.name === name)
     event.lines = event.lines.filter((l) => l.name !== name)
@@ -167,7 +165,7 @@ function apply(event: Component, calendar: Component, patch: Patch, { organizer 
 }
 
 /** A new event from a draft as its own VCALENDAR: { uid, ics }. */
-export function newEvent(draft: Patch, { organizer, uid = `${randomUUID()}@dispatch` } = ({} as { organizer?: Organizer, uid?: string })) {
+export function newEvent(draft: Draft, { organizer, uid = `${randomUUID()}@dispatch` } = ({} as { organizer?: Organizer, uid?: string })) {
   const [calendar] = components(['BEGIN:VCALENDAR', 'VERSION:2.0', PRODID, 'CALSCALE:GREGORIAN', 'BEGIN:VEVENT', `UID:${uid}`, 'END:VEVENT', 'END:VCALENDAR'].join('\r\n'))
   const event = calendar.children[0]
   // A repeating timed event gets a zone (this machine's if the draft has none) so it keeps its wall-clock time.
@@ -337,7 +335,7 @@ function retimed(l: Line, start: Line, zones: Component[], by: number) {
  * RECURRENCE-ID value, `was` its { start, end }); with 'all' the event and every occurrence change and move by the same
  * shift as this one. Returns { ics, moved }.
  */
-export function changeEvent(ics: string, { uid, key, was }: { uid: string; key?: string; was?: { start: string; end: string | null } }, { repeat, ...patch }: Patch, { which = 'all', organizer }: { which?: string; organizer?: Organizer } = {}): { ics: string; moved: boolean } {
+export function changeEvent(ics: string, { uid, key, was }: { uid: string; key?: string; was?: { start: string; end: string | null } }, { repeat, ...patch }: Draft, { which = 'all', organizer }: { which?: string; organizer?: Organizer } = {}): { ics: string; moved: boolean } {
   const calendar = calendarOf(ics)?.calendar
   if (!calendar) throw new Error(t('That event can no longer be read.'))
   const { zones, master, changes, repeats } = partsOf(calendar, uid)
@@ -533,7 +531,7 @@ function cut(calendar: Component, uid: string, key: string) {
  * as changing all of them would. Returns { ics, made: { uid, ics }, moved }; null for the first occurrence, where
  * changing all occurrences is equivalent.
  */
-export function splitEvent(ics: string, { uid, key, was }: { uid: string; key: string; was?: { start: string; end: string | null } }, patch: Patch, { organizer, newUid = `${randomUUID()}@dispatch` } = ({} as { organizer?: Organizer, newUid?: string })) {
+export function splitEvent(ics: string, { uid, key, was }: { uid: string; key: string; was?: { start: string; end: string | null } }, patch: Draft, { organizer, newUid = `${randomUUID()}@dispatch` } = ({} as { organizer?: Organizer, newUid?: string })) {
   const calendar = calendarOf(ics)?.calendar
   if (!calendar) throw new Error(t('That event can no longer be read.'))
   const found = cut(calendar, uid, key)
@@ -638,8 +636,8 @@ const DAY_TEXT = /^\d{4}-\d{2}-\d{2}$/
 const isTime = (value: unknown, allDay: boolean) => typeof value === 'string' && (allDay ? DAY_TEXT.test(value) : !Number.isNaN(Date.parse(value)) && !DAY_TEXT.test(value))
 
 /** Validates a request body into a draft with only the draft's fields; throws for unreadable times. */
-export function draftOf(body: Record<string, any> = {}): Patch {
-  const draft: Patch = {}
+export function draftOf(body: Record<string, any> = {}): Draft {
+  const draft: Draft = {}
   for (const field of (['summary', 'location', 'description'] as const)) if (typeof body[field] === 'string') draft[field] = body[field].slice(0, 20_000)
   if (body.start != null) {
     draft.allDay = Boolean(body.allDay)

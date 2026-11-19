@@ -7,14 +7,10 @@ import type { Component } from '../text/contentlines.ts'
 import { replyTo, requestFor } from './invite.ts'
 import { t } from '../text/words.ts'
 import type { CalendarAccount, Target } from './caldav.ts'
-import type { CalendarRow } from './copy.ts'
-import type { Answering, EventDraft, Rsvp, Which } from '../api/calendar.js'
+import type { Answering, Rsvp, Which } from '../api/calendar.js'
 import type { Person } from '../api/mail.js'
 import type { Account } from '../accounts/accounts.ts'
-
-export type Calendar = Pick<CalendarRow, 'remote'>
-
-export type Draft = Partial<EventDraft>
+import type { Calendar, Draft } from './sources.ts'
 
 export type Mail = { method: string; ics: string; to: Person[]; summary: string; from?: string }
 

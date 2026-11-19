@@ -3,7 +3,8 @@ import { hereZone } from '../text/dates.ts'
 import { dayIn, freeTimes, instantAt } from './availability.ts'
 import { between } from './calendars.ts'
 import { calendarRow, msOf } from './copy.ts'
-import { kindOf, ownerOf, writerOf, type Account } from './sources.ts'
+import { kindOf, ownerOf, writerOf } from './sources.ts'
+import type { CalendarAccount } from './caldav.ts'
 import { DAY } from './ical.ts'
 import type { FreeBusy } from '../api/calendar.js'
 
@@ -30,7 +31,7 @@ export async function freeBusy({ calendar, guests, start, end, uid }: { calendar
     .map((o) => ({ start: o.start, end: o.end, allDay: o.allDay }))
   const source = calendarRow(calendar)?.source
   const provider = source ? writerOf(kindOf(source)) : null
-  const guestBusy = provider?.busy && guests.length ? await provider.busy((ownerOf((source as string)) as Account), guests, new Date(from).toISOString(), new Date(to).toISOString()) : {}
+  const guestBusy = provider?.busy && guests.length ? await provider.busy((ownerOf(source as string) as CalendarAccount), guests, new Date(from).toISOString(), new Date(to).toISOString()) : {}
   const busyByGuest = Object.fromEntries(guests.map((g) => [g, guestBusy[g] ?? null]))
   const length = Math.round((msOf(end) - msOf(start)) / 60_000)
   const slotSettings = { ...settings().booking?.settings, zone, notice: 0, ahead: DAYS + 1, perDay: null, gap: 0 }

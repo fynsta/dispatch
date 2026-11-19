@@ -7,7 +7,7 @@ import * as birthdays from './birthdays.ts'
 import { BIRTHDAYS } from './birthdays.ts'
 import { subscriptionCalendars, subscriptionChanges } from './subscriptions.ts'
 import { davCreate, davRemove, davRespond, davUpdate, type Mail } from './davWriting.ts'
-import type { Answering, EventDraft, Rsvp, Which } from '../api/calendar.js'
+import type { Answering, EventDraft, Rsvp, Span, Which } from '../api/calendar.js'
 import type { CalendarAccount, Synced, Target } from './caldav.ts'
 import type { CalendarRow, Resource } from './copy.ts'
 
@@ -22,7 +22,7 @@ import type { CalendarRow, Resource } from './copy.ts'
  */
 
 // Types follow caldav.ts. A subscription has no color of its own but its file may give its calendar's name and color.
-export type Account = CalendarAccount
+type Account = CalendarAccount
 
 export type RemoteCalendar = Omit<caldav.RemoteCalendar, 'color'> & { color?: string | null }
 
@@ -74,21 +74,24 @@ export const kindOf = (source: string | undefined) =>
 
 export type Draft = Partial<EventDraft>
 
+/** A calendar as a writer needs it: where it is on its server. */
+export type Calendar = Pick<CalendarRow, 'remote'>
+
 /** What a server answered to a change; `resource`, the event it made as it answered it, for the copy until a fetch lists it. */
 export type Written = { href?: string; uid?: string | null; etag?: string | null; mail?: Mail[]; made?: Written | null; resource?: Resource }
 
 export type Proposal = { start: string; end: string; comment?: string }
 
 export type Writer = {
-create(account: Account,calendar: CalendarRow,draft: Draft,options: { uid?: string} ): Promise<Written|void>
-update(account: Account,calendar: CalendarRow,resource: Target,patch: Draft,options: { which: Which} ): Promise<Written|void>
-remove(account: Account,calendar: CalendarRow,resource: Target,options: { which: Which; untold?: string[]} ): Promise<Written|void>
-respond(account: Account,calendar: CalendarRow,resource: Target,answer: Rsvp,options: { tell?: boolean; proposal?: Proposal; which?: Answering} ): Promise<Written|void>
-/** Moves an event, whole and as it is, into another of the account's calendars. */
-move?(account: Account,calendar: CalendarRow,resource: Target,to: CalendarRow): Promise<Written|void>
-busy?(account: Account,addresses: string[],from: string,to: string): Promise<Record<string,{ start: string; end: string} []|null>>
-/** How many reminders before the start an event keeps there, the nearest first; every reminder when absent. */
-REMINDERS?: number
+  create(account: Account, calendar: CalendarRow, draft: Draft, options: { uid?: string }): Promise<Written | void>
+  update(account: Account, calendar: CalendarRow, resource: Target, patch: Draft, options: { which: Which }): Promise<Written | void>
+  remove(account: Account, calendar: CalendarRow, resource: Target, options: { which: Which; untold?: string[] }): Promise<Written | void>
+  respond(account: Account, calendar: CalendarRow, resource: Target, answer: Rsvp, options: { tell?: boolean; proposal?: Proposal; which?: Answering }): Promise<Written | void>
+  /** Moves an event, whole and as it is, into another of the account's calendars. */
+  move?(account: Account, calendar: CalendarRow, resource: Target, to: CalendarRow): Promise<Written | void>
+  busy?(account: Account, addresses: string[], from: string, to: string): Promise<Record<string, Span[] | null>>
+  /** How many reminders before the start an event keeps there, the nearest first; every reminder when absent. */
+  REMINDERS?: number
 }
 
 const writers: Record<string, Writer> = {

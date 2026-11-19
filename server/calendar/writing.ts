@@ -22,9 +22,9 @@ import { event } from './reading.ts'
 import { kindOf, ownerOf, SUBSCRIPTION, writerOf } from './sources.ts'
 import type { Answering, CalendarEvent, Rsvp, Which } from '../api/calendar.js'
 import type { CalendarRow, OccurrenceRow, WaitingRow, Resource, ResourceRow } from './copy.ts'
-import type { Account, Draft, Proposal, Written } from './sources.ts'
+import type { Draft, Proposal, Written } from './sources.ts'
 import type { Broadcast } from '../events.js'
-import type { Target } from './caldav.ts'
+import type { CalendarAccount as Account, Target } from './caldav.ts'
 import { phrase } from '../text/i18n.ts'
 
 /**
