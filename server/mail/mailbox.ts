@@ -231,9 +231,31 @@ function keeper(where: Keeper): Keeping {
   return {
     google: { list: gmailFilters, save: saveGmailFilter, remove: deleteGmailFilter },
     microsoft: { list: graphRules, save: saveGraphRule, remove: deleteGraphRule },
-    sieve: { list: sieveRules, save: saveSieveRule, remove: deleteSieveRule },
-    dispatch: { list: dispatchRules, save: saveDispatchRule, remove: deleteDispatchRule },
+    sieve: keptWhole(
+      async (account) => (await sieveState(account)).rules,
+      (account, rules) => saveSieve(account, { rules }),
+    ),
+    // Stored in rules.json and run on new mail by rules.ts.
+    dispatch: keptWhole(
+      async (account) => localRules()[account.id] ?? [],
+      (account, rules) => saveLocalRules({ ...localRules(), [account.id]: rules }),
+    ),
   }[where]
+}
+
+/** Filters Dispatch keeps as a list it writes whole, read by `read` and written by `write`. */
+function keptWhole(read: (account: Account) => Promise<Rule[]>, write: (account: Account, rules: Rule[]) => unknown): Keeping {
+  return {
+    list: async (account) => ({ rules: await read(account), foreign: [] }),
+    async save(account, rule, id) {
+      const rules = await read(account)
+      const saved = ruleOf(id ?? randomUUID(), rule.when, rule.then)
+      // Blocked senders' filters come first, so their mail goes to Trash whatever other filters say.
+      await write(account, id ? rules.map((r) => (r.id === id ? saved : r)) : saved.when.senders ? [saved, ...rules] : [...rules, saved])
+      return saved.id
+    },
+    remove: async (account, id) => write(account, (await read(account)).filter((r) => r.id !== id)),
+  }
 }
 
 // Name of the Outlook rule shared by blocked senders; other hosts' filters have no names.
@@ -282,9 +304,6 @@ export async function setBlocked(account: Account, senders: string[], made: Made
   log.info('mailbox: set the filters for blocked senders', { account: account.id, where, senders: sorted.length, filters: parts.length })
   return (now.filter(Boolean) as Made[])
 }
-
-/** The filter list with `saved` included, blocked-sender filters first so their mail goes to Trash whatever other filters say. */
-const withRule = (list: Rule[], saved: Rule) => (saved.when.senders ? [saved, ...list] : [...list, saved])
 
 async function cleanRule(account: Account, rule: Pick<Rule, 'when' | 'then'>, can: FilterCan): Promise<Pick<Rule, 'when' | 'then'>> {
   const text = (v: unknown) => (typeof v === 'string' ? v.trim() : '')
@@ -335,17 +354,25 @@ async function labels(account: Account, { fresh = false } = {}): Promise<GmailLa
 
 const listGmailFilters = async (account: Account): Promise<GmailFilter[]> => (await gmail(account, 'settings/filters')).filter ?? []
 
+/** A host's filters as Dispatch's rules, where `ruleIn` reads one, and those it can't read as `foreign`, said in words by `described`. */
+function listed<F extends { id: string }>(list: F[], ruleIn: (filter: F) => Rule | null, described: (filter: F) => string): Listed {
+  const rules: Listed['rules'] = []
+  const foreign: Listed['foreign'] = []
+  for (const filter of list) {
+    const rule = ruleIn(filter)
+    if (rule) rules.push(rule)
+    else foreign.push({ id: filter.id, description: described(filter) })
+  }
+  return { rules, foreign }
+}
+
+/** A rule read from a host, or null where it matches nothing or does nothing Dispatch can say. */
+const readRule = (id: string, when: Rule['when'], then: Rule['then']) => (Object.keys(when).length && Object.keys(then).length ? ruleOf(id, when, then) : null)
+
 async function gmailFilters(account: Account): Promise<Listed> {
   const list = await listGmailFilters(account)
   const byId = new Map((await labels(account)).map((l) => [l.id, l]))
-  const rules: Listed['rules'] = []
-  const foreign: Listed['foreign'] = []
-  for (const f of list) {
-    const rule = fromGmail(f, byId)
-    if (rule) rules.push(rule)
-    else foreign.push({ id: f.id, description: describeGmail(f, byId) })
-  }
-  return { rules, foreign }
+  return listed(list, (f) => fromGmail(f, byId), (f) => describeGmail(f, byId))
 }
 
 export type GmailFilter = { id: string; criteria?: { from?: string; to?: string; subject?: string; query?: string; hasAttachment?: boolean }; action?: { addLabelIds?: string[]; removeLabelIds?: string[]; forward?: string } }
@@ -376,8 +403,7 @@ function fromGmail({ id, criteria = {}, action = {} }: GmailFilter, byId: Map<st
     ...(system.includes('STARRED') && { star: true }),
     ...(system.includes('TRASH') && { trash: true }),
   }
-  if (!Object.keys(when).length || !Object.keys(then).length) return null
-  return ruleOf(id, when, then)
+  return readRule(id, when, then)
 }
 
 function describeGmail({ criteria = {}, action = {} }: GmailFilter, byId: Map<string, GmailLabel>) {
@@ -434,14 +460,7 @@ const deleteGmailFilter: Keeping['remove'] = (account, id) => gmail(account, `se
 async function graphRules(account: Account): Promise<Listed> {
   const list: GraphRule[] = (await graph(account, 'me/mailFolders/inbox/messageRules')).value ?? []
   const folders = await graphFolders(account)
-  const rules: Listed['rules'] = []
-  const foreign: Listed['foreign'] = []
-  for (const r of list) {
-    const rule = fromGraph(r, folders)
-    if (rule) rules.push(rule)
-    else foreign.push({ id: r.id, description: r.displayName || 'A rule made in Outlook' })
-  }
-  return { rules, foreign }
+  return listed(list, (r) => fromGraph(r, folders), (r) => r.displayName || 'A rule made in Outlook')
 }
 
 /** An Outlook rule as Graph returns it; its condition and action values have many different shapes. */
@@ -470,8 +489,7 @@ function fromGraph({ id, conditions = {}, actions = {}, exceptions, isEnabled }:
     else if (k === 'moveToFolder' && folders.byId.has(v)) then.folder = folders.byId.get(v)
     else return null
   }
-  if (!Object.keys(when).length || !Object.keys(then).length) return null
-  return ruleOf(id, when, then)
+  return readRule(id, when, then)
 }
 
 async function saveGraphRule(account: Account, { when, then, name }: NewRule, id?: string | null) {
@@ -552,22 +570,6 @@ async function saveSieve(account: Account, change: Partial<SieveState>) {
   await sieve.putActive(account, SCRIPT, (active: string | null) => sieveScript({ ...state, include: active ?? state.include ?? null }, { extensions: can?.extensions ?? [], addresses, paths, domain: domainOf(account.email) }))
 }
 
-async function sieveRules(account: Account): Promise<Listed> {
-  return { rules: (await sieveState(account)).rules, foreign: [] }
-}
-
-async function saveSieveRule(account: Account, rule: NewRule, id?: string | null) {
-  const { rules } = await sieveState(account)
-  const saved = ruleOf(id ?? randomUUID(), rule.when, rule.then)
-  await saveSieve(account, { rules: id ? rules.map((r) => (r.id === id ? saved : r)) : withRule(rules, saved) })
-  return saved.id
-}
-
-async function deleteSieveRule(account: Account, id: string) {
-  const { rules } = await sieveState(account)
-  await saveSieve(account, { rules: rules.filter((r) => r.id !== id) })
-}
-
 async function sieveVacation(account: Account): Promise<AutoReply> {
   return (await sieveState(account)).autoReply ?? { enabled: false, subject: '', text: '', start: null, end: null, audience: 'all' }
 }
@@ -644,25 +646,6 @@ export function sieveScript(
     ...blocks,
     '',
   ].join('\n')
-}
-
-// Dispatch: stored in rules.json and run on new mail by rules.ts.
-
-async function dispatchRules(account: Account): Promise<Listed> {
-  return { rules: localRules()[account.id] ?? [], foreign: [] }
-}
-
-async function saveDispatchRule(account: Account, rule: NewRule, id?: string | null) {
-  const all = localRules()
-  const list = all[account.id] ?? []
-  const saved = ruleOf(id ?? randomUUID(), rule.when, rule.then)
-  saveLocalRules({ ...all, [account.id]: id ? list.map((r) => (r.id === id ? saved : r)) : withRule(list, saved) })
-  return saved.id
-}
-
-async function deleteDispatchRule(account: Account, id: string) {
-  const all = localRules()
-  saveLocalRules({ ...all, [account.id]: (all[account.id] ?? []).filter((r) => r.id !== id) })
 }
 
 // ——— Folder colors ———
