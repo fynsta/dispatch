@@ -1,5 +1,5 @@
-import { CaseSensitive, ChevronDown, ChevronUp, CornerDownRight, Forward, Pencil, Quote, Reply, ReplyAll, Send, ShieldCheck, TextSearch, Trash2, X } from 'lucide-react'
-import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as KeyEvent, type ReactNode, type RefObject } from 'react'
+import { CornerDownRight, Forward, Pencil, Quote, Reply, ReplyAll, Send, ShieldCheck, Trash2 } from 'lucide-react'
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react'
 import { displayName, FEEDS } from '../api'
 import { useAsked } from '../useCalled'
 import type { QuickLook } from './FileViewer'
@@ -7,8 +7,6 @@ import { ConversationAsk } from '../ai/ConversationAsk'
 import { SuggestedTasks } from '../ai/SuggestedTasks'
 import { foreign, useTranslated, type Translatable, type Translating } from '../ai/Translation'
 import { sameLanguage } from '../../../server/translation/translators.ts'
-
-const UNTRANSLATABLE: Translatable = { by: 'ai', translates: () => false }
 import { SenderAvatar } from '../components/Avatar'
 import { useAppearance } from './appearance'
 import { answeredBy, asTree, lanesOf } from './branches'
@@ -23,8 +21,9 @@ import { Label, shortDate } from './MessageList'
 import type { Thread } from './threads'
 import { t, tn, tx } from '../i18n'
 import { stamp } from '../times'
-import { findIn, mark, reveal, unmark, type PageMatch } from './findInPage'
-import { composingKey, shown as shownKey, titled, useKey } from '../keys'
+import { FindBar } from '../components/FindBar'
+import { useConversationFind } from './useConversationFind'
+import { titled, useKey } from '../keys'
 import { MessageBody } from './MessageBody'
 import { FIELDS, Named, Recipients, recipientName, type Field } from './Recipients'
 import { linkCommands, type Images } from './reading'
@@ -34,6 +33,8 @@ import type { EventDraft, Invite } from '../../../server/api/calendar.js'
 import type { Message, Person, Summary } from '../../../server/api/mail.js'
 import type { TaskSuggestion } from '../../../server/api/ai.js'
 import type { VoiceState } from '../../../server/api/voice.js'
+
+const UNTRANSLATABLE: Translatable = { by: 'ai', translates: () => false }
 
 /** The app's handle on the reader: forwards shortcuts, reports the focused message, and says what to print. */
 export type ReaderControl = {
@@ -260,94 +261,8 @@ export function Reader({ thread, conversation, account, aliases = [], bodies, im
     setToggled(new Map(list.map((m, i) => [m.id, !all || i === focused])))
   }
 
-  // ⌘F: find in every message of the conversation; folded messages open as soon as there is a query. The query is
-  // kept for the next time find opens.
-  const [finding, setFinding] = useState({ open: false, query: '', matchCase: false })
-  const [matches, setMatches] = useState<PageMatch[]>([])
-  const [match, setMatch] = useState(-1)
-  // Incremented whenever the displayed content changes (a message loads or opens) so find searches again.
-  const [changed, setChanged] = useState(0)
-  const [asked, setAsked] = useState(0)
   const conversationBox = useRef<HTMLDivElement>(null)
-  const findField = useRef<HTMLInputElement>(null)
-  const looked = useRef('')
-
-  function openFind() {
-    setFinding((f) => ({ ...f, open: true }))
-    if (finding.query) setToggled(new Map(list.map((m) => [m.id, true])))
-    setAsked((n) => n + 1)
-  }
-
-  function look(change: Partial<typeof finding>) {
-    const next = { ...finding, ...change }
-    setFinding(next)
-    if (next.query) setToggled(new Map(list.map((m) => [m.id, true])))
-  }
-
-  /** ↵ and ⌘G go to the next match, ⇧↵ and ⇧⌘G to the previous one, wrapping at the ends. */
-  function goFind(step: 1 | -1) {
-    if (matches.length) setMatch((match + step + matches.length) % matches.length)
-  }
-
-  function closeFind() {
-    setFinding((f) => ({ ...f, open: false }))
-    setMatches([])
-    setMatch(-1)
-  }
-
-  function onFindKey(e: KeyEvent<HTMLInputElement>) {
-    if (composingKey(e)) return
-    const command = e.metaKey || e.ctrlKey
-    const letter = e.code?.startsWith('Key') ? e.code.slice(3).toLowerCase() : e.key.toLowerCase()
-    if (e.key === 'Enter' && !command) goFind(e.shiftKey ? -1 : 1)
-    else if (command && letter === 'g') goFind(e.shiftKey ? -1 : 1)
-    else if (command && letter === 'f') e.currentTarget.select()
-    else if (e.key === 'Escape') closeFind()
-    // The app's other shortcuts fall through.
-    else return
-    e.preventDefault()
-    e.stopPropagation()
-  }
-
-  useEffect(() => {
-    if (finding.open) (findField.current?.focus(), findField.current?.select())
-  }, [asked])
-
-  // Searches again when the query or the displayed content changes: for a new query it starts at the first match,
-  // otherwise it keeps the current one.
-  useEffect(() => {
-    const container = conversationBox.current
-    if (!finding.open || !container) return
-    const hits = findIn(container, finding.query, finding.matchCase)
-    const searched = `${finding.matchCase} ${finding.query}`
-    setMatches(hits)
-    setMatch((at) => (!hits.length ? -1 : looked.current !== searched ? 0 : Math.min(Math.max(at, 0), hits.length - 1)))
-    looked.current = searched
-  }, [finding, changed])
-
-  // The content changes as messages load and open; the frames signal when their mail is in.
-  useEffect(() => {
-    const container = conversationBox.current
-    if (!finding.open || !container) return
-    let soon: ReturnType<typeof setTimeout> | undefined
-    const again = () => (clearTimeout(soon), (soon = setTimeout(() => setChanged((n) => n + 1), 60)))
-    const observer = new MutationObserver(again)
-    observer.observe(container, { childList: true, subtree: true, characterData: true })
-    return () => (observer.disconnect(), clearTimeout(soon))
-  }, [finding.open])
-
-  useEffect(() => {
-    const container = conversationBox.current
-    if (!container || !finding.open) return
-    mark(container, matches, match)
-    return () => unmark(container)
-  }, [finding.open, matches, match])
-
-  // Scrolls the current match into view, once per change of match.
-  useEffect(() => {
-    const pane = scroller()
-    if (finding.open && matches[match] && pane) reveal(matches[match], pane)
-  }, [match, finding.query, finding.matchCase, matches.length > 0])
+  const find = useConversationFind(conversationBox, scroller, () => setToggled(new Map(list.map((m) => [m.id, true]))))
 
   if (control) control.current = {
     act(id) {
@@ -355,9 +270,9 @@ export function Reader({ thread, conversation, account, aliases = [], bodies, im
       else if (id === 'open-all') openAll()
       else if (id === 'recipients' && list[focused]) unfold(list[focused], FIELDS)
       else if (id === 'files') return firstFileOf(list[focused])
-      else if (id === 'find') openFind()
+      else if (id === 'find') find.open()
       // Esc closes find before it leaves the conversation.
-      else if (id === 'close-find' && finding.open) closeFind()
+      else if (id === 'close-find' && find.shown) find.close()
       else if (id === 'ai' && ai) setAsking((open) => !open)
       else if (id === 'ai-tasks' && ai && onSuggested) (setAsking(false), setSuggesting(true))
       else if (id === 'translate' && translator.translates()) translate()
@@ -497,28 +412,20 @@ export function Reader({ thread, conversation, account, aliases = [], bodies, im
         {suggesting && onSuggested && (
           <SuggestedTasks items={onServer} subject={thread.subject} onMake={onSuggested.make} onEdit={onSuggested.edit} onClose={() => setSuggesting(false)} />
         )}
-        {finding.open && (
-          <div className="find-bar reader-find" role="search" aria-label={t('Find')}>
-            <TextSearch size={15} />
-            <input ref={findField} value={finding.query} onChange={(e) => look({ query: e.target.value })} onKeyDown={onFindKey} placeholder={t('Find in the conversation')} aria-label={t('Find')} spellCheck={false} />
-            <span className="muted small nowrap" aria-live="polite">
-              {finding.query && (matches.length ? t('{n} of {count}', { n: match + 1, count: matches.length }) : t('Not found'))}
-            </span>
-            <span className="find-actions">
-              <button className="icon small" aria-pressed={finding.matchCase} aria-label={t('Match case')} title={t('Match case')} onMouseDown={(e) => e.preventDefault()} onClick={() => look({ matchCase: !finding.matchCase })}>
-                <CaseSensitive size={15} />
-              </button>
-              <button className="icon small" aria-label={t('Previous match')} title={titled(t('Previous match'), shownKey('⇧⌘G'))} disabled={!matches.length} onMouseDown={(e) => e.preventDefault()} onClick={() => goFind(-1)}>
-                <ChevronUp size={15} />
-              </button>
-              <button className="icon small" aria-label={t('Next match')} title={titled(t('Next match'), shownKey('⌘G'))} disabled={!matches.length} onMouseDown={(e) => e.preventDefault()} onClick={() => goFind(1)}>
-                <ChevronDown size={15} />
-              </button>
-              <button className="icon small" aria-label={t('Close')} title={titled(t('Close'), 'Esc')} onClick={closeFind}>
-                <X size={14} />
-              </button>
-            </span>
-          </div>
+        {find.shown && (
+          <FindBar
+            className="reader-find"
+            field={find.field}
+            placeholder={t('Find in the conversation')}
+            query={find.query}
+            matchCase={find.matchCase}
+            count={find.count}
+            at={find.at}
+            onQuery={(query) => find.look({ query })}
+            onMatchCase={(matchCase) => find.look({ matchCase })}
+            onGo={find.go}
+            onClose={find.close}
+          />
         )}
         <div className="conversation" ref={conversationBox}>
           {list.map((m, i) => {
@@ -650,7 +557,7 @@ export function Reader({ thread, conversation, account, aliases = [], bodies, im
                       trustedSenders={trustedSenders}
                       onDismiss={onDismiss}
                       translating={translatingOf(m)}
-                      onShown={() => finding.open && setChanged((n) => n + 1)}
+                      onShown={find.frameReady}
                       isOwn={own} onLoaded={loaded} quickLook={quickLook} thumbnails={thumbnails} onSaveAll={onSaveAll} onOpenLink={onOpenLink} onOpenAs={onOpenAs} opensBehind={opensBehind} onShowInvite={onShowInvite} onInvite={onInvite} onRemoveInvite={onRemoveInvite} onAnsweredInvite={onAnsweredInvite} calendarVersion={calendarVersion} onFindMail={onFindMail} onShowEvent={onShowEvent} onAddEvents={onAddEvents} onPerson={onPerson} onPersonMenu={onPersonMenu} />
                     {m.draft && !going && onDraft && (
                       <div className="draft-actions">

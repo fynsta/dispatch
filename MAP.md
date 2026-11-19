@@ -176,7 +176,7 @@ Server and UI have a folder per area, under `server/` and `ui/src/`:
 - `components/` (UI): what any part uses: menus, dialogs (`Dialog.tsx`, which every overlay is built on, and
   `Confirm.tsx`'s `Ask` for a question with its answers), the palette, `Choose.tsx` for a picker in the palette's place
   (`When` and the tasks' due, remind and repeat pickers), `QuickLine.tsx` for a new event or task typed in one line,
-  tours, tooltips, date and time pickers, avatars, the cards (`Note.tsx`) and one-line strips (`Strip.tsx`) above a
+  tours, tooltips, date and time pickers, avatars, ⌘F's bar in the reader and the composer (`FindBar.tsx`), the cards (`Note.tsx`) and one-line strips (`Strip.tsx`) above a
   message, `FileCard.tsx` a file as a card, of the kind `server/mail/filekinds.ts` reads from its name (which also says
   what the app may draw a first page of, and which files the window shows itself) (a message's row of them above
   its text is `mail/MessageFiles.tsx`, and a file shown in the window `mail/FileViewer.tsx`), `VideoPlayer.tsx` the

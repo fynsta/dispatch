@@ -97,18 +97,16 @@ export function useFind(scope: UseFindScope) {
     if (at) body.current?.selectText(...at)
   }
 
-  function onFindKey(e: KeyboardEvent<HTMLInputElement>) {
+  /** In the Replace field, ↵ replaces the match and ⌥↵ every one. Other keys (⌘↵, ⌘G, ...) fall through to the composer. */
+  function onReplaceKey(e: KeyboardEvent<HTMLInputElement>) {
     if (composingKey(e)) return
-    const command = e.metaKey || e.ctrlKey
-    if (e.key === 'Enter' && !command && e.currentTarget === replaceField.current) (e.altKey ? replaceEvery : replace)()
-    else if (e.key === 'Enter' && !command) go(e.shiftKey ? -1 : 1)
+    if (e.key === 'Enter' && !(e.metaKey || e.ctrlKey)) (e.altKey ? replaceEvery : replace)()
     else if (e.key === 'Escape') closeFind()
-    // Other keys (⌘↵, ⌘G, ...) fall through to the composer.
     else return
     e.preventDefault()
     e.stopPropagation()
   }
-  return { findBar, finding, replaced, findField, replaceField, matches, match, found, openFind, look, go, replace, replaceEvery, closeFind, onFindKey }
+  return { findBar, finding, replaced, findField, replaceField, matches, match, found, openFind, look, go, replace, replaceEvery, closeFind, onReplaceKey }
 }
 
 export type UseFindScope = {

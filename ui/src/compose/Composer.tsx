@@ -316,7 +316,7 @@ export function Composer(props: Props) {
   }
 
   return composerLayout({
-    ...files, ...security, ...writer, ...finder, ...offers, ...exposure, ...links, ...questions,
+    ...files, ...security, ...writer, find: finder, ...offers, ...exposure, ...links, ...questions,
     windowed, onKeyDown, draft, onPopOut, popOut, close, senders, senderKey, setSender, setAddress, initial, copies, setCopies,
     subject, set, spellcheck, voice, body, setDraft, d, onBodyKey, placed, snippets, templates, ai, setShowQuote, showQuote,
     forwarded, dark, error, asking, setAsking, anyway, afterword, tidy, onVoice, onVoiceSettings, send, onSendAndDone, later,

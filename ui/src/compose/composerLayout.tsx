@@ -1,4 +1,4 @@
-import { BellRing, CalendarClock, CaseSensitive, ChevronDown, ChevronUp, CheckCheck, Clock, FileLock, KeyRound, LayoutTemplate, Link2, Lock, LockOpen, MailCheck, MailX, Mic, Paperclip, Quote, ShieldCheck, ShieldOff, Sparkles, SquareArrowOutUpRight, TextCursorInput, TextSearch, Trash2, X } from 'lucide-react'
+import { BellRing, CalendarClock, CheckCheck, Clock, FileLock, KeyRound, LayoutTemplate, Link2, Lock, LockOpen, MailCheck, MailX, Mic, Paperclip, Quote, ShieldCheck, ShieldOff, Sparkles, SquareArrowOutUpRight, TextCursorInput, Trash2, X } from 'lucide-react'
 import type { ButtonHTMLAttributes, DragEvent, KeyboardEvent, ReactNode } from 'react'
 import { AllowAccess } from '../settings/Access'
 import { AddressInput } from './AddressInput'
@@ -23,7 +23,8 @@ import { describe, remindChoices, sendChoices } from '../times'
 import { shown, titled } from '../keys'
 import { QuoteFrame } from './QuoteFrame'
 import type * as React from 'react'
-import type { Match } from './find'
+import { FindBar } from '../components/FindBar'
+import type { useFind } from './useFind'
 import type { Queued } from './Composer'
 import type { Offer, Typing } from './snippets'
 import type { Asking } from './usePreSendQuestions'
@@ -51,8 +52,7 @@ export function composerLayout(scope: ComposerLayoutScope) {
   const {
     noReply, removeNoReply, windowed, dropping, filesOver, onKeyDown, draft, onPopOut, popOut, close, senders, senderKey, setSender,
     setAddress, initial, copies, setCopies, subject, set, spellcheck, writing, running, writeError, write,
-    closeWriting, voice, findBar, findField, finding, look, onFindKey, replaced, matches, match, go, openFind,
-    closeFind, replaceField, replace, replaceEvery, body, setDraft, d, notice, onBodyKey, found, imageSrc,
+    closeWriting, voice, find, body, setDraft, d, notice, onBodyKey, imageSrc,
     documentName, files, setFilesOver, putIn, setTyping, placed, snippets, templates, ai, setShowQuote, showQuote, forwarded,
     dark, offered, choice, insert, setChoice, arriving, uploading, cloud, setFileMenu, total, tooLarge, serverSaid,
     fromAddress, limit, canShare, shareAsLinks, overLimit, unshared, own, closed, notShared, closedText, exposed, moveToBcc,
@@ -202,46 +202,40 @@ export function composerLayout(scope: ComposerLayoutScope) {
           <input ref={subject} value={draft.subject} onChange={set('subject')} spellCheck={spellcheck} />
         </label>
         {writing && <WriteBar mode={writing.mode} running={running} error={writeError} onAsk={(instruction) => write(instruction)} onClose={closeWriting} voice={voice} tidying={writing.tidy} />}
-        {findBar && (
-          <div className="find-bar" role="search" aria-label={findBar === 'replace' ? t('Find and replace') : t('Find')}>
-            <TextSearch size={15} />
-            <input ref={findField} value={finding.query} onChange={(e) => look({ query: e.target.value })} onKeyDown={onFindKey} placeholder={t('Find')} aria-label={t('Find')} spellCheck={false} />
-            <span className="muted small nowrap" aria-live="polite">
-              {replaced !== null
-                ? tn(replaced, 'Replaced one', 'Replaced {n}', { n: replaced })
-                : finding.query && (matches.length ? t('{n} of {count}', { n: match + 1, count: matches.length }) : t('Not found'))}
-            </span>
-            <span className="find-actions">
-              <button className="icon small" aria-pressed={finding.matchCase} aria-label={t('Match case')} title={t('Match case')} onMouseDown={(e) => e.preventDefault()} onClick={() => look({ matchCase: !finding.matchCase })}>
-                <CaseSensitive size={15} />
-              </button>
-              <button className="icon small" aria-label={t('Previous match')} title={titled(t('Previous match'), shown('⇧⌘G'))} disabled={!matches.length} onMouseDown={(e) => e.preventDefault()} onClick={() => go(-1)}>
-                <ChevronUp size={15} />
-              </button>
-              <button className="icon small" aria-label={t('Next match')} title={titled(t('Next match'), shown('⌘G'))} disabled={!matches.length} onMouseDown={(e) => e.preventDefault()} onClick={() => go(1)}>
-                <ChevronDown size={15} />
-              </button>
-              {findBar === 'find' && (
-                <button className="ghost small" onClick={() => openFind('replace')} title={shown('⌥⌘F')}>
+        {find.findBar && (
+          <FindBar
+            field={find.findField}
+            label={find.findBar === 'replace' ? t('Find and replace') : t('Find')}
+            placeholder={t('Find')}
+            query={find.finding.query}
+            matchCase={find.finding.matchCase}
+            count={find.matches.length}
+            at={find.match}
+            status={find.replaced === null ? undefined : tn(find.replaced, 'Replaced one', 'Replaced {n}', { n: find.replaced })}
+            onQuery={(query) => find.look({ query })}
+            onMatchCase={(matchCase) => find.look({ matchCase })}
+            onGo={find.go}
+            onClose={find.closeFind}
+            actions={
+              find.findBar === 'find' && (
+                <button className="ghost small" onClick={() => find.openFind('replace')} title={shown('⌥⌘F')}>
                   {t('Replace')}
                 </button>
-              )}
-              <button className="icon small" aria-label={t('Close')} title={titled(t('Close'), 'Esc')} onClick={closeFind}>
-                <X size={14} />
-              </button>
-            </span>
-            {findBar === 'replace' && (
+              )
+            }
+          >
+            {find.findBar === 'replace' && (
               <div className="find-replace">
-                <input ref={replaceField} value={finding.replacement} onChange={(e) => look({ replacement: e.target.value })} onKeyDown={onFindKey} placeholder={t('Replace with')} aria-label={t('Replace with')} spellCheck={spellcheck} />
-                <button className="ghost small" disabled={match < 0 || running} onClick={replace}>
+                <input ref={find.replaceField} value={find.finding.replacement} onChange={(e) => find.look({ replacement: e.target.value })} onKeyDown={find.onReplaceKey} placeholder={t('Replace with')} aria-label={t('Replace with')} spellCheck={spellcheck} />
+                <button className="ghost small" disabled={find.match < 0 || running} onClick={find.replace}>
                   {t('Replace')} <kbd>↵</kbd>
                 </button>
-                <button className="ghost small" disabled={!matches.length || running} onClick={replaceEvery}>
+                <button className="ghost small" disabled={!find.matches.length || running} onClick={find.replaceEvery}>
                   {t('Replace all')} <kbd>{shown('⌥↵')}</kbd>
                 </button>
               </div>
             )}
-          </div>
+          </FindBar>
         )}
         <div className="composer-text">
           <Editor
@@ -253,7 +247,7 @@ export function composerLayout(scope: ComposerLayoutScope) {
             label={t('Message')}
             spellCheck={spellcheck}
             readOnly={running}
-            found={found}
+            found={find.found}
             imageSrc={imageSrc}
             nameOf={documentName}
             onFiles={(files, area) => (setFilesOver(false), putIn(files, area))}
@@ -618,26 +612,12 @@ export type ComposerLayoutScope = {
   write: (instruction: string, given?: Writing | null, tidy?: boolean) => Promise<void>
   closeWriting: () => void
   voice: VoiceState | undefined
-  findBar: "find" | "replace" | null
-  findField: React.RefObject<HTMLInputElement | null>
-  finding: { query: string; replacement: string; matchCase: boolean; }
-  look: (change: Partial<{ query: string; replacement: string; matchCase: boolean; }>) => void
-  onFindKey: (e: React.KeyboardEvent<HTMLInputElement>) => void
-  replaced: number | null
-  matches: Match[]
-  match: number
-  go: (step: 1 | -1) => void
-  openFind: (bar: 'find' | 'replace') => void
-  closeFind: () => void
-  replaceField: React.RefObject<HTMLInputElement | null>
-  replace: () => void
-  replaceEvery: () => void
+  find: ReturnType<typeof useFind>
   body: React.RefObject<RichText | null>
   setDraft: React.Dispatch<React.SetStateAction<Draft>>
   d: ReturnType<typeof useDictation>
   notice: (area: RichText) => void
   onBodyKey: (e: globalThis.KeyboardEvent, area: RichText) => void
-  found: { ranges: Match[]; current: number; } | null
   imageSrc: (src: string) => string | undefined
   documentName: (url: string) => Promise<string | null>
   files: React.RefObject<HTMLInputElement | null>
