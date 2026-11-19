@@ -111,7 +111,8 @@ Server and UI have a folder per area, under `server/` and `ui/src/`:
   answers what else asks of them; `sources.ts` says where calendars come from and how each kind writes, `copy.ts` keeps
   their copy in calendars.db (its occurrences, IDs and reminders); `writing.ts` changes events in the copy
   first and queues them for their server, `reading.ts` reads an event, its meeting link and search from it; `rrule.ts`
-  reads a repeat rule into its parts and writes it back, for the server and the UI alike; `notes.ts` splits an event's
+  reads a repeat rule into its parts and writes it back, for the server and the UI alike, and `graphRepeats.ts` turns
+  one into Graph's recurrence and back, for Outlook's calendars and To Do alike; `notes.ts` splits an event's
   notes from the block Teams, Meet or Zoom adds to join, and reads how to dial in from it, for both sides too; `data/` holds Outlook's Windows zone names in IANA's
   (`scripts/update-windows-zones.mjs`). `birthdays.ts` is the Birthdays calendar, made from the contacts' birthdays as
   a source beside accounts and subscriptions. `invite.ts` reads and writes what mail carries of invitations (iMIP), and

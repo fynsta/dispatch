@@ -5,12 +5,11 @@
 
 import { createHash } from 'node:crypto'
 import { windowsZones } from './data/windows-zones.js'
-import { ruleOfParts, ruleParts } from './rrule.ts'
+import { ruleOfParts, ruleParts, WEEKDAYS } from './rrule.ts'
 import { components, unescape, type Component, type Line } from '../text/contentlines.ts'
 import { instantOf, knownZone, wallIn, wallMs } from '../text/zones.ts'
 import type { EventFile } from '../api/calendar.js'
 
-const DAYS = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA']
 export const DAY = 86_400_000
 
 /** A wall time (its digits read as UTC, in ms); `instant` converts a wall time to the real instant in this time's zone (see wallTime). */
@@ -216,7 +215,7 @@ function onsetIn(part: Component, year: number): number | null {
   const byDay = rule.BYDAY?.match(/^([+-]?\d)?(SU|MO|TU|WE|TH|FR|SA)$/)
   let date = rule.BYMONTHDAY ? +rule.BYMONTHDAY : d
   if (byDay) {
-    const weekday = DAYS.indexOf(byDay[2])
+    const weekday = WEEKDAYS.indexOf(byDay[2])
     const nth = +(byDay[1] ?? 1)
     if (nth > 0) date = 1 + ((weekday - new Date(Date.UTC(year, month, 1)).getUTCDay() + 7) % 7) + (nth - 1) * 7
     else {
@@ -300,6 +299,6 @@ function yearlyRule(part: ZoneChange, next: ZoneChange) {
   const nth = (d: Date) => ({ first: Math.ceil(d.getUTCDate() / 7), last: d.getUTCDate() + 7 > days(d) })
   const [thisPos, nextPos] = [nth(thisYear), nth(nextYear)]
   const which = thisPos.last && nextPos.last ? -1 : thisPos.first === nextPos.first ? thisPos.first : null
-  return which && `FREQ=YEARLY;BYMONTH=${thisYear.getUTCMonth() + 1};BYDAY=${which}${DAYS[thisYear.getUTCDay()]}`
+  return which && `FREQ=YEARLY;BYMONTH=${thisYear.getUTCMonth() + 1};BYDAY=${which}${WEEKDAYS[thisYear.getUTCDay()]}`
 }
 

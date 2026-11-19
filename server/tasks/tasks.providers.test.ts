@@ -515,7 +515,7 @@ describe('repeating in To Do', () => {
     expect((await tasks.change(plants.id, { repeat: 'FREQ=WEEKLY' })).repeat).toBe('FREQ=WEEKLY')
     await settled()
     const todo = fake.microsoft.get('me').tasks.get(fake.microsoft.get('me').lists[0].id)
-    expect(todo[0].recurrence).toEqual({ pattern: { type: 'weekly', interval: 1, daysOfWeek: ['friday'] }, range: { type: 'noEnd', startDate: '2026-10-23' } })
+    expect(todo[0].recurrence).toEqual({ pattern: { type: 'weekly', interval: 1, daysOfWeek: ['friday'], firstDayOfWeek: 'monday' }, range: { type: 'noEnd', startDate: '2026-10-23' } })
     const done = await tasks.change(plants.id, { done: true })
     expect(done.next).toBeUndefined()
     await settled()

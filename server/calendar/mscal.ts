@@ -12,8 +12,7 @@ import { attachLine, calendarOf, cn, DAY, ianaZone, stamp, text } from './ical.t
 import { instantOf, knownZone, wallIn, wallMs } from '../text/zones.ts'
 import { escapeText, fold } from '../text/contentlines.ts'
 import { isPersonalMicrosoft } from '../accounts/discover.ts'
-import { movedRule, parseRule } from './recur.ts'
-import { ruleParts } from './rrule.ts'
+import { movedPattern, recurrenceOf, ruleFrom } from './graphRepeats.ts'
 import { learnZone } from '../contacts/learnt-zones.ts'
 import type { CalendarAccount, Changes, RemoteCalendar, Synced, Target } from './caldav.ts'
 import type { CalendarRow, Resource } from './copy.ts'
@@ -311,70 +310,7 @@ function notesOf(event: Json): string {
 
 // --- Repeating
 
-const WEEKDAYS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday']
-const CODES = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA']
-const INDEXES: Record<string, string> = { 1: 'first', 2: 'second', 3: 'third', 4: 'fourth', '-1': 'last' }
 const dateOf = (digits: string) => `${digits.slice(0, 4)}-${digits.slice(4, 6)}-${digits.slice(6, 8)}`
-const weekdayOf = (date: string) => new Date(`${date}T00:00:00Z`).getUTCDay()
-
-/**
- * An RRULE (see events.ts) as a Graph recurrence for a series whose first occurrence is on `startDate` (YYYY-MM-DD) in
- * `zone`: a pattern plus a range that ends on a date, after a count, or never.
- */
-export function recurrenceOf(rule: string, startDate: string, zone: string | null | undefined): Json {
-  const parts = ruleParts(rule)
-  const interval = Number(parts.INTERVAL ?? 1)
-  const byDay = ((parts.BYDAY ?? '').split(',').map((d) => d.match(/^([+-]?\d)?(SU|MO|TU|WE|TH|FR|SA)$/)).filter(Boolean) as RegExpMatchArray[])
-  const daysOfWeek = byDay.length ? byDay.map(([, , d]) => WEEKDAYS[CODES.indexOf(d)]) : [WEEKDAYS[weekdayOf(startDate)]]
-  // Graph has no day number for the last day of the month; it is the "last" of any weekday.
-  const lastDay = !byDay.length && parts.BYMONTHDAY === '-1'
-  const index = lastDay ? 'last' : INDEXES[byDay[0]?.[1] ?? parts.BYSETPOS ?? '']
-  if (lastDay) daysOfWeek.splice(0, daysOfWeek.length, ...WEEKDAYS)
-  const dayOfMonth = Number(parts.BYMONTHDAY ?? startDate.slice(8, 10))
-  const month = Number(parts.BYMONTH ?? startDate.slice(5, 7))
-  const pattern = {
-    DAILY: byDay.length ? { type: 'weekly', interval, daysOfWeek } : { type: 'daily', interval },
-    WEEKLY: { type: 'weekly', interval, daysOfWeek, firstDayOfWeek: WEEKDAYS[Math.max(0, CODES.indexOf(parts.WKST ?? 'MO'))] },
-    MONTHLY: index && (byDay.length || lastDay) ? { type: 'relativeMonthly', interval, daysOfWeek, index } : { type: 'absoluteMonthly', interval, dayOfMonth },
-    YEARLY: index && (byDay.length || lastDay) ? { type: 'relativeYearly', interval, daysOfWeek, index, month } : { type: 'absoluteYearly', interval, dayOfMonth, month },
-  }[parts.FREQ]
-  const timeZone = knownZone(zone) ? { recurrenceTimeZone: zone } : {}
-  if (parts.COUNT) return { pattern, range: { type: 'numbered', startDate, numberOfOccurrences: Number(parts.COUNT), ...timeZone } }
-  if (!parts.UNTIL) return { pattern, range: { type: 'noEnd', startDate, ...timeZone } }
-  const utc = parts.UNTIL.endsWith('Z') && Date.parse(`${dateOf(parts.UNTIL)}T${parts.UNTIL.slice(9, 11)}:${parts.UNTIL.slice(11, 13)}:${parts.UNTIL.slice(13, 15)}Z`)
-  return { pattern, range: { type: 'endDate', startDate, endDate: dateOf((utc && knownZone(zone) && wallIn(utc, (zone as string))) || parts.UNTIL), ...timeZone } }
-}
-
-/** A Graph recurrence as an RRULE (see events.ts), omitting parts the first day already implies; null when there is none. */
-export function ruleFrom({ pattern, range }: Json = ({} as Json)): string | null {
-  if (!pattern) return null
-  const start = range?.startDate
-  const days: string[] = (pattern.daysOfWeek ?? []).map((d: string) => CODES[WEEKDAYS.indexOf(d)]).filter(Boolean)
-  const nth = ({ first: 1, second: 2, third: 3, fourth: 4, last: -1 } as Record<string, number>)[pattern.index] ?? 1
-  const onStart = days.length === 1 && start && CODES[weekdayOf(start)] === days[0]
-  const relative = days.length > 1 ? [`BYDAY=${days.join(',')}`, `BYSETPOS=${nth}`] : [`BYDAY=${nth}${days[0]}`]
-  const day = start && Number(start.slice(8, 10)) === pattern.dayOfMonth ? [] : [`BYMONTHDAY=${pattern.dayOfMonth}`]
-  const month = start && Number(start.slice(5, 7)) === pattern.month ? [] : [`BYMONTH=${pattern.month}`]
-  const parts = ({
-    daily: ['FREQ=DAILY'],
-    weekly: ['FREQ=WEEKLY', ...(onStart ? [] : [`BYDAY=${days.join(',')}`])],
-    absoluteMonthly: ['FREQ=MONTHLY', ...day],
-    relativeMonthly: ['FREQ=MONTHLY', ...relative],
-    absoluteYearly: ['FREQ=YEARLY', ...month, ...day],
-    relativeYearly: ['FREQ=YEARLY', `BYMONTH=${pattern.month}`, ...relative],
-  } as Record<string, string[]>)[pattern.type]
-  if (!parts) return null
-  if (pattern.interval > 1) parts.splice(1, 0, `INTERVAL=${pattern.interval}`)
-  // The first day of the week matters only for deciding which weeks count, as with every other week.
-  const weekStart = CODES[WEEKDAYS.indexOf(String(pattern.firstDayOfWeek ?? '').toLowerCase())]
-  if (pattern.type === 'weekly' && pattern.interval > 1 && weekStart) parts.push(`WKST=${weekStart}`)
-  if (range?.type === 'numbered') parts.push(`COUNT=${range.numberOfOccurrences}`)
-  if (range?.type === 'endDate' && range.endDate) parts.push(`UNTIL=${range.endDate.replace(/-/g, '')}`)
-  return parts.join(';')
-}
-
-/** A pattern for a series moved from day `from` to day `to` (YYYY-MM-DD): the days it picks move with it (see movedPattern). */
-const shiftPattern = (pattern: Json, from: string, to: string) => movedPattern(pattern, Date.parse(from), Date.parse(to))
 
 const dayBefore = (date: string) => new Date(Date.parse(`${date}T00:00:00Z`) - DAY).toISOString().slice(0, 10)
 
@@ -439,37 +375,6 @@ function bodyOf(draft: Draft, account: CalendarAccount) {
   if (draft.repeat && body.start) body.recurrence = recurrenceOf(draft.repeat, body.start.dateTime.slice(0, 10), body.start.timeZone)
   else if (draft.repeat === null) body.recurrence = null
   return body
-}
-
-const DAYS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday']
-const ICAL_DAYS = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA']
-const icalDay = (d: string | undefined) => ICAL_DAYS[DAYS.indexOf((d?.toLowerCase() as string))]
-const INDEX: Record<string, number> = { first: 1, second: 2, third: 3, fourth: 4, last: -1 }
-const FREQS: Record<string, string> = { daily: 'DAILY', weekly: 'WEEKLY', absoluteMonthly: 'MONTHLY', relativeMonthly: 'MONTHLY', absoluteYearly: 'YEARLY', relativeYearly: 'YEARLY' }
-
-/**
- * Moves a Graph recurrence pattern for a series whose first occurrence shifts from day `from` to day `to` (UTC
- * midnights): its weekdays, day of month, week of month and month shift with it, as an RRULE's do (see movedRule).
- */
-function movedPattern(pattern: Json, from: number, to: number): Json {
-  const relative = /^relative/.test(pattern.type)
-  const byDay = (pattern.daysOfWeek ?? []).filter(icalDay).map((d: string) => `${relative ? (INDEX[pattern.index] ?? 1) : ''}${icalDay(d)}`)
-  const rule = [
-    `FREQ=${FREQS[pattern.type] ?? 'DAILY'}`,
-    `INTERVAL=${pattern.interval || 1}`,
-    ...(pattern.type !== 'daily' && byDay.length ? [`BYDAY=${byDay.join(',')}`] : []),
-    ...(/^absolute/.test(pattern.type) && pattern.dayOfMonth ? [`BYMONTHDAY=${pattern.dayOfMonth}`] : []),
-    ...(/Yearly$/.test(pattern.type) && pattern.month ? [`BYMONTH=${pattern.month}`] : []),
-    ...(icalDay(pattern.firstDayOfWeek) ? [`WKST=${icalDay(pattern.firstDayOfWeek)}`] : []),
-  ].join(';')
-  const moved = parseRule(movedRule(rule, from, to))
-  const result = { ...pattern }
-  if (pattern.daysOfWeek && pattern.type !== 'daily') result.daysOfWeek = moved.byDay.map((b) => DAYS[b.weekday])
-  if (relative && moved.byDay[0]?.nth) result.index = Object.keys(INDEX).find((k) => INDEX[k] === moved.byDay[0].nth) ?? 'last'
-  if (/^absolute/.test(pattern.type) && pattern.dayOfMonth) result.dayOfMonth = moved.byMonthDay[0]
-  if (/Yearly$/.test(pattern.type) && pattern.month) result.month = moved.byMonth[0] + 1
-  if (pattern.firstDayOfWeek) result.firstDayOfWeek = DAYS[moved.wkst]
-  return result
 }
 
 /** Whether the stored occurrence `ics` was changed separately from its series (e.g. moved); Exchange answers it on its own. */
@@ -571,7 +476,7 @@ export async function update(account: CalendarAccount, calendar: Calendar, resou
     // The series starts on the date of its first occurrence's new start (in the start's zone), and the days its pattern
     // picks move by as many days.
     const startDate = body.start.dateTime.slice(0, 10)
-    if (range && !draft.repeat && draft.repeat !== null) body.recurrence = { pattern: shiftPattern(master.recurrence.pattern, range.startDate, startDate), range: { ...range, startDate } }
+    if (range && !draft.repeat && draft.repeat !== null) body.recurrence = { pattern: movedPattern(master.recurrence.pattern, range.startDate, startDate), range: { ...range, startDate } }
     if (draft.repeat) body.recurrence = recurrenceOf(draft.repeat, startDate, body.start.timeZone)
   } else if (draft.repeat && range) body.recurrence = recurrenceOf(draft.repeat, range.startDate, range.recurrenceTimeZone || master.originalStartTimeZone)
   await graph(account, `me/events/${encodeURIComponent(series)}`, { method: 'PATCH', body })
@@ -599,7 +504,7 @@ async function following(account: CalendarAccount, calendar: Calendar, resource:
   body.end = timeOf(draft.end ?? was.end, allDay, given)
   const startDate = body.start.dateTime.slice(0, 10)
   if (draft.repeat) body.recurrence = recurrenceOf(draft.repeat, startDate, body.start.timeZone)
-  else if (draft.repeat !== null) body.recurrence = { pattern: shiftPattern(pattern, from, startDate), range: { ...range, startDate, ...(left != null && { numberOfOccurrences: Math.max(1, left) }) } }
+  else if (draft.repeat !== null) body.recurrence = { pattern: movedPattern(pattern, from, startDate), range: { ...range, startDate, ...(left != null && { numberOfOccurrences: Math.max(1, left) }) } }
   else delete body.recurrence
   // Create the new series before ending the old one, and delete it if that fails, so a failure never loses an occurrence.
   const made = await graph(account, `me/calendars/${encodeURIComponent(calendar.remote)}/events`, { method: 'POST', body })

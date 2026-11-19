@@ -15,7 +15,10 @@ export function ruleParts(value: string | null | undefined): Record<string, stri
   return parts
 }
 
-export const ruleOfParts = (parts: Record<string, string | number>): string =>
+/** The days of the week as a rule names them, from Sunday, as `getUTCDay` counts. */
+export const WEEKDAYS = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA']
+
+export const ruleOfParts =(parts: Record<string, string | number>): string =>
   Object.entries(parts)
     .map(([name, value]) => `${name}=${value}`)
     .join(';')

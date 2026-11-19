@@ -1,6 +1,6 @@
 import { DAY, day, duration, first, text, time, wallTime, type Wall } from './ical.ts'
 import type { Component } from '../text/contentlines.ts'
-import { ruleOfParts, ruleParts } from './rrule.ts'
+import { ruleOfParts, ruleParts, WEEKDAYS } from './rrule.ts'
 
 /*
  * Expands repeating events into occurrences (RFC 5545, 3.3.10 and 3.8.5). The RRULE is evaluated in the wall time of
@@ -13,7 +13,6 @@ import { ruleOfParts, ruleParts } from './rrule.ts'
  * occurrence rather than a wrong guess.
  */
 
-const WEEKDAYS = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA']
 const FREQUENCIES = ['DAILY', 'WEEKLY', 'MONTHLY', 'YEARLY']
 const UNSUPPORTED = ['BYWEEKNO', 'BYYEARDAY', 'BYHOUR', 'BYMINUTE', 'BYSECOND']
 // Upper bound on the periods (days, weeks, months or years) evaluated for one rule.
