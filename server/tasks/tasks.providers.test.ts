@@ -506,6 +506,16 @@ describe('reminders in To Do', () => {
   })
 })
 
+describe('notes in To Do', () => {
+  it('reads notes To Do keeps as HTML as their text', async () => {
+    const account = saveAccount({ kind: 'microsoft', name: 'Me', email: `h-${Math.random()}@outlook.com`, tasks: true, imap: { host: 'outlook.office365.com', port: 993 }, smtp: { host: 'smtp.office365.com', port: 587 } })
+    fake.addMicrosoft('me', { name: 'Tasks', tasks: [{ title: 'Order parts' }] })
+    fake.microsoft.get('me').tasks.get(fake.microsoft.get('me').lists[0].id)[0].body = { contentType: 'html', content: '<p>Bold is written &amp;lt;b&amp;gt;</p><p>Ask Jonas</p>' }
+    await syncing.refreshNow(account.id)
+    expect(named('Order parts').notes).toBe('Bold is written &lt;b&gt;\n\nAsk Jonas')
+  })
+})
+
 describe('repeating in To Do', () => {
   it('writes a repeat as To Do’s pattern and leaves the next one to To Do', async () => {
     const account = saveAccount({ kind: 'microsoft', name: 'Me', email: `p-${Math.random()}@outlook.com`, tasks: true, imap: { host: 'outlook.office365.com', port: 993 }, smtp: { host: 'smtp.office365.com', port: 587 } })

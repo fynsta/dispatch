@@ -6,6 +6,7 @@ import { recurrenceOf, ruleFrom } from '../calendar/graphRepeats.ts'
 import type { Changes, FoundFile, FoundList, FoundTask, SourceFields, SourceTask } from './sources.ts'
 import type { ListRow } from './db.ts'
 import { phrase } from '../text/i18n.ts'
+import { htmlToText } from '../text/html.ts'
 import type { CalendarAccount } from '../calendar/caldav.ts'
 
 /*
@@ -57,8 +58,7 @@ export async function lists(account: CalendarAccount): Promise<FoundList[]> {
 /** Converts Graph's { dateTime, timeZone } (requested in UTC) to an ISO instant. */
 const instant = (time: { dateTime?: string } | null | undefined) => (time?.dateTime ? new Date(`${time.dateTime.replace(/Z$/, '').slice(0, 23)}Z`).toISOString() : null)
 /** Plain text of a Graph body, which is plain or HTML. */
-const textOf = (body: { content?: string; contentType?: string } | null | undefined) =>
-  !body?.content ? '' : body.contentType === 'html' ? body.content.replace(/<br\s*\/?>/gi, '\n').replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').trim() : body.content.trim()
+const textOf = (body: { content?: string; contentType?: string } | null | undefined) => (body?.contentType === 'html' ? htmlToText(body.content) : (body?.content ?? '')).trim()
 
 /** Converts a Graph task to a FoundTask whose steps are its checklist items. */
 function taskOf(task: any) {
