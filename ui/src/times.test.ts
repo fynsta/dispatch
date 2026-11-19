@@ -9,6 +9,7 @@ const read = (text: string) => parse(text, now)?.getTime() ?? null
 
 afterEach(() => {
   vi.restoreAllMocks()
+  setLanguage('en')
 })
 
 describe('parse', () => {
@@ -93,6 +94,7 @@ describe('parse', () => {
   })
 
   it('reads times typed in German', () => {
+    setLanguage('de')
     expect(read('in 2 stunden')).toBe(at(10, 21, 12, 15).getTime())
     expect(read('in 30 Minuten')).toBe(at(10, 21, 10, 45).getTime())
     expect(read('in einer Stunde')).toBe(at(10, 21, 11, 15).getTime())
@@ -304,11 +306,26 @@ describe('parseEvent', () => {
     expect(event('Offsite tomorrow all day')).toMatchObject({ summary: 'Offsite', allDay: true, start: at(10, 22, 0).getTime() })
   })
 
+  it('lasts from the first to the last day of a range', () => {
+    const days = (from: Date, to: Date) => ({ allDay: true, start: from.getTime(), end: to.getTime() })
+    expect(event('Trip dec 30 - jan 2')).toMatchObject({ summary: 'Trip', ...days(at(12, 30, 0), at(1, 3, 0, 0, 2027)) })
+    expect(event('Trip dec 30-jan 2')).toMatchObject({ summary: 'Trip', ...days(at(12, 30, 0), at(1, 3, 0, 0, 2027)) })
+    expect(event('Offsite mon-wed')).toMatchObject({ summary: 'Offsite', ...days(at(10, 26, 0), at(10, 29, 0)) })
+    expect(event('Fair fri to mon at Messe')).toMatchObject({ summary: 'Fair', location: 'Messe', ...days(at(10, 23, 0), at(10, 27, 0)) })
+    expect(event('Urlaub 30.12.–2.1.')).toMatchObject({ summary: 'Urlaub', ...days(at(12, 30, 0), at(1, 3, 0, 0, 2027)) })
+    expect(event('Check-in tomorrow')).toMatchObject({ summary: 'Check-in', ...days(at(10, 22, 0), at(10, 23, 0)) })
+    expect(event('Release 2026-11-03')).toMatchObject({ summary: 'Release', ...days(at(11, 3, 0), at(11, 4, 0)) })
+    setLanguage('de')
+    expect(event('Messe Mo bis Mi')).toMatchObject({ summary: 'Messe', ...days(at(10, 26, 0), at(10, 29, 0)) })
+  })
+
   it('reads an earlier time today as today, for an event already begun', () => {
     expect(event('Review today 9:00')).toMatchObject({ start: at(10, 21, 9).getTime() })
   })
 
-  it('reads German lines as well', () => {
+  it('reads German lines when the app is in German', () => {
+    expect(event('Abendessen morgen')).toMatchObject({ summary: 'Abendessen morgen', start: null })
+    setLanguage('de')
     expect(event('Mittagessen mit Anna morgen 12:30 für 1 Std bei Café Rosa')).toEqual({
       summary: 'Mittagessen mit Anna',
       location: 'Café Rosa',
@@ -338,9 +355,10 @@ describe('parseEvent', () => {
   it('repeats as “every” says', () => {
     expect(event('Yoga every monday 7am')).toMatchObject({ summary: 'Yoga', repeat: 'FREQ=WEEKLY', start: parseEvent('Yoga monday 7am', now).start!.getTime() })
     expect(event('Team lunch every 2 weeks fri 12:00')).toMatchObject({ summary: 'Team lunch', repeat: 'FREQ=WEEKLY;INTERVAL=2' })
-    expect(event('Laufen jeden Tag 7 Uhr')).toMatchObject({ summary: 'Laufen', repeat: 'FREQ=DAILY' })
     expect(event('Standup daily 9:30')).toMatchObject({ summary: 'Standup', repeat: 'FREQ=DAILY' })
     expect(event('Daily standup 9:30')).toMatchObject({ summary: 'Daily standup', repeat: null })
+    setLanguage('de')
+    expect(event('Laufen jeden Tag 7 Uhr')).toMatchObject({ summary: 'Laufen', repeat: 'FREQ=DAILY' })
   })
 })
 
@@ -393,11 +411,12 @@ describe('quick entry, ahead of now', () => {
 
   it('reads an hour from 1 to 7 alone as the afternoon’s', () => {
     expect(start('Call tomorrow at 5')).toBe(at(10, 25, 17).getTime())
-    expect(start('Anruf morgen um 5')).toBe(at(10, 25, 17).getTime())
     expect(due('Call Ben at 3')).toBe(at(10, 24, 15).getTime())
     expect(start('Run tomorrow 5am')).toBe(at(10, 25, 5).getTime())
-    expect(start('Flug morgen 5 Uhr')).toBe(at(10, 25, 5).getTime())
     expect(start('Flight tomorrow 05:30')).toBe(at(10, 25, 5, 30).getTime())
+    setLanguage('de')
+    expect(start('Anruf morgen um 5')).toBe(at(10, 25, 17).getTime())
+    expect(start('Flug morgen 5 Uhr')).toBe(at(10, 25, 5).getTime())
   })
 
   it('reads a time typed with minutes as the clock’s', () => {
@@ -408,8 +427,9 @@ describe('quick entry, ahead of now', () => {
 
   it('ends a range on the first time after its start', () => {
     expect(parseEvent('Workshop tomorrow 9:00–5', saturday).end?.getTime()).toBe(at(10, 25, 17).getTime())
+    setLanguage('de')
     expect(parseEvent('Planung morgen von 3 bis 5', saturday)).toMatchObject({ start: at(10, 25, 15), end: at(10, 25, 17) })
-    expect(parseEvent('Party sat von 22 bis 2', saturday).end?.getTime()).toBe(at(11, 1, 2).getTime())
+    expect(parseEvent('Party Sa von 22 bis 2', saturday).end?.getTime()).toBe(at(11, 1, 2).getTime())
   })
 
   it('leaves snooze and send later as they were', () => {
@@ -447,6 +467,7 @@ describe('parseTask, repeating, in German', () => {
   }
 
   it('reads how a task repeats in German too', () => {
+    setLanguage('de')
     expect(task('Blumen gießen jede Woche')).toMatchObject({ title: 'Blumen gießen', repeat: 'FREQ=WEEKLY' })
     expect(task('Backup täglich')).toMatchObject({ title: 'Backup', repeat: 'FREQ=DAILY' })
     expect(task('Review alle 2 Wochen')).toMatchObject({ title: 'Review', repeat: 'FREQ=WEEKLY;INTERVAL=2' })
@@ -455,8 +476,6 @@ describe('parseTask, repeating, in German', () => {
 })
 
 describe('quick entry, words that only look like times', () => {
-  afterEach(() => setLanguage('en'))
-
   it('takes a weekday only by a name it has', () => {
     expect(parseEvent('Wedding 3pm', now)).toMatchObject({ summary: 'Wedding', start: at(10, 21, 15) })
     expect(parseEvent('Sunrise hike 6am', now)).toMatchObject({ summary: 'Sunrise hike', start: at(10, 22, 6) })
@@ -478,18 +497,19 @@ describe('quick entry, words that only look like times', () => {
     // The names and abbreviations people do type, in English and German.
     expect(parseTask('Pay rent 1 Sept.', now).due).toEqual(at(9, 1, 0, 0, 2027))
     expect(parseTask('Pay rent 1 September', now).due).toEqual(at(9, 1, 0, 0, 2027))
+    expect(parseTask('Rent jan. 4', now).due).toEqual(at(1, 4, 0, 0, 2027))
+    setLanguage('de')
     expect(parseTask('Miete 1. Mrz', now).due).toEqual(at(3, 1, 0, 0, 2027))
     expect(parseTask('Miete 1. März', now).due).toEqual(at(3, 1, 0, 0, 2027))
     expect(parseTask('Miete 1. Dez.', now).due).toEqual(at(12, 1, 0))
     expect(parseTask('Miete 1. Oktober 2027', now).due).toEqual(at(10, 1, 0, 0, 2027))
-    expect(parseTask('Rent jan. 4', now).due).toEqual(at(1, 4, 0, 0, 2027))
   })
 
   it('reads German weekday abbreviations in German', () => {
     expect(parseTask('Do laundry friday', now)).toMatchObject({ title: 'Do laundry', due: at(10, 23, 0) })
     expect(parseTask('So long friday', now)).toMatchObject({ title: 'So long', due: at(10, 23, 0) })
-    expect(parseTask('Fr 15 Uhr', now).due).toEqual(at(10, 23, 15))
     setLanguage('de')
+    expect(parseTask('Fr 15 Uhr', now).due).toEqual(at(10, 23, 15))
     expect(parseTask('Wäsche Do', now)).toMatchObject({ title: 'Wäsche', due: at(10, 22, 0) })
     expect(parseTask('Wäsche So', now)).toMatchObject({ title: 'Wäsche', due: at(10, 25, 0) })
   })

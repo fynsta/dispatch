@@ -38,7 +38,9 @@ is split in two instead.
 
 Less code is better. Where a change makes something simpler to say, rewrite the hooks and modules it touches to say it
 that way and delete what is no longer needed, rather than fitting the change around them. A change that ends with fewer
-lines than it started with is a good one.
+lines than it started with is a good one. A big diff is fine when it makes the code better: where the same thing is
+done twice, as two parsers each keeping their own word lists, change both in the same change rather than leaving one
+for later.
 
 No re-exports: a name is imported from the module that defines it, never passed on by another (`export … from`, or
 `export { x }` of an import), and never exported under a second name.

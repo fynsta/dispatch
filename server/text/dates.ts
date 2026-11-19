@@ -1,3 +1,5 @@
+import { TIME_WORDS } from './vocabulary.ts'
+
 /* Month names come from the runtime's locale data, including the form used beside a day (Russian and Polish inflect it).
  * English abbreviations also appear in international tickets. Numeric date order is never guessed from the language.
  */
@@ -13,25 +15,38 @@ export function monthsFor(languages: string[]): Map<string, number> {
   const key = tags.join(',')
   if (!cache.has(key)) {
     const months = new Map()
-    for (const tag of tags)
-      for (const style of (['long', 'short'] as const))
-        for (const withDay of [false, true]) {
-          const format = new Intl.DateTimeFormat(tag, {
-            month: style,
-            ...(withDay && { day: 'numeric' }),
-            timeZone: 'UTC',
-          })
-          for (let m = 0; m < 12; m++) {
-            const name = format.formatToParts(new Date(Date.UTC(2000, m, 20))).find((p) => p.type === 'month')?.value
-            if (name) months.set(monthKey(name), m + 1)
-          }
-        }
-    // Common ticket abbreviation that Intl's English short form ("Sep") doesn't cover.
-    months.set('sept', 9)
+    for (const tag of tags) for (const [name, m] of namesIn(tag, 'month')) months.set(monthKey(name), m + 1)
     if (cache.size > 128) cache.clear()
     cache.set(key, months)
   }
   return (cache.get(key) as Map<string, number>)
+}
+
+const names: Map<string, Map<string, number>> = new Map()
+/**
+ * A language's names for each month or weekday, by number (0 is January or Sunday), alone and beside a day, in lower
+ * case without an abbreviation's dot: the full names, and unless `full` the abbreviations too, with those TIME_WORDS adds.
+ */
+export function namesIn(language: string, kind: 'month' | 'weekday', { full = false } = {}): Map<string, number> {
+  const key = `${language} ${kind} ${full}`
+  if (!names.has(key)) {
+    const found = new Map<string, number>()
+    const count = kind === 'month' ? 12 : 7
+    // 1 January 2023 was a Sunday.
+    const dateOf = (i: number) => (kind === 'month' ? new Date(Date.UTC(2000, i, 20)) : new Date(Date.UTC(2023, 0, 1 + i)))
+    for (const style of full ? (['long'] as const) : (['long', 'short'] as const))
+      for (const withDay of [false, true]) {
+        const format = new Intl.DateTimeFormat(language, { [kind]: style, ...(withDay && { day: 'numeric' }), timeZone: 'UTC' })
+        for (let i = 0; i < count; i++) {
+          const name = format.formatToParts(dateOf(i)).find((p) => p.type === kind)?.value
+          if (name) found.set(name.toLowerCase().replace(/\.$/, ''), i)
+        }
+      }
+    const words = TIME_WORDS[language as keyof typeof TIME_WORDS]
+    if (!full) for (const [name, i] of Object.entries((kind === 'month' ? words?.months : words?.weekdays) ?? {})) found.set(name, i)
+    names.set(key, found)
+  }
+  return names.get(key)!
 }
 
 /** Whether `at` is a time Date can parse. */

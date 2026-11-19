@@ -1,8 +1,11 @@
 import { fireEvent, render, screen } from '@testing-library/react'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { setLanguage } from '../i18n'
 import { TimePicker } from './TimePicker'
 
 describe('TimePicker', () => {
+  afterEach(() => setLanguage('en'))
+
   it('lists the day every quarter hour from its time', () => {
     const picked = vi.fn()
     render(<TimePicker label="Start time" value="12:45" onChange={picked} />)
@@ -54,6 +57,7 @@ describe('TimePicker', () => {
     fireEvent.change(field, { target: { value: '2:20pm' } })
     fireEvent.keyDown(field, { key: 'Enter' })
     expect(picked).toHaveBeenLastCalledWith('14:20')
+    setLanguage('de')
     fireEvent.focus(field)
     fireEvent.change(field, { target: { value: '17 Uhr' } })
     fireEvent.blur(field)

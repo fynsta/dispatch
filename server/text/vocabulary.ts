@@ -408,3 +408,138 @@ export const SHARED: Record<string, RegExp> = {
   reference: /^(?:pnr|codice pnr)(?!\p{L})\s*:?\s*/iu,
   issued: /\bNV[AB]\b/u,
 }
+
+/** The words of a typed time, as a quick line reads it: alternatives in lower case, whole words, as regex sources. */
+export type TimeWords = {
+  /** Before a count ahead: "in 2 hours". */
+  in: string
+  one: string
+  half: string
+  minute: string
+  hour: string
+  day: string
+  week: string
+  month: string
+  year: string
+  today: string
+  tomorrow: string
+  dayAfterTomorrow?: string
+  nextWeek: string
+  weekend: string
+  nextMonth: string
+  /** Before a weekday: "next friday", "am Freitag". */
+  beforeWeekday: string
+  /** Before an hour: "at 9", "um 9". */
+  beforeHour: string
+  am?: string
+  pm?: string
+  /** After a 24-hour clock's hour: "15 Uhr". */
+  oclock?: string
+  /** After a day in a date: "3rd", "3. November". */
+  ordinal: string
+  /** The hour each part of the day starts at; "tonight" is also today. */
+  parts: Record<string, number>
+  beforePart: string
+  tonight?: string
+  /** Words that may stand around a time without being part of it, as "on" in "on friday". */
+  filler: string
+  /** Before a length: "for 2 hours". */
+  for: string
+  allDay: string
+  /** Before the first of a range: "from 10 to 11". */
+  from: string
+  /** Between the first and last of a range: "mon to wed", "10:00 until 12:00". */
+  through: string
+  /** Words that join a time to the rest of a line, left out with it: "at" in "lunch at 12". */
+  joins: string
+  /** Before an event's place: "at Café Rosa". */
+  place: string
+  every: string
+  other: string
+  daily: string
+  weekly: string
+  monthly: string
+  yearly: string
+  /** Abbreviations that Intl doesn't write, by their number (0 is Sunday or January). */
+  weekdays?: Record<string, number>
+  months?: Record<string, number>
+}
+
+export const TIME_WORDS: Record<'en' | 'de', TimeWords> = {
+  en: {
+    in: 'in',
+    one: 'an?|one',
+    half: 'half an?',
+    minute: 'm|min|mins?|minutes?',
+    hour: 'h|hrs?|hours?',
+    day: 'd|days?',
+    week: 'w|wks?|weeks?',
+    month: 'months?',
+    year: 'y|yrs?|years?',
+    today: 'today',
+    tomorrow: 'tomorrow|tmrw?',
+    nextWeek: 'next week',
+    weekend: '(?:this )?weekend',
+    nextMonth: 'next month',
+    beforeWeekday: 'next|on',
+    beforeHour: 'at',
+    am: 'am',
+    pm: 'pm',
+    ordinal: 'st|nd|rd|th',
+    parts: { morning: 8, noon: 12, afternoon: 13, evening: 18, tonight: 20, night: 20 },
+    beforePart: 'in the|this',
+    tonight: 'tonight',
+    filler: 'at|on|in',
+    for: 'for',
+    allDay: 'all[ -]day',
+    from: 'from',
+    through: 'to|until|till|through|thru',
+    joins: 'at|on|in|by|due|until|till',
+    place: 'at',
+    every: 'every',
+    other: 'other',
+    daily: 'daily',
+    weekly: 'weekly',
+    monthly: 'monthly',
+    yearly: 'yearly|annually',
+    weekdays: { tues: 2, weds: 3, thur: 4, thurs: 4 },
+    months: { sept: 8 },
+  },
+  de: {
+    in: 'in',
+    one: 'eine[mnr]?|ein',
+    half: '(?:eine )?halbe',
+    minute: 'm|min|minuten?',
+    hour: 'h|std|stunden?',
+    day: 'd|tage?n?',
+    week: 'w|wochen?',
+    month: 'monate?n?',
+    year: 'jahre?n?',
+    today: 'heute',
+    tomorrow: 'morgen',
+    dayAfterTomorrow: 'übermorgen',
+    nextWeek: '(?:nächste|kommende) woche',
+    weekend: '(?:am |dieses |(?:am )?kommenden )?wochenende',
+    nextMonth: '(?:nächsten|nächster|kommenden) monat',
+    beforeWeekday: 'nächste[nr]?|kommenden|am',
+    beforeHour: 'um',
+    oclock: 'uhr',
+    ordinal: '\\.',
+    parts: { morgens: 8, früh: 8, vormittag: 10, vormittags: 10, mittag: 12, mittags: 12, nachmittag: 13, nachmittags: 13, abend: 18, abends: 18, nacht: 20 },
+    beforePart: 'am',
+    filler: 'um|am|in',
+    for: 'für',
+    allDay: 'ganztägig|den ganzen tag',
+    from: 'von',
+    through: 'bis',
+    joins: 'um|am|in|bis',
+    place: 'bei',
+    every: 'jede[nsr]?|alle',
+    other: 'zweite[nr]?',
+    daily: 'täglich',
+    weekly: 'wöchentlich',
+    monthly: 'monatlich',
+    yearly: 'jährlich',
+    months: { mrz: 2 },
+  },
+}

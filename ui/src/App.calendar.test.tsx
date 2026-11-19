@@ -928,6 +928,15 @@ describe('making and changing events', () => {
     await waitFor(() => expect(server.changed).toEqual([{ made: expect.objectContaining({ calendar: 'c2', summary: 'Review', location: 'Room 4', reminders: [10], guests: [] }) }]))
   })
 
+  it('makes an event over a range of days from the line', async () => {
+    const server = await start(withHome())
+    press('b')
+    const input = await screen.findByRole('textbox', { name: 'New event' })
+    fireEvent.change(input, { target: { value: 'Trip today - tomorrow' } })
+    fireEvent.keyDown(input, { key: 'Enter' })
+    await waitFor(() => expect(server.changed).toEqual([{ made: expect.objectContaining({ summary: 'Trip', allDay: true, start: dayOf(0), end: dayOf(2) }) }]))
+  })
+
   it('deletes an event after asking, not one in a subscription', async () => {
     const server = await start(withHome())
     await openAgenda()

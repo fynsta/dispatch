@@ -1,5 +1,5 @@
 import { day as dayOf, tokens } from '../query.ts'
-import { dayKey } from '../text/dates.ts'
+import { dayKey, namesIn } from '../text/dates.ts'
 
 /*
  * Parses natural-language search (`?` in the search field, English or German) into Dispatch's query syntax (query.ts)
@@ -39,21 +39,14 @@ const UNITS = {
   ...Object.fromEntries('month months monat monate monaten monats'.split(' ').map((w) => [w, 'm'])),
   ...Object.fromEntries('year years jahr jahre jahren jahres'.split(' ').map((w) => [w, 'y'])),
 }
-const MONTHS = [
-  'january jan januar jaenner janner',
-  'february feb februar',
-  'march mar marz maerz',
-  'april apr',
-  'may mai',
-  'june jun juni',
-  'july jul juli',
-  'august aug',
-  'september sep sept',
-  'october oct oktober okt',
-  'november nov',
-  'december dec dezember dez',
-].map(set)
-const WEEKDAYS = ['sunday sonntag', 'monday montag', 'tuesday dienstag', 'wednesday mittwoch', 'thursday donnerstag', 'friday freitag', 'saturday samstag sonnabend'].map(set)
+// Month and weekday names in English and German, as the other words here are, also with "ae" for "ä" ("Maerz").
+const namesOf = (kind: 'month' | 'weekday', full = false) =>
+  new Map(['en', 'de'].flatMap((language) => [...namesIn(language, kind, { full })].flatMap(([name, i]) => [fold(name), fold(name.normalize('NFD').replace(/̈/g, 'e'))].map((folded) => [folded, i] as const))))
+const MONTHS = namesOf('month')
+// Abbreviations, and "may", which is a word too, only count as months after a word that announces a time.
+const PLAIN_MONTHS = new Set([...namesOf('month', true).keys()].filter((name) => name !== 'may'))
+// Weekdays only by their full names, as short ones are common words ("do", "sun").
+const WEEKDAYS = namesOf('weekday', true)
 const LAST = set('last letzte letzten letzter letztes letztem vergangene vergangenen vergangener vergangenes vergangenem previous vorige vorigen voriger voriges vorigem')
 const NEXT = set('next nachste nachsten nachster nachstes nachstem naechste naechsten coming upcoming kommende kommenden kommender kommendes bevorstehende anstehende')
 // Words that on their own mean "from today on".
@@ -97,7 +90,7 @@ const SENT = set('sent wrote emailed mailed send gesendet geschickt verschickt g
 const TOWARDS = set('sent mail mails email emails message messages wrote written forwarded replied reply replies invitation invitations invite invites')
 const SUBJECT = set('subject betreff titled called named')
 // Words that end a name: any word this parser knows.
-const KNOWN = new Set([...FILLER, ...ATTACHED, ...BULK, ...UNREAD, ...STARRED, ...LAST, ...NEXT, ...THIS, ...PAST, ...Object.keys(PLACES), ...Object.keys(UNITS), ...MONTHS.flatMap((m) => [...m]), ...WEEKDAYS.flatMap((d) => [...d]), ...set('today heute yesterday gestern tomorrow morgen vorgestern ubermorgen since seit before after until till bis vor nach ago')])
+const KNOWN = new Set([...FILLER, ...ATTACHED, ...BULK, ...UNREAD, ...STARRED, ...LAST, ...NEXT, ...THIS, ...PAST, ...Object.keys(PLACES), ...Object.keys(UNITS), ...MONTHS.keys(), ...WEEKDAYS.keys(), ...set('today heute yesterday gestern tomorrow morgen vorgestern ubermorgen since seit before after until till bis vor nach ago')])
 // The operators of query.ts; anything else before a colon is an ordinary word.
 const OPERATORS = set('from to cc bcc with subject has is before after since older_than newer_than in rfc822msgid label filename larger smaller size list deliveredto category')
 
@@ -145,11 +138,11 @@ export function understood(text: string, now = new Date()) {
   }
 
   /** The weekday number (0 is Sunday) at `i`, or -1. */
-  const weekday = (i: number) => WEEKDAYS.findIndex((d) => d.has(word(i)))
-  /** The month number (0 is January) at `i`, or -1. Ambiguous abbreviations such as "may" only count when `plainly`. */
+  const weekday = (i: number) => WEEKDAYS.get(word(i) ?? '') ?? -1
+  /** The month number (0 is January) at `i`, or -1. Abbreviations and "may" only count when `plainly`. */
   const month = (i: number, plainly: boolean) => {
-    const found = MONTHS.findIndex((m) => m.has(word(i)))
-    return found >= 0 && (plainly || !['may', 'mar', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec', 'jan', 'feb', 'apr'].includes(word(i) ?? '')) ? found : -1
+    const found = MONTHS.get(word(i) ?? '') ?? -1
+    return found >= 0 && (plainly || PLAIN_MONTHS.has(word(i) ?? '')) ? found : -1
   }
   const dayNumber = (i: number) => {
     const w = word(i)?.replace(/(st|nd|rd|th)$/, '')
@@ -157,7 +150,7 @@ export function understood(text: string, now = new Date()) {
   }
   const yearAt = (i: number) => (/^(19|20)\d\d$/.test(word(i) ?? '') ? Number(word(i)) : null)
   /** Whether the month name at `i` is a first name (April, May, Jan, August, Mai) because a capitalised name follows. */
-  const namedMonth = (i: number) => MONTHS.some((m) => m.has(word(i))) && Boolean(items[i + 1]?.orig) && !used.has(i + 1) && /^\p{Lu}\p{L}*$/u.test((items[i + 1].orig as string)) && !KNOWN.has(items[i + 1].word) && yearAt(i + 1) == null
+  const namedMonth = (i: number) => MONTHS.has(word(i) ?? '') && Boolean(items[i + 1]?.orig) && !used.has(i + 1) && /^\p{Lu}\p{L}*$/u.test((items[i + 1].orig as string)) && !KNOWN.has(items[i + 1].word) && yearAt(i + 1) == null
 
   /**
    * Reads a time expression starting at `i`: { from, to } (`to` the day after its end), or { newer } / { older } in
