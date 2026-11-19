@@ -145,9 +145,6 @@ export function useTasks({ openMail }: { openMail: (messageId: string, accountId
   const hideTaskList = (list: TaskList, hidden: boolean) =>
     changeTaskList(list, { hidden }, hidden ? t('Hid {list}', { list: listName(list, all) }) : t('Showing {list}', { list: listName(list, all) }))
 
-  /** Renames a list inline in the Lists column. */
-  const renameTaskListTo = (list: TaskList, name: string) => changeTaskList(list, { name }, t('Renamed {list} to {name}', { list: listName(list, all), name }))
-
   /** ⌘K → Task list color, or Color… on a list in Tasks: the folder colors, or none for the accent color. */
   function colorTaskList(list?: TaskList) {
     if (!list) return chooseOwnList(t('Color for which list…'), colorTaskList)
@@ -321,7 +318,6 @@ export function useTasks({ openMail }: { openMail: (messageId: string, accountId
     taskFrom,
     chooseTaskList,
     moveTasks,
-    renameTaskListTo,
     openLink,
     commands: taskCommands,
   }

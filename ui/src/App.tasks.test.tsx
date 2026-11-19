@@ -1062,7 +1062,7 @@ describe('several tasks picked', () => {
 describe('Lists’ column', () => {
   const item = (name: string) => within(screen.getByRole('navigation', { name: 'Tasks' })).getByRole('button', { name: new RegExp(`^${name}`) })
 
-  it('shows a list alone, renames one on this Mac with a double-click, and takes tasks dropped on it', async () => {
+  it('shows a list alone and takes tasks dropped on it', async () => {
     const server = withTasks()
     server.taskLists.push({ ...server.taskLists[0], id: 'local:2', name: 'Errands' })
     server.tasks.push(task('e1', 'Buy stamps', { list: 'local:2' }))
@@ -1071,17 +1071,12 @@ describe('Lists’ column', () => {
     await waitFor(() => expect(item('Errands')).toHaveTextContent('Errands1'))
     fireEvent.click(item('Errands'))
     await waitFor(() => expect(rows()).toEqual(['Buy stamps']))
-    fireEvent.doubleClick(item('Errands'))
-    const field = screen.getByRole('textbox', { name: 'New name for Errands…' })
-    fireEvent.change(field, { target: { value: 'Shopping' } })
-    fireEvent.submit(field.closest('form')!)
-    await waitFor(() => expect(server.requests('PATCH tasks/lists/local%3A2')[0]?.body).toEqual({ name: 'Shopping' }))
     fireEvent.click(item('All lists'))
     await waitFor(() => expect(rows()).toHaveLength(5))
     const dataTransfer = { types: ['text/plain'], setData: () => {}, effectAllowed: '', dropEffect: '' }
     fireEvent.dragStart([...document.querySelectorAll('.tasks-list .task')].find((n) => n.textContent?.includes('Lea'))!, { dataTransfer })
-    fireEvent.dragOver(item('Shopping'), { dataTransfer })
-    fireEvent.drop(item('Shopping'), { dataTransfer })
+    fireEvent.dragOver(item('Errands'), { dataTransfer })
+    fireEvent.drop(item('Errands'), { dataTransfer })
     await waitFor(() => expect(patches('t4444')[0]?.body).toEqual({ list: 'local:2' }))
   })
 

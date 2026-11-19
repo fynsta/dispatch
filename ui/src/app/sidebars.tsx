@@ -70,7 +70,6 @@ export function sectionSidebar(scope: SidebarScope) {
           onMode={tasks.showMode}
           onList={tasks.showList}
           onMoveTo={tasks.moveTasks}
-          onRename={tasks.renameTaskListTo}
           onNewList={tasks.newTaskList}
           listMenu={tasks.taskListMenu}
           newWindow={desktop.windows ? (mode) => () => newWindow(linkOf({ tasks: mode })) : undefined}

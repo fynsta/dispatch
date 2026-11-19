@@ -4,7 +4,7 @@ import { useContextMenu } from '../components/ContextMenu'
 import type { Command } from '../components/Palette'
 import { ColorDot, NavGroup, NavItem, SideNav } from '../components/SideNav'
 import { t } from '../i18n'
-import { composingKey, titled, useKey } from '../keys'
+import { titled, useKey } from '../keys'
 import { AccountBadge } from '../mail/Sidebar'
 import { dueCount, groupsOf, listColor, listGroups, listName, ownName, soleList, TASK_MODES, topLevel, type TaskMode } from './tasks'
 import type { TaskData } from './TasksView'
@@ -17,9 +17,8 @@ const ICONS: Partial<Record<TaskMode, LucideIcon>> = { today: Sun, upcoming: Cal
 
 /**
  * Tasks sidebar: the view modes (Today with its due and overdue count, starred with its count), all lists, then lists
- * under their accounts with open-task counts; clicking one shows it alone. Hidden lists appear faint. Double-click
- * renames a local list, right-click opens its menu (a mode's opens it in a new window; elsewhere New list and list
- * settings), and dropping tasks on a list moves them there; lists and their groups are dragged into another order. The
+ * under their accounts with open-task counts; clicking one shows it alone. Hidden lists appear faint. Right-click opens
+ * a list's menu (a mode's opens it in a new window; elsewhere New list and list settings), and dropping tasks on a list moves them there; lists and their groups are dragged into another order. The
  * foot has New list and list settings.
  */
 export function TasksSidebar({
@@ -35,7 +34,6 @@ export function TasksSidebar({
   onMode,
   onList,
   onMoveTo,
-  onRename,
   onNewList,
   listMenu,
   newWindow,
@@ -57,7 +55,6 @@ export function TasksSidebar({
   /** Shows one list alone by ID, or all lists with null. */
   onList: (id: string | null) => void
   onMoveTo: (tasks: Task[], list: TaskList) => void
-  onRename: (list: TaskList, name: string) => void
   onNewList: () => void
   listMenu: (list: TaskList) => Command[]
   /** Opening a mode, or all lists, in a new window; undefined where there are no windows. */
@@ -66,7 +63,6 @@ export function TasksSidebar({
   onHide: () => void
 }) {
   const key = useKey()
-  const [renaming, setRenaming] = useState<string | null>(null)
   const [over, setOver] = useState<string | null>(null)
   const { open: openMenu, menu } = useContextMenu()
   const inWindow = (to: TaskMode) => (e: MouseEvent) => {
@@ -128,41 +124,16 @@ export function TasksSidebar({
           onToggle={() => onCollapse(g.id)}
         >
           {g.lists.map((list) => {
-            const name = ownName(list)
-            const dot = <ColorDot color={listColor(list, accounts)} />
             const moving = reorder.row(spotIn('taskLists', g.id, list.id), [over === list.id && takes(list) && 'drop-into', list.hidden && 'sidebar-left-out'].filter(Boolean).join(' '))
-            return renaming === list.id ? (
-              <form
-                key={list.id}
-                className="item sidebar-rename"
-                onSubmit={(e) => {
-                  e.preventDefault()
-                  const to = (new FormData(e.currentTarget).get('name') as string).trim()
-                  if (to && to !== list.name) onRename(list, to)
-                  setRenaming(null)
-                }}
-              >
-                {dot}
-                <input
-                  name="name"
-                  aria-label={t('New name for {list}…', { list: name })}
-                  defaultValue={list.name}
-                  autoFocus
-                  onFocus={(e) => e.currentTarget.select()}
-                  onBlur={(e) => e.currentTarget.form?.requestSubmit()}
-                  onKeyDown={(e) => e.key === 'Escape' && !composingKey(e) && (e.preventDefault(), e.stopPropagation(), setRenaming(null))}
-                />
-              </form>
-            ) : (
+            return (
               <NavItem
                 key={list.id}
-                icon={dot}
-                label={name}
+                icon={<ColorDot color={listColor(list, accounts)} />}
+                label={ownName(list)}
                 count={open.filter((task) => task.list === list.id).length}
                 current={mode === 'lists' && focus === list.id}
                 title={list.hidden ? t('{name}, hidden', { name: listName(list, accounts) }) : listName(list, accounts)}
                 onClick={() => onList(list.id)}
-                onDoubleClick={() => list.source === 'local' && setRenaming(list.id)}
                 onContextMenu={(e) => openMenu(e, listMenu(list))}
                 {...moving}
                 onDragOver={(e) => (moving.onDragOver(e), takes(list) && (e.preventDefault(), (e.dataTransfer.dropEffect = 'move'), setOver(list.id)))}

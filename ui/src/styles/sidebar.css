@@ -338,20 +338,6 @@
   height: 26px;
 }
 
-/* A row being renamed where it is, as a task list on this Mac. */
-.sidebar-rename input {
-  flex: 1;
-  min-width: 0;
-  height: 24px;
-  padding: 0 var(--s1);
-  border: 1px solid var(--accent);
-  border-radius: var(--radius-sm);
-  outline: 0;
-  background: var(--bg);
-  color: var(--fg);
-  font: inherit;
-}
-
 /* What stays in view at a sidebar's foot, below what scrolls above it. */
 .sidebar-foot {
   flex: none;
