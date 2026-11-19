@@ -235,7 +235,7 @@ export function MessageList({ threads, index, checked, selecting, isOwn, account
                   {tips.slice(0, 3).map((m) => (
                     <span key={m.id} className="tip">
                       <GitBranch size={12} aria-hidden />
-                      <strong>{isOwn(m.from) ? t('me') : displayName(m.from).split(/[\s@]/)[0]}</strong>
+                      <strong>{isOwn(m.from) ? t('me') : firstNameOf(m.from)}</strong>
                       <span className="snippet">{m.snippet}</span>
                     </span>
                   ))}
@@ -329,11 +329,13 @@ function scrollerOf(element: Element): Element | null {
 /** A person's name for a row, with the user shown as Me (used for the original sender of a forward). */
 const nameOf = (person: Person, isOwn: (person: Person) => boolean) => (isOwn(person) ? t('Me') : displayName(person))
 
+const firstNameOf = (person: Person) => displayName(person).split(/[\s@]/)[0]
+
 /** The distinct senders in a conversation, by first name when there are several messages, the user as "me". */
 function namesOf(thread: Thread, isOwn: (person: Person) => boolean) {
   const names: string[] = []
   for (const m of thread.messages) {
-    const name = isOwn(m.from) ? t('me') : thread.messages.length > 1 ? displayName(m.from).split(/[\s@]/)[0] : displayName(m.from)
+    const name = isOwn(m.from) ? t('me') : thread.messages.length > 1 ? firstNameOf(m.from) : displayName(m.from)
     if (!names.includes(name)) names.push(name)
   }
   return names
@@ -343,7 +345,7 @@ function namesOf(thread: Thread, isOwn: (person: Person) => boolean) {
 function recipientsOf(thread: Thread, isOwn: (person: Person) => boolean) {
   const people = new Map<string, Person>()
   for (const m of thread.messages) if (isOwn(m.from)) for (const p of m.to) if (!isOwn(p)) people.set(p.address?.toLowerCase() ?? p.name ?? '', p)
-  return [...people.values()].map((p) => (people.size > 1 ? displayName(p).split(/[\s@]/)[0] : displayName(p)))
+  return [...people.values()].map((p) => (people.size > 1 ? firstNameOf(p) : displayName(p)))
 }
 
 /** The names a row gives: in Sent whom the user's mail went to ("To Anna"), otherwise, or when it went to no one else, who wrote. */

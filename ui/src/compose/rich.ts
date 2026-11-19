@@ -335,7 +335,7 @@ export function serialize(doc: Node): Written {
     const closeTo = (depth: number) => {
       while (open.length > depth) {
         const mark = open.pop()!
-        markdown += mark.type.name === 'link' ? `](${hrefOf(mark.attrs.href)})` : opened.get(mark)
+        markdown += mark.type.name === 'link' ? `](${markdownHref(mark.attrs.href)})` : opened.get(mark)
       }
     }
     pieces.forEach((piece, i) => {
@@ -366,7 +366,7 @@ export function serialize(doc: Node): Written {
       if (!piece.text) {
         if (piece.node.type.name === 'image') {
           const { src, alt } = piece.node.attrs
-          markdown += `![${String(alt).replace(/[[\]]/g, '')}](${hrefOf(src)})`
+          markdown += `![${String(alt).replace(/[[\]]/g, '')}](${markdownHref(src)})`
         } else if (piece.node.type === schema.nodes.hard_break) {
           // Only present in pasted content before `normalized` runs.
           text += '\n'
@@ -457,7 +457,7 @@ function lineSyntax(line: string) {
 }
 
 /** A URL for use inside Markdown `(…)`, percent-encoding whitespace, `)` and `>`. */
-const hrefOf = (href: string) => String(href).replace(/[\s)>]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase().padStart(2, '0')}`)
+const markdownHref = (href: string) => String(href).replace(/[\s)>]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase().padStart(2, '0')}`)
 
 /**
  * The Markdown (or text, depending on `anchors`) offset for document position `pm`. At a boundary between two runs
