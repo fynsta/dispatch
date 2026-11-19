@@ -8,9 +8,8 @@
 /** @typedef {import('../../server/api/mail.js').Summary} Summary */
 /** @typedef {{ command: string; title: string; folders: string; days: string; what: string; usual: string; check: string; count: (n: number, cost: string) => string; more: string; about: (dollars: string) => string; checking: string; review: (n: number) => string; trash: (n: number) => string; none: string; noAi: string }} Words */
 
-const BATCH = 15
-// Batches asked at once: a long run takes a third of the time.
-const AT_ONCE = 3
+const BATCH = 40
+const AT_ONCE = 4
 const SNIPPET = 160
 // Rough tokens for the cost shown before a run: per message read, per batch's instructions, per message picked.
 const PER_MESSAGE = 70
@@ -164,7 +163,8 @@ async function cleanUp(dispatch, w) {
 
 /**
  * What the model picks of `messages`, in their order, asking `ask` for a batch at a time, a few at once, and telling
- * `step` how many are done after each; nothing more is asked once `signal` aborts.
+ * `step` how many are done after each; a batch that fails is asked once more. Nothing more is asked once `signal` aborts
+ * or a batch fails twice, and that failure is thrown once the batches still out have answered.
  * @param {Summary[]} messages @param {(batch: Summary[]) => Promise<string>} ask @param {(done: number, total: number) => void} step @param {AbortSignal} signal
  */
 export async function picksOf(messages, ask, step, signal) {
@@ -172,15 +172,24 @@ export async function picksOf(messages, ask, step, signal) {
   const picked = []
   let next = 0
   let done = 0
+  /** @type {unknown[]} */
+  const failures = []
   step(0, messages.length)
   const asking = async () => {
-    while (next < messages.length && !signal.aborted) {
+    while (next < messages.length && !signal.aborted && !failures.length) {
       const batch = messages.slice(next, (next += BATCH))
-      picked.push(...picksIn(await ask(batch), batch))
-      step((done += batch.length), messages.length)
+      try {
+        const answer = await ask(batch).catch(() => ask(batch))
+        if (failures.length) return
+        picked.push(...picksIn(answer, batch))
+        step((done += batch.length), messages.length)
+      } catch (error) {
+        failures.push(error)
+      }
     }
   }
   await Promise.all(Array.from({ length: AT_ONCE }, asking))
+  if (failures.length) throw failures[0]
   return picked.sort((a, b) => messages.indexOf(a.message) - messages.indexOf(b.message))
 }
 

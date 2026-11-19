@@ -23,13 +23,33 @@ describe('clean up mail', () => {
   })
 
   it('asks for the messages a few batches at once', async () => {
-    const messages = Array.from({ length: 40 }, (_, i) => message(i + 1))
+    const messages = Array.from({ length: 100 }, (_, i) => message(i + 1))
     const steps: number[] = []
     // The second batch answers first, as the model may.
-    const ask = async (batch: Summary[]) => (await new Promise((r) => setTimeout(r, batch[0] === messages[15] ? 0 : 5)), '1 | Old')
+    const ask = async (batch: Summary[]) => (await new Promise((r) => setTimeout(r, batch[0] === messages[40] ? 0 : 5)), '1 | Old')
     const picks = await picksOf(messages, ask, (done) => steps.push(done), new AbortController().signal)
-    expect(steps).toEqual([0, 15, 30, 40])
-    expect(picks.map((p) => p.message)).toEqual([messages[0], messages[15], messages[30]])
+    expect(steps).toEqual([0, 40, 80, 100])
+    expect(picks.map((p) => p.message)).toEqual([messages[0], messages[40], messages[80]])
+  })
+
+  it('fails only once every batch asked has answered', async () => {
+    const messages = Array.from({ length: 200 }, (_, i) => message(i + 1))
+    const steps: number[] = []
+    const ask = async (batch: Summary[]) => {
+      await new Promise((r) => setTimeout(r, batch[0] === messages[0] ? 0 : 5))
+      if (batch[0] === messages[0]) throw new Error('Overloaded')
+      return ''
+    }
+    await expect(picksOf(messages, ask, (done) => steps.push(done), new AbortController().signal)).rejects.toThrow('Overloaded')
+    const stepsWhenFailed = steps.length
+    await new Promise((r) => setTimeout(r, 20))
+    expect(steps.length).toBe(stepsWhenFailed)
+  })
+
+  it('asks again for a batch that failed', async () => {
+    const ask = vi.fn().mockRejectedValueOnce(new Error('Overloaded')).mockResolvedValue('1 | Old')
+    const picks = await picksOf([message(1)], ask, () => {}, new AbortController().signal)
+    expect(picks).toHaveLength(1)
   })
 
   it('asks for no more once stopped', async () => {
