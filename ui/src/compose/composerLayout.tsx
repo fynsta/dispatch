@@ -206,7 +206,7 @@ export function composerLayout(scope: ComposerLayoutScope) {
           <FindBar
             field={find.findField}
             label={find.findBar === 'replace' ? t('Find and replace') : t('Find')}
-            placeholder={t('Find')}
+            placeholder={t('Find in the message')}
             query={find.finding.query}
             matchCase={find.finding.matchCase}
             count={find.matches.length}

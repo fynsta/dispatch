@@ -113,6 +113,7 @@ export default {
   Password: 'Passwort',
   'Find and replace': 'Finden und ersetzen',
   Find: 'Finden',
+  'Find in the message': 'In der Nachricht finden',
   'Replaced one': 'Einmal ersetzt',
   'Replaced {n}': '{n}-mal ersetzt',
   '{n} of {count}': '{n} von {count}',
