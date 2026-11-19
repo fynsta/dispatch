@@ -8,7 +8,7 @@ import { bodyStore, type Bodies } from './bodies'
 import { Reader, SignedMark, type ReaderControl } from './Reader'
 import { useImages } from './reading'
 import { threadsOf } from './threads'
-import { SecurityNote, dropTrailingBlanks, frameStyle, hasRemoteContent, keepSizes, opensOutside } from './MessageBody'
+import { SecurityNote, dropTrailingBlanks, frameStyle, hasRemoteContent, keepSizes, opensOutside, readOnly } from './MessageBody'
 import { linkText } from './links'
 import { keyOf } from '../keys'
 import type { Message, Summary } from '../../../server/api/mail.js'
@@ -1318,6 +1318,13 @@ describe('HTML mail', () => {
     expect([target('self'), target('top'), target('plain'), target('note')]).toEqual(['_blank', '_blank', '_blank', '_self'])
   })
 
+  it('leaves no part of a mail editable', () => {
+    // Qatar Airways' mail sets contenteditable on its body, which made a click on a link place a caret instead.
+    const doc = new DOMParser().parseFromString('<body contenteditable="true"><a href="https://example.com/">a</a><div contenteditable>b</div></body>', 'text/html')
+    readOnly(doc)
+    expect(doc.querySelector('[contenteditable]')).toBeNull()
+  })
+
   it('drops the empty lines a mail ends with, but keeps an image, a rule or a background there', () => {
     const doc = new DOMParser().parseFromString(`<div>Have a pleasant trip</div><p><br></p><div><img src="cid:qr"></div><div><br></div>${'<div style="line-height: 1.43;"><br></div>'.repeat(5)}<div><span> </span><br></div>`, 'text/html')
     dropTrailingBlanks(doc)
@@ -1552,7 +1559,7 @@ describe('keys in HTML mail', () => {
 
   /** A mail with a survey's field in its frame, and the keydowns the window gets from it. */
   async function survey() {
-    open([mail({ messageId: '<survey@test>' })], {}, { '<survey@test>': { html: '<p id="text">Quick survey</p><input id="answer"><div id="rich" contenteditable="true"></div>' } })
+    open([mail({ messageId: '<survey@test>' })], {}, { '<survey@test>': { html: '<p id="text">Quick survey</p><input id="answer">' } })
     await waitFor(() => expect(frame()).toBeInTheDocument())
     const doc = frame().contentDocument!
     // As the keyboard sends it: keyDown on the element in the frame's own realm, with its keyCode and code.
@@ -1564,7 +1571,6 @@ describe('keys in HTML mail', () => {
   it('keeps typing in a mail field from the app’s shortcuts', async () => {
     const type = await survey()
     type('answer', 'e')
-    type('rich', 'e')
     expect(heard).toEqual([])
   })
 

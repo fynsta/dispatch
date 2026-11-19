@@ -699,6 +699,7 @@ export function MailFrame({
   }
 
   function fit(doc: Document) {
+    readOnly(doc)
     dropTrailingBlanks(doc)
     keepSizes(doc)
     backArrows(doc)
@@ -716,7 +717,7 @@ export function MailFrame({
     // Forwards keys typed while the mail has focus to the app's shortcuts, except keys typed into a field in the mail
     // (a survey's), which the window would otherwise see as coming from no field. Caps Lock is passed as `modifierCapsLock`.
     doc.onkeydown = (e) => {
-      if ((e.target as Element | null)?.closest?.('input, textarea, select, [contenteditable]')) return
+      if ((e.target as Element | null)?.closest?.('input, textarea, select')) return
       const { key, code, shiftKey, ctrlKey, altKey, metaKey, repeat, isComposing, bubbles, cancelable } = e
       const modifierCapsLock = e.getModifierState?.('CapsLock')
       window.dispatchEvent(new KeyboardEvent('keydown', { key, code, shiftKey, ctrlKey, altKey, metaKey, repeat, isComposing, bubbles, cancelable, modifierCapsLock }))
@@ -809,7 +810,12 @@ export function opensOutside(doc: Document) {
   for (const link of doc.querySelectorAll('a[href], area[href]')) if (!link.getAttribute('href')!.startsWith('#')) link.setAttribute('target', '_blank')
 }
 
-const SHOWS = 'img, video, iframe, svg, canvas, picture, object, embed, hr, input, textarea, select, button, [contenteditable], [style*="background"], [background]'
+/** Takes away the editing some mail asks for (a builder's leftover `contenteditable`), under which a click on a link places a caret. */
+export function readOnly(doc: Document) {
+  for (const editable of doc.querySelectorAll('[contenteditable]')) editable.removeAttribute('contenteditable')
+}
+
+const SHOWS = 'img, video, iframe, svg, canvas, picture, object, embed, hr, input, textarea, select, button, [style*="background"], [background]'
 const isBlank = (node: ChildNode): boolean =>
   node.nodeType === 8 || (!node.textContent?.trim() && !(node.nodeType === 1 && ((node as Element).matches(SHOWS) || (node as Element).querySelector(SHOWS))))
 
