@@ -1,5 +1,6 @@
 import { day as dayOf, tokens } from '../query.ts'
 import { dayKey, namesIn } from '../text/dates.ts'
+import { fold } from '../text/fold.ts'
 
 /*
  * Parses natural-language search (`?` in the search field, English or German) into Dispatch's query syntax (query.ts)
@@ -9,8 +10,8 @@ import { dayKey, namesIn } from '../text/dates.ts'
  * rewrites Gmail operators in a model's answer into ones Dispatch reads.
  */
 
-// Words compared in lower case, without accents, apostrophes or hyphens.
-const fold = (word: string) => word.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/['’-]/g, '')
+// Words compared folded, without apostrophes or hyphens.
+const plain = (word: string) => fold(word).replace(/['’-]/g, '')
 /** A lookup set of space-separated words. */
 const set = (words: string): Set<string | null | undefined> => new Set(words.split(' '))
 
@@ -41,7 +42,7 @@ const UNITS = {
 }
 // Month and weekday names in English and German, as the other words here are, also with "ae" for "ä" ("Maerz").
 const namesOf = (kind: 'month' | 'weekday', full = false) =>
-  new Map(['en', 'de'].flatMap((language) => [...namesIn(language, kind, { full })].flatMap(([name, i]) => [fold(name), fold(name.normalize('NFD').replace(/̈/g, 'e'))].map((folded) => [folded, i] as const))))
+  new Map(['en', 'de'].flatMap((language) => [...namesIn(language, kind, { full })].flatMap(([name, i]) => [plain(name), plain(name.normalize('NFD').replace(/̈/g, 'e'))].map((folded) => [folded, i] as const))))
 const MONTHS = namesOf('month')
 // Abbreviations, and "may", which is a word too, only count as months after a word that announces a time.
 const PLAIN_MONTHS = new Set([...namesOf('month', true).keys()].filter((name) => name !== 'may'))
@@ -120,7 +121,7 @@ export function understood(text: string, now = new Date()) {
       for (const piece of token.raw.split(/\s+/)) {
         // Strip surrounding punctuation but keep an address's @ and the dots inside dates and domains.
         const orig = piece.replace(/^[^\p{L}\p{N}@]+|[^\p{L}\p{N}]+$/gu, '')
-        if (orig) items.push({ orig, word: fold(orig), possessive: /['’]s$/i.test(orig) })
+        if (orig) items.push({ orig, word: plain(orig), possessive: /['’]s$/i.test(orig) })
       }
   }
   const today = midnight(now)
