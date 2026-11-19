@@ -386,56 +386,6 @@
   object-fit: contain;
 }
 
-/* Managing feeds: each one a row, to rename in place. */
-.feed-row {
-  display: flex;
-  align-items: center;
-  gap: var(--s3);
-  padding: var(--s3) 0;
-  border-bottom: 1px solid var(--line);
-}
-
-.feed-row[aria-busy] {
-  opacity: 0.6;
-}
-
-.feed-about {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.feed-about input {
-  padding: 4px 6px;
-  margin-left: -6px;
-  border: 1px solid transparent;
-  border-radius: var(--radius-sm);
-  background: none;
-  font-weight: 600;
-  outline: 0;
-}
-
-.feed-about input:hover,
-.feed-about input:focus {
-  border-color: var(--line);
-  background: var(--bg);
-}
-
-.feed-url {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.feed-error {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  color: var(--danger);
-}
-
 .imported {
   margin-top: var(--s4);
   line-height: 1.55;

@@ -68,8 +68,8 @@ async ({ sleep, $, say, press, keydown, click, button, row }) => {
 
   await say('Manage calendars names, colors and hides them')
   await click($('.calendar-head button[aria-label="Manage calendars"]'))
-  await waitFor(() => $('.calendar-row'))
-  seen.push(`calendars: ${[...document.querySelectorAll('.calendar-row input[aria-label^="Name of"]')].map((i) => i.value).join(', ')}`)
+  await waitFor(() => $('.calendars .source-row'))
+  seen.push(`calendars: ${[...document.querySelectorAll('.calendars .source-row input[aria-label^="Name of"]')].map((i) => i.value).join(', ')}`)
   await sleep(1200)
   await click($('input[aria-label="Show Personal"]'))
   await waitFor(() => !$('input[aria-label="Show Personal"]')?.checked)

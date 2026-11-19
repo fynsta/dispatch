@@ -47,7 +47,7 @@ const groups = () => [...document.querySelectorAll('.task-group')].map((n) => n.
 const picked = () => document.querySelector('.tasks-list .task[data-selected] .task-title')?.textContent
 const toast = () => screen.getByRole('status')
 /** The lists Settings → Task lists shows, by name. */
-const sheetRows = () => [...document.querySelectorAll('.calendar-row .feed-about > span:first-child')].map((n) => n.textContent)
+const sheetRows = () => [...document.querySelectorAll('.task-lists .source-about > span:first-child')].map((n) => n.textContent)
 let server: FakeServer
 /** What was asked to change the task `id`, first first. */
 const patches = (id: string) => server.calls.filter((c) => c.method === 'PATCH' && c.path === `tasks/${id}`)

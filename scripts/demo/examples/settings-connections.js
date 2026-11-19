@@ -12,11 +12,11 @@ async ({ sleep, $, say, press, keydown, click, pointAt, typeIn }) => {
   await press('⌘,', () => key(',', { metaKey: true }))
   await until('Settings', () => $('#settings-calendars'))
   await click($('#settings-calendars'))
-  await until('the calendars', () => document.querySelectorAll('.calendar-row').length === 3)
+  await until('the calendars', () => document.querySelectorAll('.calendars .source-row').length === 3)
   await say('Each account’s calendars on a card, as Accounts lists accounts', 2600)
   seen.push(`groups: ${texts('.calendar-group h3').join(' | ')}`)
 
-  const work = () => [...document.querySelectorAll('.calendar-row')].find((r) => r.querySelector('input[aria-label^="Name of"]')?.value === 'Work' || r.querySelector('input[aria-label^="Name of"]')?.value === 'Work at Fieldwork')
+  const work = () => [...document.querySelectorAll('.calendars .source-row')].find((r) => r.querySelector('input[aria-label^="Name of"]')?.value === 'Work' || r.querySelector('input[aria-label^="Name of"]')?.value === 'Work at Fieldwork')
   await pointAt(work().querySelector('input[aria-label^="Name of"]'), 800)
   await say('A name reads as a name; click it to rename', 2200)
   const name = work().querySelector('input[aria-label^="Name of"]')

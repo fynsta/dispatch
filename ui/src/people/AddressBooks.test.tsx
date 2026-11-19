@@ -32,7 +32,7 @@ describe('address books', () => {
       ],
     )
     await screen.findByText('Google contacts')
-    expect([...document.querySelectorAll('.feed-row strong')].map((s) => s.textContent)).toEqual(['Google contacts', 'Outlook contacts', 'ldap.example.com'])
+    expect([...document.querySelectorAll('.source-row strong')].map((s) => s.textContent)).toEqual(['Google contacts', 'Outlook contacts', 'ldap.example.com'])
     expect(screen.getByText(/^412 addresses/)).toBeTruthy()
     expect(screen.getByText('The account hasn’t allowed Dispatch its contacts')).toBeTruthy()
     // They go with their account, never from here.

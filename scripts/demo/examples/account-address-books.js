@@ -3,7 +3,7 @@
 // with PROVIDERS=1.
 async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, consent }) => {
   const seen = []
-  const rows = () => [...document.querySelectorAll('.address-books .feed-row')].map((r) => r.innerText.replace(/\s+/g, ' ').trim())
+  const rows = () => [...document.querySelectorAll('.address-books .source-row')].map((r) => r.innerText.replace(/\s+/g, ' ').trim())
   const button = (text) => [...document.querySelectorAll('.address-books button')].find((b) => b.textContent.trim().startsWith(text))
   async function until(what, ready, ms = 15000) {
     for (const end = Date.now() + ms; !ready(); await sleep(100)) if (Date.now() > end) throw new Error(`Waited in vain for ${what}`)

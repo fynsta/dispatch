@@ -495,7 +495,7 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, pointAt, setValu
     seen.push(`calendars after sign-in: ${$('.sheet')?.textContent.replace(/\s+/g, ' ').slice(0, 200)}`)
     if (inSheet(/Access its calendars/)) {
       await click(inSheet(/Access its calendars/))
-      await until('the calendars', () => document.querySelectorAll('.sheet .calendar-row, .sheet li').length > 0)
+      await until('the calendars', () => document.querySelectorAll('.sheet .calendars .source-row, .sheet li').length > 0)
       await sleep(1200)
     }
     await press('Esc', () => key('Escape'))

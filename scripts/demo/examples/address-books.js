@@ -5,7 +5,7 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, servers }) => {
   const seen = []
   const input = (label) => [...document.querySelectorAll('.address-book-form label')].find((l) => l.querySelector('span')?.textContent === label)?.querySelector('input')
   const button = (text) => [...document.querySelectorAll('.address-books button')].find((b) => b.textContent.trim().startsWith(text))
-  const books = () => [...document.querySelectorAll('.address-books .feed-row')].map((r) => r.innerText.replace(/\s+/g, ' ').trim())
+  const books = () => [...document.querySelectorAll('.address-books .source-row')].map((r) => r.innerText.replace(/\s+/g, ' ').trim())
   const contacts = () => [...document.querySelectorAll('.list-row.contact')].map((r) => `${r.querySelector('strong').textContent} (${r.querySelector('.date').textContent})`)
   const panel = () => [$('aside.person h2')?.textContent, $('aside.person .organization, aside.person .org, aside.person .work')?.textContent].filter(Boolean).join(' · ')
   const key = (label, k = label.toLowerCase(), mods = {}) => press(label, () => keydown(document.body, k, mods))

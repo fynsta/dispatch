@@ -1,12 +1,12 @@
-import { CircleAlert, CircleCheck, RotateCw } from 'lucide-react'
+import { CircleCheck, RotateCw } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { AllowAccess } from '../settings/Access'
-import { Offer } from '../settings/Connections'
-import { accountName, call } from '../api'
+import { AccountTitle, Offer, SourceRow } from '../settings/Connections'
+import { call } from '../api'
 import { Group } from '../components/Controls'
 import { t } from '../i18n'
 import { computer, mac } from '../platform'
-import { AccountBadge } from '../mail/Sidebar'
+import { useWork } from '../useWork'
 import { listColor, listName } from './tasks'
 import type { SectionEntry } from '../settings/sections'
 import type { Account } from '../../../server/api/accounts.js'
@@ -30,8 +30,6 @@ const SOURCE = { google: 'Google Tasks', microsoft: 'Microsoft To Do' } as const
  */
 export function TaskListSettings({ accounts, onChanged, onManageCalendars }: { accounts: Account[]; onChanged: () => void; onManageCalendars: () => void }) {
   const [lists, setLists] = useState<TaskList[] | null>(null)
-  const [error, setError] = useState<string | null>(null)
-  const [busy, setBusy] = useState<string | null>(null)
   // Google or Microsoft account that must sign in again (to grant task access) before its tasks show.
   const [needsAccess, setNeedsAccess] = useState<string | null>(null)
   const [shown, setShown] = useState(accounts)
@@ -39,7 +37,8 @@ export function TaskListSettings({ accounts, onChanged, onManageCalendars }: { a
   const [reminders, setReminders] = useState({ here: false, shown: false })
   const [refused, setRefused] = useState(false)
 
-  const reload = () =>
+  const { busy, working, error, setError, run } = useWork(() => reload().then(onChanged))
+  const reload = (): Promise<unknown> =>
     call('GET /api/tasks')
       .then((d) => (setLists(d.lists), setReminders(d.reminders ?? { here: false, shown: false })))
       .catch((e) => setError(e.message))
@@ -47,22 +46,8 @@ export function TaskListSettings({ accounts, onChanged, onManageCalendars }: { a
     reload()
   }, [])
 
-  async function run(id: string, work: () => Promise<unknown>) {
-    setBusy(id)
-    setError(null)
-    try {
-      await work()
-      await reload()
-      onChanged()
-    } catch (e) {
-      setError((e as Error).message)
-    } finally {
-      setBusy(null)
-    }
-  }
-
   const showFor = (account: Account) =>
-    run(account.id, async () => {
+    run(async () => {
       try {
         const saved = await call('POST /api/accounts/:id/tasks', { id: account.id })
         setShown((list) => list.map((a) => (a.id === account.id ? { ...a, tasks: saved.tasks } : a)))
@@ -72,15 +57,15 @@ export function TaskListSettings({ accounts, onChanged, onManageCalendars }: { a
         if (!(e as { access?: string }).access) throw e
         setNeedsAccess(account.id)
       }
-    })
+    }, account.id)
   const stopFor = (account: Account) =>
-    run(account.id, async () => {
+    run(async () => {
       await call('DELETE /api/accounts/:id/tasks', { id: account.id })
       setShown((list) => list.map((a) => (a.id === account.id ? { ...a, tasks: false } : a)))
-    })
+    }, account.id)
 
   const showReminders = () =>
-    run('reminders', async () => {
+    run(async () => {
       try {
         await call('POST /api/tasks/reminders')
         setRefused(false)
@@ -88,28 +73,18 @@ export function TaskListSettings({ accounts, onChanged, onManageCalendars }: { a
         if (!(e as { privacy?: boolean }).privacy) throw e
         setRefused(true)
       }
-    })
-  const stopReminders = () => run('reminders', () => call('DELETE /api/tasks/reminders'))
+    }, 'reminders')
+  const stopReminders = () => run(() => call('DELETE /api/tasks/reminders'), 'reminders')
 
   const nameOf = (list: TaskList) => (list.source === 'local' ? listName(list, shown) : list.name)
   const row = (list: TaskList) => (
-    <div key={list.id} className="feed-row calendar-row" aria-busy={busy === list.id || undefined}>
-      <span className="list-dot" style={{ background: listColor(list, shown) }} />
-      <div className="feed-about">
-        <span>{nameOf(list)}</span>
-        {list.error && (
-          <span className="small feed-error">
-            <CircleAlert size={12} /> {list.error}
-          </span>
-        )}
-      </div>
-    </div>
+    <SourceRow key={list.id} mark={<span className="list-dot" style={{ background: listColor(list, shown) }} />} name={<span>{nameOf(list)}</span>} error={list.error} />
   )
 
   const local = lists?.filter((l) => l.source === 'local') ?? []
   const fromReminders = lists?.filter((l) => l.kind === 'reminders') ?? []
   return (
-    <div className="calendars connections">
+    <div className="task-lists connections">
       {lists === null && !error && <span className="spinner" />}
 
       {shown.map((account) => {
@@ -117,16 +92,12 @@ export function TaskListSettings({ accounts, onChanged, onManageCalendars }: { a
         return (
           <Group
             key={account.id}
-            busy={busy === account.id}
-            title={
-              <>
-                <AccountBadge account={account} /> {accountName(account)}
-              </>
-            }
+            busy={working === account.id}
+            title={<AccountTitle account={account} />}
             action={
               account.kind !== 'password' &&
               account.tasks && (
-                <button className="link" disabled={busy !== null} onClick={() => stopFor(account)}>
+                <button className="link" disabled={busy} onClick={() => stopFor(account)}>
                   {t('Stop showing its tasks')}
                 </button>
               )
@@ -154,7 +125,7 @@ export function TaskListSettings({ accounts, onChanged, onManageCalendars }: { a
               </>
             ) : (
               <Offer text={t('{source}, not shown', { source: SOURCE[account.kind as keyof typeof SOURCE] })}>
-                <button className="ghost" disabled={busy !== null} onClick={() => showFor(account)}>
+                <button className="ghost" disabled={busy} onClick={() => showFor(account)}>
                   <CircleCheck size={15} /> {t('Access its tasks')}
                 </button>
               </Offer>
@@ -166,12 +137,12 @@ export function TaskListSettings({ accounts, onChanged, onManageCalendars }: { a
 
       <Group
         title={t('Apple’s Reminders')}
-        busy={busy === 'reminders'}
+        busy={working === 'reminders'}
         action={
           mac &&
           reminders.here &&
           reminders.shown && (
-            <button className="link" disabled={busy !== null} onClick={stopReminders}>
+            <button className="link" disabled={busy} onClick={stopReminders}>
               {t('Stop showing Reminders')}
             </button>
           )
@@ -188,7 +159,7 @@ export function TaskListSettings({ accounts, onChanged, onManageCalendars }: { a
           </>
         ) : (
           <Offer text={t('Your lists from Reminders. macOS asks once whether Dispatch may see them.')}>
-            <button className="ghost" disabled={busy !== null} onClick={showReminders}>
+            <button className="ghost" disabled={busy} onClick={showReminders}>
               <CircleCheck size={15} /> {t('Show your Reminders')}
             </button>
           </Offer>
@@ -207,7 +178,7 @@ export function TaskListSettings({ accounts, onChanged, onManageCalendars }: { a
 
       {error && <div className="error">{error}</div>}
       <div className="feed-actions">
-        <button className="ghost" disabled={busy !== null} onClick={() => run('refresh', () => call('POST /api/tasks/refresh'))}>
+        <button className="ghost" disabled={busy} onClick={() => run(() => call('POST /api/tasks/refresh'))}>
           <RotateCw size={15} /> {t('Fetch all again')}
         </button>
       </div>

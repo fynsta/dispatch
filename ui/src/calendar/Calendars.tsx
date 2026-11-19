@@ -1,4 +1,4 @@
-import { CalendarDays, CircleAlert, Plus, RotateCw, Trash2 } from 'lucide-react'
+import { CalendarDays, Plus, RotateCw } from 'lucide-react'
 import { useState } from 'react'
 import { calendarColor } from '../../../server/colors.ts'
 import { accountName, call } from '../api'
@@ -6,12 +6,12 @@ import { AllowAccess } from '../settings/Access'
 import { Choice, Group, Switch } from '../components/Controls'
 import { zoneChoices } from './ZonePicker'
 import { dayName } from './calendar'
-import { Offer } from '../settings/Connections'
+import { AccountTitle, Offer, SourceRow } from '../settings/Connections'
 import { t } from '../i18n'
 import { SubscribeForm } from '../components/SubscribeForm'
 import { composingKey } from '../keys'
 import { shortDate } from '../mail/MessageList'
-import { AccountBadge } from '../mail/Sidebar'
+import { useWork } from '../useWork'
 import type { SectionEntry } from '../settings/sections'
 import type { Account } from '../../../server/api/accounts.js'
 import type { CalendarInfo } from '../../../server/api/calendar.js'
@@ -99,35 +99,20 @@ export function CalendarSettings({
   /** Refetches the calendars and accounts after a change. */
   onChanged: () => Promise<unknown>
 }) {
-  const [error, setError] = useState<string | null>(null)
-  const [busy, setBusy] = useState<string | null>(null)
-  const [confirming, setConfirming] = useState<string | null>(null)
+  const { busy, working, error, run } = useWork(onChanged)
   // The account whose CalDAV server address is being entered, and the typed address.
   const [asking, setAsking] = useState<{ id: string; url: string } | null>(null)
   // Google or Microsoft account that must sign in again (to grant calendar access) before its calendars show.
   const [needsAccess, setNeedsAccess] = useState<string | null>(null)
   const [shown, setShown] = useState(accounts)
 
-  async function run(id: string, work: () => Promise<unknown>) {
-    setBusy(id)
-    setError(null)
-    try {
-      await work()
-      await onChanged()
-    } catch (e) {
-      setError((e as Error).message)
-    } finally {
-      setBusy(null)
-    }
-  }
-
   function rename(calendar: CalendarInfo, name: string) {
     if (name.trim() === calendar.name) return
-    run(calendar.id, () => call('PATCH /api/calendars/:id', { id: calendar.id }, { name }))
+    run(() => call('PATCH /api/calendars/:id', { id: calendar.id }, { name }), calendar.id)
   }
 
   const showFor = (account: Account, url = '') =>
-    run(account.id, async () => {
+    run(async () => {
       try {
         const saved = await call('POST /api/accounts/:id/calendar', { id: account.id }, { url })
         setShown((list) => list.map((a) => (a.id === account.id ? { ...a, calendar: saved.calendar } : a)))
@@ -137,23 +122,28 @@ export function CalendarSettings({
         if ((e as { access?: string }).access) setNeedsAccess(account.id)
         throw e
       }
-    })
+    }, account.id)
   const stopFor = (account: Account) =>
-    run(account.id, async () => {
+    run(async () => {
       await call('DELETE /api/accounts/:id/calendar', { id: account.id })
       setShown((list) => list.map((a) => (a.id === account.id ? { ...a, calendar: null } : a)))
-    })
+    }, account.id)
 
   const row = (calendar: CalendarInfo) => (
-    <div key={calendar.id} className="feed-row calendar-row" aria-busy={busy === calendar.id || undefined}>
-      <input
-        type="color"
-        className="calendar-color"
-        aria-label={t('Color of {name}', { name: calendar.name })}
-        value={/^#[0-9a-f]{6}$/i.test(calendar.color ?? '') ? calendar.color! : '#1badf8'}
-        onChange={(e) => run(calendar.id, () => call('PATCH /api/calendars/:id', { id: calendar.id }, { color: e.target.value }))}
-      />
-      <div className="feed-about">
+    <SourceRow
+      key={calendar.id}
+      busy={working === calendar.id}
+      disabled={busy}
+      mark={
+        <input
+          type="color"
+          className="calendar-color"
+          aria-label={t('Color of {name}', { name: calendar.name })}
+          value={/^#[0-9a-f]{6}$/i.test(calendar.color ?? '') ? calendar.color! : '#1badf8'}
+          onChange={(e) => run(() => call('PATCH /api/calendars/:id', { id: calendar.id }, { color: e.target.value }), calendar.id)}
+        />
+      }
+      name={
         <input
           key={calendar.name}
           defaultValue={calendar.name}
@@ -161,38 +151,22 @@ export function CalendarSettings({
           onBlur={(e) => rename(calendar, e.target.value)}
           onKeyDown={(e) => e.key === 'Enter' && !composingKey(e) && (e.target as HTMLInputElement).blur()}
         />
-        {calendar.url && (
-          <span className="muted small feed-url" title={calendar.url}>
-            {calendar.url}
-          </span>
-        )}
-        {calendar.error ? (
-          <span className="small feed-error">
-            <CircleAlert size={12} /> {calendar.error}
-          </span>
-        ) : (
-          calendar.checked && <span className="muted small">{t('Fetched {when}', { when: shortDate(calendar.checked) })}</span>
-        )}
-      </div>
-      <button className="icon" title={t('Fetch now')} aria-label={t('Fetch {name} now', { name: calendar.name })} disabled={busy !== null} onClick={() => run(calendar.id, () => call('POST /api/calendars/refresh', { id: calendar.id }))}>
-        <RotateCw size={15} />
-      </button>
-      {calendar.source === 'subscription' &&
-        (confirming === calendar.id ? (
-          <button className="ghost danger small" onClick={() => (setConfirming(null), run(calendar.id, () => call('DELETE /api/calendars/:id', { id: calendar.id })))}>
-            {t('Unsubscribe')}
-          </button>
-        ) : (
-          <button className="icon" title={t('Unsubscribe')} aria-label={t('Unsubscribe from {name}', { name: calendar.name })} disabled={busy !== null} onClick={() => setConfirming(calendar.id)}>
-            <Trash2 size={15} />
-          </button>
-        ))}
-    </div>
+      }
+      url={calendar.url}
+      error={calendar.error}
+      status={calendar.checked && t('Fetched {when}', { when: shortDate(calendar.checked) })}
+      refresh={{ title: t('Fetch now'), label: t('Fetch {name} now', { name: calendar.name }), run: () => run(() => call('POST /api/calendars/refresh', { id: calendar.id }), calendar.id) }}
+      remove={
+        calendar.source === 'subscription'
+          ? { title: t('Unsubscribe'), label: t('Unsubscribe from {name}', { name: calendar.name }), run: () => run(() => call('DELETE /api/calendars/:id', { id: calendar.id }), calendar.id) }
+          : undefined
+      }
+    />
   )
 
   const subscriptions = calendars?.filter((c) => c.source === 'subscription') ?? []
   const access = (account: Account) => (
-    <button className="ghost" disabled={busy !== null} onClick={() => (account.kind === 'password' && setAsking({ id: account.id, url: '' }), showFor(account))}>
+    <button className="ghost" disabled={busy} onClick={() => (account.kind === 'password' && setAsking({ id: account.id, url: '' }), showFor(account))}>
       <CalendarDays size={15} /> {t('Access its calendars')}
     </button>
   )
@@ -206,15 +180,11 @@ export function CalendarSettings({
         return (
           <Group
             key={account.id}
-            busy={busy === account.id}
-            title={
-              <>
-                <AccountBadge account={account} /> {accountName(account)}
-              </>
-            }
+            busy={working === account.id}
+            title={<AccountTitle account={account} />}
             action={
               account.calendar && (
-                <button className="link" disabled={busy !== null} onClick={() => stopFor(account)}>
+                <button className="link" disabled={busy} onClick={() => stopFor(account)}>
                   {t('Stop showing its calendars')}
                 </button>
               )
@@ -228,7 +198,7 @@ export function CalendarSettings({
             ) : asking?.id === account.id ? (
               <form className="calendar-server" onSubmit={(e) => (e.preventDefault(), showFor(account, asking.url))}>
                 <input autoFocus aria-label={t('Calendar server')} placeholder={t('Calendar server, if Dispatch can’t find it')} value={asking.url} onChange={(e) => setAsking({ id: account.id, url: e.target.value })} />
-                <button type="submit" className="ghost" disabled={busy !== null}>
+                <button type="submit" className="ghost" disabled={busy}>
                   {t('Access calendars')}
                 </button>
               </form>
@@ -272,7 +242,7 @@ export function CalendarSettings({
 
       {error && <div className="error">{error}</div>}
       <div className="feed-actions">
-        <button className="ghost" disabled={busy !== null} onClick={() => run('refresh', () => call('POST /api/calendars/refresh', {}))}>
+        <button className="ghost" disabled={busy} onClick={() => run(() => call('POST /api/calendars/refresh', {}))}>
           <RotateCw size={15} /> {t('Fetch all again')}
         </button>
       </div>

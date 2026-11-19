@@ -31,7 +31,7 @@ async ({ sleep, $, say, press, keydown, click, row, reminders }) => {
   await click(button(/Show your Reminders/))
   await wait(() => button(/Stop showing Reminders/))
   await sleep(1200)
-  seen.push(`lists shown: ${[...document.querySelectorAll('.calendar-row .feed-about > span:first-child')].map((n) => n.textContent).join(' | ')}`)
+  seen.push(`lists shown: ${[...document.querySelectorAll('.task-lists .source-about > span:first-child')].map((n) => n.textContent).join(' | ')}`)
   await say('Each of their lists shows, in its own color', 2000)
   await click($('.sheet .close'))
   await wait(() => rows().includes('Water the plants'))

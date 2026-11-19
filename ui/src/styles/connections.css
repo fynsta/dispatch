@@ -1,29 +1,73 @@
 /* Calendars, task lists and address books in Settings, shortcuts, views, found events, splits, new contacts, labels. */
 
 /* A line in a card: the card gives it its room and the line between. */
-.connections .settings-card > .feed-row {
+.source-row {
+  display: flex;
+  align-items: center;
   gap: var(--s3);
   padding: var(--s3) var(--s4);
-  border-bottom: 0;
 }
 
-.connections .settings-card > .feed-row > .switch {
+.source-row[aria-busy] {
+  opacity: 0.6;
+}
+
+.source-row > .switch {
   margin: 0;
 }
 
+.source-about {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+/* A calendar's name reads as its name, a field only under the pointer or once clicked. */
+.settings-body .connections .source-about input {
+  height: 28px;
+  margin-left: -7px;
+  padding: 0 6px;
+  border-color: transparent;
+  background: none;
+  font-weight: 500;
+}
+
+.settings-body .connections .source-about input:hover:not(:focus) {
+  border-color: var(--line);
+}
+
+.settings-body .connections .source-about input:focus {
+  background: var(--bg);
+}
+
+.source-url {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.source-error {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--danger);
+}
+
 /* Fetching again or removing shows on the line under the pointer, or the keyboard's. */
-.connections .settings-card > .feed-row > .icon {
+.source-row > .icon {
   opacity: 0;
   transition: opacity var(--fast) ease;
 }
 
-.connections .settings-card > .feed-row:hover > .icon,
-.connections .settings-card > .feed-row > .icon:focus-visible {
+.source-row:hover > .icon,
+.source-row > .icon:focus-visible {
   opacity: 1;
 }
 
 /* Settings → Notifications: a VIP's line, their picture beside their address, and the field that adds one. */
-.connections .settings-card > .vip-row .feed-about {
+.connections .settings-card > .vip-row .source-about {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;

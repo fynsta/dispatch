@@ -173,7 +173,8 @@ Server and UI have a folder per area, under `server/` and `ui/src/`:
   them in the window's order and groups; a section is made of `Group`s (`components/Controls.tsx`), a title over a card
   of lines. `Settings.tsx` has the window, its search and the heading with the switch of a section beside Mail
   (`SectionHeading`); `SetAside.tsx` a line that opens a long list, such as the senders whose images show, on a
-  `Subpage` in place of the section. An account's page (`AccountSettings.tsx`) holds its signature, certificate and PGP key.
+  `Subpage` in place of the section; `Connections.tsx` what the panes of calendars, task lists and address books share:
+  an account's card title, the line of each (`SourceRow`) and the offer of one not set up. An account's page (`AccountSettings.tsx`) holds its signature, certificate and PGP key.
 - `components/` (UI): what any part uses: menus, dialogs (`Dialog.tsx`, which every overlay is built on, and
   `Confirm.tsx`'s `Ask` for a question with its answers), the palette, `Choose.tsx` for a picker in the palette's place
   (`When` and the tasks' due, remind and repeat pickers), `QuickLine.tsx` for a new event or task typed in one line,

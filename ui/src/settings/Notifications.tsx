@@ -79,8 +79,8 @@ export function NotificationSettings({ settings, accounts, onSave }: { settings:
       {on && accounts.length > 1 && (
         <Group title={t('Accounts')}>
           {accounts.map((a) => (
-            <div key={a.id} className="feed-row">
-              <span className="feed-about">{a.email}</span>
+            <div key={a.id} className="source-row">
+              <span className="source-about">{a.email}</span>
               <LineSwitch label={a.email} checked={!leftOut.includes(a.id)} onChange={(on) => set({ left: on ? leftOut.filter((id) => id !== a.id) : [...leftOut, a.id] })} />
             </div>
           ))}
@@ -145,9 +145,9 @@ function Vips({ vips, onChange }: { vips: string[]; onChange: (vips: string[]) =
   return (
     <Group title={t('VIPs')} hint={t('Their mail always notifies. A right-click on someone makes them one.')}>
       {vips.map((vip) => (
-        <div key={vip} className="feed-row vip-row">
+        <div key={vip} className="source-row vip-row">
           <Avatar person={{ name: vip.split('@')[0], address: vip }} small />
-          <span className="feed-about">{vip}</span>
+          <span className="source-about">{vip}</span>
           <button className="icon" title={t('Remove')} aria-label={t('Remove {address}', { address: vip })} onClick={() => onChange(vips.filter((v) => v !== vip))}>
             <Trash2 size={15} />
           </button>
@@ -155,7 +155,7 @@ function Vips({ vips, onChange }: { vips: string[]; onChange: (vips: string[]) =
       ))}
       {!vips.length && !adding && <p className="settings-card-empty">{t('None yet.')}</p>}
       {adding ? (
-        <div className="feed-row vip-row">
+        <div className="source-row vip-row">
           <AtSign size={16} className="muted" />
           <input
             autoFocus

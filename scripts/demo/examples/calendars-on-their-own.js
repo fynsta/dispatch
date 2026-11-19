@@ -17,7 +17,7 @@ async ({ sleep, $, say, press, keydown, click, pointAt, palette }) => {
   await say('Work’s calendar shows by itself, nothing clicked', 2600)
 
   await palette('Manage calendars')
-  await until('the calendars sheet', () => $('.sheet .calendar-row') && inSheet(/Access its calendars/))
+  await until('the calendars sheet', () => $('.sheet .calendars .source-row') && inSheet(/Access its calendars/))
   await sleep(600)
   const groups = [...document.querySelectorAll('.sheet .calendar-group')].map((g) => g.textContent.replace(/\s+/g, ' ').trim().slice(0, 90))
   seen.push(...groups.map((g) => `group: ${g}`))

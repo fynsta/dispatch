@@ -1,13 +1,13 @@
-import { BookUser, Building2, CircleAlert, Plus, RotateCw, Trash2 } from 'lucide-react'
+import { BookUser, Building2, Plus } from 'lucide-react'
 import { useEffect, useState, type FormEvent } from 'react'
 import { AllowAccess } from '../settings/Access'
-import { accountName, call } from '../api'
+import { call } from '../api'
 import { Group } from '../components/Controls'
-import { Offer } from '../settings/Connections'
+import { AccountTitle, Offer, SourceRow } from '../settings/Connections'
 import { SetAside } from '../settings/SetAside'
 import { t, tn } from '../i18n'
 import { shortDate } from '../mail/MessageList'
-import { AccountBadge } from '../mail/Sidebar'
+import { useWork } from '../useWork'
 import type { SectionEntry } from '../settings/sections'
 import type { Account } from '../../../server/api/accounts.js'
 import type { AccountContacts, AddressBook, NewAddressBook } from '../../../server/api/people.js'
@@ -53,13 +53,11 @@ export function AddressBookSettings({ accounts, onChanged }: { accounts: Account
   const [own, setOwn] = useState<AccountContacts[]>([])
   // Account whose contacts access is being granted by signing in to Google or Microsoft again.
   const [allowing, setAllowing] = useState<string | null>(null)
-  const [error, setError] = useState<string | null>(null)
-  const [busy, setBusy] = useState<string | null>(null)
-  const [confirming, setConfirming] = useState<string | null>(null)
   // The open form: a new CardDAV book or LDAP directory, or the CardDAV server address for an account's contacts.
   const [adding, setAdding] = useState<Adding | null>(null)
 
-  const reload = () =>
+  const { busy, working, error, setError, run } = useWork(() => reload().then(onChanged))
+  const reload = (): Promise<unknown> =>
     // If the account contacts request fails, still show the address books.
     Promise.all([call('GET /api/address-books'), call('GET /api/account-contacts').catch(() => [])])
       .then(([books, own]) => (setBooks(books), setOwn(own)))
@@ -68,30 +66,15 @@ export function AddressBookSettings({ accounts, onChanged }: { accounts: Account
     reload()
   }, [])
 
-  async function run(id: string, work: () => Promise<unknown>) {
-    setBusy(id)
-    setError(null)
-    try {
-      await work()
-      await reload()
-      onChanged()
-      return true
-    } catch (e) {
-      setError((e as Error).message)
-      return false
-    } finally {
-      setBusy(null)
-    }
-  }
-
-  const add = (form: Adding) => run(form.account ?? 'adding', () => call('POST /api/address-books', form)).then((done) => done && setAdding(null))
+  const add = (form: Adding) => run(() => call('POST /api/address-books', form), form.account).then((done) => done && setAdding(null))
   // Tries to discover the account's contacts on its host; asks for a server address only if that fails.
   const findFor = (account: Account) =>
-    run(account.id, () => call('POST /api/address-books', { kind: 'carddav', account: account.id })).then((done) => !done && setAdding(blank('carddav', account.id)))
+    run(() => call('POST /api/address-books', { kind: 'carddav', account: account.id }), account.id).then((done) => !done && setAdding(blank('carddav', account.id)))
+  const refreshAccount = (account: Account) => run(() => call('POST /api/account-contacts/:id/refresh', { id: account.id }), account.id)
 
   function submit(e: FormEvent) {
     e.preventDefault()
-    if (adding && busy === null) add(adding)
+    if (adding && !busy) add(adding)
   }
 
   const field = (key: 'url' | 'username' | 'password' | 'base', label: string, placeholder: string, autoFocus = false) => (
@@ -110,7 +93,7 @@ export function AddressBookSettings({ accounts, onChanged }: { accounts: Account
   )
 
   const form = adding && (
-    <form className="address-book-form" onSubmit={submit} aria-busy={busy !== null || undefined}>
+    <form className="address-book-form" onSubmit={submit} aria-busy={busy || undefined}>
       {adding.account ? (
         <>
           <h3>{t('Contacts of {address}', { address: accounts.find((a) => a.id === adding.account)?.email ?? '' })}</h3>
@@ -133,8 +116,8 @@ export function AddressBookSettings({ accounts, onChanged }: { accounts: Account
         </>
       )}
       <div className="feed-actions">
-        <button type="submit" className="primary" disabled={busy !== null}>
-          {busy !== null ? <span className="spinner inline" /> : null} {t('Add')}
+        <button type="submit" className="primary" disabled={busy}>
+          {busy && <span className="spinner inline" />} {t('Add')}
         </button>
         <button type="button" className="ghost" onClick={() => (setAdding(null), setError(null))}>
           {t('Cancel')}
@@ -143,44 +126,27 @@ export function AddressBookSettings({ accounts, onChanged }: { accounts: Account
     </form>
   )
 
+  const counted = (count: number, checked?: string | null) => tn(count, '{n} address', '{n} addresses') + (checked ? ` · ${t('read {when}', { when: shortDate(checked) })}` : '')
   const status = (book: AddressBook) =>
-    book.error ? (
-      <span className="small feed-error">
-        <CircleAlert size={12} /> {book.error}
-      </span>
-    ) : book.kind === 'ldap' ? (
-      <span className="muted small">{book.base ? t('Searched as you type a name, under {base}', { base: book.base }) : t('Searched as you type a name')}</span>
-    ) : book.count != null ? (
-      <span className="muted small">
-        {tn(book.count, '{n} address', '{n} addresses')}
-        {book.checked && ` · ${t('read {when}', { when: shortDate(book.checked) })}`}
-        {book.writable === false && ` · ${t('read only')}`}
-      </span>
-    ) : null
+    book.kind === 'ldap'
+      ? book.base
+        ? t('Searched as you type a name, under {base}', { base: book.base })
+        : t('Searched as you type a name')
+      : book.count != null && counted(book.count, book.checked) + (book.writable === false ? ` · ${t('read only')}` : '')
 
   const row = (book: AddressBook) => (
-    <div key={book.id} className="feed-row" aria-busy={busy === book.id || undefined}>
-      {book.kind === 'ldap' ? <Building2 size={16} className="muted" /> : <BookUser size={16} className="muted" />}
-      <div className="feed-about">
-        <strong>{book.name}</strong>
-        <span className="muted small feed-url" title={book.url}>
-          {book.url}
-        </span>
-        {status(book)}
-      </div>
-      <button className="icon" title={t('Read again')} aria-label={t('Read {name} again', { name: book.name })} disabled={busy !== null} onClick={() => run(book.id, () => call('POST /api/address-books/:id/refresh', { id: book.id }))}>
-        <RotateCw size={15} />
-      </button>
-      {confirming === book.id ? (
-        <button className="ghost danger" onClick={() => (setConfirming(null), run(book.id, () => call('DELETE /api/address-books/:id', { id: book.id })))}>
-          {t('Remove')}
-        </button>
-      ) : (
-        <button className="icon" title={t('Remove')} aria-label={t('Remove {name}', { name: book.name })} disabled={busy !== null} onClick={() => setConfirming(book.id)}>
-          <Trash2 size={15} />
-        </button>
-      )}
-    </div>
+    <SourceRow
+      key={book.id}
+      busy={working === book.id}
+      disabled={busy}
+      mark={book.kind === 'ldap' ? <Building2 size={16} className="muted" /> : <BookUser size={16} className="muted" />}
+      name={<strong>{book.name}</strong>}
+      url={book.url}
+      error={book.error}
+      status={status(book)}
+      refresh={{ title: t('Read again'), label: t('Read {name} again', { name: book.name }), run: () => run(() => call('POST /api/address-books/:id/refresh', { id: book.id }), book.id) }}
+      remove={{ title: t('Remove'), label: t('Remove {name}', { name: book.name }), run: () => run(() => call('DELETE /api/address-books/:id', { id: book.id }), book.id) }}
+    />
   )
 
   // A Google or Microsoft account's built-in contacts: one line, with a sign-in prompt beneath it once the user asks to allow them.
@@ -188,37 +154,22 @@ export function AddressBookSettings({ accounts, onChanged }: { accounts: Account
     const name = account.kind === 'google' ? t('Google contacts') : t('Outlook contacts')
     return (
       <>
-        <div className="feed-row" aria-busy={busy === account.id || undefined}>
-          <BookUser size={16} className="muted" />
-          <div className="feed-about">
-            <strong>{name}</strong>
-            {contacts.error ? (
-              <span className="small feed-error">
-                <CircleAlert size={12} /> {contacts.error}
-              </span>
-            ) : !contacts.allowed ? (
-              <span className="muted small">{t('The account hasn’t allowed Dispatch its contacts')}</span>
-            ) : (
-              contacts.count != null && (
-                <span className="muted small">
-                  {tn(contacts.count, '{n} address', '{n} addresses')}
-                  {contacts.checked && ` · ${t('read {when}', { when: shortDate(contacts.checked) })}`}
-                </span>
-              )
-            )}
-          </div>
-          <button className="icon" title={t('Read again')} aria-label={t('Read {name} of {address} again', { name, address: account.email })} disabled={busy !== null} onClick={() => run(account.id, () => call('POST /api/account-contacts/:id/refresh', { id: account.id }))}>
-            <RotateCw size={15} />
-          </button>
+        <SourceRow
+          busy={working === account.id}
+          disabled={busy}
+          mark={<BookUser size={16} className="muted" />}
+          name={<strong>{name}</strong>}
+          error={contacts.error}
+          status={!contacts.allowed ? t('The account hasn’t allowed Dispatch its contacts') : contacts.count != null && counted(contacts.count, contacts.checked)}
+          refresh={{ title: t('Read again'), label: t('Read {name} of {address} again', { name, address: account.email }), run: () => refreshAccount(account) }}
+        >
           {!contacts.allowed && allowing !== account.id && (
-            <button className="ghost" disabled={busy !== null} onClick={() => setAllowing(account.id)}>
+            <button className="ghost" disabled={busy} onClick={() => setAllowing(account.id)}>
               {t('Allow')}
             </button>
           )}
-        </div>
-        {allowing === account.id && (
-          <AllowAccess account={account} permission="contacts" onAllowed={() => (setAllowing(null), run(account.id, () => call('POST /api/account-contacts/:id/refresh', { id: account.id })))} />
-        )}
+        </SourceRow>
+        {allowing === account.id && <AllowAccess account={account} permission="contacts" onAllowed={() => (setAllowing(null), refreshAccount(account))} />}
       </>
     )
   }
@@ -235,12 +186,8 @@ export function AddressBookSettings({ accounts, onChanged }: { accounts: Account
           return (
             <Group
               key={account.id}
-              busy={busy === account.id}
-              title={
-                <>
-                  <AccountBadge account={account} /> {accountName(account)}
-                </>
-              }
+              busy={working === account.id}
+              title={<AccountTitle account={account} />}
             >
               {contacts && accountLines(account, contacts)}
               {its.map(row)}
@@ -250,7 +197,7 @@ export function AddressBookSettings({ accounts, onChanged }: { accounts: Account
                   form
                 ) : (
                   <Offer text={t('Not read yet')}>
-                    <button className="ghost" disabled={busy !== null} onClick={() => findFor(account)}>
+                    <button className="ghost" disabled={busy} onClick={() => findFor(account)}>
                       <BookUser size={15} /> {t('Access its contacts')}
                     </button>
                   </Offer>
