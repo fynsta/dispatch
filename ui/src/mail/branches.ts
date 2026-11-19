@@ -66,10 +66,11 @@ export function lanesOf(list: Summary[]) {
   return lanes
 }
 
-/** The newest message of each branch (messages nothing answers), newest first; `list` is oldest first. */
+/** The newest message of each branch (replies nothing answers), newest first; `list` is oldest first. */
 export function tipsOf(list: Summary[]) {
   // A draft's parent still counts as the tip of its branch.
   const sent = list.filter((m) => !m.draft)
-  const answered = new Set([...answeredBy(sent).values()].map((m) => m.id))
-  return sent.filter((m) => !answered.has(m.id)).reverse()
+  const answers = answeredBy(sent)
+  const answered = new Set([...answers.values()].map((m) => m.id))
+  return sent.filter((m) => answers.has(m.id) && !answered.has(m.id)).reverse()
 }

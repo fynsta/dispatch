@@ -42,6 +42,13 @@ describe('branches', () => {
     expect(snippets(tipsOf([plans, venue, book]))).toEqual(['book'])
   })
 
+  // Notifications such as ImmoScout's share a subject, which is all that puts them in one conversation; none names another.
+  it('finds no branches among messages that answer nothing', () => {
+    const one = mail({ messageId: '<one>', snippet: 'one' })
+    const two = mail({ messageId: '<two>', snippet: 'two' })
+    expect(tipsOf([one, two])).toEqual([])
+  })
+
   it('keeps the message a draft answers as the tip of its branch', () => {
     const draft = mail({ messageId: '<d>', parents: ['<plans>', '<venue>'], snippet: 'draft', draft: true })
     expect(snippets(tipsOf([plans, venue, draft]))).toEqual(['venue'])
