@@ -2,7 +2,6 @@ import type { JSX, RefObject } from 'react'
 import type { Command } from '../components/Palette'
 import type { ReaderControl } from '../mail/Reader'
 import type { Images } from '../mail/reading'
-import type { View } from '../mail/Sidebar'
 import type { Thread } from '../mail/threads'
 import { useNavigation } from './useNavigation'
 import { outboxActions } from './outbox'
@@ -75,6 +74,8 @@ export type AppScope = {
   dictating: boolean
   dismissWarning: (how: { messageId: string } | { sender: string }) => void
   elsewhere: boolean
+  /** The folder shown, and of it the feed. */
+  folderOfView: Folder | undefined
   feedOfView: Folder | undefined
   feedIcons: Map<string, string | null | undefined>
   fresh: { label: string; key: string; icon: JSX.Element; run: () => void }

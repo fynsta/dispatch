@@ -6,7 +6,6 @@ import {
   UserPlus,
 } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { hueOf } from '../../server/colors.ts'
 import { Accounts } from './settings/Accounts'
 import { t } from './i18n'
 import { call, CONTACTS, FEEDS, focusedWindow } from './api'
@@ -27,7 +26,7 @@ import { appCommands } from './app/commands'
 import { DataProvider, useData } from './app/data'
 import { ToastProvider } from './app/toast'
 import { ScreenProvider, useScreen, useShared } from './app/screen'
-import type { Trash, Undo } from './app/shared'
+import type { Undo } from './app/shared'
 import { useView, ViewProvider } from './app/view'
 import { shortcut } from './app/shortcuts'
 import { plainWords, useFound } from './app/useFound'
@@ -58,10 +57,8 @@ import { useNavigation } from './app/useNavigation'
 import { useServerEvents } from './app/useServerEvents'
 import { useKeyboard } from './app/useKeyboard'
 import { MailList } from './app/list'
-import type { Account } from '../../server/api/accounts.js'
 import type { Draft, Saved } from '../../server/api/compose.js'
 import type { Invite } from '../../server/api/calendar.js'
-import type { Settings } from '../../server/api/settings.js'
 import type { Summary } from '../../server/api/mail.js'
 import { useFileDrop } from './app/useFileDrop'
 import { useTour } from './app/useTour'
@@ -87,9 +84,8 @@ function Main() {
   const screen = useScreen()
   const looking = useView()
   const {
-    accounts, refreshAccounts, folders, refreshFolders, nameOf, roleOf, folderLabelOf, isOwn, bodies, conversations,
-    settings, setSettings, saveSettings, k, desktop, identities, unread, splitUnread, refreshUnread, scheduled,
-    refreshScheduled, outbox, refreshOutbox, notify,
+    accounts, refreshAccounts, folders, refreshFolders, nameOf, roleOf, bodies, conversations, settings, setSettings,
+    saveSettings, k, desktop, identities, refreshUnread, scheduled, refreshScheduled, outbox, refreshOutbox, notify,
   } = data
   const { setOverlay } = screen
   const { section, view, setView, show, showSection, search, viewRole } = looking
@@ -119,26 +115,8 @@ function Main() {
   const lists = useLists()
   const list = lists[listOf(section)]
   const {
-    hasMore,
-    loading,
-    setSelectedId,
-    reading,
-    setReading,
-    startAt,
-    setStartAt,
-    checked,
-    all,
-    threads,
-    sizes,
-    index,
-    openThread,
-    openConversation,
-    current,
-    listBeside,
-    load,
-    loadMore,
-    targets,
-    onCheck,
+    setSelectedId, reading, setReading, startAt, setStartAt, checked, all, threads, sizes, index, openThread, openConversation,
+    current, listBeside, load, targets,
   } = list
   const appearance = settings.appearance ?? {}
   // Conversations expanded in the list to show their messages (Settings → Appearance → Conversations in the list).
@@ -187,7 +165,7 @@ function Main() {
   const writingAccount = () => (view.account && !inFeeds && !inContacts ? view.account : accounts?.[0]?.id)
 
   const nav = useNavigation({ together, calendar, sections, openAlone, besideList, recheckSafety })
-  const { searching, searchFor, showLabel, dismissWarning, openEvent, closeSearch, short, cycleInbox } = nav
+  const { searching, searchFor, dismissWarning, closeSearch, cycleInbox } = nav
 
   // Composing and sending.
   const composer = useCompose({ images, writingAccount })
@@ -310,15 +288,6 @@ function Main() {
     setReading(true)
   }
 
-  /** Handles a row click: opens the row, or for a feed item opens its page in the browser (and marks it read) when Settings → Feeds says so. */
-  function clickRow(i: number) {
-    const thread = threads[i]
-    if (!thread || !isFeed(thread) || settings.feedClick !== 'page' || !thread.latest.link) return open(i)
-    setSelectedId(thread.latest.id)
-    openInBrowser([thread])
-    if (!thread.seen) flag([thread.latest], 'seen', true)
-  }
-
   /**
    * Remove from calendar on a cancelled invitation: removes the meeting from the calendar immediately without asking,
    * and marks its conversation done.
@@ -402,26 +371,7 @@ function Main() {
     taskFrom: tasksOn ? (thread, markDone) => void tasks.taskFrom(thread, markDone) : undefined,
     unfollow: feedOps.confirmUnfollow,
   })
-  const {
-    remove,
-    flag,
-    star,
-    markDone,
-    isDoneless,
-    hasDraft,
-    hasAnswer,
-    hasForward,
-    mailingListOf,
-    toggleMuteList,
-    muteListLabel,
-    openInBrowser,
-    wakeOf,
-    dragRows,
-    dragEnd,
-    isGmail,
-    shownLabels,
-    openRowMenu,
-  } = triage
+  const { flag, markDone, isDoneless, mailingListOf, toggleMuteList, muteListLabel, isGmail } = triage
 
   /** ⌘K's command for a conversation from a mailing list: mute the list. */
   function listCommands(): Command[] {
@@ -487,7 +437,7 @@ function Main() {
 
   // Saved searches and the inbox splits made from them.
   const saved = useSearches({ searchFor, markDone })
-  const { searches, inboxView, splits, splitShown, splitsShown, showSplit, splitOff, doneWithAll, saveSearch, moveSearch } = saved
+  const { searches, splitShown, saveSearch } = saved
 
   const runShortcut = (id: string): boolean => shortcut(id, scope)
 
@@ -511,15 +461,6 @@ function Main() {
   })
 
   const folderOfView = view.folder ? folders[view.account ?? '']?.find((f) => f.path === view.folder) : undefined
-  // Outside a search, an account's Trash offers Clear Trash over its list; the All accounts Trash clears all of them.
-  const accountOfView = accounts?.find((a) => a.id === view.account)
-  const trashesOfView: Trash[] = search
-    ? []
-    : view.role === 'trash'
-      ? (accounts ?? []).flatMap((a) => (folders[a.id] ?? []).filter((f) => f.role === 'trash').map((folder) => ({ account: a, folder })))
-      : accountOfView && folderOfView?.role === 'trash'
-        ? [{ account: accountOfView, folder: folderOfView }]
-        : []
   const title = searching
     ? t('Search')
     : inContacts
@@ -536,7 +477,6 @@ function Main() {
   const subtitle = searching ? t('“{search}”', { search }) : (accounts?.length ?? 0) > 1 && view.account ? nameOf(view.account) : view.role ? t('All accounts') : ''
   // What of the section a window's title names: the search, or the list, but nothing where the section shows all of itself.
   const placeShown = elsewhere || (inFeeds && !folderOfView && !searching) ? '' : searching ? subtitle : title
-  const tagOf = (a: Account) => ({ label: short(a), hue: hueOf(a) })
   const picked = openThread ? 0 : all ? all.length : threads.filter((t) => checked.has(t.id)).length
   // What the toolbar actions apply to in the list.
   const listed = openThread ? [] : targets()
@@ -577,7 +517,7 @@ function Main() {
     data, screen, looking, list, composer, triage, files, saved, nav, windows, outboxOps, settingsOps, calendar, tasks,
     people, booking, extensions, feedOps, folderOps, tour, fileDrop, space, side,
     accounts: accounts ?? [], accountsOf, answering, arrived, besideList, dictating,
-    dismissWarning, elsewhere, feedOfView, feedIcons, fresh, inContacts, inFeeds, isFeed, kb,
+    dismissWarning, elsewhere, folderOfView, feedOfView, feedIcons, fresh, inContacts, inFeeds, isFeed, kb,
     labelling, listCommands, listed, lone, mailOnly, marksRead,
     open, openedOut, openConversationLength, openMail, pane, peopleOn, picked, readOnOpen, reader, refresh,
     removeInvite, answeredInvite, safetyVersion, section, sections, sendAndDone,
@@ -596,17 +536,6 @@ function Main() {
       </div>
     )
 
-  const messageList = (
-    <MailList
-      {...{
-        splits, splitsShown, search, splitShown, splitUnread, inboxView, unread, k, showSplit, splitOff, moveSearch, threads,
-        index, checked, picked, isOwn, accounts, view, tagOf, folderLabelOf, shownLabels, showLabel, inFeeds,
-        feedIcons, viewRole, wakeOf, hasDraft, isDoneless, hasAnswer, hasForward, sizes, openedOut, open, tasks,
-        loading, hasMore, title, searching, found, calendar, people, openEvent, doneWithAll, notify, setOverlay,
-        trashesOfView, folderOps, clickRow, openRowMenu, hovered, fetchAhead, onCheck, dragRows, dragEnd, loadMore,
-        markDone, star, remove,
-      }}
-    />
-  )
+  const messageList = <MailList {...scope} found={found} hovered={hovered} fetchAhead={fetchAhead} />
   return <AppLayout {...scope} messageList={messageList} overlays={<AppOverlays {...scope} commands={() => appCommands(scope)} />} />
 }

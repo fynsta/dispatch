@@ -1,38 +1,48 @@
+import type { RefObject } from 'react'
+import { hueOf } from '../../../server/colors.ts'
 import { t } from '../i18n'
 import { unreadIn } from '../mail/searches'
 import { SplitBanner, SplitTabs } from '../mail/Splits'
 import { emptyKindOf } from '../components/EmptyArt'
 import { Found, type FoundElse } from '../mail/Found'
 import { MessageList } from '../mail/MessageList'
-import type { View } from '../mail/Sidebar'
 import { shown } from '../keys'
 import { labelsOn, sizeKey, type Thread } from '../mail/threads'
 import { taskMark } from '../tasks/tasks'
-import { folderActions } from './folders'
-import type { Overlay, Trash } from './shared'
-import { useOpenedOut } from './useOpenedOut'
-import { useCalendar } from './useCalendar'
-import { listKey, useMailList } from './useMailList'
+import type { Trash } from './shared'
+import type { AppScope } from './scope'
+import { listKey } from './useMailList'
 import { useEmptied } from '../useEmptied'
-import { usePeople } from './usePeople'
-import { useSearches } from './useSearches'
-import { useTasks } from './useTasks'
-import { useTriage } from './useTriage'
-import type * as React from 'react'
-import type { Account } from '../../../server/api/accounts.js'
-import type { Person } from '../../../server/api/mail.js'
-import type { Occurrence } from '../../../server/api/calendar.js'
 
 /** The message list (replacing the reader, or beside/above it), with an inbox's splits as tabs above it; the tabs stay while a split is empty or loading. */
 export function MailList(scope: AppListScope) {
-  const {
-    splits, splitsShown, search, splitShown, splitUnread, inboxView, unread, k, showSplit, splitOff, moveSearch, threads,
-    index, checked, picked, isOwn, accounts, view, tagOf, folderLabelOf, shownLabels, showLabel, inFeeds,
-    feedIcons, viewRole, wakeOf, hasDraft, isDoneless, hasAnswer, hasForward, sizes, openedOut, open, tasks,
-    loading, hasMore, title, searching, found, calendar, people, openEvent, doneWithAll, notify, setOverlay,
-    trashesOfView, folderOps, clickRow, openRowMenu, hovered, fetchAhead, onCheck, dragRows, dragEnd, loadMore,
-    markDone, star, remove
-  } = scope
+  const { splits, splitsShown, splitShown, inboxView, showSplit, splitOff, moveSearch, doneWithAll } = scope.saved
+  const { search, view, viewRole } = scope.looking
+  const { splitUnread, unread, k, isOwn, folderLabelOf, notify, settings, folders } = scope.data
+  const { threads, index, checked, sizes, loading, hasMore, onCheck, loadMore, setSelectedId } = scope.list
+  const { shownLabels, wakeOf, hasDraft, isDoneless, hasAnswer, hasForward, openRowMenu, dragRows, dragEnd, markDone, star, remove, flag, openInBrowser } = scope.triage
+  const { searching, showLabel, openEvent, short } = scope.nav
+  const { setOverlay } = scope.screen
+  const { picked, accounts, title, inFeeds, isFeed, feedIcons, openedOut, open, tasks, calendar, people, folderOps, folderOfView, found, hovered, fetchAhead } = scope
+  // Outside a search, an account's Trash offers Clear Trash over its list; the All accounts Trash clears all of them.
+  const accountOfView = accounts.find((a) => a.id === view.account)
+  const trashesOfView: Trash[] = search
+    ? []
+    : view.role === 'trash'
+      ? accounts.flatMap((a) => (folders[a.id] ?? []).filter((f) => f.role === 'trash').map((folder) => ({ account: a, folder })))
+      : accountOfView && folderOfView?.role === 'trash'
+        ? [{ account: accountOfView, folder: folderOfView }]
+        : []
+
+  /** Opens the row, or for a feed item opens its page in the browser (and marks it read) when Settings → Feeds says so. */
+  function clickRow(i: number) {
+    const thread = threads[i]
+    if (!thread || !isFeed(thread) || settings.feedClick !== 'page' || !thread.latest.link) return open(i)
+    setSelectedId(thread.latest.id)
+    openInBrowser([thread])
+    if (!thread.seen) flag([thread.latest], 'seen', true)
+  }
+
   const cleared = useEmptied(listKey(view, search), threads.length, loading) && viewRole === 'inbox' && !inFeeds && !search
   return (
     <>
@@ -56,7 +66,7 @@ export function MailList(scope: AppListScope) {
       accountTag={accounts.length > 1 && !view.account ? (id) => {
             // Feed rows still shown while the view changes belong to no account.
             const account = accounts.find((a) => a.id === id)
-            return account ? tagOf(account) : undefined
+            return account ? { label: short(account), hue: hueOf(account) } : undefined
           } : undefined}
       folderLabel={search ? (thread) => (thread.folder === (view.folder ?? 'INBOX') ? undefined : folderLabelOf(thread.accountId, thread.folder)) : undefined}
       labels={(thread) => shownLabels(thread.accountId, labelsOn(thread.messages).filter((l) => !(thread.folder === view.folder && l === view.folder)))}
@@ -132,63 +142,14 @@ export function MailList(scope: AppListScope) {
   )
 }
 
-export type AppListScope = {
-  splits: ReturnType<typeof useSearches>['splits']
-  splitsShown: ReturnType<typeof useSearches>['splitsShown']
-  search: string
-  splitShown: ReturnType<typeof useSearches>['splitShown']
-  splitUnread: Record<string, Record<string, number>>
-  inboxView: ReturnType<typeof useSearches>['inboxView']
-  unread: Record<string, number>
-  k: (id: string) => string
-  showSplit: ReturnType<typeof useSearches>['showSplit']
-  splitOff: ReturnType<typeof useSearches>['splitOff']
-  moveSearch: ReturnType<typeof useSearches>['moveSearch']
-  threads: ReturnType<typeof useMailList>['threads']
-  index: ReturnType<typeof useMailList>['index']
-  checked: ReturnType<typeof useMailList>['checked']
-  picked: number
-  isOwn: (p: Person) => boolean
-  accounts: Account[]
-  view: View
-  tagOf: (a: Account) => { label: string; hue: number; }
-  folderLabelOf: (accountId: string, path: string) => string
-  shownLabels: ReturnType<typeof useTriage>['shownLabels']
-  showLabel: (accountId: string, path: string) => void
-  inFeeds: boolean
-  feedIcons: Map<string, string | null | undefined>
-  viewRole: string | null
-  wakeOf: ReturnType<typeof useTriage>['wakeOf']
-  hasDraft: ReturnType<typeof useTriage>['hasDraft']
-  isDoneless: ReturnType<typeof useTriage>['isDoneless']
-  hasAnswer: ReturnType<typeof useTriage>['hasAnswer']
-  hasForward: ReturnType<typeof useTriage>['hasForward']
-  sizes: ReturnType<typeof useMailList>['sizes']
-  openedOut: ReturnType<typeof useOpenedOut>
-  open: (i: number, at?: string) => Promise<void> | undefined
-  tasks: ReturnType<typeof useTasks>
-  loading: ReturnType<typeof useMailList>['loading']
-  hasMore: ReturnType<typeof useMailList>['hasMore']
-  title: string
-  searching: "" | boolean
+/** What the list reads of App's scope, plus what is found besides mail and the row under the pointer. */
+type AppListScope = Pick<
+  AppScope,
+  | 'saved' | 'looking' | 'data' | 'list' | 'triage' | 'nav' | 'screen' | 'picked' | 'accounts' | 'title' | 'inFeeds' | 'isFeed'
+  | 'feedIcons' | 'openedOut' | 'open' | 'tasks' | 'calendar' | 'people' | 'folderOps' | 'folderOfView'
+> & {
   found: FoundElse
-  calendar: ReturnType<typeof useCalendar>
-  people: ReturnType<typeof usePeople>
-  openEvent: (o: Occurrence) => void
-  doneWithAll: ReturnType<typeof useSearches>['doneWithAll']
-  notify: (text: string, undo?: boolean, duration?: number) => void
-  setOverlay: React.Dispatch<React.SetStateAction<Overlay>>
-  trashesOfView: Trash[]
-  folderOps: ReturnType<typeof folderActions>
-  clickRow: (i: number) => Promise<void> | undefined
-  openRowMenu: ReturnType<typeof useTriage>['openRowMenu']
-  hovered: React.RefObject<Thread | null>
+  hovered: RefObject<Thread | null>
+  /** Fetches what is likely to open next. */
   fetchAhead: () => void
-  onCheck: ReturnType<typeof useMailList>['onCheck']
-  dragRows: ReturnType<typeof useTriage>['dragRows']
-  dragEnd: ReturnType<typeof useTriage>['dragEnd']
-  loadMore: ReturnType<typeof useMailList>['loadMore']
-  markDone: ReturnType<typeof useTriage>['markDone']
-  star: ReturnType<typeof useTriage>['star']
-  remove: ReturnType<typeof useTriage>['remove']
 }
