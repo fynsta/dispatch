@@ -1,5 +1,5 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react'
-import { forwardRef, useEffect, type ComponentProps, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from 'react'
+import { forwardRef, useEffect, type ComponentProps, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type HTMLAttributes, type MouseEvent, type ReactNode } from 'react'
 import { useCalled } from '../useCalled'
 import { daysOf, useWeekStart, eventAfter, eventStyle, HOUR, HOUR_LINES, isAllDay, keyOf, movableIn, msOf, onDay, sameDay, shiftedBy, spanOf, startOfDay, stateOf, step, titleOf, whenOf, withStayTimes, zoneName, type Mode, type ZoneHours } from './calendar'
 import { useZoneHours } from './zones'
@@ -89,7 +89,6 @@ function useOpenAt(ref: React.RefObject<HTMLDivElement | null>, key: string) {
   }, [key])
 }
 
-/** The all-day row above a day's hours. */
 /** A right-click on a day's own space, not on what it holds, opens `onEmptyMenu` for the day. */
 const emptyMenuOn = (day: Date, onEmptyMenu?: EmptyMenu) => (e: MouseEvent) => {
   if (!onEmptyMenu || e.target !== e.currentTarget) return
@@ -97,6 +96,7 @@ const emptyMenuOn = (day: Date, onEmptyMenu?: EmptyMenu) => (e: MouseEvent) => {
   onEmptyMenu(day, null, e.clientX, e.clientY)
 }
 
+/** The all-day row above a day's hours. */
 export function AllDay({
   day,
   occurrences,
@@ -106,6 +106,7 @@ export function AllDay({
   onNew,
   onMenu,
   onEmptyMenu,
+  drag,
   extra,
 }: {
   day: Date
@@ -116,6 +117,8 @@ export function AllDay({
   onNew?: (day: Date) => void
   onMenu?: (o: Occurrence, x: number, y: number) => void
   onEmptyMenu?: EmptyMenu
+  /** Makes an event draggable to another day (see `useDayDrag`). */
+  drag?: (o: Occurrence) => HTMLAttributes<HTMLElement>
   /** Extra content for the row, such as the day's tasks. */
   extra?: ReactNode
 }) {
@@ -125,7 +128,7 @@ export function AllDay({
       {occurrences
         .filter((o) => onDay(o, day) && isAllDay(o, day))
         .map((o) => (
-          <button key={o.id} className={['event', 'all-day-event', o.id === selected && 'selected', ...stateOf(o)].filter(Boolean).join(' ')} style={eventStyle(colors(o))} title={o.summary} onClick={() => onOpen(o)} onContextMenu={onMenu && ((e) => (e.preventDefault(), onMenu(o, e.clientX, e.clientY)))}>
+          <button key={o.id} className={['event', 'all-day-event', o.id === selected && 'selected', ...stateOf(o)].filter(Boolean).join(' ')} style={eventStyle(colors(o))} title={o.summary} {...drag?.(o)} onClick={() => onOpen(o)} onContextMenu={onMenu && ((e) => (e.preventDefault(), onMenu(o, e.clientX, e.clientY)))}>
             <EventName o={o} />
           </button>
         ))}
@@ -137,6 +140,60 @@ export function AllDay({
 const MONTH_ROW = 20
 const MONTH_DATE = 28
 const DRAGGED = 'application/x-dispatch-event'
+
+/**
+ * Dragging events from day to day, as the month grid and the week's all-day row do: `from` makes an event on a day
+ * draggable, `onto` lets a day take it (and tasks, with `tasks`), moving it by as many days, and `over` is the day it
+ * is over.
+ */
+function useDayDrag(occurrences: Occurrence[], movable: (o: Occurrence) => boolean, move: EventActions['move'], tasks?: CalendarTasks) {
+  const [over, setOver] = useState<number | null>(null)
+  const taken = useRef<{ id: string; day: Date } | null>(null)
+  const done = () => ((taken.current = null), setOver(null))
+
+  function drop(day: Date) {
+    const was = taken.current
+    done()
+    const o = was && occurrences.find((x) => x.id === was.id)
+    const by = o ? Math.round((startOfDay(day).getTime() - startOfDay(was.day).getTime()) / 86_400_000) : 0
+    if (!o || !by) return
+    const shift = (at: string) => shiftedBy(new Date(msOf(at)), by)
+    void move(o, shift(o.start), shift(o.end), o.allDay)
+  }
+
+  return {
+    over: (day: Date) => over === day.getTime(),
+    from: (o: Occurrence, day: Date): HTMLAttributes<HTMLElement> => ({
+      draggable: movable(o),
+      onDragStart: (e) => {
+        taken.current = { id: o.id, day }
+        e.dataTransfer.setData(DRAGGED, o.id)
+        e.dataTransfer.effectAllowed = 'move'
+      },
+      onDragEnd: done,
+    }),
+    onto: (day: Date): HTMLAttributes<HTMLElement> => {
+      const forTasks = tasks && takesTasks(day, tasks.data, tasks.actions)
+      return {
+        onDragOver: (e) => {
+          forTasks?.onDragOver?.(e)
+          if (!taken.current && !e.defaultPrevented) return
+          e.preventDefault()
+          e.dataTransfer.dropEffect = 'move'
+          setOver(day.getTime())
+        },
+        onDragLeave: (e) => e.currentTarget === e.target && setOver((at) => (at === day.getTime() ? null : at)),
+        onDrop: (e) => {
+          forTasks?.onDrop?.(e)
+          if (e.defaultPrevented) return setOver(null)
+          e.preventDefault()
+          drop(day)
+        },
+      }
+    },
+  }
+}
+type DayDrag = ReturnType<typeof useDayDrag>
 
 /**
  * The month grid: whole weeks, including days of the neighbouring months. Each day lists as many items as fit (all-day
@@ -152,10 +209,9 @@ function MonthGrid({
   onOpen,
   onShowDay,
   onNew,
-  onMove,
+  drag,
   onMenu,
   onEmptyMenu,
-  movable,
   tasks,
   accounts,
 }: {
@@ -167,18 +223,14 @@ function MonthGrid({
   onOpen: (o: Occurrence) => void
   onShowDay: (day: Date) => void
   onNew?: (day: Date) => void
-  onMove: (o: Occurrence, start: Date, end: Date, allDay: boolean) => void
+  drag: DayDrag
   onMenu: (o: Occurrence, x: number, y: number) => void
   onEmptyMenu?: EmptyMenu
-  movable: (o: Occurrence) => boolean
   tasks?: CalendarTasks
   accounts: Account[]
 }) {
   const grid = useRef<HTMLDivElement>(null)
   const [rows, setRows] = useState(3)
-  const [over, setOver] = useState<number | null>(null)
-  // The day a dragged event started on, to work out how many days it moves.
-  const from = useRef<{ id: string; day: Date } | null>(null)
   const weeks = days.length / 7
   useLayoutEffect(() => {
     const element = grid.current
@@ -192,17 +244,6 @@ function MonthGrid({
     return () => observer.disconnect()
   }, [weeks])
   const now = new Date()
-
-  function drop(day: Date) {
-    const taken = from.current
-    from.current = null
-    setOver(null)
-    const o = taken && occurrences.find((x) => x.id === taken.id)
-    const by = o ? Math.round((startOfDay(day).getTime() - startOfDay(taken.day).getTime()) / 86_400_000) : 0
-    if (!o || !by) return
-    const shift = (at: string) => shiftedBy(new Date(msOf(at)), by)
-    onMove(o, shift(o.start), shift(o.end), o.allDay)
-  }
 
   return (
     <div className="month">
@@ -221,23 +262,10 @@ function MonthGrid({
           return (
             <div
               key={day.getTime()}
-              className={['month-day', day.getMonth() !== month && 'other', sameDay(day, now) && 'today', over === i && 'over'].filter(Boolean).join(' ')}
+              className={['month-day', day.getMonth() !== month && 'other', sameDay(day, now) && 'today', drag.over(day) && 'over'].filter(Boolean).join(' ')}
               onDoubleClick={(e) => e.target === e.currentTarget && onNew?.(day)}
               onContextMenu={emptyMenuOn(day, onEmptyMenu)}
-              onDragOver={(e) => {
-                tasks && takesTasks(day, tasks.data, tasks.actions).onDragOver?.(e)
-                if (!from.current && !e.defaultPrevented) return
-                e.preventDefault()
-                e.dataTransfer.dropEffect = 'move'
-                setOver(i)
-              }}
-              onDragLeave={(e) => e.currentTarget === e.target && setOver((o) => (o === i ? null : o))}
-              onDrop={(e) => {
-                tasks && takesTasks(day, tasks.data, tasks.actions).onDrop?.(e)
-                if (e.defaultPrevented) return setOver(null)
-                e.preventDefault()
-                drop(day)
-              }}
+              {...drag.onto(day)}
             >
               <button className="month-date" aria-label={new Intl.DateTimeFormat(locale(), { weekday: 'long', day: 'numeric', month: 'long' }).format(day)} onClick={() => onShowDay(day)}>
                 {day.getDate()}
@@ -253,13 +281,7 @@ function MonthGrid({
                       .join(' ')}
                     style={eventStyle(colors(o))}
                     title={[o.summary || t('Untitled event'), whenOf(o, day), o.location].filter(Boolean).join('\n')}
-                    draggable={movable(o)}
-                    onDragStart={(e) => {
-                      from.current = { id: o.id, day }
-                      e.dataTransfer.setData(DRAGGED, o.id)
-                      e.dataTransfer.effectAllowed = 'move'
-                    }}
-                    onDragEnd={() => ((from.current = null), setOver(null))}
+                    {...drag.from(o, day)}
                     onClick={() => onOpen(o)}
                     onContextMenu={(e) => (e.preventDefault(), onMenu(o, e.clientX, e.clientY))}
                   >
@@ -371,6 +393,7 @@ export const CalendarView = forwardRef<
   const writable = new Set(writableOf(calendars).map((c) => c.id))
   // Only the organizer can move an event; an invitation can only be answered, or copied with ⌥.
   const movable = movableIn(writable)
+  const drag = useDayDrag(list, movable, actions.move, tasks)
   const chosen = list.find((o) => o.id === (open ?? selected))
   useSettled(list, pending, onSettled)
 
@@ -510,10 +533,9 @@ export const CalendarView = forwardRef<
               onOpen={openOne}
               onShowDay={(day) => (setAnchor(startOfDay(day)), setMode('day'))}
               onNew={writable.size ? (day) => actions.create(dayDraft(day), true) : undefined}
-              onMove={(o, start, end, allDay) => void actions.move(o, start, end, allDay)}
+              drag={drag}
               onMenu={onMenu}
               onEmptyMenu={onEmptyMenu}
-              movable={movable}
               tasks={tasks}
               accounts={accounts}
             />
@@ -556,7 +578,7 @@ export const CalendarView = forwardRef<
               <div className="week-head">
                 <span className="gutter">{second && <small>{zoneName(second.zone)}</small>}</span>
                 {days.map((day) => (
-                  <div key={day.getTime()} className={sameDay(day, new Date()) ? 'week-day today' : 'week-day'} {...(tasks && takesTasks(day, tasks.data, tasks.actions))}>
+                  <div key={day.getTime()} className={['week-day', sameDay(day, new Date()) && 'today', drag.over(day) && 'over'].filter(Boolean).join(' ')} {...drag.onto(day)}>
                     <span className="weekday">{new Intl.DateTimeFormat(locale(), { weekday: 'short' }).format(day)}</span>
                     <span className="week-day-date">{day.getDate()}</span>
                     <AllDay
@@ -568,6 +590,7 @@ export const CalendarView = forwardRef<
                       onNew={(d) => actions.create(dayDraft(d), true)}
                       onMenu={onMenu}
                       onEmptyMenu={onEmptyMenu}
+                      drag={(o) => drag.from(o, day)}
                       extra={tasks && <DayTasks day={day} data={tasks.data} accounts={accounts} actions={tasks.actions} onOpen={tasks.onOpen} />}
                     />
                   </div>

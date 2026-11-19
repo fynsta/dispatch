@@ -514,6 +514,25 @@ describe('the calendar', () => {
     await waitFor(() => expect(server.changed).toEqual([{ changed: { id: 'Yoga@' + at(0, 7), which: 'following', start: at(other, 7), end: at(other, 8), allDay: false } }]))
   })
 
+  it('moves an all-day event dragged to another day of the week', async () => {
+    const server = withCalendar()
+    server.calendars.push({ id: 'c2', source: 'a1', name: 'Home', color: '#ff2968', writable: true, hidden: false, error: null, checked: null })
+    server.occurrences.push(occurrence('Retreat', dayOf(0), dayOf(1), { calendar: 'c2', repeats: true }))
+    await start(server)
+    go('c')
+    await waitFor(() => expect(document.querySelector('.week-day.today')?.textContent).toContain('Retreat'))
+    const days = [...document.querySelectorAll<HTMLElement>('.week-head .week-day')]
+    const from = days.findIndex((d) => d.classList.contains('today'))
+    const to = from > 0 ? from - 1 : from + 1
+    const dataTransfer = { types: ['application/x-dispatch-event'], setData: () => {}, effectAllowed: '', dropEffect: '' }
+    fireEvent.dragStart(within(days[from]).getByText('Retreat'), { dataTransfer })
+    fireEvent.dragOver(days[to], { dataTransfer })
+    fireEvent.drop(days[to], { dataTransfer })
+    const asked = await screen.findByRole('alertdialog', { name: 'Move “Retreat”?' })
+    fireEvent.keyDown(asked, { key: 't' })
+    await waitFor(() => expect(server.changed).toEqual([{ changed: { id: 'Retreat@' + dayOf(0), which: 'one', start: dayOf(to - from), end: dayOf(to - from + 1), allDay: true } }]))
+  })
+
   it('loads again when the server says the calendars changed', async () => {
     const server = await start()
     go('c')

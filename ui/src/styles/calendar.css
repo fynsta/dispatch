@@ -425,7 +425,8 @@
   background: color-mix(in srgb, var(--chip) 45%, transparent);
 }
 
-.month-day.over {
+.month-day.over,
+.week-day.over {
   background: var(--hover);
 }
 

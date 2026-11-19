@@ -1,0 +1,24 @@
+{
+  "account": { "name": "Mila Krause", "email": "mila@test.local" },
+  "signature": "Mila Krause",
+  "midweek": true,
+  "calendars": [
+    {
+      "name": "Work",
+      "color": "#1BADF8",
+      "events": [
+        { "summary": "Offsite", "day": 0 },
+        { "summary": "Standup", "day": -3, "at": "09:30", "minutes": 15, "rrule": "FREQ=DAILY;COUNT=7" },
+        { "summary": "Design review", "day": 1, "at": "14:00", "minutes": 60, "location": "Room 4.12" }
+      ]
+    }
+  ],
+  "messages": [
+    {
+      "from": "Jonas Weber <jonas@test.local>",
+      "subject": "Offsite moved?",
+      "text": "Hi Mila,\n\ncould we have the offsite on Friday instead?\n\nJonas",
+      "minutesAgo": 30
+    }
+  ]
+}
