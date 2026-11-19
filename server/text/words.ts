@@ -813,6 +813,9 @@ export function setLanguage(language: string | undefined, preferred: string[] = 
 
 export const language = () => current
 
+/** The locale the desktop app writes dates in: German's in German, else the system's. */
+export const locale = () => (current === 'de' ? 'de' : undefined)
+
 /** Translates `text` into the current language and fills `{name}` placeholders from `vars`; a `context` picks its translation there. */
 export const t = (text: string, vars?: Vars, context?: string) => fill(translated(TABLES[current], text, context), vars)
 

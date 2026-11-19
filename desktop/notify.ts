@@ -1,5 +1,5 @@
 import { BrowserWindow, Notification, powerMonitor } from 'electron'
-import { language, t } from '../server/text/words.ts'
+import { locale, t } from '../server/text/words.ts'
 import { DAY_MS } from '../server/text/dates.ts'
 import { iconMaker } from './icons.ts'
 import type { Summary } from '../server/api/mail.js'
@@ -39,15 +39,13 @@ type RemindedTask = Task & { color?: string | null }
  * Notifications for new mail, events, tasks and alerts. `show` brings Dispatch forward with something to open,
  * `server()` returns the running server, and `open` opens a meeting link the way a link in mail opens.
  */
-const here = () => (language() === 'de' ? 'de' : undefined)
-
 /** "Today", "Tomorrow" or the weekday within a week, else the date. */
 function dayName(day: Date, now: Date) {
   const midnight = (date: Date) => new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime()
   const days = Math.round((midnight(day) - midnight(now)) / DAY_MS)
   if (days === 0) return t('Today')
   if (days === 1) return t('Tomorrow')
-  return day.toLocaleDateString(here(), days > 1 && days < 7 ? { weekday: 'long' } : { weekday: 'short', day: 'numeric', month: 'short' })
+  return day.toLocaleDateString(locale(), days > 1 && days < 7 ? { weekday: 'long' } : { weekday: 'short', day: 'numeric', month: 'short' })
 }
 
 /** What an event reminder says of when the event is: its day if all-day, minutes within the hour, else its day and time. */
@@ -55,7 +53,7 @@ export function reminderWhen({ start, allDay }: Pick<Occurrence, 'start' | 'allD
   if (allDay) return dayName(new Date(`${start}T00:00`), now)
   const startDate = new Date(start)
   const minutes = Math.round((startDate.getTime() - now.getTime()) / 60_000)
-  const time = startDate.toLocaleTimeString(here(), { hour: 'numeric', minute: '2-digit' })
+  const time = startDate.toLocaleTimeString(locale(), { hour: 'numeric', minute: '2-digit' })
   if (minutes <= 0) return t('Now, {time}', { time })
   if (minutes === 1) return t('In 1 minute, {time}', { time })
   if (minutes <= 60) return t('In {n} minutes, {time}', { n: minutes, time })
@@ -203,7 +201,7 @@ export function notifier({ show, server, open }: { show: (event?: ServerEvent | 
   /** Reminds of a task, with Done and Tomorrow buttons (mark it done, or move it a day on, without the window); clicking shows it in Tasks. */
   async function remindTask(task: RemindedTask, { sound = true, tone }: Sound = {}) {
     if (!Notification.isSupported()) return
-    const due = task.due && task.due.length > 10 ? new Date(task.due).toLocaleTimeString(language() === 'de' ? 'de' : undefined, { hour: 'numeric', minute: '2-digit' }) : null
+    const due = task.due && task.due.length > 10 ? new Date(task.due).toLocaleTimeString(locale(), { hour: 'numeric', minute: '2-digit' }) : null
     const icon = await drawn.task(task)
     const notification = new Notification({
       id: `task/${task.id}`,
