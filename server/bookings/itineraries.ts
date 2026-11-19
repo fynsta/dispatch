@@ -3,6 +3,7 @@ import { sentOf, type Mail } from './bookings.ts'
 import { languagesOf, patternsFor, wordsFor } from '../text/languages.ts'
 import { datesIn, nextDay, timesOn, type Day } from '../text/dates.ts'
 import { laidOutLines, linesIn, linesOf } from './text.ts'
+import { fold } from '../text/fold.ts'
 
 export type Airport = [ name: string, city: string, country: string, timeZone: string, size: number, served: number, also: string ]
 export const airports = flightData.airports as unknown as Record<string, Airport>
@@ -377,13 +378,7 @@ export const GENERIC = new Set([
 ])
 const NAME_LONGEST = 50
 const NAME_WORDS = 4
-const allWordsOf = (text: string) =>
-  text
-    .normalize('NFD')
-    .replace(/\p{M}/gu, '')
-    .toLowerCase()
-    .split(/[^\p{L}\p{N}]+/u)
-    .filter((w) => w.length > 1)
+const allWordsOf = (text: string) => fold(text).split(/[^\p{L}\p{N}]+/u).filter((w) => w.length > 1)
 const wordsOf = (text: string) => allWordsOf(text).filter((w) => !GENERIC.has(w))
 
 // Some country names are also airports ("China Bay"). Built on first use.
