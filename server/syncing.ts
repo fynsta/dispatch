@@ -7,7 +7,7 @@ import * as log from './log.ts'
 import * as scheduler from './scheduler.ts'
 import { during } from './stalls.ts'
 import { mayRead, whenShownAgain } from './onScreen.ts'
-import { sleptSince } from './net/reach.ts'
+import { sleptSince, unreachable } from './net/reach.ts'
 
 /**
  * What is fetched: the `area`, which the log and the rounds say, the `table` of its rows, and what `one` of them and `many`
@@ -102,24 +102,33 @@ const workingAgain = (kind: Kind, id: string) => log.recovered(`${kind.area} ${i
  */
 export type LeaveAlone = { gone: string; longest: number }
 
+// When a source last answered, even with a refusal: the network worked then.
+let answered = 0
+// A Mac just woken often has no network yet, and then reaches no source at all.
+const QUIET = 5 * 60_000
+
+const offline = (error: unknown) => unreachable(error) && Date.now() - answered > QUIET
+
 /**
  * Fetches what changed in a row and takes it in: `changes()` asks its source, and `apply(changes)` takes them into the copy,
  * returning whether anything changed, unless `held()` says what waits for the server has the copy meanwhile. A row its
  * source no longer has (404, 410) asks `gone()` whether it went from the copy, as listing them again finds; any other
- * failure is marked on the row, and with `leaveAlone`, how long its site asks to be left alone. Resolves to whether
- * anything changed.
+ * failure is marked on the row, and with `leaveAlone`, how long its site asks to be left alone, unless the Mac slept
+ * through it or nothing has answered for a while. Resolves to whether anything changed.
  */
 export async function fetchInto<C>(db: () => DatabaseSync, kind: Kind, id: string, { changes, held = () => false, apply, gone, leaveAlone }: { changes: () => Promise<C>; held?: () => boolean; apply: (changes: C) => boolean; gone?: () => Promise<boolean>; leaveAlone?: LeaveAlone }) {
   const from = Date.now()
   try {
     const found = await changes()
+    answered = Date.now()
     if (held()) return false
     const changed = apply(found)
     workingAgain(kind, id)
     return changed
   } catch (caught) {
     const error = caught as Error & { status?: number; wait?: number }
-    if (sleptSince(from)) return false
+    if (sleptSince(from) || offline(error)) return false
+    if (!unreachable(error)) answered = Date.now()
     if ((error.status === 404 || error.status === 410) && gone && (await gone())) return true
     const left = leaveAlone && error.status === 410
     const due = error.wait && leaveAlone ? new Date(Date.now() + Math.min(error.wait, leaveAlone.longest)).toISOString() : null

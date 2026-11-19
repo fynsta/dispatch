@@ -83,6 +83,19 @@ describe('fetchInto', () => {
     expect(await fetchInto(() => db, KIND, 'x', { changes: slept, apply: () => true })).toBe(false)
     expect(row('x')).toMatchObject({ failures: 0, error: null, checked: null })
   })
+
+  it('leaves a row unmarked while nothing answers', async () => {
+    vi.useFakeTimers()
+    const unreached = async () => {
+      throw Object.assign(new Error('Couldn’t reach example.com.'), { unreachable: true })
+    }
+    vi.setSystemTime(Date.now() + 60 * 60_000)
+    expect(await fetchInto(() => db, KIND, 'x', { changes: unreached, apply: () => true })).toBe(false)
+    expect(row('x')).toMatchObject({ failures: 0, error: null, checked: null })
+    await fetchInto(() => db, KIND, 'x', { changes: async () => 'got', apply: () => true })
+    await fetchInto(() => db, KIND, 'x', { changes: unreached, apply: () => true })
+    expect(row('x')).toMatchObject({ failures: 1, error: 'Couldn’t reach example.com.' })
+  })
 })
 
 describe('listEach', () => {

@@ -14,13 +14,13 @@ const CODES = new Set(
 )
 
 /** The fields the mail, DAV and HTTP clients add to the errors they throw. */
-type Failure = { code?: string; errors?: unknown[]; cause?: unknown; message?: string; name?: string; serverResponseCode?: string; responseText?: string }
+type Failure = { code?: string; errors?: unknown[]; cause?: unknown; message?: string; name?: string; serverResponseCode?: string; responseText?: string; unreachable?: boolean }
 
 /** Whether `error` means the server could not be reached, as opposed to refusing. */
 export function unreachable(error: unknown): boolean {
   if (!error) return false
   const e = (error as Failure)
-  if (CODES.has(e.code ?? '')) return true
+  if (e.unreachable || CODES.has(e.code ?? '')) return true
   // A connection refused on every address of a host is an AggregateError; fetch puts the cause under `cause`.
   if (e.errors?.length) return e.errors.every(unreachable)
   if (e.cause && e.cause !== error) return unreachable(e.cause)
