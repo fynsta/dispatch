@@ -24,11 +24,11 @@ export type ServerEvent = Event<Draft>
 export function useServerEvents(scope: UseServerEventsScope) {
   const {
     writeTo, openLink, replyFromNotification, runCommand, sendLater, openWindow, send,
-    recheckSafety, openMail, show, calendar, tasks, inboxFor, people, booking,
+    recheckSafety, openMail, calendar, tasks, inboxFor, people, booking,
   } = scope
   const lists = useLists()
   const { load, reading, setConversationAsked } = useList()
-  const { viewRole, search } = useView()
+  const { viewRole, search, show } = useView()
   const { accounts, settingsLoaded, foldersLoaded, setDesktop, notify, bodies, conversations, refreshUnread, refreshScheduled, refreshOutbox, refreshAccounts, refreshFolders, refreshMuted } = useData()
   const { setOverlay } = useScreen()
   // Events from the Mac app wait until there are accounts to write from, with their signatures and folders.
@@ -168,8 +168,6 @@ type UseServerEventsScope = {
   send: ReturnType<typeof useCompose>['send']
   recheckSafety: () => void
   openMail: (messageId: string, accountId?: string, split?: string) => void
-  /** Shows a view, ending its list's search. */
-  show: (view: View) => void
   calendar: Pick<ReturnType<typeof useCalendar>, 'refreshCalendars' | 'showEvent'>
   tasks: Pick<ReturnType<typeof useTasks>, 'refreshTasks' | 'showTask' | 'showMode'>
   inboxFor: (accountId?: string) => View

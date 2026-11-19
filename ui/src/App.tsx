@@ -93,7 +93,7 @@ function Main() {
     refreshScheduled, outbox, refreshOutbox, setDesktop, notify,
   } = data
   const { setOverlay } = screen
-  const { section, view, setView, showSection, search, setSearch, searchText, setSearchText, viewRole } = looking
+  const { section, view, setView, show, showSection, search, setSearch, setSearchText, viewRole } = looking
   const shared = useShared()
   // With a reading pane, mail opens beside the list (right or below) instead of replacing it.
   const pane = settings.appearance?.readingPane ?? 'off'
@@ -212,7 +212,7 @@ function Main() {
   } = composer
 
   // Mail as files: print, save and import.
-  const files = useMailFiles({ reader, images, show })
+  const files = useMailFiles({ reader, images })
   const { look, download, importFolder, importInput } = files
 
   // When the list stays visible beside the person panel, the panel shows the people of the selected conversation;
@@ -272,7 +272,7 @@ function Main() {
 
   useServerEvents({
     writeTo, openLink, replyFromNotification, runCommand, sendLater, openWindow, send,
-    recheckSafety, openMail, show, calendar, tasks, inboxFor, people, booking,
+    recheckSafety, openMail, calendar, tasks, inboxFor, people, booking,
   })
 
   // A conversation's own window closes once it has shown the conversation and the conversation is gone (done, deleted
@@ -487,13 +487,6 @@ function Main() {
     setTimeout(() => (document.activeElement as HTMLElement | null)?.closest('.search-field') && (document.activeElement as HTMLElement).blur())
   }
 
-  /** Switches to a view picked in the sidebar, which ends its list's search. */
-  function show(next: View) {
-    setView(next)
-    setSearchText(null)
-    setSearch('')
-  }
-
   function trust(address: string) {
     const imagesFrom = [...new Set([...(settings.imagesFrom ?? []), address])]
     setSettings((s) => ({ ...s, imagesFrom }))
@@ -508,7 +501,7 @@ function Main() {
   }
 
   // Saved searches and the inbox splits made from them.
-  const saved = useSearches({ show, searchFor, markDone })
+  const saved = useSearches({ searchFor, markDone })
   const { searches, inboxView, splits, splitShown, splitsShown, showSplit, splitOff, doneWithAll, saveSearch, moveSearch } = saved
 
   const nav = appNavigation({
@@ -611,7 +604,7 @@ function Main() {
     labelling, listCommands, listed, lone, mailOnly, marksRead,
     open, openedOut, openConversationLength, openMail, pane, peopleOn, picked, readOnOpen, reader, refresh,
     removeInvite, answeredInvite, safetyVersion, section, sections, sendAndDone,
-    show, showOriginal, spamLabel, startAt, subtitle, title, together, images,
+    showOriginal, spamLabel, startAt, subtitle, title, together, images,
   }
 
   if (!accounts) return <div className="app"><div className="empty app-loading"><span className="spinner" /></div></div>

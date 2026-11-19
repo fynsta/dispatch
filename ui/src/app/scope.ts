@@ -106,7 +106,6 @@ export type AppScope = {
   answeredInvite: () => void
   safetyVersion: number
   sendAndDone: (draft: Draft, saved: Promise<Saved | undefined>, thread: Thread) => void
-  show: (next: View) => void
   showOriginal: () => void
   spamLabel: string
   startAt: { thread: string; message: string } | undefined

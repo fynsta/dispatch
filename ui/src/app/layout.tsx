@@ -489,7 +489,7 @@ function listPage(scope: AppLayoutScope) {
               onSaveAll={saveAttachments}
               onFocused={people.focus}
               onPerson={isFeed(openThread) ? undefined : people.clicked}
-              onFeed={(feed) => scope.show({ account: FEEDS, folder: feed })}
+              onFeed={(feed) => scope.looking.show({ account: FEEDS, folder: feed })}
               onPersonMenu={isFeed(openThread) ? undefined : (p, at) => !isOwn(p) && people.openPersonMenu(p, at)}
               onShowInvite={calendarOn ? calendar.showInvite : undefined}
               onInvite={(invite) => calendar.inviteRead(openThread.id, invite)}

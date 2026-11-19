@@ -20,6 +20,8 @@ export type Looking = {
   view: View
   /** Shows the section the view belongs to, at that view. */
   setView: Dispatch<SetStateAction<View>>
+  /** Shows a view picked in the sidebar, which ends its list's search. */
+  show: (view: View) => void
   /** Each list's view and search, shown or not. */
   lists: Record<ListId, { view: View; search: string }>
   /** Contents of the search box; null while it is closed. */
@@ -81,6 +83,11 @@ export function ViewProvider({ children }: { children: ReactNode }) {
   }
   const setSearch = useCallback(entryOf(setSearches, () => now.current.list), [])
   const setSearchText = useCallback(entryOf(setSearchTexts, () => now.current.section), [])
+  const show = useCallback((next: View) => {
+    setView(next)
+    setSearchText(null)
+    setSearch('')
+  }, [])
 
   // Mail's search shows in Mail with its words in Mail's field, also when typed in the calendar.
   useEffect(() => {
@@ -99,7 +106,7 @@ export function ViewProvider({ children }: { children: ReactNode }) {
   latestView.current = viewKey
   const lists = useMemo(() => ({ mail: { view: mail, search: searches.mail }, feeds: { view: feeds, search: searches.feeds } }), [mail, feeds, searches])
   const looking = useMemo(
-    () => ({ section, showSection, view, setView, lists, searchText, setSearchText, search, setSearch, viewRole, viewKey, latestView }),
+    () => ({ section, showSection, view, setView, show, lists, searchText, setSearchText, search, setSearch, viewRole, viewKey, latestView }),
     [section, view, lists, searchText, search, viewRole, viewKey],
   )
   return <ViewContext.Provider value={looking}>{children}</ViewContext.Provider>

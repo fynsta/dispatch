@@ -8,7 +8,6 @@ import { lookOf } from '../../../server/mail/filekinds.ts'
 import { useScreen } from './screen'
 import type { ReaderControl } from '../mail/Reader'
 import type { Images } from '../mail/reading'
-import type { View } from '../mail/Sidebar'
 import { isFeed } from '../mail/threadFacts'
 import type { Thread } from '../mail/threads'
 import { useData } from './data'
@@ -17,21 +16,12 @@ import { useView } from './view'
 import type { Summary } from '../../../server/api/mail.js'
 
 /** Mail as files: Quick Look, print and Save as PDF, .eml and mbox export, Save all attachments, and importing mail files into the shown folder. */
-export function useMailFiles({
-  reader,
-  images,
-  show,
-}: {
-  reader: RefObject<ReaderControl | null>
-  images: Images
-  /** Shows a view; picking a view ends any search. */
-  show: (view: View) => void
-}) {
+export function useMailFiles({ reader, images }: { reader: RefObject<ReaderControl | null>; images: Images }) {
   const { openThread, openConversation, latestLoad } = useList()
   /** Reloads the list, keeping the pages below the newest. */
   const reload = () => latestLoad.current('merge')
   const { notify, bodies, desktop, folders, refreshFolders, clearToast } = useData()
-  const { view } = useView()
+  const { view, show } = useView()
   const { setOverlay } = useScreen()
   /** Whether the app can save all attachments into one folder it asks for (desktop only). */
   const canSaveAll = desktop.saveAll

@@ -20,18 +20,15 @@ import type { SavedSearch } from '../../../server/api/settings.js'
  * the shown inbox; `splitShown` is the one currently displayed.
  */
 export function useSearches({
-  show,
   searchFor,
   markDone,
 }: {
-  /** Shows a view; picking a view ends any search. */
-  show: (view: View) => void
   searchFor: (text: string) => void
   markDone: (list: Thread[]) => void
 }) {
   const { accounts, settings, setSettings, saveSettings, notify, folders, settingsLoaded, refreshUnread } = useData()
   const { setOverlay } = useScreen()
-  const { view, setView, search, searchText } = useView()
+  const { view, setView, show, search, searchText } = useView()
   const { setReading } = useList()
   const searches = settings.searches ?? []
   const shownSaved = savedShown(searches, view, search)

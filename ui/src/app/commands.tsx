@@ -20,7 +20,7 @@ import type { ListOrder, Summary } from '../../../server/api/mail.js'
 type CommandsScope =ActionScope &
   Pick<
     AppScope,
-    | 'listCommands' | 'feedOfView' | 'pane' | 'tour' | 'accounts' | 'together' | 'show'
+    | 'listCommands' | 'feedOfView' | 'pane' | 'tour' | 'accounts' | 'together'
     | 'feedOps' | 'settingsOps' | 'outboxOps' | 'booking' | 'extensions'
   > & {
     composer: Pick<AppScope['composer'], 'templates' | 'startFrom' | 'composing' | 'reportBug' | 'openKept' | 'editScheduled' | 'exposed' | 'askMoveToBcc'>
@@ -32,7 +32,7 @@ type CommandsScope =ActionScope &
     people: Pick<AppScope['people'], 'newGroup' | 'findDuplicates' | 'shownPerson' | 'personCommands'>
     list: Pick<AppScope['list'], 'oldestOnTop'>
     triage: Pick<AppScope['triage'], 'move'>
-    looking: Pick<AppScope['looking'], 'setView'>
+    looking: Pick<AppScope['looking'], 'setView' | 'show'>
     saved: Pick<AppScope['saved'], 'commands'>
     folderOps: Pick<AppScope['folderOps'], 'commands'>
   }
@@ -306,8 +306,8 @@ function pendingCommands(scope: CommandsScope): Command[] {
 /** Go to commands: the combined inbox, sections, every account's folders, and feeds. */
 function goToCommands(scope: CommandsScope): Command[] {
   const { folders } = scope.data
-  const { setView } = scope.looking
-  const { accounts, together, show } = scope
+  const { setView, show } = scope.looking
+  const { accounts, together } = scope
   return [
     { id: 'all:inbox', label: t('Inbox'), group: t('All accounts'), run: () => setView({}) },
     ...(together
