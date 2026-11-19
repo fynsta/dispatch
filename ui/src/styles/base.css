@@ -243,6 +243,28 @@ a {
   background-color: color-mix(in srgb, var(--fg) 45%, transparent);
 }
 
+/* Where rows that left a list slide away (useRowMotion): at the corner of its box, which is positioned. */
+.row-ghosts {
+  position: absolute;
+  inset: 0 auto auto 0;
+  pointer-events: none;
+}
+
+.row-ghosts > * {
+  position: absolute;
+  margin: 0;
+}
+
+/* Something that just went up: a task's ring ticked, a section's count, a list just cleared of tasks. */
+@keyframes bump {
+  from {
+    transform: scale(0.6);
+  }
+  60% {
+    transform: scale(1.18);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   ::before,

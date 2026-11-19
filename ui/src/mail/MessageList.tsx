@@ -13,7 +13,7 @@ import { mac } from '../platform'
 import { useAppearance } from './appearance'
 import { SenderAvatar } from '../components/Avatar'
 import { Empty, type EmptyKind } from '../components/EmptyArt'
-import { useRowMotion } from './useRowMotion'
+import { useRowMotion } from '../useRowMotion'
 import type { GroupAddress } from '../../../server/api/people.js'
 import type { Person, Summary } from '../../../server/api/mail.js'
 

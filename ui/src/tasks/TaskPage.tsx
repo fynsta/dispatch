@@ -9,6 +9,7 @@ import { Action } from '../mail/Toolbar'
 import { size } from '../compose/largest'
 import { t, tn } from '../i18n'
 import { composingKey, titled, useKey } from '../keys'
+import { useRising } from '../useRising'
 import { dueText, late, listColor, listName, reordered, stepsOf } from './tasks'
 import { repeatText } from '../calendar/calendar'
 import type { TaskActions } from './TasksView'
@@ -26,9 +27,11 @@ export const listStyle = (color: string) => ({ '--list': color }) as CSSProperti
 /** The tick ring, filled once the task is done. */
 export function Tick({ task, onToggle, size = 'row' }: { task: Pick<Task, 'done' | 'title'>; onToggle: () => void; size?: 'row' | 'page' | 'step' }) {
   const key = useKey()
+  const ticked = useRising(task.done ? 1 : 0)
   return (
     <button
-      className={size === 'row' ? 'tick' : `tick tick-${size}`}
+      className={['tick', size !== 'row' && `tick-${size}`, ticked.rising && 'popping'].filter(Boolean).join(' ')}
+      onAnimationEnd={ticked.settled}
       role="checkbox"
       aria-checked={Boolean(task.done)}
       aria-label={task.done ? t('Not done: {title}', { title: task.title }) : t('Done: {title}', { title: task.title })}

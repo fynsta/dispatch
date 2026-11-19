@@ -49,6 +49,7 @@ export default {
   'The conversation it was made from': 'Die Konversation, aus der sie stammt',
   'Opens where it is now': 'Öffnet sich, wo sie jetzt ist',
   'Nothing is due today.': 'Heute ist nichts fällig.',
+  'All done for today.': 'Für heute alles erledigt.',
   'Nothing is due from tomorrow on.': 'Ab morgen ist nichts fällig.',
   'Every task has a day.': 'Jede Aufgabe hat einen Tag.',
   'There are no tasks.': 'Es gibt keine Aufgaben.',

@@ -132,11 +132,15 @@
     animation-delay: 1.7s;
   }
 
-  /* A list the user just emptied: the stamp lands on the envelope and its tick is drawn. */
+  /* A list the user just emptied: the stamp lands on the envelope, or the task's ring pops, and its tick is drawn. */
   .empty-art.emptied .stamp {
     transform-box: fill-box;
     transform-origin: center;
     animation: empty-stamp 520ms 200ms var(--ease-out) backwards;
+  }
+
+  .empty-art.emptied[data-kind='tasks'] .stamp {
+    animation-name: bump;
   }
 
   .empty-art.emptied .check {

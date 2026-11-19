@@ -13,7 +13,7 @@ import type { Overlay, Trash } from './shared'
 import { useOpenedOut } from './useOpenedOut'
 import { useCalendar } from './useCalendar'
 import { listKey, useMailList } from './useMailList'
-import { useLayoutEffect, useRef, useState } from 'react'
+import { useEmptied } from '../useEmptied'
 import { usePeople } from './usePeople'
 import { useSearches } from './useSearches'
 import { useTasks } from './useTasks'
@@ -130,19 +130,6 @@ export function MailList(scope: AppListScope) {
     />
     </>
   )
-}
-
-/** Whether the list `key` names was emptied while it showed, rather than loaded empty. */
-function useEmptied(key: string, count: number, loading: boolean) {
-  const [emptied, setEmptied] = useState(false)
-  const last = useRef({ key, count, loading })
-  useLayoutEffect(() => {
-    const was = last.current
-    last.current = { key, count, loading }
-    if (was.key !== key || count) setEmptied(false)
-    else if (was.count && !was.loading && !loading) setEmptied(true)
-  }, [key, count, loading])
-  return emptied
 }
 
 export type AppListScope = {

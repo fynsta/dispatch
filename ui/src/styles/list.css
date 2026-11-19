@@ -9,17 +9,6 @@
   position: relative;
 }
 
-.row-ghosts {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-}
-
-.row-ghosts > .list-row {
-  position: absolute;
-  inset-inline: 0;
-}
-
 .list-row {
   position: relative;
   display: grid;

@@ -209,8 +209,10 @@ const ART: Record<EmptyKind, ReactNode> = {
       <Ground />
       <g className="float">
         <rect className="paper" x="46" y="22" width="68" height="80" rx="7" />
-        <circle className="solid" cx="60" cy="42" r="7" />
-        <path className="check" d="M56.5 42.5 59 45 63.5 39" />
+        <g className="stamp">
+          <circle className="solid" cx="60" cy="42" r="7" />
+          <path className="check" pathLength="1" d="M56.5 42.5 59 45 63.5 39" />
+        </g>
         <circle cx="60" cy="62" r="7" />
         <path className="soft" d="M74 42h28M74 62h28" />
         <circle className="accent" cx="60" cy="82" r="7" />

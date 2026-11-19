@@ -13,6 +13,7 @@
 
 /* Its width, or the room there is in a narrower window, where it would push the view past its edge. */
 .tasks-list {
+  position: relative;
   flex: 0 1 auto;
   min-width: 0;
   width: var(--tasks-width, 420px);
@@ -57,6 +58,10 @@
   background: var(--accent);
   border-color: var(--accent);
   color: var(--accent-fg);
+}
+
+.tick.popping {
+  animation: bump 360ms var(--ease-out);
 }
 
 .tick-page {

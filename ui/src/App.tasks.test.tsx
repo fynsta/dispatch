@@ -127,6 +127,23 @@ describe('the Tasks view', () => {
     expect(patches('t1').at(-1)!.body).toEqual({ done: false })
   })
 
+  it('keeps a task just done in its place a moment, ticked, before it folds away', async () => {
+    await openTasks()
+    press('e')
+    await waitFor(() => expect(document.querySelector('.task[data-done] .tick.popping')).not.toBeNull())
+    expect(rows()).toEqual(['Check the cost estimate', 'Make the passport appointment'])
+    await waitFor(() => expect(rows()).toEqual(['Make the passport appointment']))
+  })
+
+  it('says all is done for today once the last task of today is', async () => {
+    await openTasks()
+    press('e')
+    await waitFor(() => expect(rows()).toEqual(['Make the passport appointment']))
+    press('e')
+    expect(await screen.findByText('All done for today.')).toBeInTheDocument()
+    expect(document.querySelector('.empty-art')).toHaveClass('emptied')
+  })
+
   it('moves J and K through the tasks, and H gives the one picked another day', async () => {
     const server = await openTasks()
     press('j')

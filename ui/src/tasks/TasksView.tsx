@@ -6,6 +6,9 @@ import { SectionHead } from '../components/SectionHead'
 import type { Command } from '../components/Palette'
 import { ContextMenu } from '../components/ContextMenu'
 import { Empty } from '../components/EmptyArt'
+import { useEmptied } from '../useEmptied'
+import { useRowMotion } from '../useRowMotion'
+import { useSettling } from './useSettling'
 import { repeatText, startOfDay } from '../calendar/calendar'
 import { locale, t, tn } from '../i18n'
 import { titled, useKey } from '../keys'
@@ -240,15 +243,18 @@ export const TasksView = forwardRef<
   const titleField = useRef<HTMLInputElement | null>(null)
   const findField = useRef<HTMLInputElement | null>(null)
   const list = useRef<HTMLDivElement | null>(null)
-  const all = data?.tasks ?? []
+  const ghosts = useRef<HTMLDivElement | null>(null)
+  const all = useMemo(() => data?.tasks ?? [], [data])
   const lists = data?.lists ?? []
   const now = new Date()
+  const { grouped, settling } = useSettling(all)
 
   const groups: TaskGroup[] = useMemo(() => {
-    const shown = groupsOf(finding?.trim() ? 'lists' : mode, all, lists).filter((g) => finding?.trim() || mode !== 'lists' || !focus || g.key === focus)
+    const shown = groupsOf(finding?.trim() ? 'lists' : mode, grouped, lists).filter((g) => finding?.trim() || mode !== 'lists' || !focus || g.key === focus)
     if (!finding?.trim()) return shown
     return shown.map((g) => ({ ...g, tasks: g.tasks.filter((t) => matches(t, finding)), done: g.done?.filter((t) => matches(t, finding)) })).filter((g) => g.tasks.length || g.done?.length)
-  }, [mode, all, lists, finding, focus])
+  }, [mode, grouped, lists, finding, focus])
+  useRowMotion(list, ghosts, groups)
   // Keyboard-navigable rows: each group's tasks, plus its later and done tasks while unfolded.
   const rows = groups.flatMap((g) => [...g.tasks, ...(unfolded.has(`${g.key}:later`) ? (g.later ?? []) : []), ...(unfolded.has(g.key) || finding?.trim() ? (g.done ?? []) : [])])
   // A just-created task stays selected under its server ID (`renamed`), so no render shows tasks with nothing selected.
@@ -462,10 +468,11 @@ export const TasksView = forwardRef<
     : mode === 'lists' ? tn(lists.length, '{n} list', '{n} lists')
     : null
   const shownCount = groups.reduce((n, g) => n + g.tasks.length, 0)
+  const cleared = useEmptied(`${mode} ${focus} ${finding}`, shownCount, !data) && !finding?.trim()
   const row = (g: TaskGroup, task: Task, done = false) => (
     <TaskRow
       key={task.id}
-      task={task}
+      task={settling.has(task.id) ? all.find((t) => t.id === task.id)! : task}
       steps={stepsOf(all, task.id)}
       lists={lists}
       accounts={accounts}
@@ -505,6 +512,7 @@ export const TasksView = forwardRef<
       ) : (
         <div className="tasks-body">
           <div className="tasks-list" ref={list} role="listbox" aria-label={t('Tasks')} aria-multiselectable>
+            <div className="row-ghosts" ref={ghosts} aria-hidden />
             {groups.map((g) => (
               <div key={g.key} className="task-group-block">
                 {(groups.length > 1 || mode !== 'anytime') && (
@@ -554,6 +562,7 @@ export const TasksView = forwardRef<
             {!shownCount && !rows.length && (
               <Empty
                 kind={finding?.trim() ? 'search' : 'tasks'}
+                emptied={cleared}
                 action={
                   !finding && (
                     <button className="ghost" onClick={() => actions.create()}>
@@ -562,7 +571,7 @@ export const TasksView = forwardRef<
                   )
                 }
               >
-                {finding?.trim() ? t('No task has those words.') : t(EMPTY[mode])}
+                {finding?.trim() ? t('No task has those words.') : cleared && mode === 'today' ? t('All done for today.') : t(EMPTY[mode])}
               </Empty>
             )}
           </div>
