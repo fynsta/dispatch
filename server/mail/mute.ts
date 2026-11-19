@@ -7,7 +7,7 @@ import * as cached from './cacheReading.ts'
 import { intoInbox, moveFrom, onMoved } from './moving.ts'
 import * as outbox from './outbox.ts'
 import type { Conversation, Item } from '../api/mail.js'
-import type { Moved } from './outbox.ts'
+import type { Moved } from './outboxActions.ts'
 import * as finding from './finding.ts'
 import * as changes from './changes.ts'
 

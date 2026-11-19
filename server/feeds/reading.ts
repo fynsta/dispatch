@@ -9,7 +9,7 @@ import { t } from '../text/words.ts'
 import { firstImage, getFeed } from './fetching.ts'
 import { ALL, FOLDER, folderNames } from './folders.ts'
 import { data, ID, inTransaction, list, type ItemRow, type ListedRow } from './store.ts'
-import type { To } from '../mail/outbox.ts'
+import type { To } from '../mail/outboxActions.ts'
 import type { Moved } from '../api/mail.js'
 
 /*

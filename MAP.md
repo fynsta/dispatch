@@ -63,7 +63,9 @@ Server and UI have a folder per area, under `server/` and `ui/src/`:
   while its server can't be reached) and finds what the reader shows besides what it says (`enrich`, which asks
   `bookings/inMail.ts` what it books), and `invitations.ts` the invitation or meeting a message is about. `providers.ts` says what sets Gmail, Microsoft and
   other IMAP hosts apart (labels, how mail is sent, who keeps filters…), chosen once by `providerOf(account)`, which the window asks as well rather than an account's kind. `moving.ts` is the one way mail moves, whoever moves it, and what follows a move (a snooze
-  ending, a notification taken back) is registered there by the module it is about (`onMoved`). `sending.ts` is what every
+  ending, a notification taken back) is registered there by the module it is about (`onMoved`). `outbox.ts` changes the
+  copy at once and does the same at the server once it answers, with what each kind of action holds and names in
+  `outboxActions.ts`. `sending.ts` is what every
   way of sending shares (what a failed send means, the notice of a sent one, `afterSent`), `outgoing.ts` saves drafts
   and sends now, and `schedule.ts` sends later; `written.ts` is whom the user has written to. The window shows the bookings mail carries (below) as flight stubs (`ui/src/mail/Flights.tsx`)
   and the one card of `Booked.tsx`. `bookings/booked.ts` goes the other way: the mail

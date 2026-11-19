@@ -14,12 +14,13 @@ import * as mailbox from './mailbox.ts'
 import * as reach from '../net/reach.ts'
 import { queue, waitingTable } from '../queue.ts'
 import * as scheduler from '../scheduler.ts'
-import { t, tn } from '../text/words.ts'
+import { t } from '../text/words.ts'
+import { phrase } from '../text/i18n.ts'
 import type { Roles, State, Taken } from './gmail-copy.ts'
-import type { Folder, Moved as ApiMoved } from '../api/mail.js'
+import type { Folder } from '../api/mail.js'
 import type { ServerEvent } from '../events.js'
 import type { ImapFlow } from 'imapflow'
-import { phrase } from '../text/i18n.ts'
+import { changesFolderList, changesFolders, delimiterOf, describe, nameIn, pathsOf, takenOut, uidFolder, uidsIn, within, type Action, type Back, type Flag, type FlagAction, type Moved, type MoveAction, type Thread, type To, type Unkept } from './outboxActions.ts'
 import * as cacheGmail from './cacheGmail.ts'
 import * as changes from './changes.ts'
 import * as mailFolders from './folders.ts'
@@ -32,13 +33,7 @@ import * as imap from './imap.ts'
  * User actions on mail (copy-first, see docs/COPY-FIRST.md): the cache changes immediately, every window is told, and
  * the action is kept as an Action (below) in the cache's `waiting` table, in the same transaction as the cache's
  * change, to run against the server in order, right away or, while the server is unreachable, once it is back.
- * `offline` marks an action stored (or found waiting) while the server couldn't be reached.
- * Actions that name messages by UID ('flag', 'move', 'restore', 'discard') store `uidvalidity`, the folder's
- * UIDVALIDITY in the cache at that time; if the server's value has changed by the time they run, the UIDs refer to
- * other messages and the action is refused.
- * On Gmail, where a message is in every folder of its labels at once, its other copies change with it (gmail-copy.ts),
- * and an action that names messages stores `gmail`, { roles, states }, the state before the action, to restore it if
- * cancelled.
+ * What each kind of action holds is in outboxActions.ts.
  * Because the cache (cache.ts) changes immediately, lists, search and conversations show the action as done. sync.ts
  * runs everything waiting for an account before syncing it, and leaves alone what is stored while it syncs (watch), or
  * the server's older state would come back. Actions run in the order they were made. What the server refuses is
@@ -47,63 +42,9 @@ import * as imap from './imap.ts'
  * out of a Microsoft account's Junk is reported to Microsoft once done (junkreport.ts).
  */
 
-export type Flag = '\\Seen' | '\\Flagged' | '\\Answered' | '$Forwarded' | '$MDNSent'
-
-export type To = { role?: string; path?: string }
-
-export type Thread = { threadId?: string | null; ids?: string[] }
-
-export type Moved = ApiMoved & { queued?: string }
-
-export type Back = { was: number | null; uid: number | null }
-
-/** Fields every action stores; `wake` marks a snoozed conversation waking, which can't be cancelled. */
-export type Kept = { id: string; at: string; accountId: string; offline?: boolean; uidvalidity?: string | null; gmail?: Taken; subjects?: string[]; wake?: boolean }
-/** Flags set or cleared; a UID is null once its placeholder never got a server UID (see settle). */
-export type FlagAction = Kept & { kind: 'flag'; folder: string; uids: (number | null)[]; flag: Flag; value: boolean }
-/**
- * Messages moving from `folder` to `destination`; `to` is as mail.move takes it. In the cache each message sits in
- * `destination` under `uid`: a placeholder (a negative UID) until the server assigns one, or the existing UID where the
- * cache already has it there (`kept`, e.g. Gmail's All Mail holding inbox mail). A move to the folder they are already
- * in deletes them permanently.
- */
-export type MoveAction = Kept & { kind: 'move'; folder: string; to: To; destination: string; messages: { was: number | null; uid: number; messageId: string | null; kept?: boolean }[] }
-/** Undo of a move the server already did: the record mail.move returned, each message sitting in `to` under placeholder UID `stand`. */
-export type RestoreAction = Kept & { kind: 'restore'; move: { from: string; to: string; messages: { was: number; uid?: number | null; messageId: string | null; stand: number }[] }; keep: boolean }
-/** A saved draft being deleted; with `read` it is first read from the server (for Undo) because the cache doesn't hold it (see onDiscarded). */
-export type DiscardAction = Kept & { kind: 'discard'; folder: string; uid: number | null; read?: boolean }
-/** Trash cleared: everything in it on the server is permanently deleted. */
-export type EmptyAction = Kept & { kind: 'empty'; folder: string }
-/** A Gmail label color set through Gmail's API; until then the folder list already shows it (see colors). */
-export type ColorAction = Kept & { kind: 'color'; path: string; color: string | null }
-/** Gmail labels added to and removed from conversations, as mail.label takes them. */
-export type LabelAction = Kept & { kind: 'label'; conversations: Thread[]; add: string[]; remove: string[] }
-/**
- * Folder actions: create; rename or move a folder with its subfolders (`moved` holds the path changes, as
- * mail.renameFolder returns them); or delete a folder with its subfolders (`paths` deepest first, `folders` as the
- * folder list had them, to restore on cancel). The account's stored folder list changes with the action, and the cached
- * mail moves or is removed.
- */
-export type MakeAction = Kept & { kind: 'make'; path: string }
-
-export type RenameAction = Kept & { kind: 'rename'; from: string; to: string; moved: { from: string; to: string }[] }
-
-export type DeleteAction = Kept & { kind: 'delete'; paths: string[]; folders: Folder[] }
-export type Action = FlagAction | MoveAction | RestoreAction | DiscardAction | EmptyAction | ColorAction | LabelAction | MakeAction | RenameAction | DeleteAction
-/** An action as passed in for storing: without its ID and timestamp, which keeping gives it. */
-export type Unkept<A extends Action = Action> = A extends Action ? Omit<A, 'id' | 'at'> : never
-
 const PROBE = 30_000 // how often an offline account, or one with queued actions, is retried
-const FLAG_NAMES: Record<Flag, [ string, string ]> = {
-  '\\Seen': [phrase('Mark {which} read'), phrase('Mark {which} unread')],
-  '\\Flagged': [phrase('Star {which}'), phrase('Unstar {which}')],
-  '\\Answered': [phrase('Mark {which} answered'), phrase('Mark {which} not answered')],
-  $Forwarded: [phrase('Mark {which} forwarded'), phrase('Mark {which} not forwarded')],
-  $MDNSent: [phrase('Answer the read receipt of {which}'), phrase('Answer the read receipt of {which}')],
-}
-const ROLE_NAMES: Record<string, string> = { archive: phrase('Archive {which}'), trash: phrase('Delete {which}'), spam: phrase('Mark as spam {which}'), inbox: phrase('Move to Inbox {which}') }
 
-export type OutboxEvent = ServerEvent | { type: 'folders'; accountId: string; moved: { from: string; to: string | null }[] } | { type: 'refused'; accountId: string; folders: string[]; relist?: boolean }
+type OutboxEvent = ServerEvent | { type: 'folders'; accountId: string; moved: { from: string; to: string | null }[] } | { type: 'refused'; accountId: string; folders: string[]; relist?: boolean }
 let emit: (event: OutboxEvent) => void = (): void => {}
 let stop = () => {}
 export type Settled = (accountId: string, folder: string, stand: number, uid: number | null) => void
@@ -403,24 +344,25 @@ export function cancel(id: string) {
   const folders = takenOut(action)
   if (folders.length) emit({ type: 'refused', accountId: action.accountId, folders })
   log.info('outbox: called off', { account: action.accountId, kind: action.kind })
-  told(action)
+  calledOffWith(action)
   return back
 }
 
 /** Notifies the listeners holding state stored alongside an action, and the windows, that the action was undone. */
-function told(action: Action) {
+function calledOffWith(action: Action) {
   for (const listener of calledOff) listener(action)
-  changed()
-  emit({ type: 'mail', accountId: action.accountId })
-  if (FOLDER_KINDS.includes(action.kind)) emit({ type: 'folders', accountId: action.accountId })
+  copyChanged(action)
 }
 
-/** The actions that change the folder list. */
-const FOLDER_KINDS = ['make', 'rename', 'delete', 'color']
+/** Tells the windows that the copy changed with an action, kept or called off. */
+function copyChanged(action: Action) {
+  changed()
+  emit({ type: 'mail', accountId: action.accountId })
+  if (changesFolderList(action)) emit({ type: 'folders', accountId: action.accountId })
+}
 
-/** Whether queued folder changes are waiting for an account's server, which lists the old folders until it has them. */
-const foldersWait = (accountId: string) => keptFor(accountId).some((a) => ['make', 'rename', 'delete'].includes(a.kind))
-holdFolders(foldersWait)
+// Queued folder changes wait for an account's server, which lists the old folders until it has them.
+holdFolders((accountId: string) => keptFor(accountId).some(changesFolders))
 
 /** Restores the cache to its state before an action that will not run (cancelled or refused). For a move, returns each message's restored UID. */
 function putBackInCopy(action: Action) {
@@ -446,13 +388,13 @@ function putBackInCopy(action: Action) {
   // On Gmail, restore every copy of the changed messages to the earlier state.
   if (action.gmail) gmailCopy.putBack(getAccount(accountId), action.gmail)
   // Restore the folder list.
-  if (['make', 'rename', 'delete'].includes(action.kind)) {
+  if (changesFolders(action)) {
     const account = getAccount(accountId)
     const list = mailFolders.keptFolders(account)
     if (action.kind === 'make') mailFolders.keepFolders(account, list.filter((f: Folder) => f.path !== action.path))
     if (action.kind === 'delete') mailFolders.keepFolders(account, [...list, ...action.folders])
     if (action.kind === 'rename') {
-      const delimiter = cache.folderDelimiter(accountId) ?? '/'
+      const delimiter = delimiterOf(accountId)
       const back = { path: action.from, name: (action.from.split(delimiter).at(-1) as string), parent: action.from.includes(delimiter) ? action.from.slice(0, action.from.lastIndexOf(delimiter)) : null }
       cache.renameFolder(accountId, action.to, action.from, delimiter)
       mailFolders.keepFolders(account, renameIn(list, action.moved.map((m) => ({ from: m.to, to: m.from })), action.to, back))
@@ -493,17 +435,6 @@ export function watch(accountId: string, path: string) {
     whole: () => actions().some((a) => ['empty', 'make', 'rename', 'delete'].includes(a.kind) && [...pathsOf(a), ...(a.kind === 'rename' ? a.moved : []).flatMap((m) => [m.from, m.to])].includes(path)),
     stop: () => void watchers.delete(watcher),
   }
-}
-
-/** The UIDs in `path` of the messages an action changes there, including Gmail copies. */
-function uidsIn(action: Action, path: string) {
-  const uids: (number | null | undefined)[] = (action.gmail?.states ?? []).flatMap((s) => (s.at && path in s.at ? [s.at[path]] : []))
-  if ((action.kind === 'flag' || action.kind === 'discard') && action.folder === path) uids.push(...(action.kind === 'flag' ? action.uids : [action.uid]))
-  if (action.kind === 'move' && action.folder === path) uids.push(...action.messages.map((m) => m.was))
-  if (action.kind === 'move' && action.destination === path) uids.push(...action.messages.map((m) => m.uid))
-  if (action.kind === 'restore' && action.move.from === path) uids.push(...action.move.messages.map((m) => m.uid))
-  if (action.kind === 'restore' && action.move.to === path) uids.push(...action.move.messages.map((m) => m.stand))
-  return uids
 }
 
 /** Resolves once action `id` is no longer queued (done or refused), while the running flush continues. */
@@ -552,7 +483,7 @@ const accounts = queue({
   },
   did({ action }: Entry) {
     changed()
-    if (FOLDER_KINDS.includes(action.kind)) emit({ type: 'folders', accountId: action.accountId })
+    if (changesFolderList(action)) emit({ type: 'folders', accountId: action.accountId })
   },
   refuse({ id, action }: Entry, error: Error, { account, missing }: Run) {
     if (action.kind === 'make') missing.push(action.path)
@@ -616,9 +547,10 @@ function probe() {
 function refuse(account: Account, seq: number, action: Action) {
   inTransaction(() => (waiting.drop(seq), putBackInCopy(action)))
   const gmail = (action.gmail?.states ?? []).flatMap((s) => Object.keys(s.at ?? {}))
-  const folders = [...new Set([...pathsOf(action), ...gmail, ...takenOut(action)])].filter((p) => !FOLDER_KINDS.includes(action.kind) || cached.folder(account.id, p))
-  emit({ type: 'refused', accountId: account.id, folders, relist: FOLDER_KINDS.includes(action.kind) })
-  told(action)
+  const relist = changesFolderList(action)
+  const folders = [...new Set([...pathsOf(action), ...gmail, ...takenOut(action)])].filter((p) => !relist || cached.folder(account.id, p))
+  emit({ type: 'refused', accountId: account.id, folders, relist })
+  calledOffWith(action)
 }
 
 /**
@@ -637,9 +569,7 @@ function keep(change: () => Unkept<Action>) {
   for (const watcher of watchers) if (watcher.accountId === action.accountId) watcher.kept.push(action)
   log.info('outbox: kept', { account: action.accountId, kind: action.kind, offline: down })
   if (first) emit({ type: 'notice', text: t('{account} can’t be reached. Dispatch does what you do once it can.', { account: getAccount(action.accountId).email }) })
-  changed()
-  emit({ type: 'mail', accountId: action.accountId })
-  if (FOLDER_KINDS.includes(action.kind)) emit({ type: 'folders', accountId: action.accountId })
+  copyChanged(action)
   if (!down) flush(action.accountId).catch(() => {})
   return action.id
 }
@@ -700,10 +630,6 @@ async function replay(account: Account, action: Action) {
 /** The cached UIDVALIDITY of a folder, which UIDs read from it now are valid for; null for a never-synced folder. */
 const validity = (accountId: string, path: string) => cached.folder(accountId, path)?.uidvalidity ?? null
 
-/** The folder whose UIDVALIDITY (`uidvalidity`) applies to an action's UIDs; undefined for actions that don't name UIDs. */
-const uidFolder = (action: Action) =>
-  action.kind === 'flag' || action.kind === 'discard' || action.kind === 'move' ? action.folder : action.kind === 'restore' ? action.move.from : undefined
-
 /**
  * Asks the server for folders' UIDVALIDITY over a dedicated connection, opened on first use; `close` logs it out. Null
  * for a folder the server can't give a value for.
@@ -735,34 +661,6 @@ async function unchanged(check: Run['check'], action: Action) {
   if (now && now !== String(action.uidvalidity)) throw new Error(t('“{folder}” was made anew on the server since, so its messages are no longer the ones you chose', { folder: nameIn(folder, action.accountId) }))
 }
 
-/** The folder paths an action acts on. */
-function pathsOf(action: Action): string[] {
-  if (action.kind === 'flag' || action.kind === 'discard' || action.kind === 'empty') return [action.folder]
-  if (action.kind === 'move') return [action.folder, action.destination]
-  if (action.kind === 'restore') return [action.move.from, action.move.to]
-  if (action.kind === 'make') return [action.path]
-  if (action.kind === 'rename') return [action.from, action.to]
-  if (action.kind === 'delete') return action.paths
-  return []
-}
-
-/**
- * Folders an action removed messages from in the cache; only the server can restore them once the action won't run.
- * The server's state never changed, so these folders are force-synced, which a STATUS check alone would skip as unchanged.
- */
-function takenOut(action: Action): string[] {
-  if (action.kind === 'discard' || action.kind === 'empty') return [action.folder]
-  if (action.kind === 'label') return action.remove
-  if (action.kind === 'delete') return action.paths
-  return []
-}
-
-/** Whether `path` is `folder` or inside it. */
-function within(accountId: string, path: string, folder: string) {
-  const delimiter = cache.folderDelimiter(accountId) ?? '/'
-  return path === folder || path.startsWith(folder + delimiter)
-}
-
 /**
  * Replaces a placeholder UID in a cached folder with the UID the server gave the message, both in the cache and in the
  * queued actions after it; without a UID, the message is removed and the folder's next sync brings it in.
@@ -786,38 +684,5 @@ function settle(accountId: string, folder: string, stand: number, uid: number | 
   for (const listener of settling) listener(accountId, folder, stand, uid)
 }
 
-const counted = (n: number) => tn(n, 'a conversation', '{n} conversations')
 const subjectsOf = (account: Account, path: string, uids: number[]): string[] =>
   cached.described(account.id, path, uids).map((m: { subject: string }) => m.subject)
-
-/** A short description of an action for the UI list and notices, in Dispatch's language. */
-function describe(action: Action): string {
-  const many = action.kind === 'restore' ? action.move.messages : action.kind === 'flag' ? action.uids : action.kind === 'move' ? action.messages : action.kind === 'label' ? action.conversations : null
-  const n = many?.length ?? 1
-  const subject = () => t('“{subject}”', { subject: action.subjects?.[0] || t('(no subject)') })
-  const which = action.subjects?.length === 1 && n === 1 ? subject() : tn(n, 'a message', '{n} messages')
-  if (action.kind === 'flag') return t(FLAG_NAMES[action.flag][action.value ? 0 : 1], { which })
-  if (action.kind === 'label') {
-    const names = (list: string[]) => list.map((l) => l.split('/').at(-1)).join(', ')
-    const what = action.conversations.length === 1 && action.subjects?.length === 1 ? subject() : counted(action.conversations.length)
-    return [
-      action.add.length && t('Label {what} {labels}', { what, labels: names(action.add) }),
-      action.remove.length && t('Take {labels} off {what}', { what, labels: names(action.remove) }),
-    ]
-      .filter(Boolean)
-      .join('; ')
-  }
-  if (action.kind === 'discard') return t('Delete a draft')
-  if (action.kind === 'empty') return t('Clear Trash')
-  if (action.kind === 'color') return t('Color the label “{name}”', { name: action.path })
-  if (action.kind === 'make') return t('Make the folder “{name}”', { name: nameIn(action.path, action.accountId) })
-  if (action.kind === 'rename') return t('Rename “{from}” to “{to}”', { from: nameIn(action.from, action.accountId), to: nameIn(action.to, action.accountId) })
-  if (action.kind === 'delete') return t('Delete the folder “{name}”', { name: nameIn((action.paths.at(-1) as string), action.accountId) })
-  if (action.kind === 'restore') return t('Move {which} back', { which })
-  if (action.destination === action.folder) return t('Delete {which} for good', { which })
-  const name = action.to.role ? ROLE_NAMES[action.to.role] : null
-  return name ? t(name, { which }) : t('Move {which} to {folder}', { which, folder: nameIn(action.destination, action.accountId) })
-}
-
-/** A folder's name: the last path segment, split on the account's delimiter (a dot in a name is part of it). */
-const nameIn = (path: string, accountId: string) => (path.split(cache.folderDelimiter(accountId) ?? '/').at(-1) as string)

@@ -1,7 +1,7 @@
 import type { Account } from '../accounts/accounts.ts'
 import { sourceOf, type Source } from './sources.ts'
 import type { Item, Moved, MoveTo, Snoozing } from '../api/mail.js'
-import type { Back, To } from './outbox.ts'
+import type { Back, To } from './outboxActions.ts'
 
 /*
  * Every move of mail goes through here, whoever asks for it (the window, a notification's button, muting, snoozing,
