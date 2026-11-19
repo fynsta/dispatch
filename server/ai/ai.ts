@@ -5,6 +5,7 @@ import { settings, updateSettings } from '../settings.ts'
 import * as log from '../log.ts'
 import { thisMonth } from '../text/dates.ts'
 import { computer } from '../text/system.ts'
+import { reach, refused } from '../net/asking.ts'
 import { refusal } from '../refusal.ts'
 import { t } from '../text/words.ts'
 import type { AiChanges, AiProvider, AiState } from '../api/ai.js'
@@ -260,8 +261,8 @@ async function listed(c: AiConfig, fresh = false): Promise<Listed[]> {
       throw anthropicError(error)
     }
   } else {
-    const response = await reach(c.provider, base, c.provider === 'gemini' ? `${base}/models?pageSize=1000` : `${base}/models`, { headers: headers(c.provider, key) })
-    if (!response.ok) throw await refused(c.provider, response)
+    const response = await reach(asked(c.provider), base, c.provider === 'gemini' ? `${base}/models?pageSize=1000` : `${base}/models`, { headers: headers(c.provider, key) })
+    if (!response.ok) throw await refused(asked(c.provider), response)
     const data: { models?: { name: string; displayName?: string; supportedGenerationMethods?: string[] }[]; data?: { id: string; created?: number }[] } = await response.json()
     found =
       c.provider === 'gemini'
@@ -364,7 +365,7 @@ const STREAMS: Record<AiProvider, Stream> = {
   },
 
   async *gemini({ provider, base, model, key }, { system, prompt, maxTokens }, signal) {
-    const response = await reach(provider, base, `${base}/models/${encodeURIComponent(model)}:streamGenerateContent?alt=sse`, {
+    const response = await reach(asked(provider), base, `${base}/models/${encodeURIComponent(model)}:streamGenerateContent?alt=sse`, {
       method: 'POST',
       signal,
       headers: { ...headers(provider, key), 'content-type': 'application/json' },
@@ -374,7 +375,7 @@ const STREAMS: Record<AiProvider, Stream> = {
         generationConfig: { maxOutputTokens: maxTokens },
       }),
     })
-    if (!response.ok) throw await refused(provider, response)
+    if (!response.ok) throw await refused(asked(provider), response)
     let usage = null
     for await (const data of events(response)) {
       const part: { candidates?: { content?: { parts?: { text?: string; thought?: boolean }[] } }[]; usageMetadata?: { promptTokenCount?: number; candidatesTokenCount?: number } } = JSON.parse(data)
@@ -388,7 +389,7 @@ const STREAMS: Record<AiProvider, Stream> = {
 
 /** OpenAI's Chat Completions API, which Ollama, LM Studio, OpenRouter and Azure also implement. */
 async function* chat({ provider, base, model, key }: Asking, { system, prompt, maxTokens }: Prompt, signal?: AbortSignal): ReturnType<Stream> {
-  const response = await reach(provider, base, `${base}/chat/completions`, {
+  const response = await reach(asked(provider), base, `${base}/chat/completions`, {
     method: 'POST',
     signal,
     headers: { ...headers(provider, key), 'content-type': 'application/json' },
@@ -403,7 +404,7 @@ async function* chat({ provider, base, model, key }: Asking, { system, prompt, m
       ],
     }),
   })
-  if (!response.ok) throw await refused(provider, response)
+  if (!response.ok) throw await refused(asked(provider), response)
   for await (const data of events(response)) {
     if (data === '[DONE]') break
     const part = JSON.parse(data)
@@ -427,26 +428,7 @@ async function* events(response: Response) {
   }
 }
 
-/** `fetch`, but throws a message for the user when the provider can't be reached. */
-async function reach(provider: AiProvider, base: string, url: string, init: RequestInit) {
-  try {
-    return await fetch(url, init)
-  } catch (error) {
-    if (init.signal?.aborted) throw error
-    throw new Error(provider === 'other' ? t('Nothing answers at {address}. Is the server running?', { address: base }) : computer(t('{name} can’t be reached. Is this Mac online?', { name: PROVIDERS[provider].name })))
-  }
-}
-
-/** An Error with a message for the user, from a provider's failed response. */
-async function refused(provider: AiProvider, response: Response) {
-  const name = t(PROVIDERS[provider].name)
-  const body = await response.json().catch(() => ({}))
-  const detail = body.error?.message ?? (typeof body.error === 'string' ? body.error : '')
-  if (response.status === 401 || (response.status === 403 && provider !== 'gemini') || /api key not valid/i.test(detail)) return new Error(t('{name} didn’t accept the key.', { name: capital(name) }))
-  if (response.status === 429) return new Error(t('{name} says to slow down, or the key has no credit left.', { name: capital(name) }) + (detail ? ` (${detail})` : ''))
-  if (response.status === 404) return new Error(t('{name} doesn’t know that model.', { name: capital(name) }) + (detail ? ` (${detail})` : ''))
-  return new Error(detail ? t('{name} answered {status}: {said}', { name: capital(name), status: response.status, said: detail }) : t('{name} answered {status}.', { name: capital(name), status: response.status }))
-}
+const asked = (provider: AiProvider) => ({ id: provider, name: PROVIDERS[provider].name })
 
 function anthropicError(error: unknown) {
   if (error instanceof Anthropic.APIUserAbortError) return error
@@ -458,5 +440,3 @@ function anthropicError(error: unknown) {
   if (error instanceof Anthropic.APIError) return new Error(t('Anthropic: {error}', { error: error.error?.error?.message ?? error.message }))
   return error
 }
-
-const capital = (text: string) => text[0].toUpperCase() + text.slice(1)

@@ -230,7 +230,8 @@ The rest of the top of `server/`, by what it is for:
   (which accounts' servers can't be reached now), `public-only.ts` (addresses from mail or a site reach only the
   internet), `http.ts` (what an address the user gave holds, for feeds and calendar subscriptions: redirects kept off
   the user's network, Retry-After, a permanent move, the size capped), `hosts.ts` (a URL's host, to tell servers apart,
-  and as people name it, for the server and the window alike).
+  and as people name it, for the server and the window alike), `asking.ts` (what AI's and speech's providers answer when
+  they can't be reached or refuse).
 - The rest: `colors.ts` (the colors of accounts, calendars, task lists and people, and people's initials, for the
   window and notifications' icons), `refusal.ts` (an error a route answers with its status), `settings-file.ts`
   (settings exported to another Mac), `stalls.ts` (what held the main process up), `log.ts`.

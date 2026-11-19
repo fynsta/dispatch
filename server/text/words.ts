@@ -362,7 +362,6 @@ export const GERMAN = {
   'The model declined to write this.': 'Das Modell hat abgelehnt, das zu schreiben.',
   'Nothing answers at {address}. Is the server running?': 'Unter {address} antwortet nichts. Läuft der Server?',
   '{name} can’t be reached. Is this Mac online?': '{name} ist nicht erreichbar. Ist dieser Mac online?',
-  'The provider can’t be reached. Is this Mac online?': 'Der Anbieter ist nicht erreichbar. Ist dieser Mac online?',
   '{name} didn’t accept the key.': '{name} hat den Schlüssel nicht angenommen.',
   '{name} says to slow down, or the key has no credit left.': '{name} bittet um weniger Anfragen, oder der Schlüssel hat kein Guthaben mehr.',
   '{name} doesn’t know that model.': '{name} kennt dieses Modell nicht.',

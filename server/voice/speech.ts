@@ -1,5 +1,5 @@
 import { getSecret, hasSecret, removeSecret, setSecret } from '../secrets.ts'
-import { computer } from '../text/system.ts'
+import { reach, refused } from '../net/asking.ts'
 import { t } from '../text/words.ts'
 import type { SpeechProvider } from '../api/voice.js'
 import { phrase } from '../text/i18n.ts'
@@ -71,8 +71,8 @@ export async function transcribe(config: Provider, audio: Buffer, { language, pr
   if (prompt) form.append('prompt', prompt)
   if (partial) form.append('partial', 'true')
   const base = baseOf(config)
-  const response = await reach(config.provider, base, `${base}${path}`, { method: 'POST', body: form, headers: headers(keyOf(config.provider)), signal })
-  if (!response.ok) throw await refused(config.provider, response)
+  const response = await reach(asked(config.provider), base, `${base}${path}`, { method: 'POST', body: form, headers: headers(keyOf(config.provider)), signal })
+  if (!response.ok) throw await refused(asked(config.provider), response)
   const body = await response.json().catch(() => ({}))
   return String(body.text ?? '').trim()
 }
@@ -82,36 +82,11 @@ export async function models(config: Provider) {
   const why = readiness({ ...config, model: config.model || 'any' })
   if (why) throw new Error(why)
   const base = baseOf(config)
-  const response = await reach(config.provider, base, `${base}/models`, { headers: headers(keyOf(config.provider)) })
-  if (!response.ok) throw await refused(config.provider, response)
+  const response = await reach(asked(config.provider), base, `${base}/models`, { headers: headers(keyOf(config.provider)) })
+  if (!response.ok) throw await refused(asked(config.provider), response)
   const ids: string[] = ((await response.json()).data ?? []).map((model: { id: string }) => model.id).sort()
   const speech = (id: string) => /whisper|transcri|voxtral|scribe|speech/i.test(id)
   return [...ids.filter(speech), ...ids.filter((id) => !speech(id))]
 }
 
-/** `fetch` that throws a readable error when the provider can't be reached at all. */
-async function reach(provider: Provider['provider'], base: string, url: string, init: RequestInit) {
-  try {
-    return await fetch(url, init)
-  } catch (error) {
-    if (init.signal?.aborted) throw error
-    const listed = known(provider)
-    throw new Error(
-      provider === 'other'
-        ? t('Nothing answers at {address}. Is the server running?', { address: base })
-        : computer(listed ? t('{name} can’t be reached. Is this Mac online?', { name: listed.name }) : t('The provider can’t be reached. Is this Mac online?')),
-    )
-  }
-}
-
-/** Turns a provider's error response into a user-readable error. */
-async function refused(provider: Provider['provider'], response: Response) {
-  const name = t(known(provider)?.name ?? 'the server')
-  const Name = name[0].toUpperCase() + name.slice(1)
-  const body = await response.json().catch(() => ({}))
-  const said = body.error?.message ?? (typeof body.error === 'string' ? body.error : typeof body.message === 'string' ? body.message : '')
-  if (response.status === 401 || response.status === 403) return new Error(t('{name} didn’t accept the key.', { name: Name }))
-  if (response.status === 429) return new Error(t('{name} says to slow down, or the key has no credit left.', { name: Name }) + (said ? ` (${said})` : ''))
-  if (response.status === 404) return new Error(t('{name} doesn’t know that model.', { name: Name }) + (said ? ` (${said})` : ''))
-  return new Error(said ? t('{name} answered {status}: {said}', { name: Name, status: response.status, said }) : t('{name} answered {status}.', { name: Name, status: response.status }))
-}
+const asked = (provider: Provider['provider']) => ({ id: provider ?? '', name: known(provider)?.name ?? PROVIDERS.other.name })
