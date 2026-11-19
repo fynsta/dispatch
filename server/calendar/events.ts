@@ -1,8 +1,8 @@
 import { randomUUID } from 'node:crypto'
 import { movedRule } from './recur.ts'
-import { attachLine, block, calendarOf, clockMs, cn, DAY, day, first, linksFile, midOf, stamp, text, time, wallTime, zoneBlock, type Wall } from './ical.ts'
+import { alarmLines, attachLine, block, calendarOf, clockMs, cn, DAY, day, first, linksFile, midOf, stamp, text, time, wallTime, zoneBlock, type Wall } from './ical.ts'
 import { instantOf, knownZone, wallIn } from '../text/zones.ts'
-import { components, contentLine, escapeText, fold, type Component, type Line } from '../text/contentlines.ts'
+import { components, contentLine, contentText, escapeText, type Component, type Line } from '../text/contentlines.ts'
 import { occurrencesOf } from './recur.ts'
 import { ruleOfParts, ruleParts } from './rrule.ts'
 import { isAddress } from '../text/addresses.ts'
@@ -43,7 +43,7 @@ const line: (raw: string) => Line = (raw): Line => ({ ...contentLine(raw), raw }
 const lineOf = (name: string, params: Record<string, string>, value: string) => line(`${name}${Object.entries(params).map(([k, v]) => `;${k}=${/[;:,]/.test(v) ? `"${v}"` : v}`).join('')}:${value}`)
 /** The zone a line's TZID names, without the slash some producers put before it. */
 const tzidOf = (l: Line | undefined) => l?.params.TZID?.replace(/^\//, '')
-const write = (calendar: Component) => block(calendar).map(fold).join('\r\n') + '\r\n'
+const write = (calendar: Component) => contentText(block(calendar))
 const ms = (at: string) => (at.length === 10 ? Date.parse(`${at}T00:00:00Z`) : Date.parse(at))
 /** What a patch says of an event besides its time, which an event's other occurrences take too. */
 const contentPart = ({ start: _s, end: _e, allDay: _a, timeZone: _t, ...content }: Draft) => content
@@ -79,12 +79,7 @@ const guestLine = ({ name, address }: { name?: string; address: string }, status
   `ATTENDEE;CUTYPE=INDIVIDUAL;ROLE=REQ-PARTICIPANT;PARTSTAT=${status}${status === 'NEEDS-ACTION' ? ';RSVP=TRUE' : ''}${cn(name)}:mailto:${address}`
 const addressOf = (l: Line) => l.value.replace(/^mailto:/i, '').toLowerCase()
 
-/** A display VALARM firing `minutes` before the start, or after it when negative. */
-const alarm = (minutes: number): Component => ({
-  name: 'VALARM',
-  lines: ['ACTION:DISPLAY', 'DESCRIPTION:Reminder', `TRIGGER:${minutes > 0 ? '-' : ''}PT${Math.abs(Math.round(minutes))}M`].map(line),
-  children: [],
-})
+const alarm = (minutes: number) => components(alarmLines(minutes).join('\r\n'))[0]
 
 /** Adds a VTIMEZONE for `zone` to the calendar when a time uses it and the calendar has none yet. */
 function needZone(calendar: Component, zone: string, around: number) {

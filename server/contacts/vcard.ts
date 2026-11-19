@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { components, escapeText, fold, quotedPrintable, unescape, type Component, type Line } from '../text/contentlines.ts'
+import { components, contentText, escapeText, quotedPrintable, unescape, type Component, type Line } from '../text/contentlines.ts'
 import { isAddress } from '../text/addresses.ts'
 import type { AddressLabels } from './address-labels.ts'
 import { birthdayParts, cleanDetails, PHONE_KINDS, PLACE_KINDS } from './details.ts'
@@ -186,13 +186,13 @@ export function writeCard({ uid = randomUUID(), name = '', address, organization
     ...(organization ? [`ORG:${escapeText(organization)}`] : []),
     'END:VCARD',
   ]
-  return lines.map(fold).join('\r\n') + '\r\n'
+  return contentText(lines)
 }
 
 /** A new empty group's vCard 3.0 with X-ADDRESSBOOKSERVER-KIND, the form iCloud and Apple Contacts use; members are added by `withMember`. */
 export function writeGroup({ uid = randomUUID(), name }: { uid?: string; name: string }) {
   const lines = ['BEGIN:VCARD', 'VERSION:3.0', 'PRODID:-//Dispatch//Dispatch//EN', `UID:${uid}`, `FN:${escapeText(name)}`, `N:${escapeText(name)};;;;`, 'X-ADDRESSBOOKSERVER-KIND:group', 'END:VCARD']
-  return lines.map(fold).join('\r\n') + '\r\n'
+  return contentText(lines)
 }
 
 /** A property's upper-cased name without group prefix (`item1.`) or parameters. */
@@ -204,7 +204,7 @@ function withLines(text: string, drop: string[], add: string[]) {
   const kept = lines.filter((l) => !drop.includes(local(l)))
   kept.splice(kept.findLastIndex((l) => l.trim().toUpperCase() === 'END:VCARD'), 0, ...add)
   while (kept.at(-1) === '') kept.pop()
-  return kept.map(fold).join('\r\n') + '\r\n'
+  return contentText(kept)
 }
 
 /** Splits a full name as Outlook and Apple show it: first word given name, the rest family name. A Western-name guess, so an unchanged name keeps its existing parts. */
@@ -311,5 +311,5 @@ export function withMember(text: string, { add = null, remove = [] }: { add?: st
     kept.splice(kept.findLastIndex((l) => l.trim().toUpperCase() === 'END:VCARD'), 0, `${four ? 'MEMBER' : 'X-ADDRESSBOOKSERVER-MEMBER'}:${add}`)
   }
   while (kept.at(-1) === '') kept.pop()
-  return kept.map(fold).join('\r\n') + '\r\n'
+  return contentText(kept)
 }

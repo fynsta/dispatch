@@ -86,5 +86,8 @@ export function fold(line: string) {
   return chunks.join('\r\n ')
 }
 
+/** Lines as the text of an iCalendar or vCard file: folded, each ended with CRLF. */
+export const contentText = (lines: string[]) => lines.map(fold).join('\r\n') + '\r\n'
+
 /** Escapes backslashes, semicolons, commas and line breaks for a text value. */
 export const escapeText = (value = '') => value.replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n')

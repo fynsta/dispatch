@@ -232,6 +232,9 @@ function onsetIn(part: Component, year: number): number | null {
 /** A component's original lines with its children, nested between BEGIN and END. */
 export const block: (c: Component) => string[] = (c): string[] => [`BEGIN:${c.name}`, ...c.lines.map((l) => l.raw), ...c.children.flatMap(block), `END:${c.name}`]
 
+/** A display VALARM firing `minutes` before the start, or after it when negative. */
+export const alarmLines = (minutes: number) => ['BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:Reminder', `TRIGGER:${minutes > 0 ? '-' : ''}PT${Math.abs(Math.round(minutes))}M`, 'END:VALARM']
+
 /** An instant's time on the clock in a zone the runtime knows (see knownZone), as ms with its digits read as UTC. */
 export const clockMs = (instant: number | string, zone: string) => wallMs(wallIn(instant, zone) as string)
 

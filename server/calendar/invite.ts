@@ -1,6 +1,6 @@
 import { block, calendarOf, cn, first, readEvent, stamp, text, time } from './ical.ts'
 import { wallIn } from '../text/zones.ts'
-import { components, escapeText, fold, type Component, type Line } from '../text/contentlines.ts'
+import { components, contentText, escapeText, type Component, type Line } from '../text/contentlines.ts'
 import { t } from '../text/words.ts'
 import type { Person } from '../api/mail.js'
 
@@ -105,7 +105,7 @@ function iTip(ics: string, method: string, extraNames: string[], lines: string[]
     'END:VEVENT',
     'END:VCALENDAR',
   ]
-  return message.map(fold).join('\r\n') + '\r\n'
+  return contentText(message)
 }
 
 /** The words a reply's subject and text use for each answer. */
@@ -186,7 +186,7 @@ export function requestFor(ics: string, uid: string, { method = 'REQUEST', key =
     const recurrence = key && occurrenceLine(master, key)
     body = ['BEGIN:VEVENT', ...kept.filter((l) => !(recurrence && /^RRULE/i.test(l))), ...(recurrence ? [recurrence] : []), `SEQUENCE:${sequence}`, `DTSTAMP:${stamp(new Date())}`, 'STATUS:CANCELLED', 'END:VEVENT']
   } else body = events.flatMap((e) => block({ ...e, lines: e.lines.filter((l) => l.name !== 'DTSTAMP').concat(({ raw: `DTSTAMP:${stamp(new Date())}` } as Line)) }))
-  return [...head, ...body, 'END:VCALENDAR'].map(fold).join('\r\n') + '\r\n'
+  return contentText([...head, ...body, 'END:VCALENDAR'])
 }
 
 /** A RECURRENCE-ID line for the occurrence at `key`, in the same form (date, zoned or UTC) as the event's DTSTART. */

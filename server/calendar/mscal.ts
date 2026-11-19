@@ -8,9 +8,9 @@ import { hereZone } from '../text/dates.ts'
 import { DomUtils, parseDocument } from 'htmlparser2'
 import { notesMarkdown } from '../text/html.ts'
 import { formattedHtml, markdownToHtml } from '../mail/markdown.ts'
-import { attachLine, calendarOf, cn, DAY, ianaZone, stamp, text } from './ical.ts'
+import { alarmLines, attachLine, calendarOf, cn, DAY, ianaZone, stamp, text } from './ical.ts'
 import { knownZone, wallIn } from '../text/zones.ts'
-import { escapeText, fold } from '../text/contentlines.ts'
+import { contentText, escapeText } from '../text/contentlines.ts'
 import { isPersonalMicrosoft } from '../accounts/discover.ts'
 import { movedPattern, recurrenceOf, ruleFrom } from './graphRepeats.ts'
 import { learnZone } from '../contacts/learnt-zones.ts'
@@ -283,9 +283,9 @@ function icsOf(account: CalendarAccount, event: Json, files: EventFile[] = []) {
   const rule = event.seriesRecurrence && ruleFrom(event.seriesRecurrence)
   if (rule) lines.push(`${RULE}:${rule}`)
   if (event.isReminderOn === false) lines.push(`${NO_ALARM}:TRUE`)
-  else if (Number.isFinite(event.reminderMinutesBeforeStart)) lines.push('BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:Reminder', `TRIGGER:-PT${event.reminderMinutesBeforeStart}M`, 'END:VALARM')
+  else if (Number.isFinite(event.reminderMinutesBeforeStart)) lines.push(...alarmLines(event.reminderMinutesBeforeStart))
   lines.push('END:VEVENT', 'END:VCALENDAR')
-  return lines.map(fold).join('\r\n') + '\r\n'
+  return contentText(lines)
 }
 
 /**

@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { block, calendarOf, duration, fileId, first, messageOfMid, midOf, repeatOf, stamp, text, time } from '../calendar/ical.ts'
-import { components, contentLine, escapeText, fold, unescape, type Component } from '../text/contentlines.ts'
+import { components, contentLine, contentText, escapeText, unescape, type Component } from '../text/contentlines.ts'
 import { t } from '../text/words.ts'
 import type { Fields } from './tasks.ts'
 
@@ -73,7 +73,7 @@ export function readTodo(todo: Component, zones: Component[] = []) {
 }
 
 const line = (raw: string) => ({ ...contentLine(raw), raw })
-const write = (calendar: Component) => block(calendar).map(fold).join('\r\n') + '\r\n'
+const write = (calendar: Component) => contentText(block(calendar))
 
 /** A due day or time as a DUE line: a day, or an instant in UTC. */
 const dueLine = (due: string) => (due.length === 10 ? `DUE;VALUE=DATE:${due.replace(/-/g, '')}` : `DUE:${stamp(new Date(due))}`)

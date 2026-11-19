@@ -2,9 +2,9 @@ import { askGoogle, googlePages, needsAccess } from '../accounts/apis.ts'
 import type { Call, Refusal } from '../accounts/apis.ts'
 import { EVENT_CHANGED } from '../net/dav.ts'
 import { refusal } from '../refusal.ts'
-import { attachLine, block, calendarOf, clockMs, cn, DAY, first, midOf, stamp } from './ical.ts'
+import { alarmLines, attachLine, block, calendarOf, clockMs, cn, DAY, first, midOf, stamp } from './ical.ts'
 import { instantOf, knownZone, wallIn } from '../text/zones.ts'
-import { components, escapeText, fold } from '../text/contentlines.ts'
+import { components, contentText, escapeText } from '../text/contentlines.ts'
 import { FROM_GMAIL, GUESTS_MODIFY, movedSeries, NO_ALARM, splitRule, timeLine as zonedLine } from './events.ts'
 import { addressesOf } from '../mail/identities.ts'
 import { GOOGLE_CALENDAR_SCOPES, GOOGLE_FREE_BUSY_SCOPE, hasScope } from '../accounts/oauth.ts'
@@ -155,7 +155,7 @@ function resourceOf(href: string, events: Json[], stored?: string, etag?: string
   }
   if (!vevents.size) return null
   const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Dispatch//Google Calendar//EN', ...[...vevents.values()].flat(), 'END:VCALENDAR']
-  return { href, etag: events.find((e) => e.id === href)?.etag ?? etag ?? null, ics: lines.map(fold).join('\r\n') + '\r\n' }
+  return { href, etag: events.find((e) => e.id === href)?.etag ?? etag ?? null, ics: contentText(lines) }
 }
 
 // URL prefix of a Gmail search by Message-ID; an event's `source` uses it to link to the mail it came from.
@@ -203,7 +203,7 @@ function veventOf(event: Json): string[] {
   // With useDefault, the calendar's default reminders are left to Dispatch; explicit overrides are the event's own, and an empty list means none.
   const reminders: Json[] | null = event.reminders?.useDefault === false ? (event.reminders.overrides ?? []).filter((r: Json) => r.method === 'popup') : null
   if (reminders && !reminders.length) lines.push(`${NO_ALARM}:TRUE`)
-  for (const r of reminders ?? []) lines.push('BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:Reminder', `TRIGGER:-PT${r.minutes}M`, 'END:VALARM')
+  for (const r of reminders ?? []) lines.push(...alarmLines(r.minutes))
   lines.push('END:VEVENT')
   return lines
 }
