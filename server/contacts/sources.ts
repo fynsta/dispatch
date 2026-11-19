@@ -10,8 +10,6 @@ import type { Photo, Picture } from './vcard.ts'
 // Where an account's contacts come from and go to, by its kind: Google's People API (google.ts) or Outlook through Graph
 // (outlook.ts). Password accounts have no contacts of their own, only the address books (addressbooks.ts).
 
-/** Where a saved contact lives: an account's contact (by the provider's id) or a CardDAV book's card. */
-export type Place = Where
 /** Who someone is according to an account or address book; fields are set where known and `addresses` are their other addresses. `labels` are a saved contact's, of all its addresses. */
 export type Profile = {
   name?: string | null
@@ -21,12 +19,12 @@ export type Profile = {
   title?: string | null
   department?: string | null
   saved?: boolean
-  place?: Place
+  place?: Where
   photo?: Photo | null
   details?: ContactDetails | null
 }
 /** A saved contact without an address but with a birthday, or an account's own person. */
-export type Unaddressed = { name: string; details: ContactDetails; place?: Place }
+export type Unaddressed = { name: string; details: ContactDetails; place?: Where }
 /** A Google label with its members. */
 export type Label = { id: string; name: string; members: { name: string; address: string }[] }
 /**

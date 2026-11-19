@@ -10,7 +10,7 @@ import { t } from '../text/words.ts'
 import { askGraph, graphPages } from '../accounts/apis.ts'
 import { mayUse } from '../accounts/oauth.ts'
 import { googleGroups } from './pictures.ts'
-import type { Place } from './sources.ts'
+import type { Where } from './duplicates.ts'
 import { changeGoogleGroup, changeGoogleLabel, lineOf, nameOf, newGoogleGroup } from './save-contact.ts'
 import { callOff, current, doer, rewrite, say, told, wait, waitingOf } from './writing.ts'
 import { providerOf } from '../mail/providers.ts'
@@ -23,9 +23,9 @@ type PlaceInput = { account?: unknown; book?: unknown } | null | undefined
 type Member = { name: string; address: string }
 /** A group address; Microsoft's carry the id of the account that knows them. */
 type FoundGroup = GroupAddress & { account?: string }
-type GroupAction = { place: Place; name: string; made: string }
-type MembersAction = { place: Place; group: string; add?: Member; remove?: string }
-type LabelAction = { place: Place; group: string; rename: string | null }
+type GroupAction = { place: Where; name: string; made: string }
+type MembersAction = { place: Where; group: string; add?: Member; remove?: string }
+type LabelAction = { place: Where; group: string; rename: string | null }
 
 /*
  * Contact groups (see GROUPS.md): Google labels and CardDAV groups, used to write to all members at once. `where` is the
@@ -38,7 +38,7 @@ export async function contactGroups() {
   const accounts = new Map(listAccounts().map((a) => [a.id, a]))
   const books = new Map(addressBooks.list().map((b) => [b.id, b]))
   const [google, cards] = await Promise.all([googleGroups().catch(() => [] as Awaited<ReturnType<typeof googleGroups>>), addressBooks.groups().catch(() => [] as Awaited<ReturnType<typeof addressBooks.groups>>)])
-  const found: (Omit<ContactGroup, 'place'> & { place: Place })[] = [
+  const found: (Omit<ContactGroup, 'place'> & { place: Where })[] = [
     ...google.map(({ account, ...g }) => ({ ...g, where: accounts.get(account)?.email ?? '', place: { account } })),
     ...cards.map(({ book, ...g }) => ({ ...g, where: books.get(book)?.name ?? '', place: { book } })),
     // Queued writes (see writing.ts) show as already applied.
@@ -90,7 +90,7 @@ export function changeLabel(given: PlaceInput, id: string, rename: string | null
 }
 
 /** Validates a place that can hold groups ({ account } or { book }); throws for one that can't. */
-function placeOf(place: PlaceInput): Place {
+function placeOf(place: PlaceInput): Where {
   if (place?.book) {
     if (!addressBooks.list().some((b) => b.id === String(place.book))) throw new Error(t('That address book is no longer there.'))
     return { book: String(place.book) }

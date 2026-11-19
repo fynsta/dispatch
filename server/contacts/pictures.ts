@@ -9,12 +9,12 @@ import * as scheduler from '../scheduler.ts'
 import { photoFrom } from './vcard.ts'
 import type { Photo, PhotoData } from './vcard.ts'
 import { recordId } from './duplicates.ts'
-import type { ContactRecord } from './duplicates.ts'
+import type { ContactRecord, Where } from './duplicates.ts'
 import { forgetChanges } from './changes.ts'
 import { keeper } from './kept.ts'
 import type { Keeping } from './kept.ts'
 import { withSources } from './sources.ts'
-import type { ContactSource, Lookup, People, Place, Profile, Unaddressed } from './sources.ts'
+import type { ContactSource, Lookup, People, Profile, Unaddressed } from './sources.ts'
 import type { AccountContacts } from '../api/people.js'
 import { mayRead, whenShownAgain } from '../onScreen.ts'
 
@@ -272,7 +272,7 @@ export async function unaddressed(): Promise<Unaddressed[]> {
  * The saved contact at `place` as its account or address book has it now, after a fresh read (an account is re-read
  * whole, since Google can take minutes to show a change via its sync token). Undefined when it is gone.
  */
-export async function recordAt(place: Place): Promise<ContactRecord | undefined> {
+export async function recordAt(place: Where): Promise<ContactRecord | undefined> {
   if (place.account) forget(place.account)
   else await addressBooks.refresh(place.book!).catch(() => {})
   return (await savedRecords()).find((r) => r.id === recordId(place))

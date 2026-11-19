@@ -6,10 +6,10 @@ import * as log from '../log.ts'
 import { isAddress } from '../text/addresses.ts'
 import { forget, labelDeleted, recordAt, savedContacts } from './pictures.ts'
 import { applied, contentOf, editsOf, fingerprint } from './duplicates.ts'
-import type { Content } from './duplicates.ts'
+import type { Content, Where } from './duplicates.ts'
 import { contactsWith, peopleApi } from './google.ts'
 import { sourceOf } from './sources.ts'
-import type { ContactSource, Fields, Place } from './sources.ts'
+import type { ContactSource, Fields } from './sources.ts'
 import { cleanLabels } from './address-labels.ts'
 import type { AddressLabels } from './address-labels.ts'
 import { cleanDetails, detailsRefusal } from './details.ts'
@@ -26,7 +26,7 @@ import { phrase } from '../text/i18n.ts'
 // card, in its first writable address book. Password accounts have no contacts of their own.
 
 /** The account at `place` with the source that writes its contacts. */
-function writerAt(place: Place): { account: Account; source: ContactSource } {
+function writerAt(place: Where): { account: Account; source: ContactSource } {
   const account = getAccount(place.account!)
   const source = sourceOf(account)
   if (!source) throw new Error(t('Only Google and Microsoft accounts have contacts Dispatch can add to.'))
@@ -42,18 +42,18 @@ function writerAt(place: Place): { account: Account; source: ContactSource } {
 /** Where a contact is saved: an account, or `{ book }` for a CardDAV address book. */
 type Target = Account | { book: string }
 const inBook = (target: Target): target is { book: string } => Boolean((target as { book?: string }).book)
-type SaveAction = { place: Place; address: string; name: string; organization: string }
+type SaveAction = { place: Where; address: string; name: string; organization: string }
 // Merge fields (merge.ts): `remove` lists contacts deleted once this one has what they held, handing over their groups;
 // `picture` is a picture to give this contact; `after` holds the action back for Undo; `merge` is the merge id.
 // `link` is the link (links.ts) kept in sync by a merge or a change to a linked copy. `was` is the contact's content
 // when the change was computed, at `at` (ISO time), so changes made meanwhile are kept (`onTopOf`).
-type EditAction = SaveAction & { title: string; addresses: string[]; labels: AddressLabels; details?: ContactDetails; remove?: Place[]; picture?: Picture; after?: number; merge?: string; link?: string; was?: Content; at?: string }
+type EditAction = SaveAction & { title: string; addresses: string[]; labels: AddressLabels; details?: ContactDetails; remove?: Where[]; picture?: Picture; after?: number; merge?: string; link?: string; was?: Content; at?: string }
 
 /** The writing.ts queue line that a place's changes wait on. */
-export const lineOf = (place: Place) => (place.book ? `contacts book ${place.book}` : `contacts account ${place.account}`)
+export const lineOf = (place: Where) => (place.book ? `contacts book ${place.book}` : `contacts account ${place.account}`)
 
 /** A place's display name for notices: the account's address or the address book's name. */
-export const nameOf = (place: Place) => (place.book ? (addressBooks.list().find((b) => b.id === place.book)?.name ?? '') : (listAccounts().find((a: Account) => a.id === place.account)?.email ?? ''))
+export const nameOf = (place: Where) => (place.book ? (addressBooks.list().find((b) => b.id === place.book)?.name ?? '') : (listAccounts().find((a: Account) => a.id === place.account)?.email ?? ''))
 
 /** Queues adding `address` as a contact (`name`, `organization`) to the account or `{ book }`, unless saved already. Throws at once when the account lacks the permission, so it can be requested. */
 export async function saveContact(account: Target, { address, name = '', organization = '' }: { address: string; name?: string; organization?: string }) {
@@ -61,7 +61,7 @@ export async function saveContact(account: Target, { address, name = '', organiz
   name = String(name ?? '').trim()
   organization = String(organization ?? '').trim()
   if (!isAddress(address)) throw new Error(t('That isn’t an address to save.'))
-  const place: Place = inBook(account) ? { book: account.book } : { account: account.id }
+  const place: Where = inBook(account) ? { book: account.book } : { account: account.id }
   if (inBook(account) && !addressBooks.list().some((b) => b.id === account.book)) throw new Error(t('That address book is no longer there.'))
   const writer = place.account ? writerAt(place) : null
   // Someone saved in any account counts as saved; a second contact would only be a duplicate to merge.
@@ -119,7 +119,7 @@ export async function editContact(address: string, fields: { name?: string; orga
 }
 
 /** Throws if contacts in `place` can't be changed: a missing permission (which the window can request), or `addresses` or `details` that exceed Outlook's limits. */
-export async function mayChange(place: Place, { addresses = [], details }: { addresses?: string[]; details?: ContactDetails } = {}) {
+export async function mayChange(place: Where, { addresses = [], details }: { addresses?: string[]; details?: ContactDetails } = {}) {
   if (!place.account) return
   const { account, source } = writerAt(place)
   // Tags a missing permission with the account, so the window can ask it to sign in again.
@@ -142,7 +142,7 @@ doer<EditAction>('edit', {
  * contact still holds `before`; otherwise applied field by field to its current content, so a change made meanwhile
  * (on a phone, say) is kept, and wins when both changed one field unless the provider dates it earlier.
  */
-async function onTopOf(place: Place, before: Content, fields: Fields, at: string | null): Promise<Fields> {
+async function onTopOf(place: Where, before: Content, fields: Fields, at: string | null): Promise<Fields> {
   const now = await recordAt(place)
   if (!now || fingerprint({ ...now, photo: before.photo }) === fingerprint(before)) return fields
   const wanted = { ...before, name: fields.name, organization: fields.organization || null, title: fields.title || null, addresses: fields.addresses, labels: fields.labels, details: fields.details ?? before.details }
@@ -152,7 +152,7 @@ async function onTopOf(place: Place, before: Content, fields: Fields, at: string
 }
 
 /** Writes `fields` to the contact at `place`; a contact whose id isn't known yet (read before it was saved) is found by `address`. */
-async function change(place: Place, address: string, fields: Fields) {
+async function change(place: Where, address: string, fields: Fields) {
   if (place.book) return addressBooks.editContact(place.book, address, fields, place.contact)
   const { account, source } = writerAt(place)
   const contact = place.contact ?? (await source.find(account, address))
@@ -163,7 +163,7 @@ async function change(place: Place, address: string, fields: Fields) {
 }
 
 /** Deletes the contact at `place` after adding the contact at `into` (same account or book) to its groups; a contact that is already gone counts as deleted. */
-async function deleteContact(place: Place, into: Place) {
+async function deleteContact(place: Where, into: Where) {
   if (place.book) return addressBooks.deleteContact(place.book, place.contact!, into.contact!)
   const { account, source } = writerAt(place)
   await source.remove(account, place.contact!, into.contact!)
@@ -172,13 +172,13 @@ async function deleteContact(place: Place, into: Place) {
 }
 
 /** The picture of the contact at `place`, or null. */
-export async function contactPicture(place: Place): Promise<Picture | null> {
+export async function contactPicture(place: Where): Promise<Picture | null> {
   if (place.book) return addressBooks.cardPicture(place.book, place.contact!)
   const { account, source } = writerAt(place)
   return source.photo(account, place.contact!)
 }
 
-async function setPicture(place: Place, picture: Picture) {
+async function setPicture(place: Where, picture: Picture) {
   if (place.book) return addressBooks.setCardPicture(place.book, place.contact!, picture)
   const { account, source } = writerAt(place)
   await source.setPhoto(account, place.contact!, picture)
