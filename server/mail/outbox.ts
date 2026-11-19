@@ -357,7 +357,6 @@ function calledOffWith(action: Action) {
   copyChanged(action)
 }
 
-/** Tells the windows that the copy changed with an action, kept or called off. */
 function copyChanged(action: Action) {
   changed()
   emit({ type: 'mail', accountId: action.accountId })

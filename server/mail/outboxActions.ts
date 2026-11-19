@@ -59,7 +59,6 @@ export type Action = FlagAction | MoveAction | RestoreAction | DiscardAction | E
 /** An action as passed in for storing: without its ID and timestamp, which keeping gives it. */
 export type Unkept<A extends Action = Action> = A extends Action ? Omit<A, 'id' | 'at'> : never
 
-/** Whether an action changes the folders the server has. */
 export const changesFolders = (action: Action) => ['make', 'rename', 'delete'].includes(action.kind)
 
 /** Whether an action changes the folder list as it shows: the folders, or a label's color. */

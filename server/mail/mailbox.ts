@@ -243,7 +243,7 @@ function keeper(where: Keeper): Keeping {
   }[where]
 }
 
-/** Filters Dispatch keeps as a list it writes whole, read by `read` and written by `write`. */
+/** Filters Dispatch keeps as a list it writes whole. */
 function keptWhole(read: (account: Account) => Promise<Rule[]>, write: (account: Account, rules: Rule[]) => unknown): Keeping {
   return {
     list: async (account) => ({ rules: await read(account), foreign: [] }),
