@@ -369,12 +369,7 @@ async function unchanged(account: Account, syncer: Syncer, path: string) {
   syncer.listed.delete(path)
   if (!seen || !cached.folder(account.id, path)?.complete) return false
   if (!seen.status.modseq && seen.at < Date.now() - FLAGS_EVERY) return false
-  if (cache.wantingBodies(account.id, path, keptSince(), 1).length) return false
-  if (cache.wantingHtml(account.id, path, keptSince(), 1).length) return false
-  if (cache.imageBytes() < IMAGES_TOTAL && cache.wantingImages(account.id, path, keptSince(), 1).length) return false
-  const originals = originalsSince()
-  if (originals && cache.sourceBytes() < SOURCES_TOTAL && cache.wantingSources(account.id, path, originals, 1).length) return false
-  if (cache.wantingZones(account.id, path, keptSince(), 1).length) return false
+  if (Object.values(PIECES).some((piece) => (piece.room?.() ?? true) && piece.wanting(account.id, path, 1).length)) return false
   if (!seen.status.modseq && allFlagsDue(cached.folder(account.id, path))) return false
   if (listed) return same(statusOf(listed), seen.status)
   const client = await connection(account, syncer)
@@ -423,23 +418,16 @@ async function sync(account: Account, syncer: Syncer, path: string) {
   const flagsChecked = found.allFlags || !found.state ? new Date().toISOString() : null
   cache.saveFolder(account.id, path, { uidvalidity, modseq, complete: true, uidnext: Number(box.uidNext) || null, flagsChecked })
   syncer.seen.set(path, { status, at: Date.now() })
-  // On Gmail: find out which messages other folders already have and share their cached data before fetching anything again.
-  const ids = await emailIds(account, syncer, path)
-  // The newest mail is fetched whole (text, HTML, images and files derive from the source); older mail piece by piece.
-  const sources = await recentSources(account, syncer, path)
-  const bodies = await recentBodies(account, syncer, path)
-  const html = await recentHtml(account, syncer, path)
-  const images = await recentImages(account, syncer, path)
-  const files = await attachedFiles(account, syncer, path)
-  const zones = await senderZones(account, syncer, path)
-  const meetings = await meetingMail(account, syncer, path)
+  // On Gmail, the IDs come first: messages other folders already have share what is kept of them rather than fetch it again.
+  const done: Record<string, number> = {}
+  for (const [name, piece] of Object.entries(PIECES)) done[name] = await backfill(account, syncer, path, piece)
   // Messages that left the folder leave orphaned source files, which are swept here.
   if (gone.length || !found.state) cache.sweep()
   const changes = gone.length + wanted.length + flags
-  if (changes || ids || bodies || html || images || files || zones || meetings || sources) log.info('sync: synced', { account: account.id, folder: path, qresync: Boolean(found.qresync), new: wanted.length, gone: gone.length, flags, ids, bodies, html, images, files, zones, meetings, sources })
+  if (changes || Object.values(done).some(Boolean)) log.info('sync: synced', { account: account.id, folder: path, qresync: Boolean(found.qresync), new: wanted.length, gone: gone.length, flags, ...done })
   // New HTML can supply a row's action link and a better preview.
-  if (changes || html || ids) onChange?.(account.id)
-  const more = bodies === BODIES || html === HTMLS || images === IMAGES || files === FILES || zones === ZONES || meetings === MEETINGS || sources === SOURCES
+  if (changes || done.html || done.ids) onChange?.(account.id)
+  const more = Object.entries(PIECES).some(([name, piece]) => done[name] === piece.most)
   // Skipped for an account stopped in the meantime, which soon() would otherwise start syncing again.
   if (more && syncers.get(account.id) === syncer) soon(account, path)
   return changes
@@ -563,135 +551,108 @@ async function changedFlags(account: Account, client: ImapFlow, path: string, st
   return { flags: flags + cache.putLabels(account.id, path, new Map(fetched.flatMap((m): [number, string[]][] => (m.labels ? [[m.uid, mailMessages.ownLabels(m.labels)]] : [])))), all }
 }
 
-/** Fetches the HTML of the newest messages that lack stored HTML, up to HTMLS; returns how many. */
-async function recentHtml(account: Account, syncer: Syncer, path: string) {
-  const since = keptSince()
-  let done = 0
-  while (done < HTMLS) {
-    const uids = cache.wantingHtml(account.id, path, since, Math.min(100, HTMLS - done))
-    if (!uids.length) break
-    await eachKept(account, syncer, path, uids, mailMessages.htmlOf, (html) => html, '', (html) => cache.putHtml(account.id, path, html))
-    done += uids.length
-  }
-  return done
+/**
+ * What a sync fetches of messages besides their headers, in this order: what lacks it, newest first, `round` at a time
+ * and up to `most` per folder sync (a folder with more goes to the back of the queue for the rest), while `room` allows.
+ */
+type Piece<W = unknown> = {
+  most: number
+  round: number
+  room?(): boolean
+  wanting(accountId: string, path: string, limit: number): W[]
+  keep(account: Account, syncer: Syncer, path: string, wanting: W[]): Promise<void>
+}
+const piece = <W>(kept: Piece<W>): Piece => kept
+
+const PIECES = {
+  // Gmail's IDs, for messages cached before they were stored, all of a folder in one sync since they are small; '' where the host has none.
+  ids: piece({
+    most: Infinity,
+    round: 5000,
+    wanting: cacheGmail.wantingEmailIds,
+    keep: (account, syncer, path, uids) => eachKept(account, syncer, path, uids, byUid({ uid: true, emailId: true }), (m) => m.emailId ?? '', '', (ids) => cacheGmail.putEmailIds(account.id, path, ids)),
+  }),
+  // The newest mail as it came, so it opens fully offline, with the text, HTML, images and attachment names it holds,
+  // which the pieces below then find stored; a message too large to store gets them fetched one by one instead.
+  sources: piece({
+    most: SOURCES,
+    round: 50,
+    room: () => originalsSince() != null && cache.sourceBytes() < SOURCES_TOTAL,
+    wanting: (accountId, path, limit) => cache.wantingSources(accountId, path, originalsSince()!, limit),
+    keep: (account, syncer, path, uids) => {
+      const whole = async (m: Parameters<typeof mailMessages.piecesOf>[0]) => ({ source: m.source, ...(await mailMessages.piecesOf(m)) })
+      return eachKept(account, syncer, path, uids, mailMessages.sourcesOf, whole, null, (kept) => {
+        cache.putSources(account.id, path, new Map([...kept].map(([uid, m]) => [uid, m?.source ?? null])))
+        const of = <P extends 'body' | 'headers' | 'html' | 'images' | 'files'>(piece: P) => new Map([...kept].flatMap(([uid, m]): [number, NonNullable<typeof m>[P]][] => (m ? [[uid, m[piece]]] : [])))
+        cache.putBodies(account.id, path, of('body'))
+        cache.putHeaders(account.id, path, of('headers'))
+        cache.putHtml(account.id, path, of('html'))
+        cache.putImages(account.id, path, of('images'))
+        cache.putFiles(account.id, path, of('files'))
+        originalsKept(account, path, [...kept].flatMap(([uid, m]) => (m?.source ? [uid] : [])))
+      })
+    },
+  }),
+  bodies: piece({
+    most: BODIES,
+    round: 100,
+    wanting: (accountId, path, limit) => cache.wantingBodies(accountId, path, keptSince(), limit),
+    keep: (account, syncer, path, uids) => {
+      const read = async (m: Fetched) => ({ body: (await mailMessages.bodyText(m)).slice(0, mailMessages.BODY_MOST), headers: headOf(m.headers?.toString() ?? '') })
+      return eachKept(account, syncer, path, uids, byUid(finding.BODY), read, { body: '', headers: '' }, (kept) => {
+        cache.putBodies(account.id, path, new Map([...kept].map(([uid, m]) => [uid, m.body])))
+        cache.putHeaders(account.id, path, new Map([...kept].map(([uid, m]) => [uid, m.headers])))
+      })
+    },
+  }),
+  html: piece({
+    most: HTMLS,
+    round: 100,
+    wanting: (accountId, path, limit) => cache.wantingHtml(accountId, path, keptSince(), limit),
+    keep: (account, syncer, path, uids) => eachKept(account, syncer, path, uids, mailMessages.htmlOf, (html) => html, '', (html) => cache.putHtml(account.id, path, html)),
+  }),
+  // The images recent HTML shows from the message's own parts, which it is looked for in.
+  images: piece({
+    most: IMAGES,
+    round: 50,
+    room: () => cache.imageBytes() < IMAGES_TOTAL,
+    wanting: (accountId, path, limit) => cache.wantingImages(accountId, path, keptSince(), limit),
+    keep: (account, syncer, path, wanting) => {
+      const of = new Map(wanting.map((w) => [w.uid, w]))
+      const fetch = (client: ImapFlow, uids: number[]) => mailMessages.imagesOf(client, uids.map((uid) => of.get(uid)!))
+      return eachKept(account, syncer, path, [...of.keys()], fetch, (images) => images, [], (images) => cache.putImages(account.id, path, images))
+    },
+  }),
+  files: piece({
+    most: FILES,
+    round: 100,
+    wanting: cache.wantingFiles,
+    keep: (account, syncer, path, uids) => eachKept(account, syncer, path, uids, byUid({ uid: true, bodyStructure: true }), (m) => mailMessages.filesIn(m.bodyStructure), [], (files) => cache.putFiles(account.id, path, files)),
+  }),
+  // The sender's offset from UTC, from the Date header, for recent mail cached before it was stored.
+  zones: piece({
+    most: ZONES,
+    round: 1000,
+    wanting: (accountId, path, limit) => cache.wantingZones(accountId, path, keptSince(), limit),
+    keep: (account, syncer, path, uids) => eachKept(account, syncer, path, uids, byUid({ uid: true, headers: ['date'] }), (m) => mailMessages.zoneIn(m.headers?.toString() ?? ''), '', (zones) => cache.putZones(account.id, path, zones)),
+  }),
+  // Whether mail cached before that was stored concerns a meeting, from its structure.
+  meetings: piece({
+    most: MEETINGS,
+    round: 1000,
+    wanting: cache.wantingMeetings,
+    keep: (account, syncer, path, uids) => eachKept(account, syncer, path, uids, byUid({ uid: true, bodyStructure: true, headers: ['content-class'] }), mailMessages.aboutMeeting, false, (meetings) => cache.putMeetings(account.id, path, meetings)),
+  }),
 }
 
-/**
- * Fetches inline images that recent messages' HTML shows from their own parts, up to IMAGES messages; returns how many.
- * Runs after the HTML in the same round, for the same days, and stops once stored images reach IMAGES_TOTAL.
- */
-async function recentImages(account: Account, syncer: Syncer, path: string) {
-  const since = keptSince()
+/** Fetches and keeps a piece of the folder's messages that lack it, up to its `most`; returns of how many. */
+async function backfill(account: Account, syncer: Syncer, path: string, piece: Piece) {
   let done = 0
-  while (done < IMAGES && cache.imageBytes() < IMAGES_TOTAL) {
-    const wanting = cache.wantingImages(account.id, path, since, Math.min(50, IMAGES - done))
+  while (done < piece.most && (piece.room?.() ?? true)) {
+    const wanting = piece.wanting(account.id, path, Math.min(piece.round, piece.most - done))
     if (!wanting.length) break
-    const of = new Map(wanting.map((w) => [w.uid, w]))
-    const fetch = (client: ImapFlow, uids: number[]) => mailMessages.imagesOf(client, uids.map((uid) => of.get(uid)!))
-    await eachKept(account, syncer, path, [...of.keys()], fetch, (images) => images, [], (images) => cache.putImages(account.id, path, images))
+    await piece.keep(account, syncer, path, wanting)
     done += wanting.length
-  }
-  return done
-}
-
-/**
- * Fetches recent messages as raw source, up to SOURCES, so they open fully offline, and stores the text, HTML, images
- * and attachment names derived from them (so the separate fetches find them already stored); returns how many. This
- * runs first in a sync round, for the days Settings → Advanced sets, and stops at SOURCES_TOTAL; a message too large
- * to store gets its parts fetched individually instead.
- */
-async function recentSources(account: Account, syncer: Syncer, path: string) {
-  const since = originalsSince()
-  let done = 0
-  while (since && done < SOURCES && cache.sourceBytes() < SOURCES_TOTAL) {
-    const uids = cache.wantingSources(account.id, path, since, Math.min(50, SOURCES - done))
-    if (!uids.length) break
-    const whole = async (m: Parameters<typeof mailMessages.piecesOf>[0]) => ({ source: m.source, ...(await mailMessages.piecesOf(m)) })
-    await eachKept(account, syncer, path, uids, mailMessages.sourcesOf, whole, null, (kept) => {
-      cache.putSources(account.id, path, new Map([...kept].map(([uid, m]) => [uid, m?.source ?? null])))
-      const of = <P extends 'body' | 'headers' | 'html' | 'images' | 'files'>(piece: P) => new Map([...kept].flatMap(([uid, m]): [number, NonNullable<typeof m>[P]][] => (m ? [[uid, m[piece]]] : [])))
-      cache.putBodies(account.id, path, of('body'))
-      cache.putHeaders(account.id, path, of('headers'))
-      cache.putHtml(account.id, path, of('html'))
-      cache.putImages(account.id, path, of('images'))
-      cache.putFiles(account.id, path, of('files'))
-      originalsKept(account, path, [...kept].flatMap(([uid, m]) => (m?.source ? [uid] : [])))
-    })
-    done += uids.length
-  }
-  return done
-}
-
-/** Fetches the plain text of recent messages that lack stored text, up to BODIES; returns how many. */
-async function recentBodies(account: Account, syncer: Syncer, path: string) {
-  const since = keptSince()
-  let done = 0
-  while (done < BODIES) {
-    const uids = cache.wantingBodies(account.id, path, since, Math.min(100, BODIES - done))
-    if (!uids.length) break
-    const read = async (m: Fetched) => ({ body: (await mailMessages.bodyText(m)).slice(0, mailMessages.BODY_MOST), headers: headOf(m.headers?.toString() ?? '') })
-    await eachKept(account, syncer, path, uids, byUid(finding.BODY), read, { body: '', headers: '' }, (kept) => {
-      cache.putBodies(account.id, path, new Map([...kept].map(([uid, m]) => [uid, m.body])))
-      cache.putHeaders(account.id, path, new Map([...kept].map(([uid, m]) => [uid, m.headers])))
-    })
-    done += uids.length
-  }
-  return done
-}
-
-/**
- * Backfills the sender's UTC offset (from the Date header) of the last year's messages cached before it was stored, up
- * to ZONES; returns how many. Mail fetched since has it from the start.
- */
-async function senderZones(account: Account, syncer: Syncer, path: string) {
-  const since = keptSince()
-  let done = 0
-  while (done < ZONES) {
-    const uids = cache.wantingZones(account.id, path, since, Math.min(1000, ZONES - done))
-    if (!uids.length) break
-    const date = (m: Fetched) => mailMessages.zoneIn(m.headers?.toString() ?? '')
-    await eachKept(account, syncer, path, uids, byUid({ uid: true, headers: ['date'] }), date, '', (zones) => cache.putZones(account.id, path, zones))
-    done += uids.length
-  }
-  return done
-}
-
-/**
- * Backfills whether messages concern a meeting (from their structure) for those cached before that was stored, up to
- * MEETINGS; returns how many. Mail fetched since has it from the start.
- */
-async function meetingMail(account: Account, syncer: Syncer, path: string) {
-  let done = 0
-  while (done < MEETINGS) {
-    const uids = cache.wantingMeetings(account.id, path, Math.min(1000, MEETINGS - done))
-    if (!uids.length) break
-    await eachKept(account, syncer, path, uids, byUid({ uid: true, bodyStructure: true, headers: ['content-class'] }), mailMessages.aboutMeeting, false, (meetings) => cache.putMeetings(account.id, path, meetings))
-    done += uids.length
-  }
-  return done
-}
-
-/**
- * Backfills Gmail IDs for messages cached before they were stored (newer mail gets them with its headers); all of a
- * folder in one sync since they are small; '' where the host has none. Returns how many.
- */
-async function emailIds(account: Account, syncer: Syncer, path: string) {
-  let done = 0
-  for (let uids: number[]; (uids =cacheGmail.wantingEmailIds(account.id, path, 5000)).length; done += uids.length) {
-    await eachKept(account, syncer, path, uids, byUid({ uid: true, emailId: true }), (m) => m.emailId ?? '', '', (ids) => cacheGmail.putEmailIds(account.id, path, ids))
-  }
-  return done
-}
-
-/** Fetches the attachment names of messages that have attachments, up to FILES messages; returns how many. */
-async function attachedFiles(account: Account, syncer: Syncer, path: string) {
-  let done = 0
-  while (done < FILES) {
-    const uids = cache.wantingFiles(account.id, path, Math.min(100, FILES - done))
-    if (!uids.length) break
-    const names = (m: Fetched) => mailMessages.filesIn(m.bodyStructure)
-    await eachKept(account, syncer, path, uids, byUid({ uid: true, bodyStructure: true }), names, [], (files) => cache.putFiles(account.id, path, files))
-    done += uids.length
   }
   return done
 }

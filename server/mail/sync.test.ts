@@ -15,6 +15,7 @@ import * as cached from './cacheReading.ts'
 import * as outbox from './outbox.ts'
 import * as sync from './sync.ts'
 import * as cachePages from './cachePages.ts'
+import { database } from './cacheDb.ts'
 import * as mailConnections from './connections.ts'
 import * as mailFolders from './folders.ts'
 import * as imap from './imap.ts'
@@ -270,6 +271,19 @@ describe('mail about a meeting', () => {
     host.add('INBOX', [{ subject: 'Hi' }, { subject: 'Invitation: Offsite', contentType: 'text/calendar; method=REQUEST', body: 'BEGIN:VCALENDAR\r\nEND:VCALENDAR' }])
     await sync.soon(account, 'INBOX')
     expect(cachePages.withAddress(account.id, 'anna@example.com').map((m) => [m.subject, m.meeting]).sort()).toEqual([['Hi', false], ['Invitation: Offsite', true]])
+    expect(cache.wantingMeetings(account.id, 'INBOX', 10)).toEqual([])
+  })
+
+  it('is looked for in more of the mail kept before than one sync takes', async () => {
+    host.add('INBOX', Array.from({ length: 2001 }, (_, i) => ({ subject: `Message ${i + 1}`, date: new Date(Date.UTC(2024, 0, 1, 0, i)) })))
+    await sync.soon(account, 'INBOX')
+    database().exec('UPDATE messages SET meeting = NULL')
+    const first = sync.soon(account, 'INBOX', { heard: true })
+    // Another folder synced meanwhile has the connection leave the inbox, whose STATUS then shows nothing new.
+    await sync.soon(account, 'Sent', { heard: true })
+    await first
+    // The rest goes to the back of the queue, which this joins.
+    await sync.soon(account, 'INBOX')
     expect(cache.wantingMeetings(account.id, 'INBOX', 10)).toEqual([])
   })
 })
