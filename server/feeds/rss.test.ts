@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { feedLinks, iconLinks, opmlFolders, readArticle, readFeed, readOpml, textFromHtml, toOpml } from './rss.ts'
+import { feedLinks, iconLinks, readFeed } from './rss.ts'
+import { readArticle } from './article.ts'
+import { readOpml, toOpml } from './opml.ts'
+import { textFromHtml } from '../text/html.ts'
 
 const RSS = `<?xml version="1.0" encoding="UTF-8"?>
 <rss version="2.0" xmlns:content="http://purl.org/rss/1.0/modules/content/" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:atom="http://www.w3.org/2005/Atom">
@@ -565,13 +568,13 @@ describe('OPML', () => {
         </outline>
         <outline type="rss" text="Again" xmlUrl="https://ars.example/feed"/>
       </body></opml>`
-    expect(readOpml(opml)).toEqual([
+    expect(readOpml(opml).feeds).toEqual([
       { url: 'https://ars.example/feed', title: 'Ars & more', folder: 'Tech' },
       { url: 'https://two.example/rss', title: 'Only a title', folder: 'Tech' },
       // A folder in a folder is the outer one's: Dispatch keeps one level of them.
       { url: 'https://three.example/rss', title: 'Three', folder: 'Tech' },
     ])
-    expect(readOpml('<opml><body><outline type="rss" text="Loose" xmlUrl="https://loose.example/rss"/></body></opml>')).toEqual([
+    expect(readOpml('<opml><body><outline type="rss" text="Loose" xmlUrl="https://loose.example/rss"/></body></opml>').feeds).toEqual([
       { url: 'https://loose.example/rss', title: 'Loose', folder: null },
     ])
     expect(() => readOpml('<rss></rss>')).toThrow('That is not an OPML file.')
@@ -583,12 +586,14 @@ describe('OPML', () => {
       <outline type="rss" text="Feed https" xmlUrl="feed:https://two.example/rss"/>
       <outline type="rss" text="Odd scheme" xmlUrl="ftp://three.example/rss"/>
     </body></opml>`
-    expect(readOpml(opml)).toEqual([
-      { url: 'https://one.example/rss', title: 'Feed scheme', folder: null },
-      { url: 'https://two.example/rss', title: 'Feed https', folder: null },
-      { url: 'ftp://three.example/rss', title: 'Odd scheme', folder: null },
-    ])
-    expect(opmlFolders(opml)).toEqual([])
+    expect(readOpml(opml)).toEqual({
+      feeds: [
+        { url: 'https://one.example/rss', title: 'Feed scheme', folder: null },
+        { url: 'https://two.example/rss', title: 'Feed https', folder: null },
+        { url: 'ftp://three.example/rss', title: 'Odd scheme', folder: null },
+      ],
+      folders: [],
+    })
   })
 
   it('writes OPML that reads back as it was', () => {
@@ -600,7 +605,7 @@ describe('OPML', () => {
     expect(opml).toContain('<dateCreated>Wed, 21 Oct 2026 12:00:00 GMT</dateCreated>')
     expect(opml).toContain('xmlUrl="https://a.example/feed?x=1&amp;y=2" htmlUrl="https://a.example/"')
     expect(opml).toContain('<outline text="News &amp; such" title="News &amp; such">')
-    expect(readOpml(opml)).toEqual(feeds.map(({ url, title, folder }) => ({ url, title, folder })))
+    expect(readOpml(opml).feeds).toEqual(feeds.map(({ url, title, folder }) => ({ url, title, folder })))
     // An empty folder is an outline with nothing in it.
     expect(toOpml(feeds, new Date(), ['Later', 'News & such']).match(/<outline text="[^"]*" title="[^"]*">/g)).toEqual([
       '<outline text="News &amp; such" title="News &amp; such">',

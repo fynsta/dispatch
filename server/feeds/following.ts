@@ -3,7 +3,8 @@ import { randomUUID } from 'node:crypto'
 import * as log from '../log.ts'
 import { fetched } from '../syncing.ts'
 import { shownHost } from '../net/hosts.ts'
-import { feedLinks, opmlFolders, readFeed, readOpml, toOpml } from './rss.ts'
+import { feedLinks, readFeed } from './rss.ts'
+import { readOpml, toOpml } from './opml.ts'
 import { t } from '../text/words.ts'
 import { dueAfter, findIcon, getFeed, saveFirst } from './fetching.ts'
 import { folderNames, keepFolder } from './folders.ts'
@@ -78,9 +79,8 @@ export const exportOpml = () => toOpml(list(), new Date(), folderNames())
  * Returns { added, known, failed: [{ url, title, error }] }.
  */
 export async function importOpml(text: string): Promise<Imported> {
-  const listed = readOpml(text)
-  const folderNamesInFile = opmlFolders(text)
-  inTransaction(() => folderNamesInFile.forEach(keepFolder))
+  const { feeds: listed, folders } = readOpml(text)
+  inTransaction(() => folders.forEach(keepFolder))
   const followed = new Set(list().map((f) => f.url))
   const waiting = listed.filter((f) => !followed.has(f.url))
   const result: Imported = { added: 0, known: listed.length - waiting.length, failed: [] }

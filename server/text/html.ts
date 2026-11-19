@@ -26,21 +26,49 @@ const withBreaks = (html: string | null | undefined) =>
     (_, open, text) => `${open}${text.replace(/\r?\n$/, '').replace(/\r?\n/g, '<br>')}</div>`,
   )
 
-const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' }
-
 /** Text of HTML too deep for `convert`: drops tags, with block elements starting new lines. */
 function flatText(html: string | null | undefined) {
-  return String(html ?? '')
-    .replace(/<\/?(?:br|p|div|tr|li|h[1-6]|blockquote|table|ul|ol)\b[^<>]*>/gi, '\n')
-    .replace(/<[^<>]*>/g, '')
-    .replace(/&(#x[0-9a-f]+|#\d+|\w+);/gi, (whole, name) => {
-      if (name[0] !== '#') return ENTITIES[name.toLowerCase()] ?? whole
-      const code = name[1].toLowerCase() === 'x' ? parseInt(name.slice(2), 16) : Number(name.slice(1))
-      return code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : whole
-    })
+  return decodeEntities(
+    String(html ?? '')
+      .replace(/<\/?(?:br|p|div|tr|li|h[1-6]|blockquote|table|ul|ol)\b[^<>]*>/gi, '\n')
+      .replace(/<[^<>]*>/g, ''),
+  )
     .replace(/[ \t]+\n/g, '\n')
     .replace(/\n{3,}/g, '\n\n')
     .trim()
+}
+
+/** Plain text of HTML without converting it, for previews and search: blocks on lines of their own, spaces collapsed. */
+export function textFromHtml(html: string) {
+  return decodeEntities(
+    html
+      .replace(/<(script|style|head)\b[\s\S]*?<\/\1>/gi, ' ')
+      .replace(/<br\s*\/?>|<\/(?:p|div|li|h[1-6]|blockquote|tr)>/gi, '\n')
+      .replace(/<[^>]+>/g, ' '),
+  )
+    .replace(/[ \t ]+/g, ' ')
+    .replace(/ *\n[\s]*/g, '\n')
+    .trim()
+}
+
+const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', hellip: '…', mdash: '—', ndash: '–', lsquo: '‘', rsquo: '’', ldquo: '“', rdquo: '”', copy: '©', reg: '®', trade: '™', laquo: '«', raquo: '»', middot: '·', bull: '•' }
+
+export function decodeEntities(text: string) {
+  return text.replace(/&(?:#(\d+)|#x([\da-f]+)|([a-z][a-z\d]*));/gi, (whole, dec, hex, name) => {
+    const code = dec ? Number(dec) : hex ? parseInt(hex, 16) : null
+    if (code !== null) return code > 0 && code < 0x110000 ? String.fromCodePoint(code) : whole
+    return ENTITIES[name] ?? entity(name) ?? whole
+  })
+}
+
+// Resolves entity names beyond ENTITIES (&eacute;, &euro;) with the HTML parser, cached per name.
+const entityCache: Map<string, string | null> = new Map()
+function entity(name: string) {
+  if (!entityCache.has(name)) {
+    const resolved = parseHTML(`<p>&${name};</p>`).document.querySelector('p')?.textContent
+    entityCache.set(name, resolved && resolved !== `&${name};` ? resolved : null)
+  }
+  return entityCache.get(name)
 }
 
 /** Signature of an html-to-text formatter (the library ships without types): element, node walker, text builder, options. */

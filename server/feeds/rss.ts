@@ -1,9 +1,6 @@
 import { createHash } from 'node:crypto'
-import { isProbablyReaderable, Readability } from '@mozilla/readability'
 import { XMLParser } from 'fast-xml-parser'
-import { parseHTML } from 'linkedom'
-import { documentOf } from '../text/html.ts'
-import { t } from '../text/words.ts'
+import { decodeEntities, documentOf, textFromHtml } from '../text/html.ts'
 import { shownHost } from '../net/hosts.ts'
 import { escapeHtml as escape } from '../text/escape.ts'
 
@@ -17,7 +14,9 @@ export type Feed = { title: string; siteUrl: string | null; icon: string | null;
 // The output of fast-xml-parser or JSON.parse: untyped, since it is whatever the feed contains.
 export type Parsed = any
 
-const options = {
+// Text elements are kept raw instead of parsed into nodes, because they may contain markup, escaped or not: Atom's
+// XHTML, and HTML that a feed writes unescaped into its title or description (see `feedText`).
+const feedParser = new XMLParser({
   ignoreAttributes: false,
   attributeNamePrefix: '@',
   textNodeName: '#text',
@@ -26,13 +25,7 @@ const options = {
   trimValues: true,
   htmlEntities: true,
   // These elements may occur once or many times; always parse them as arrays.
-  isArray: (name: string) => ['item', 'entry', 'link', 'category', 'outline', 'enclosure'].includes(name),
-}
-const parser = new XMLParser(options)
-// Text elements are kept raw instead of parsed into nodes, because they may contain markup, escaped or not: Atom's
-// XHTML, and HTML that a feed writes unescaped into its title or description (see `feedText`).
-const feedParser = new XMLParser({
-  ...options,
+  isArray: (name: string) => ['item', 'entry', 'link', 'category', 'enclosure'].includes(name),
   stopNodes: ['title', 'description', 'content:encoded', 'content', 'summary', 'itunes:summary', 'dc:title', 'dc:description'].map((name) => `*.${name}`),
 })
 
@@ -271,8 +264,8 @@ export function feedLinks(html: string, url: string) {
   for (const attribute of linkTags(html)) {
     if (!/\balternate\b/i.test(attribute('rel') ?? '')) continue
     if (!/^application\/(?:rss\+xml|atom\+xml|feed\+json|json)$/i.test(attribute('type')?.trim() ?? '')) continue
-    const href = absolute(decode(attribute('href') ?? ''), url)
-    if (href && !found.some((f) => f.url === href)) found.push({ url: href, title: decode(attribute('title') ?? '') })
+    const href = absolute(decodeEntities(attribute('href') ?? ''), url)
+    if (href && !found.some((f) => f.url === href)) found.push({ url: href, title: decodeEntities(attribute('title') ?? '') })
   }
   return found
 }
@@ -286,7 +279,7 @@ export function iconLinks(html: string, url: string) {
   for (const attribute of linkTags(html)) {
     const rel = (attribute('rel') ?? '').toLowerCase().split(/\s+/)
     if (!rel.includes('icon') && !rel.includes('apple-touch-icon')) continue
-    const href = absolute(decode(attribute('href') ?? ''), url)
+    const href = absolute(decodeEntities(attribute('href') ?? ''), url)
     const size = Math.max(0, ...(attribute('sizes') ?? '').split(/\s+/).map((s) => parseInt(s) || 0))
     if (href) found.push({ href, rank: rel.includes('apple-touch-icon') ? 10_000 : size })
   }
@@ -295,176 +288,11 @@ export function iconLinks(html: string, url: string) {
   return [...new Set([...listed, ...(fallback ? [fallback] : [])])]
 }
 
-/** The feeds an OPML file lists at any depth: [{ url, title, folder }], each URL once. */
-export const readOpml = (text: string) => parseOpml(text).feeds
-
-/** The top-level folder names in an OPML file, including folders without feeds. */
-export const opmlFolders = (text: string) => parseOpml(text).folders
-
-function parseOpml(text: string) {
-  let doc
-  try {
-    doc = parser.parse(text.replace(/^\uFEFF/, ''))
-  } catch {
-    throw new Error(t('That is not an OPML file.'))
-  }
-  if (!doc.opml?.body) throw new Error(t('That is not an OPML file.'))
-  const found: Map<string, { url: string; title: string; folder: string | null }> = new Map()
-  // OPML titles are plain text, unlike the HTML some feeds use.
-  const titleOf = (outline: Parsed) => String(outline['@title'] ?? outline['@text'] ?? '').replace(/\s+/g, ' ').trim()
-  // An outline without a feed URL is a folder; nested folders flatten into the outermost, since only one level is kept.
-  const folders: Set<string> = new Set()
-  const walk = (outlines: Parsed[] = [], folder: string | null = null) => {
-    for (const outline of outlines) {
-      // An outline with an xmlUrl is a feed even when the URL can't be followed: it stays as written so that
-      // subscribing reports the error, instead of being mistaken for a folder.
-      const given = String(outline['@xmlUrl'] ?? outline['@xmlurl'] ?? '').trim()
-      const url = given ? (absolute(given.replace(/^feed:(?=https?:\/\/)/i, '').replace(/^feed:(\/\/)?/i, 'https://')) ?? given) : null
-      if (url && !found.has(url)) found.set(url, { url, title: titleOf(outline), folder })
-      const name = url ? null : titleOf(outline) || null
-      if (!folder && name && !outline['@type']) folders.add(name)
-      walk(outline.outline, folder ?? name)
-    }
-  }
-  walk(doc.opml.body.outline)
-  return { feeds: [...found.values()], folders: [...folders] }
-}
-
-/**
- * OPML for `feeds`, with each folder an outline around its feeds; each of `folders` that has no feed becomes an empty
- * outline.
- */
-export type Listed = { url: string; title: string; siteUrl?: string | null; folder?: string | null }
-export function toOpml(feeds: Listed[], now: Date = new Date(), folders: string[] = []) {
-  const outline = (f: Listed, indent: string) => `${indent}<outline type="rss" text="${escape(f.title)}" title="${escape(f.title)}" xmlUrl="${escape(f.url)}"${f.siteUrl ? ` htmlUrl="${escape(f.siteUrl)}"` : ''}/>`
-  const named = [...new Set([...(feeds.map((f) => f.folder).filter(Boolean) as string[]), ...folders])]
-  const outlines = [
-    ...named.flatMap((folder) => [
-      `    <outline text="${escape(folder)}" title="${escape(folder)}">`,
-      ...feeds.filter((f) => f.folder === folder).map((f) => outline(f, '      ')),
-      '    </outline>',
-    ]),
-    ...feeds.filter((f) => !f.folder).map((f) => outline(f, '    ')),
-  ]
-  return [
-    '<?xml version="1.0" encoding="UTF-8"?>',
-    '<opml version="2.0">',
-    `  <head><title>Feeds in Dispatch</title><dateCreated>${now.toUTCString()}</dateCreated></head>`,
-    '  <body>',
-    ...outlines,
-    '  </body>',
-    '</opml>',
-    '',
-  ].join('\n')
-}
-
 /** Yields each <link> tag of a page as a function that reads an attribute by name. */
 function* linkTags(html: string): Generator<(name: string) => string | undefined> {
   for (const [tag] of html.matchAll(/<link\b[^>]*>/gi)) {
     yield (name) => tag.match(new RegExp(`\\b${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s>]+))`, 'i'))?.slice(1).find((v) => v !== undefined)
   }
-}
-
-/**
- * Extracts the article from the page at `url` without menus, sidebars and footer, as { html, text, title }; null when
- * there is none. Links and images are made absolute.
- */
-export function readArticle(page: string, url: string) {
-  // A page with too little to read (Daring Fireball's linked posts) has no article; Readability would return the whole page.
-  if (!readable(page)) return null
-  const { document } = parseHTML(page)
-  const article = new Readability(document).parse()
-  if (!article?.content) return null
-  const content = documentOf(article.content)
-  const absolute = (value: string) => {
-    try {
-      return new URL(value, url).href
-    } catch {
-      return value
-    }
-  }
-  for (const [selector, name] of [['a[href]', 'href'], ['img[src]', 'src'], ['source[src]', 'src'], ['video[poster]', 'poster']]) {
-    for (const element of content.querySelectorAll(selector)) {
-      // The selector matched on this attribute, so it exists.
-      const value = (element.getAttribute(name) as string)
-      if (name !== 'href' || !value.startsWith('#')) element.setAttribute(name, absolute(value))
-    }
-  }
-  for (const element of content.querySelectorAll('[srcset]')) {
-    element.setAttribute('srcset', srcset((element.getAttribute('srcset') as string), absolute).map(([address, size]) => address + size).join(', '))
-  }
-  const html = content.body.innerHTML
-  const text = textFromHtml(html)
-  return text ? { html, text, title: article.title ?? '' } : null
-}
-
-/** Whether a page or HTML fragment has enough text to contain an article, per Readability's isProbablyReaderable. */
-export const readable = (html: string) => isProbablyReaderable(/<body\b/i.test(html) ? parseHTML(html).document : documentOf(html))
-
-/**
- * Whether an article extracted from a page is the item's own: at least half of the words the feed sent are in the
- * article. A news aggregator page (Techmeme) holds the item in a line or two, and the extracted "article" is a list of
- * other things. When the feed sent only a few words, such as "Comments", the item's title must appear in the page's
- * title or article instead.
- */
-export function isAbout(article: { title: string; text: string }, { title, text }: { title: string; text: string }) {
-  const words = (value: string) => [...new Set(value.toLowerCase().match(/[\p{L}\p{N}]{3,}/gu) ?? [])]
-  const feedWords = words(text)
-  const byTitle = feedWords.length < FEW
-  const expected = (byTitle ? words(title) : feedWords).slice(0, 60)
-  const found = new Set(words(byTitle ? `${article.title}\n${article.text}` : article.text))
-  return expected.filter((w) => found.has(w)).length >= expected.length / 2
-}
-const FEW = 8
-
-/**
- * Whether the article contains every picture, episode and video the feed sent for the item; a comic is its picture, so
- * a page without it is not the comic, and Substack's page keeps a player's buttons but not what it plays.
- */
-export function showsMedia(article: { html: string }, item: { link: string | null; html: string | null }) {
-  const absolute = (src: string) => {
-    try {
-      // With a null link, URL throws for a relative src and the src is kept as is.
-      return new URL(src, (item.link as string)).href
-    } catch {
-      return src
-    }
-  }
-  const sent = [...(item.html ?? '').matchAll(/<(?:img|audio|video|source)\b[^>]*?\bsrc\s*=\s*(?:"([^"]*)"|'([^']*)')/gi)].map((m) => absolute(m[1] ?? m[2]))
-  return sent.every((src) => article.html.includes(src))
-}
-
-/** Plain text of HTML, used for previews and search. */
-export function textFromHtml(html: string) {
-  return decode(
-    html
-      .replace(/<(script|style|head)\b[\s\S]*?<\/\1>/gi, ' ')
-      .replace(/<br\s*\/?>|<\/(?:p|div|li|h[1-6]|blockquote|tr)>/gi, '\n')
-      .replace(/<[^>]+>/g, ' '),
-  )
-    .replace(/[ \t ]+/g, ' ')
-    .replace(/ *\n[\s]*/g, '\n')
-    .trim()
-}
-
-const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', hellip: '…', mdash: '—', ndash: '–', lsquo: '‘', rsquo: '’', ldquo: '“', rdquo: '”', copy: '©', reg: '®', trade: '™', laquo: '«', raquo: '»', middot: '·', bull: '•' }
-
-function decode(text: string) {
-  return text.replace(/&(?:#(\d+)|#x([\da-f]+)|([a-z][a-z\d]*));/gi, (whole, dec, hex, name) => {
-    const code = dec ? Number(dec) : hex ? parseInt(hex, 16) : null
-    if (code !== null) return code > 0 && code < 0x110000 ? String.fromCodePoint(code) : whole
-    return ENTITIES[name] ?? entity(name) ?? whole
-  })
-}
-
-// Resolves entity names beyond ENTITIES (&eacute;, &euro;) with the HTML parser, cached per name.
-const entityCache: Map<string, string | null> = new Map()
-function entity(name: string) {
-  if (!entityCache.has(name)) {
-    const resolved = parseHTML(`<p>&${name};</p>`).document.querySelector('p')?.textContent
-    entityCache.set(name, resolved && resolved !== `&${name};` ? resolved : null)
-  }
-  return entityCache.get(name)
 }
 
 /** A title (some feeds give HTML) as one line of plain text. */
@@ -492,7 +320,7 @@ function feedText(value: Parsed) {
   if (/<[a-z!/]/i.test(raw.replace(cdata, ''))) return raw.replace(cdata, '$1')
   return raw
     .split(/(<!\[CDATA\[[\s\S]*?\]\]>)/)
-    .map((part) => (part.startsWith('<![CDATA[') ? part.slice(9, -3) : decode(part)))
+    .map((part) => (part.startsWith('<![CDATA[') ? part.slice(9, -3) : decodeEntities(part)))
     .join('')
 }
 
@@ -632,7 +460,7 @@ function absoluteIn(html: string, base?: string) {
  * URL runs to the next whitespace, commas included (Substack's do), and only a comma after the URL or after its
  * descriptor starts the next entry.
  */
-function srcset(value: string, resolve: (address: string) => string) {
+export function srcset(value: string, resolve: (address: string) => string) {
   const pictures: [ string, string, string ][] = []
   let rest = value
   while (rest) {
@@ -673,7 +501,8 @@ function linkOf(links: Parsed[] = []): string | null {
   return link?.['@href'] ?? null
 }
 
-function absolute(href: unknown, base?: string) {
+/** `href` made absolute against `base`, when it is a web address. */
+export function absolute(href: unknown, base?: string) {
   if (!href) return null
   try {
     const url = new URL(String(href).trim(), base)
