@@ -283,7 +283,7 @@ function peopleColumns(m: { from?: Person; to?: Person[]; cc?: Person[]; bcc?: P
 }
 
 /** A message summary as messages.ts produces it for storing: list fields plus Cc, Bcc, Reply-To, an attachment flag and whatever else was fetched. */
-export type Summarised = {
+type Summarised = {
 uid: number; messageId?: string|null; threadId?: string|null; parents?: string[]; from: Person; to?: Person[]
 cc?: Person[]; bcc?: Person[]; replyTo?: Person[]; subject?: string; date: string; seen?: boolean; starred?: boolean
 draft?: boolean; answered?: boolean; forwarded?: boolean; bulk?: boolean; attachment?: boolean; snippet?: string

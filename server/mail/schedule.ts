@@ -52,7 +52,7 @@ import * as mailDrafts from './drafts.ts'
 export type Item = { uid?: number | null; messageId?: string | null }
 type Fields = { id: string; at: string; retry?: string; error?: string; sending?: string; soon?: boolean; held?: boolean; orphaned?: boolean }
 export type Snooze = Fields & { kind: 'snooze'; accountId: string; from: string } & Snoozing
-export type SnoozeHere = Fields & { kind: 'snooze-here'; accountId: string; folder: string; messages: { uid: number; messageId: string | null }[]; ids: string[]; threadId: string | null }
+type SnoozeHere = Fields & { kind: 'snooze-here'; accountId: string; folder: string; messages: { uid: number; messageId: string | null }[]; ids: string[]; threadId: string | null }
 export type Send = Fields & { kind: 'send'; draft: Draft }
 export type Remind = Fields & { kind: 'remind'; accountId: string; messageId: string; subject: string; to: string }
 export type Job = Snooze | SnoozeHere | Send | Remind

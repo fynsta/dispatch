@@ -18,7 +18,7 @@ const TIMEOUT = 10_000
 const RETRY = 3600_000 // how long a host without ManageSieve is assumed to have none
 const FRESH = 10 * 60_000 // how long a host's reported capabilities are cached
 
-export type SieveAccount = MailAccount & { sieve?: Server }
+type SieveAccount = MailAccount & { sieve?: Server }
 
 const probes: Map<string, { extensions: string[] | null; at: number }> = new Map() // account id → { extensions: string[] | null, at }
 

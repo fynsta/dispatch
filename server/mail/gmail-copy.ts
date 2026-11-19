@@ -17,7 +17,7 @@ import * as folders from './folders.ts'
  * `at` records the UID of each copy per folder, so a message that is put back gets its original UIDs again.
  */
 
-export type FlagName = 'seen' | 'starred' | 'answered' | 'forwarded'
+type FlagName = 'seen' | 'starred' | 'answered' | 'forwarded'
 
 export type State = { emailId: string; inbox: boolean; trash: boolean; spam: boolean; draft: boolean; sent: boolean; gone: boolean; labels: string[]; flags: Partial<Record<FlagName, boolean>>; at: Record<string, number> }
 

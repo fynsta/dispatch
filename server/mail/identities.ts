@@ -110,7 +110,7 @@ onForget((id: string) => {
  */
 
 /** A Gmail "Send mail as" address as the Gmail settings API returns it. */
-export type SendAs = { sendAsEmail: string; displayName?: string; isPrimary?: boolean; verificationStatus?: string; signature?: string }
+type SendAs = { sendAsEmail: string; displayName?: string; isPrimary?: boolean; verificationStatus?: string; signature?: string }
 
 const signatureKey = (account: Pick<Account, 'id' | 'email'>, email: string) => (email === account.email ? account.id : `${account.id} ${email}`)
 

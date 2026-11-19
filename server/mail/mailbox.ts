@@ -37,13 +37,13 @@ import * as mailFolders from './folders.ts'
 /** A filter as stored on the host: the user's, or the blocked-senders filter, which sends mail to `spam` and is named BLOCK_NAME where hosts name filters. */
 export type Rule = Filter & { when: { senders?: string[] }; then: { spam?: boolean }; name?: string }
 
-export type ReplyCan = Omit<NonNullable<AutoReplyState>, 'value' | 'where'> & { where: Exclude<Keeper, 'dispatch'> }
+type ReplyCan = Omit<NonNullable<AutoReplyState>, 'value' | 'where'> & { where: Exclude<Keeper, 'dispatch'> }
 
-export type FilterCan = Omit<Filters, 'rules' | 'foreign'>
+type FilterCan = Omit<Filters, 'rules' | 'foreign'>
 
 export type Listed = { rules: Rule[]; foreign: { id: string; description: string }[] }
 
-export type NewRule = Omit<Rule, 'id'>
+type NewRule = Omit<Rule, 'id'>
 
 export type Keeping = { list: (account: Account) => Promise<Listed>; save: (account: Account, rule: NewRule, id?: string | null) => Promise<string>; remove: (account: Account, id: string) => Promise<unknown> }
 
@@ -339,7 +339,7 @@ const ruleOf = (id: string, when: Rule['when'], then: Rule['then']) => ({ id, wh
 
 // Gmail: criteria plus labels to add or remove. A folder is a label; moving to it removes the Inbox label.
 
-export type GmailLabel = { id: string; name: string; type: string; color?: { backgroundColor?: string; textColor?: string } }
+type GmailLabel = { id: string; name: string; type: string; color?: { backgroundColor?: string; textColor?: string } }
 
 const labelCache: Map<string, { labels: GmailLabel[]; at: number }> = new Map() // account id → { labels, at }
 
@@ -375,7 +375,7 @@ async function gmailFilters(account: Account): Promise<Listed> {
   return listed(list, (f) => fromGmail(f, byId), (f) => describeGmail(f, byId))
 }
 
-export type GmailFilter = { id: string; criteria?: { from?: string; to?: string; subject?: string; query?: string; hasAttachment?: boolean }; action?: { addLabelIds?: string[]; removeLabelIds?: string[]; forward?: string } }
+type GmailFilter = { id: string; criteria?: { from?: string; to?: string; subject?: string; query?: string; hasAttachment?: boolean }; action?: { addLabelIds?: string[]; removeLabelIds?: string[]; forward?: string } }
 
 /** A Gmail filter converted to Dispatch's shape, or null if it does something Dispatch filters can't. */
 function fromGmail({ id, criteria = {}, action = {} }: GmailFilter, byId: Map<string, GmailLabel>) {
@@ -464,7 +464,7 @@ async function graphRules(account: Account): Promise<Listed> {
 }
 
 /** An Outlook rule as Graph returns it; its condition and action values have many different shapes. */
-export type GraphRule = { id: string; displayName?: string; sequence?: number; conditions?: Record<string, any>; actions?: Record<string, any>; exceptions?: Record<string, unknown>; isEnabled?: boolean }
+type GraphRule = { id: string; displayName?: string; sequence?: number; conditions?: Record<string, any>; actions?: Record<string, any>; exceptions?: Record<string, unknown>; isEnabled?: boolean }
 
 function fromGraph({ id, conditions = {}, actions = {}, exceptions, isEnabled }: GraphRule, folders: GraphFolders) {
   const KNOWN: Record<string, 'from' | 'to' | 'subject' | 'words'> = { senderContains: 'from', recipientContains: 'to', subjectContains: 'subject', bodyOrSubjectContains: 'words' }

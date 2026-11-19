@@ -9,7 +9,7 @@ import type { FetchMessageObject, ImapFlow } from 'imapflow'
 import { headOf } from '../text/mime.ts'
 import { BODY, SUMMARY, type Listed } from './finding.ts'
 
-export type Watcher = { client: ImapFlow | null; timer: scheduler.Loop | undefined; failures: number; known: number | null; validity: string | null }
+type Watcher = { client: ImapFlow | null; timer: scheduler.Loop | undefined; failures: number; known: number | null; validity: string | null }
 const watchers: Map<string, Watcher> = new Map() // account id → { client, timer, failures }
 
 /**

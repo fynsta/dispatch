@@ -252,7 +252,7 @@ export async function toldOf(account: MailAccount, client: ImapFlow, path: strin
  * of the new UIDs if the host reports them. A host without MOVE gets a copy followed by our own `expunge`, instead of
  * ImapFlow's, whose EXPUNGE could remove other messages marked \Deleted.
  */
-export async function moveOn(client: ImapFlow, uids: string, destination: string): Promise<{ uidMap?: Map<number, number> }> {
+async function moveOn(client: ImapFlow, uids: string, destination: string): Promise<{ uidMap?: Map<number, number> }> {
   if (has(client, 'MOVE')) {
     const result = answered(client, await client.messageMove(uids, destination, { uid: true }))
     if (result === false) throw new Error(t('The server would not move the messages.'))

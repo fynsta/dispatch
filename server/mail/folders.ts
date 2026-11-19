@@ -29,7 +29,7 @@ export const ROLES: Record<string, string> = {
 
 // Role of another user's folder by its name (case-insensitive last path part), for servers that mark special use only
 // for the owner (Dovecot gives a shared folder's special use to no one).
-export const NAMED_ROLES: Record<string, string[]> = {
+const NAMED_ROLES: Record<string, string[]> = {
   sent: ['sent', 'sent items', 'sent messages', 'gesendet', 'gesendete elemente', 'gesendete objekte'],
   drafts: ['drafts', 'entwürfe'],
   archive: ['archive', 'archives', 'archiv'],
@@ -37,7 +37,7 @@ export const NAMED_ROLES: Record<string, string[]> = {
   trash: ['trash', 'deleted items', 'deleted messages', 'papierkorb', 'gelöschte elemente', 'gelöschte objekte'],
 }
 
-export const roleByName = (name: string) => Object.keys(NAMED_ROLES).find((role) => NAMED_ROLES[role].includes(name.toLowerCase())) ?? null
+const roleByName = (name: string) => Object.keys(NAMED_ROLES).find((role) => NAMED_ROLES[role].includes(name.toLowerCase())) ?? null
 
 // The folder snoozed conversations wait in, created by Dispatch; the second name is for hosts that reserve the first.
 export const SNOOZED = ['Snoozed', 'Dispatch Snoozed']
@@ -67,7 +67,7 @@ export function sharedOf(client: ImapFlow | undefined, path: string): { owner: s
 }
 
 /** The user's rights in a shared folder as RFC 4314 MYRIGHTS letters (`lrs`: lookup, read, keep seen state), or null if the server doesn't say. */
-export async function rightsIn(client: ImapFlow, path: string) {
+async function rightsIn(client: ImapFlow, path: string) {
   if (!client.capabilities?.has('ACL')) return null
   let rights: string | null = null
   try {
@@ -164,7 +164,7 @@ export const graphMissing: Map<string, number> = new Map() // account id → tim
 
 export const notMail: Map<string, Set<string>> = new Map() // account id → paths of folders absent from Graph's last listing
 
-export const IN_SYNC_ISSUES = ['conflicts', 'localfailures', 'serverfailures']
+const IN_SYNC_ISSUES = ['conflicts', 'localfailures', 'serverfailures']
 
 /** Whether the mailbox is on Exchange: a Microsoft account, or a server whose greeting identifies Exchange (on-premises). */
 export const isExchange = (account: MailAccount, client: ImapFlow | undefined) => account.kind === 'microsoft' || /\bMicrosoft Exchange\b/i.test(client?.greeting ?? '')
@@ -196,7 +196,7 @@ function outlookSnoozes(folders: AccountFolder[]) {
  * built-in ones. Folders with a role stay regardless of Graph. A folder Graph doesn't know yet (e.g. just created)
  * triggers another Graph request. Until Graph answers (the account's admin may not have allowed it), all folders show.
  */
-export async function mailFoldersOnly(account: MailAccount, folders: AccountFolder[]): Promise<AccountFolder[]> {
+async function mailFoldersOnly(account: MailAccount, folders: AccountFolder[]): Promise<AccountFolder[]> {
   if (account.kind !== 'microsoft' || (graphMissing.get(account.id) as number) > Date.now() - 10 * 60_000) return folders
   try {
     const known = notMail.get(account.id)
@@ -235,7 +235,7 @@ export async function folderFor(account: MailAccount, role: string) {
 }
 
 // How Done, Delete and Spam name their destination folders in the message shown when another user shares none.
-export const ROLE_WORDS: Record<string, string> = { inbox: phrase('inbox'), archive: phrase('Done folder'), trash: phrase('Trash'), spam: phrase('Spam folder') }
+const ROLE_WORDS: Record<string, string> = { inbox: phrase('inbox'), archive: phrase('Done folder'), trash: phrase('Trash'), spam: phrase('Spam folder') }
 
 /**
  * The destination folder for `role` (Done, Delete, Spam) for mail in `path`: for a folder another user shares, their
@@ -306,7 +306,7 @@ function nameOf(account: MailAccount, { list, delimiter }: Tree, name: string, p
 }
 
 /** Whether the folder is the user's own (may be renamed, moved and deleted): not Inbox, Sent, Drafts, Trash, Spam, Archive, All Mail or Snoozed, nor a folder containing one of them. */
-export function ownFolder(account: MailAccount, { list, delimiter }: Tree, path: string) {
+function ownFolder(account: MailAccount, { list, delimiter }: Tree, path: string) {
   const folder = list.find((f) => f.path === path)
   if (!folder) throw new Error(t('{account} has no folder “{folder}”.', { account: account.email, folder: path }))
   if (list.some((f) => f.role && within(f.path, path, delimiter))) throw new Error(t('{folder} is one of the folders mail goes to by itself, so it stays as it is.', { folder: folder.name }))

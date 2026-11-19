@@ -33,7 +33,7 @@ export type Attachment = ParsedAttachment & { alternative?: boolean }
 /** A message as `message` parses it: `security` is the S/MIME or PGP result, `offline` means it came from the cache (without `flags`). */
 export type Parsed = Omit<ParsedMail, 'attachments'> & { attachments: Attachment[]; security: Security | null; flags?: Set<string>; kept?: boolean; offline?: boolean }
 
-export type ImagePart = { cid: string; part: string; type: string; encoding: string; size: number }
+type ImagePart = { cid: string; part: string; type: string; encoding: string; size: number }
 
 export type Image = { cid: string; type: string; data: Buffer }
 
@@ -44,13 +44,13 @@ export function references(m: Pick<Fetched, 'headers'>) {
   return headerIn(m.headers?.toString() ?? '', 'references')?.match(/<[^<>\s]+>/g) ?? []
 }
 
-export const HTML_MOST = 1024 * 1024 // maximum encoded HTML size the cache stores per message
+const HTML_MOST = 1024 * 1024 // maximum encoded HTML size the cache stores per message
 
-export const IMAGE_MOST = 512 * 1024 // maximum encoded size of an inline image part to be stored
+const IMAGE_MOST = 512 * 1024 // maximum encoded size of an inline image part to be stored
 
-export const IMAGES_MOST = 2 * 1024 * 1024 // maximum encoded size of all stored inline images of one message
+const IMAGES_MOST = 2 * 1024 * 1024 // maximum encoded size of all stored inline images of one message
 
-export const SOURCE_MOST = 50 * 1024 * 1024 // maximum message size for storing its raw source
+const SOURCE_MOST = 50 * 1024 * 1024 // maximum message size for storing its raw source
 
 const SOURCES_AT_ONCE = 8 * 1024 * 1024 // maximum total size of sources fetched in one batch
 
@@ -109,7 +109,7 @@ export function summaries(account: MailAccount, folder: string, fetched: Fetched
  * Arrival time as an ISO string: the server's INTERNALDATE (ImapFlow passes it through as text when unparseable), else
  * the Date header, else 1970-01-01, so one bad message doesn't fail the whole fetch.
  */
-export const arrivedAt = (m: Pick<Fetched, 'internalDate' | 'envelope'>) => {
+const arrivedAt = (m: Pick<Fetched, 'internalDate' | 'envelope'>) => {
   for (const when of [m.internalDate, m.envelope?.date]) {
     const date = new Date(when ?? NaN)
     if (!Number.isNaN(date.getTime())) return date.toISOString()
@@ -117,7 +117,7 @@ export const arrivedAt = (m: Pick<Fetched, 'internalDate' | 'envelope'>) => {
   return new Date(0).toISOString()
 }
 
-export const withList = (m: Pick<Fetched, 'headers'>) => {
+const withList = (m: Pick<Fetched, 'headers'>) => {
   const list = listIdOf(m.headers?.toString() ?? '')
   return list ? { list } : {}
 }
@@ -189,7 +189,7 @@ export function aboutMeeting(m: Pick<Fetched, 'bodyStructure' | 'headers'>) {
 }
 
 /** The HTML part of a message from its BODYSTRUCTURE, or null: in multipart/alternative the HTML alternative, never an attachment. */
-export function htmlPart(part: Part | undefined): (Part & { part: string }) | null {
+function htmlPart(part: Part | undefined): (Part & { part: string }) | null {
   if (!part || part.disposition === 'attachment') return null
   if (part.childNodes) {
     for (const child of part.childNodes) {
@@ -334,7 +334,7 @@ export async function bodyText(m: Pick<Fetched, 'bodyParts' | 'headers'>) {
 const textOf = (parsed: ParsedMail | null) => (parsed?.text ?? '').replace(/\[(?:(?:https?|mailto|cid):[^\]]*|[^\s[\]@]+@[^\s[\]]+)\]/g, '')
 
 // Keeps a delivery report's part as an attachment for bounce.ts instead of appending it as text to the message.
-export const PARSING = { keepDeliveryStatus: true }
+const PARSING = { keepDeliveryStatus: true }
 
 /**
  * The full parsed message. S/MIME- or PGP-signed or encrypted mail is parsed by its inner content, and `security` carries
