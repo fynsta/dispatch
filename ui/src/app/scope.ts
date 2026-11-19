@@ -31,7 +31,7 @@ import { useRoom } from './useRoom'
 import { useSidebar } from './useSidebar'
 import type { Account } from '../../../server/api/accounts.js'
 import type { Draft, Saved } from '../../../server/api/compose.js'
-import type { Folder, Summary } from '../../../server/api/mail.js'
+import type { Folder } from '../../../server/api/mail.js'
 import type { Invite } from '../../../server/api/calendar.js'
 
 /**
@@ -97,7 +97,6 @@ export type AppScope = {
   pane: 'below' | 'off' | 'right'
   peopleOn: boolean
   picked: number
-  readOnOpen: (summary: Summary) => void
   reader: RefObject<ReaderControl | null>
   refresh: () => Promise<void>
   removeInvite: (invite: Invite) => void

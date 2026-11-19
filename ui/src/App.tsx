@@ -134,15 +134,6 @@ function Main() {
   const { calendarOn, dayShown } = calendar
   const { tasksOn } = tasks
   const accountsOf = (ids: string[]) => (accounts ?? []).filter((a) => ids.includes(a.id))
-  // Timers that mark mail read after three seconds open (Settings → General); leaving sooner cancels them.
-  const readLater = useRef<ReturnType<typeof setTimeout>[]>([])
-  useEffect(
-    () => () => {
-      readLater.current.forEach(clearTimeout)
-      readLater.current = []
-    },
-    [openThread?.id],
-  )
   // Feeds are their own source: they get most of what mail has, except answering, moving between folders, snoozing and muting.
   const inFeeds = view.account === FEEDS
   const feedIcons = useMemo(() => new Map((folders[FEEDS] ?? []).filter((f) => !f.role).map((f) => [f.path, f.icon])), [folders])
@@ -352,12 +343,6 @@ function Main() {
     if (!runAction(id, scope)) appCommands(scope).find((c) => c.id === id)?.run()
   }
 
-  function readOnOpen(summary: Summary) {
-    const when = settings.markRead ?? 'open'
-    if (when === 'open') flag([summary], 'seen', true)
-    else if (when === 'later') readLater.current.push(setTimeout(() => flag([summary], 'seen', true), 3000))
-  }
-
   const settingsOps = useSettingsActions()
 
   const side = useSidebar({ alone: focusedWindow, absent: lone || !arrived })
@@ -371,7 +356,7 @@ function Main() {
     taskFrom: tasksOn ? (thread, markDone) => void tasks.taskFrom(thread, markDone) : undefined,
     unfollow: feedOps.confirmUnfollow,
   })
-  const { flag, markDone, isDoneless, mailingListOf, toggleMuteList, muteListLabel, isGmail } = triage
+  const { markDone, isDoneless, mailingListOf, toggleMuteList, muteListLabel, isGmail } = triage
 
   /** ⌘K's command for a conversation from a mailing list: mute the list. */
   function listCommands(): Command[] {
@@ -515,7 +500,7 @@ function Main() {
     accounts: accounts ?? [], accountsOf, answering, arrived, besideList, dictating,
     dismissWarning, elsewhere, folderOfView, feedOfView, feedIcons, fresh, inContacts, inFeeds, isFeed, kb,
     labelling, listCommands, lone, mailOnly,
-    open, openedOut, openConversationLength, openMail, pane, peopleOn, picked, readOnOpen, reader, refresh,
+    open, openedOut, openConversationLength, openMail, pane, peopleOn, picked, reader, refresh,
     removeInvite, answeredInvite, safetyVersion, section, sections, sendAndDone,
     showOriginal, startAt, subtitle, title, together, images,
   }

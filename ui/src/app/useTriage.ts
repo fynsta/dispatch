@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { call, displayName, itemOf } from '../api'
 import { folderName, mayIn } from '../mail/folders'
 import { t, tn } from '../i18n'
@@ -255,6 +255,22 @@ export function useTriage({
     }
     // If the server refused, the list reverts and there is nothing to undo.
     if (!(await apply(list, value)) && undo) forget(undo)
+  }
+
+  // Timers that mark mail read after three seconds open (Settings → General); leaving sooner cancels them.
+  const readLater = useRef<ReturnType<typeof setTimeout>[]>([])
+  useEffect(
+    () => () => {
+      readLater.current.forEach(clearTimeout)
+      readLater.current = []
+    },
+    [openThread?.id],
+  )
+  /** Marks a message read as the reader shows it: then, three seconds later, or never, as Settings → General says. */
+  function readOnOpen(summary: Summary) {
+    const when = settings.markRead ?? 'open'
+    if (when === 'open') flag([summary], 'seen', true)
+    else if (when === 'later') readLater.current.push(setTimeout(() => flag([summary], 'seen', true), 3000))
   }
 
   function star(list: Thread[]) {
@@ -553,6 +569,7 @@ export function useTriage({
     discardDrafts,
     move,
     flag,
+    readOnOpen,
     star,
     toggleRead,
     markDone,

@@ -432,13 +432,13 @@ function listPage(scope: AppLayoutScope) {
   const addLanguage = (list: 'untranslated' | 'alwaysTranslated', language: string) => saveSettings({ [list]: [...new Set([...(settings[list] ?? []), language])] })
   const { openThread, openConversation } = scope.list
   const { reply, shownConversation, outgoingOf, editDraft } = scope.composer
-  const { isMuted, shownLabels, discardDrafts, unsubscribe, openPage } = scope.triage
+  const { isMuted, shownLabels, discardDrafts, unsubscribe, openPage, readOnOpen } = scope.triage
   const { look, saveAttachments } = scope.files
   const { dismissWarning, showLabel } = scope.nav
   const { calendarOn } = calendar
   const { tasksOn, taskData } = tasks
   const { isOwn } = people
-  const { accounts, besideList, arrived, lone, kb, messageList, startAt, safetyVersion, isFeed, reader, readOnOpen, images, removeInvite, answeredInvite, openMail } = scope
+  const { accounts, besideList, arrived, lone, kb, messageList, startAt, safetyVersion, isFeed, reader, images, removeInvite, answeredInvite, openMail } = scope
   return openThread && !shownConversation ? (
             <div className="empty" />
           ) : openThread && shownConversation ? (
@@ -662,5 +662,5 @@ type AppLayoutScope = SidebarScope &
     | 'title' | 'subtitle' | 'lone' | 'arrived' | 'mailOnly' | 'answering'
     | 'picked' | 'labelling' | 'elsewhere' | 'inFeeds' | 'inContacts' | 'fresh' | 'besideList'
     | 'pane' | 'feedIcons' | 'kb' | 'startAt' | 'safetyVersion'
-    | 'isFeed' | 'reader' | 'readOnOpen' | 'images' | 'removeInvite' | 'answeredInvite' | 'openMail'
+    | 'isFeed' | 'reader' | 'images' | 'removeInvite' | 'answeredInvite' | 'openMail'
   > & { messageList: React.JSX.Element; overlays: React.JSX.Element }
