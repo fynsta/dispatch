@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Send } from 'lucide-react'
 import { t } from '../i18n'
 
@@ -15,6 +15,8 @@ export type Toasting = {
   notify: (text: string, undo?: boolean, duration?: number) => void
   /** Shows `text` with a paper plane flying in, for mail that has just gone. */
   notifySent: (text: string) => void
+  /** Shows `text` once the toast showing now has gone, so it covers nothing, such as an Undo. */
+  notifyAfter: (text: string) => void
   clearToast: () => void
 }
 
@@ -30,22 +32,32 @@ export function useToasting(): Toasting {
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [shown, setShown] = useState<Shown>(null)
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
-  const show = useCallback((toast: NonNullable<Shown>, duration = 3500) => {
-    setShown(toast)
-    clearTimeout(timer.current)
-    timer.current = setTimeout(() => {
-      setShown((s) => s && { ...s, leaving: true })
-      timer.current = setTimeout(() => setShown(null), FADING)
-    }, duration)
-  }, [])
-  const toasting = useMemo(
-    () => ({
+  const showing = useRef(false)
+  const next = useRef<string | null>(null)
+  const toasting = useMemo(() => {
+    function show(toast: NonNullable<Shown>, duration = 3500) {
+      setShown(toast)
+      showing.current = true
+      clearTimeout(timer.current)
+      timer.current = setTimeout(() => {
+        setShown((s) => s && { ...s, leaving: true })
+        timer.current = setTimeout(gone, FADING)
+      }, duration)
+    }
+    function gone() {
+      setShown(null)
+      showing.current = false
+      const text = next.current
+      next.current = null
+      if (text) show({ text }, 5000)
+    }
+    return {
       notify: (text: string, undo = false, duration?: number) => show({ text, undo }, duration),
       notifySent: (text: string) => show({ text, sent: true }),
-      clearToast: () => setShown(null),
-    }),
-    [show],
-  )
+      notifyAfter: (text: string) => (showing.current ? (next.current = text) : show({ text }, 5000)),
+      clearToast: () => (clearTimeout(timer.current), gone()),
+    }
+  }, [])
   useEffect(() => () => clearTimeout(timer.current), [])
   return (
     <ToastingContext.Provider value={toasting}>

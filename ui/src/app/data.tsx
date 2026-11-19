@@ -118,7 +118,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
   const [identities, setIdentities] = useState<Record<string, Identity[]>>({})
   const [bodies] = useState(bodyStore)
   const [conversations] = useState(conversationStore)
-  const { notify, notifySent, clearToast } = useToasting()
+  const { notify, notifySent, notifyAfter, clearToast } = useToasting()
 
   const keymap = useMemo(() => keymapOf(settings.keys), [settings.keys])
   const k = useCallback((id: string) => keymap[id]?.[0], [keymap])
@@ -276,7 +276,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
       accounts, setAccounts, refreshAccounts, folders, foldersLoaded, refreshFolders, nameOf, roleOf, folderLabelOf, isOwn, ownAddresses,
       bodies, conversations, settings, settingsLoaded, setSettings, saveSettings, refreshSettings, keymap, k, desktop, setDesktop, identities, refreshIdentities,
       unread, feedUnread, draftCounts, draftReplies, splitUnread, sharedUnread, refreshUnread, countUnread, setDraftCounts, setDraftReplies,
-      scheduled, keptDrafts, reminders, refreshScheduled, outbox, refreshOutbox, muted, refreshMuted, notify, notifySent, clearToast,
+      scheduled, keptDrafts, reminders, refreshScheduled, outbox, refreshOutbox, muted, refreshMuted, notify, notifySent, notifyAfter, clearToast,
     }),
     [
       accounts, refreshAccounts, folders, foldersLoaded, refreshFolders, nameOf, roleOf, folderLabelOf, isOwn, ownAddresses, bodies, conversations, settings,

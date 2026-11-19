@@ -11,10 +11,13 @@ type Tip = { text: string; keys?: string; box: DOMRect }
 /**
  * Replaces the browser's slow `title` tooltip with a fast one; a title of "Done  E" (two spaces) shows "Done" and the
  * key. The hovered element's title is removed while the tip is up and restored when the pointer leaves.
+ * `onClicked` hears of a click with the pointer on a control that has a key.
  */
-export function Tooltip() {
+export function Tooltip({ onClicked }: { onClicked?: (label: string, key: string) => void }) {
   const [tip, setTip] = useState<Tip | null>(null)
   const ref = useRef<HTMLDivElement>(null)
+  const clicked = useRef(onClicked)
+  clicked.current = onClicked
 
   useEffect(() => {
     let current: HTMLElement | null = null
@@ -73,7 +76,15 @@ export function Tooltip() {
       if (current && !current.contains(e.relatedTarget as Node | null)) leave()
     }
 
+    // Heard before the control does, as some stop clicks there, and told after it has acted. A click from the keyboard
+    // has no detail. A line under the key, as a rail section's count, isn't part of it.
+    function onClick(e: MouseEvent) {
+      const [text, keys] = title.split(/\s{2,}/)
+      if (e.detail && keys && current?.contains(e.target as Node)) setTimeout(() => clicked.current?.(text, keys.split('\n')[0]))
+    }
+
     document.addEventListener('pointerover', onOver)
+    document.addEventListener('click', onClick, true)
     document.addEventListener('pointerout', onOut)
     document.addEventListener('pointerdown', dismiss, true)
     document.addEventListener('keydown', dismiss, true)
@@ -83,6 +94,7 @@ export function Tooltip() {
     return () => {
       leave()
       document.removeEventListener('pointerover', onOver)
+      document.removeEventListener('click', onClick, true)
       document.removeEventListener('pointerout', onOut)
       document.removeEventListener('pointerdown', dismiss, true)
       document.removeEventListener('keydown', dismiss, true)

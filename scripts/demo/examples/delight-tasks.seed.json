@@ -1,0 +1,22 @@
+{
+  "account": { "name": "Mila Krause", "email": "mila@test.local", "kind": "google" },
+  "allowed": { "mila@test.local": ["tasks"] },
+  "taskLists": {
+    "mila@test.local": [
+      {
+        "title": "My Tasks",
+        "tasks": [
+          { "title": "Send the receipts to accounting", "day": 0 },
+          { "title": "Book the train to Leipzig", "day": 0 },
+          { "title": "Read Lea’s notes on the budget" }
+        ]
+      }
+    ]
+  },
+  "messages": [
+    { "from": "Lena Vogel <lena@test.local>", "subject": "Team offsite in May", "text": "Which week works for you?", "minutesAgo": 240, "seen": true },
+    { "from": "Jonas Weber <jonas@test.local>", "subject": "Q3 numbers", "text": "The numbers are in.", "minutesAgo": 120 },
+    { "from": "Paul Berger <paul@test.local>", "subject": "Lunch on Friday?", "text": "Pizza or ramen?", "minutesAgo": 60 },
+    { "from": "Sara Lind <sara@test.local>", "subject": "Your parcel is on its way", "text": "It arrives tomorrow.", "minutesAgo": 20 }
+  ]
+}

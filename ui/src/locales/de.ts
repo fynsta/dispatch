@@ -18,6 +18,7 @@ import Ai from './de/Ai'
 import App from './de/App'
 import CalendarView from './de/CalendarView'
 import badges from './de/badges'
+import keyHints from './de/keyHints'
 import Calendars from './de/Calendars'
 import CalendarSidebar from './de/CalendarSidebar'
 import Certificate from './de/Certificate'
@@ -113,6 +114,7 @@ export const TABLES: Record<string, Record<string, string>> = {
   App: App,
   CalendarView: CalendarView,
   badges: badges,
+  keyHints: keyHints,
   Calendars: Calendars,
   CalendarSidebar: CalendarSidebar,
   Certificate: Certificate,

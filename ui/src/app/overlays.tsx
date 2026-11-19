@@ -44,10 +44,12 @@ import { ClearTrash } from './folders'
 import { aiTour, peopleTour, planningTour, searchTour, triageTour, windowTour, writingTour, yoursTour } from './tours'
 import type { AppScope } from './scope'
 import { ToastLine } from './toast'
+import { useKeyHints } from './keyHints'
 import { sectionOn } from '../../../server/sections.ts'
 
 /** Everything drawn over the window: tours, palette, sheets, settings, composer, drop hint, toast and menus. */
 export function AppOverlays(scope: AppOverlaysScope) {
+  const hintKey = useKeyHints()
   return (
     <>
       {tourOverlay(scope)}
@@ -55,7 +57,7 @@ export function AppOverlays(scope: AppOverlaysScope) {
       {settingsOverlay(scope)}
       {writingOverlays(scope)}
       {scope.extensions.asked && <ExtensionDialog asked={scope.extensions.asked} onClose={scope.extensions.closeAsked} />}
-      <Tooltip />
+      <Tooltip onClicked={hintKey} />
     </>
   )
 }
