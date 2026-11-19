@@ -79,6 +79,8 @@ const graph = (account: CalendarAccount, url: string, call: Call = {}): Promise<
 
 const fetchAll = (account: CalendarAccount, url: string) => graphPages((next) => graph(account, next), url)
 
+const eventOf = (id: string) => `me/events/${encodeURIComponent(id)}`
+
 /** The account's calendars as [{ remote, name, color, writable }]. */
 export async function calendars(account: CalendarAccount): Promise<RemoteCalendar[]> {
   const { items: found } = await fetchAll(account, 'me/calendars?$top=200')
@@ -172,7 +174,7 @@ const SERIES_ONLY = new Set(['id', 'type', 'start', 'end', 'recurrence', 'series
  */
 async function filledIn(account: CalendarAccount, event: Json, series: Map<string, Promise<Json>>): Promise<Json> {
   if (!event.seriesMasterId) return event
-  const read = (id: string) => graph(account, `me/events/${encodeURIComponent(id)}`).catch((error) => (error.status === 404 ? null : Promise.reject(error)))
+  const read = (id: string) => graph(account, eventOf(id)).catch((error) => (error.status === 404 ? null : Promise.reject(error)))
   if (!series.has(event.seriesMasterId)) series.set(event.seriesMasterId, read(event.seriesMasterId))
   const master = await series.get(event.seriesMasterId)
   const repeats = master?.recurrence && { seriesRecurrence: master.recurrence }
@@ -188,7 +190,7 @@ async function filledIn(account: CalendarAccount, event: Json, series: Map<strin
 // accepts their addresses.
 
 const beta = (account: CalendarAccount, path: string) => betaOf(asMailbox(account, path))
-const attachmentsOf = (account: CalendarAccount, id: string) => beta(account, `me/events/${encodeURIComponent(id)}/attachments`)
+const attachmentsOf = (account: CalendarAccount, id: string) => beta(account, `${eventOf(id)}/attachments`)
 
 /** The files event `id` links to as [{ id, name, url, type }]; files embedded in the event, as in mail, are not included. */
 async function linkedFiles(account: CalendarAccount, id: string): Promise<LinkedFile[]> {
@@ -303,6 +305,9 @@ const dateOf = (digits: string) => `${digits.slice(0, 4)}-${digits.slice(4, 6)}-
 
 const dayBefore = (date: string) => new Date(Date.parse(`${date}T00:00:00Z`) - DAY).toISOString().slice(0, 10)
 
+/** A series' recurrence ended on the day before `day` (YYYY-MM-DD). */
+const endedBefore = (recurrence: Json, day: string) => ({ ...recurrence, range: { ...recurrence.range, type: 'endDate', endDate: dayBefore(day) } })
+
 /** The YYYY-MM-DD day of an instant, such as an occurrence's key (see recur.ts), in `zone` or else here; a date as it is. */
 const dayIn = (at: string, zone: string | null | undefined) => (at.length === 10 ? at : dateOf(wallIn(at, knownZone(zone) ? (zone as string) : hereZone()) as string))
 
@@ -310,7 +315,7 @@ const dayIn = (at: string, zone: string | null | undefined) => (at.length === 10
 async function countBefore(account: CalendarAccount, series: string, startDate: string, key: string) {
   const before = key.length === 10 ? `${key}T00:00:00Z` : key
   const span = new URLSearchParams({ startDateTime: `${dayBefore(startDate)}T00:00:00Z`, endDateTime: before, $select: 'id,originalStart' })
-  const { items } = await fetchAll(account, `me/events/${encodeURIComponent(series)}/instances?${span}`)
+  const { items } = await fetchAll(account, `${eventOf(series)}/instances?${span}`)
   return items.filter((o: Json) => !o.originalStart || Date.parse(o.originalStart) < Date.parse(before)).length
 }
 
@@ -414,7 +419,7 @@ function meetingBlock(html: string) {
  * in `notes`. Null when the event has no block.
  */
 async function meetingNotes(account: CalendarAccount, id: string, notes: string) {
-  const event = await graph(account, `me/events/${encodeURIComponent(id)}?$select=body,isOnlineMeeting`)
+  const event = await graph(account, `${eventOf(id)}?$select=body,isOnlineMeeting`)
   const block = event.isOnlineMeeting && event.body?.contentType?.toLowerCase() === 'html' && meetingBlock(event.body.content ?? '')
   if (!block) return null
   const written = joinedNotes({ ...splitNotes(notes), block: null })
@@ -442,9 +447,9 @@ export async function update(account: CalendarAccount, calendar: Calendar, resou
   if (repeats && which === 'one') delete body.recurrence
   if (!repeats && draft.repeat && !body.start && was) body.recurrence = recurrenceOf(draft.repeat, dayIn(was.start, draft.timeZone), draft.timeZone ?? hereZone())
   if (Array.isArray(draft.files)) await linkFiles(account, target, draft.files)
-  if (!repeats || which === 'one') return void (await graph(account, `me/events/${encodeURIComponent(href)}`, { method: 'PATCH', body }))
+  if (!repeats || which === 'one') return void (await graph(account, eventOf(href), { method: 'PATCH', body }))
   const series = seriesOf(resource)
-  const master = (draft.start && was) || 'repeat' in draft ? await graph(account, `me/events/${encodeURIComponent(series)}`) : null
+  const master = (draft.start && was) || 'repeat' in draft ? await graph(account, eventOf(series)) : null
   const range = master?.recurrence?.range
   if (draft.start && was) {
     const length = Date.parse(draft.end ?? draft.start) - Date.parse(draft.start)
@@ -458,7 +463,7 @@ export async function update(account: CalendarAccount, calendar: Calendar, resou
     if (range && !draft.repeat && draft.repeat !== null) body.recurrence = { pattern: movedPattern(master.recurrence.pattern, range.startDate, startDate), range: { ...range, startDate } }
     if (draft.repeat) body.recurrence = recurrenceOf(draft.repeat, startDate, body.start.timeZone)
   } else if (draft.repeat && range) body.recurrence = recurrenceOf(draft.repeat, range.startDate, range.recurrenceTimeZone || master.originalStartTimeZone)
-  await graph(account, `me/events/${encodeURIComponent(series)}`, { method: 'PATCH', body })
+  await graph(account, eventOf(series), { method: 'PATCH', body })
 }
 
 /**
@@ -469,7 +474,7 @@ export async function update(account: CalendarAccount, calendar: Calendar, resou
 async function following(account: CalendarAccount, calendar: Calendar, resource: Target, draft: Draft) {
   const { key, was } = resource
   const series = seriesOf(resource)
-  const master = await graph(account, `me/events/${encodeURIComponent(series)}`)
+  const master = await graph(account, eventOf(series))
   const { pattern, range } = master.recurrence ?? {}
   const zone = range?.recurrenceTimeZone || master.originalStartTimeZone
   if (!range) return false
@@ -490,9 +495,9 @@ async function following(account: CalendarAccount, calendar: Calendar, resource:
   try {
     const files = draft.files ?? (master.hasAttachments ? await linkedFiles(account, series) : [])
     if (files.length) await linkFiles(account, made.id, files)
-    await graph(account, `me/events/${encodeURIComponent(series)}`, { method: 'PATCH', body: { recurrence: { pattern, range: { ...range, type: 'endDate', endDate: dayBefore(from) } } } })
+    await graph(account, eventOf(series), { method: 'PATCH', body: { recurrence: endedBefore(master.recurrence, from) } })
   } catch (error) {
-    if (made?.id) await graph(account, `me/events/${encodeURIComponent(made.id)}`, { method: 'DELETE' }).catch(() => {})
+    if (made?.id) await graph(account, eventOf(made.id), { method: 'DELETE' }).catch(() => {})
     throw error
   }
   return { href: made.id }
@@ -502,15 +507,12 @@ async function following(account: CalendarAccount, calendar: Calendar, resource:
 export async function remove(account: CalendarAccount, calendar: Calendar, resource: Target, { which = 'all' }: { which?: Which } = {}): Promise<void> {
   if (resource.repeats && which === 'following') {
     const series = seriesOf(resource)
-    const { recurrence } = await graph(account, `me/events/${encodeURIComponent(series)}`)
+    const { recurrence } = await graph(account, eventOf(series))
     const from = recurrence?.range && dayIn(resource.key, recurrence.range.recurrenceTimeZone)
-    if (from && from > recurrence.range.startDate) {
-      const range = { ...recurrence.range, type: 'endDate', endDate: dayBefore(from) }
-      return void (await graph(account, `me/events/${encodeURIComponent(series)}`, { method: 'PATCH', body: { recurrence: { ...recurrence, range } } }))
-    }
+    if (from && from > recurrence.range.startDate) return void (await graph(account, eventOf(series), { method: 'PATCH', body: { recurrence: endedBefore(recurrence, from) } }))
   }
   const id = resource.repeats && which !== 'one' ? seriesOf(resource) : resource.href
-  await graph(account, `me/events/${encodeURIComponent(id)}`, { method: 'DELETE' })
+  await graph(account, eventOf(id), { method: 'DELETE' })
 }
 
 /**
@@ -521,13 +523,13 @@ export async function remove(account: CalendarAccount, calendar: Calendar, resou
  */
 export async function respond(account: CalendarAccount, calendar: Calendar, resource: Target, answer: Rsvp, { tell = true, proposal = null, which = 'all' }: { tell?: boolean; proposal?: { start: string; end: string; comment?: string } | null; which?: Answering } = {}): Promise<void> {
   if (proposal) {
-    const event = `me/events/${encodeURIComponent(resource.href)}`
+    const event = eventOf(resource.href)
     const proposedNewTime = { start: timeOf(proposal.start, false), end: timeOf(proposal.end, false) }
     const body = { sendResponse: true, proposedNewTime, ...(proposal.comment && { comment: proposal.comment }) }
     return void (await graph(account, `${event}/${answer === 'declined' ? 'decline' : 'tentativelyAccept'}`, { method: 'POST', body }))
   }
   const action = { accepted: 'accept', tentative: 'tentativelyAccept', declined: 'decline' }[answer]
-  const event = `me/events/${encodeURIComponent(which === 'one' ? resource.href : seriesOf(resource))}`
+  const event = eventOf(which === 'one' ? resource.href : seriesOf(resource))
   const { responseRequested } = tell ? await graph(account, event) : { responseRequested: false }
   await graph(account, `${event}/${action}`, { method: 'POST', body: { sendResponse: responseRequested !== false } })
 }
