@@ -67,41 +67,34 @@ export function aiRoutes(app: App, { desktop, withTaskMail }: Context) {
     res.end()
   }
 
-  /** Responds that AI can't be used right now with the error's status and message; 409 means Settings → AI must change first. */
-  const refuse = (res: Res<unknown, any>, error: unknown) => {
-    const { status, message } = (error as Error & { status?: number })
-    return res.status(status ?? 400).json({ error: message })
+  /** The text of a message the window lists, or its snippet when it can't be read. */
+  const readText = (message: Summary) => textOf(sourceOf(message.accountId), message).catch(() => message.snippet ?? '')
+
+  /** Whose a conversation is, once AI may read every account it is in (`ai.allow` refuses with a 409 otherwise). */
+  const ownerOf = (items: Summary[]) => {
+    for (const id of new Set(items.map((m) => String(m.accountId)))) ai.allow(id)
+    return listAccounts().find((account) => account.id === items[0].accountId) ?? forAi()[0] ?? { id: '', email: '' }
   }
 
   // Write with AI (⌘J in the composer): the model rewrites the draft or the selected part of it (write.ts).
   app.post('/api/ai/write', async (req, res) => {
     const draft: Partial<WriteRequest> = req.body ?? {}
-    let account
-    try {
-      account = getAccount(String(draft.accountId))
-      ai.allow(account.id)
-      // A reply or forward quotes the mail it answers; if that mail is only in accounts excluded from AI, don't send it
-      // via another account (`ai.allow` throws).
-      const left = new Set(ai.state().left)
-      for (const id of [draft.inReplyTo, draft.forwarding]) {
-        const holders = id ? cached.accountsWith(String(id)) : []
-        if (holders.length && holders.every((holder) => left.has(holder))) ai.allow(holders[0])
-      }
-      // With no quote in the draft (plain-text mail with no signature to detect it by), the model gets the mail being
-      // answered (or forwarded) from the local copy, using an account AI may read.
-      const id = draft.inReplyTo || draft.forwarding
-      if (id && !draft.quote && !draft.original) {
-        const holder = cached.accountsWith(String(id)).find((candidate) => !left.has(candidate))
-        const found = holder && cached.withMessageId(holder, String(id))
-        if (found)
-          draft.original = await textOf(
-            sourceOf(holder),
-            { accountId: holder, folder: found.folder, uid: found.uid },
-            20_000,
-          ).catch(() => '')
-      }
-    } catch (error) {
-      return refuse(res, error)
+    const account = getAccount(String(draft.accountId))
+    ai.allow(account.id)
+    // A reply or forward quotes the mail it answers; if that mail is only in accounts excluded from AI, don't send it
+    // via another account (`ai.allow` throws).
+    const left = new Set(ai.state().left)
+    for (const id of [draft.inReplyTo, draft.forwarding]) {
+      const holders = id ? cached.accountsWith(String(id)) : []
+      if (holders.length && holders.every((holder) => left.has(holder))) ai.allow(holders[0])
+    }
+    // With no quote in the draft (plain-text mail with no signature to detect it by), the model gets the mail being
+    // answered (or forwarded) from the local copy, using an account AI may read.
+    const id = draft.inReplyTo || draft.forwarding
+    if (id && !draft.quote && !draft.original) {
+      const holder = cached.accountsWith(String(id)).find((candidate) => !left.has(candidate))
+      const found = holder && cached.withMessageId(holder, String(id))
+      if (found) draft.original = await textOf(sourceOf(holder), { accountId: holder, folder: found.folder, uid: found.uid }, 20_000).catch(() => '')
     }
     const me = { name: account.name, email: draft.from || account.email }
     await streamed(res, 'write', async (signal, say) => {
@@ -115,19 +108,12 @@ export function aiRoutes(app: App, { desktop, withTaskMail }: Context) {
   app.post('/api/ai/summary', async (req, res) => {
     const { items = [], subject = '', question = '', before = [] } = req.body ?? {}
     if (!items.length) return res.status(400).json({ error: t('There is no conversation to summarize.') })
-    try {
-      for (const id of new Set(items.map((m) => String(m.accountId)))) ai.allow(id)
-    } catch (error) {
-      return refuse(res, error)
-    }
-    const owner = listAccounts().find((account) => account.id === items[0].accountId) ?? forAi()[0] ?? { id: '', email: '' }
+    const owner = ownerOf(items)
     const key = keyOf(items)
     await streamed(res, 'summarize', async (signal, say) => {
       const kept = !question.trim() && cache.summaryOf(owner.id, key)
       if (kept) return say({ text: kept, kept: true })
-      const messages = await Promise.all(
-        items.map(async (m) => ({ ...m, text: await textOf(sourceOf(m.accountId), m).catch(() => m.snippet ?? '') })),
-      )
+      const messages = await Promise.all(items.map(async (m) => ({ ...m, text: await readText(m) })))
       let text = ''
       for await (const part of ai.ask(
         {
@@ -151,12 +137,7 @@ export function aiRoutes(app: App, { desktop, withTaskMail }: Context) {
     if (!Array.isArray(texts) || !texts.every((text) => typeof text === 'string')) return res.status(400).json({ error: t('There is no text to translate.') })
     if (!listAccounts().some((account) => account.id === accountId)) return res.status(400).json({ error: t('That account no longer exists.') })
     const apple = translatorOf(settings().translator, { apple: await appleTranslation.languages(), ai: ai.state().ready }) === 'apple'
-    if (!apple)
-      try {
-        ai.allow(String(accountId))
-      } catch (error) {
-        return refuse(res, error)
-      }
+    if (!apple) ai.allow(String(accountId))
     await streamed(res, 'translate', async (signal, say) => {
       let size = 0
       const fits = texts.filter((text) => (size += text.length) <= TRANSLATE_LIMIT)
@@ -180,44 +161,25 @@ export function aiRoutes(app: App, { desktop, withTaskMail }: Context) {
   app.post('/api/translate/download', async (req, res) => {
     const { from, to } = req.body ?? {}
     if (!from || !to) return res.status(400).json({ error: t('Say which languages to download.') })
-    try {
-      res.json({ installed: await appleTranslation.download(from, to, (await desktop?.frontWindow?.()) ?? null) })
-    } catch (error) {
-      res.status(500).json({ error: (error as Error).message })
-    }
+    res.json({ installed: await appleTranslation.download(from, to, (await desktop?.frontWindow?.()) ?? null) })
   })
 
   app.post('/api/ai/answer', async (req, res) => {
     const { system, prompt, quick = false, accounts } = req.body
-    try {
-      for (const id of accounts) ai.allow(id)
-      res.json({ text: await ai.answer({ system: String(system), prompt: String(prompt), quick, feature: 'extension' }) })
-    } catch (error) {
-      refuse(res, error)
-    }
+    for (const id of accounts) ai.allow(id)
+    res.json({ text: await ai.answer({ system: String(system), prompt: String(prompt), quick, feature: 'extension' }) })
   })
 
   app.post('/api/ai/cost', async (req, res) => {
-    try {
-      res.json({ cost: await ai.costFor({ input: Number(req.body.input), output: Number(req.body.output) }, req.body.quick) })
-    } catch (error) {
-      refuse(res, error)
-    }
+    res.json({ cost: await ai.costFor({ input: Number(req.body.input), output: Number(req.body.output) }, req.body.quick) })
   })
 
   // Suggests tasks from a conversation (⌘J → Suggest tasks) as [{ title, due }], for the user to accept or not (summary.ts).
   app.post('/api/ai/tasks', async (req, res) => {
     const { items = [], subject = '' } = req.body ?? {}
     if (!items.length) return res.status(400).json({ error: t('There is no conversation to find tasks in.') })
-    try {
-      for (const id of new Set(items.map((m) => String(m.accountId)))) ai.allow(id)
-    } catch (error) {
-      return refuse(res, error)
-    }
-    const owner = listAccounts().find((account) => account.id === items[0].accountId) ?? forAi()[0] ?? { id: '', email: '' }
-    const messages = await Promise.all(
-      items.map(async (m) => ({ ...m, text: await textOf(sourceOf(m.accountId), m).catch(() => m.snippet ?? '') })),
-    )
+    const owner = ownerOf(items)
+    const messages = await Promise.all(items.map(async (m) => ({ ...m, text: await readText(m) })))
     const text = await ai.answer({
       ...suggestingTasks({ subject, messages }, owner),
       feature: 'suggest tasks',
@@ -233,23 +195,13 @@ export function aiRoutes(app: App, { desktop, withTaskMail }: Context) {
   app.post('/api/ai/ask', async (req, res) => {
     const question = String(req.body?.question ?? '')
     if (!question.trim()) return res.status(400).json({ error: t('Ask something.') })
-    try {
-      ai.allow()
-    } catch (error) {
-      return refuse(res, error)
-    }
+    ai.allow()
     const accounts = forAi()
     const languages = req.acceptsLanguages()
     const me = accounts[0] ?? { email: '' }
     const search = (query: string) => searchMail(accounts, query)
     const searchEvents = (query: string) => calendarReading.search(query, new Date(), { except: ai.state().left })
-    const read = (list: { summary: Summary }[]) =>
-      Promise.all(
-        list.map(async (hit) => ({
-          summary: hit.summary,
-          text: await textOf(sourceOf(hit.summary.accountId), hit.summary).catch(() => hit.summary.snippet),
-        })),
-      )
+    const read = (list: { summary: Summary }[]) => Promise.all(list.map(async ({ summary }) => ({ summary, text: await readText(summary) })))
     await streamed(res, 'ask', async (signal, say) => {
       const queries = await searchesFor(question, accounts, { many: true, signal, languages })
       const hits = await found(queries, search)
