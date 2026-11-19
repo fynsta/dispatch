@@ -83,6 +83,10 @@ let elsewhere: (job: Job) => boolean = (): boolean => false
 
 const changed = () => emit({ type: 'scheduled' })
 const update = (change: (list: Job[]) => Job[]) => saveJobs(change(jobs()))
+const drop = (id: string) => update((list) => list.filter((j) => j.id !== id))
+const accountOf = (id: string) => listAccounts().find((a) => a.id === id)
+/** Brings a message back at the top of the folder's list, rather than where its date would put it. */
+const woken = (accountId: string, folder: string, messageId: string) => addWoken({ accountId, folder, messageId, at: new Date().toISOString() })
 const setJob = (id: string, fields: Partial<Fields>) => update((list) => list.map((j) => (j.id === id ? { ...j, ...fields } : j)))
 const matches = (items: (Item & { uid?: number | null })[]) => (m: Item) => items.some((i) => (i.uid != null && i.uid === m.uid) || (i.messageId && i.messageId === m.messageId))
 
@@ -133,7 +137,7 @@ onSent(({ account, draft, messageId }) => draft.remind && remind(account, { mess
 export function unremind(id: string) {
   const had = jobs().some((j) => j.id === id && j.kind === 'remind')
   if (had) {
-    update((list) => list.filter((j) => j.id !== id))
+    drop(id)
     changed()
   }
   return had
@@ -206,7 +210,7 @@ export function snoozedHere() {
 
 /** Cancels a user-only snooze (what undoing it does). */
 export function unsnoozeHere(id: string) {
-  update((list) => list.filter((j) => j.id !== id))
+  drop(id)
   changed()
 }
 
@@ -325,7 +329,7 @@ export async function leaving() {
 export function unschedule(id: string) {
   const job = jobs().find((j): j is Send => j.id === id && j.kind === 'send')
   if (!job || job.id === sendingNow || job.sending) return null
-  update((list) => list.filter((j) => j.id !== id))
+  drop(id)
   log.info(job.held ? 'schedule: undone' : 'schedule: taken off to write on', { job: id })
   waiting.get(id)?.resolve({ undone: true })
   waiting.delete(id)
@@ -361,7 +365,7 @@ export function take(handed: unknown) {
 export function give(id: string) {
   const job = jobs().find((j) => j.id === id)
   if (!job || job.sending || job.id === sendingNow) return null
-  update((list) => list.filter((j) => j.id !== id))
+  drop(id)
   // The client has it again and may hand it over once more.
   saveTaken(taken().filter((entry) => entry.id !== id))
   changed()
@@ -399,22 +403,20 @@ function run(): Promise<void> {
 
 /** Moves a snoozed conversation back with its newest message unread, like new mail; queued if offline. */
 async function wake(job: Snooze) {
-  const remove = () => update((list) => list.filter((j) => j.id !== job.id))
+  const account = accountOf(job.accountId)
   // A removed account has nothing left to wake.
-  if (!listAccounts().some((a: Account) => a.id === job.accountId)) {
-    remove()
+  if (!account) {
+    drop(job.id)
     log.info('schedule: dropped a snooze whose account was removed', { job: job.id, account: job.accountId })
     return changed()
   }
-  const account = getAccount(job.accountId)
   try {
     const newest = job.messages.at(-1)
     const restored = (await outbox.restore(account, job, { wake: true }))!
     const back = restored.find((m) => m.was === newest?.was && m.uid) ?? restored.findLast((m) => m.uid)
     if (back) await outbox.flag(account, job.to, [back.uid as number], '\\Seen', false)
-    // It returns at the top of the list, not at the position its date would give it.
-    if (newest?.messageId) addWoken({ accountId: account.id, folder: job.to, messageId: newest.messageId, at: new Date().toISOString() })
-    remove()
+    if (newest?.messageId) woken(account.id, job.to, newest.messageId)
+    drop(job.id)
     log.info('schedule: woke a snoozed conversation', { job: job.id, account: account.id, back: restored.filter((m) => m.uid).length, of: job.messages.length })
     emit({ type: 'mail', accountId: account.id })
   } catch (e) {
@@ -426,9 +428,9 @@ async function wake(job: Snooze) {
 
 /** Wakes a conversation snoozed for this user only: it reappears at the top of the list (it never left for others). */
 function wakeHere(job: SnoozeHere) {
-  update((list) => list.filter((j) => j.id !== job.id))
+  drop(job.id)
   const newest = job.messages.at(-1)
-  if (newest?.messageId && listAccounts().some((a: Account) => a.id === job.accountId)) addWoken({ accountId: job.accountId, folder: job.folder, messageId: newest.messageId, at: new Date().toISOString() })
+  if (newest?.messageId && accountOf(job.accountId)) woken(job.accountId, job.folder, newest.messageId)
   log.info('schedule: woke a conversation snoozed here', { job: job.id, account: job.accountId })
   emit({ type: 'mail', accountId: job.accountId })
   changed()
@@ -436,21 +438,20 @@ function wakeHere(job: SnoozeHere) {
 
 /** An unanswered message returns to the top of the inbox, unread, at its reminder time; an answered one is just dropped. */
 async function followUp(job: Remind) {
-  const remove = () => update((list) => list.filter((j) => j.id !== job.id))
-  if (!listAccounts().some((a: Account) => a.id === job.accountId)) {
-    remove()
+  const account = accountOf(job.accountId)
+  if (!account) {
+    drop(job.id)
     return changed()
   }
-  const account = getAccount(job.accountId)
   const name = job.subject ? t('“{subject}”', { subject: job.subject }) : t('your message')
   try {
     if (!(await changes.answeredBySomeone(account, job.messageId))) {
       const back = await changes.sentToInbox(account, job.messageId)
-      if (back) addWoken({ accountId: account.id, folder: 'INBOX', messageId: job.messageId, at: new Date().toISOString() })
+      if (back) woken(account.id, 'INBOX', job.messageId)
       emit({ type: 'notice', text: back ? t('No reply yet to {name}; it is back in your inbox.', { name }) : t('No reply yet to {name}.', { name }), alert: true })
       if (back) emit({ type: 'mail', accountId: account.id })
     }
-    remove()
+    drop(job.id)
   } catch (e) {
     setJob(job.id, { retry: retryAt(), error: reason(e) })
   }
@@ -474,13 +475,11 @@ const notSent = (draft: Draft, gone: boolean, error: string) =>
  */
 async function send(job: Send) {
   const { draft } = job
-  const name = nameOf(draft)
+  const account = accountOf(draft.accountId)
   // Without its account it can be neither sent nor put in Drafts; it stays so it can be taken off the schedule and sent from another account.
-  if (!listAccounts().some((a: Account) => a.id === draft.accountId)) return orphaned(job, name)
-  const account = getAccount(draft.accountId)
+  if (!account) return orphaned(job)
   const sending = new Date().toISOString()
   const setAside = (fields: Partial<Fields>) => setJob(job.id, fields)
-  const remove = () => update((list) => list.filter((j) => j.id !== job.id))
   setAside({ sending })
   sendingNow = job.id
   changed()
@@ -499,7 +498,7 @@ async function send(job: Send) {
       }
       try {
         await backInDrafts(account, draft)
-        remove()
+        drop(job.id)
         log.warn(gone ? 'schedule: may have been sent, put back in Drafts' : 'schedule: not sent, put back in Drafts', { job: job.id, account: account.id, error: e })
         emit({ type: 'notice', text: notSent(draft, gone, reason(e)), alert: true })
       } catch (drafts) {
@@ -509,7 +508,7 @@ async function send(job: Send) {
       }
       return changed()
     }
-    remove()
+    drop(job.id)
     log.info('schedule: sent', { job: job.id, account: account.id })
     await afterSent(account, draft, went.messageId)
     emit({ type: 'notice', text: sentNotice(draft, went.unsaved), ...(went.unsaved && { alert: true }) })
@@ -528,24 +527,24 @@ async function sendHeld(job: Send) {
   const asking = waiting.get(job.id)
   waiting.delete(job.id)
   const sending = new Date().toISOString()
-  const remove = () => update((list) => list.filter((j) => j.id !== job.id))
   setJob(job.id, { sending })
   sendingNow = job.id
   try {
     const result = await deliver!(draft)
-    remove()
+    drop(job.id)
     log.info('schedule: sent what was held for Undo', { job: job.id, account: draft.accountId, queued: Boolean(result?.queued) })
     if (asking) asking.resolve(result)
     else if (!result?.queued) emit({ type: 'notice', text: result?.warning ?? sentNotice(draft) })
   } catch (e) {
     if (asking) {
-      remove()
+      drop(job.id)
       return asking.reject(e)
     }
     const gone = failureOf(e) === 'mayHaveGone'
     try {
-      if (listAccounts().some((a: Account) => a.id === draft.accountId) && !draft.saved) await backInDrafts(getAccount(draft.accountId), draft)
-      remove()
+      const account = accountOf(draft.accountId)
+      if (account && !draft.saved) await backInDrafts(account, draft)
+      drop(job.id)
       log.warn('schedule: what was held for Undo was not sent, it is in Drafts', { job: job.id, account: draft.accountId, error: e })
       // An immediate send reports itself that it may have gone, with the reason as its cause.
       emit({ type: 'notice', text: notSent(draft, gone, reason(gone ? ((e as Failure).cause ?? e) : e)), alert: true })
@@ -565,15 +564,14 @@ async function sendHeld(job: Send) {
  */
 async function unsure(job: Send) {
   const { draft } = job
-  const name = nameOf(draft)
-  if (!listAccounts().some((a: Account) => a.id === draft.accountId)) return orphaned(job, name)
-  const account = getAccount(draft.accountId)
+  const account = accountOf(draft.accountId)
+  if (!account) return orphaned(job)
   try {
     // A message held for Undo still has its copy in Drafts.
     if (!(job.held && draft.saved)) await backInDrafts(account, draft)
-    update((list) => list.filter((j) => j.id !== job.id))
+    drop(job.id)
     log.warn('schedule: was being sent when Dispatch stopped, put back in Drafts', { job: job.id, account: account.id, since: job.sending })
-    emit({ type: 'notice', text: t('{name} may or may not have been sent: Dispatch stopped while sending it. It is in Drafts; look in Sent before sending it again.', { name }), alert: true })
+    emit({ type: 'notice', text: t('{name} may or may not have been sent: Dispatch stopped while sending it. It is in Drafts; look in Sent before sending it again.', { name: nameOf(draft) }), alert: true })
   } catch (e) {
     setJob(job.id, { retry: retryAt(), error: reason(e) })
     log.warn('schedule: could not put a message that was being sent back in Drafts', { job: job.id, account: account.id, retry: `${RETRY / 1000}s`, error: e })
@@ -585,11 +583,11 @@ async function unsure(job: Send) {
  * A message whose account was removed stays on the schedule; the user is told once, to take it off and send it from
  * another account. `orphaned` marks one already reported.
  */
-function orphaned(job: Send, name: string) {
+function orphaned(job: Send) {
   setJob(job.id, { retry: retryAt(), error: t('its account was removed from Dispatch'), orphaned: true })
   if (!job.orphaned) {
     log.warn('schedule: not sent, its account was removed', { job: job.id, account: job.draft.accountId })
-    emit({ type: 'notice', text: t('{name} was not sent: its account was removed from Dispatch. It is kept: edit it to send it from another account.', { name }), alert: true })
+    emit({ type: 'notice', text: t('{name} was not sent: its account was removed from Dispatch. It is kept: edit it to send it from another account.', { name: nameOf(job.draft) }), alert: true })
   }
   changed()
 }
