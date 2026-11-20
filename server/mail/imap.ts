@@ -23,8 +23,24 @@ async function credentials(account: MailAccount) {
     : { user: account.email, accessToken: await accessToken(account) }
 }
 
-/** A dedicated connection separate from the shared one (sync.ts uses these). */
-export const connection = (account: MailAccount, options?: Partial<ImapFlowOptions>) => connect(account, undefined, options)
+async function signIn(account: MailAccount, auth: ImapFlowOptions['auth'], options?: Partial<ImapFlowOptions>) {
+  const { host, port } = (account.imap as Server)
+  const client = new ImapFlow({
+    host,
+    port,
+    secure: port === 993,
+    // Other ports must upgrade with STARTTLS and never fall back to plain text (except locally).
+    // Plain-text IMAP is allowed only to this machine (a mail bridge or test server).
+    doSTARTTLS: port === 993 ? undefined : !isLoopback(host),
+    auth,
+    ...log.imapTrace(account),
+    ...options,
+  })
+  // A dropped connection emits 'error', which would crash the process unhandled. The next request reconnects.
+  client.on('error', (error) => log.warn('imap: connection failed', { ...about(account), error }))
+  await client.connect()
+  return client
+}
 
 // A host that reports too many connections (Gmail allows 15 across all apps) keeps counting connections that dropped
 // unnoticed (sleep, network change) until it times them out. Reconnecting per folder during a sync would only get the
@@ -33,8 +49,8 @@ const CROWDED_FOR = 3 * 60_000
 const CROWDED = /too many simultaneous connections/i
 const crowded: Map<string, { until: number; error: unknown }> = new Map() // account id → { until, error }
 
-async function connect(account: MailAccount, auth?: ImapFlowOptions['auth'], options?: Partial<ImapFlowOptions>) {
-  const { host, port } = (account.imap as Server)
+/** A dedicated connection separate from the shared one (sync.ts uses these). */
+export async function connection(account: MailAccount, options?: Partial<ImapFlowOptions>) {
   const blocked = crowded.get(account.id)
   if (blocked && Date.now() < blocked.until) throw blocked.error
   crowded.delete(account.id)
@@ -42,20 +58,7 @@ async function connect(account: MailAccount, auth?: ImapFlowOptions['auth'], opt
   const from = Date.now()
   // Failing to reach the server, or to renew a token without it, marks the account offline.
   try {
-    client = new ImapFlow({
-      host,
-      port,
-      secure: port === 993,
-      // Other ports must upgrade with STARTTLS and never fall back to plain text (except locally).
-      // Plain-text IMAP is allowed only to this machine (a mail bridge or test server).
-      doSTARTTLS: port === 993 ? undefined : !isLoopback(host),
-      auth: auth ?? (await credentials(account)),
-      ...log.imapTrace(account),
-      ...options,
-    })
-    // A dropped connection emits 'error', which would crash the process unhandled. The next request reconnects.
-    client.on('error', (error) => log.warn('imap: connection failed', { ...about(account), error }))
-    await client.connect()
+    client = await signIn(account, await credentials(account), options)
   } catch (error) {
     reach.missed(account.id, error, from)
     if (CROWDED.test(String((error as { responseText?: string }).responseText ?? ''))) crowded.set(account.id, { until: Date.now() + CROWDED_FOR, error })
@@ -67,7 +70,7 @@ async function connect(account: MailAccount, auth?: ImapFlowOptions['auth'], opt
 
 /** Checks the password by logging in, then disconnects. */
 export async function verify(account: MailAccount, pass: string) {
-  const client = await connect(account, { user: account.username || account.email, pass })
+  const client = await signIn(account, { user: account.username || account.email, pass })
   await client.logout()
 }
 
@@ -81,7 +84,7 @@ export async function imap(account: MailAccount): Promise<ImapFlow> {
     // Another request already replaced the dead connection.
     if (clients.get(account.id) !== pending) return imap(account)
   }
-  const next = connect(account)
+  const next = connection(account)
   clients.set(account.id, next)
   next.then(
     () => {

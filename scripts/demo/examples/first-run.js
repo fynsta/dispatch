@@ -38,7 +38,8 @@ async ({ sleep, until, $, say, press, keydown, setValue, typeIn, click, button, 
   await typeIn(input('Your name, as recipients see it'), 'Nora Becker')
   await typeIn(input('Password'), 'pass')
   await click(button(/^Add account$/))
-  await until('the error', () => $('.accounts .error'))
+  // Looking up a host that isn't there takes real seconds; the page's clock runs at the filming speed.
+  await until('the error', () => $('.accounts .error'), 60000)
   seen.push(`no server: ${$('.accounts .error').textContent}`)
   await say('A server that isn’t there is said in words, and its settings open', 3000)
   await replace(input('IMAP server'), 'localhost')
