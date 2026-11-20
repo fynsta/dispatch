@@ -15,7 +15,7 @@
     "dev": "vite",
     "build": "vite build",
     "start": "vite build && electron .",
-    "typecheck": "tsc --noEmit -p ui && tsc -p . && node scripts/test-imports.mjs && node scripts/imports.mjs window",
+    "typecheck": "tsc --noEmit -p ui && tsc -p . && node scripts/test-imports.mjs && node scripts/imports.mjs window && node scripts/imports.mjs cycles",
     "package": "scripts/package.sh",
     "package:share": "scripts/share-mac.sh",
     "package:share:linux": "scripts/share-ci.sh linux",

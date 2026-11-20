@@ -127,7 +127,7 @@ doesn't name it again: "Block", not "Block Anna".
 
 ## Testing
 
-- `npm test` runs the unit tests (vitest), `npm run typecheck` the UI's types and what the server sends it (events, routes' answers), `npm run test:servers` the tests
+- `npm test` runs the unit tests (vitest), `npm run typecheck` the UI's types and what the server sends it (events, routes' answers) and that no modules import each other in a cycle, `npm run test:servers` the tests
   against Dovecot and Mailpit in Docker. The server's tests are written without types; the typecheck checks only that
   what they import, and what they `vi.mock`, is there (`scripts/test-imports.mjs`).
 - To have a module's function do something else in a test, spy on the module and stand the function in, rather than
