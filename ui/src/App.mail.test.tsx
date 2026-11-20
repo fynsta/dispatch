@@ -39,7 +39,7 @@ describe('triage', () => {
     fireEvent.contextMenu(rows()[2])
     expect(selected()).toBe('Autumn sale')
     const items = screen.getAllByRole('menuitem')
-    expect(items.map((b) => b.firstChild?.textContent)).toEqual(['Open', 'Mark unread', 'Star', 'Done', 'Move to folder…', 'Snooze…', 'Mute', 'Task from this conversation', 'Unsubscribe', 'Mark as spam', 'Delete'])
+    expect(items.map((b) => b.firstChild?.textContent)).toEqual(['Open', 'Mark unread', 'Star', 'Done', 'Move to folder…', 'Snooze…', 'Mute', 'Task from this conversation…', 'Unsubscribe', 'Mark as spam', 'Delete'])
     expect(within(screen.getByRole('menuitem', { name: /^Star/ })).getByText('S').tagName).toBe('KBD')
     expect(within(screen.getByRole('menuitem', { name: /^Delete/ })).getByText('#').tagName).toBe('KBD')
     fireEvent.click(screen.getByRole('menuitem', { name: /^Star/ }))
@@ -70,7 +70,7 @@ describe('triage', () => {
     fireEvent.click(screen.getByRole('menuitem', { name: /^Delete/ }))
     // Quarterly numbers and Lunch on Friday?, whose conversation has two messages in Inbox.
     expect(server.requests('POST move')[0].body.items.map((i: { messageId: string }) => i.messageId)).toEqual(expect.arrayContaining(['<numbers@test>', '<lunch-1@test>']))
-    await toasted('Deleted')
+    await toasted('2 deleted')
     expect(subjects()).toEqual(['Autumn sale'])
     fireEvent.contextMenu(rows()[0])
     expect(picked()).toBe(0)

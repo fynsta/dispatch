@@ -9,21 +9,31 @@ import { keyPlace } from './sections'
 import type { AppScope } from './scope'
 import { phrase } from '../../../server/text/i18n.ts'
 import type { SectionId } from '../../../server/sections.ts'
+import { isFeed } from '../mail/threadFacts'
+import type { Thread } from '../mail/threads'
+
+/** What the actions on conversations read: triage's, the view's role, and making a task where Tasks are on. */
+export type Acting = {
+  triage: Pick<
+    AppScope['triage'],
+    | 'isDoneless' | 'markDone' | 'star' | 'toggleRead' | 'remove' | 'chooseFolder' | 'chooseLabels' | 'snooze' | 'unsubscribe'
+    | 'isMuted' | 'toggleMute' | 'spam' | 'openInBrowser' | 'opensPage' | 'mailingListOf' | 'toggleMuteList' | 'muteListLabel'
+    | 'mayMove' | 'mayMark' | 'isShared' | 'snoozesHere' | 'isGmail' | 'goesForGood'
+  >
+  viewRole: string | null
+  taskFrom?: (thread: Thread, markDone: (list: Thread[]) => void) => unknown
+}
 
 /** What the actions read of App's scope. */
 export type ActionScope = Pick<
   AppScope,
-  | 'mailOnly' | 'inFeeds' | 'inContacts' | 'isFeed' | 'answering' | 'labelling' | 'showOriginal' | 'dictating' | 'lone'
+  | 'mailOnly' | 'inFeeds' | 'inContacts' | 'isFeed' | 'answering' | 'showOriginal' | 'dictating' | 'lone'
   | 'besideList' | 'reader' | 'refresh' | 'side' | 'peopleOn' | 'section' | 'sections'
   | 'openConversationLength'
 > & {
   composer: Pick<AppScope['composer'], 'compose' | 'forwardAll' | 'reply' | 'composeInWindow'>
   list: Pick<AppScope['list'], 'current' | 'openThread' | 'targets' | 'pickAll'>
-  triage: Pick<
-    AppScope['triage'],
-    | 'isDoneless' | 'markDone' | 'star' | 'toggleRead' | 'remove' | 'chooseFolder' | 'chooseLabels' | 'snooze' | 'unsubscribe'
-    | 'isMuted' | 'toggleMute' | 'spam' | 'openInBrowser' | 'opensPage' | 'mailingListOf'
-  >
+  triage: Acting['triage']
   data: Pick<AppScope['data'], 'keymap' | 'desktop' | 'settings' | 'bodies'>
   screen: Pick<AppScope['screen'], 'undoLast' | 'setOverlay'>
   looking: Pick<AppScope['looking'], 'viewRole' | 'search' | 'searchText'>
@@ -53,11 +63,91 @@ const ACTIONS = phrase('Actions')
 const CALENDAR = phrase('Calendar')
 const TASKS = phrase('Tasks')
 
-/** Whether there is a conversation (or feed item) to act on. */
-const onConversation = (s: ActionScope) => Boolean(s.list.current) && (s.mailOnly || s.section === 'feeds')
 const mailOn = (s: ActionScope) => s.mailOnly && Boolean(s.list.current)
 const targets = (s: ActionScope) => s.list.targets()
 const always = () => true
+
+type OnConversations = {
+  label: (list: Thread[], a: Acting) => string | Pick<Command, 'label' | 'shown'>
+  available: (list: Thread[], a: Acting) => boolean
+  run: (list: Thread[], a: Acting) => unknown
+}
+
+const mail = (list: Thread[]) => !list.some(isFeed)
+const movableMail = (list: Thread[], a: Acting) => mail(list) && a.triage.mayMove(list)
+
+/** What may be done to conversations, by shortcut ID: the palette, the header and the row menu all take them from here. */
+const ON_CONVERSATIONS = {
+  read: {
+    label: (list) => (list.some((thread) => !thread.seen) ? t('Mark read') : t('Mark unread')),
+    available: (list, a) => a.triage.mayMark(list, 'seen'),
+    run: (list, a) => a.triage.toggleRead(list),
+  },
+  star: {
+    label: (list) => (list.some((thread) => !thread.starred) ? t('Star') : t('Unstar')),
+    available: (list, a) => a.triage.mayMark(list, 'starred'),
+    run: (list, a) => a.triage.star(list),
+  },
+  done: { label: () => t('Done'), available: (list, a) => mail(list) && !list.every(a.triage.isDoneless), run: (list, a) => a.triage.markDone(list) },
+  move: { label: () => t('Move to folder…'), available: movableMail, run: (list, a) => a.triage.chooseFolder(list) },
+  label: {
+    label: () => t('Label…'),
+    available: (list, a) => movableMail(list, a) && list.every((thread) => a.triage.isGmail(thread.accountId)),
+    run: (list, a) => a.triage.chooseLabels(list),
+  },
+  snooze: {
+    label: (list, a) => (a.triage.snoozesHere(list) ? t('Snooze for me…') : a.viewRole === 'snoozed' ? t('Snooze until another time…') : t('Snooze…')),
+    available: (list, a) => mail(list) && (a.triage.snoozesHere(list) || (a.triage.mayMove(list) && !list.some(a.triage.goesForGood))),
+    run: (list, a) => a.triage.snooze(list),
+  },
+  mute: {
+    label: (list, a) => (list.every(a.triage.isMuted) ? t('Unmute') : t('Mute')),
+    available: (list, a) => movableMail(list, a) && !a.triage.isShared(list),
+    run: (list, a) => a.triage.toggleMute(list),
+  },
+  'mute-list': {
+    label: (list, a) => a.triage.muteListLabel(list[0]),
+    available: (list, a) => list.length === 1 && movableMail(list, a) && !a.triage.isShared(list) && Boolean(a.triage.mailingListOf(list[0])),
+    run: (list, a) => a.triage.toggleMuteList(list[0]),
+  },
+  task: {
+    label: () => t('Task from this conversation…'),
+    available: (list, a) => Boolean(a.taskFrom) && list.length === 1 && mail(list),
+    run: (list, a) => a.taskFrom?.(list[0], a.triage.markDone) ?? false,
+  },
+  browser: { label: () => t('Open in the browser'), available: (list, a) => list.some(a.triage.opensPage), run: (list, a) => a.triage.openInBrowser(list) },
+  unsubscribe: { label: () => t('Unsubscribe'), available: movableMail, run: (list, a) => a.triage.unsubscribe(list) },
+  spam: {
+    label: (_, a) => (a.viewRole === 'spam' ? t('Not spam') : t('Mark as spam')),
+    available: movableMail,
+    run: (list, a) => a.triage.spam(list),
+  },
+  delete: {
+    label: () => t('Delete'),
+    available: (list, a) => a.triage.mayMove(list),
+    run: (list, a) => a.triage.remove(list, tn(list.length, 'Deleted', '{n} deleted')),
+  },
+} satisfies Record<string, OnConversations>
+export type ConversationActionId = keyof typeof ON_CONVERSATIONS
+
+const availableOn = (id: ConversationActionId, list: Thread[], a: Acting) => list.length > 0 && ON_CONVERSATIONS[id].available(list, a)
+
+/** Conversation action `id` on `list`, as the header and the row menu show it. */
+export function onConversations(id: ConversationActionId, list: Thread[], a: Acting) {
+  const said = ON_CONVERSATIONS[id].label(list, a)
+  return { ...(typeof said === 'string' ? { label: said } : said), available: availableOn(id, list, a), run: () => void ON_CONVERSATIONS[id].run(list, a) }
+}
+
+export const actingOf = (s: Pick<ActionScope, 'triage' | 'looking' | 'tasks'>): Acting => ({ triage: s.triage, viewRole: s.looking.viewRole, taskFrom: s.tasks.tasksOn ? s.tasks.taskFrom : undefined })
+
+/** A conversation action in the palette, on the conversations picked, else the open one or the one under the cursor; its key says why where it can't. */
+const onTargets = (id: ConversationActionId, group: string = ACTIONS): Action => ({
+  group,
+  label: (s) => ON_CONVERSATIONS[id].label(targets(s), actingOf(s)),
+  available: (s) => (s.mailOnly || s.section === 'feeds') && availableOn(id, targets(s), actingOf(s)),
+  pressable: always,
+  run: (s) => ON_CONVERSATIONS[id].run(targets(s), actingOf(s)),
+})
 
 /** The calendar, Tasks or People, when shortcut `id` works there alone. */
 function ownPlace(id: string) {
@@ -156,13 +246,7 @@ const ACTION_BY_ID: Record<string, Action> = {
   'new-event': { group: CALENDAR, label: () => t('New event'), available: (s) => s.calendar.calendarOn, run: (s) => s.calendar.dialogs.actions.create() },
   'subscribe-calendar': { group: CALENDAR, label: () => t('Subscribe to a calendar'), available: (s) => s.calendar.calendarOn, run: (s) => s.screen.setOverlay({ name: 'subscribe-calendar' }) },
   'new-task': { group: TASKS, label: () => t('New task'), available: (s) => s.tasks.tasksOn, run: (s) => s.tasks.actions.create() },
-  task: {
-    group: TASKS,
-    label: () => t('Task from this conversation'),
-    available: (s) => s.tasks.tasksOn && mailOn(s),
-    pressable: always,
-    run: (s) => s.tasks.taskFrom(targets(s)[0], s.triage.markDone),
-  },
+  task: onTargets('task', TASKS),
   ...Object.fromEntries(TASK_VIEWS.map((id) => [id, tasksMode(id.slice('tasks-'.length) as TaskMode)])),
   'new-contact': { group: phrase('People'), label: () => t('New contact'), available: (s) => s.peopleOn, run: (s) => s.people.newContact() },
 
@@ -178,36 +262,10 @@ const ACTION_BY_ID: Record<string, Action> = {
   undo: { group: ACTIONS, label: () => t('Undo'), available: always, run: (s) => s.screen.undoLast() },
   'select-all': { group: ACTIONS, label: () => t('Select all'), available: always, pressable: (s) => !s.list.openThread || s.besideList, run: (s) => s.list.pickAll() },
 
-  // The keys below act on the conversations selected, else the open one or the one under the cursor; where they can't,
-  // the action says why, so they are pressable where the palette doesn't list them.
-  done: {
-    group: ACTIONS,
-    label: () => t('Done'),
-    available: (s) => mailOn(s) && !targets(s).every(s.triage.isDoneless),
-    pressable: always,
-    run: (s) => s.triage.markDone(targets(s)),
-  },
-  star: {
-    group: ACTIONS,
-    label: (s) => (targets(s).some((thread) => !thread.starred) ? t('Star') : t('Unstar')),
-    available: onConversation,
-    pressable: always,
-    run: (s) => s.triage.star(targets(s)),
-  },
-  read: {
-    group: ACTIONS,
-    label: (s) => (targets(s).some((thread) => !thread.seen) ? t('Mark read') : t('Mark unread')),
-    available: onConversation,
-    pressable: always,
-    run: (s) => s.triage.toggleRead(targets(s)),
-  },
-  delete: {
-    group: ACTIONS,
-    label: () => t('Delete'),
-    available: onConversation,
-    pressable: always,
-    run: (s) => s.triage.remove(targets(s), tn(targets(s).length, 'Deleted', '{n} deleted')),
-  },
+  done: onTargets('done'),
+  star: onTargets('star'),
+  read: onTargets('read'),
+  delete: onTargets('delete'),
   reply: { group: ACTIONS, label: () => t('Reply'), available: mailOn, pressable: always, run: (s) => s.composer.reply('reply', false, s.answering()) },
   'reply-all': { group: ACTIONS, label: () => t('Reply all'), available: mailOn, pressable: always, run: (s) => s.composer.reply('all', false, s.answering()) },
   'reply-list': {
@@ -218,38 +276,15 @@ const ACTION_BY_ID: Record<string, Action> = {
     run: (s) => s.composer.reply('list', false, s.answering()),
   },
   forward: { group: ACTIONS, label: () => t('Forward'), available: mailOn, pressable: always, run: (s) => s.composer.reply('forward', false, s.answering()) },
-  move: { group: ACTIONS, label: () => t('Move to folder'), available: (s) => s.mailOnly, pressable: always, run: (s) => s.triage.chooseFolder(targets(s)) },
-  label: { group: ACTIONS, label: () => t('Label'), available: (s) => s.mailOnly && s.labelling, pressable: always, run: (s) => s.triage.chooseLabels(targets(s)) },
-  snooze: {
-    group: ACTIONS,
-    label: (s) => (s.looking.viewRole === 'snoozed' ? t('Snooze until another time') : t('Snooze')),
-    available: (s) => s.mailOnly,
-    pressable: always,
-    run: (s) => s.triage.snooze(targets(s)),
-  },
-  unsubscribe: { group: ACTIONS, label: () => t('Unsubscribe'), available: (s) => s.mailOnly, pressable: always, run: (s) => s.triage.unsubscribe(targets(s)) },
-  mute: {
-    group: ACTIONS,
-    label: (s) => (s.list.current && targets(s).every(s.triage.isMuted) ? t('Unmute') : t('Mute')),
-    available: (s) => s.mailOnly,
-    pressable: always,
-    run: (s) => s.triage.toggleMute(targets(s)),
-  },
+  move: onTargets('move'),
+  label: onTargets('label'),
+  snooze: onTargets('snooze'),
+  unsubscribe: onTargets('unsubscribe'),
+  mute: onTargets('mute'),
+  'mute-list': onTargets('mute-list'),
   source: { group: ACTIONS, label: () => t('Show original'), available: mailOn, run: (s) => s.showOriginal() },
-  spam: {
-    group: ACTIONS,
-    label: (s) => (s.looking.viewRole === 'spam' ? t('Not spam') : t('Mark as spam')),
-    available: (s) => s.mailOnly,
-    pressable: always,
-    run: (s) => s.triage.spam(targets(s)),
-  },
-  browser: {
-    group: ACTIONS,
-    label: () => t('Open in the browser'),
-    available: (s) => targets(s).some(s.triage.opensPage),
-    pressable: always,
-    run: (s) => s.triage.openInBrowser(targets(s)),
-  },
+  spam: onTargets('spam'),
+  browser: onTargets('browser'),
 
   'find-in': { group: ACTIONS, label: () => t('Find in the conversation'), available: (s) => Boolean(s.list.openThread), run: (s) => Boolean(s.reader.current?.act('find')) },
   print: { group: ACTIONS, label: () => t('Print'), available: (s) => Boolean(s.list.openThread && s.data.desktop.print), run: (s) => s.files.print() },

@@ -21,6 +21,7 @@ import type { Answer } from '../../../server/api/routes.js'
 import type { DraftReply, MailingList, Summary } from '../../../server/api/mail.js'
 import { deletesForGood } from '../../../server/mail/foldernames.ts'
 import { folderRefuses } from './folders'
+import { onConversations, type Acting, type ConversationActionId } from './actions'
 
 /** Where `move` sends conversations: a folder by role or path, Snoozed until a time, or Done and muted. */
 export type Destination = 'archive' | 'trash' | 'spam' | 'inbox' | { path: string } | { until: Date } | { mute: true; list?: MailingList }
@@ -528,37 +529,30 @@ export function useTriage({
   }
 
   function rowCommands(i: number, list: Thread[]): Command[] {
-    const one = list.length === 1
-    const mail = !list.some(isFeed)
-    const group = (name: string) => ({ group: name })
-    const unseen = list.some((t) => !t.seen)
-    const unstarred = list.some((t) => !t.starred)
-    const pages = list.some(opensPage)
-    const doneLabel = mail ? t('Done') : t('Mark read')
-    // In another user's shared folder, only offer what its rights allow.
-    const movable = mayMove(list)
+    const acting: Acting = {
+      triage: { isDoneless, markDone, star, toggleRead, remove, chooseFolder, chooseLabels, snooze, unsubscribe, isMuted, toggleMute, spam, openInBrowser, opensPage, mailingListOf, toggleMuteList, muteListLabel, mayMove, mayMark, isShared, snoozesHere, isGmail, goesForGood },
+      viewRole,
+      taskFrom,
+    }
+    const item = (id: ConversationActionId, group: string, more?: Partial<Command>): Command[] => {
+      const { available, ...action } = onConversations(id, list, acting)
+      return available ? [{ id: `row-${id}`, ...action, group, keys: k(id), ...more }] : []
+    }
     return [
-      ...(one ? [{ id: 'row-open', label: t('Open'), ...group('open'), keys: k('open'), run: () => open(i) }] : []),
-      ...(mayMark(list, 'seen') ? [{ id: 'row-read', label: unseen ? t('Mark read') : t('Mark unread'), ...group('mark'), keys: k('read'), run: () => toggleRead(list) }] : []),
-      ...(mayMark(list, 'starred') ? [{ id: 'row-star', label: unstarred ? t('Star') : t('Unstar'), ...group('mark'), keys: k('star'), run: () => star(list) }] : []),
-      ...(list.every(isDoneless) ? [] : [{ id: 'row-done', label: doneLabel, ...group('mark'), keys: k('done'), run: () => markDone(list) }]),
-      ...(mail && !movable && snoozesHere(list) ? [{ id: 'row-snooze', label: t('Snooze for me…'), ...group('file'), keys: k('snooze'), run: () => snooze(list) }] : []),
-      ...(mail && movable
-        ? [
-            { id: 'row-move', label: t('Move to folder…'), ...group('file'), keys: k('move'), run: () => chooseFolder(list) },
-            ...(list.every((t) => isGmail(t.accountId)) ? [{ id: 'row-label', label: t('Label…'), ...group('file'), keys: k('label'), run: () => chooseLabels(list) }] : []),
-            ...(list.some(goesForGood) ? [] : [{ id: 'row-snooze', label: snoozesHere(list) ? t('Snooze for me…') : t('Snooze…'), ...group('file'), keys: k('snooze'), run: () => snooze(list) }]),
-            ...(isShared(list) ? [] : [{ id: 'row-mute', label: list.every(isMuted) ? t('Unmute') : t('Mute'), ...group('file'), keys: k('mute'), run: () => toggleMute(list) }]),
-            ...(one && mailingListOf(list[0]) && !isShared(list)
-              ? [{ id: 'row-mute-list', ...muteListLabel(list[0]), ...group('file'), run: () => toggleMuteList(list[0]) }]
-              : []),
-            ...(taskFrom && one ? [{ id: 'row-task', label: t('Task from this conversation'), ...group('file'), keys: k('task'), run: () => taskFrom(list[0], markDone) }] : []),
-          ]
-        : []),
-      ...(pages ? [{ id: 'row-browser', label: t('Open in the browser'), ...group('other'), keys: k('browser'), run: () => openInBrowser(list) }] : []),
-      ...(mail && movable ? [{ id: 'row-unsubscribe', label: t('Unsubscribe'), ...group('other'), keys: k('unsubscribe'), run: () => unsubscribe(list) }] : []),
-      ...(mail && movable ? [{ id: 'row-spam', label: viewRole === 'spam' ? t('Not spam') : t('Mark as spam'), ...group('bad'), keys: k('spam'), danger: true, run: () => spam(list) }] : []),
-      ...(movable ? [{ id: 'row-trash', label: t('Delete'), ...group('bad'), keys: k('delete'), run: () => remove(list, t('Deleted')) }] : []),
+      ...(list.length === 1 ? [{ id: 'row-open', label: t('Open'), group: 'open', keys: k('open'), run: () => open(i) }] : []),
+      ...item('read', 'mark'),
+      ...item('star', 'mark'),
+      ...item('done', 'mark'),
+      ...item('move', 'file'),
+      ...item('label', 'file'),
+      ...item('snooze', 'file'),
+      ...item('mute', 'file'),
+      ...item('mute-list', 'file'),
+      ...item('task', 'file'),
+      ...item('browser', 'other'),
+      ...item('unsubscribe', 'other'),
+      ...item('spam', 'bad', { danger: true }),
+      ...item('delete', 'bad'),
     ]
   }
 
@@ -582,6 +576,7 @@ export function useTriage({
     openPage,
     openInBrowser,
     opensPage,
+    goesForGood,
     spam,
     snooze,
     wakeOf,

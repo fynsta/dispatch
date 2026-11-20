@@ -1,6 +1,6 @@
 import { ArrowLeft, Bell, BellOff, CalendarPlus, Check, CircleCheck, CirclePlus, ChevronDown, ChevronUp, Clock, Command as CommandIcon, FolderInput, Forward, Mail, MailOpen, PanelLeftOpen, PanelRight, Reply, ReplyAll, Rss, Search, Settings, ShieldAlert, SquareArrowOutUpRight, SquarePen, Star, Tag, Trash2, UserPlus } from 'lucide-react'
 import type { CSSProperties } from 'react'
-import { t, tn } from '../i18n'
+import { t } from '../i18n'
 import { CalendarView } from '../calendar/CalendarView'
 import { FEEDS, focusedWindow } from '../api'
 import { DayPanel } from '../calendar/DayPanel'
@@ -27,6 +27,7 @@ import { fitting, HeadMore, PickAll } from '../mail/Toolbar'
 import { Action } from '../components/Action'
 import { TasksView } from '../tasks/TasksView'
 import { TaskStrip } from '../tasks/TaskStrip'
+import { actingOf, onConversations, type ConversationActionId } from './actions'
 import { sectionBadges } from './badges'
 import { listOf, placeOf, SECTIONS } from './sections'
 import { sectionSidebar, type SidebarScope } from './sidebars'
@@ -156,16 +157,14 @@ function headerBar(scope: AppLayoutScope) {
 /** Header actions for the open conversation, else for the conversations picked in the list or under the cursor. */
 function conversationActions(scope: AppLayoutScope) {
   const { k } = scope.data
-  const { viewRole } = scope.looking
-  const { openThread, current, close, alone, all, threads, pickAll, setChecked, gathering, targets: picks } = scope.list
-  const { isDoneless, markDone, mayMove, remove, snoozesHere, snooze, mayMark, star, toggleRead, chooseFolder, chooseLabels, isMuted, isShared, toggleMute, spam } = scope.triage
+  const { openThread, close, alone, all, threads, pickAll, setChecked, gathering, targets } = scope.list
   const { reply } = scope.composer
   const { tasks, lone, title, picked, mailOnly, labelling, answering } = scope
-  const targets = openThread ? [openThread] : picks()
-  const none = !current
-  const movable = !none && mayMove(targets)
-  // The open conversation offers Mark unread, read or not.
-  const marksRead = !openThread && targets.some((t) => !t.seen)
+  const list = targets()
+  const button = (id: ConversationActionId, icon: React.JSX.Element) => {
+    const { label, available, run } = onConversations(id, list, actingOf(scope))
+    return <Action icon={icon} label={label} keys={k(id)} disabled={!available} onClick={run} />
+  }
   return (
             <div className="actions">
               {openThread ? (
@@ -185,41 +184,19 @@ function conversationActions(scope: AppLayoutScope) {
               )}
               {/* What's done most comes first; after the divider, what's done now and then. In Drafts, Sent, Done, Spam
                   or Trash, or with only such mail picked, there is nothing to mark done. */}
-              {mailOnly && (
-                <Action
-                  icon={<Check size={18} />}
-                  label={t('Done')}
-                  keys={k('done')}
-                  disabled={none || targets.every(isDoneless)}
-                  onClick={() => markDone(targets)}
-                />
-              )}
-              <Action icon={<Trash2 size={18} />} label={t('Delete')} keys={k('delete')} disabled={!movable} onClick={() => remove(targets, tn(targets.length, 'Deleted', '{n} deleted'))} />
-              {mailOnly && <Action icon={<Clock size={18} />} label={t('Snooze')} keys={k('snooze')} disabled={none || (!mayMove(targets) && !snoozesHere(targets))} onClick={() => snooze(targets)} />}
-              <Action icon={<Star size={18} className={targets.length && targets.every((t) => t.starred) ? 'star' : undefined} />} label={t('Star')} keys={k('star')} disabled={none || !mayMark(targets, 'starred')} onClick={() => star(targets)} />
-              {openThread && mailOnly && tasks.tasksOn && <Action icon={<CircleCheck size={18} />} label={t('Task')} keys={k('task')} onClick={() => tasks.taskFrom(openThread, markDone)} />}
-              <Action
-                icon={marksRead ? <MailOpen size={18} /> : <Mail size={18} />}
-                label={marksRead ? t('Mark read') : t('Mark unread')}
-                keys={k('read')}
-                disabled={none || !mayMark(targets, 'seen')}
-                onClick={() => toggleRead(openThread ? [{ ...openThread, seen: true }] : targets)}
-              />
+              {mailOnly && button('done', <Check size={18} />)}
+              {button('delete', <Trash2 size={18} />)}
+              {mailOnly && button('snooze', <Clock size={18} />)}
+              {button('star', <Star size={18} className={list.length && list.every((t) => t.starred) ? 'star' : undefined} />)}
+              {openThread && mailOnly && tasks.tasksOn && button('task', <CircleCheck size={18} />)}
+              {button('read', list.some((t) => !t.seen) ? <MailOpen size={18} /> : <Mail size={18} />)}
               {mailOnly && (
                 <span className="group occasional">
                   <span className="divider" />
-                  <Action icon={<FolderInput size={18} />} label={t('Move to folder')} keys={k('move')} disabled={!movable} onClick={() => chooseFolder(targets)} />
-                  {labelling && <Action icon={<Tag size={18} />} label={t('Label')} keys={k('label')} disabled={none} onClick={() => chooseLabels(targets)} />}
-                  {openThread && (
-                    <Action
-                      icon={isMuted(openThread) ? <Bell size={18} /> : <BellOff size={18} />}
-                      label={isMuted(openThread) ? t('Unmute') : t('Mute')}
-                      keys={k('mute')}
-                      disabled={!movable || isShared(targets)}
-                      onClick={() => toggleMute(targets)}
-                    />
-                  )}
-                  <Action icon={<ShieldAlert size={18} />} label={viewRole === 'spam' ? t('Not spam') : t('Spam')} keys={k('spam')} disabled={!movable} onClick={() => spam(targets)} />
+                  {button('move', <FolderInput size={18} />)}
+                  {labelling && button('label', <Tag size={18} />)}
+                  {openThread && button('mute', list.every(scope.triage.isMuted) ? <Bell size={18} /> : <BellOff size={18} />)}
+                  {button('spam', <ShieldAlert size={18} />)}
                 </span>
               )}
               {/* A narrow window keeps R, A and F, and the reply below the conversation. */}

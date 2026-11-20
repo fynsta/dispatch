@@ -1,5 +1,4 @@
 import type { JSX, RefObject } from 'react'
-import type { Command } from '../components/Palette'
 import type { ReaderControl } from '../mail/Reader'
 import type { Images } from '../mail/reading'
 import type { Thread } from '../mail/threads'
@@ -86,7 +85,6 @@ export type AppScope = {
   isFeed: (t: Thread) => boolean
   kb: (id: string) => '' | JSX.Element
   labelling: boolean
-  listCommands: () => Command[]
   lone: boolean
   mailOnly: boolean
   open: (i: number, messageId?: string) => void

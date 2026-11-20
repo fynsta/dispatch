@@ -21,7 +21,7 @@ import type { ListOrder, Summary } from '../../../server/api/mail.js'
 type CommandsScope =ActionScope &
   Pick<
     AppScope,
-    | 'listCommands' | 'feedOfView' | 'pane' | 'tour' | 'accounts' | 'together'
+    | 'feedOfView' | 'pane' | 'tour' | 'accounts' | 'together'
     | 'feedOps' | 'settingsOps' | 'outboxOps' | 'booking' | 'extensions'
   > & {
     composer: Pick<AppScope['composer'], 'templates' | 'startFrom' | 'composing' | 'reportBug' | 'openKept' | 'exposed' | 'askMoveToBcc'>
@@ -113,7 +113,7 @@ function conversationCommands(scope: CommandsScope): Command[] {
   const { move } = scope.triage
   const { viewRole } = scope.looking
   const { commands: searchCommands } = scope.saved
-  const { mailOnly, listCommands } = scope
+  const { mailOnly } = scope
   return [
     ...offer(scope, 'search', 'save-search'),
     ...searchCommands(),
@@ -121,8 +121,7 @@ function conversationCommands(scope: CommandsScope): Command[] {
     ...(mailOnly && viewRole === 'snoozed'
       ? [{ id: 'unsnooze', label: t('Unsnooze'), group: t('Actions'), run: () => move(targets(), 'inbox', tn(targets().length, 'Moved to Inbox', '{n} moved to Inbox')) }]
       : []),
-    ...offer(scope, 'unsubscribe', 'mute', 'reply-list'),
-    ...(mailOnly ? listCommands() : []),
+    ...offer(scope, 'unsubscribe', 'mute', 'reply-list', 'mute-list'),
     ...offer(scope, 'source', 'spam'),
   ]
 }

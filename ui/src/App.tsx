@@ -5,7 +5,6 @@ import { idQuery } from '../../server/text/addresses.ts'
 import { call, CONTACTS, FEEDS, focusedWindow } from './api'
 import { parseLink, resolveLink } from './links'
 import { focusBack } from './focusBack'
-import type { Command } from './components/Palette'
 import type { ReaderControl } from './mail/Reader'
 import { useImages } from './mail/reading'
 import type { View } from './app/view'
@@ -328,13 +327,7 @@ function Main() {
     taskFrom: tasks.tasksOn ? (thread, markDone) => void tasks.taskFrom(thread, markDone) : undefined,
     unfollow: feedOps.confirmUnfollow,
   })
-  const { markDone, isDoneless, mailingListOf, toggleMuteList, muteListLabel, isGmail } = triage
-
-  /** ⌘K's command for a conversation from a mailing list: mute the list. */
-  function listCommands(): Command[] {
-    if (!current || isFeed(current) || !mailingListOf(current)) return []
-    return [{ id: 'mute-list', ...muteListLabel(current), group: t('Actions'), run: () => toggleMuteList(current) }]
-  }
+  const { markDone, isDoneless, isGmail } = triage
 
   /** The message that R, A and F reply to or forward (if the reader has one chosen) and the text selected in it. */
   const answering = () => (openThread ? reader.current?.answering() : undefined)
@@ -445,7 +438,7 @@ function Main() {
     people, booking, extensions, feedOps, folderOps, tour, fileDrop, space, side,
     accounts: accounts ?? [], accountsOf, answering, arrived, besideList, dictating,
     dismissWarning, elsewhere, folderOfView, feedOfView, feedIcons, inContacts, inFeeds, isFeed, kb,
-    labelling, listCommands, lone, mailOnly,
+    labelling, lone, mailOnly,
     open, openedOut, openConversationLength, openMail, pane, peopleOn, picked, reader, refresh,
     removeInvite, answeredInvite, safetyVersion, section, sections, sendAndDone,
     showOriginal, startAt, subtitle, title, together, images,

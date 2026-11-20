@@ -767,12 +767,12 @@ describe('the toolbar', () => {
   it.each([
     ['Done', (s: FakeServer) => expect(s.requests('POST move')[0].body.to).toBe('archive')],
     ['Delete', (s: FakeServer) => expect(s.requests('POST move')[0].body.to).toBe('trash')],
-    ['Spam', (s: FakeServer) => expect(s.requests('POST move')[0].body.to).toBe('spam')],
+    ['Mark as spam', (s: FakeServer) => expect(s.requests('POST move')[0].body.to).toBe('spam')],
     ['Star', (s: FakeServer) => expect(s.requests('POST flag').at(-1)!.body).toMatchObject({ flag: 'starred', value: true })],
     ['Mark unread', (s: FakeServer) => expect(s.requests('POST flag').at(-1)!.body).toMatchObject({ flag: 'seen', value: false })],
     ['Mute', (s: FakeServer) => expect(s.requests('POST mute')).toHaveLength(1)],
-    ['Snooze', () => expect(screen.getByPlaceholderText(/^Snooze until…/)).toBeInTheDocument()],
-    ['Move to folder', () => expect(screen.getByPlaceholderText('Move to folder…')).toBeInTheDocument()],
+    ['Snooze…', () => expect(screen.getByPlaceholderText(/^Snooze until…/)).toBeInTheDocument()],
+    ['Move to folder…', () => expect(screen.getByPlaceholderText('Move to folder…')).toBeInTheDocument()],
     ['Reply', () => expect(body()).toBeInTheDocument()],
     ['Reply all', () => expect(body()).toBeInTheDocument()],
     ['Forward', () => expect(body()).toBeInTheDocument()],
@@ -790,7 +790,7 @@ describe('the toolbar', () => {
     go('!')
     await waitFor(() => expect(subjects()).toEqual(['You won']))
     press('Enter')
-    expect(header().getByRole('button', { name: 'Star' }).querySelector('.star')).toBeInTheDocument()
+    expect(header().getByRole('button', { name: 'Unstar' }).querySelector('.star')).toBeInTheDocument()
     expect(header().getByRole('button', { name: 'Not spam' })).toBeInTheDocument()
   })
 
