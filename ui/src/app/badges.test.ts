@@ -31,7 +31,8 @@ describe('the sections’ badges', () => {
 
   it('marks what is wrong with an icon, apart from the unread count', () => {
     const badges = sectionBadges(scope({ unread: { a1: 2 }, offline: ['a2'], failing: true }))
-    expect(badges.mail).toEqual({ count: 2, trouble: CloudOff, label: '2 unread · Offline' })
-    expect(badges.calendar).toEqual({ trouble: CircleAlert, label: '1 calendar could not be fetched' })
+    const fix = { label: 'Try again now', run: expect.any(Function) }
+    expect(badges.mail).toEqual({ count: 2, trouble: CloudOff, fix, label: '2 unread · Offline' })
+    expect(badges.calendar).toEqual({ trouble: CircleAlert, fix, label: '1 calendar could not be fetched' })
   })
 })

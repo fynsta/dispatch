@@ -158,6 +158,18 @@ describe('the calendar’s sidebar', () => {
     await waitFor(() => expect(shown()).toEqual(['Team', 'On this Mac']))
   })
 
+  it('tries mail and calendars again from either section’s menu', async () => {
+    const server = withCalendar()
+    server.calendars[0].error = 'Could not reach it'
+    server.outbox = { offline: ['a1'], waiting: [] }
+    await start(server)
+    await waitFor(() => expect(railItem(/^Calendar/)).toHaveAccessibleName(/could not be fetched/))
+    fireEvent.contextMenu(railItem(/^Calendar/), { clientX: 10, clientY: 80 })
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Try again now' }))
+    await waitFor(() => expect(server.requests('POST calendars/refresh').map((r) => r.body)).toEqual([{}]))
+    expect(server.requests('POST outbox/retry')).toHaveLength(1)
+  })
+
   it('starts an event in the calendar right-clicked', async () => {
     const server = withCalendar()
     server.calendars.push({ ...server.calendars[0], id: 'k1', source: 'a1', name: 'Home', writable: true, url: undefined })

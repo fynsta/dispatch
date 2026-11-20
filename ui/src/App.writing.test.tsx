@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { account, day, emit, FakeServer, FOLDERS, mail, Refusal } from '../../test/fake-backend'
 import type { RichText } from './compose/Editor'
 import { parse } from './times'
-import { me, anna, ben, shop, self, inbox, files, twoAccounts, start, rows, subjects, selected, toast, title, press, go, reading, focusedAsShown, paletteItems, field, body, chips, chipNames, arriving, itemsOf, inSentence, header, palette, item, command, typeInPalette, sidebar, openFolder, runCommand, toasted, folderItems, searchField } from '../../test/app'
+import { me, anna, ben, shop, self, inbox, files, twoAccounts, start, rows, subjects, selected, toast, title, press, go, reading, focusedAsShown, paletteItems, field, body, chips, chipNames, arriving, itemsOf, inSentence, header, palette, item, command, typeInPalette, sidebar, openFolder, runCommand, toasted, folderItems, searchField, railItem } from '../../test/app'
 import { recipientsIn } from '../../test/recipients.ts'
 import { framed } from '../../test/frames.ts'
 
@@ -1052,6 +1052,14 @@ describe('offline', () => {
     runCommand('Try again now')
     await toasted('me@example.com still can’t be reached.')
     expect(server.requests('POST outbox/retry')).toHaveLength(1)
+  })
+
+  it('tries again from the Mail section’s menu', async () => {
+    const server = await start(offline())
+    await waitFor(sign)
+    fireEvent.contextMenu(railItem(/^Mail/), { clientX: 10, clientY: 40 })
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Try again now' }))
+    await toasted('me@example.com still can’t be reached.')
   })
 
   it('looks again at what waits when it changes', async () => {

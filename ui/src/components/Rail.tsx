@@ -53,6 +53,7 @@ export function Rail<Id extends string>({
     const { id, label, icon: Icon, keys, badge, current, open, inWindow, takes, hide } = item
     const click = (e: MouseEvent) => ((mac ? e.metaKey : e.ctrlKey) && inWindow ? inWindow() : open())
     const menuItems: Command[] = [
+      ...(badge?.fix ? [{ id: 'menu:fix', group: '', ...badge.fix }] : []),
       ...(inWindow ? [{ id: 'menu:window', label: t('Open in a new window'), group: '', run: inWindow }] : []),
       ...(hide ? [{ id: 'menu:hide', label: t('Hide'), group: '', run: hide }] : []),
     ]
